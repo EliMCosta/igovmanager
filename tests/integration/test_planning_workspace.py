@@ -113,10 +113,10 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
         unit=need.unit,
         requester=manager,
         category=need.category,
-        title="Não enviada",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Not submitted",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
     )
     sent = PlanningNeed.objects.create(
         campaign=campaign,
@@ -124,10 +124,10 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
         unit=need.unit,
         requester=manager,
         category=need.category,
-        title="Enviada sem OEI",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Submitted without institutional objective",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
     )
     submit_need(sent, manager)
     sent.refresh_from_db()
@@ -137,7 +137,7 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     campaign.refresh_from_db()
     with pytest.raises(ValidationError):
         ensure_need_campaign_collecting(campaign, need=draft)
-    with pytest.raises(ValidationError, match="pendentes"):
+    with pytest.raises(ValidationError, match="outstanding needs"):
         consolidate_need_campaign(campaign, manager)
     sent.refresh_from_db()
     ensure_need_alignment_editor(manager, sent)
@@ -145,9 +145,9 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     PlanningNeedAlignment.objects.create(
         need=sent,
         institutional_objective_version=source.institutional_objective_version,
-        rationale="Contribuição institucional",
+        rationale="Institutional contribution",
     )
-    triage_need(sent, manager, outcome="RETURNED", reason="Completar benefício")
+    triage_need(sent, manager, outcome="RETURNED", reason="Complete the benefit")
     sent.refresh_from_db()
     ensure_need_campaign_collecting(campaign, need=sent)
     submit_need(sent, manager)
@@ -168,23 +168,24 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
     manager, approver, _, _, need, revision, action = planning_case
     set_need_disposition(revision, need, manager, state="PENDING")
     # PL4: an action covering the need includes it; only an uncovered need needs a decision.
-    assert not any("destinação" in x for x in plan_content_issues(revision))
+    assert not any("Define the destination" in x for x in plan_content_issues(revision))
     action.needs.remove(need)
     assert any(
-        "destinação" in x and getattr(x, "section", None) == "actions" for x in plan_content_issues(revision)
+        "Define the destination" in x and getattr(x, "section", None) == "actions"
+        for x in plan_content_issues(revision)
     )
     action.needs.add(need)
-    with pytest.raises(ValidationError, match="Justifique"):
+    with pytest.raises(ValidationError, match="Justify the delay"):
         set_need_disposition(revision, need, manager, state="DEFERRED")
-    set_need_disposition(revision, need, manager, state="DEFERRED", reason="Sem capacidade neste exercício")
+    set_need_disposition(revision, need, manager, state="DEFERRED", reason="No capacity this fiscal year")
     assert any(
-        "adiada" in x and getattr(x, "section", None) == "actions" for x in plan_content_issues(revision)
+        "postponed" in x and getattr(x, "section", None) == "actions" for x in plan_content_issues(revision)
     )
     set_need_disposition(revision, need, manager, state="INCLUDED")
     PlanningPersonnelAction.objects.filter(plan_revision=revision).delete()
     PlanningBudgetItem.objects.filter(plan_revision=revision).delete()
-    revision.no_personnel_reason = "Equipe existente suficiente"
-    revision.no_budget_reason = "Execução com recursos existentes"
+    revision.no_personnel_reason = "Existing team is sufficient"
+    revision.no_budget_reason = "Execution with existing resources"
     revision.save()
     assert plan_content_issues(revision) == []
     submit_plan_revision(revision, manager, approver)
@@ -195,8 +196,8 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
         revision.snapshot["restricted"]["resource_declarations"]["personnel"] == revision.no_personnel_reason
     )
     with pytest.raises(ValidationError):
-        set_need_disposition(revision, need, manager, state="DEFERRED", reason="Mudança posterior")
-    revision.no_budget_reason = "Alteração indevida"
+        set_need_disposition(revision, need, manager, state="DEFERRED", reason="Later change")
+    revision.no_budget_reason = "Improper change"
     with pytest.raises(ValidationError):
         revision.save()
 
@@ -210,12 +211,14 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
 
     manager, _, _, _, need, revision, action = planning_case
     action.goal.indicator_commitments.clear()
-    set_need_disposition(revision, need, manager, state="DEFERRED", reason="Sem capacidade neste exercício")
+    set_need_disposition(revision, need, manager, state="DEFERRED", reason="No capacity this fiscal year")
     PlanningNeedDisposition.objects.filter(plan_revision=revision, need=need).update(reason="")
 
     issues = plan_content_issues(revision)
-    goal_issue = next(issue for issue in issues if action.goal.code in issue and "adiamento" not in issue)
-    delay_issue = next(issue for issue in issues if "adiamento" in issue)
+    goal_issue = next(
+        issue for issue in issues if action.goal.code in issue and "Justify the delay" not in issue
+    )
+    delay_issue = next(issue for issue in issues if "Justify the delay" in issue)
     assert goal_issue.section == "actions"
     assert delay_issue.section == "actions"
 
@@ -232,16 +235,16 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
 @pytest.mark.parametrize(
     ("foundation_state", "revision_state", "phase", "label"),
     [
-        ("PREPARATION_DRAFT", "DRAFT", "preparation", "Preparação"),
-        ("PREPARATION_REVIEW", "DRAFT", "preparation", "Preparação"),
-        ("PREPARATION_RETURNED", "DRAFT", "preparation", "Preparação"),
-        ("DIAGNOSIS_DRAFT", "DRAFT", "needs", "Necessidades"),
-        ("INVENTORY_REVIEW", "DRAFT", "needs", "Necessidades"),
-        ("INVENTORY_RETURNED", "DRAFT", "needs", "Necessidades"),
-        ("READY", "DRAFT", "plan", "Plano"),
-        ("READY", "REVIEW", "plan", "Plano"),
-        ("READY", "RETURNED", "plan", "Plano"),
-        ("READY", "APPROVED", "overview", "Acompanhamento"),
+        ("PREPARATION_DRAFT", "DRAFT", "preparation", "Preparation"),
+        ("PREPARATION_REVIEW", "DRAFT", "preparation", "Preparation"),
+        ("PREPARATION_RETURNED", "DRAFT", "preparation", "Preparation"),
+        ("DIAGNOSIS_DRAFT", "DRAFT", "needs", "Needs"),
+        ("INVENTORY_REVIEW", "DRAFT", "needs", "Needs"),
+        ("INVENTORY_RETURNED", "DRAFT", "needs", "Needs"),
+        ("READY", "DRAFT", "plan", "Plan"),
+        ("READY", "REVIEW", "plan", "Plan"),
+        ("READY", "RETURNED", "plan", "Plan"),
+        ("READY", "APPROVED", "overview", "Monitoring"),
     ],
 )
 def test_workspace_opens_current_phase_and_keeps_it_bold(
@@ -280,7 +283,7 @@ def test_workspace_six_tabs_and_every_content_group_is_reachable(client, plannin
         )
         assert result.status_code == 200
         if section == "actions":
-            assert "Execução da ação" in result.content.decode()
+            assert "Action execution" in result.content.decode()
     response = client.get(
         reverse("management:planning-content-create", args=["action", revision.pk]), {"goal": action.goal_id}
     )
@@ -319,10 +322,10 @@ def test_disposition_form_limits_needs_and_rejects_out_of_scope_posts(client, pl
         requester=manager,
         code="UNSUBMITTED",
         category=need.category,
-        title="Ainda não enviada",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Not submitted yet",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
     )
     client.force_login(manager)
     endpoint = reverse("management:planning-content-create", args=["disposition", revision.pk])
@@ -411,7 +414,7 @@ def test_default_legacy_workspace_preserves_approved_foundation(client, planning
         reverse("management:planning-plan-revision-create", args=[revision.plan_id])
         in response.content.decode()
     )
-    assert "Iniciar preparação" not in response.content.decode()
+    assert "Start Preparation" not in response.content.decode()
     # Explicit historical selection must not attach a newer foundation to the legacy document.
     response = client.get(endpoint, {"tab": "overview", "revision": revision.pk})
     assert response.status_code == 200
@@ -448,7 +451,7 @@ def test_linked_projects_are_operational_idempotent_and_scope_checked(client, pl
         client.get(reverse("management:planning-action-project-create", args=[action.pk])).status_code == 200
     )
     assert (
-        "Vínculos com o planejamento"
+        "Links with ICT planning"
         in client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
     )
     link_project(actor=manager, action=action, project=project, remove=True)
@@ -504,7 +507,7 @@ def test_monitoring_lists_pending_items_and_edits_existing_updates(client, plann
     client.force_login(manager)
     result = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
     assert result.status_code == 200
-    assert "Atualização pendente" in result.content.decode()
+    assert "Update pending" in result.content.decode()
     assert len(result.context["monitoring_groups"]) == 6
     url = reverse("management:planning-monitoring-update-create", args=[period.pk, "action"])
     result = client.get(url, {"target": action.pk})
@@ -521,14 +524,14 @@ def test_project_link_concurrency_is_idempotent(planning_case):
     from django.db import close_old_connections, connection
 
     if connection.vendor != "postgresql":
-        pytest.skip("Locks concorrentes exigem PostgreSQL.")
+        pytest.skip("Concurrent locks require PostgreSQL.")
     manager, _, _, _, _, _, action = planning_case
     project = create_linked_project(
         actor=manager,
         action=action,
         code="RACE",
-        title="Execução concorrente",
-        description="Projeto",
+        title="Concurrent execution",
+        description="Project",
         manager=manager,
         planned_start=action.planned_start,
         planned_end=action.planned_end,
@@ -565,7 +568,7 @@ def test_api_disposition_validation_and_project_links(planning_case):
     endpoint = f"/api/v1/management/planning/dispositions/{disposition.pk}/"
     assert api.patch(endpoint, {"state": "DEFERRED", "reason": ""}, format="json").status_code == 400
     assert (
-        api.patch(endpoint, {"state": "DEFERRED", "reason": "Aguardar capacidade"}, format="json").status_code
+        api.patch(endpoint, {"state": "DEFERRED", "reason": "Wait for capacity"}, format="json").status_code
         == 200
     )
     creation = api.post(
@@ -600,27 +603,27 @@ def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(plann
         requester=manager,
         code="NEXT",
         category=need.category,
-        title="Próximo exercício",
-        description="Necessidade válida",
-        justification="Benefício futuro",
-        expected_outcome="Resultado",
+        title="Next fiscal year",
+        description="Valid need",
+        justification="Future benefit",
+        expected_outcome="Result",
     )
     PlanningNeedAlignment.objects.bulk_create(
         [
             PlanningNeedAlignment(
                 need=deferred,
                 institutional_objective_version=need.institutional_alignments.first().institutional_objective_version,
-                rationale="Continuidade",
+                rationale="Continuity",
             )
         ]
     )
     PlanningNeed.objects.filter(pk=deferred.pk).update(state="ACCEPTED")
     deferred.refresh_from_db()
     set_need_disposition(
-        revision, deferred, manager, state="DEFERRED", reason="Reavaliar no próximo exercício"
+        revision, deferred, manager, state="DEFERRED", reason="Reassess in the next fiscal year"
     )
     PlanningPersonnelAction.objects.filter(plan_revision=revision).delete()
-    revision.no_personnel_reason = "Equipe atual suficiente"
+    revision.no_personnel_reason = "Current team is sufficient"
     revision.save()
     project = create_linked_project(
         actor=manager,
@@ -640,14 +643,14 @@ def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(plann
     successor = revisions[0]
     decision = PlanningNeedDisposition.objects.get(plan_revision=successor, need__code="NEXT")
     assert decision.state == "DEFERRED"
-    assert decision.reason == "Reavaliar no próximo exercício"
-    assert successor.no_personnel_reason == "Equipe atual suficiente"
+    assert decision.reason == "Reassess in the next fiscal year"
+    assert successor.no_personnel_reason == "Current team is sufficient"
     next_action = PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
     assert not PlanningActionProjectLink.objects.filter(action=next_action).exists()
     link_project(actor=manager, action=next_action, project=project)
     assert PlanningActionProjectLink.objects.filter(project=project).count() == 2
-    action.title = "Alteração com objeto desatualizado"
-    with pytest.raises(ValidationError, match="não pode ser alterado"):
+    action.title = "Change with a stale object"
+    with pytest.raises(ValidationError, match="cannot be changed"):
         action.save()
     revision.refresh_from_db()
     assert revision.content_hash == frozen_hash
@@ -670,8 +673,8 @@ def test_project_link_rejects_outside_cycle_units_and_restricted_action(unit, ot
     outside = create_project(
         actor=manager,
         code="OUTSIDE",
-        title="Outro escopo",
-        description="Projeto",
+        title="Other scope",
+        description="Project",
         unit=other_unit,
         manager=manager,
         planned_start=action.planned_start,
@@ -695,7 +698,7 @@ def test_collection_close_and_submission_serialize(planning_case):
     from django.db import close_old_connections, connection
 
     if connection.vendor != "postgresql":
-        pytest.skip("Transições concorrentes exigem PostgreSQL.")
+        pytest.skip("Concurrent transitions require PostgreSQL.")
     manager, _, _, foundation, need, _, _ = planning_case
     type(foundation).objects.filter(pk=foundation.pk).update(state="DIAGNOSIS_DRAFT")
     campaign = need.campaign
@@ -706,10 +709,10 @@ def test_collection_close_and_submission_serialize(planning_case):
         requester=manager,
         code="RACE-SEND",
         category=need.category,
-        title="Envio concorrente",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Concurrent submission",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
     )
     barrier = Barrier(2)
 
@@ -743,7 +746,7 @@ def test_diagnosis_sections_and_review_sources_preserve_context(client, planning
     manager, _, cycle, foundation, _, revision, _ = planning_case
     type(foundation).objects.filter(pk=foundation.pk).update(state="DIAGNOSIS_DRAFT")
     section = PlanningTemplateSection.objects.create(
-        template=cycle.template, code="DIAG-TEXT", title="Levantamento complementar", phase="DIAGNOSIS"
+        template=cycle.template, code="DIAG-TEXT", title="Supplementary survey", phase="DIAGNOSIS"
     )
     client.force_login(manager)
     endpoint = (
@@ -756,8 +759,8 @@ def test_diagnosis_sections_and_review_sources_preserve_context(client, planning
         endpoint,
         {
             "template_section": section.pk,
-            "title": "Diagnóstico complementar",
-            "body": "Situação dos serviços",
+            "title": "Supplementary diagnosis",
+            "body": "Service status",
             "visibility": "PUBLIC",
             "sort_order": 100,
         },
@@ -794,12 +797,12 @@ def test_decision_file_download_requires_full_cycle_access(
         outcome="APPROVED",
         reference="EVIDENCIA",
         decided_on=timezone.localdate(),
-        opinion="Aprovação registrada",
+        opinion="Approval recorded",
         submitted_by=manager,
         recorded_by=approver,
         snapshot_hash="abc",
-        evidence=SimpleUploadedFile("ata.pdf", b"%PDF-1.4\nconteudo"),
-        evidence_name="ata.pdf",
+        evidence=SimpleUploadedFile("minutes.pdf", b"%PDF-1.4\ncontent"),
+        evidence_name="minutes.pdf",
     )
     url = reverse("management:planning-decision-evidence", args=[decision.pk])
     client.force_login(manager)
@@ -836,7 +839,7 @@ def test_planning_defaults_follow_scoped_context_without_saving(client, planning
     else:
         assert form["due_date"].value() == context.planned_end
     assert form.instance._state.adding
-    assert "Revise antes de salvar" in response.content.decode()
+    assert "Review before saving" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -858,9 +861,9 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
         assert not form["goal"].value()
         assert not form["planned_end"].value()  # No deadline from an invalid goal.
     form = client.post(
-        create_url + f"?goal={action.goal_id}", {"title": "Preservar", "goal": "", "owner": ""}
+        create_url + f"?goal={action.goal_id}", {"title": "Preserve", "goal": "", "owner": ""}
     ).context["form"]
-    assert form["title"].value() == "Preservar"
+    assert form["title"].value() == "Preserve"
     assert not form["owner"].value()
     assert "__all__" in form.errors
     edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
@@ -902,7 +905,7 @@ def test_tactical_portfolio_creation_is_reviewable_atomic_and_unique(client, pla
     assert ManagementPortfolio.objects.filter(planning_plan=plan).count() == 1
     overview = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]))
     assert reverse("management:ppm-detail", args=["portfolio", portfolio.pk]) in overview.content.decode()
-    assert "Plano tático de TI associado" in client.get(response.url).content.decode()
+    assert "Associated tactical IT plan" in client.get(response.url).content.decode()
     assert client.get(reverse("management:planning-portfolio", args=[plan.pk])).url == response.url
 
 
@@ -918,13 +921,13 @@ def test_tactical_portfolio_existing_link_and_projects_are_automatic(client, pla
     client.force_login(manager)
     values = dict(
         title=revision.plan.title,
-        description="Execução",
+        description="Execution",
         manager=manager,
         planned_start=revision.start_date,
         planned_end=revision.end_date,
     )
     portfolio = save_group(
-        actor=manager, kind="portfolio", values={**values, "objective": "Executar plano tático"}
+        actor=manager, kind="portfolio", values={**values, "objective": "Execute the tactical plan"}
     )
     project = create_project(actor=manager, code="TACT-AUTO", **values)
     url = reverse("management:planning-portfolio", args=[revision.plan_id])
@@ -963,8 +966,8 @@ def test_tactical_portfolio_requires_both_permissions_and_rejects_conflicts(
     _grant_planning_portfolio(manager)
     values = dict(
         title=revision.plan.title,
-        description="Execução",
-        objective="Executar",
+        description="Execution",
+        objective="Execute",
         manager=manager,
         planned_start=revision.start_date,
         planned_end=revision.end_date,
@@ -972,7 +975,7 @@ def test_tactical_portfolio_requires_both_permissions_and_rejects_conflicts(
     first = save_group(actor=manager, kind="portfolio", values=values)
     second = save_group(actor=manager, kind="portfolio", values=values)
     link_plan_portfolio(actor=manager, plan=revision.plan, portfolio=first)
-    with pytest.raises(ValidationError, match="já possui"):
+    with pytest.raises(ValidationError, match="already has an association"):
         link_plan_portfolio(actor=manager, plan=revision.plan, portfolio=second)
     with pytest.raises(ValidationError):
         save_group(actor=manager, kind="portfolio", values=values, planning_plan=revision.plan)
@@ -1002,12 +1005,12 @@ def test_planning_project_unit_is_selected_only_when_unambiguous(client, plannin
         ]
     )
     product = Product.objects.create(
-        name="Produto do plano",
+        name="Plan product",
         unit=unit,
         owner=manager,
-        description="Produto",
-        purpose="Executar o plano",
-        expected_results="Entregas",
+        description="Product",
+        purpose="Execute the plan",
+        expected_results="Deliveries",
     )
     action.products.add(product)
     role = AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST")
@@ -1022,10 +1025,10 @@ def test_planning_project_unit_is_selected_only_when_unambiguous(client, plannin
     assert [item["id"] for item in form.fields["version_links"].widget.items if item["item_only"]] == [
         str(product.pk)
     ]
-    assert "Criar e vincular projeto" in response.content.decode()
+    assert "Create and bind project" in response.content.decode()
     membership.objects.filter(planningcycle=cycle, organizationunit=other_unit).delete()
     assert str(client.get(url).context["form"]["unit"].value()) == str(unit.pk)
-    posted = client.post(url, {"title": "Minha escolha", "unit": "", "products": []})
+    posted = client.post(url, {"title": "My choice", "unit": "", "products": []})
     assert not posted.context["form"]["unit"].value()
     assert not any(item["item_only"] for item in posted.context["form"].fields["version_links"].widget.items)
 
@@ -1042,15 +1045,15 @@ def test_portfolio_binds_tactical_not_strategic_and_validates_scope(client, plan
     strategic_plan = cycle.plans.get(kind="STRATEGIC")
     values = dict(
         title=tactical_plan.title,
-        description="Execução",
-        objective="Executar",
+        description="Execution",
+        objective="Execute",
         manager=manager,
         planned_start=revision.start_date,
         planned_end=revision.end_date,
     )
     wrong_scope = save_group(actor=manager, kind="portfolio", values=values)
     portfolio = save_group(actor=manager, kind="portfolio", values={**values, "unit": unit})
-    with pytest.raises(ValidationError, match="abrangência"):
+    with pytest.raises(ValidationError, match="coverage must match"):
         link_plan_portfolio(actor=manager, plan=tactical_plan, portfolio=wrong_scope)
     with pytest.raises(Http404):
         link_plan_portfolio(actor=manager, plan=strategic_plan, portfolio=portfolio)
@@ -1091,7 +1094,7 @@ def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
     client.force_login(manager)
     response = client.get(reverse("management:ppm-detail", args=["portfolio", portfolio.pk]))
     assert response.status_code == 200
-    html = response.content.decode().split("Plano tático de TI associado</h2>", 1)[1]
+    html = response.content.decode().split("Associated tactical IT plan</h2>", 1)[1]
     href = next(attrs["href"] for tag, attrs in Elements(html).elements if tag == "a")
     opened = client.get(href, follow=True)
     assert opened.status_code == 200
@@ -1108,8 +1111,8 @@ def test_inherited_portfolio_projects_require_planning_visibility(planning_case,
     manager, _, _, _, _, revision, action = planning_case
     _grant_planning_portfolio(manager)
     values = dict(
-        title="Execução",
-        description="Projeto",
+        title="Execution",
+        description="Project",
         manager=manager,
         planned_start=revision.start_date,
         planned_end=revision.end_date,
@@ -1118,10 +1121,10 @@ def test_inherited_portfolio_projects_require_planning_visibility(planning_case,
     portfolio = save_group(
         actor=manager,
         kind="portfolio",
-        values={**values, "objective": "Executar"},
+        values={**values, "objective": "Execute"},
         planning_plan=revision.plan,
     )
-    role = AccessRole.objects.create(code="PORTFOLIO_READER_ONLY", name="Leitor operacional")
+    role = AccessRole.objects.create(code="PORTFOLIO_READER_ONLY", name="Operational reader")
     role.capabilities.add(
         *Capability.objects.filter(
             code__in=[
@@ -1141,7 +1144,7 @@ def test_inherited_portfolio_projects_require_planning_visibility(planning_case,
 @pytest.mark.django_db
 def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(client, planning_case, unit):
     manager, _, _, _, _, revision, _ = planning_case
-    role = AccessRole.objects.create(code="PORTFOLIO_UNIT_ONLY", name="Portfólios da unidade")
+    role = AccessRole.objects.create(code="PORTFOLIO_UNIT_ONLY", name="Unit portfolios")
     role.capabilities.add(
         *Capability.objects.filter(
             code__in=granular_codes_for_capability(CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE)
@@ -1152,7 +1155,7 @@ def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(cl
     response = client.get(reverse("management:planning-portfolio", args=[revision.plan_id]))
     assert response.status_code == 200
     assert not response.context["can_create_portfolio"]
-    assert "Criar portfólio do plano tático de TI" not in response.content.decode()
+    assert "Create IT Tactical Plan Portfolio" not in response.content.decode()
     assert (
         client.get(
             reverse("management:ppm-create", args=["portfolio"]) + f"?plan={revision.plan_id}"
@@ -1206,7 +1209,7 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
     final_chair = user_factory(superuser=True)
     RoleAssignment.objects.create(user=final_chair, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     final_body = GovernanceBody.objects.create(
-        code="CGD-FINAL", name="Comitê de governança digital", mandate="Aprovar o plano.", chair=final_chair
+        code="CGD-FINAL", name="Digital governance committee", mandate="Approve the plan.", chair=final_chair
     )
     type(revision.plan).objects.filter(pk=revision.plan_id).update(approval_body=final_body)
     submit_plan_revision(revision, manager, approver)
@@ -1305,9 +1308,9 @@ def test_overdue_action_and_milestone_alert_once_across_daily_runs(planning_case
     milestone = PlanningMilestone.objects.create(
         plan_revision=revision,
         action=action,
-        title="Contratação concluída",
+        title="Procurement completed",
         due_date=action.planned_start,
-        acceptance_criteria="Contrato assinado.",
+        acceptance_criteria="Contract signed.",
     )
     today = timezone.localdate()
     type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
@@ -1339,14 +1342,14 @@ def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, plannin
 
     client.force_login(colleague)
     assert withdraw_url not in client.get(approvals, params).content.decode()
-    with pytest.raises(ValidationError, match="submetente"):
-        withdraw_plan_revision(revision, colleague, reason="Ajustar metas")
-    with pytest.raises(ValidationError, match="justificativa"):
+    with pytest.raises(ValidationError, match="submitter"):
+        withdraw_plan_revision(revision, colleague, reason="Adjust goals")
+    with pytest.raises(ValidationError, match="justification"):
         withdraw_plan_revision(revision, manager, reason="  ")
 
     client.force_login(manager)
     assert withdraw_url in client.get(approvals, params).content.decode()
-    assert client.post(withdraw_url, {"reason": "Ajustar metas"}).status_code == 302
+    assert client.post(withdraw_url, {"reason": "Adjust goals"}).status_code == 302
     revision.refresh_from_db()
     assert (revision.state, revision.decision_recorder) == (ICTPlanRevisionState.DRAFT, None)
     assert AuditEvent.objects.filter(
@@ -1359,15 +1362,15 @@ def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, plannin
     assert not revision_tasks.filter(assignee=approver).exists()
     assert all(approver.pk not in task.source_snapshot["participant_ids"] for task in revision_tasks)
 
-    with pytest.raises(ValidationError, match="não está em deliberação"):
-        withdraw_plan_revision(revision, manager, reason="Ajustar metas")
+    with pytest.raises(ValidationError, match="not in deliberation"):
+        withdraw_plan_revision(revision, manager, reason="Adjust goals")
 
 
 @pytest.mark.django_db
 def test_plan_submission_controls_require_publish_rights(client, planning_case, user_factory):
     manager, approver, cycle, _, _, revision, _ = planning_case
     editor = user_factory()
-    role = AccessRole.objects.create(code="PLANNING_EDITOR_ONLY", name="Editor do planejamento")
+    role = AccessRole.objects.create(code="PLANNING_EDITOR_ONLY", name="Planning editor")
     role.capabilities.add(
         *Capability.objects.filter(code__in=["governance.planning.read", "governance.planning.update"])
     )

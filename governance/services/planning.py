@@ -756,7 +756,7 @@ def ensure_need_campaign_collecting(campaign: PlanningNeedCampaign, *, need=None
     ):
         return
     if campaign.state != PlanningNeedCampaignState.OPEN:
-        raise ValidationError(gettext("The campaign's not open."))
+        raise ValidationError(gettext("The campaign is not open."))
     if not (campaign.starts_on <= timezone.localdate() <= campaign.ends_on):
         raise ValidationError(gettext("The deadline for contributing to this campaign is closed."))
 

@@ -996,6 +996,16 @@ dd {
   color: var(--gov-muted);
 }
 
+.login-totp > summary {
+  width: fit-content;
+  font-size: var(--gov-text-sm);
+  color: var(--gov-muted);
+}
+
+.login-totp > summary:hover {
+  color: var(--gov-primary);
+}
+
 /* Management area */
 .management-body {
   background: var(--gov-bg);

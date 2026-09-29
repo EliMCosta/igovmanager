@@ -606,8 +606,8 @@ def test_management_overview_includes_both_planning_horizons(
     response = client.get(institutional_url(reverse("management:management-overview")))
     assert response.status_code == 200
     metrics = {item["label"]: item for item in response.context["planning_overview"]}
-    assert metrics["Planos aprovados"]["value"] == 2
-    assert metrics["Autorizações pendentes"]["value"] == 2
+    assert metrics["Approved plans"]["value"] == 2
+    assert metrics["Pending authorizations"]["value"] == 2
     expected_links = {reverse("management:planning-pdca", args=[r.pk]) for r in (strategy, tactical)}
     assert {
         item["url"] for item in response.context["priorities"] if item["domain_key"] == "pdca"
@@ -616,9 +616,9 @@ def test_management_overview_includes_both_planning_horizons(
     assert 'id="planning-overview-title"' in body
     assert 'id="objectives-chart-title"' in body
     assert 'id="indicators-chart-title"' in body
-    assert "Estratégia de TI e planejamento tático" in body
+    assert "IT strategy and tactical planning" in body
     assert all(link in body for link in expected_links)
-    listing = client.get(institutional_url(metrics["Planos aprovados"]["url"]))
+    listing = client.get(institutional_url(metrics["Approved plans"]["url"]))
     assert {p.kind for p in listing.context["plans"]} == {"STRATEGIC", "TACTICAL"}
     for item in listing.context["plans"]:
         assert client.get(institutional_url(item.workspace_url)).status_code == 200

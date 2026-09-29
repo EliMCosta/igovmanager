@@ -61,7 +61,7 @@ podman compose -f compose.acceptance.yml --profile test run --rm --no-deps \
   playwright npm run test:acceptance:all
 ```
 
-The second command includes installed Firefox and WebKit. Most existing UI workflows explicitly exercise Portuguese; canonical-route coverage also checks English and Spanish.
+The second command includes installed Firefox and WebKit. UI workflows run in English, the source language; canonical-route and language-selector coverage also checks Portuguese and Spanish.
 
 Test the official GLPI 10 image:
 

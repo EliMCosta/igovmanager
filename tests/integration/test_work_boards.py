@@ -42,14 +42,14 @@ def test_task_columns_filters_and_independent_loading(project_setup, client):
         Task(
             project=project,
             assignee=actor,
-            title=f"Tarefa {i}",
+            title=f"Task {i}",
             created_by=actor,
             priority="HIGH" if i == 22 else "NORMAL",
         )
         for i in range(23)
     ]
     Task.objects.bulk_create(tasks)
-    done = task_for(actor, project, "Terminada")
+    done = task_for(actor, project, "Finished")
     transition_task(actor=actor, task=done, action="done")
     client.force_login(actor)
     url = reverse("management:task-list")
@@ -65,7 +65,7 @@ def test_task_columns_filters_and_independent_loading(project_setup, client):
     assert len(columns["TODO"]["cards"]) == 23
     assert len(columns["DONE"]["cards"]) == 1
     assert not columns["TODO"]["more_url"]
-    response = client.get(url, {"view": "kanban", "q": "Terminada", "status": "DONE"})
+    response = client.get(url, {"view": "kanban", "q": "Finished", "status": "DONE"})
     assert sum(c["total"] for c in response.context["columns"]) == 1
     response = client.get(url)
     assert not response.context["board_view"]
@@ -74,8 +74,8 @@ def test_task_columns_filters_and_independent_loading(project_setup, client):
 
 def test_task_columns_hide_old_terminal_cards_with_view_all_link(project_setup, client):
     actor, project = project_setup
-    recent = task_for(actor, project, "Concluída recente")
-    old = task_for(actor, project, "Concluída antiga")
+    recent = task_for(actor, project, "Recently done")
+    old = task_for(actor, project, "Done long ago")
     transition_task(actor=actor, task=recent, action="done")
     transition_task(actor=actor, task=old, action="done")
     Task.objects.filter(pk=old.pk).update(updated_at=timezone.now() - timedelta(days=20))
@@ -93,7 +93,7 @@ def test_task_columns_hide_old_terminal_cards_with_view_all_link(project_setup, 
 
 def test_task_columns_use_board_position_only_when_filtered_to_one_project(project_setup, client):
     actor, project = project_setup
-    high = task_for(actor, project, "Alta", priority="HIGH")
+    high = task_for(actor, project, "High", priority="HIGH")
     normal = task_for(actor, project, "Normal", priority="NORMAL")
     move_card(actor=actor, task=normal, version=normal.updated_at.isoformat(), before=high.pk)
     client.force_login(actor)
@@ -108,7 +108,7 @@ def test_task_columns_use_board_position_only_when_filtered_to_one_project(proje
 
 def test_task_board_standalone_transition_and_stale_version(project_setup, client):
     actor, _ = project_setup
-    task = task_for(actor, None, "Avulsa")
+    task = task_for(actor, None, "Standalone")
     original_order = task.board_position
     client.force_login(actor)
     url = reverse("management:task-board-move", args=[task.pk])
@@ -121,7 +121,7 @@ def test_task_board_standalone_transition_and_stale_version(project_setup, clien
     assert client.post(url, payload, HTTP_X_BOARD_REQUEST="1").status_code == 409
     payload.update(version=task.updated_at.isoformat(), action="wait")
     assert client.post(url, payload, HTTP_X_BOARD_REQUEST="1").status_code == 400
-    payload["justification"] = "Aguardando retorno"
+    payload["justification"] = "Waiting for reply"
     assert client.post(url, payload, HTTP_X_BOARD_REQUEST="1").status_code == 200
     task.refresh_from_db()
     assert task.status == "WAITING"
@@ -132,14 +132,14 @@ def test_task_board_rejects_dependency_source_and_disabled_module(project_setup,
     from tests.support.task_workflow import policy
 
     policy(actor, project, require_dependencies=True)
-    predecessor = task_for(actor, project, "Dependência")
-    task = task_for(actor, project, "Dependente")
+    predecessor = task_for(actor, project, "Dependency")
+    task = task_for(actor, project, "Dependent")
     TaskDependency.objects.create(
         predecessor=predecessor, successor=task, dependency_type="FS", created_by=actor
     )
     with pytest.raises(ValidationError):
         move_task(actor=actor, task=task, version=task.updated_at.isoformat(), action="start")
-    task = task_for(actor, None, "Origem")
+    task = task_for(actor, None, "Source")
     Task.objects.filter(pk=task.pk).update(source_managed=True)
     task.refresh_from_db()
     with pytest.raises(ValidationError):
@@ -152,7 +152,7 @@ def test_task_board_rejects_dependency_source_and_disabled_module(project_setup,
 def test_task_board_permissions_and_scope(project_setup, client, user_factory, unit, other_unit):
     actor, _ = project_setup
     outsider = user_factory()
-    task = task_for(actor, None, "Privada")
+    task = task_for(actor, None, "Private")
     client.force_login(outsider)
     url = reverse("management:task-board-move", args=[task.pk])
     assert client.post(url, {"version": task.updated_at.isoformat(), "action": "start"}).status_code in {
@@ -171,7 +171,7 @@ def test_task_board_permissions_and_scope(project_setup, client, user_factory, u
 
 def test_scrum_board_transfer_order_and_history(scrum_setup, client):
     actor, project = scrum_setup
-    first, second = item_for(actor, project, "Primeira"), item_for(actor, project, "Segunda")
+    first, second = item_for(actor, project, "First"), item_for(actor, project, "Second")
     sprint, target = sprint_for(actor, project), sprint_for(actor, project, "Sprint 2")
     board_move(actor, project, second, before=first.pk)
     assert list(project.backlog_items.values_list("pk", flat=True)) == [second.pk, first.pk]
@@ -219,17 +219,17 @@ def test_scrum_move_endpoint_requires_origin_and_returns_json(scrum_setup, clien
 
 def test_scrum_transfer_rolls_back_on_invalid_reference_or_closed_target(scrum_setup):
     actor, project = scrum_setup
-    item, other = item_for(actor, project), item_for(actor, project, "Outra")
-    source, target = sprint_for(actor, project), sprint_for(actor, project, "Destino")
+    item, other = item_for(actor, project), item_for(actor, project, "Other")
+    source, target = sprint_for(actor, project), sprint_for(actor, project, "Target")
     board_move(actor, project, item, source.pk)
-    with pytest.raises(ValidationError, match="Posição"):
+    with pytest.raises(ValidationError, match="destination position"):
         board_move(actor, project, item, target.pk, before=other.pk)
     entry = item.sprint_entries.get(allocated=True)
     assert entry.sprint_id == source.pk
     assert not entry.result
     assert not target.items.exists()
-    act(actor, project, "cancel", sprint=target.pk, justification="Cancelada")
-    with pytest.raises(ValidationError, match="consulta"):
+    act(actor, project, "cancel", sprint=target.pk, justification="Cancelled")
+    with pytest.raises(ValidationError, match="consultation"):
         board_move(actor, project, item, target.pk)
     assert item.sprint_entries.get(allocated=True).sprint_id == source.pk
     with pytest.raises(ProjectConflict):
@@ -239,10 +239,10 @@ def test_scrum_transfer_rolls_back_on_invalid_reference_or_closed_target(scrum_s
 def test_scrum_board_active_first_and_completed_allocations(scrum_setup, client):
     actor, project = scrum_setup
     item = item_for(actor, project)
-    planned = sprint_for(actor, project, "Planejada")
-    active = sprint_for(actor, project, "Ativa")
-    closed = sprint_for(actor, project, "Cancelada")
-    act(actor, project, "cancel", sprint=closed.pk, justification="Cancelada")
+    planned = sprint_for(actor, project, "Planned")
+    active = sprint_for(actor, project, "Active")
+    closed = sprint_for(actor, project, "Cancelled")
+    act(actor, project, "cancel", sprint=closed.pk, justification="Cancelled")
     board_move(actor, project, item, active.pk)
     act(actor, project, "complete", item=item.pk)
     act(actor, project, "start", sprint=active.pk)
@@ -253,14 +253,14 @@ def test_scrum_board_active_first_and_completed_allocations(scrum_setup, client)
     assert [c["id"] for c in columns] == ["", str(active.pk), str(planned.pk)]
     assert not columns[0]["cards"]
     assert columns[1]["cards"][0].state == "DONE"
-    with pytest.raises(ValidationError, match="pendente"):
+    with pytest.raises(ValidationError, match="pending item"):
         board_move(actor, project, item, planned.pk)
     assert item.sprint_entries.get(allocated=True).sprint_id == active.pk
 
 
 def test_scrum_card_move_leaves_unaffected_cards_untouched(scrum_setup):
     actor, project = scrum_setup
-    first, second, third = (item_for(actor, project, title) for title in ("Primeira", "Segunda", "Terceira"))
+    first, second, third = (item_for(actor, project, title) for title in ("First", "Second", "Third"))
     first.refresh_from_db()
     version = first.updated_at
     board_move(actor, project, third, before=second.pk)

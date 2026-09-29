@@ -150,16 +150,16 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     body = without_analysis_html(response.content.decode())
     assert response.context["overview_section"] == "management"
     # A single-unit scope offers no choice, so the selector stays hidden.
-    assert 'aria-label="Selecionar unidade analisada"' not in body
-    assert "Nenhuma prioridade crítica identificada neste escopo" in body
-    assert "Prioridades pessoais" not in body
-    assert "Meu trabalho" not in body
+    assert 'aria-label="Select analyzed unit"' not in body
+    assert "No critical priority identified in this scope" in body
+    assert "Personal priorities" not in body
+    assert "My work" not in body
     for removed in [
-        "Minhas tarefas vencidas",
-        "Filas disponíveis",
-        "Trabalho em andamento",
-        "Topologia e publicação",
-        "Visão da governança",
+        "My overdue tasks",
+        "Task pools",
+        "Work in progress",
+        "Topology and publication",
+        "Governance view",
     ]:
         assert removed not in body
 
@@ -175,7 +175,7 @@ def test_management_dashboard_omits_processing_queue_even_for_admins(client, use
 
     assert "system_alerts" not in response.context
     body = without_analysis_html(response.content.decode())
-    assert "Há 1 trabalho com erro definitivo" not in body
+    assert "Work with definitive error" not in body
     assert f"{reverse('management:job-list')}?status=DEAD" not in body
 
 
@@ -199,40 +199,40 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
 ):
     viewer = user_factory(role=Role.VIEWER, unit=unit)
     RoleAssignment.objects.create(user=viewer, role=Role.VIEWER, unit=other_unit)
-    inactive_unit = OrganizationUnit.objects.create(code="LEGACY", name="Unidade inativa", active=False)
+    inactive_unit = OrganizationUnit.objects.create(code="LEGACY", name="Inactive unit", active=False)
     RoleAssignment.objects.create(user=viewer, role=Role.VIEWER, unit=inactive_unit)
-    forbidden_unit = OrganizationUnit.objects.create(code="FIN", name="Finanças")
+    forbidden_unit = OrganizationUnit.objects.create(code="FIN", name="Finance")
     Service.objects.create(
-        name="Serviço TIC",
+        name="IT service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço da TIC",
+        description="IT unit service",
         unit=unit,
     )
     Service.objects.create(
-        name="Serviço ADM",
+        name="Administration service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço da ADM",
+        description="Administration unit service",
         unit=other_unit,
     )
     Service.objects.create(
-        name="Serviço legado",
+        name="Legacy service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço da unidade inativa",
+        description="Inactive unit service",
         unit=inactive_unit,
     )
     institutional_program = ComplianceProgram.objects.create(
         code="INST-FILTRO",
-        name="Programa institucional para filtro",
+        name="Organizational program for the filter",
     )
     unit_program = ComplianceProgram.objects.create(
         code="FILTRO-TIC",
-        name="Programa TIC",
+        name="IT program",
         unit=unit,
         parent=institutional_program,
     )
     other_unit_program = ComplianceProgram.objects.create(
         code="FILTRO-ADM",
-        name="Programa ADM",
+        name="Administration program",
         unit=other_unit,
         parent=institutional_program,
     )
@@ -241,9 +241,9 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
         engagement = ExternalAuditEngagement.objects.create(
             program=program,
             reference=f"AUD-{reference}",
-            title=f"Auditoria {reference}",
-            audit_firm="Auditoria Independente",
-            scope="Escopo do teste de filtro.",
+            title=f"Audit {reference}",
+            audit_firm="Independent Auditors",
+            scope="Filter test scope.",
             starts_on=timezone.localdate(),
             registered_by=viewer,
         )
@@ -251,8 +251,8 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
             engagement=engagement,
             program=program,
             reference=f"REL-{reference}",
-            title=f"Relatório {reference}",
-            issuer="Auditoria Independente",
+            title=f"Report {reference}",
+            issuer="Independent Auditors",
             issued_on=timezone.localdate(),
             received_on=timezone.localdate(),
             response_due_date=timezone.localdate() + timedelta(days=10),
@@ -272,7 +272,7 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
             external_report=report,
             reference=f"ACH-{reference}",
             title=title,
-            description="Achado usado para validar o filtro por unidade.",
+            description="Finding used to validate the unit filter.",
             severity=FindingSeverity.HIGH,
             owner=viewer,
             response_due_date=report.response_due_date,
@@ -280,11 +280,11 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
         )
 
     with override_settings(MEDIA_ROOT=tmp_path):
-        unit_finding = create_priority_finding(unit_program, "TIC", "Achado da TIC")
+        unit_finding = create_priority_finding(unit_program, "TIC", "IT finding")
         other_unit_finding = create_priority_finding(
             other_unit_program,
             "ADM",
-            "Achado da Administração",
+            "Administration finding",
         )
     client.force_login(viewer)
 
@@ -297,15 +297,15 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     aggregate_services = next(
         item
         for item in aggregate.context["domain_overview"][0]["items"]
-        if item["label"] == "Serviços ativos"
+        if item["label"] == "Active services"
     )
     selected_services = next(
-        item for item in selected.context["domain_overview"][0]["items"] if item["label"] == "Serviços ativos"
+        item for item in selected.context["domain_overview"][0]["items"] if item["label"] == "Active services"
     )
     inactive_services = next(
         item
         for item in selected_inactive.context["domain_overview"][0]["items"]
-        if item["label"] == "Serviços ativos"
+        if item["label"] == "Active services"
     )
     assert aggregate_services["value"] == 3
     assert selected_services["value"] == 1
@@ -336,14 +336,14 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     service = Service.objects.create(
         name="Portal",
         service_type=ServiceType.BUSINESS,
-        description="Portal institucional",
+        description="Organizational portal",
         unit=unit,
         criticality=Criticality.CRITICAL,
     )
     indicator = PerformanceIndicator.objects.create(
         code="DISP",
-        name="Disponibilidade",
-        description="Disponibilidade mensal",
+        name="Availability",
+        description="Monthly availability",
         unit=unit,
         owner=owner,
         service=service,
@@ -354,7 +354,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         target_value=Decimal("99.5"),
         warning_value=Decimal("99.0"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Disponibilidade apurada no período.",
+        calculation_method="Availability measured in the period.",
     )
     today = timezone.localdate()
     plan_execution(indicator=indicator)
@@ -382,7 +382,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
         GovernanceRisk.objects.create(
             code=code,
             title=code,
-            description="Risco de teste",
+            description="Test risk",
             category=risk_category,
             unit=unit,
             owner=owner,
@@ -391,14 +391,14 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
             residual_probability=5,
             residual_impact=5,
             response=RiskResponse.MITIGATE,
-            treatment_plan="Tratar",
+            treatment_plan="Treat",
             next_review=today + timedelta(days=90),
             status=status,
         )
-    supplier = Supplier.objects.create(legal_name="Fornecedor")
-    active = Contract.objects.create(number="1", year=2026, object="Ativo", supplier=supplier, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Supplier")
+    active = Contract.objects.create(number="1", year=2026, object="Active", supplier=supplier, unit=unit)
     inactive = Contract.objects.create(
-        number="2", year=2026, object="Inativo", supplier=supplier, unit=unit, status=ContractStatus.CLOSED
+        number="2", year=2026, object="Inactive", supplier=supplier, unit=unit, status=ContractStatus.CLOSED
     )
     Contract.objects.filter(pk__in=[active.pk, inactive.pk]).update(
         current_end_date=today - timedelta(days=1),
@@ -417,17 +417,17 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     # The closed contract stays on the renewal chart while its expiry is recent.
     assert response.context["charts"]["renewals"]["total"] == 2
     portfolio = client.get(reverse("management:portfolio-overview"))
-    contract_kpi = _kpi(portfolio, "Contratos críticos exigindo ação")
+    contract_kpi = _kpi(portfolio, "Critical contracts requiring action")
     assert contract_kpi["value"] == 1
     assert contract_kpi["format"] == "number"
-    assert "Valor contratual em risco" not in without_analysis_html(response.content.decode())
+    assert "Contract value at risk" not in without_analysis_html(response.content.decode())
     indicator_segments = {
         item["key"]: item["count"] for item in response.context["charts"]["indicators"]["segments"]
     }
     assert indicator_segments[MeasurementResult.MISSED] == 1
     assert indicator_segments[MeasurementResult.MET] == 0
 
-    high_risks = client.get(_kpi(response, "Riscos altos ou críticos")["value_url"])
+    high_risks = client.get(_kpi(response, "High or critical risks")["value_url"])
     assert high_risks.status_code == 200
     assert high_risks.context["filter_total"] == 1
     critical_cell = next(
@@ -495,7 +495,7 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
         metric
         for domain in response.context["domain_overview"]
         for metric in domain["items"]
-        if metric["label"] == "Contratos ativos"
+        if metric["label"] == "Active contracts"
     )
     for url in (chart["url"], contract_metric["url"], contract_metric["details"][0]["url"]):
         listing = client.get(url)
@@ -531,7 +531,7 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
         return GovernanceRisk.objects.create(
             code=code,
             title=title,
-            description="Risco usado para validar filtros combinados.",
+            description="Risk used to validate combined filters.",
             category=category,
             unit=unit,
             owner=owner,
@@ -540,35 +540,35 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
             residual_probability=probability,
             residual_impact=impact,
             response=RiskResponse.MITIGATE,
-            treatment_plan="Tratar",
+            treatment_plan="Treat",
             next_review=today + timedelta(days=30),
             status=status,
         )
 
     expected = create_risk(
         "R-FILTER-1",
-        "Interrupção do portal",
+        "Portal outage",
         status=RiskStatus.OPEN,
         probability=4,
         impact=3,
     )
     create_risk(
         "R-FILTER-2",
-        "Interrupção do portal com baixa exposição",
+        "Portal outage with low exposure",
         status=RiskStatus.OPEN,
         probability=5,
         impact=2,
     )
     create_risk(
         "R-FILTER-3",
-        "Interrupção do portal encerrada",
+        "Closed portal outage",
         status=RiskStatus.CLOSED,
         probability=4,
         impact=3,
     )
     create_risk(
         "R-FILTER-4",
-        "Falha de outro canal",
+        "Failure of another channel",
         status=RiskStatus.OPEN,
         probability=4,
         impact=4,
@@ -590,12 +590,11 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     assert list(response.context["page"].object_list) == [expected]
     assert response.context["filter_total"] == 1
     assert response.context["active_filter"] == (
-        "busca: “portal” · riscos abertos altos ou críticos · Aberto · "
-        "probabilidade residual 4 · impacto residual 3"
+        "search: “portal” · high or critical open risks · Open · residual probability 4 · residual impact 3"
     )
     body = without_analysis_html(response.content.decode())
-    assert 'aria-label="Filtrar lista"' in body
-    assert '<option value="high" selected>Abertos altos ou críticos</option>' in body
+    assert 'aria-label="Filter List"' in body
+    assert '<option value="high" selected>High or critical open</option>' in body
     assert 'name="probability"' in body
     assert 'name="impact"' in body
 
@@ -603,10 +602,10 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     cleared_body = without_analysis_html(cleared.content.decode())
     assert cleared.status_code == 200
     assert len(cleared.context["filter_controls"]) == 6
-    assert 'aria-label="Filtrar lista"' in cleared_body
-    assert "Filtro aplicado:" not in cleared_body
-    assert 'href="{}">Limpar filtro</a>'.format(reverse("management:risk-list")) in body
-    assert "Limpar filtro</a>" not in cleared_body
+    assert 'aria-label="Filter List"' in cleared_body
+    assert "Filter applied:" not in cleared_body
+    assert 'href="{}">Clear Filter</a>'.format(reverse("management:risk-list")) in body
+    assert "Clear Filter</a>" not in cleared_body
 
 
 @pytest.mark.django_db
@@ -616,8 +615,8 @@ def test_change_list_shows_risk_level_tone_and_label_by_code(client, unit, user_
     planned_start = timezone.now()
     scored = ChangeAssessment.objects.create(
         external_reference="MUD-SCORED",
-        title="Mudança com pontuação de risco",
-        description="Mudança usada para validar o selo de risco por código.",
+        title="Change with a risk score",
+        description="Change used to validate the risk badge by code.",
         unit=unit,
         change_type=change_type,
         owner=owner,
@@ -629,8 +628,8 @@ def test_change_list_shows_risk_level_tone_and_label_by_code(client, unit, user_
     )
     unscored = ChangeAssessment.objects.create(
         external_reference="MUD-UNSCORED",
-        title="Mudança sem pontuação de risco",
-        description="Mudança sem impacto avaliado ainda.",
+        title="Change without a risk score",
+        description="Change whose impact is not assessed yet.",
         unit=unit,
         change_type=change_type,
         owner=owner,
@@ -647,8 +646,8 @@ def test_change_list_shows_risk_level_tone_and_label_by_code(client, unit, user_
 
     assert response.status_code == 200
     body = without_analysis_html(response.content.decode())
-    assert 'ui-tone-danger">Crítico' in body
-    assert 'ui-tone-secondary">Não avaliado' in body
+    assert 'ui-tone-danger">Critical' in body
+    assert 'ui-tone-secondary">Not evaluated' in body
 
 
 @pytest.mark.django_db
@@ -658,14 +657,14 @@ def test_contract_list_combines_renewal_state_with_expiration_horizon(
     user_factory,
 ):
     viewer = user_factory(role=Role.VIEWER, unit=unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor dos filtros")
+    supplier = Supplier.objects.create(legal_name="Filter supplier")
     today = timezone.localdate()
 
     def create_contract(number, end_date):
         contract = Contract.objects.create(
             number=number,
             year=today.year,
-            object=f"Contrato {number}",
+            object=f"Contract {number}",
             supplier=supplier,
             unit=unit,
         )
@@ -688,8 +687,8 @@ def test_contract_list_combines_renewal_state_with_expiration_horizon(
     assert response.status_code == 200
     assert list(response.context["page"].object_list) == [expected]
     assert response.context["filter_total"] == 1
-    assert "Iniciar renovação" in response.context["active_filter"]
-    assert "vigência nos próximos 180 dias" in response.context["active_filter"]
+    assert "Start renewal" in response.context["active_filter"]
+    assert "Expires within 180 days" in response.context["active_filter"]
 
 
 @pytest.mark.django_db
@@ -700,7 +699,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     user_factory,
 ):
     viewer = user_factory(role=Role.VIEWER, unit=unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor de serviços críticos")
+    supplier = Supplier.objects.create(legal_name="Critical services supplier")
     today = timezone.localdate()
     settings = GovernanceSettings.load()
     settings.start_renewal_days = 180
@@ -713,7 +712,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         return Service.objects.create(
             name=name,
             service_type=ServiceType.TECHNICAL,
-            description=f"Serviço {name}",
+            description=f"Service {name}",
             unit=service_unit,
             criticality=criticality,
             lifecycle=lifecycle,
@@ -729,7 +728,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         contract = Contract.objects.create(
             number=number,
             year=today.year,
-            object=f"Contrato {number}",
+            object=f"Contract {number}",
             supplier=supplier,
             unit=contract_unit,
             status=status,
@@ -741,20 +740,20 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         return contract
 
     critical_root = Service.objects.create(
-        name="Serviço crítico de negócio",
+        name="Critical business service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço crítico raiz",
+        description="Root critical service",
         unit=unit,
         criticality=Criticality.CRITICAL,
     )
-    critical_dependency = create_service("Dependência crítica")
-    high_service = create_service("Serviço alto", criticality=Criticality.HIGH)
+    critical_dependency = create_service("Critical dependency")
+    high_service = create_service("High service", criticality=Criticality.HIGH)
     retired_critical_service = create_service(
-        "Serviço crítico retirado",
+        "Retired critical service",
         lifecycle=Lifecycle.RETIRED,
     )
     other_critical_service = create_service(
-        "Serviço crítico fora do escopo",
+        "Out-of-scope critical service",
         service_unit=other_unit,
     )
     TopologyEdge.objects.create(
@@ -824,10 +823,10 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     client.force_login(viewer)
 
     dashboard = client.get(reverse("management:portfolio-overview"))
-    kpi = _kpi(dashboard, "Contratos críticos exigindo ação")
+    kpi = _kpi(dashboard, "Critical contracts requiring action")
 
     assert kpi["value"] == 4
-    assert kpi["detail"] == "1 contrato urgente · 1 contrato vencido · 1 contrato sem data de término"
+    assert kpi["detail"] == "1 urgent contract · 1 expired contract · 1 contract without an end date"
     assert kpi["tone"] == "danger"
     assert kpi["format"] == "number"
     assert kpi["url"] == kpi["value_url"] == kpi["detail_url"]
@@ -843,8 +842,8 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         expired.pk,
         no_date.pk,
     }
-    assert filtered.context["active_filter"] == "contratos críticos que exigem ação"
-    assert '<option value="critical-action" selected>Críticos que exigem ação</option>' in (
+    assert filtered.context["active_filter"] == "critical contracts requiring action"
+    assert '<option value="critical-action" selected>Critics That Require Action</option>' in (
         without_analysis_html(filtered.content.decode())
     )
 
@@ -859,18 +858,18 @@ def test_dashboard_compliance_posture_uses_effective_current_controls(client, un
         imported_by=manager,
         summary={},
     )
-    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governança", sort_order=1)
+    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governance", sort_order=1)
     control = SCFControl.objects.create(
         release=release,
         domain=domain,
         code="GOV-01",
         source_domain_name="Governance",
-        title="Governança",
-        description="Definir controles.",
+        title="Governance",
+        description="Define controls.",
         weight=5,
         content_hash="e" * 64,
     )
-    program = ComplianceProgram.objects.create(code="UNIT", name="Programa", unit=unit)
+    program = ComplianceProgram.objects.create(code="UNIT", name="Program", unit=unit)
     baseline = BaselineRevision.objects.create(
         program=program,
         release=release,
@@ -887,7 +886,7 @@ def test_dashboard_compliance_posture_uses_effective_current_controls(client, un
     campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
-        name="Campanha",
+        name="Campaign",
         starts_on=timezone.localdate() - timedelta(days=30),
         due_date=timezone.localdate(),
         created_by=manager,
@@ -905,7 +904,7 @@ def test_dashboard_compliance_posture_uses_effective_current_controls(client, un
     cancelled_campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
-        name="Campanha cancelada",
+        name="Cancelled campaign",
         starts_on=timezone.localdate() - timedelta(days=30),
         due_date=timezone.localdate(),
         status=CampaignStatus.CANCELLED,
@@ -932,7 +931,7 @@ def test_dashboard_compliance_posture_uses_effective_current_controls(client, un
         ]
         == 1
     )
-    assert not any(item["domain"] == "Conformidade" for item in response.context["priorities"])
+    assert not any(item["domain"] == "Compliance" for item in response.context["priorities"])
 
 
 @pytest.mark.django_db
@@ -947,14 +946,14 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
         imported_by=manager,
         summary={},
     )
-    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governança", sort_order=1)
+    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governance", sort_order=1)
     control = SCFControl.objects.create(
         release=release,
         domain=domain,
         code="GOV-01",
         source_domain_name="Governance",
-        title="Governança",
-        description="Definir controles.",
+        title="Governance",
+        description="Define controls.",
         weight=5,
         content_hash="2" * 64,
     )
@@ -981,7 +980,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
-        name="Campanha TIC",
+        name="IT campaign",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate(),
         created_by=manager,
@@ -999,7 +998,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     client.force_login(manager)
 
     aggregate = client.get(reverse("management:management-overview"))
-    assert _kpi(aggregate, "Cobertura de conformidade")["value"] == 50
+    assert _kpi(aggregate, "Compliance coverage")["value"] == 50
 
     compliance_url = reverse("management:management-overview") + "?tab=compliance"
     selection = _select_unit(client, unit, next_url=compliance_url)
@@ -1012,7 +1011,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
     assert compliance.context["management_unit_scope"]["selected_id"] == str(unit.pk)
 
-    root = OrganizationUnit.objects.create(code="ROOT", name="Organização inteira")
+    root = OrganizationUnit.objects.create(code="ROOT", name="Whole organization")
     for child in [unit, other_unit]:
         child.parent = root
         child.save(update_fields=["parent"])
@@ -1024,7 +1023,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
     assert (
         compliance.context["compliance_dashboard"]["coverage"]
-        == _kpi(consolidated, "Cobertura de conformidade")["value"]
+        == _kpi(consolidated, "Compliance coverage")["value"]
     )
     assert compliance.context["compliance_dashboard"]["coverage"] == 50
 
@@ -1039,8 +1038,8 @@ def test_dashboard_leaves_out_compliance_for_unrelated_role(client, unit, user_f
 
     assert response.status_code == 200
     # Like the menu, the overview leaves out the compliance domain the role cannot read.
-    assert "Cobertura de conformidade" not in {kpi["label"] for kpi in response.context["kpis"]}
-    assert "Módulo não autorizado" not in without_analysis_html(response.content.decode())
+    assert "Compliance coverage" not in {kpi["label"] for kpi in response.context["kpis"]}
+    assert "Unauthorized module" not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -1050,15 +1049,15 @@ def test_finding_action_owner_needs_compliance_permission_to_see_task(tmp_path, 
     today = timezone.localdate()
     program = ComplianceProgram.objects.create(
         code="ACTION-TASK",
-        name="Providência atribuída",
+        name="Assigned action",
         unit=unit,
     )
     engagement = ExternalAuditEngagement.objects.create(
         program=program,
         reference="AUD-ACTION-TASK",
-        title="Auditoria para providência",
-        audit_firm="Auditoria Independente",
-        scope="Visibilidade das providências atribuídas.",
+        title="Audit for the action",
+        audit_firm="Independent Auditors",
+        scope="Visibility of assigned actions.",
         starts_on=today,
         registered_by=coordinator,
     )
@@ -1067,7 +1066,7 @@ def test_finding_action_owner_needs_compliance_permission_to_see_task(tmp_path, 
             engagement=engagement,
             program=program,
             reference="REL-ACTION-TASK",
-            title="Relatório para providência",
+            title="Report for the action",
             issuer=engagement.audit_firm,
             issued_on=today,
             received_on=today,
@@ -1087,8 +1086,8 @@ def test_finding_action_owner_needs_compliance_permission_to_see_task(tmp_path, 
         program=program,
         external_report=report,
         reference="ACH-ACTION-TASK",
-        title="Achado com providência atribuída",
-        description="O responsável atua somente na providência.",
+        title="Finding with an assigned action",
+        description="The owner works only on the action.",
         severity=FindingSeverity.LOW,
         owner=coordinator,
         response_due_date=report.response_due_date,
@@ -1096,8 +1095,8 @@ def test_finding_action_owner_needs_compliance_permission_to_see_task(tmp_path, 
     )
     FindingAction.objects.create(
         finding=finding,
-        title="Executar correção atribuída",
-        description="Corrigir a situação identificada.",
+        title="Carry out the assigned fix",
+        description="Fix the identified situation.",
         owner=action_owner,
         due_date=today + timedelta(days=5),
     )
@@ -1126,14 +1125,14 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
     for code, responsible in [("MINE", owner), ("OTHER", other)]:
         _planned_objective(
             code=code,
-            title=f"Objetivo {code}",
-            description="Objetivo em atenção",
+            title=f"Objective {code}",
+            description="Objective needing attention",
             unit=unit,
             owner=responsible,
             start_date=today - timedelta(days=30),
             target_date=today + timedelta(days=5),
             status=ObjectiveStatus.AT_RISK,
-            target_description="Recuperar o objetivo",
+            target_description="Recover the objective",
             progress_percent=25,
         )
     client.force_login(owner)
@@ -1141,8 +1140,8 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
     response = client.get(reverse("management:management-overview"))
 
     assert {item["title"] for item in response.context["priorities"]} >= {
-        "MINE · Objetivo MINE",
-        "OTHER · Objetivo OTHER",
+        "MINE · Objective MINE",
+        "OTHER · Objective OTHER",
     }
     planning = client.get(reverse("management:management-overview"), {"tab": "planning"})
     assert "--segment-size: 100.0%" in without_analysis_html(planning.content.decode())
@@ -1152,11 +1151,11 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
 def test_dashboard_keeps_distinct_obligations_with_the_same_title(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=owner, role=Role.CONTRACT_MANAGER, unit=unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor")
+    supplier = Supplier.objects.create(legal_name="Supplier")
     contract = Contract.objects.create(
         number="OBL-1",
         year=2026,
-        object="Contrato com obrigações recorrentes",
+        object="Contract with recurring obligations",
         supplier=supplier,
         unit=unit,
     )
@@ -1165,8 +1164,8 @@ def test_dashboard_keeps_distinct_obligations_with_the_same_title(client, unit, 
         [
             ContractObligation(
                 contract=contract,
-                title="Entregar relatório mensal",
-                description=f"Relatório referente ao período {index}.",
+                title="Deliver monthly report",
+                description=f"Report for period {index}.",
                 owner=owner,
                 due_date=due_date,
             )
@@ -1180,7 +1179,7 @@ def test_dashboard_keeps_distinct_obligations_with_the_same_title(client, unit, 
     scope_obligations = [
         item
         for item in response.context["priorities"]
-        if item["domain"] == "Obrigações" and item["title"] == "Entregar relatório mensal"
+        if item["domain"] == "Obligations" and item["title"] == "Deliver monthly report"
     ]
     assert len(scope_obligations) == 2
 
@@ -1189,7 +1188,7 @@ def test_dashboard_keeps_distinct_obligations_with_the_same_title(client, unit, 
 def test_dashboard_keeps_supplier_actions_separate_by_unit(client, unit, other_unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=manager, role=Role.GOVERNANCE_MANAGER, unit=other_unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor compartilhado")
+    supplier = Supplier.objects.create(legal_name="Shared supplier")
     today = timezone.localdate()
     for index, evaluation_unit in enumerate([unit, other_unit]):
         SupplierEvaluation.objects.create(
@@ -1202,8 +1201,8 @@ def test_dashboard_keeps_supplier_actions_separate_by_unit(client, unit, other_u
             timeliness_score=4,
             support_score=4,
             compliance_score=4,
-            findings="Acompanhamento necessário.",
-            action_plan="Corrigir pendências da unidade.",
+            findings="Follow-up required.",
+            action_plan="Resolve the unit's pending issues.",
             action_due=today - timedelta(days=1),
             state=EvaluationState.APPROVED,
             approved_by=manager,
@@ -1214,20 +1213,16 @@ def test_dashboard_keeps_supplier_actions_separate_by_unit(client, unit, other_u
     response = client.get(reverse("management:management-overview"))
 
     operation_items = response.context["domain_overview"][0]["items"]
-    overdue_actions = next(
-        item for item in operation_items if item["label"] == "Ações de fornecedores vencidas"
-    )
+    overdue_actions = next(item for item in operation_items if item["label"] == "Overdue supplier actions")
     assert overdue_actions["value"] == 2
-    supplier_priorities = [
-        item for item in response.context["priorities"] if item["domain"] == "Fornecedores"
-    ]
+    supplier_priorities = [item for item in response.context["priorities"] if item["domain"] == "Suppliers"]
     assert {item["unit"] for item in supplier_priorities} == {unit.code, other_unit.code}
 
 
 @pytest.mark.django_db
 def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved(client, unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor avaliado")
+    supplier = Supplier.objects.create(legal_name="Evaluated supplier")
     today = timezone.localdate()
     SupplierEvaluation.objects.create(
         supplier=supplier,
@@ -1239,8 +1234,8 @@ def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved
         timeliness_score=1,
         support_score=1,
         compliance_score=1,
-        findings="Desempenho insuficiente.",
-        action_plan="Corrigir pendências anteriores.",
+        findings="Insufficient performance.",
+        action_plan="Resolve earlier pending issues.",
         action_due=today - timedelta(days=1),
         state=EvaluationState.APPROVED,
         approved_by=manager,
@@ -1256,7 +1251,7 @@ def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved
         timeliness_score=5,
         support_score=5,
         compliance_score=5,
-        findings="Desempenho atual satisfatório.",
+        findings="Current performance is satisfactory.",
         state=EvaluationState.APPROVED,
         approved_by=manager,
         approved_at=timezone.now(),
@@ -1266,13 +1261,11 @@ def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved
     response = client.get(reverse("management:management-overview"))
 
     operation_items = response.context["domain_overview"][0]["items"]
-    overdue_actions = next(
-        item for item in operation_items if item["label"] == "Ações de fornecedores vencidas"
-    )
-    supplier_score = next(item for item in operation_items if item["label"] == "Nota média dos fornecedores")
+    overdue_actions = next(item for item in operation_items if item["label"] == "Overdue supplier actions")
+    supplier_score = next(item for item in operation_items if item["label"] == "Average supplier score")
     assert overdue_actions["value"] == 1
     assert supplier_score["value"] == Decimal("5")
-    assert any(item["domain"] == "Fornecedores" for item in response.context["priorities"])
+    assert any(item["domain"] == "Suppliers" for item in response.context["priorities"])
 
 
 @pytest.mark.django_db
@@ -1284,16 +1277,16 @@ def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_fact
     for code, lifecycle in [("ACTIVE", Lifecycle.ACTIVE), ("RETIRED", Lifecycle.RETIRED)]:
         ITProcess.objects.create(
             code=code,
-            name=f"Processo {code}",
-            description="Processo usado para validar o painel.",
-            purpose="Validar prioridades de revisão.",
+            name=f"Process {code}",
+            description="Process used to validate the dashboard.",
+            purpose="Validate review priorities.",
             category=category,
             unit=unit,
             owner=owner,
             criticality="MEDIUM",
             lifecycle=lifecycle,
-            inputs="Entradas.",
-            outputs="Saídas.",
+            inputs="Inputs.",
+            outputs="Outputs.",
             next_review=today,
         )
     client.force_login(owner)
@@ -1301,15 +1294,15 @@ def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_fact
     response = client.get(reverse("management:portfolio-overview"))
 
     process_titles = {
-        item["title"] for item in response.context["priorities"] if item["domain"] == "Processos"
+        item["title"] for item in response.context["priorities"] if item["domain"] == "Processes"
     }
-    assert process_titles == {"ACTIVE · Processo ACTIVE"}
+    assert process_titles == {"ACTIVE · Process ACTIVE"}
     process_item = next(
         item
         for item in response.context["domain_overview"][0]["items"]
-        if item["label"] == "Processos ativos"
+        if item["label"] == "Active processes"
     )
-    overdue = next(item for item in process_item["details"] if item["label"] == "Revisões atrasadas")
+    overdue = next(item for item in process_item["details"] if item["label"] == "overdue reviews")
     assert "lifecycle=" in overdue["url"]
 
 
@@ -1318,9 +1311,9 @@ def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(client,
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = Service.objects.create(
-        name="Serviço crítico",
+        name="Critical service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço coberto pelos planos.",
+        description="Service covered by the plans.",
         unit=unit,
     )
     today = timezone.localdate()
@@ -1329,20 +1322,20 @@ def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(client,
         "unit": unit,
         "owner": owner,
         "strategy": _reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
-        "activation_criteria": "Indisponibilidade do serviço.",
-        "recovery_procedure": "Restaurar e validar o serviço.",
-        "communication_plan": "Acionar os responsáveis.",
+        "activation_criteria": "Service unavailability.",
+        "recovery_procedure": "Restore and validate the service.",
+        "communication_plan": "Notify the owners.",
         "next_review": today - timedelta(days=1),
     }
     ContinuityPlan.objects.create(
         code="DRAFT",
-        title="Plano ainda não aprovado",
+        title="Plan not yet approved",
         status=ContinuityPlanStatus.DRAFT,
         **common,
     )
     ContinuityPlan.objects.create(
         code="APPROVED",
-        title="Plano vigente",
+        title="Plan in force",
         status=ContinuityPlanStatus.APPROVED,
         approved_by=approver,
         approved_at=timezone.now(),
@@ -1352,13 +1345,13 @@ def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(client,
 
     response = client.get(reverse("management:management-overview"))
 
-    continuity_kpi = _kpi(response, "Continuidade em atenção")
+    continuity_kpi = _kpi(response, "Continuity plans needing attention")
     assert continuity_kpi["value"] == 1
-    assert continuity_kpi["detail"] == "de 1 plano ativo"
+    assert continuity_kpi["detail"] == "of 1 active plan"
     continuity_titles = {
-        item["title"] for item in response.context["priorities"] if item["domain"] == "Continuidade"
+        item["title"] for item in response.context["priorities"] if item["domain"] == "Continuity"
     }
-    assert continuity_titles == {"APPROVED · Plano vigente"}
+    assert continuity_titles == {"APPROVED · Plan in force"}
 
 
 @pytest.mark.django_db
@@ -1368,8 +1361,8 @@ def test_dashboard_uses_local_date_for_change_priorities(client, unit, user_fact
     for reference, status in [("ASSESSED", ChangeStatus.ASSESSED), ("DRAFT", ChangeStatus.DRAFT)]:
         ChangeAssessment.objects.create(
             external_reference=reference,
-            title=f"Mudança {reference}",
-            description="Mudança planejada no fim do dia local.",
+            title=f"Change {reference}",
+            description="Change planned for the end of the local day.",
             unit=unit,
             change_type=_reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
             owner=owner,
@@ -1433,7 +1426,7 @@ def test_priority_balancing_visits_each_domain_before_selecting_second_items():
 @pytest.mark.django_db
 def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, user_factory):
     manager = user_factory(role=Role.CONTRACT_MANAGER)
-    Supplier.objects.create(legal_name="Fornecedor sem contrato", status="BLOCKED")
+    Supplier.objects.create(legal_name="Supplier without a contract", status="BLOCKED")
     client.force_login(manager)
 
     response = client.get(reverse("management:portfolio-overview"))
@@ -1441,10 +1434,10 @@ def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, use
     supplier_item = next(
         item
         for item in response.context["domain_overview"][0]["items"]
-        if item["label"] == "Fornecedores visíveis"
+        if item["label"] == "Displayed suppliers"
     )
     assert supplier_item["value"] == 1
-    assert supplier_item["detail"] == "1 impedido(s)"
+    assert supplier_item["detail"] == "1 blocked"
     assert "status=" in supplier_item["url"]
     assert "status=BLOCKED" in supplier_item["details"][0]["url"]
 
@@ -1458,14 +1451,14 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
         for index in range(SCOPE_PRIORITY_LIMIT * 3):
             _planned_objective(
                 code=f"BOUND-{index:02d}",
-                title=f"Objetivo {index:02d}",
-                description="Objetivo usado para validar o limite de carregamento.",
+                title=f"Objective {index:02d}",
+                description="Objective used to validate the loading limit.",
                 unit=unit,
                 owner=owner,
                 start_date=today,
                 target_date=today + timedelta(days=index + 1),
                 status=ObjectiveStatus.AT_RISK,
-                target_description="Recuperar o objetivo.",
+                target_description="Recover the objective.",
                 progress_percent=25,
             )
     loaded_records = 0
@@ -1482,7 +1475,7 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     response = client.get(reverse("management:management-overview"))
 
     assert response.status_code == 200
-    assert _kpi(response, "Objetivos que requerem atenção")["value"] == SCOPE_PRIORITY_LIMIT * 3
+    assert _kpi(response, "Objectives needing attention")["value"] == SCOPE_PRIORITY_LIMIT * 3
     assert loaded_records <= SCOPE_PRIORITY_LIMIT
     assert len(response.context["priorities"]) == SCOPE_PRIORITY_LIMIT
 
@@ -1494,8 +1487,8 @@ def test_risk_priorities_read_the_policy_once(client, unit, user_factory):
     risks = [
         GovernanceRisk.objects.create(
             code=f"R-HIGH-{index}",
-            title="Risco alto em dia",
-            description="Risco alto com revisão em dia.",
+            title="High risk on schedule",
+            description="High risk with its review on schedule.",
             category=category,
             unit=unit,
             owner=owner,
@@ -1504,7 +1497,7 @@ def test_risk_priorities_read_the_policy_once(client, unit, user_factory):
             residual_probability=level,
             residual_impact=level,
             response=RiskResponse.MITIGATE,
-            treatment_plan="Tratar",
+            treatment_plan="Treat",
             next_review=timezone.localdate() + timedelta(days=30),
             status=RiskStatus.OPEN,
         )
@@ -1517,7 +1510,7 @@ def test_risk_priorities_read_the_policy_once(client, unit, user_factory):
 
     states = {item["title"]: item["state"] for item in response.context["priorities"]}
     assert [states[f"{risk.code} · {risk.title}"] for risk in risks] == [
-        f"Risco {risk.residual_level.lower()}" for risk in risks
+        f"Risk {risk.residual_level.lower()}" for risk in risks
     ]
     assert sum("governance_riskpolicy" in query["sql"] for query in queries.captured_queries) == 1
 
@@ -1530,15 +1523,15 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
     today = timezone.localdate()
     program = ComplianceProgram.objects.create(
         code="DASH-DUE",
-        name="Prazos de achados",
+        name="Finding deadlines",
         unit=unit,
     )
     engagement = ExternalAuditEngagement.objects.create(
         program=program,
         reference="AUD-DASH-DUE",
-        title="Auditoria para o painel",
-        audit_firm="Auditoria Independente Ltda.",
-        scope="Ordenação dos prazos.",
+        title="Audit for the dashboard",
+        audit_firm="Independent Auditors Ltd.",
+        scope="Deadline ordering.",
         starts_on=today,
         status=ExternalAuditEngagementStatus.REPORT_RECEIVED,
         registered_by=viewer,
@@ -1548,7 +1541,7 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
             engagement=engagement,
             program=program,
             reference="RAI-DASH-DUE",
-            title="Relatório para o painel",
+            title="Report for the dashboard",
             issuer=engagement.audit_firm,
             issued_on=today,
             received_on=today,
@@ -1568,8 +1561,8 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
         program=program,
         external_report=report,
         reference="ACH-RESPOSTA-MAIS-URGENTE",
-        title="Resposta mais urgente",
-        description="A resposta formal possui o prazo mais antigo.",
+        title="Most urgent response",
+        description="The formal response has the earliest deadline.",
         severity=FindingSeverity.LOW,
         owner=viewer,
         response_due_date=today - timedelta(days=100),
@@ -1580,8 +1573,8 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
                 program=program,
                 external_report=report,
                 reference=f"ACH-RESPOSTA-{index:02d}",
-                title=f"Resposta vencida {index:02d}",
-                description="Achado que preencheria o limite antes da resposta mais urgente.",
+                title=f"Overdue response {index:02d}",
+                description="Finding that would fill the limit before the most urgent response.",
                 severity=FindingSeverity.LOW,
                 owner=viewer,
                 response_due_date=today - timedelta(days=index + 1),
@@ -1636,15 +1629,15 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
     client.force_login(owner)
     response = client.get(reverse("management:portfolio-overview"))
     metrics = {item["label"]: item for item in response.context["domain_overview"][0]["items"]}
-    assert metrics["Projetos ativos"]["value"] == 3
-    assert metrics["Projetos em atenção"]["value"] == 2
-    listing = client.get(metrics["Projetos em atenção"]["url"])
+    assert metrics["Active projects"]["value"] == 3
+    assert metrics["Projects at attention"]["value"] == 2
+    listing = client.get(metrics["Projects at attention"]["url"])
     assert {item.pk for item in listing.context["page"]} == {
         projects[key].pk for key in ["OVERDUE", "ATTENTION"]
     }
     assert listing.context["selected_health"] == "ACTION_REQUIRED"
-    assert "status=ACTIVE" in metrics["Projetos em atenção"]["url"]
-    assert "automatic_health=ACTION_REQUIRED" in metrics["Projetos em atenção"]["url"]
+    assert "status=ACTIVE" in metrics["Projects at attention"]["url"]
+    assert "automatic_health=ACTION_REQUIRED" in metrics["Projects at attention"]["url"]
 
 
 @pytest.mark.django_db
@@ -1657,7 +1650,7 @@ def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factor
     from core.navigation import ITEMS, ROUTES
     from tests.support.frontend import assert_references_resolve
 
-    unit.parent = OrganizationUnit.objects.create(code="ORG", name="Organização")
+    unit.parent = OrganizationUnit.objects.create(code="ORG", name="Organization")
     unit.save(update_fields=["parent"])
     client.force_login(user_factory(role=Role.VIEWER, unit=unit))
     url = reverse(f"management:{section}-overview")
@@ -1681,29 +1674,29 @@ def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factor
 def test_governance_overview_shows_decision_kpi_with_filtered_link(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     body = GovernanceBody.objects.create(
-        code="CGOV", name="Comitê de Governança", unit=unit, mandate="Dirigir o GRC.", chair=owner
+        code="CGOV", name="Governance Committee", unit=unit, mandate="Direct GRC.", chair=owner
     )
     today = timezone.localdate()
     overdue = GovernanceDecision.objects.create(
         reference="DEC-VENCIDA",
-        title="Decisão vencida",
+        title="Overdue decision",
         unit=unit,
         decision_body=body,
         decided_on=today,
-        decision="Pendente",
-        rationale="Teste",
+        decision="Pending",
+        rationale="Test",
         owner=owner,
         due_date=today - timedelta(days=5),
         status=DecisionStatus.OPEN,
     )
     GovernanceDecision.objects.create(
         reference="DEC-EM-DIA",
-        title="Decisão em dia",
+        title="Decision on schedule",
         unit=unit,
         decision_body=body,
         decided_on=today,
-        decision="Pendente",
-        rationale="Teste",
+        decision="Pending",
+        rationale="Test",
         owner=owner,
         due_date=today + timedelta(days=5),
         status=DecisionStatus.OPEN,
@@ -1714,9 +1707,9 @@ def test_governance_overview_shows_decision_kpi_with_filtered_link(client, unit,
         response = client.get(reverse("management:governance-overview"))
     assert response.status_code == 200
 
-    kpi = _kpi(response, "Decisões vencidas")
+    kpi = _kpi(response, "Overdue decisions")
     assert kpi["value"] == 1
-    assert kpi["detail"] == "de 2 decisões abertas"
+    assert kpi["detail"] == "of 2 open decisions"
     assert kpi["tone"] == "attention"
     assert kpi["format"] == "number"
     assert "focus=overdue" in kpi["value_url"]
@@ -1739,16 +1732,16 @@ def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, us
     owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     RoleAssignment.objects.create(user=owner, role=Role.CONTRACT_MANAGER, unit=unit)
     Service.objects.create(
-        name="Serviço crítico",
+        name="Critical service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço crítico",
+        description="Critical service",
         unit=unit,
         criticality=Criticality.CRITICAL,
     )
     Service.objects.create(
-        name="Serviço padrão",
+        name="Standard service",
         service_type=ServiceType.BUSINESS,
-        description="Serviço padrão",
+        description="Standard service",
         unit=unit,
         criticality=Criticality.LOW,
     )
@@ -1756,49 +1749,49 @@ def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, us
     category = _reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION")
     ITProcess.objects.create(
         code="PROC-ATRASADO",
-        name="Processo atrasado",
-        description="Processo",
-        purpose="Teste",
+        name="Overdue process",
+        description="Process",
+        purpose="Test",
         category=category,
         unit=unit,
         owner=owner,
         lifecycle=Lifecycle.ACTIVE,
-        inputs="Entradas.",
-        outputs="Saídas.",
+        inputs="Inputs.",
+        outputs="Outputs.",
         next_review=today - timedelta(days=1),
     )
     ITProcess.objects.create(
         code="PROC-EM-DIA",
-        name="Processo em dia",
-        description="Processo",
-        purpose="Teste",
+        name="Process on schedule",
+        description="Process",
+        purpose="Test",
         category=category,
         unit=unit,
         owner=owner,
         lifecycle=Lifecycle.ACTIVE,
-        inputs="Entradas.",
-        outputs="Saídas.",
+        inputs="Inputs.",
+        outputs="Outputs.",
         next_review=today + timedelta(days=90),
     )
-    supplier = Supplier.objects.create(legal_name="Fornecedor impedido", status=SupplierStatus.BLOCKED)
-    Contract.objects.create(number="1", year=2026, object="Objeto", supplier=supplier, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Blocked supplier", status=SupplierStatus.BLOCKED)
+    Contract.objects.create(number="1", year=2026, object="Subject", supplier=supplier, unit=unit)
     client.force_login(owner)
 
     response = client.get(reverse("management:portfolio-overview"))
     assert response.status_code == 200
 
-    services_kpi = _kpi(response, "Serviços críticos ou de alta criticidade")
+    services_kpi = _kpi(response, "Critical or high-criticality services")
     assert services_kpi["value"] == 1
-    assert services_kpi["detail"] == "de 2 serviços ativos"
+    assert services_kpi["detail"] == "of 2 active services"
     assert "focus=high" in services_kpi["value_url"]
 
-    processes_kpi = _kpi(response, "Revisões de processo atrasadas")
+    processes_kpi = _kpi(response, "Overdue process reviews")
     assert processes_kpi["value"] == 1
     assert "focus=overdue" in processes_kpi["value_url"]
     filtered_processes = client.get(processes_kpi["value_url"])
     assert filtered_processes.context["filter_total"] == 1
 
-    suppliers_kpi = _kpi(response, "Fornecedores impedidos")
+    suppliers_kpi = _kpi(response, "Blocked suppliers")
     assert suppliers_kpi["value"] == 1
     assert "status=BLOCKED" in suppliers_kpi["value_url"]
     filtered_suppliers = client.get(suppliers_kpi["value_url"])
@@ -1809,8 +1802,8 @@ def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, us
 def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_factory):
     owner = user_factory(role=Role.PUBLISHER, unit=None)
     RoleAssignment.objects.create(user=owner, role=Role.AUDITOR, unit=None)
-    supplier = Supplier.objects.create(legal_name="Fornecedor")
-    contract = Contract.objects.create(number="1", year=2026, object="Objeto", supplier=supplier, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Supplier")
+    contract = Contract.objects.create(number="1", year=2026, object="Subject", supplier=supplier, unit=unit)
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, owner)
@@ -1820,11 +1813,11 @@ def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_fa
     response = client.get(reverse("management:operation-overview"))
     assert response.status_code == 200
 
-    publications_kpi = _kpi(response, "Publicações aguardando revisão")
+    publications_kpi = _kpi(response, "Publications awaiting review")
     assert publications_kpi["value"] == 1
     assert "state=REVIEW" in publications_kpi["value_url"]
 
-    jobs_kpi = _kpi(response, "Trabalhos com erro")
+    jobs_kpi = _kpi(response, "Jobs in error state")
     assert jobs_kpi["value"] == 1
     assert "status=DEAD" in jobs_kpi["value_url"]
     assert [key for key, _ in response.context["donuts"]] == ["publications", "jobs"]
@@ -1843,10 +1836,10 @@ def test_dashboard_hides_empty_domain_overview_and_drops_priority_suffix(client,
     assert response.status_code == 200
     assert response.context["domain_overview"] == []
     body = without_analysis_html(response.content.decode())
-    assert "Panorama por domínio" not in body
-    assert "Pulso executivo" not in body
+    assert "Domain overview" not in body
+    assert "Executive pulse" not in body
     assert '<span class="dashboard-count">0</span>' in body
-    assert "de até 12" not in body
+    assert "of up to 12" not in body
 
 
 @pytest.mark.django_db
@@ -1947,7 +1940,7 @@ def test_disabled_governance_does_not_change_tasks_landing(client, user_factory)
 def test_unit_breakdown_rows_follow_the_tree_and_need_a_child_with_counts():
     # (pk, parent_id, code, name), as the selector query returns them; X and Y form a cycle.
     units = [
-        ("r", None, "ROOT", "Raiz"),
+        ("r", None, "ROOT", "Root"),
         ("a", "r", "DIR-A", "A"),
         ("a1", "a", "A1", "A1"),
         ("b", "r", "DIR-B", "B"),
@@ -1955,23 +1948,23 @@ def test_unit_breakdown_rows_follow_the_tree_and_need_a_child_with_counts():
         ("y", "x", "Y", "Y"),
     ]
     assert [(row["label"], row["unit"]) for row in _breakdown_rows(units)] == [
-        ("Institucional", ""),
-        ("ROOT — Raiz (registros próprios)", ""),
+        ("Organizational", ""),
+        ("ROOT — Root (own records)", ""),
         ("DIR-A — A", "a"),
         ("DIR-B — B", "b"),
     ]
-    assert [row["unit"] for row in _breakdown_rows([*units, ("o", None, "OUT", "Fora")])] == ["", "r", "o"]
+    assert [row["unit"] for row in _breakdown_rows([*units, ("o", None, "OUT", "Outside")])] == ["", "r", "o"]
     assert [row["unit_ids"] for row in _breakdown_rows(units, "a")] == [{None}, {"a"}, {"a1"}]
 
     kpis = [
         {"label": "K1", "by_unit": {None: 1, "a1": 2, "b": 1}},
         {"label": "K2", "by_unit": lambda: {"a": 1, "outside": 5}},
-        {"label": "Percentual"},
+        {"label": "Percentage"},
     ]
     breakdown = _unit_breakdown(kpis, _breakdown_rows(units))
     assert breakdown["columns"] == ["K1", "K2"]
     assert [(row["label"], row["values"]) for row in breakdown["rows"]] == [
-        ("Institucional", [1, 0]),
+        ("Organizational", [1, 0]),
         ("DIR-A — A", [2, 1]),
         ("DIR-B — B", [1, 0]),
     ]
@@ -1983,13 +1976,13 @@ def test_unit_breakdown_rows_follow_the_tree_and_need_a_child_with_counts():
     def unexpected():
         raise AssertionError("A leaf has nothing to break down")
 
-    leaf = _breakdown_rows([("l", None, "LEAF", "Folha")])
+    leaf = _breakdown_rows([("l", None, "LEAF", "Leaf")])
     assert _unit_breakdown([{"label": "K", "by_unit": unexpected}], leaf) is None
 
 
 @pytest.fixture
 def directorates():
-    root = OrganizationUnit.objects.create(code="ROOT", name="Organização")
+    root = OrganizationUnit.objects.create(code="ROOT", name="Organization")
     tree = {"root": root}
     for key, parent in [
         ("dir-a", "root"),
@@ -1999,7 +1992,7 @@ def directorates():
         ("b1", "dir-b"),
     ]:
         tree[key] = OrganizationUnit.objects.create(
-            code=key.upper(), name=f"Unidade {key.upper()}", parent=tree[parent]
+            code=key.upper(), name=f"Unit {key.upper()}", parent=tree[parent]
         )
     return tree
 
@@ -2008,9 +2001,9 @@ def _critical_services(tree, counts):
     for key, count in counts.items():
         for index in range(count):
             Service.objects.create(
-                name=f"Serviço {key} {index}",
+                name=f"Service {key} {index}",
                 service_type=ServiceType.BUSINESS,
-                description="Crítico",
+                description="Critical",
                 unit=tree[key],
                 criticality=Criticality.CRITICAL,
             )
@@ -2030,7 +2023,7 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     _critical_services(tree, {"root": 1, "dir-a": 1, "a1": 2, "b1": 1})
     shared, orphan = (
         Supplier.objects.create(legal_name=name, status=SupplierStatus.BLOCKED)
-        for name in ("Com contratos", "Sem contrato")
+        for name in ("With contracts", "Without a contract")
     )
     for number, key in [("1", "a1"), ("2", "a1"), ("3", "b1")]:
         Contract.objects.create(number=number, year=2026, object=number, supplier=shared, unit=tree[key])
@@ -2038,15 +2031,15 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     url = reverse("management:portfolio-overview")
     with CaptureQueriesContext(connection) as queries:
         response = client.get(url)
-    services, suppliers = "Serviços críticos ou de alta criticidade", "Fornecedores impedidos"
+    services, suppliers = "Critical or high-criticality services", "Blocked suppliers"
     kpis = response.context["kpis"]
     assert response.context["unit_breakdown"]["columns"] == [kpi["label"] for kpi in kpis]
     rows = _breakdown(response)
     assert [(label, values[services], values[suppliers]) for label, values in rows] == [
-        ("Institucional", 0, 1),
-        ("ROOT — Organização (registros próprios)", 1, 0),
-        ("DIR-A — Unidade DIR-A", 3, 1),
-        ("DIR-B — Unidade DIR-B", 1, 1),
+        ("Organizational", 0, 1),
+        ("ROOT — Organization (own records)", 1, 0),
+        ("DIR-A — Unit DIR-A", 3, 1),
+        ("DIR-B — Unit DIR-B", 1, 1),
     ]
     # Rows add up to the card, except suppliers, counted in every unit where they have a contract.
     for kpi in kpis:
@@ -2055,7 +2048,7 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     content = without_analysis_html(response.content.decode())
     assert 'id="unit-breakdown-title"' in content
     assert f'name="unit" value="{tree["dir-a"].pk}"' in content
-    assert "sem contrato, conta na linha Institucional" in content
+    assert "without a contract, it counts in the Organizational row" in content
 
     target = f"{url}#unit-breakdown-title"
     assert (
@@ -2065,22 +2058,22 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     assert [
         (label, values[services], values[suppliers]) for label, values in _breakdown(client.get(url))
     ] == [
-        ("DIR-A — Unidade DIR-A (registros próprios)", 1, 0),
-        ("A1 — Unidade A1", 2, 1),
+        ("DIR-A — Unit DIR-A (own records)", 1, 0),
+        ("A1 — Unit A1", 2, 1),
     ]
 
     # More directorates cost no extra query.
     _select_unit(client, None)
-    extra = OrganizationUnit.objects.create(code="DIR-C", name="Unidade DIR-C", parent=tree["root"])
-    tree["c1"] = OrganizationUnit.objects.create(code="C1", name="Unidade C1", parent=extra)
+    extra = OrganizationUnit.objects.create(code="DIR-C", name="Unit DIR-C", parent=tree["root"])
+    tree["c1"] = OrganizationUnit.objects.create(code="C1", name="Unit C1", parent=extra)
     _critical_services(tree, {"c1": 1})
     with CaptureQueriesContext(connection) as grown:
-        assert "DIR-C — Unidade DIR-C" in dict(_breakdown(client.get(url)))
+        assert "DIR-C — Unit DIR-C" in dict(_breakdown(client.get(url)))
     assert len(grown) == len(queries)
 
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
     columns = client.get(url).context["unit_breakdown"]["columns"]
-    assert "Revisões de processo atrasadas" not in columns and services in columns
+    assert "Overdue process reviews" not in columns and services in columns
 
 
 @pytest.mark.django_db
@@ -2090,8 +2083,8 @@ def test_breakdown_follows_the_read_subtree_and_skips_leaf_units(client, user_fa
     client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=tree["dir-a"]))
     response = client.get(reverse("management:portfolio-overview"))
     assert [label for label, _ in _breakdown(response)] == [
-        "DIR-A — Unidade DIR-A (registros próprios)",
-        "A1 — Unidade A1",
+        "DIR-A — Unit DIR-A (own records)",
+        "A1 — Unit A1",
     ]
     client.force_login(user_factory(role=Role.VIEWER, unit=tree["a1"]))
     for section in ("governance", "management", "portfolio"):

@@ -40,7 +40,7 @@ def _imr_indicator(unit, owner, contract, *, code, weight, active=True):
     return PerformanceIndicator.objects.create(
         code=code,
         name=code,
-        description="Indicador de teste",
+        description="Test indicator",
         unit=unit,
         owner=owner,
         contract=contract,
@@ -50,7 +50,7 @@ def _imr_indicator(unit, owner, contract, *, code, weight, active=True):
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("99.00"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Apuração mensal.",
+        calculation_method="Monthly calculation.",
         weight=Decimal(weight),
         active=active,
     )
@@ -132,7 +132,7 @@ def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
     ContractAssignment.objects.create(
         contract=contract,
         role=ContractAssignmentRole.MANAGER,
-        name="Gestora",
+        name="Manager",
         user=manager,
     )
     contract.current_end_date = timezone.localdate() + timedelta(days=90)
@@ -168,25 +168,25 @@ def test_close_contract_requires_reason_warns_and_derives_active_and_phase(contr
 
     manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
     ContractObligation.objects.create(
-        contract=contract, title="Relatório mensal", description="Entrega mensal."
+        contract=contract, title="Monthly report", description="Monthly delivery."
     )
 
     warnings = close_contract_warnings(contract)
-    assert any("obrigação pendente" in str(issue) for issue in warnings)
+    assert any("pending obligation" in str(issue) for issue in warnings)
 
-    with pytest.raises(ValidationError, match="motivo"):
+    with pytest.raises(ValidationError, match="reason for"):
         close_contract(actor=manager, contract=contract, reason="")
 
-    closed = close_contract(actor=manager, contract=contract, reason="Objeto entregue e aceito.")
+    closed = close_contract(actor=manager, contract=contract, reason="Deliverable delivered and accepted.")
     assert (closed.status, closed.active, closed.phase) == (ContractStatus.CLOSED, False, "CLOSED")
 
-    with pytest.raises(ValidationError, match="já está encerrado"):
-        close_contract(actor=manager, contract=closed, reason="Novamente.")
+    with pytest.raises(ValidationError, match="is already closed"):
+        close_contract(actor=manager, contract=closed, reason="Again.")
 
-    with pytest.raises(ValidationError, match="motivo"):
+    with pytest.raises(ValidationError, match="reason for"):
         reopen_contract(actor=manager, contract=closed, reason="")
 
-    reopened = reopen_contract(actor=manager, contract=closed, reason="Retomada de execução.")
+    reopened = reopen_contract(actor=manager, contract=closed, reason="Execution resumed.")
     assert (reopened.status, reopened.active) == (ContractStatus.NORMAL, True)
     assert reopened.phase != "CLOSED"
 
@@ -200,10 +200,10 @@ def test_reopen_contract_restores_the_phase_it_had_before_closing(contract, unit
     contract.phase = ContractPhase.PROCUREMENT
     contract.save(update_fields=["phase", "updated_at"])
 
-    closed = close_contract(actor=manager, contract=contract, reason="Objeto entregue e aceito.")
+    closed = close_contract(actor=manager, contract=contract, reason="Deliverable delivered and accepted.")
     assert closed.phase == ContractPhase.CLOSED
 
-    reopened = reopen_contract(actor=manager, contract=closed, reason="Retomada de execução.")
+    reopened = reopen_contract(actor=manager, contract=closed, reason="Execution resumed.")
     assert reopened.phase == ContractPhase.PROCUREMENT
 
 
@@ -229,7 +229,9 @@ def test_contract_api_rejects_status_bypass_and_close_reopen_actions_require_rea
     missing_reason = client.post(close_url, {}, content_type="application/json")
     assert missing_reason.status_code == 400
 
-    closed = client.post(close_url, {"reason": "Objeto entregue e aceito."}, content_type="application/json")
+    closed = client.post(
+        close_url, {"reason": "Deliverable delivered and accepted."}, content_type="application/json"
+    )
     assert closed.status_code == 200, closed.content
     body = closed.json()
     assert (body["status"], body["active"]) == (ContractStatus.CLOSED, False)
@@ -245,7 +247,7 @@ def test_contract_api_rejects_status_bypass_and_close_reopen_actions_require_rea
     )
     assert bypass_reopen.status_code == 400
 
-    reopened = client.post(reopen_url, {"reason": "Retomada de execução."}, content_type="application/json")
+    reopened = client.post(reopen_url, {"reason": "Execution resumed."}, content_type="application/json")
     assert reopened.status_code == 200, reopened.content
     assert reopened.json()["status"] == ContractStatus.NORMAL
     assert AuditEvent.objects.filter(
@@ -256,12 +258,12 @@ def test_contract_api_rejects_status_bypass_and_close_reopen_actions_require_rea
 @pytest.mark.django_db
 def test_alerts_reach_substitute_inspector(contract, user_factory):
     substitute = user_factory(role=None)
-    substitute.email = "substituto@example.gov.br"
+    substitute.email = "substitute@example.gov.br"
     substitute.save()
     ContractAssignment.objects.create(
         contract=contract,
         role=ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
-        name="Fiscal substituto",
+        name="Substitute inspector",
         user=substitute,
     )
     contract.current_end_date = timezone.localdate() + timedelta(days=90)
@@ -300,17 +302,17 @@ def test_assignment_form_derives_name_from_user_and_warns_when_no_user(client, c
         create_url,
         {
             "role": "INSPECTOR",
-            "name": "Fiscal externo",
+            "name": "External inspector",
             "active": "on",
-            "act_reference": "Portaria 12/2026",
+            "act_reference": "Ordinance 12/2026",
             "starts_on": "2026-01-01",
             "ends_on": "2026-12-31",
         },
     )
     assert response.status_code == 302
     external = ContractAssignment.objects.get(role="INSPECTOR")
-    assert external.name == "Fiscal externo"
-    assert external.act_reference == "Portaria 12/2026"
+    assert external.name == "External inspector"
+    assert external.act_reference == "Ordinance 12/2026"
 
     detail = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert "ui-tone-warning" in detail.content.decode()
@@ -322,7 +324,7 @@ def test_alerts_catch_up_after_a_missed_milestone(contract, user_factory):
     ContractAssignment.objects.create(
         contract=contract,
         role=ContractAssignmentRole.MANAGER,
-        name="Gestora",
+        name="Manager",
         user=manager,
     )
     contract.current_end_date = timezone.localdate() + timedelta(days=88)
@@ -338,7 +340,7 @@ def test_alerts_skip_contracts_without_renewal(contract, user_factory, status):
     ContractAssignment.objects.create(
         contract=contract,
         role=ContractAssignmentRole.MANAGER,
-        name="Gestora",
+        name="Manager",
         user=user_factory(role=None),
     )
     contract.current_end_date = timezone.localdate() + timedelta(days=30)
@@ -351,7 +353,7 @@ def test_alerts_skip_contracts_without_renewal(contract, user_factory, status):
 @pytest.mark.django_db
 def test_moving_instrument_recalculates_previous_contract(contract):
     other = Contract.objects.create(
-        number="11", year=2026, object="Outro", supplier=contract.supplier, unit=contract.unit
+        number="11", year=2026, object="Other", supplier=contract.supplier, unit=contract.unit
     )
     end_date = timezone.localdate() + timedelta(days=30)
     instrument = ContractInstrument.objects.create(
@@ -387,7 +389,7 @@ def test_weighted_attainment_math_and_zero_weight_case(contract, unit, user_fact
         contract=contract,
         reference_month=timezone.localdate().replace(day=1),
         prepared_by=owner,
-        summary="Revisão de teste.",
+        summary="Test review.",
         gross_amount=Decimal("1000.00"),
         recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
     )
@@ -416,7 +418,7 @@ def test_weighted_attainment_frozen_on_approval(contract, unit, user_factory):
         contract=contract,
         reference_month=timezone.localdate().replace(day=1),
         prepared_by=inspector,
-        summary="Revisão de teste.",
+        summary="Test review.",
         gross_amount=Decimal("1000.00"),
         recommendation=AcceptanceRecommendation.ACCEPT,
     )

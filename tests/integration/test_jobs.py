@@ -25,7 +25,7 @@ def test_job_idempotency_claim_retry_and_recovery(settings):
     claimed = BackgroundJob.claim("worker-a")
     assert claimed.pk == first.pk
     assert claimed.status == JobStatus.RUNNING
-    claimed.fail(RuntimeError("temporário"))
+    claimed.fail(RuntimeError("temporary"))
     claimed.refresh_from_db()
     assert claimed.status == JobStatus.RETRY
     claimed.status = JobStatus.RUNNING
@@ -50,7 +50,7 @@ def test_expired_worker_cannot_overwrite_new_attempt(settings, outcome):
     if outcome == "success":
         expired.succeed({"obsolete": True})
     else:
-        expired.fail(RuntimeError("Falha de uma tentativa expirada"))
+        expired.fail(RuntimeError("Failure of an expired attempt"))
     replacement.refresh_from_db()
     assert replacement.status == JobStatus.RUNNING
     assert replacement.locked_by == "worker-b"
@@ -81,21 +81,21 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
     grant_job_operation(admin)
     connection = GLPIConnection.objects.create(
-        name="GLPI sensível",
+        name="Sensitive GLPI",
         base_url="https://glpi.example.test",
         version=GLPIVersion.V10,
-        app_token="segredo-conexao",
-        user_token="segredo-usuario",
+        app_token="secret-connection",
+        user_token="secret-user",
     )
     job = BackgroundJob.objects.create(
         job_type="integration.sensitive",
         payload={
             "connection_id": str(connection.pk),
-            "credentials": {"client_secret": "segredo-payload"},
+            "credentials": {"client_secret": "secret-payload"},
         },
-        result={"access_token": "segredo-resultado", "processed": 3},
+        result={"access_token": "secret-result", "processed": 3},
         status=JobStatus.DEAD,
-        last_error="Authorization: Bearer segredo-erro; app token segredo-conexao",
+        last_error="Authorization: Bearer secret-error; app token secret-connection",
     )
     client.force_login(admin)
 
@@ -104,18 +104,18 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
     assert response.status_code == 200
     body = response.content.decode()
     assert body.count("[protected]") >= 3
-    assert "segredo-payload" not in body
-    assert "segredo-resultado" not in body
-    assert "segredo-erro" not in body
-    assert "segredo-conexao" not in body
+    assert "secret-payload" not in body
+    assert "secret-result" not in body
+    assert "secret-error" not in body
+    assert "secret-connection" not in body
 
     list_response = client.get("/manage/operation/queue/")
 
     assert list_response.status_code == 200
     list_body = list_response.content.decode()
     assert "[protected]" in list_body
-    assert "segredo-erro" not in list_body
-    assert "segredo-conexao" not in list_body
+    assert "secret-error" not in list_body
+    assert "secret-connection" not in list_body
 
 
 @pytest.mark.django_db

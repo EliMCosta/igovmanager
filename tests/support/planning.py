@@ -96,14 +96,14 @@ def _future_year(value: date, years: int) -> date:
         return value.replace(year=value.year + years, day=28)
 
 
-def _blank_pdf(name: str = "documento.pdf", *, javascript: bool = False, encrypted: bool = False):
+def _blank_pdf(name: str = "document.pdf", *, javascript: bool = False, encrypted: bool = False):
     output = BytesIO()
     writer = PdfWriter()
     writer.add_blank_page(width=595, height=842)
     if javascript:
-        writer.add_js("app.alert('conteudo ativo')")
+        writer.add_js("app.alert('active content')")
     if encrypted:
-        writer.encrypt("senha")
+        writer.encrypt("password")
     writer.write(output)
     return SimpleUploadedFile(name, output.getvalue(), content_type="application/pdf")
 
@@ -113,7 +113,7 @@ def _decision(reference: str) -> dict:
         "outcome": PlanningDecisionOutcome.APPROVED,
         "reference": reference,
         "decided_on": timezone.localdate(),
-        "opinion": "Aprovado após análise colegiada.",
+        "opinion": "Approved after collegiate review.",
         "evidence_url": f"https://atas.example.invalid/{reference.lower()}",
     }
 
@@ -147,14 +147,14 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
         RoleAssignment.objects.get_or_create(user=approver, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     body = GovernanceBody.objects.create(
         code=f"CGTIC-PLAN-{suffix}",
-        name=f"Comitê de planejamento {suffix}",
-        mandate="Deliberar o planejamento de TIC.",
+        name=f"Planning committee {suffix}",
+        mandate="Deliberate on IT planning.",
         chair=approver,
     )
     body.members.add(approver)
     cycle = PlanningCycle.objects.create(
         code=f"PLAN-{suffix}",
-        title=f"Planejamento de TIC {suffix}",
+        title=f"IT planning {suffix}",
         mode=mode,
         scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
         template=PlanningTemplate.objects.get_or_create(
@@ -187,7 +187,7 @@ def _tactical_plan(cycle: PlanningCycle, unit=None):
     unit = unit or (
         cycle.covered_units.order_by("code").first()
         or OrganizationUnit.objects.get_or_create(
-            code=f"UT-{cycle.code}"[:32], defaults={"name": f"Unidade tática {cycle.code}"}
+            code=f"UT-{cycle.code}"[:32], defaults={"name": f"Tactical unit {cycle.code}"}
         )[0]
     )
     return create_tactical_plan(
@@ -218,11 +218,11 @@ def _institutional_context(
     institutional_revision = GuidingDocumentRevision.objects.create(
         document=institutional_plan,
         revision=1,
-        title=f"Plano Estratégico Institucional de {cycle.code}",
-        summary="Plano institucional usado como fonte da cascata estratégica.",
+        title=f"Institutional Strategic Plan for {cycle.code}",
+        summary="Institutional plan used as the source of the strategic cascade.",
         issuer="Senior management",
         reference=f"PEI-{cycle.code}-R1",
-        jurisdiction="Institucional",
+        jurisdiction="Institutional",
         approval_body=cycle.preparation_body,
         published_on=today,
         effective_from=today,
@@ -245,19 +245,19 @@ def _institutional_context(
                 objective=institutional_objective,
                 document_revision=institutional_revision,
                 title=(
-                    "Ampliar a continuidade dos serviços institucionais"
+                    "Expand the continuity of institutional services"
                     if number == 1
-                    else "Elevar a qualidade dos serviços institucionais"
+                    else "Raise the quality of institutional services"
                 ),
                 description=(
-                    "Orientar capacidades institucionais resilientes e mensuráveis."
+                    "Guide resilient and measurable institutional capabilities."
                     if number == 1
-                    else "Orientar resultados institucionais confiáveis e verificáveis."
+                    else "Guide reliable and verifiable institutional results."
                 ),
                 expected_outcome=(
-                    "Serviços prioritários com continuidade demonstrada."
+                    "Priority services with demonstrated continuity."
                     if number == 1
-                    else "Serviços prioritários com qualidade demonstrada."
+                    else "Priority services with demonstrated quality."
                 ),
                 sort_order=number * 10,
                 visibility=PlanningVisibility.PUBLIC,
@@ -286,33 +286,33 @@ def _approved_foundation(
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Oficinas participativas e análise documental.",
-        organizational_strategies="Institutional strategy e governo digital.",
-        work_plan="Preparar, diagnosticar, planejar, deliberar e publicar.",
+        ict_mission="Enable institutional objectives through IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Participatory workshops and document analysis.",
+        organizational_strategies="Institutional strategy and digital government.",
+        work_plan="Prepare, diagnose, plan, deliberate and publish.",
         preparation_visibility=PlanningVisibility.PUBLIC,
         work_start=today,
         work_end=today + timedelta(days=120),
-        previous_plan_results="O plano anterior alcançou resultados parciais.",
-        ict_organization="Unidade central de TIC.",
-        execution_capacity="Capacidade dimensionada para as ações priorizadas.",
+        previous_plan_results="The previous plan achieved partial results.",
+        ict_organization="Central IT unit.",
+        execution_capacity="Capacity sized for the prioritized actions.",
         diagnosis_visibility=PlanningVisibility.PUBLIC,
         created_by=manager,
     )
     PlanningReferenceDocument.objects.create(
         foundation=foundation,
         code="GUIA",
-        title="Guia de planejamento de TI",
-        description="Referência metodológica.",
+        title="IT planning guide",
+        description="Methodological reference.",
         url="https://www.gov.br/governodigital/",
         visibility=PlanningVisibility.PUBLIC,
     )
     PlanningPrinciple.objects.create(
         foundation=foundation,
         code="VALOR",
-        title="Valor público",
-        description="Priorizar resultados mensuráveis.",
+        title="Public value",
+        description="Prioritize measurable results.",
         source="Institutional strategy",
         visibility=PlanningVisibility.PUBLIC,
     )
@@ -330,15 +330,15 @@ def _approved_foundation(
     criterion = PlanningPriorityCriterion.objects.create(
         foundation=foundation,
         code="VALOR",
-        name="Valor público",
-        description="Contribuição para os resultados institucionais.",
+        name="Public value",
+        description="Contribution to institutional results.",
         weight=Decimal("100.00"),
         visibility=PlanningVisibility.PUBLIC,
     )
     campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
-        title="Coleta de necessidades",
-        instructions="Descreva problema e resultado esperado.",
+        title="Needs collection",
+        instructions="Describe the problem and the expected result.",
         starts_on=today,
         ends_on=today + timedelta(days=30),
         created_by=manager,
@@ -350,10 +350,10 @@ def _approved_foundation(
         unit=unit,
         requester=manager,
         category=PlanningNeedCategory.SERVICE,
-        title="Elevar a resiliência dos serviços",
-        description="Eliminar pontos únicos de falha.",
-        justification="Serviços críticos dependem de componentes sem redundância.",
-        expected_outcome="Recuperação testada e mensurada.",
+        title="Increase service resilience",
+        description="Eliminate single points of failure.",
+        justification="Critical services depend on components without redundancy.",
+        expected_outcome="Tested and measured recovery.",
         alignment_rationale="Digital service reliability.",
         visibility=PlanningVisibility.PUBLIC,
     )
@@ -362,7 +362,7 @@ def _approved_foundation(
             need=need,
             institutional_objective_version=institutional_objective_version,
             rationale=(
-                "A necessidade contribui diretamente para o resultado institucional "
+                "The need contributes directly to the institutional result "
                 f"{institutional_objective_version.code}."
             ),
             visibility=PlanningVisibility.PUBLIC,
@@ -370,7 +370,7 @@ def _approved_foundation(
     submit_need(need, manager)
     triage_need(need, manager, outcome=PlanningNeedState.ACCEPTED)
     close_need_campaign(campaign, manager)
-    score_need(need, manager, {criterion.code: (5, "Impacto institucional elevado.")})
+    score_need(need, manager, {criterion.code: (5, "High institutional impact.")})
     consolidate_need_campaign(campaign, manager)
     submit_inventory(foundation, manager, approver)
     decide_inventory(foundation, approver, **{**_decision("ATA-INVENTARIO"), "outcome": decision_outcome})
@@ -394,8 +394,8 @@ def _revision(plan, foundation, manager, *, strategic=None, predecessor=None):
         start_date=start,
         end_date=_future_year(start, 3),
         next_review=start + timedelta(days=300),
-        presentation="Planejamento orientado a valor público.",
-        introduction="O plano integra estratégia, ações, recursos e riscos.",
+        presentation="Planning oriented to public value.",
+        introduction="The plan integrates strategy, actions, resources and risks.",
         narrative_visibility=PlanningVisibility.PUBLIC,
         created_by=manager,
     )
@@ -429,8 +429,8 @@ def _strategic_content(
     objective = ICTStrategicObjectiveVersion.objects.create(
         objective=identity,
         plan_revision=revision,
-        title="Elevar a confiabilidade digital",
-        description=("Descrição estratégica revisada." if changed else "Reduzir interrupções relevantes."),
+        title="Increase digital reliability",
+        description=("Revised strategic description." if changed else "Reduce relevant outages."),
         target_description="Achieve consolidated availability of 99.9%.",
         start_date=revision.start_date,
         target_date=revision.end_date,
@@ -448,7 +448,7 @@ def _strategic_content(
     ICTObjectiveAlignment.objects.create(
         ict_objective_version=objective,
         institutional_objective_version=source_objective,
-        contribution="O OETIC transforma o resultado institucional em disponibilidade mensurável.",
+        contribution="The IT strategic objective turns the institutional result into measurable availability.",
         visibility=PlanningVisibility.PUBLIC,
     )
     unit_of_measure, _ = ReferenceValue.objects.get_or_create(
@@ -461,8 +461,8 @@ def _strategic_content(
         unit=None,
         code=indicator_code,
         defaults={
-            "name": "Disponibilidade",
-            "description": "Disponibilidade consolidada dos serviços críticos.",
+            "name": "Availability",
+            "description": "Consolidated availability of critical services.",
             "owner": manager,
             "objective": identity,
             "unit_of_measure": unit_of_measure,
@@ -471,7 +471,7 @@ def _strategic_content(
             "direction": IndicatorDirection.AT_LEAST,
             "target_value": Decimal("99.9000"),
             "periodicity": revision.plan.cycle.monitoring_cadence,
-            "calculation_method": "Minutos disponíveis divididos pelos minutos previstos.",
+            "calculation_method": "Available minutes divided by planned minutes.",
         },
     )
     indicator = PlanningIndicatorCommitment.objects.create(
@@ -487,9 +487,9 @@ def _strategic_content(
         macro_goal = PlanningGoal.objects.create(
             plan_revision=revision,
             code=f"MACRO-{code}",
-            title="Resultado estratégico",
-            description="Capacidade institucional pretendida",
-            target_description="Disponibilidade institucional",
+            title="Strategic result",
+            description="Intended institutional capability",
+            target_description="Institutional availability",
             target_date=revision.end_date,
             owner=manager,
             strategic_objective=objective,
@@ -499,14 +499,14 @@ def _strategic_content(
             plan_revision=revision,
             goal=macro_goal,
             code=f"MACRO-{code}",
-            title="Elevar capacidade institucional",
-            description="Escopo macro aprovado",
+            title="Increase institutional capability",
+            description="Approved macro scope",
             owner=manager,
             planned_start=revision.start_date,
             planned_end=revision.end_date,
             estimated_cost=Decimal("100000.00"),
-            preliminary_analysis="Catálogo e alternativas avaliados preliminarmente",
-            monitoring_method="Avaliação anual pelo indicador institucional",
+            preliminary_analysis="Catalog and alternatives preliminarily assessed",
+            monitoring_method="Annual assessment through the institutional indicator",
         )
         if revision.predecessor_id:
             macro.predecessor_action = revision.predecessor.planningactions.filter(code=macro.code).first()
@@ -515,8 +515,8 @@ def _strategic_content(
             plan_revision=revision,
             action=macro,
             fiscal_year=revision.start_date.year,
-            category="Limite estratégico",
-            funding_source="Orçamento institucional",
+            category="Strategic ceiling",
+            funding_source="Institutional budget",
             planned_amount=Decimal("100000.00"),
         )
         need = PlanningNeed.objects.filter(campaign__foundation=revision.foundation, state="ACCEPTED").first()
@@ -530,8 +530,8 @@ def _tactical_content(revision, objective, need, manager):
     tactical = PlanningTacticalObjective.objects.create(
         plan_revision=revision,
         code="OT-001",
-        title="Garantir serviços resilientes",
-        description="Objetivo tático derivado do OETIC.",
+        title="Ensure resilient services",
+        description="Tactical objective derived from the IT strategic objective.",
         owner=manager,
         strategic_objective=objective,
         visibility=PlanningVisibility.PUBLIC,
@@ -539,8 +539,8 @@ def _tactical_content(revision, objective, need, manager):
     operational = PlanningOperationalObjective.objects.create(
         plan_revision=revision,
         code="OO-001",
-        title="Eliminar pontos únicos de falha",
-        description="Objetivo operacional do período.",
+        title="Eliminate single points of failure",
+        description="Operational objective for the period.",
         owner=manager,
         tactical_objective=tactical,
         visibility=PlanningVisibility.PUBLIC,
@@ -552,8 +552,8 @@ def _tactical_content(revision, objective, need, manager):
         unit=None,
         code="IND-OP-001",
         defaults={
-            "name": "Componentes redundantes",
-            "description": "Percentual de componentes críticos com redundância.",
+            "name": "Redundant components",
+            "description": "Percentage of critical components with redundancy.",
             "owner": manager,
             "objective": objective.objective,
             "unit_of_measure": unit_of_measure,
@@ -562,7 +562,7 @@ def _tactical_content(revision, objective, need, manager):
             "direction": IndicatorDirection.AT_LEAST,
             "target_value": Decimal("100.0000"),
             "periodicity": revision.plan.cycle.monitoring_cadence,
-            "calculation_method": "Componentes redundantes divididos pelos componentes críticos.",
+            "calculation_method": "Redundant components divided by critical components.",
         },
     )
     commitment = PlanningIndicatorCommitment.objects.create(
@@ -577,9 +577,9 @@ def _tactical_content(revision, objective, need, manager):
     goal = PlanningGoal.objects.create(
         plan_revision=revision,
         code="META-001",
-        title="Aumentar disponibilidade",
-        description="Meta operacional do período.",
-        target_description="Atingir 100% de redundância.",
+        title="Increase availability",
+        description="Operational goal for the period.",
+        target_description="Reach 100% redundancy.",
         target_date=revision.start_date + timedelta(days=120),
         owner=manager,
         operational_objective=operational,
@@ -592,16 +592,16 @@ def _tactical_content(revision, objective, need, manager):
         operational_objective=operational,
         goal=goal,
         code="ACAO-001",
-        title="Implantar redundância",
-        description="Eliminar pontos únicos de falha.",
+        title="Deploy redundancy",
+        description="Eliminate single points of failure.",
         owner=manager,
         planned_start=revision.start_date,
         planned_end=revision.start_date + timedelta(days=100),
         estimated_cost=Decimal("100000.00"),
         visibility=PlanningVisibility.PUBLIC,
         estimated_person_days=Decimal("2"),
-        monitoring_method="Acompanhamento mensal pela coordenação e avaliação do resultado em 90 dias.",
-        handover_requirements="Responsável operacional confirma suporte, conhecimento, monitoramento e recuperação.",
+        monitoring_method="Monthly follow-up by the coordination and result assessment within 90 days.",
+        handover_requirements="Operations owner confirms support, knowledge, monitoring and recovery.",
         strategic_action=revision.strategic_plan_revision.planningactions.filter(
             goal__strategic_objective=objective
         ).first()
@@ -615,9 +615,9 @@ def _tactical_content(revision, objective, need, manager):
     PlanningPersonnelAction.objects.create(
         plan_revision=revision,
         code="PES-001",
-        title="Capacitar equipe",
-        competency_gap="Operação resiliente.",
-        planned_response="Treinamento e exercício prático.",
+        title="Train the team",
+        competency_gap="Resilient operation.",
+        planned_response="Training and hands-on exercise.",
         owner=manager,
         due_date=revision.start_date + timedelta(days=80),
         visibility=PlanningVisibility.PUBLIC,
@@ -626,7 +626,7 @@ def _tactical_content(revision, objective, need, manager):
         plan_revision=revision,
         action=action,
         fiscal_year=revision.start_date.year,
-        category="Infraestrutura",
+        category="Infrastructure",
         funding_source="Institutional budget",
         expense_nature="3.3.90.40",
         planned_amount=Decimal("100000.00"),
@@ -634,21 +634,21 @@ def _tactical_content(revision, objective, need, manager):
     )
     PlanningCriticalSuccessFactor.objects.create(
         plan_revision=revision,
-        title="Patrocínio executivo",
-        description="Decisões tempestivas sobre recursos.",
+        title="Executive sponsorship",
+        description="Timely decisions on resources.",
         visibility=PlanningVisibility.PUBLIC,
     )
     risk = PlanningRisk.objects.create(
         plan_revision=revision,
         action=action,
         code="RISCO-001",
-        title="Atraso na contratação",
-        description="O processo pode exceder o prazo planejado.",
+        title="Procurement delay",
+        description="The process may exceed the planned deadline.",
         probability=3,
         impact=3,
-        risk_register_justification="Desvio restrito ao cronograma da ação, abaixo dos limites de escalada; acompanhamento no plano.",
+        risk_register_justification="Deviation limited to the action schedule, below escalation thresholds; tracked in the plan.",
         response=PlanningRiskResponse.MITIGATE,
-        treatment="Antecipar estudos técnicos.",
+        treatment="Bring technical studies forward.",
         owner=manager,
         due_date=revision.start_date + timedelta(days=60),
         visibility=PlanningVisibility.PUBLIC,
@@ -663,7 +663,7 @@ def _tactical_content(revision, objective, need, manager):
             "available_budget": 100000,
             "available_person_days": 100,
             "operating_person_days": 20,
-            "assumptions": "Capacidade e orçamento confirmados para a equipe",
+            "assumptions": "Capacity and budget confirmed for the team",
         },
     )
     _solution_for_action(action, need)
@@ -713,13 +713,13 @@ def _solution_for_action(action, need):
     action.needs.add(need)
     choice = assurance_models.PlanningSolutionOption.objects.create(
         solution=solution,
-        title="Sustentar capacidade atual",
+        title="Sustain current capability",
         approach="NO_CHANGE",
-        description="Capacidade existente atende ao horizonte",
-        expected_benefit="Disponibilidade",
-        risks="Adoção monitorada",
+        description="Existing capability covers the horizon",
+        expected_benefit="Availability",
+        risks="Monitored adoption",
         person_days=2,
-        assumptions="Comparação documentada de alternativas",
+        assumptions="Documented comparison of alternatives",
     )
     assessment = planning_assurance.save_assessment(
         revision.plan.cycle.owner,
@@ -728,14 +728,14 @@ def _solution_for_action(action, need):
             "plan_revision": revision,
             "solution": solution,
             "option": choice,
-            "requirements": "Disponibilidade institucional",
-            "catalog_analysis": "Catálogo, iniciativas existentes e alternativas avaliados",
+            "requirements": "Institutional availability",
+            "catalog_analysis": "Catalog, existing initiatives and alternatives assessed",
             "conclusion": "GAP",
             "dimensions": {
                 key: {
                     "applicable": True,
-                    "conclusion": "Análise concluída",
-                    "evidence": "Evidência da equipe e área responsável",
+                    "conclusion": "Analysis completed",
+                    "evidence": "Evidence from the team and responsible area",
                 }
                 for key in planning_assurance.DIMENSIONS
             },
@@ -746,7 +746,7 @@ def _solution_for_action(action, need):
         revision.plan.cycle.owner,
         need.inventory_item,
         choice,
-        "Alternativas avaliadas e situação atual selecionada",
+        "Alternatives assessed and current situation selected",
     )
 
     return solution

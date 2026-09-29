@@ -53,16 +53,16 @@ def test_plan_publication_rejects_malformed_reviewer_without_changing_state(
         resource_type="PLAN",
         resource_id=plan.pk,
         slug="review-plan",
-        title="Plano em revisão editorial",
+        title="Plan under editorial review",
         created_by=admin,
         updated_by=admin,
         state="REVIEW" if action == "reassign" else "DRAFT",
-        draft_payload={"title": "Conteúdo preservado"},
+        draft_payload={"title": "Preserved content"},
     )
     client.force_login(admin)
     route = reverse(f"management:publication-{action}", args=[publication.pk])
     for reviewer in ("invalid-user", "", "99999999999999999999999999999999999999999999999999999"):
-        response = client.post(route, {"reviewer": reviewer, "reason": "Revisor indisponível"})
+        response = client.post(route, {"reviewer": reviewer, "reason": "Reviewer unavailable"})
         assert response.status_code == 302
         assert without_analysis(response.url) == reverse(
             "management:publication-detail", args=[publication.pk]
@@ -70,7 +70,7 @@ def test_plan_publication_rejects_malformed_reviewer_without_changing_state(
         publication.refresh_from_db()
         assert publication.state == ("REVIEW" if action == "reassign" else "DRAFT")
         assert publication.reviewer_id is None
-        assert publication.draft_payload == {"title": "Conteúdo preservado"}
+        assert publication.draft_payload == {"title": "Preserved content"}
 
 
 @pytest.mark.parametrize("action", ["submit", "reassign"])
@@ -80,7 +80,7 @@ def test_plan_publication_api_rejects_malformed_reviewer(client, planning_case, 
         resource_type="PLAN",
         resource_id=planning_case[5].plan_id,
         slug="api-review-plan",
-        title="Plano em revisão",
+        title="Plan under review",
         created_by=admin,
         updated_by=admin,
         state="REVIEW" if action == "reassign" else "DRAFT",
@@ -89,7 +89,7 @@ def test_plan_publication_api_rejects_malformed_reviewer(client, planning_case, 
     for reviewer in ("invalid-user", "", "9" * 60, [], {}, None):
         response = client.post(
             f"/api/v1/operation/publications/{publication.pk}/{action}/",
-            {"reviewer": reviewer, "reason": "Revisor indisponível"},
+            {"reviewer": reviewer, "reason": "Reviewer unavailable"},
             content_type="application/json",
         )
         assert response.status_code == 400
@@ -134,8 +134,8 @@ def test_planning_project_api_rejects_malformed_operation(client, planning_case)
         actor=admin,
         manager=admin,
         code="API-OPERATION",
-        title="Projeto",
-        description="Projeto para validação",
+        title="Project",
+        description="Project for validation",
         planned_start=today,
         planned_end=today + timedelta(days=30),
     )

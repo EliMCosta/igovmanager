@@ -21,8 +21,8 @@ def project_values(user_factory):
         "actor": actor,
         "manager": actor,
         "code": "ROLES",
-        "title": "Responsáveis por abordagem",
-        "description": "Projeto de teste",
+        "title": "Responsibilities by approach",
+        "description": "Test project",
         "planned_start": date(2026, 1, 1),
         "planned_end": date(2026, 12, 31),
     }
@@ -126,7 +126,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
     from work.project_services import create_baseline, save_resource
     from work.services import add_project_member, create_task
 
-    role = AccessRole.objects.create(code="PROJECT_CREATOR", name="Gestor de projetos")
+    role = AccessRole.objects.create(code="PROJECT_CREATOR", name="Project manager")
     role.capabilities.add(
         *Capability.objects.filter(
             code__in={
@@ -145,8 +145,8 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         manager=manager,
         unit=unit,
         code="OWNER-ACCESS",
-        title="Projeto com gestão delimitada",
-        description="Permissões por projeto",
+        title="Project with bounded management",
+        description="Per-project permissions",
         planned_start=date(2026, 1, 1),
         planned_end=date(2026, 12, 31),
     )
@@ -155,12 +155,12 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         actor=creator,
         project=project,
         assignee=manager,
-        title="Pacote",
+        title="Package",
         structure_type="PACKAGE",
     )
     assert not project.memberships.filter(user=creator).exists()
     cost_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
-    cost_values = {"delivery": str(package.pk), "description": "Suporte", "estimated": "100", "actual": "0"}
+    cost_values = {"delivery": str(package.pk), "description": "Support", "estimated": "100", "actual": "0"}
     from tests.support.planning_helpers import link_project_product
 
     link_project_product(project, product_manager)
@@ -172,7 +172,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         assert (
             client.patch(
                 f"/api/v1/portfolio/projects/{project.pk}/",
-                {"title": f"Atualizado por {user.pk}"},
+                {"title": f"Updated by {user.pk}"},
                 content_type="application/json",
             ).status_code
             == 200
@@ -185,7 +185,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         assert (
             client.patch(
                 f"/api/v1/portfolio/projects/{project.pk}/",
-                {"title": "Alteração indevida"},
+                {"title": "Improper change"},
                 content_type="application/json",
             ).status_code
             == 403
@@ -193,16 +193,16 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         assert client.post(cost_url, cost_values).status_code == 403
         assert client.get(reverse("management:project-edit", args=[project.pk])).status_code == 403
         with pytest.raises(PermissionDenied):
-            update_project(actor=user, project=project, title="Alteração indevida")
+            update_project(actor=user, project=project, title="Improper change")
         with pytest.raises(PermissionDenied):
             save_resource(
                 actor=user, project=project, kind="costs", values={**cost_values, "delivery": package}
             )
         with pytest.raises(PermissionDenied):
-            create_baseline(actor=user, project=project, title="Indevida", justification="Teste")
+            create_baseline(actor=user, project=project, title="Improper", justification="Test")
     assert project.costs.count() == 2
     project.refresh_from_db()
-    assert project.title != "Alteração indevida"
+    assert project.title != "Improper change"
 
 
 def test_reassigning_principal_revokes_old_manager_but_preserves_creator(project_values, user_factory):
@@ -267,7 +267,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
     plan_execution(project=project)
     project = transition_project(actor=manager, project=project, target_status="ACTIVE")
     add_project_member(actor=manager, project=project, user=member, unit=project.unit)
-    task = create_task(actor=manager, project=project, assignee=member, title="Entrega do integrante")
+    task = create_task(actor=manager, project=project, assignee=member, title="Member delivery")
     assert can_execute_task(manager, task)
     client.force_login(manager)
     detail = client.get(reverse("management:task-detail", args=[task.pk]))
@@ -275,12 +275,12 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
     assert detail.context["can_execute"]
     response = client.patch(
         f"/api/v1/tasks/{task.pk}/",
-        {"title": "Entrega revisada pelo gestor"},
+        {"title": "Delivery revised by the manager"},
         content_type="application/json",
     )
     assert response.status_code == 200, response.content
     task.refresh_from_db()
-    assert task.title == "Entrega revisada pelo gestor"
+    assert task.title == "Delivery revised by the manager"
     move_card(actor=manager, task=task, version=task.updated_at.isoformat(), action="start")
     for action, status in [
         ("wait", "WAITING"),
@@ -289,7 +289,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
         ("done", "DONE"),
     ]:
         response = client.post(
-            f"/api/v1/tasks/{task.pk}/{action}/", {"justification": "Atualização pelo gestor"}
+            f"/api/v1/tasks/{task.pk}/{action}/", {"justification": "Update by the manager"}
         )
         assert response.status_code == 200, response.content
         task.refresh_from_db()
@@ -312,12 +312,12 @@ def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(p
     project = create_project(**project_values)
     add_project_member(actor=manager, project=project, user=outsider, unit=project.unit)
     add_project_member(actor=manager, project=project, user=member, unit=project.unit)
-    task = create_task(actor=manager, project=project, assignee=member, title="Entrega restrita")
+    task = create_task(actor=manager, project=project, assignee=member, title="Restricted delivery")
     assert not can_execute_task(outsider, task)
     with pytest.raises(PermissionDenied):
-        transition_task(actor=outsider, task=task, action="block", justification="Indevido")
+        transition_task(actor=outsider, task=task, action="block", justification="Improper")
     role = manager.role_assignments.get(role_id="TEST_WORK_MANAGER").role
     role.capabilities.remove(Capability.objects.get(pk="management.tasks.execute"))
     assert not can_execute_task(manager, task)
     with pytest.raises(PermissionDenied):
-        transition_task(actor=manager, task=task, action="block", justification="Sem permissão")
+        transition_task(actor=manager, task=task, action="block", justification="No permission")

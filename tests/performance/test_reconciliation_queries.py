@@ -18,7 +18,7 @@ def test_source_save_query_count_does_not_grow_with_owner_open_items(unit, user_
         QuerySet(GovernanceRisk).bulk_create([_risk(unit, owner, f"Q-{i}") for i in range(existing, total)])
         reconcile_responsibilities({owner.pk})
         risk = GovernanceRisk.objects.filter(owner=owner).first()
-        risk.title = f"Revisado {total}"
+        risk.title = f"Reviewed {total}"
         with CaptureQueriesContext(connection) as queries:
             risk.save()
         return len(queries)

@@ -8,7 +8,7 @@ from core.models import (
 
 
 def grant_job_operation(user) -> None:
-    role = AccessRole.objects.create(code=f"JOB_OPERATOR_{user.pk}", name="Operador da fila")
+    role = AccessRole.objects.create(code=f"JOB_OPERATOR_{user.pk}", name="Queue operator")
     role.capabilities.add(
         Capability.objects.get(pk="operation.jobs.read"),
         Capability.objects.get(pk="operation.jobs.execute"),

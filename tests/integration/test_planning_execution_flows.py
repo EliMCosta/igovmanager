@@ -39,10 +39,10 @@ def _accepted_need(need, code, **values):
         unit=need.unit,
         requester=need.requester,
         category=need.category,
-        title=f"Necessidade {code}",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title=f"Need {code}",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
         state=m.PlanningNeedState.ACCEPTED,
         **values,
     )
@@ -74,15 +74,15 @@ def test_override_need_rank_rejections_leave_the_need_untouched(planning_case, u
     before = (need.manual_rank, need.rank_override_reason)
 
     with translation.override("en"), pytest.raises(ValidationError, match="unchangeable"):
-        planning.override_need_rank(need, manager, rank=3, reason="Aprovado")
+        planning.override_need_rank(need, manager, rank=3, reason="Approved")
     _returned_inventory(foundation)
     with pytest.raises(PermissionDenied):
-        planning.override_need_rank(need, user_factory(superuser=True), rank=3, reason="Fora da equipe")
+        planning.override_need_rank(need, user_factory(superuser=True), rank=3, reason="Outside the team")
     with translation.override("en"), pytest.raises(ValidationError, match="justification"):
         planning.override_need_rank(need, manager, rank=3, reason="   ")
-    _accepted_need(need, "NEC-002", manual_rank=3, rank_override_reason="Decisão do comitê.")
+    _accepted_need(need, "NEC-002", manual_rank=3, rank_override_reason="Committee decision.")
     with translation.override("en"), pytest.raises(ValidationError, match="already occupied"):
-        planning.override_need_rank(need, manager, rank=3, reason="Conflito")
+        planning.override_need_rank(need, manager, rank=3, reason="Conflict")
 
     need.refresh_from_db()
     assert (need.manual_rank, need.rank_override_reason) == before
@@ -94,7 +94,7 @@ def test_withdrawn_signed_public_pdf_is_no_longer_served(planning_case, client, 
     planning.submit_plan_revision(revision, manager, approver)
     _approve_plan(revision, approver, **_decision("ATA-RETIRADA"))
     signed = planning.upload_signed_artifact(
-        revision, manager, kind=m.PlanningArtifactKind.SIGNED_PUBLIC, upload=_blank_pdf("assinado.pdf")
+        revision, manager, kind=m.PlanningArtifactKind.SIGNED_PUBLIC, upload=_blank_pdf("signed.pdf")
     )
     plan = cycle.plans.get()
     editor = user_factory(role=Role.EDITOR)
@@ -107,21 +107,21 @@ def test_withdrawn_signed_public_pdf_is_no_longer_served(planning_case, client, 
     assert served.status_code == 200 and served["ETag"] == f'"{signed.sha256}"'
 
     with pytest.raises(PermissionDenied):
-        planning.withdraw_artifact(signed, user_factory(superuser=True), reason="Fora da equipe")
+        planning.withdraw_artifact(signed, user_factory(superuser=True), reason="Outside the team")
     with pytest.raises(ValidationError):
         planning.withdraw_artifact(signed, manager, reason="  ")
     signed.refresh_from_db()
     assert signed.state == m.PlanningArtifactState.READY
 
-    withdrawn = planning.withdraw_artifact(signed, manager, reason=" Assinatura inválida ")
+    withdrawn = planning.withdraw_artifact(signed, manager, reason=" Invalid signature ")
     assert withdrawn.state == m.PlanningArtifactState.WITHDRAWN
-    assert (withdrawn.withdrawn_by, withdrawn.withdraw_reason) == (manager, "Assinatura inválida")
+    assert (withdrawn.withdrawn_by, withdrawn.withdraw_reason) == (manager, "Invalid signature")
     assert AuditEvent.objects.filter(
         action="WORKFLOW_PLANNING_ARTIFACT_WITHDRAW", object_id=str(signed.pk)
     ).exists()
     assert client.get(download).status_code == 404
     with pytest.raises(ValidationError):
-        planning.withdraw_artifact(withdrawn, manager, reason="De novo")
+        planning.withdraw_artifact(withdrawn, manager, reason="Again")
 
 
 def test_awarded_lot_receipt_is_accepted_on_the_contract_item(planning_case, unit):
@@ -196,7 +196,12 @@ def test_awarded_lot_receipt_is_accepted_on_the_contract_item(planning_case, uni
         manager,
         awarded,
         entry,
-        {"request_key": uuid4(), "effective_on": today, "reason": "Conforme", "evidence": "Termo 1"},
+        {
+            "request_key": uuid4(),
+            "effective_on": today,
+            "reason": "Compliant",
+            "evidence": "Acceptance term 1",
+        },
     )
 
     assert acceptance.receipt == entry and entry.unit == "unit"

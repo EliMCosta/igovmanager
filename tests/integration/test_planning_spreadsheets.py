@@ -38,7 +38,7 @@ def test_plan_annexes_download_as_spreadsheets(client, planning_case):
     # One row per need met by the action (goals and actions plan), with the estimated cost.
     [row] = [row for row in _sheet(actions)[1:] if row[3] == action.code]
     assert row[0] == str(need) and row[-3] == float(action.estimated_cost)
-    assert row[-2] == "Operacional"
+    assert row[-2] == "Operational"
     assert row[-1] == str(action.solution)
     [row] = [row for row in _sheet(download("personnel"))[1:] if row[0] == "PES-001"]
     assert row[-1] == need.code
@@ -47,9 +47,9 @@ def test_plan_annexes_download_as_spreadsheets(client, planning_case):
     assert row[:3] == [budget.fiscal_year, action.code, budget.category]
     assert row[4] == budget.expense_nature and row[5] and row[6] == float(budget.planned_amount)
     risk = PlanningRisk.objects.filter(plan_revision=revision).first()
-    PlanningRisk.objects.filter(pk=risk.pk).update(trigger="Atraso do fornecedor", contingency="Plano B")
+    PlanningRisk.objects.filter(pk=risk.pk).update(trigger="Supplier delay", contingency="Plan B")
     [row] = [row for row in _sheet(download("risks"))[1:] if row[0] == risk.code]
-    assert row[5] == risk.score and row[7:10] == ["Atraso do fornecedor", risk.treatment, "Plano B"]
+    assert row[5] == risk.score and row[7:10] == ["Supplier delay", risk.treatment, "Plan B"]
     assert AuditEvent.objects.filter(action="EXPORT", object_id=str(revision.pk)).count() == 5
     assert actions["Content-Disposition"].startswith("attachment; filename=")
     assert download("other").status_code == 404

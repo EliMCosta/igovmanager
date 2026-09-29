@@ -158,7 +158,7 @@ def test_agile_unscheduled_unassigned_execution(project_setup, client):
     task.refresh_from_db()
     for target in ("IN_PROGRESS", "WAITING", "BLOCKED", "DONE"):
         with pytest.raises(ValidationError) as error:
-            transition_task(actor=actor, task=task, target_status=target, justification="Aguardando insumo")
+            transition_task(actor=actor, task=task, target_status=target, justification="Waiting for input")
         assert error.value.messages == [gettext("Assign or claim this task before executing it.")]
     assert can_claim_task(actor, task)
     task = claim_task(actor=actor, task=task)
@@ -266,9 +266,7 @@ def test_switch_from_scrum_to_traditional_creates_missing_delivery(project_setup
     )
     assert project.tasks.filter(structure_type="PACKAGE", parent__isnull=True).count() == 1
     delivery = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
-    child = create_task(
-        actor=actor, project=project, title="Primeiro pacote", parent=delivery, assignee=actor
-    )
+    child = create_task(actor=actor, project=project, title="First package", parent=delivery, assignee=actor)
     assert child.parent_id == delivery.pk
 
 

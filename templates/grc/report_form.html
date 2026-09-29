@@ -20,7 +20,7 @@
     <p class="ui-hint">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
   </fieldset>
   <div class="form-actions-sticky">
-    <button class="ui-button ui-button-primary" type="submit">{{ button_label|default:_("Save and preview preview preview") }}</button>
+    <button class="ui-button ui-button-primary" type="submit">{{ button_label|default:_("Save and preview") }}</button>
     {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}
     <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>

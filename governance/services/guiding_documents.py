@@ -288,7 +288,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     revision.state = GuidingDocumentRevisionState.RETURNED
     revision.returned_by = actor
     revision.returned_at = timezone.now()

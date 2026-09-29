@@ -55,12 +55,12 @@ def unit(request):
     if planning_workspace.active_world is not None:
         # A module-scoped planning world already holds the unique "TIC" unit.
         return OrganizationUnit.objects.get(pk=planning_workspace.active_world[0].pk)
-    return OrganizationUnit.objects.create(code="TIC", name="Tecnologia da Informação")
+    return OrganizationUnit.objects.create(code="TIC", name="Information Technology")
 
 
 @pytest.fixture
 def other_unit():
-    return OrganizationUnit.objects.create(code="ADM", name="Administração")
+    return OrganizationUnit.objects.create(code="ADM", name="Administration")
 
 
 @pytest.fixture
@@ -83,7 +83,7 @@ def user_factory(request):
             from core.models import UserIdentity
 
             UserIdentity.objects.filter(user=user).update(
-                preferred_language=locale.args[0] if locale else "pt-br"
+                preferred_language=locale.args[0] if locale else "en"
             )
         return user
 
@@ -91,8 +91,8 @@ def user_factory(request):
 
 
 @pytest.fixture(autouse=True)
-def portuguese_ui_contract(request):
-    """Keep the existing UI suite exercising Portuguese; locale tests cover English and Spanish."""
+def default_ui_language(request):
+    """Run the UI suite in English (the source language); locale tests cover Portuguese and Spanish."""
     locale = request.node.get_closest_marker("locale")
     if (locale and not locale.args) or ("unit" in request.node.path.parts and not locale):
         yield
@@ -101,9 +101,9 @@ def portuguese_ui_contract(request):
 
     if "client" in request.fixturenames:
         request.getfixturevalue("client").defaults["HTTP_ACCEPT_LANGUAGE"] = (
-            locale.args[0] if locale else "pt-br"
+            locale.args[0] if locale else "en"
         )
-    with translation.override(locale.args[0] if locale else "pt-br"):
+    with translation.override(locale.args[0] if locale else "en"):
         yield
 
 

@@ -48,14 +48,14 @@ ROLES = (Role.GOVERNANCE_MANAGER, Role.SERVICE_ARCHITECT, Role.CONTRACT_MANAGER)
 
 
 def _tree():
-    root = OrganizationUnit.objects.create(code="ORG", name="Organização")
+    root = OrganizationUnit.objects.create(code="ORG", name="Organization")
     directorates = [
-        OrganizationUnit.objects.create(code=f"D{index}", name=f"Diretoria {index}", parent=root)
+        OrganizationUnit.objects.create(code=f"D{index}", name=f"Directorate {index}", parent=root)
         for index in range(DIRECTORATES)
     ]
     leaves = [
         OrganizationUnit.objects.create(
-            code=f"{parent.code}S{index}", name=f"Seção {parent.code}.{index}", parent=parent
+            code=f"{parent.code}S{index}", name=f"Section {parent.code}.{index}", parent=parent
         )
         for parent in directorates
         for index in range(LEAVES_PER_DIRECTORATE)
@@ -67,7 +67,7 @@ def _indicator(code, unit, owner, **link):
     return PerformanceIndicator.objects.create(
         code=code,
         **link,
-        name=f"Indicador {code}",
+        name=f"Indicator {code}",
         description="Benchmark",
         unit=unit,
         owner=owner,
@@ -78,7 +78,7 @@ def _indicator(code, unit, owner, **link):
         target_value=Decimal("99.5"),
         warning_value=Decimal("99.0"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Apurado no período.",
+        calculation_method="Measured over the period.",
     )
 
 
@@ -87,8 +87,8 @@ def _seed(leaves, owner):
     today = timezone.localdate()
     risk_category = reference(ReferenceValueKind.RISK_CATEGORY, "OPERATIONAL")
     process_category = reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION")
-    body = GovernanceBody.objects.create(code="CGOV", name="Comitê", mandate="Dirigir.", chair=owner)
-    supplier = Supplier.objects.create(legal_name="Fornecedor benchmark")
+    body = GovernanceBody.objects.create(code="CGOV", name="Committee", mandate="Direct.", chair=owner)
+    supplier = Supplier.objects.create(legal_name="Benchmark supplier")
     risks, services, processes, contracts, decisions = [], [], [], [], []
     for leaf in leaves:
         for index, (level, status) in enumerate(
@@ -97,7 +97,7 @@ def _seed(leaves, owner):
             risks.append(
                 GovernanceRisk(
                     code=f"{leaf.code}-R{index}",
-                    title=f"Risco {index}",
+                    title=f"Risk {index}",
                     description="Benchmark",
                     category=risk_category,
                     unit=leaf,
@@ -107,7 +107,7 @@ def _seed(leaves, owner):
                     residual_probability=level,
                     residual_impact=level,
                     response=RiskResponse.MITIGATE,
-                    treatment_plan="Tratar.",
+                    treatment_plan="Treat.",
                     next_review=today + timedelta(days=30 * (index - 1)),
                     status=status,
                 )
@@ -115,8 +115,8 @@ def _seed(leaves, owner):
         for index, criticality in enumerate((Criticality.CRITICAL, Criticality.LOW)):
             services.append(
                 Service(
-                    name=f"Serviço {leaf.code}-{index}",
-                    slug=f"servico-{leaf.code.lower()}-{index}",
+                    name=f"Service {leaf.code}-{index}",
+                    slug=f"service-{leaf.code.lower()}-{index}",
                     service_type=ServiceType.BUSINESS,
                     description="Benchmark",
                     unit=leaf,
@@ -137,11 +137,11 @@ def _seed(leaves, owner):
             decisions.append(
                 GovernanceDecision(
                     reference=f"DEC-{leaf.code}-{index}",
-                    title="Decisão",
+                    title="Decision",
                     unit=leaf,
                     decision_body=body,
                     decided_on=today,
-                    decision="Pendente",
+                    decision="Pending",
                     rationale="Benchmark",
                     owner=owner,
                     due_date=today + timedelta(days=10 * index - 5),
@@ -151,15 +151,15 @@ def _seed(leaves, owner):
         processes.append(
             ITProcess(
                 code=f"P-{leaf.code}",
-                name=f"Processo {leaf.code}",
-                slug=f"processo-{leaf.code.lower()}",
+                name=f"Process {leaf.code}",
+                slug=f"process-{leaf.code.lower()}",
                 description="Benchmark",
                 purpose="Benchmark",
                 category=process_category,
                 unit=leaf,
                 owner=owner,
-                inputs="Entradas.",
-                outputs="Saídas.",
+                inputs="Inputs.",
+                outputs="Outputs.",
                 next_review=today - timedelta(days=1),
             )
         )

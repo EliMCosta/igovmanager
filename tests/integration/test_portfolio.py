@@ -39,26 +39,26 @@ def test_record_creates_and_updates_one_canonical_node(unit, user_factory, model
     record = (
         product(unit, actor)
         if model is Product
-        else model.objects.create(name="Componente", description="Descrição", unit=unit)
+        else model.objects.create(name="Component", description="Description", unit=unit)
     )
     node_id = record.topology_node.pk
-    record.name = "Nome atualizado"
+    record.name = "Updated name"
     record.lifecycle = "RETIRED"
     record.save()
     node = TopologyNode.objects.get(pk=node_id)
     assert node.kind == kind and node.label == record.name and not node.active
     assert TopologyNode.objects.filter(pk=node_id).count() == 1
     node.unit = None
-    with pytest.raises(ValidationError, match="unidade"):
+    with pytest.raises(ValidationError, match="unit"):
         node.full_clean()
 
 
 def test_service_rejects_technical_catalog_types_at_model_and_database(unit):
     with pytest.raises(ValidationError):
-        Service.objects.create(name="Sistema", unit=unit, service_type="APPLICATION")
+        Service.objects.create(name="System", unit=unit, service_type="APPLICATION")
     with pytest.raises(IntegrityError), transaction.atomic():
         Service.objects.bulk_create(
-            [Service(name="Componente", slug="ci", unit=unit, service_type="COMPONENT")]
+            [Service(name="Component", slug="ci", unit=unit, service_type="COMPONENT")]
         )
 
 
@@ -66,10 +66,10 @@ def test_shared_product_application_and_transitive_impact(unit, user_factory):
     actor = user_factory(role=None)
     first = product(unit, actor)
     second = product(unit, actor)
-    app = Application.objects.create(name="Aplicação compartilhada", unit=unit)
-    ci = ConfigurationItem.objects.create(name="Banco de dados", unit=unit)
+    app = Application.objects.create(name="Shared application", unit=unit)
+    ci = ConfigurationItem.objects.create(name="Database", unit=unit)
     services = [
-        Service.objects.create(name=f"Serviço {index}", unit=unit, service_type="BUSINESS")
+        Service.objects.create(name=f"Service {index}", unit=unit, service_type="BUSINESS")
         for index in range(2)
     ]
     for service, prod in zip(services, [first, second], strict=True):
@@ -87,7 +87,7 @@ def test_shared_product_application_and_transitive_impact(unit, user_factory):
         TopologyEdge.objects.create(
             source=first.topology_node, target=second.topology_node, relation="COMPOSED_OF"
         )
-    with pytest.raises(ValidationError, match="ciclo"):
+    with pytest.raises(ValidationError, match="cycle"):
         TopologyEdge.objects.create(source=ci.topology_node, target=app.topology_node, relation="DEPENDS_ON")
 
 
@@ -104,12 +104,12 @@ def test_portfolio_screens_and_api_respect_unit_scope(
     local = (
         product(unit, actor)
         if model is Product
-        else model.objects.create(name="Local", description="Descrição", unit=unit)
+        else model.objects.create(name="Local", description="Description", unit=unit)
     )
     foreign = (
         product(other_unit, actor)
         if model is Product
-        else model.objects.create(name="Fora do escopo", unit=other_unit)
+        else model.objects.create(name="Out of scope", unit=other_unit)
     )
     client.force_login(actor)
     assert client.get(reverse(f"management:{route}-list")).status_code == 200
@@ -128,10 +128,10 @@ def test_product_api_create_and_invalid_owner(client, unit, other_unit, user_fac
     grant(actor, unit, "portfolio.products")
     client.force_login(actor)
     payload = {
-        "name": "Novo produto",
-        "description": "Descrição",
-        "purpose": "Propósito",
-        "expected_results": "Resultados",
+        "name": "New product",
+        "description": "Description",
+        "purpose": "Purpose",
+        "expected_results": "Results",
         "unit": str(unit.pk),
         "owner": actor.pk,
     }
@@ -143,7 +143,7 @@ def test_product_api_create_and_invalid_owner(client, unit, other_unit, user_fac
     actor.save()
     with pytest.raises(ValidationError):
         Product(
-            name="Produto", description="d", purpose="p", expected_results="r", unit=unit, owner=actor
+            name="Product", description="d", purpose="p", expected_results="r", unit=unit, owner=actor
         ).full_clean()
 
 
@@ -159,8 +159,8 @@ def test_project_product_links_are_scoped_and_do_not_change_managers(unit, other
     project = create_project(
         actor=actor,
         code="PROD",
-        title="Evolução",
-        description="Escopo",
+        title="Evolution",
+        description="Scope",
         unit=unit,
         manager=actor,
         planned_start=timezone.localdate(),
@@ -188,8 +188,8 @@ def test_product_indicator_and_continuity_targets(unit, other_unit, user_factory
     measure = ReferenceValue.objects.get(kind="INDICATOR_UNIT", code="COUNT")
     indicator = PerformanceIndicator.objects.create(
         code="PROD",
-        name="Tempo",
-        description="Tempo médio",
+        name="Time",
+        description="Average time",
         unit=unit,
         owner=actor,
         product=prod,
@@ -199,7 +199,7 @@ def test_product_indicator_and_continuity_targets(unit, other_unit, user_factory
         direction="AT_MOST",
         target_value=Decimal("10"),
         periodicity="MONTHLY",
-        calculation_method="Média",
+        calculation_method="Average",
     )
     assert indicator.definition_snapshot()["scope"]["type"] == "PRODUCT"
     old_hash = indicator.definition_hash
@@ -207,12 +207,12 @@ def test_product_indicator_and_continuity_targets(unit, other_unit, user_factory
     indicator.save(update_fields=["product"])
     assert indicator.definition_hash != old_hash
     indicator.application = Application.objects.create(name="App", unit=unit)
-    with pytest.raises(ValidationError, match="exatamente"):
+    with pytest.raises(ValidationError, match="exactly one"):
         indicator.clean()
     strategy = ReferenceValue.objects.get(kind="CONTINUITY_STRATEGY", code="RESTORE")
     plan = ContinuityPlan.objects.create(
         code="PROD",
-        title="Recuperação",
+        title="Recovery",
         unit=unit,
         owner=actor,
         product=prod,
@@ -223,7 +223,7 @@ def test_product_indicator_and_continuity_targets(unit, other_unit, user_factory
     exercise = ContinuityExercise(plan=plan, achieved_rto_hours=1, achieved_rpo_hours=1)
     assert exercise.met_rto is None and exercise.met_rpo is None
     plan.product = product(other_unit, actor)
-    with pytest.raises(ValidationError, match="unidade"):
+    with pytest.raises(ValidationError, match="unit"):
         plan.clean()
     client.force_login(actor)
     for route, pk in [("indicator-detail", indicator.pk), ("continuity-detail", plan.pk)]:
@@ -231,12 +231,12 @@ def test_product_indicator_and_continuity_targets(unit, other_unit, user_factory
 
 
 def test_historical_audit_identifier_resolves_without_mutating_event(unit):
-    application = Application.objects.create(name="Sistema migrado", unit=unit)
+    application = Application.objects.create(name="Migrated system", unit=unit)
     event = AuditEvent.append(
         action="CREATED",
         object_type="governance.service",
         object_id=str(application.pk),
-        after={"name": "Nome antigo"},
+        after={"name": "Old name"},
     )
     before = (event.entry_hash, event.after.copy())
     assert resolve_portfolio_record(event.object_type, event.object_id) == application
@@ -257,7 +257,7 @@ def test_objective_product_links_are_scoped_and_frozen_after_submission(unit, ot
     foreign = product(other_unit, actor)
     objective = planned_objective(code="PROD", owner=actor, unit=unit)
     definition = ICTStrategicObjectiveVersion.objects.get(objective=objective)
-    with pytest.raises(ValidationError, match="imutáveis"), transaction.atomic():
+    with pytest.raises(ValidationError, match="immutable"), transaction.atomic():
         definition.products.add(own)
     ICTPlanRevision.objects.filter(pk=definition.plan_revision_id).update(state="DRAFT")
     definition.products.add(own, foreign)
@@ -280,17 +280,17 @@ def test_historical_technical_publication_stays_readable_but_cannot_be_resubmitt
     from governance.services.publication import _validate_portfolio_publication, publication_unit_ids
 
     actor = user_factory(role=None)
-    app = Application.objects.create(name="Aplicação migrada", unit=unit)
+    app = Application.objects.create(name="Migrated application", unit=unit)
     publication = Publication.objects.create(
         resource_type="SERVICE",
         resource_id=app.pk,
         slug="history",
-        title="Histórico",
+        title="History",
         created_by=actor,
         updated_by=actor,
     )
     assert publication_unit_ids([publication])[publication.pk] == str(unit.pk)
-    with pytest.raises(ValidationError, match="internos"):
+    with pytest.raises(ValidationError, match="internal"):
         _validate_portfolio_publication(publication)
 
 
@@ -304,9 +304,9 @@ def test_lifecycle_transitions_follow_matrix_require_reasons_and_are_audited(uni
     record = transition_lifecycle(record, actor, "ACTIVE")
     with pytest.raises(ValidationError):
         transition_lifecycle(record, actor, "SUSPENDED")
-    record = transition_lifecycle(record, actor, "SUSPENDED", reason="Manutenção prolongada")
+    record = transition_lifecycle(record, actor, "SUSPENDED", reason="Extended maintenance")
     with pytest.raises(ValidationError):
-        transition_lifecycle(record, actor, "RETIRED", reason="Pula a retirada")
+        transition_lifecycle(record, actor, "RETIRED", reason="Skips retirement")
     assert AuditEvent.objects.filter(
         action="WORKFLOW_LIFECYCLE", object_id=str(record.pk), metadata__to="SUSPENDED"
     ).exists()
@@ -328,15 +328,15 @@ def test_retirement_is_blocked_while_projects_or_dependents_rely_on_the_item(uni
         CapabilityCode.PROJECTS_MANAGE.rsplit(".", 1)[0],
     )
     record = transition_lifecycle(product(unit, actor), actor, "ACTIVE")
-    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    service = Service.objects.create(name="Customer service", unit=unit, service_type="BUSINESS")
     edge = TopologyEdge.objects.create(
         source=service.topology_node, target=record.topology_node, relation="DEPENDS_ON"
     )
     project = create_project(
         actor=actor,
         code="RET",
-        title="Evolução",
-        description="Escopo",
+        title="Evolution",
+        description="Scope",
         unit=unit,
         manager=actor,
         planned_start=timezone.localdate(),
@@ -344,11 +344,11 @@ def test_retirement_is_blocked_while_projects_or_dependents_rely_on_the_item(uni
         products=[record],
     )
     with pytest.raises(ValidationError) as error:
-        transition_lifecycle(record, actor, "RETIRED", reason="Substituído")
+        transition_lifecycle(record, actor, "RETIRED", reason="Replaced")
     assert len(error.value.messages) == 1 and "," in error.value.messages[0]
     edge.delete()
     project.products.clear()
-    record = transition_lifecycle(record, actor, "RETIRED", reason="Substituído")
+    record = transition_lifecycle(record, actor, "RETIRED", reason="Replaced")
     assert not TopologyNode.objects.get(product=record).active
 
 
@@ -366,7 +366,7 @@ def test_lifecycle_changes_only_through_transition_in_forms_and_api(unit, user_f
     response = client.post(reverse("product-lifecycle", args=[record.pk]), {"target": "ACTIVE"})
     assert response.status_code == 200 and response.json()["lifecycle"] == "ACTIVE"
     response = client.post(
-        reverse("management:product-lifecycle", args=[record.pk]), {"target": "SUSPENDED", "reason": "Pausa"}
+        reverse("management:product-lifecycle", args=[record.pk]), {"target": "SUSPENDED", "reason": "Pause"}
     )
     assert response.status_code == 302
     record.refresh_from_db()
@@ -385,8 +385,8 @@ def test_retired_items_leave_pickers_but_stay_on_existing_links(unit, user_facto
     project = create_project(
         actor=actor,
         code="PICK",
-        title="Evolução",
-        description="Escopo",
+        title="Evolution",
+        description="Scope",
         unit=unit,
         manager=actor,
         planned_start=timezone.localdate(),
@@ -410,7 +410,7 @@ def test_unit_change_is_blocked_while_unit_bound_records_point_at_the_item(unit,
     strategy = ReferenceValue.objects.get(kind="CONTINUITY_STRATEGY", code="RESTORE")
     ContinuityPlan.objects.create(
         code="MOVE",
-        title="Recuperação",
+        title="Recovery",
         unit=other_unit,
         owner=actor,
         product=record,
@@ -424,7 +424,7 @@ def test_unit_change_is_blocked_while_unit_bound_records_point_at_the_item(unit,
 
 
 def test_service_type_change_rejects_relationships_the_new_type_cannot_hold(unit):
-    business = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    business = Service.objects.create(name="Customer service", unit=unit, service_type="BUSINESS")
     technical = Service.objects.create(name="Infra", unit=unit, service_type="TECHNICAL")
     TopologyEdge.objects.create(
         source=business.topology_node, target=technical.topology_node, relation="DEPENDS_ON"
@@ -440,11 +440,11 @@ def test_service_type_change_rejects_relationships_the_new_type_cannot_hold(unit
 def test_service_detail_lists_indicators_only_for_indicator_readers(unit, user_factory, client):
     reader = user_factory(role=None)
     grant(reader, unit, "portfolio.services")
-    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    service = Service.objects.create(name="Customer service", unit=unit, service_type="BUSINESS")
     PerformanceIndicator.objects.create(
         code="SVC",
-        name="Tempo de resposta",
-        description="Tempo médio",
+        name="Response time",
+        description="Average time",
         unit=unit,
         owner=reader,
         service=service,
@@ -454,13 +454,13 @@ def test_service_detail_lists_indicators_only_for_indicator_readers(unit, user_f
         direction="AT_MOST",
         target_value=Decimal("10"),
         periodicity="MONTHLY",
-        calculation_method="Média",
+        calculation_method="Average",
     )
     client.force_login(reader)
     url = reverse("management:service-detail", args=[service.pk])
-    assert "Tempo de resposta" not in client.get(url).content.decode()
+    assert "Response time" not in client.get(url).content.decode()
     grant(reader, unit, "governance.indicators")
-    assert "Tempo de resposta" in client.get(url).content.decode()
+    assert "Response time" in client.get(url).content.decode()
 
 
 def test_catalogue_api_retires_instead_of_deleting_and_approvers_read_agreements(unit, user_factory, client):
@@ -470,7 +470,7 @@ def test_catalogue_api_retires_instead_of_deleting_and_approvers_read_agreements
 
     actor = user_factory(role=None)
     grant(actor, unit, "portfolio.services", "portfolio.products")
-    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    service = Service.objects.create(name="Customer service", unit=unit, service_type="BUSINESS")
     client.force_login(actor)
     assert client.delete(reverse("service-detail", args=[service.pk])).status_code == 405
     assert client.delete(reverse("product-detail", args=[product(unit, actor).pk])).status_code == 405
@@ -487,7 +487,7 @@ def test_product_detail_links_readable_services_and_forms_require_an_active_owne
     grant(actor, unit, "portfolio.products", "portfolio.services", "portfolio.topology")
     owner = user_factory(role=None)
     record = product(unit, owner)
-    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    service = Service.objects.create(name="Customer service", unit=unit, service_type="BUSINESS")
     TopologyEdge.objects.create(
         source=service.topology_node, target=record.topology_node, relation="DEPENDS_ON"
     )

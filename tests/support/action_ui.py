@@ -25,16 +25,16 @@ def action_pages():
     common = {"request": request, "csrf_token": "action-test-token"}
     task = SimpleNamespace(
         pk=key,
-        title="Revisar o inventário de serviços e dependências institucionais",
+        title="Review the inventory of institutional services and dependencies",
         status="IN_PROGRESS",
         is_terminal=False,
         source_managed=False,
-        required_role="Gestor",
+        required_role="Manager",
         checklist=SimpleNamespace(all=[], count=0),
         comments=SimpleNamespace(all=[]),
         activities=SimpleNamespace(all=[]),
     )
-    task_base_context = common | {"task": task, "task_structure_label": "Tarefa"}
+    task_base_context = common | {"task": task, "task_structure_label": "Task"}
     with mock.patch("work.permissions.task_assignee_queryset", return_value=get_user_model().objects.none()):
         assignment_form = TaskAssignmentForm(task=task)
     task_context = task_base_context | {
@@ -44,15 +44,15 @@ def action_pages():
         "assignment_form": assignment_form,
     }
     notification = SimpleNamespace(
-        pk=key, title="Contrato de infraestrutura próximo ao vencimento", severity="INFO", read_at=None
+        pk=key, title="Infrastructure contract nearing expiration", severity="INFO", read_at=None
     )
     evidence = SimpleNamespace(
-        pk=key, title="Relatório externo de auditoria", url="https://example.org/evidencia", file=None
+        pk=key, title="External audit report", url="https://example.org/evidence", file=None
     )
     rule = SimpleNamespace(
         pk=key,
-        role_a=SimpleNamespace(name="Solicitante"),
-        role_b=SimpleNamespace(name="Aprovador"),
+        role_a=SimpleNamespace(name="Requester"),
+        role_b=SimpleNamespace(name="Approver"),
         active=True,
     )
     pages = {
@@ -68,12 +68,12 @@ def action_pages():
         ),
     }
     component = Template("""{% extends "management/base.html" %}{% block content %}
-      <h1>Ações</h1><div class="ui-table-scroll" style="height:100px"><table class="ui-table"><tr><td>
-      <div data-action-menu="Ações da conexão"><form method="post" action="/sync/">{% csrf_token %}<button>Sincronizar agora</button></form><a href="/task.html">Abrir tarefa</a></div>
+      <h1>Actions</h1><div class="ui-table-scroll" style="height:100px"><table class="ui-table"><tr><td>
+      <div data-action-menu="Connection actions"><form method="post" action="/sync/">{% csrf_token %}<button>Sync now</button></form><a href="/task.html">Open task</a></div>
       </td></tr></table></div>
-      <div data-action-menu="Vazio"></div>
-      <div data-action-menu="Duas ações" data-action-menu-scope data-action-row><a class="ui-button" href="/task.html">Editar linha</a><form data-secondary-action method="post"><button class="ui-button ui-button-destructive">Remover linha</button></form></div>
-      <div data-action-menu="Três ações" data-action-menu-scope data-action-row><a class="ui-button" href="/task.html">Editar outra linha</a><a class="ui-button" data-secondary-action href="/task.html">Criar vínculo</a><form data-secondary-action method="post"><button class="ui-button ui-button-destructive">Remover outra linha</button></form></div><div id="dynamic"></div>
+      <div data-action-menu="Empty"></div>
+      <div data-action-menu="Two actions" data-action-menu-scope data-action-row><a class="ui-button" href="/task.html">Edit row</a><form data-secondary-action method="post"><button class="ui-button ui-button-destructive">Remove row</button></form></div>
+      <div data-action-menu="Three actions" data-action-menu-scope data-action-row><a class="ui-button" href="/task.html">Edit another row</a><a class="ui-button" data-secondary-action href="/task.html">Create link</a><form data-secondary-action method="post"><button class="ui-button ui-button-destructive">Remove another row</button></form></div><div id="dynamic"></div>
       {% include "management/_pagination.html" %}
       {% endblock %}""")
     pages["components"] = component.render(Context(common | {"page": Paginator(range(30), 10).page(2)}))

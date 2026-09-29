@@ -325,7 +325,7 @@ def test_external_authorities_need_no_user_accounts(planning_case):
     actor, _, cycle, _, _, _, _ = planning_case
     revision, _ = prepared(planning_case)
     body = m.GovernanceBody.objects.create(
-        code="PRESIDENT", name="Presidente", mandate="Aprovar o Plano Tático"
+        code="PRESIDENT", name="President", mandate="Approve the Tactical Plan"
     )
     assurance.configure_authority(actor, revision.plan, body)
     cycle.external_decisions = True
@@ -357,7 +357,7 @@ def test_external_authorities_need_no_user_accounts(planning_case):
     pdf = planning._render_plan_pdf(revision, public=False)
     Path("/tmp/govtic-architecture-plan.pdf").write_bytes(pdf)
     text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
-    assert "Presidente" in text and "EXTERNAL-APPRAISAL" in text and "EXTERNAL-REVIEW" in text
+    assert "President" in text and "EXTERNAL-APPRAISAL" in text and "EXTERNAL-REVIEW" in text
 
 
 def test_disabled_architecture_cannot_waive_procurement_analysis(planning_case):
@@ -489,6 +489,4 @@ def test_handover_page_uses_shared_fields_and_confirms_the_save(planning_case, c
     )
     response = client.post(url, values)
     assert response.status_code == 302, response.context["form"].errors
-    assert [str(message) for message in get_messages(response.wsgi_request)] == [
-        "Passagem para operação salva."
-    ]
+    assert [str(message) for message in get_messages(response.wsgi_request)] == ["Handover saved."]

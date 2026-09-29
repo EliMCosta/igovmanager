@@ -81,7 +81,7 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(clien
         '<a class="active" aria-current="page" href="/manage/tasks/?scope_unit=all&amp;scope_mode=subtree&amp;scope_content=local">'
         in body
     )
-    assert "Tarefas" in body
+    assert "Tasks" in body
 
     _select_unit(client, unit)
     dashboard = client.get(reverse("management:governance-overview"))
@@ -98,7 +98,7 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
     RoleAssignment.objects.create(user=owner, role=Role.GOVERNANCE_MANAGER, unit=other_unit)
     RoleAssignment.objects.create(user=owner, role=Role.SERVICE_ARCHITECT, unit=other_unit)
     unrelated = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    forbidden_unit = type(unit).objects.create(code="FIN", name="Finanças")
+    forbidden_unit = type(unit).objects.create(code="FIN", name="Finance")
     today = timezone.localdate()
     mine = _objective(
         code="MINE",
@@ -122,16 +122,16 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
     category = ReferenceValue.objects.get(kind=ReferenceValueKind.PROCESS_CATEGORY, code="OPERATION")
     process = ITProcess.objects.create(
         code="REVIEW",
-        name="Processo em revisão",
-        description="Processo atribuído ao usuário.",
-        purpose="Validar o filtro por domínio.",
+        name="Process under review",
+        description="Process assigned to the user.",
+        purpose="Validate the domain filter.",
         category=category,
         unit=other_unit,
         owner=owner,
         criticality="MEDIUM",
         lifecycle=Lifecycle.ACTIVE,
-        inputs="Entradas.",
-        outputs="Saídas.",
+        inputs="Inputs.",
+        outputs="Outputs.",
         next_review=today,
     )
     client.force_login(owner)
@@ -155,7 +155,7 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
     local = client.get(reverse("management:task-list"), {"personal_unit": str(unit.pk)})
     assert [item.domain for item in local.context["page"]] == ["estrategia"]
 
-    assert client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code == 200
+    assert client.get(reverse("management:task-list"), {"domain": "unknown"}).status_code == 200
     assert _select_unit(client, forbidden_unit).status_code == 400
 
 
@@ -204,8 +204,8 @@ def test_reading_notification_does_not_change_personal_tasks(client, unit, user_
     )
     notification = Notification.objects.create(
         recipient=owner,
-        title="Aviso independente",
-        message="Esta notificação não representa a conclusão da pendência.",
+        title="Independent notice",
+        message="This notification does not represent completion of the pending item.",
         dedup_key=f"independent-task-{owner.pk}",
     )
     client.force_login(owner)
@@ -227,8 +227,8 @@ def test_notification_drawer_fragment_and_htmx_mark_as_read(client, unit, user_f
     owner = user_factory(role=Role.VIEWER, unit=unit)
     notification = Notification.objects.create(
         recipient=owner,
-        title="Contrato prestes a vencer",
-        message="O contrato encerra em 30 dias.",
+        title="Contract about to expire",
+        message="The contract ends in 30 days.",
         dedup_key=f"drawer-{owner.pk}",
     )
     client.force_login(owner)
@@ -237,7 +237,7 @@ def test_notification_drawer_fragment_and_htmx_mark_as_read(client, unit, user_f
     assert fragment.status_code == 200
     body = fragment.content.decode()
     assert 'id="notification-drawer-list"' in body
-    assert "Contrato prestes a vencer" in body
+    assert "Contract about to expire" in body
     assert "notification-entry is-unread" in body
     assert 'id="notification-pill-wrap"' in body
     assert ">1</span>" in body
@@ -268,15 +268,15 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
     grant_work_management(author, unit=unit)
     grant_work_management(reviewer, unit=unit)
     service = Service.objects.create(
-        name="Serviço acompanhado pela caixa de entrada",
+        name="Service tracked by the inbox",
         service_type=ServiceType.BUSINESS,
-        description="Serviço",
+        description="Service",
         unit=unit,
     )
     indicator = PerformanceIndicator.objects.create(
         code="INBOX-KPI",
-        name="Indicador da caixa de entrada",
-        description="Indicador",
+        name="Inbox indicator",
+        description="Indicator",
         unit=unit,
         owner=author,
         service=service,
@@ -289,7 +289,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("95"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Apuração manual.",
+        calculation_method="Manual measurement.",
     )
     plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
@@ -305,7 +305,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         reverse("management:task-list"),
         {"domain": "indicadores", "group": "execute"},
     )
-    assert [item.description for item in draft.context["page"]] == ["Completar e enviar"]
+    assert [item.description for item in draft.context["page"]] == ["Complete and send"]
 
     plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, reviewer)
@@ -315,7 +315,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         {"domain": "indicadores", "group": "follow"},
     )
     assert following.context["page"].paginator.count == 1
-    assert following.context["page"][0].description == "Revisar e decidir"
+    assert following.context["page"][0].description == "Review and decide"
 
     client.force_login(reviewer)
     review = client.get(
@@ -323,9 +323,9 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         {"domain": "indicadores", "group": "review"},
     )
     assert review.context["page"].paginator.count == 1
-    assert review.context["page"][0].description == "Revisar e decidir"
+    assert review.context["page"][0].description == "Review and decide"
 
-    return_measurement(measurement, reviewer, reason="Documentar a fonte do indicador.")
+    return_measurement(measurement, reviewer, reason="Document the indicator source.")
     reviewer_after_return = client.get(
         reverse("management:task-list"),
         {"domain": "indicadores", "group": "review"},
@@ -336,7 +336,7 @@ def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notificati
         reverse("management:task-list"),
         {"domain": "indicadores", "group": "execute"},
     )
-    assert returned.context["page"][0].description == "Corrigir e reenviar"
+    assert returned.context["page"][0].description == "Fix and resend"
 
 
 @pytest.mark.django_db
@@ -355,18 +355,18 @@ def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, us
         imported_by=manager,
         summary={},
     )
-    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governança")
+    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governance")
     control = SCFControl.objects.create(
         release=release,
         domain=domain,
         code="GOV-01",
         source_domain_name="Governance",
-        title="Controle atribuído",
-        description="Validar visibilidade da pendência.",
+        title="Assigned control",
+        description="Validate pending item visibility.",
         weight=5,
         content_hash="b" * 64,
     )
-    program = ComplianceProgram.objects.create(code="TASKS", name="Programa", unit=unit)
+    program = ComplianceProgram.objects.create(code="TASKS", name="Program", unit=unit)
     baseline = BaselineRevision.objects.create(
         program=program,
         release=release,
@@ -381,7 +381,7 @@ def test_compliance_tasks_are_visible_only_to_the_assigned_user(client, unit, us
     campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
-        name="Campanha ativa",
+        name="Active campaign",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=60),
         status=CampaignStatus.ACTIVE,

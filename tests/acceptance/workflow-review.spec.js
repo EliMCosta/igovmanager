@@ -1,15 +1,15 @@
 const { test, expect } = require("@playwright/test");
 const { login, resetSession, apiList, csrfToken, reveal } = require("./helpers");
 
-const TIC = "TIC — Tecnologia da Informação e Comunicação";
+const TIC = "TIC — Information and Communication Technology";
 
 test("risk acceptance requires rationale and validity and records the assessment", async ({ page }) => {
   const suffix = Date.now().toString(36);
   await login(page, "operator.local");
   await page.goto("/manage/management/risks/create/");
   await page.locator('[name="code"]').fill(`R-${suffix}`);
-  await page.locator('[name="title"]').fill(`Risco ${suffix}`);
-  await page.locator('[name="description"]').fill("Risco acompanhado pela gestão.");
+  await page.locator('[name="title"]').fill(`Risk ${suffix}`);
+  await page.locator('[name="description"]').fill("Risk monitored by management.");
   const field = name => reveal(page.locator(`#id_${name}`));
   await page.locator('[name="category"]').selectOption({ label: "ICT service continuity" });
   await (await field("unit")).selectOption({ label: TIC });
@@ -18,31 +18,31 @@ test("risk acceptance requires rationale and validity and records the assessment
     await (await field(name)).fill("2");
   }
   await (await field("response")).selectOption("ACCEPT");
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.locator(".error-summary")).toContainText("validade");
-  await expect(page.locator('[name="title"]')).toHaveValue(`Risco ${suffix}`);
-  await (await field("rationale")).fill("Aceitação temporária dentro da tolerância aprovada.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".error-summary")).toContainText("Acceptance shall be valid.");
+  await expect(page.locator('[name="title"]')).toHaveValue(`Risk ${suffix}`);
+  await (await field("rationale")).fill("Temporary acceptance within the approved tolerance.");
   const future = new Date();
   future.setUTCDate(future.getUTCDate() + 30);
   await (await field("accepted_until")).fill(future.toISOString().slice(0, 10));
   await (await field("next_review")).fill(future.toISOString().slice(0, 10));
-  await (await field("treatment_plan")).fill("Reavaliar a exposição no próximo ciclo.");
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Risco ${suffix}`);
-  await expect(page.locator("main")).toContainText("Aceitação temporária dentro da tolerância aprovada.");
+  await (await field("treatment_plan")).fill("Reassess the exposure in the next cycle.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Risk ${suffix}`);
+  await expect(page.locator("main")).toContainText("Temporary acceptance within the approved tolerance.");
 });
 
 test("topology accepts dependencies and supports correction of cyclic relationships", async ({ page }) => {
   const suffix = Date.now().toString(36);
   await login(page, "diego.arquiteto");
-  const names = [`Origem ${suffix}`, `Destino ${suffix}`];
+  const names = [`Source ${suffix}`, `Target ${suffix}`];
   for (const name of names) {
     await page.goto("/manage/portfolio/services/create/");
-    await page.getByLabel(/^Nome/).fill(name);
-    await page.getByLabel("Tipo de serviço").selectOption("TECHNICAL");
-    await page.getByLabel(/^Descrição/).fill("Dependência revisada no navegador.");
+    await page.getByLabel(/^Name/).fill(name);
+    await page.getByLabel("Type of service").selectOption("TECHNICAL");
+    await page.getByLabel(/^Description/).fill("Dependency reviewed in the browser.");
     await (await reveal(page.locator("#id_unit"))).selectOption({ label: TIC });
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   }
   async function relation(source, target) {
@@ -50,14 +50,14 @@ test("topology accepts dependencies and supports correction of cyclic relationsh
     await page.locator('[name="source"]').selectOption({ label: source });
     await page.locator('[name="target"]').selectOption({ label: target });
     await page.locator('[name="relation"]').selectOption("DEPENDS_ON");
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
   }
   await relation(names[0], names[1]);
   await expect(page).not.toHaveURL(/relationships\/create/);
   await relation(names[1], names[0]);
-  await expect(page.locator(".error-summary")).toContainText("ciclo");
+  await expect(page.locator(".error-summary")).toContainText("cycle");
   await expect(page.locator('[name="source"] option:checked')).toHaveText(names[1]);
-  await page.getByRole("link", { name: "Cancelar", exact: true }).click();
+  await page.getByRole("link", { name: "Cancel", exact: true }).click();
   await expect(page).not.toHaveURL(/relationships\/create/);
 });
 
@@ -67,30 +67,30 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   const suffix = Date.now().toString(36);
   await login(page, "elena.contratos");
   await page.goto("/manage/operation/imports/create/");
-  await page.getByLabel("Arquivo CSV").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
-  await page.getByRole("button", { name: "Enviar para validação" }).click();
+  await page.getByLabel("CSV File").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
+  await page.getByRole("button", { name: "Send to Validation" }).click();
   await expect(page.locator(".error-summary")).toContainText("CSV");
   const csv = [
     "number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value",
-    `REV-${suffix};2026;Fornecedor de revisão;11222333000181;BR;Entrega ${suffix};TIC;2026-01-01;2027-12-31;1000`,
+    `REV-${suffix};2026;Review supplier;11222333000181;BR;Delivery ${suffix};TIC;2026-01-01;2027-12-31;1000`,
   ].join("\n");
-  await page.getByLabel("Arquivo CSV").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await page.getByRole("button", { name: "Enviar para validação" }).click();
-  await expect(page.getByRole("button", { name: "Confirmar importação" })).toBeVisible({ timeout: 60000 });
-  await expect(page.getByRole("heading", { name: "Linhas do lote" })).toBeVisible();
+  await page.getByLabel("CSV File").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Send to Validation" }).click();
+  await expect(page.getByRole("button", { name: "Confirm import" })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole("heading", { name: "Batch lines" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: `REV-${suffix}` })).toBeVisible();
-  await page.getByRole("button", { name: "Confirmar importação" }).click();
+  await page.getByRole("button", { name: "Confirm import" }).click();
   await expect.poll(async () => {
     await page.reload();
     return page.locator("#import-status-summary .content-heading").innerText();
-  }, { timeout: 60000 }).toContain("Concluída");
+  }, { timeout: 60000 }).toContain("Completed");
   await page.goto("/manage/portfolio/contracts/");
-  await page.getByRole("button", { name: "Exportar contratos", exact: true }).click();
-  await page.getByRole("button", { name: "CSV completo", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Baixar arquivo" })).toBeVisible({ timeout: 60000 });
-  const response = await page.request.get(await page.getByRole("link", { name: "Baixar arquivo" }).getAttribute("href"));
+  await page.getByRole("button", { name: "Export contracts", exact: true }).click();
+  await page.getByRole("button", { name: "Full CSV", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Download File" })).toBeVisible({ timeout: 60000 });
+  const response = await page.request.get(await page.getByRole("link", { name: "Download File" }).getAttribute("href"));
   expect(response.status()).toBe(200);
-  expect(await response.text()).toContain(`Entrega ${suffix}`);
+  expect(await response.text()).toContain(`Delivery ${suffix}`);
 });
 
 test("three personas correct, return, and approve compliance assessments", async ({ page }) => {
@@ -105,7 +105,7 @@ test("three personas correct, return, and approve compliance assessments", async
   const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const created = await page.request.post("/api/v1/management/compliance/campaigns/", {
     headers: { "X-CSRFToken": await csrfToken(page) },
-    data: { program: source.program, name: `[PW] Revisão ${Date.now()}`, starts_on: today,
+    data: { program: source.program, name: `[PW] Review ${Date.now()}`, starts_on: today,
       due_date: due, controls: [seed.program_control], reviewer: seed.reviewer },
   });
   expect(created.status(), await created.text()).toBe(201);
@@ -117,7 +117,7 @@ test("three personas correct, return, and approve compliance assessments", async
   const url = `/manage/management/compliance/assessments/${assessment.id}/`;
 
   async function execute(notes) {
-    await page.getByRole("link", { name: "Executar avaliação", exact: true }).click();
+    await page.getByRole("link", { name: "Execute evaluation", exact: true }).click();
     await page.locator('#id_result').selectOption("NAO_CONFORME");
     await page.locator('#id_actual_maturity').fill("1");
     await page.locator('#id_justification').fill(notes);
@@ -125,34 +125,34 @@ test("three personas correct, return, and approve compliance assessments", async
       await field.selectOption("FAIL");
     }
     for (const field of await page.locator('textarea[name$="-notes"]').all()) {
-      await field.fill("A amostra confirma a necessidade de uma ação corretiva.");
+      await field.fill("The sample confirms the need for a corrective action.");
     }
     const risk = await page.locator('[name="risks"] option').first().getAttribute("value");
     expect(risk).toBeTruthy();
     await page.locator('[name="risks"]').selectOption(risk);
-    await page.getByRole("button", { name: "Salvar e submeter", exact: true }).click();
-    await expect(page.locator(".content-heading")).toContainText("Apresentado");
-    await expect(page.getByRole("button", { name: "Aprovar", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Save and submit", exact: true }).click();
+    await expect(page.locator(".content-heading")).toContainText("Submitted");
+    await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
   }
   await page.goto(url);
-  await execute("A amostra apresenta falhas documentadas pela primeira linha.");
+  await execute("The sample shows failures documented by the first line.");
   await resetSession(page);
   await login(page, "carla.conformidade");
   await page.goto(url);
   const returnForm = page.locator('form[action$="/return/"]');
-  await returnForm.locator('[name="notes"]').fill("Esclarecer a extensão da amostra analisada.");
-  await returnForm.getByRole("button", { name: "Devolver", exact: true }).click();
-  await expect(page.locator(".content-heading")).toContainText("Devolvida");
+  await returnForm.locator('[name="notes"]').fill("Clarify the extent of the analyzed sample.");
+  await returnForm.getByRole("button", { name: "Return", exact: true }).click();
+  await expect(page.locator(".content-heading")).toContainText("Returned");
   await resetSession(page);
   await login(page, "diego.arquiteto");
   await page.goto(url);
-  await execute("A amostra contém dez registros; dois apresentam falhas de execução.");
+  await execute("The sample contains ten records; two show execution failures.");
   await resetSession(page);
   await login(page, "carla.conformidade");
   await page.goto(url);
   const approveForm = page.locator('form[action$="/approve/"]');
-  await approveForm.locator('[name="notes"]').fill("Conclusão confirmada pela segunda linha.");
-  await approveForm.getByRole("button", { name: "Aprovar", exact: true }).click();
-  await expect(page.locator(".content-heading")).toContainText("Aprovada");
-  await expect(page.getByRole("heading", { name: "Achado de conformidade", exact: true })).toBeVisible();
+  await approveForm.locator('[name="notes"]').fill("Conclusion confirmed by the second line.");
+  await approveForm.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.locator(".content-heading")).toContainText("Approved");
+  await expect(page.getByRole("heading", { name: "Conformity finding", exact: true })).toBeVisible();
 });

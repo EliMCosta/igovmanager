@@ -3453,7 +3453,7 @@ def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResp
         else:
             messages.success(request, gettext("Review of the registered response."))
     else:
-        messages.error(request, gettext("Tell me why you returned it."))
+        messages.error(request, gettext("Provide a reason for returning this item."))
     return redirect("compliance:finding-detail", pk=response.finding_id)
 
 

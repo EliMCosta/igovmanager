@@ -29,13 +29,13 @@ def execution_data(run, **overrides):
         "intent": "submit",
         "result": ConformityResult.CONFORMS,
         "actual_maturity": 3,
-        "justification": "Amostra verificada",
+        "justification": "Sample verified",
         "tests-TOTAL_FORMS": 1,
         "tests-INITIAL_FORMS": 1,
         "tests-MAX_NUM_FORMS": 1000,
         "tests-0-id": str(run.pk),
         "tests-0-result": "PASS",
-        "tests-0-notes": "Dez contas verificadas",
+        "tests-0-notes": "Ten accounts verified",
     }
     data.update(overrides)
     return data
@@ -53,7 +53,7 @@ def submit_deficiency(client, execution, unit):
             risks=[risk.pk],
             **{
                 "tests-0-result": "FAIL",
-                "evidence-title": "Amostra",
+                "evidence-title": "Sample",
                 "evidence-url": "https://example.org/sample",
             },
         ),

@@ -21,17 +21,17 @@ def test_transitive_closure_and_blast_radius(unit):
     business = Service.objects.create(
         name="Citizen services",
         service_type=ServiceType.BUSINESS,
-        description="Serviço final",
+        description="Final service",
         unit=unit,
     )
     technical = Service.objects.create(
-        name="Autenticação",
+        name="Authentication",
         service_type=ServiceType.TECHNICAL,
-        description="Serviço técnico",
+        description="Technical service",
         unit=unit,
     )
     component = ConfigurationItem.objects.create(
-        name="Servidor LDAP",
+        name="LDAP server",
         description="CI",
         unit=unit,
     )
@@ -56,17 +56,17 @@ def test_transitive_closure_and_blast_radius(unit):
 @pytest.mark.django_db
 def test_cycles_and_invalid_kind_combinations_are_rejected(unit):
     first = Service.objects.create(
-        name="Técnico A", service_type=ServiceType.TECHNICAL, description="A", unit=unit
+        name="Technical A", service_type=ServiceType.TECHNICAL, description="A", unit=unit
     )
     second = Service.objects.create(
-        name="Técnico B", service_type=ServiceType.TECHNICAL, description="B", unit=unit
+        name="Technical B", service_type=ServiceType.TECHNICAL, description="B", unit=unit
     )
     TopologyEdge.objects.create(
         source=first.topology_node,
         target=second.topology_node,
         relation=RelationKind.DEPENDS_ON,
     )
-    with pytest.raises(ValidationError, match="ciclo"):
+    with pytest.raises(ValidationError, match="cycle"):
         TopologyEdge.objects.create(
             source=second.topology_node,
             target=first.topology_node,
@@ -80,20 +80,20 @@ def test_topology_inventory_separates_active_nodes_and_visible_relations(
 ):
     viewer = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     source = Service.objects.create(
-        name="Serviço de origem",
+        name="Source service",
         service_type=ServiceType.TECHNICAL,
-        description="Origem",
+        description="Source",
         unit=unit,
     )
     target = ConfigurationItem.objects.create(
-        name="Serviço de destino",
-        description="Destino",
+        name="Target service",
+        description="Target",
         unit=unit,
     )
     hidden = Service.objects.create(
-        name="Serviço fora do escopo",
+        name="Out-of-scope service",
         service_type=ServiceType.TECHNICAL,
-        description="Oculto",
+        description="Hidden",
         unit=other_unit,
     )
     TopologyEdge.objects.create(
@@ -123,7 +123,7 @@ def test_topology_inventory_separates_active_nodes_and_visible_relations(
 
     invalid = client.get(
         reverse("management:topology-inventory-list"),
-        {"type": "desconhecido"},
+        {"type": "unknown"},
     )
     assert invalid.context["inventory_type"] == "nodes"
     assert invalid.context["filter_total"] == 1

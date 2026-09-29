@@ -78,7 +78,7 @@ test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, an
       relations.some(
         (item) => String(item.contracts_id) === String(contract.id),
       ),
-      `${relationType}: contrato ${contractNumber}`,
+      `${relationType}: contract ${contractNumber}`,
     ).toBeTruthy();
   }
   await glpi.dispose();
@@ -88,7 +88,7 @@ test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, an
     page.getByRole("heading", { name: /GLPI 10/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Conflitos pendentes" }),
+    page.getByRole("heading", { name: "Conflicts pending" }),
   ).toBeVisible();
 });
 

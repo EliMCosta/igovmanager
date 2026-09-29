@@ -64,17 +64,17 @@ def test_removing_last_unit_representative_preserves_open_task_scope(unit, other
         manager=admin,
         unit=unit,
         code="UNIT-REPRESENTATION",
-        title="Equipe de duas unidades",
-        description="Execução compartilhada",
+        title="Two-unit team",
+        description="Shared execution",
         planned_start=today,
         planned_end=today + timedelta(days=30),
     )
     member = add_project_member(actor=admin, project=project, user=representative, unit=other_unit)
     task = create_task(
-        actor=admin, project=project, unit=other_unit, assignee=admin, title="Entrega da outra unidade"
+        actor=admin, project=project, unit=other_unit, assignee=admin, title="Other unit delivery"
     )
 
-    with pytest.raises(ValidationError, match="representante"):
+    with pytest.raises(ValidationError, match="representative"):
         remove_project_member(actor=admin, member=member)
     assert project.memberships.filter(pk=member.pk).exists()
     task.refresh_from_db()
@@ -105,8 +105,8 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
     project = create_project(
         actor=admin,
         code="PRJ-SCOPE",
-        title="Projeto visível no resumo",
-        description="Descrição reservada à equipe.",
+        title="Project visible in summary",
+        description="Description reserved to the team.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -116,14 +116,14 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
         actor=manager,
         project=project,
         unit=unit,
-        title="Tarefa interna do projeto",
+        title="Internal project task",
         assignee=manager,
     )
     institutional = create_project(
         actor=admin,
         code="PRJ-GLOBAL",
-        title="Projeto institucional",
-        description="Escopo institucional reservado.",
+        title="Institutional project",
+        description="Reserved institutional scope.",
         manager=admin,
         planned_start=today,
         planned_end=today + timedelta(days=30),
@@ -132,8 +132,8 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
     client.force_login(unit_viewer)
     response = client.get(reverse("management:project-detail", args=[project.pk]))
     assert response.status_code == 200
-    assert "Descrição reservada" not in response.content.decode()
-    assert "Tarefa interna" not in response.content.decode()
+    assert "Description reserved" not in response.content.decode()
+    assert "Internal project task" not in response.content.decode()
     api_response = client.get(f"/api/v1/portfolio/projects/{project.pk}/")
     assert api_response.status_code == 200
     assert api_response.json()["description"] == ""
@@ -158,8 +158,8 @@ def test_project_target_can_precede_calculated_forecast(unit, user_factory):
     project = create_project(
         actor=admin,
         code="PRJ-DATES",
-        title="Projeto com datas consistentes",
-        description="Valida o período.",
+        title="Project with consistent dates",
+        description="Validates the period.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -169,7 +169,7 @@ def test_project_target_can_precede_calculated_forecast(unit, user_factory):
         actor=manager,
         project=project,
         unit=unit,
-        title="Entrega no fim do período",
+        title="Delivery at period end",
         assignee=manager,
         start_date=today + timedelta(days=5),
         due_date=today + timedelta(days=20),
@@ -195,8 +195,8 @@ def test_last_eligible_project_member_and_role_assignment_cannot_be_removed(
     project = create_project(
         actor=admin,
         code="PRJ-POOL",
-        title="Projeto com pool funcional",
-        description="Pool restrito à equipe.",
+        title="Project with functional pool",
+        description="Pool restricted to the team.",
         manager=admin,
         unit=unit,
         planned_start=today,
@@ -207,14 +207,14 @@ def test_last_eligible_project_member_and_role_assignment_cannot_be_removed(
         actor=admin,
         project=project,
         unit=unit,
-        title="Atividade funcional do projeto",
+        title="Functional project activity",
         required_role=role,
     )
 
-    with pytest.raises(ValidationError, match="último elegível"):
+    with pytest.raises(ValidationError, match="last eligible"):
         remove_project_member(actor=admin, member=membership)
     assignment = worker.role_assignments.get(role=role, unit=unit)
-    with pytest.raises(ValidationError, match="sustenta projeto ou tarefa"):
+    with pytest.raises(ValidationError, match="supports open project or task"):
         with transaction.atomic():
             assignment.delete()
 
@@ -231,8 +231,8 @@ def test_capability_assignment_can_be_removed_when_an_eligible_user_remains(
     grant_work_management(admin)
     role = AccessRole.objects.create(
         code="JOB_OPERATOR",
-        name="Operador de tarefas",
-        description="Concede a capacidade exigida pela tarefa de teste.",
+        name="Task operator",
+        description="Grants the capability required by the test task.",
     )
     capability = Capability.objects.get(pk="operation.jobs.execute")
     role.capabilities.add(Capability.objects.get(pk="operation.jobs.read"), capability)
@@ -242,7 +242,7 @@ def test_capability_assignment_can_be_removed_when_an_eligible_user_remains(
     remaining_worker.role_assignments.create(role=role)
     create_task(
         actor=admin,
-        title="Atividade disponível para mais de um usuário",
+        title="Activity available to more than one user",
         required_capability=capability,
     )
 
@@ -271,8 +271,8 @@ def test_project_pool_requires_active_project_policy_role_scope_and_membership(
     project = create_project(
         actor=admin,
         code="PRJ-CLAIM",
-        title="Projeto com captura controlada",
-        description="Valida todas as condições do pool.",
+        title="Project with controlled claiming",
+        description="Validates every pool condition.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -283,7 +283,7 @@ def test_project_pool_requires_active_project_policy_role_scope_and_membership(
         actor=manager,
         project=project,
         unit=unit,
-        title="Tarefa disponível no pool",
+        title="Task available in the pool",
         required_role=role,
     )
     configure_pool_policy(
@@ -319,8 +319,8 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
         source_type="governance",
         source_object_id="stable-object",
         responsibility_key="approval",
-        title="Responsabilidade sincronizada",
-        description="Executar a primeira etapa.",
+        title="Synchronized responsibility",
+        description="Run the first step.",
         unit_id=str(unit.pk),
         assignee_id=first.pk,
         kind=TaskKind.EXECUTE,
@@ -329,14 +329,14 @@ def test_source_task_reuses_identity_reopens_and_resets_next_responsibility(
     )
     task, outcome = upsert_source_task(spec)
     assert outcome == "created"
-    transition_task(actor=first, task=task, action="block", justification="Dependência externa")
+    transition_task(actor=first, task=task, action="block", justification="External dependency")
 
     review_spec = SourceTaskSpec(
         **{
             **spec.__dict__,
             "assignee_id": second.pk,
             "kind": TaskKind.REVIEW,
-            "description": "Executar a revisão.",
+            "description": "Run the review.",
             "snapshot": {"domain_key": "estrategia", "participant_ids": [second.pk]},
         }
     )
@@ -366,7 +366,7 @@ def test_source_pool_claim_survives_reconciliation(unit, user_factory):
         source_type="governance",
         source_object_id="functional-source",
         responsibility_key="execute",
-        title="Responsabilidade funcional",
+        title="Functional responsibility",
         unit_id=str(unit.pk),
         required_capability_id=capability.pk,
         domain="estrategia",
@@ -402,7 +402,7 @@ def test_reconciliation_failure_does_not_close_active_source_task(
         source_type="operation",
         source_object_id="failing-source",
         responsibility_key="retry",
-        title="Operação ainda ativa",
+        title="Operation still active",
         unit_id=None,
         required_capability_id=CapabilityCode.JOBS_RETRY,
         origin=TaskOrigin.OPERATION,
@@ -412,7 +412,7 @@ def test_reconciliation_failure_does_not_close_active_source_task(
     monkeypatch.setattr("work.reconciliation._operation_specs", lambda: [spec])
 
     def fail_upsert(_spec):
-        raise ValidationError("Falha simulada.")
+        raise ValidationError("Simulated failure.")
 
     monkeypatch.setattr("work.reconciliation.upsert_source_task", fail_upsert)
 
@@ -440,7 +440,7 @@ def test_reconcile_all_tasks_closes_stale_grc_pending_task(user_factory):
     task = pending_task(
         report,
         assignee=owner,
-        title="Preparar relatório periódico",
+        title="Prepare periodic report",
         url="/manage/grc-reports/",
     )
     # A bulk update (no signals, no finish_task()) moves the report out of its
@@ -464,8 +464,8 @@ def test_assigned_capability_task_blocks_last_supporting_assignment_removal(
     worker = user_factory(role=None)
     role = AccessRole.objects.create(
         code="CAPABILITY_WORKER",
-        name="Executor por capacidade",
-        description="Sustenta a capacidade requerida pela tarefa.",
+        name="Capability worker",
+        description="Supports the capability required by the task.",
     )
     capability = Capability.objects.get(pk="operation.jobs.execute")
     role.capabilities.add(
@@ -476,13 +476,13 @@ def test_assigned_capability_task_blocks_last_supporting_assignment_removal(
     assignment = worker.role_assignments.create(role=role, unit=unit)
     create_task(
         actor=admin,
-        title="Tarefa atribuída por capacidade",
+        title="Task assigned by capability",
         unit=unit,
         assignee=worker,
         required_capability=capability,
     )
 
-    with pytest.raises(ValidationError, match="sustenta projeto ou tarefa"):
+    with pytest.raises(ValidationError, match="supports open project or task"):
         with transaction.atomic():
             assignment.delete()
 
@@ -502,8 +502,8 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
     project = create_project(
         actor=admin,
         code="PRJ-INVARIANTS",
-        title="Projeto com invariantes",
-        description="Valida período e encerramento.",
+        title="Project with invariants",
+        description="Validates period and closure.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -514,7 +514,7 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
         actor=manager,
         project=project,
         unit=unit,
-        title="Começa depois do projeto",
+        title="Starts after the project",
         assignee=manager,
         start_date=today + timedelta(days=11),
     )
@@ -525,7 +525,7 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
             actor=manager,
             project=project,
             unit=unit,
-            title="Vence antes do projeto",
+            title="Due before the project",
             assignee=manager,
             due_date=today - timedelta(days=1),
         )
@@ -536,7 +536,7 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
         actor=manager,
         project=project,
         unit=unit,
-        title="Entrega válida",
+        title="Valid delivery",
         assignee=manager,
         due_date=today + timedelta(days=5),
     )
@@ -544,12 +544,12 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
     transition_task(actor=manager, task=task, action="done")
     transition_project(actor=admin, project=project, target_status=ProjectStatus.COMPLETED)
 
-    with pytest.raises(ValidationError, match="projeto encerrado"):
+    with pytest.raises(ValidationError, match="reopen closed project"):
         transition_task(
             actor=manager,
             task=task,
             action="reopen",
-            justification="Reabrir indevidamente.",
+            justification="Improper reopening.",
         )
 
 
@@ -560,7 +560,7 @@ def test_deadline_alerts_are_deduplicated_per_due_date(unit, user_factory):
     today = timezone.localdate()
     task = create_task(
         actor=actor,
-        title="Tarefa com alerta de prazo",
+        title="Task with deadline alert",
         unit=unit,
         assignee=actor,
         due_date=today + timedelta(days=3),
@@ -572,7 +572,7 @@ def test_deadline_alerts_are_deduplicated_per_due_date(unit, user_factory):
     task.full_clean()
     task.save(update_fields=["due_date", "updated_at"])
     assert emit_deadline_alerts(today=today + timedelta(days=1)) == {"sent": 1}
-    assert Notification.objects.filter(recipient=actor, title__contains="três dias").count() == 2
+    assert Notification.objects.filter(recipient=actor, title__contains="three days").count() == 2
 
 
 @pytest.mark.django_db
@@ -584,7 +584,7 @@ def test_deadline_field_alerts_and_overdue_escalates_to_managers(unit, user_fact
     today = timezone.localdate()
     create_task(
         actor=manager,
-        title="Tarefa com prazo final",
+        title="Task with final deadline",
         unit=unit,
         assignee=worker,
         due_date=today + timedelta(days=30),
@@ -592,8 +592,8 @@ def test_deadline_field_alerts_and_overdue_escalates_to_managers(unit, user_fact
     )
 
     assert emit_deadline_alerts(today=today) == {"sent": 2}
-    assert Notification.objects.filter(recipient=worker, title="Tarefa em atraso").exists()
-    assert Notification.objects.filter(recipient=manager, title="Tarefa em atraso").exists()
+    assert Notification.objects.filter(recipient=worker, title="Delayed task").exists()
+    assert Notification.objects.filter(recipient=manager, title="Delayed task").exists()
     assert emit_deadline_alerts(today=today) == {"sent": 0}
 
 
@@ -610,8 +610,8 @@ def test_blocking_notifies_each_follower_and_manager(unit, user_factory):
     project = create_project(
         actor=admin,
         code="PRJ-BLOCK",
-        title="Projeto com bloqueio",
-        description="Notifica interessados.",
+        title="Project with blocking",
+        description="Notifies stakeholders.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -625,15 +625,15 @@ def test_blocking_notifies_each_follower_and_manager(unit, user_factory):
         actor=manager,
         project=project,
         unit=unit,
-        title="Tarefa bloqueada",
+        title="Blocked work",
         assignee=worker,
     )
     TaskFollower.objects.create(task=task, user=follower)
 
-    transition_task(actor=worker, task=task, action="block", justification="Acesso indisponível")
+    transition_task(actor=worker, task=task, action="block", justification="Access unavailable")
 
-    assert Notification.objects.filter(recipient=manager, title="Tarefa bloqueada").count() == 1
-    assert Notification.objects.filter(recipient=follower, title="Tarefa bloqueada").count() == 1
+    assert Notification.objects.filter(recipient=manager, title="Task blocked").count() == 1
+    assert Notification.objects.filter(recipient=follower, title="Task blocked").count() == 1
 
 
 @pytest.mark.django_db
@@ -645,12 +645,12 @@ def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, us
     follower = user_factory(role=Role.VIEWER, unit=unit)
     role = worker.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
 
-    task = create_task(actor=manager, unit=unit, title="Tarefa avulsa com desfechos", assignee=worker)
+    task = create_task(actor=manager, unit=unit, title="Standalone task with outcomes", assignee=worker)
     from tests.support.planning_helpers import plan_execution
 
     plan_execution(task=task)
     assert TaskFollower.objects.filter(task=task, user=manager).exists()
-    self_assigned = create_task(actor=worker, unit=unit, title="Tarefa própria", assignee=worker)
+    self_assigned = create_task(actor=worker, unit=unit, title="Own task", assignee=worker)
     from tests.support.planning_helpers import plan_execution
 
     plan_execution(task=self_assigned)
@@ -659,24 +659,24 @@ def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, us
 
     transition_task(actor=worker, task=task, action="start")
     transition_task(actor=worker, task=task, action="done")
-    assert Notification.objects.filter(recipient=follower, title="Tarefa concluída").count() == 1
-    assert not Notification.objects.filter(recipient=worker, title="Tarefa concluída").exists()
+    assert Notification.objects.filter(recipient=follower, title="Task completed").count() == 1
+    assert not Notification.objects.filter(recipient=worker, title="Task completed").exists()
 
-    transition_task(actor=manager, task=task, action="reopen", justification="Retrabalho necessário")
-    assert Notification.objects.filter(recipient=follower, title="Tarefa reaberta").count() == 1
+    transition_task(actor=manager, task=task, action="reopen", justification="Rework needed")
+    assert Notification.objects.filter(recipient=follower, title="Task reopened").count() == 1
 
-    transition_task(actor=worker, task=task, action="cancel", justification="Sem necessidade")
-    assert Notification.objects.filter(recipient=follower, title="Tarefa cancelada").count() == 1
+    transition_task(actor=worker, task=task, action="cancel", justification="No longer needed")
+    assert Notification.objects.filter(recipient=follower, title="Task cancelled").count() == 1
 
-    pool_task = create_task(actor=manager, unit=unit, title="Tarefa do pool", required_role=role)
+    pool_task = create_task(actor=manager, unit=unit, title="Pool task", required_role=role)
     from tests.support.planning_helpers import plan_execution
 
     plan_execution(task=pool_task)
     configure_pool_policy(actor=manager, unit=unit, required_role=role, self_claim_enabled=True)
     claim_task(actor=worker, task=pool_task)
     TaskFollower.objects.create(task=pool_task, user=follower)
-    return_task_to_pool(actor=worker, task=pool_task, justification="Sem disponibilidade.")
-    assert Notification.objects.filter(recipient=follower, title="Tarefa devolvida à fila").count() == 1
+    return_task_to_pool(actor=worker, task=pool_task, justification="No availability.")
+    assert Notification.objects.filter(recipient=follower, title="Task returned to the pool").count() == 1
 
 
 @pytest.mark.django_db
@@ -692,20 +692,20 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
     grant_work_management(actor, unit=unit)
     task = create_task(
         actor=actor,
-        title="Tarefa com anexo privado",
+        title="Task with private attachment",
         unit=unit,
         assignee=actor,
     )
     from tests.support.planning_helpers import plan_execution
 
     plan_execution(task=task)
-    comment = add_comment(actor=actor, task=task, body="Arquivo de apoio.")
-    content = b"conteudo seguro em UTF-8\n"
+    comment = add_comment(actor=actor, task=task, body="Supporting file.")
+    content = b"safe UTF-8 content\n"
     attachment = add_attachment(
         actor=actor,
         task=task,
         comment=comment,
-        upload=SimpleUploadedFile("apoio.txt", content, content_type="text/plain"),
+        upload=SimpleUploadedFile("support.txt", content, content_type="text/plain"),
     )
     assert attachment.sha256 == hashlib.sha256(content).hexdigest()
     assert attachment.comment == comment
@@ -724,7 +724,7 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
     assert b"".join(response.streaming_content) == content
 
     transition_task(actor=actor, task=task, action="done")
-    with pytest.raises(ValidationError, match="imutáveis"):
+    with pytest.raises(ValidationError, match="immutable"):
         remove_attachment(actor=actor, attachment=attachment)
 
 
@@ -739,13 +739,13 @@ def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
     settings.MEDIA_ROOT = tmp_path
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     grant_work_management(actor, unit=unit)
-    manual = create_task(actor=actor, title="Tarefa via API", unit=unit, assignee=actor)
+    manual = create_task(actor=actor, title="Task via API", unit=unit, assignee=actor)
     source, _ = upsert_source_task(
         SourceTaskSpec(
             source_type="test-api",
             source_object_id="api-source",
             responsibility_key="execute",
-            title="Tarefa controlada na origem",
+            title="Source-controlled task",
             unit_id=str(unit.pk),
             assignee_id=actor.pk,
             domain="estrategia",
@@ -756,7 +756,7 @@ def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
 
     comment_response = client.post(
         f"/api/v1/tasks/{manual.pk}/comments/",
-        {"body": "Comentário com anexo"},
+        {"body": "Comment with attachment"},
         content_type="application/json",
     )
     assert comment_response.status_code == 201
@@ -765,7 +765,7 @@ def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
         f"/api/v1/tasks/{manual.pk}/attachments/",
         {
             "comment": comment_id,
-            "file": SimpleUploadedFile("api.txt", b"arquivo da api\n"),
+            "file": SimpleUploadedFile("api.txt", b"api file\n"),
         },
     )
     assert attachment_response.status_code == 201
@@ -774,7 +774,7 @@ def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
 
     patch_response = client.patch(
         f"/api/v1/tasks/{source.pk}/",
-        {"title": "Tentativa de sobrescrever"},
+        {"title": "Overwrite attempt"},
         content_type="application/json",
     )
     assert patch_response.status_code == 400
@@ -787,7 +787,7 @@ def test_dead_job_becomes_an_authorized_operation_task_visible_only_in_operation
 ):
     admin = user_factory(role=Role.ADMIN)
     operator = user_factory(role=None)
-    operation_role = AccessRole.objects.create(code="JOB_OPERATOR_VIEW", name="Operador de filas")
+    operation_role = AccessRole.objects.create(code="JOB_OPERATOR_VIEW", name="Queue operator")
     operation_role.capabilities.add(
         Capability.objects.get(pk="operation.jobs.read"),
         Capability.objects.get(pk="operation.jobs.execute"),
@@ -800,7 +800,7 @@ def test_dead_job_becomes_an_authorized_operation_task_visible_only_in_operation
         status=JobStatus.DEAD,
         attempts=3,
         max_attempts=3,
-        last_error="Falha definitiva de teste.",
+        last_error="Permanent test failure.",
         finished_at=timezone.now(),
     )
     task = Task.objects.get(
@@ -898,7 +898,7 @@ def test_assign_task_to_self_creates_no_notification(unit, user_factory):
     someone = user_factory(role=None)
     grant_work_management(admin, unit=unit)
     grant_work_management(someone, unit=unit)
-    task = create_task(actor=admin, unit=unit, title="Tarefa autoatribuída", assignee=someone)
+    task = create_task(actor=admin, unit=unit, title="Self-assigned task", assignee=someone)
 
     assign_task(actor=admin, task=task, assignee=admin)
 
@@ -920,8 +920,8 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
         external_reference="SOURCE-METADATA",
-        title="Mudança em preparação",
-        description="Validar a identidade da origem",
+        title="Change in preparation",
+        description="Validate the source identity",
         unit=unit,
         change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
         owner=owner,
@@ -936,8 +936,8 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
     def renamed_presentation(user, **kwargs):
         context = collect_open_responsibilities(user, **kwargs)
         for item in context["tasks"]:
-            item["title"] = "Um novo título sem identificação do módulo"
-            item["url"] = "/manage/um-novo-endereco/"
+            item["title"] = "A new title without module identification"
+            item["url"] = "/manage/a-new-address/"
         return context
 
     monkeypatch.setattr("work.reconciliation.collect_open_responsibilities", renamed_presentation)

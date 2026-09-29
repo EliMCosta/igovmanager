@@ -25,9 +25,9 @@ def test_browser_project_view_modes(project_setup, client, live_server, settings
     actor, project = project_setup
     project.task_workflow["transitions"]["IN_PROGRESS"]["WAITING"] = "reason"
     project.save(update_fields=["task_workflow"])
-    task = task_for(actor, project, "Tarefa do workspace")
+    task = task_for(actor, project, "Workspace task")
     for index in range(5):
-        task_for(actor, project, f"Tarefa de apoio {index + 1}", position=index + 1)
+        task_for(actor, project, f"Support task {index + 1}", position=index + 1)
     client.force_login(actor)
     root = REPO_ROOT
     artifacts = ARTIFACTS / "acceptance" / "project-view-integrated"
@@ -50,5 +50,5 @@ def test_browser_project_view_modes(project_setup, client, live_server, settings
     )
     assert result.returncode == 0, result.stdout + result.stderr
     task.refresh_from_db()
-    assert task.title == "Tarefa editada no diálogo"
+    assert task.title == "Task edited in the dialog"
     assert task.status == "WAITING"

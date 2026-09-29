@@ -243,7 +243,7 @@ def test_service_panel_respects_observation_scope(planning_case, client, user_fa
         [row] = response.context["service_levels"]
         assert row["agreement"] == agreement
         assert row["latest"] is None and not row["below_target"]
-        assert "71,23" not in response.content.decode()
+        assert "71.23" not in response.content.decode()
 
     assert_hidden()
     observation_role = AccessRole.objects.create(code="PANEL_OBSERVATIONS", name="Read observations")
@@ -256,6 +256,6 @@ def test_service_panel_respects_observation_scope(planning_case, client, user_fa
     assert response.status_code == 200
     [row] = response.context["service_levels"]
     assert row["latest"] == observation and row["below_target"]
-    assert "71,23" in response.content.decode()
+    assert "71.23" in response.content.decode()
     assignment.delete()
     assert_hidden()

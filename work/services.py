@@ -1226,7 +1226,7 @@ def prepare_task_transition(
         if task.status != TaskStatus.IN_PROGRESS:
             raise ValidationError(gettext("Only task in progress can stand by."))
         if not justification:
-            raise ValidationError(gettext("Tell me why you're waiting."))
+            raise ValidationError(gettext("Provide a reason for putting the task on hold."))
         task.status = TaskStatus.WAITING
         task.status_note = justification
     elif action == "block":
@@ -1279,7 +1279,7 @@ def prepare_task_transition(
         if task.project_id and task.project.status in TERMINAL_PROJECT_STATUSES:
             raise ValidationError(gettext("Unable to reopen closed project task."))
         if not justification:
-            raise ValidationError(gettext("Tell me why it's reopened."))
+            raise ValidationError(gettext("Provide a reason for reopening the task."))
         task.status = TaskStatus.TODO
         task.closed_at = None
         task.status_note = justification

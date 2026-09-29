@@ -28,14 +28,14 @@ def assert_references_resolve(html):
 
 
 class ReviewForm(forms.Form):
-    name = forms.CharField(label="Nome", help_text="Informe o nome.")
+    name = forms.CharField(label="Name", help_text="Enter the name.")
     groups = forms.MultipleChoiceField(
-        label="Grupos",
-        choices=[("one", "Primeiro"), ("two", "Segundo")],
+        label="Groups",
+        choices=[("one", "First"), ("two", "Second")],
         widget=forms.CheckboxSelectMultiple,
-        help_text="Escolha um grupo.",
+        help_text="Choose a group.",
     )
-    control = forms.CharField(label="Controle", help_text="Escolha um controle.")
+    control = forms.CharField(label="Control", help_text="Choose a control.")
 
 
 def review_form(*, multiple=False, prefix=None):
@@ -46,6 +46,6 @@ def review_form(*, multiple=False, prefix=None):
         "selected_items": [],
         "multiple": multiple,
         "release_field_id": "",
-        "help": "Pesquise controles.",
+        "help": "Search controls.",
     }
     return form

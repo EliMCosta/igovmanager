@@ -1,3 +1,5 @@
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -56,3 +58,51 @@ def test_import_time_labels_follow_the_request_language():
     with translation.override("pt-br"):
         assert choice_filter("owner", "Owner", "", [])["empty_label"] == "Todas"
         assert str(AdoptionForm.base_fields["next_review"].label) == "Próxima revisão"
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("pt-br", "Desmarque os agrupadores: %(value0)s."),
+        ("es", "Desmarque las tareas agrupadoras: %(value0)s."),
+    ],
+)
+def test_gantt_parent_task_warning_reaches_the_browser_catalog(language, message):
+    from django.test import RequestFactory
+    from django.utils import translation
+
+    from core.translation_catalog import JavaScriptCatalog
+
+    with translation.override(language):
+        response = JavaScriptCatalog.as_view()(RequestFactory().get("/jsi18n/"))
+    payload = re.search(r"const newcatalog = (\{.*?\});\s*for", response.content.decode(), re.DOTALL)
+    assert payload is not None
+    catalog = json.loads(payload.group(1))
+    assert catalog["Uncheck the parent tasks: %(value0)s."] == message
+
+
+@pytest.mark.parametrize("language", ["pt-br", "es"])
+def test_reworded_source_messages_keep_their_translations(language):
+    from django.utils import translation
+
+    messages = [
+        "Save and preview",
+        "Controls baseline",
+        "Record updated.",
+        "The campaign is not open.",
+        "Provide a reason for archiving the program.",
+        "Provide a reason for returning this item.",
+        "Provide a reason for putting the task on hold.",
+        "Provide a reason for reopening the task.",
+    ]
+    with translation.override(language):
+        for message in messages:
+            assert translation.gettext(message) != message
+
+
+def test_spanish_report_actions_describe_preview_and_success():
+    from django.utils import translation
+
+    with translation.override("es"):
+        assert translation.gettext("Save and preview") == "Guardar y previsualizar"
+        assert translation.gettext("Record updated.") == "Registro actualizado."

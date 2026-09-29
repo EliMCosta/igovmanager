@@ -36,11 +36,11 @@ def glpi_connection():
 def test_sync_records_client_initialization_failure(glpi_connection, monkeypatch):
     from integrations import jobs
 
-    monkeypatch.setattr(jobs, "client_for", Mock(side_effect=GLPIError("Credencial recusada")))
-    with pytest.raises(GLPIError, match="Credencial"):
+    monkeypatch.setattr(jobs, "client_for", Mock(side_effect=GLPIError("Credential rejected")))
+    with pytest.raises(GLPIError, match="Credential"):
         jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
     glpi_connection.refresh_from_db()
-    assert glpi_connection.last_error == "Credencial recusada"
+    assert glpi_connection.last_error == "Credential rejected"
     assert glpi_connection.last_sync_at is None
 
 
@@ -48,13 +48,13 @@ def test_connection_api_records_client_initialization_failure(
     client, user_factory, glpi_connection, monkeypatch
 ):
     monkeypatch.setattr(
-        "integrations.services.client_for", Mock(side_effect=GLPIError("Credencial recusada"))
+        "integrations.services.client_for", Mock(side_effect=GLPIError("Credential rejected"))
     )
     client.force_login(user_factory(role=Role.ADMIN))
     response = client.post(f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/")
     assert response.status_code == 400
     glpi_connection.refresh_from_db()
-    assert glpi_connection.last_error == "Credencial recusada"
+    assert glpi_connection.last_error == "Credential rejected"
 
 
 def test_webhook_records_client_initialization_failure(glpi_connection, monkeypatch):
@@ -65,12 +65,12 @@ def test_webhook_records_client_initialization_failure(glpi_connection, monkeypa
         delivery_id="review",
         payload={"itemtype": "Ticket", "id": 12},
     )
-    monkeypatch.setattr(jobs, "client_for", Mock(side_effect=GLPIError("Credencial recusada")))
-    with pytest.raises(GLPIError, match="Credencial"):
+    monkeypatch.setattr(jobs, "client_for", Mock(side_effect=GLPIError("Credential rejected")))
+    with pytest.raises(GLPIError, match="Credential"):
         jobs.process_webhook({"event_id": str(event.pk)})
     event.refresh_from_db()
     assert event.state == WebhookState.FAILED
-    assert event.error == "Credencial recusada"
+    assert event.error == "Credential rejected"
     assert event.processed_at is not None
 
 
@@ -121,11 +121,11 @@ def test_work_handlers_reconcile_and_deduplicate_deadline_notifications(user_fac
 
     owner = user_factory(role=Role.VIEWER)
     grant_work_management(owner)
-    task = create_task(actor=owner, assignee=owner, title="Entrega de hoje", due_date=timezone.localdate())
+    task = create_task(actor=owner, assignee=owner, title="Today's delivery", due_date=timezone.localdate())
     assert reconcile_work({})["failures"] == 0
     assert work_deadline_alerts({}) == {"sent": 1}
     assert work_deadline_alerts({}) == {"sent": 0}
-    notification = Notification.objects.get(title="Prazo de tarefa vence hoje")
+    notification = Notification.objects.get(title="Task deadline expires today")
     assert str(task.pk) in notification.link
     assert BackgroundJob.objects.filter(unique_key=f"email:{notification.dedup_key}").count() == 1
 
@@ -133,7 +133,7 @@ def test_work_handlers_reconcile_and_deduplicate_deadline_notifications(user_fac
 def test_worker_persists_failure_and_retries_successfully(monkeypatch):
     from core.management.commands.runworker import Command
 
-    handler = Mock(side_effect=[RuntimeError("indisponível"), {"processed": 1}])
+    handler = Mock(side_effect=[RuntimeError("unavailable"), {"processed": 1}])
     monkeypatch.setattr("core.management.commands.runworker.schedule_periodic_jobs", lambda: None)
     monkeypatch.setattr("core.management.commands.runworker.load_handlers", lambda: None)
     monkeypatch.setattr("core.management.commands.runworker.handlers", {"review.retry": handler})
@@ -141,7 +141,7 @@ def test_worker_persists_failure_and_retries_successfully(monkeypatch):
     Command().handle(once=True)
     job.refresh_from_db()
     assert job.status == JobStatus.RETRY
-    assert "indisponível" in job.last_error
+    assert "unavailable" in job.last_error
     job.run_at = timezone.now()
     job.save()
     Command().handle(once=True)
@@ -191,7 +191,7 @@ def test_worker_survives_database_failure_while_recording_handler_error(monkeypa
         request_id=None,
         attempts=1,
     )
-    broken_job.fail.side_effect = OperationalError("Banco indisponível")
+    broken_job.fail.side_effect = OperationalError("Database unavailable")
     next_job = Mock(
         spec=BackgroundJob,
         id=2,
@@ -203,7 +203,7 @@ def test_worker_survives_database_failure_while_recording_handler_error(monkeypa
         request_id=None,
         attempts=1,
     )
-    handler = Mock(side_effect=[RuntimeError("Falha de integração"), {"processed": 1}])
+    handler = Mock(side_effect=[RuntimeError("Integration failure"), {"processed": 1}])
     monkeypatch.setattr(runworker, "load_handlers", lambda: None)
     monkeypatch.setattr(runworker, "schedule_periodic_jobs", lambda: None)
     monkeypatch.setattr(runworker, "handlers", {"review.retry": handler})
@@ -229,7 +229,7 @@ def test_email_without_confirmed_delivery_is_failed_and_can_be_retried(user_fact
     recipient.email = "recipient@example.org"
     recipient.save(update_fields=["email"])
     notification = Notification.objects.create(
-        recipient=recipient, dedup_key="email-delivery", title="Aviso", message="Mensagem"
+        recipient=recipient, dedup_key="email-delivery", title="Notice", message="Message"
     )
     send = Mock(side_effect=[0, 1])
     monkeypatch.setattr(jobs, "send_mail", send)
@@ -258,7 +258,7 @@ def test_email_links_resolve_against_public_url(user_factory, mailoutbox, settin
     recipient.save(update_fields=["email"])
     for key, link in [("relative", "/manage/operation/queue/"), ("absolute", "https://other.example/x")]:
         notification = Notification.objects.create(
-            recipient=recipient, dedup_key=f"email-link-{key}", title="Aviso", message="Mensagem", link=link
+            recipient=recipient, dedup_key=f"email-link-{key}", title="Notice", message="Message", link=link
         )
         jobs.send_notification_email({"notification_id": str(notification.pk)})
     assert "\n\nhttps://govtic.example/manage/operation/queue/\n\n" in mailoutbox[0].body
@@ -280,14 +280,14 @@ def test_email_subject_gets_organization_prefix_and_body_gets_footer(user_factor
     recipient.email = "recipient@example.org"
     recipient.save(update_fields=["email"])
     notification = Notification.objects.create(
-        recipient=recipient, dedup_key="email-footer", title="Aviso", message="Mensagem"
+        recipient=recipient, dedup_key="email-footer", title="Notice", message="Message"
     )
 
     jobs.send_notification_email({"notification_id": str(notification.pk)})
 
     sent = mailoutbox[0]
-    assert sent.subject == "[GovTIC] Aviso"
-    assert "Você recebeu esta mensagem por causa do seu papel em GovTIC." in sent.body
+    assert sent.subject == "[GovTIC] Notice"
+    assert "You received this message because of your role in GovTIC." in sent.body
     assert sent.body.endswith("\nhttps://govtic.example/manage/notifications/")
 
 
@@ -298,20 +298,20 @@ def test_email_subject_prefix_uses_configured_organization_name(user_factory, ma
 
     settings.GOVTIC_PUBLIC_URL = "https://govtic.example"
     profile = organization_settings()
-    profile.organization_name = "Prefeitura Exemplo"
+    profile.organization_name = "Example City Hall"
     profile.save(update_fields=["organization_name"])
     recipient = user_factory()
     recipient.email = "recipient@example.org"
     recipient.save(update_fields=["email"])
     notification = Notification.objects.create(
-        recipient=recipient, dedup_key="email-footer-org-name", title="Aviso", message="Mensagem"
+        recipient=recipient, dedup_key="email-footer-org-name", title="Notice", message="Message"
     )
 
     jobs.send_notification_email({"notification_id": str(notification.pk)})
 
     sent = mailoutbox[0]
-    assert sent.subject == "[Prefeitura Exemplo] Aviso"
-    assert "Você recebeu esta mensagem por causa do seu papel em Prefeitura Exemplo." in sent.body
+    assert sent.subject == "[Example City Hall] Notice"
+    assert "You received this message because of your role in Example City Hall." in sent.body
 
 
 def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypatch):
@@ -322,7 +322,7 @@ def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypa
     recipient.email = "former-user@example.org"
     recipient.save(update_fields=["email"])
     notification = Notification.objects.create(
-        recipient=recipient, dedup_key="inactive-email", title="Aviso", message="Mensagem"
+        recipient=recipient, dedup_key="inactive-email", title="Notice", message="Message"
     )
     recipient.is_active = False
     recipient.save(update_fields=["is_active"])
@@ -429,7 +429,7 @@ def test_revoked_policy_refuses_queued_and_new_automatic_rollbacks(release_setup
     rollback = ReleaseExecution.objects.get(
         pk=service_management_rollback({"execution_id": str(deployment.pk)})["execution_id"]
     )
-    revoke_policy(actor=s["reviewer"], record=policy, notes="Suspensa")
+    revoke_policy(actor=s["reviewer"], record=policy, notes="Suspended")
     with (
         patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
         patch("httpx.HTTPTransport.handle_request") as post,
@@ -453,7 +453,7 @@ def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
     from core.jobs import handlers, load_handlers
     from core.scheduler import schedule_periodic_jobs
 
-    GLPIConnection.objects.create(name="Agenda", base_url="https://glpi.example", version=GLPIVersion.V10)
+    GLPIConnection.objects.create(name="Schedule", base_url="https://glpi.example", version=GLPIVersion.V10)
     first = schedule_periodic_jobs()
     assert schedule_periodic_jobs() == 0
     job_types = list(BackgroundJob.objects.values_list("job_type", flat=True))
@@ -481,12 +481,12 @@ def test_failed_export_records_error_refuses_download_and_recovers_on_retry(
     export, job = request_export(actor=user, format=ExportFormat.PDF)
     monkeypatch.setattr(runworker, "schedule_periodic_jobs", lambda: None)
     monkeypatch.setattr(
-        "governance.services.exports._pdf", Mock(side_effect=RuntimeError("Falha ao renderizar"))
+        "governance.services.exports._pdf", Mock(side_effect=RuntimeError("Rendering failed"))
     )
     runworker.Command().handle(once=True)
     export.refresh_from_db()
     job.refresh_from_db()
-    assert (export.status, export.error, export.content) == (ExportStatus.FAILED, "Falha ao renderizar", None)
+    assert (export.status, export.error, export.content) == (ExportStatus.FAILED, "Rendering failed", None)
     assert job.status == JobStatus.RETRY
     client.force_login(user)
     download = reverse("management:export-download", args=[export.pk])
@@ -510,7 +510,7 @@ def test_derived_model_revision_keeps_element_context(actors, process):
     author = actors[0]
     cycle = start(author, process)
     source = cycle.revisions.get()
-    row = bpm.refer(author, cycle, kind="task", reason="Implementação", create=True)
+    row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
     bpm.link_element(author, source, "Task_1", row)
     with pytest.raises(ValidationError):
         bpm.create_revision(author, cycle, "TO_BE")
@@ -533,7 +533,7 @@ def test_unlink_element_requires_current_version_and_frees_the_element(actors, p
     author = actors[0]
     cycle = start(author, process)
     revision = cycle.revisions.get()
-    row = bpm.refer(author, cycle, kind="task", reason="Implementação", create=True)
+    row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
     reference = bpm.link_element(author, revision, "Task_1", row)
     revision.refresh_from_db()
     with pytest.raises(ValidationError):

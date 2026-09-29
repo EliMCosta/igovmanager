@@ -621,7 +621,7 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
     _require_publication_reviewer(publication, publisher)
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     publication.state = PublicationState.RETURNED
     publication.returned_by = publisher
     publication.returned_at = timezone.now()

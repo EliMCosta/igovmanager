@@ -97,7 +97,7 @@ def _review(actor, project):
 
 def _seed(actor, project, size):
     rng = random.Random(42)
-    parent = project.tasks.get(title="Entrega principal", structure_type="PACKAGE", parent__isnull=True)
+    parent = project.tasks.get(title="Main delivery", structure_type="PACKAGE", parent__isnull=True)
     # Unassigned, so visibility runs the manager check instead of the assignee shortcut.
     role = actor.role_assignments.get().role
     start = project.planned_start

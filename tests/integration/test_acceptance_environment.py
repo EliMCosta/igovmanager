@@ -112,27 +112,27 @@ def small_scf_csv() -> bytes:
         writer.writerow(
             {
                 "SCF Domain": code.split("-")[0],
-                "SCF Control": f"Controle sintético {index}",
+                "SCF Control": f"Synthetic control {index}",
                 "SCF #": code,
-                "Secure Controls Framework (SCF) Control Description": "Descrição válida",
+                "Secure Controls Framework (SCF) Control Description": "Valid description",
                 "Conformity Validation Cadence": "Quarterly",
                 "Evidence Request List (ERL) #": f"ERL-{index:02d}",
-                "SCF Control Question": "O controle está implementado?",
+                "SCF Control Question": "Is the control implemented?",
                 "Relative Control Weighting": "5",
                 "PPTDF Applicability": "People",
                 "NIST CSF Function Grouping": "Govern",
-                "Possible Solutions & Considerations - Micro-Small Business": "Solução",
-                "Possible Solutions & Considerations - Small Business": "Solução",
-                "Possible Solutions & Considerations - Medium Business": "Solução",
-                "Possible Solutions & Considerations - Large Business": "Solução",
-                "Possible Solutions & Considerations - Enterprise": "Solução",
+                "Possible Solutions & Considerations - Micro-Small Business": "Solution",
+                "Possible Solutions & Considerations - Small Business": "Solution",
+                "Possible Solutions & Considerations - Medium Business": "Solution",
+                "Possible Solutions & Considerations - Large Business": "Solution",
+                "Possible Solutions & Considerations - Enterprise": "Solution",
                 "SCRM Focus - Tier 1 Strategic": "x",
-                "SCR-CMM Level 0": "Inexistente",
-                "SCR-CMM Level 1": "Inicial",
-                "SCR-CMM Level 2": "Repetível",
-                "SCR-CMM Level 3": "Definido",
-                "SCR-CMM Level 4": "Medido",
-                "SCR-CMM Level 5": "Otimizado",
+                "SCR-CMM Level 0": "Nonexistent",
+                "SCR-CMM Level 1": "Initial",
+                "SCR-CMM Level 2": "Repeatable",
+                "SCR-CMM Level 3": "Defined",
+                "SCR-CMM Level 4": "Measured",
+                "SCR-CMM Level 5": "Optimized",
                 "SCF Community Derived": "SCF-C",
                 "SCF Profile Example": "P-01",
                 "ISO 27001\nInternational standard": "A.5.1",
@@ -153,7 +153,7 @@ def test_acceptance_guards_reject_unsafe_or_malformed_flags(monkeypatch):
     require_acceptance_mode()
 
     monkeypatch.setenv("LOAD_SYNTHETIC_DATA", "yes")
-    with pytest.raises(CommandError, match="exatamente true ou false"):
+    with pytest.raises(CommandError, match="exactly true or false"):
         strict_env_bool("LOAD_SYNTHETIC_DATA", default=True)
     monkeypatch.setenv("LOAD_SYNTHETIC_DATA", "false")
     assert strict_env_bool("LOAD_SYNTHETIC_DATA", default=True) is False
@@ -270,33 +270,33 @@ def test_all_directory_personas_materialize_and_inconsistent_identity_is_denied(
     authenticate.side_effect = lambda _request, username, password: (
         inconsistent if username == DENIED_DIRECTORY_USERNAME else users.get(username)
     )
-    with pytest.raises(CommandError, match="deveria ter sido recusado"):
+    with pytest.raises(CommandError, match="should have been refused"):
         _materialize_directory_users()
 
 
 def test_glpi_named_fixture_is_reused_before_create():
     client = MagicMock()
-    client.list.return_value = [{"id": 41, "name": "[ACE] Existente"}]
-    assert synthetic._glpi_named(client, "Computer", "[ACE] Existente", {}) == "41"
+    client.list.return_value = [{"id": 41, "name": "[ACE] Existing"}]
+    assert synthetic._glpi_named(client, "Computer", "[ACE] Existing", {}) == "41"
     client.create.assert_not_called()
 
     client.list.return_value = []
     client.create.return_value = {"id": 42}
-    assert synthetic._glpi_named(client, "Computer", "[ACE] Novo", {}) == "42"
-    client.create.assert_called_once_with("Computer", {"name": "[ACE] Novo"})
+    assert synthetic._glpi_named(client, "Computer", "[ACE] New", {}) == "42"
+    client.create.assert_called_once_with("Computer", {"name": "[ACE] New"})
 
 
 @pytest.mark.django_db
 def test_acceptance_glpi_mapping_is_explicit_and_cannot_be_rebound():
     connection = GLPIConnection.objects.create(
-        name="GLPI aceite explícito",
+        name="GLPI explicit acceptance",
         base_url="https://glpi.example/",
         version=GLPIVersion.V10,
         app_token="app-token",
         user_token="user-token",
     )
-    first = Supplier.objects.create(legal_name="Fornecedor explicitamente vinculado")
-    second = Supplier.objects.create(legal_name="Fornecedor concorrente")
+    first = Supplier.objects.create(legal_name="Explicitly linked supplier")
+    second = Supplier.objects.create(legal_name="Competing supplier")
 
     mapping = synthetic._bind_acceptance_mapping(
         connection,
@@ -339,7 +339,7 @@ def test_matching_dataset_marker_is_reused_and_stale_marker_fails(monkeypatch):
     monkeypatch.setattr(
         synthetic,
         "verify_synthetic_data",
-        MagicMock(side_effect=CommandError("faltam registros")),
+        MagicMock(side_effect=CommandError("records are missing")),
     )
     with pytest.raises(CommandError, match="load is incomplete.*down -v"):
         synthetic.load_synthetic_data("unused.csv")
@@ -410,7 +410,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert PlanningCycle.objects.count() == 1
     assert context.planning_cycle.code == synthetic.CURRENT_PLANNING_CODE
     assert context.planning_cycle.title == "ICT Planning 2026–2027"
-    assert context.planning_plan.title == "Planos de TI 2026–2027"
+    assert context.planning_plan.title == "IT Plans 2026–2027"
     assert context.institutional_plan_revision.document.kind == "INSTITUTIONAL_PLAN"
     assert context.institutional_objective_version.code == "OEI-01"
     seeded_objective = ICTStrategicObjectiveVersion.objects.get(objective__code="ACE-OBJ-01")
@@ -643,12 +643,10 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
 def test_acceptance_pdf_contains_readable_scenario_content():
     from pypdf import PdfReader
 
-    document = synthetic._pdf_upload(
-        "demo.pdf", title="ACH-ACE-001", content="Revisão trimestral de acessos."
-    )
+    document = synthetic._pdf_upload("demo.pdf", title="ACH-ACE-001", content="Quarterly access review.")
     text = "\n".join(page.extract_text() for page in PdfReader(document).pages)
     assert "ACH-ACE-001" in text
-    assert "Revisão trimestral de acessos." in text
+    assert "Quarterly access review." in text
     assert "no official validity" in text
 
 

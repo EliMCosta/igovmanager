@@ -3,7 +3,7 @@ const { expect } = require("@playwright/test");
 const PASSWORD = process.env.ACCEPTANCE_PASSWORD || "GovTicDemo!2026";
 
 async function loadTranslations(page) {
-  const options = { headers: { "Accept-Language": "pt-BR" } };
+  const options = { headers: { "Accept-Language": "en-US" } };
   const response = await page.request.get("/jsi18n/", options);
   expect(response.status()).toBe(200);
   const home = await page.request.get("/", options);
@@ -18,17 +18,18 @@ async function loadTranslations(page) {
 
 async function login(page, username, { totp = "" } = {}) {
   await page.goto("/account/login/");
-  const usernameField = page.getByLabel(/usuário/i);
+  const usernameField = page.getByLabel(/^username/i);
   await expect(usernameField).toBeFocused();
   await usernameField.fill(username);
-  await page.getByLabel(/^senha/i).fill(PASSWORD);
+  await page.getByLabel(/^password/i).fill(PASSWORD);
   if (totp) {
-    await page.getByLabel(/código TOTP/i).fill(totp);
+    await page.locator(".login-totp > summary").click();
+    await page.getByLabel(/TOTP code/i).fill(totp);
   }
   const [response] = await Promise.all([
     page.waitForResponse(response => response.request().method() === "POST" &&
       new URL(response.url()).pathname === "/account/login/"),
-    page.getByRole("button", { name: "Entrar", exact: true }).click(),
+    page.getByRole("button", { name: "Sign in", exact: true }).click(),
   ]);
   await response.finished();
 }
@@ -36,7 +37,7 @@ async function login(page, username, { totp = "" } = {}) {
 async function expectManagementHome(page, { settings = false } = {}) {
   await expect(page).toHaveURL(url => url.pathname === (settings ? "/manage/settings/" : "/manage/tasks/"));
   await expect(
-    page.getByRole("heading", { name: settings ? "Configurações" : "Tarefas", exact: true }),
+    page.getByRole("heading", { name: settings ? "Settings" : "Tasks", exact: true }),
   ).toBeVisible();
 }
 

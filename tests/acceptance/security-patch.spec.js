@@ -10,7 +10,7 @@ async function login(page, name, password='SecurityBrowser!2026') {
   await page.goto('/account/login/');
   await page.locator('[name=username]').fill(`security.${name}`);
   await page.locator('[name=password]').fill(password);
-  await page.getByRole('button', {name:'Entrar', exact:true}).click();
+  await page.getByRole('button', {name:'Sign in', exact:true}).click();
 }
 async function csrf(page) {
   return (await page.context().cookies()).find(cookie => cookie.name === 'csrftoken').value;
@@ -21,7 +21,7 @@ test('empty passwords cannot reset lockout', async ({page}) => {
   await login(page, 'victim', '');
   await login(page, 'victim');
   await expect(page).toHaveURL(/account\/login/);
-  await expect(page.getByText(/Muitas tentativas/)).toBeVisible();
+  await expect(page.getByText(/Many authentication attempts/)).toBeVisible();
 });
 
 test('contingency MFA enrollment uses real QR and confirmation', async ({page}) => {
@@ -33,7 +33,7 @@ test('contingency MFA enrollment uses real QR and confirmation', async ({page}) 
   const secret = (await page.locator('code').innerText()).replace(/\s+/g, '');
   const token = new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(secret), digits:6, period:30}).generate();
   await page.locator('[name=totp]').fill(token);
-  await page.getByRole('button', {name:'Confirmar e continuar'}).click();
+  await page.getByRole('button', {name:'Confirm and continue'}).click();
   await expect(page).not.toHaveURL(/mfa\/setup/);
 });
 
@@ -49,24 +49,24 @@ test('integration secrets stay masked and TLS cannot be disabled', async ({page}
   await page.locator('[name=connection]').selectOption(fixture.connection);
   await page.locator('[name=item_type]').selectOption('Computer');
   await page.locator('input[name=_save]').click();
-  await expect(page.getByText('Salve este segredo na configuração do webhook GLPI. Ele é exibido apenas uma vez.')).toBeVisible();
+  await expect(page.getByText('Save this secret in the GLPI webhook configuration. It is shown only once.')).toBeVisible();
   await expect(page.locator('code')).toHaveCount(2);
 });
 
 test('release review is independent and downloads contain verified bytes', async ({page, browser, baseURL}) => {
   await login(page, 'operator');
   await page.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
-  const approve = page.getByRole('button', {name:/Aprovar versão|Aprovar versao|Aprovar/}).first();
+  const approve = page.getByRole('button', {name:/Approve version|Approve/}).first();
   await expect(approve).toBeVisible();
   await approve.click();
   await expect(page.getByText('The reviewer must differ from the version creator and owner.')).toBeVisible();
-  const context = await browser.newContext({locale: "pt-BR", baseURL});
+  const context = await browser.newContext({locale: "en-US", baseURL});
   const reviewer = await context.newPage();
   await login(reviewer, 'reviewer');
   await reviewer.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
-  await reviewer.getByRole('button', {name:/Aprovar/}).first().click();
-  await expect(reviewer.getByRole('alert')).toContainText('Operação registrada.');
-  const download = reviewer.getByRole('link', {name:/Baixar/}).first();
+  await reviewer.getByRole('button', {name:/Approve/}).first().click();
+  await expect(reviewer.getByRole('alert')).toContainText('Operation registered.');
+  const download = reviewer.getByRole('link', {name:/Download/}).first();
   const response = await reviewer.request.get(await download.getAttribute('href'));
   expect(response.status()).toBe(200);
   expect(await response.text()).toBe('Verified browser artifact');
@@ -98,14 +98,14 @@ test('CSV import commits through staging and worker confirmation', async ({page}
     'number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value',
     `${number};2026;Security supplier;11222333000181;BR;Security browser import;SEC;2026-01-01;2027-12-31;1000`,
   ].join('\n');
-  await page.getByLabel('Arquivo CSV').setInputFiles({name:'security.csv', mimeType:'text/csv', buffer:Buffer.from(csv)});
-  await page.getByRole('button', {name:'Enviar para validação'}).click();
-  await expect(page.getByRole('button', {name:'Confirmar importação'})).toBeVisible({timeout:60000});
+  await page.getByLabel('CSV File').setInputFiles({name:'security.csv', mimeType:'text/csv', buffer:Buffer.from(csv)});
+  await page.getByRole('button', {name:'Send to Validation'}).click();
+  await expect(page.getByRole('button', {name:'Confirm import'})).toBeVisible({timeout:60000});
   await expect(page.getByRole('row').filter({hasText:number})).toBeVisible();
-  await page.getByRole('button', {name:'Confirmar importação'}).click();
+  await page.getByRole('button', {name:'Confirm import'}).click();
   await expect.poll(async () => {
     await page.reload();
     return page.locator('#import-status-summary .content-heading').innerText();
-  }, {timeout:60000}).toContain('Concluída');
+  }, {timeout:60000}).toContain('Completed');
   await page.screenshot({path:test.info().outputPath('confirmed-import.png'), fullPage:true});
 });

@@ -40,9 +40,9 @@ def _program(owner, code="PRG-001"):
     today = timezone.localdate()
     return Program.objects.create(
         code=code,
-        title="Programa de resiliência",
-        description="Iniciativas de resiliência.",
-        objective="Serviços resilientes.",
+        title="Resilience program",
+        description="Resilience initiatives.",
+        objective="Resilient services.",
         manager=owner,
         planned_start=today,
         planned_end=today + timedelta(days=365),
@@ -72,18 +72,18 @@ def test_single_parent_level_match_and_ambition_only_on_strategic_key_results(un
         "target_date": revision.end_date,
     }
     kpi = _indicator(key_result.indicator, "IND-TAT-XYZ", "TACTICAL")
-    with pytest.raises(ValidationError, match="exatamente um objetivo"):
+    with pytest.raises(ValidationError, match="exactly one objective"):
         m.PlanningIndicatorCommitment.objects.create(indicator=kpi, **base)
-    with pytest.raises(ValidationError, match="exatamente um objetivo"):
+    with pytest.raises(ValidationError, match="exactly one objective"):
         m.PlanningIndicatorCommitment.objects.create(
             indicator=kpi, objective=objective, tactical_objective=tactical, **base
         )
     strategic_level = _indicator(key_result.indicator, "IND-EST-XYZ", "STRATEGIC")
-    with pytest.raises(ValidationError, match="nível de gestão do indicador"):
+    with pytest.raises(ValidationError, match="indicator management level"):
         m.PlanningIndicatorCommitment.objects.create(
             indicator=strategic_level, tactical_objective=tactical, **base
         )
-    with pytest.raises(ValidationError, match="podem ser aspiracionais"):
+    with pytest.raises(ValidationError, match="can be aspirational"):
         m.PlanningIndicatorCommitment.objects.create(
             indicator=kpi, tactical_objective=tactical, ambition="ASPIRATIONAL", **base
         )
@@ -93,17 +93,17 @@ def test_single_parent_level_match_and_ambition_only_on_strategic_key_results(un
 
     goal = action.goal
     with (
-        pytest.raises(ValidationError, match="indicadores da meta devem pertencer ao objetivo da meta"),
+        pytest.raises(ValidationError, match="goal indicators shall belong to the objective of the goal"),
         transaction.atomic(),
     ):
         goal.indicator_commitments.add(key_result)
-    with pytest.raises(ValidationError, match="exatamente um objetivo"):
+    with pytest.raises(ValidationError, match="exactly one objective"):
         m.PlanningGoal.objects.create(
             plan_revision=revision,
             code="META-SEM-PAI",
-            title="Meta sem objetivo",
-            description="Sem pai.",
-            target_description="Nada.",
+            title="Goal without objective",
+            description="No parent.",
+            target_description="Nothing.",
             target_date=revision.end_date,
             owner=manager,
         )
@@ -122,8 +122,8 @@ def test_plan_kinds_constrain_the_hierarchy(unit, user_factory):
     strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
     strategic = _revision(strategic_plan, foundation, manager)
     objective, key_result = _strategic_content(strategic, manager)
-    values = {"code": "OT-X", "title": "Tático", "description": "Descrição.", "owner": manager}
-    with pytest.raises(ValidationError, match="Objetivos táticos pertencem"):
+    values = {"code": "OT-X", "title": "Tactical", "description": "Description.", "owner": manager}
+    with pytest.raises(ValidationError, match="Tactical objectives belong"):
         m.PlanningTacticalObjective.objects.create(
             plan_revision=strategic, strategic_objective=objective, **values
         )
@@ -134,32 +134,32 @@ def test_plan_kinds_constrain_the_hierarchy(unit, user_factory):
     tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
     successor = _revision(strategic_plan, foundation, manager, predecessor=strategic)
     unlinked_objective, _ = _strategic_content(successor, manager)
-    with pytest.raises(ValidationError, match="plano estratégico de TI vinculado"):
+    with pytest.raises(ValidationError, match="linked IT strategic plan"):
         m.PlanningTacticalObjective.objects.create(
             plan_revision=tactical, strategic_objective=unlinked_objective, **values
         )
     action, _, _ = _tactical_content(tactical, objective, need, manager)
     # The macro action stays the optional authorization link of the tactical action.
     assert action.strategic_action.plan_revision == strategic
-    with pytest.raises(ValidationError, match="exatamente um objetivo"):
+    with pytest.raises(ValidationError, match="exactly one objective"):
         m.PlanningAction.objects.create(
             plan_revision=tactical,
             goal=action.goal,
             code="ACAO-SEM-OO",
-            title="Sem objetivo operacional",
-            description="Inválida.",
+            title="No operational objective",
+            description="Invalid.",
             owner=manager,
             planned_start=tactical.start_date,
             planned_end=tactical.start_date + timedelta(days=10),
         )
-    with pytest.raises(ValidationError, match="objetivos estratégicos de TI da mesma revisão"):
+    with pytest.raises(ValidationError, match="IT strategic objectives of the same revision"):
         m.PlanningGoal.objects.create(
             plan_revision=tactical,
             strategic_objective=objective,
             code="META-EST",
-            title="Meta estratégica no tático",
-            description="Inválida.",
-            target_description="Nada.",
+            title="Strategic goal in the tactical plan",
+            description="Invalid.",
+            target_description="Nothing.",
             target_date=tactical.end_date,
             owner=manager,
         )
@@ -178,7 +178,7 @@ def test_revision_copy_clones_hierarchy_with_programs_and_project_links(project_
     operational.program = program
     operational.save()
     m.ICTPlanRevision.objects.filter(pk=source.pk).update(state="APPROVED")
-    with pytest.raises(ValidationError, match="programas do objetivo tático"):
+    with pytest.raises(ValidationError, match="programs of the tactical objective"):
         m.PlanningOperationalObjective(
             plan_revision=source,
             tactical_objective=tactical,
@@ -214,8 +214,8 @@ def test_project_key_results_derive_through_the_hierarchy(project_setup, user_fa
     assert action.goal.strategic_objective is None  # Goals of the action are operational now.
     template = m.PerformanceIndicator.objects.create(
         code="KR-HIER",
-        name="Satisfação dos usuários",
-        description="Pesquisa trimestral",
+        name="User satisfaction",
+        description="Quarterly survey",
         objective=strategic_objective.objective,
         owner=action.owner,
         management_level="STRATEGIC",
@@ -224,7 +224,7 @@ def test_project_key_results_derive_through_the_hierarchy(project_setup, user_fa
         direction="AT_LEAST",
         target_value=Decimal("90"),
         periodicity=revision.plan.cycle.monitoring_cadence,
-        calculation_method="Satisfeitos / respondentes",
+        calculation_method="Satisfied / respondents",
     )
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
     revision.refresh_from_db()
@@ -287,16 +287,16 @@ def test_workspace_builds_the_tactical_hierarchy_only_in_tactical_plans(client, 
     strategic.refresh_from_db()
     tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
 
-    base = {"description": "Desdobramento.", "owner": manager.pk, "visibility": "PUBLIC", "sort_order": 100}
+    base = {"description": "Breakdown.", "owner": manager.pk, "visibility": "PUBLIC", "sort_order": 100}
     response = client.post(
         create("tactical-objective", tactical) + f"?strategic_objective={objective.pk}",
-        {**base, "code": "ot-ui", "title": "Serviços resilientes", "strategic_objective": objective.pk},
+        {**base, "code": "ot-ui", "title": "Resilient services", "strategic_objective": objective.pk},
     )
     assert response.status_code == 302, response.context["form"].errors
     tactical_objective = m.PlanningTacticalObjective.objects.get(plan_revision=tactical, code="OT-UI")
     response = client.post(
         create("operational-objective", tactical),
-        {**base, "code": "OO-UI", "title": "Sem ponto único", "tactical_objective": tactical_objective.pk},
+        {**base, "code": "OO-UI", "title": "No single point", "tactical_objective": tactical_objective.pk},
     )
     assert response.status_code == 302, response.context["form"].errors
     operational = tactical_objective.operational_objectives.get()
@@ -316,7 +316,7 @@ def test_workspace_builds_the_tactical_hierarchy_only_in_tactical_plans(client, 
             **base,
             "execution_mode": "DELIVERY",
             "code": "ACAO-UI",
-            "title": "Implantar redundância",
+            "title": "Deploy redundancy",
             "operational_objective": operational.pk,
             "execution_unit": need.unit_id,
             "needs": [need.pk],
@@ -325,7 +325,7 @@ def test_workspace_builds_the_tactical_hierarchy_only_in_tactical_plans(client, 
             "baseline_status": "PLANNED",
             "baseline_progress_percent": 0,
             "estimated_cost": "0",
-            "monitoring_method": "Revisão mensal.",
+            "monitoring_method": "Monthly review.",
         },
     )
     assert response.status_code == 302, response.context["form"].errors

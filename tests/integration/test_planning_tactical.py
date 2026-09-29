@@ -31,11 +31,11 @@ def _reference(kind, code):
 def test_economic_classes_require_an_expense_nature_prefix():
     assert _reference("EXPENDITURE_CLASS", "CAPEX").match_prefix == "4"
     with pytest.raises(ValidationError):
-        m.ReferenceValue.objects.create(kind="EXPENDITURE_CLASS", code="NO_PREFIX", label="Sem prefixo")
+        m.ReferenceValue.objects.create(kind="EXPENDITURE_CLASS", code="NO_PREFIX", label="No prefix")
     with pytest.raises(ValidationError):
         m.ReferenceValue.objects.create(kind="RISK_CATEGORY", code="PREFIXED", label="X", match_prefix="3")
     financial = m.ReferenceValue.objects.create(
-        kind="EXPENDITURE_CLASS", code="FINANCIAL", label="Inversão financeira", match_prefix="45"
+        kind="EXPENDITURE_CLASS", code="FINANCIAL", label="Financial investment", match_prefix="45"
     )
     assert financial.match_prefix == "4.5"
 
@@ -83,7 +83,7 @@ def test_tactical_panels_classify_portfolio_spend_and_budget(planning_case, clie
             "expense_nature": "4.4.90.52",
         },
     )
-    AcquisitionItem.objects.filter(pk=item.pk).update(expense_nature="Material permanente")
+    AcquisitionItem.objects.filter(pk=item.pk).update(expense_nature="Durable goods")
     item.refresh_from_db()
     items.save_item(manager, item, {"description": "Legacy text survives unrelated edits"})
 
@@ -107,7 +107,7 @@ def test_tactical_panels_classify_portfolio_spend_and_budget(planning_case, clie
     # Class membership is frozen in the snapshot and kept out of the content hash.
     before = planning._plan_content_hash(revision)
     m.ReferenceValue.objects.create(
-        kind="EXPENDITURE_CLASS", code="EQUIPMENT", label="Equipamentos", match_prefix="4.4"
+        kind="EXPENDITURE_CLASS", code="EQUIPMENT", label="Equipment", match_prefix="4.4"
     )
     assert planning._plan_content_hash(revision) == before
     assert planning_tactical.decorate_snapshot(payload)["budget"][0]["economic_class"] == capex
@@ -124,9 +124,9 @@ def test_tactical_panels_classify_portfolio_spend_and_budget(planning_case, clie
 
 def test_renewal_schedule_flags_uncovered_contracts_outside_the_content_hash(planning_case, client):
     manager, _, cycle, _, need, revision, action = planning_case
-    supplier = m.Supplier.objects.create(legal_name="Fornecedor", tax_id="11222333000181", tax_country="BR")
+    supplier = m.Supplier.objects.create(legal_name="Supplier", tax_id="11222333000181", tax_country="BR")
     ending = m.Contract.objects.create(
-        number="77", year=2026, object="Suporte de licenças", supplier=supplier, unit=need.unit
+        number="77", year=2026, object="License support", supplier=supplier, unit=need.unit
     )
     before = planning._plan_content_hash(revision)
     m.ContractInstrument.objects.create(
@@ -155,7 +155,7 @@ def test_renewal_schedule_flags_uncovered_contracts_outside_the_content_hash(pla
     assert detail.context["can_propose_need"]
     client.post(reverse("management:planning-value-refer", args=["contract", ending.pk]))
     demand = m.PlanningDemand.objects.get(source_contract=ending)
-    assert demand.category == "CONTRACTING" and demand.description == "Suporte de licenças"
+    assert demand.category == "CONTRACTING" and demand.description == "License support"
     [row] = planning_tactical.renewal_schedule(revision, m.Contract.objects.all())
     assert row["covered"]
     m.PlanningDemand.objects.filter(pk=demand.pk).update(state="SATISFIED")  # an earlier renewal
@@ -173,10 +173,10 @@ def test_staff_plan_tracks_training_capacity_and_people_reached(planning_case, c
             m.PlanningCapabilityAssessment(
                 foundation=foundation,
                 phase="DIAGNOSIS",
-                title="Automação de infraestrutura",
+                title="Infrastructure automation",
                 category="INFRASTRUCTURE",
                 condition="CRITICAL",
-                assessment="Implantação manual.",
+                assessment="Manual deployment.",
             )
         ]
     )
@@ -210,7 +210,7 @@ def test_staff_plan_tracks_training_capacity_and_people_reached(planning_case, c
             "status": "ACTIVE",
             "progress_percent": 50,
             "people_reached": 3,
-            "narrative": "Primeira turma concluída.",
+            "narrative": "First class completed.",
         },
     )
     assert response.status_code == 302
@@ -294,8 +294,8 @@ def test_service_availability_weights_complete_observations_of_plan_services(pla
     )[0]
     indicator = m.PerformanceIndicator.objects.create(
         code="SLA-PORTAL",
-        name="Disponibilidade",
-        description="Disponibilidade medida",
+        name="Availability",
+        description="Measured availability",
         unit=need.unit,
         owner=manager,
         service=service,
@@ -313,7 +313,7 @@ def test_service_availability_weights_complete_observations_of_plan_services(pla
         unit=need.unit,
         owner=manager,
         service=service,
-        audience="Cidadãos",
+        audience="Citizens",
         valid_from=timezone.localdate() - timedelta(days=1),
         valid_until=period.period_end,
         calendar="24x7",
@@ -335,8 +335,8 @@ def test_service_availability_weights_complete_observations_of_plan_services(pla
             external_id=event,
             period_start=start + timedelta(days=offset),
             period_end=start + timedelta(days=offset + days),
-            method="Sonda",
-            evidence="Exportação",
+            method="Probe",
+            evidence="Export",
             quality=quality,
             availability=Decimal(availability),
             response_minutes=10,
@@ -382,7 +382,7 @@ def test_capability_assessment_api_links_stay_within_the_reader_scope(
     reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     data = {
         "foundation": str(foundation.pk),
-        "title": "Automação",
+        "title": "Automation",
         "category": "INFRASTRUCTURE",
         "condition": "CRITICAL",
         "assessment": "Manual.",
@@ -443,13 +443,15 @@ def test_final_monitoring_period_requires_lessons_learned(planning_case):
         planning.submit_monitoring_period(final, manager, approver)
     # With lessons learned, submission moves on to the ordinary completeness checks.
     with pytest.raises(ValidationError) as error:
-        planning.submit_monitoring_period(final, manager, approver, lessons_learned="Envolver as áreas cedo.")
+        planning.submit_monitoring_period(
+            final, manager, approver, lessons_learned="Involve the business areas early."
+        )
     assert lessons not in str(error.value)
     # The refused submission keeps the typed lessons for the next attempt.
     final.refresh_from_db()
-    assert final.lessons_learned == "Envolver as áreas cedo."
+    assert final.lessons_learned == "Involve the business areas early."
     payload = planning.monitoring_payload(final)
-    assert payload["final"] and payload["lessons_learned"] == "Envolver as áreas cedo."
+    assert payload["final"] and payload["lessons_learned"] == "Involve the business areas early."
     assert "lessons_learned" not in planning.monitoring_payload(first)
 
 
@@ -465,7 +467,7 @@ def submitted_final_period(planning_case):
             objective_version=objective,
             status="ACTIVE",
             progress_percent=0,
-            narrative="Em andamento",
+            narrative="In progress",
             updated_by=manager,
         )
     m.PlanningActionUpdate.objects.create(
@@ -473,15 +475,15 @@ def submitted_final_period(planning_case):
         action=action,
         status="ACTIVE",
         progress_percent=25,
-        narrative="Em andamento",
+        narrative="In progress",
         updated_by=manager,
     )
     for commitment in planning.due_indicator_commitments(period):
         planning.set_planning_indicator_measurement(
-            period, manager, commitment=commitment, actual_value=99, narrative="Apuração"
+            period, manager, commitment=commitment, actual_value=99, narrative="Measurement"
         )
     return planning.submit_monitoring_period(
-        period, manager, approver, lessons_learned="Envolver as áreas cedo."
+        period, manager, approver, lessons_learned="Involve the business areas early."
     )
 
 
@@ -520,13 +522,13 @@ def test_final_report_deliberation_preserves_submitted_snapshot(submitted_final_
         ):
             planning.submit_monitoring_period(period, period.submitted_by, period.decision_recorder)
         period = planning.submit_monitoring_period(
-            period, period.submitted_by, period.decision_recorder, lessons_learned="Lições da revisão."
+            period, period.submitted_by, period.decision_recorder, lessons_learned="Lessons from the review."
         )
-        assert period.snapshot["restricted"]["lessons_learned"] == "Lições da revisão."
+        assert period.snapshot["restricted"]["lessons_learned"] == "Lessons from the review."
         assert period.snapshot["restricted"]["final"] is True
 
 
-@pytest.mark.parametrize("lessons", ["", "Texto alterado após a submissão."])
+@pytest.mark.parametrize("lessons", ["", "Text changed after submission."])
 def test_final_report_rejects_changed_lessons(submitted_final_period, lessons):
     period = submitted_final_period
     # Bypass model immutability to exercise the decision's live integrity check.
@@ -580,7 +582,7 @@ def test_refused_final_submission_keeps_lessons_and_rolls_back_measurements(
         raise ValidationError("Snapshot validation failed")
 
     monkeypatch.setattr(planning, "monitoring_payload", reject_snapshot)
-    lessons = "Preservar as lições apesar da falha na submissão."
+    lessons = "Keep the lessons despite the submission failure."
     if entrypoint == "service":
         with pytest.raises(ValidationError, match="Snapshot validation failed"):
             _submit_final_report(period, client, entrypoint, lessons)
@@ -606,12 +608,12 @@ def test_final_submission_keeps_lessons_with_invalid_recorder(returned_final_per
     client.force_login(period.submitted_by)
     response = client.post(
         reverse("management:planning-monitoring-submit", args=[period.pk]),
-        {"recorder": recorder, "lessons_learned": "Texto preservado com responsável inválido."},
+        {"recorder": recorder, "lessons_learned": "Text kept with an invalid recorder."},
     )
     assert response.status_code == 302
     period.refresh_from_db()
     assert period.state == "RETURNED"
-    assert period.lessons_learned == "Texto preservado com responsável inválido."
+    assert period.lessons_learned == "Text kept with an invalid recorder."
 
 
 @pytest.mark.postgres
@@ -636,7 +638,9 @@ def test_final_submission_locks_lessons_until_snapshot(
                 candidate = m.PlanningMonitoringPeriod.objects.select_for_update(nowait=True).get(
                     pk=period.pk
                 )
-                planning.save_monitoring_lessons(candidate, period.submitted_by, "Texto da outra requisição.")
+                planning.save_monitoring_lessons(
+                    candidate, period.submitted_by, "Text from the other request."
+                )
             return "saved"
         except OperationalError as exc:
             assert exc.__cause__.sqlstate == "55P03"  # lock_not_available
@@ -651,11 +655,11 @@ def test_final_submission_locks_lessons_until_snapshot(
             return submit(*args, **kwargs)
 
         monkeypatch.setattr(planning, "_submit_monitoring_period", submit_after_competing_edit)
-        result = _submit_final_report(period, client, entrypoint, "Texto da requisição que submete.")
+        result = _submit_final_report(period, client, entrypoint, "Text from the submitting request.")
     if entrypoint != "service":
         assert result.status_code == (302 if entrypoint == "html" else 200)
     assert competing_edits == ["blocked"]
     period.refresh_from_db()
     assert period.state == "REVIEW"
-    assert period.lessons_learned == "Texto da requisição que submete."
+    assert period.lessons_learned == "Text from the submitting request."
     assert period.snapshot["restricted"]["lessons_learned"] == period.lessons_learned

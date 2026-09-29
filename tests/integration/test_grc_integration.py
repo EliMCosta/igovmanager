@@ -65,7 +65,7 @@ def test_exception_cannot_suspend_mcr_including_legacy_approval(local_baseline, 
     RoleAssignment.objects.create(user=reviewer, role=Role.COMPLIANCE_MANAGER, unit=None)
     if classification == "MCR":
         document = m.GuidingDocument.objects.create(code="LAW", kind="LAW", owner=manager)
-        revision = _draft_revision(document, baseline.release, item.control, manager, title="Obrigação")
+        revision = _draft_revision(document, baseline.release, item.control, manager, title="Obligation")
         submit_revision(revision, manager, reviewer)
         approve_revision(revision, reviewer)
         revision.refresh_from_db()
@@ -74,16 +74,16 @@ def test_exception_cannot_suspend_mcr_including_legacy_approval(local_baseline, 
     item.refresh_from_db()
     exception = ControlException(
         program_control=item,
-        justification="Implementação alternativa",
-        compensating_controls="Verificação manual",
+        justification="Alternative implementation",
+        compensating_controls="Manual verification",
         requested_by=manager,
         valid_until=timezone.localdate() + timedelta(days=30),
     )
     if classification == "MCR":
-        with pytest.raises(ValidationError, match="MCR"):
+        with pytest.raises(ValidationError, match="RCM"):
             exception.full_clean()
         exception.save()  # Reconstruct a request made before the new validation.
-        with pytest.raises(ValidationError, match="MCR"):
+        with pytest.raises(ValidationError, match="RCM"):
             decide_exception(exception, reviewer, approve=True)
         ControlException.objects.filter(pk=exception.pk).update(status="APPROVED")
         exception.refresh_from_db()
@@ -92,7 +92,7 @@ def test_exception_cannot_suspend_mcr_including_legacy_approval(local_baseline, 
         prepare_procedures(baseline.program)
         campaign = start_campaign(
             program=baseline.program,
-            name="MCR obrigatório",
+            name="Mandatory MCR",
             starts_on=timezone.localdate(),
             due_date=timezone.localdate() + timedelta(days=5),
             actor=manager,
@@ -104,7 +104,7 @@ def test_exception_cannot_suspend_mcr_including_legacy_approval(local_baseline, 
         decide_exception(exception, reviewer, approve=True)
         exception.refresh_from_db()
         assert exception.effective
-        with pytest.raises(ValidationError, match="Nenhum controle"):
+        with pytest.raises(ValidationError, match="No local control"):
             prepare_procedures(baseline.program)
             start_campaign(
                 program=baseline.program,
@@ -120,11 +120,13 @@ def test_external_requirement_cannot_be_discretionary(local_baseline, user_facto
     manager, baseline, item = local_baseline
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
     document = m.GuidingDocument.objects.create(code=kind, kind=kind, owner=manager)
-    revision = _draft_revision(document, baseline.release, item.control, manager, title="Obrigação aplicável")
+    revision = _draft_revision(
+        document, baseline.release, item.control, manager, title="Applicable obligation"
+    )
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
     revision.refresh_from_db()
-    with pytest.raises(ValidationError, match="MCR"):
+    with pytest.raises(ValidationError, match="RCM"):
         add_normative_requirement(baseline, revision, classification="DSR")
     assert not baseline.requirements.exists()
     add_normative_requirement(baseline, revision, classification="MCR")
@@ -136,14 +138,14 @@ def test_guiding_document_approval_and_revocation_notify_baseline_reviewers(loca
     doc_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
     compliance_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=baseline.program.unit)
     document = m.GuidingDocument.objects.create(code="POL-G1", kind="POLICY", owner=manager)
-    first = _draft_revision(document, baseline.release, item.control, manager, title="Política original")
+    first = _draft_revision(document, baseline.release, item.control, manager, title="Original policy")
     submit_revision(first, manager, doc_reviewer)
     approve_revision(first, doc_reviewer)
     first.refresh_from_db()
     add_normative_requirement(baseline, first, classification="MCR")
 
     second = _draft_revision(
-        document, baseline.release, item.control, manager, number=2, title="Política revisada"
+        document, baseline.release, item.control, manager, number=2, title="Revised policy"
     )
     submit_revision(second, manager, doc_reviewer)
     approve_revision(second, doc_reviewer)
@@ -156,12 +158,12 @@ def test_guiding_document_approval_and_revocation_notify_baseline_reviewers(loca
         recipient=doc_reviewer, dedup_key__startswith=f"guiding-baseline:{second.pk}:"
     ).exists()
 
-    revoke_revision(second, manager, reason="Substituída por nova diretriz normativa.")
+    revoke_revision(second, manager, reason="Superseded by a new regulatory guideline.")
 
     revoked_key = f"guiding-baseline:{second.pk}:revoked:{compliance_reviewer.pk}"
     revoked_notification = Notification.objects.get(dedup_key=revoked_key)
     assert revoked_notification.recipient == compliance_reviewer
-    assert "revogad" in revoked_notification.message.lower()
+    assert "revoked" in revoked_notification.message.lower()
 
 
 def test_guiding_document_approval_notifies_each_reviewer_with_their_own_baseline(
@@ -177,7 +179,7 @@ def test_guiding_document_approval_notifies_each_reviewer_with_their_own_baselin
     global_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
 
     document = m.GuidingDocument.objects.create(code="POL-G1-GLOBAL", kind="POLICY", owner=manager)
-    first = _draft_revision(document, baseline_a.release, item_a.control, manager, title="Política global")
+    first = _draft_revision(document, baseline_a.release, item_a.control, manager, title="Global policy")
     submit_revision(first, manager, doc_reviewer)
     approve_revision(first, doc_reviewer)
     first.refresh_from_db()
@@ -185,7 +187,7 @@ def test_guiding_document_approval_notifies_each_reviewer_with_their_own_baselin
     add_normative_requirement(baseline_b, first, classification="MCR")
 
     second = _draft_revision(
-        document, baseline_a.release, item_a.control, manager, number=2, title="Política global revisada"
+        document, baseline_a.release, item_a.control, manager, number=2, title="Revised global policy"
     )
     submit_revision(second, manager, doc_reviewer)
     approve_revision(second, doc_reviewer)
@@ -215,16 +217,16 @@ def test_failed_tests_block_conformity_on_submission_and_approval(local_baseline
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     ControlTest.objects.create(
         program_control=item,
-        name="Recuperação",
-        objective="Recuperar",
-        procedure="Executar",
-        expected_result="Sucesso",
+        name="Recovery",
+        objective="Recover",
+        procedure="Execute",
+        expected_result="Success",
     )
     activate(baseline, manager)
     prepare_procedures(baseline.program)
     campaign = start_campaign(
         program=baseline.program,
-        name="Testes",
+        name="Tests",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=manager,
@@ -241,17 +243,17 @@ def test_failed_tests_block_conformity_on_submission_and_approval(local_baseline
         program=baseline.program,
         assessment=assessment,
         kind="LINK",
-        title="Relatório",
+        title="Report",
         url="https://example.org/report",
         uploaded_by=manager,
     )
-    with pytest.raises(ValidationError, match="todos os testes"):
+    with pytest.raises(ValidationError, match="all tests"):
         submit_assessment(assessment, manager)
     run.result = "PASS"
     run.save()
     submit_assessment(assessment, manager)
     ControlTestExecution.objects.filter(pk=run.pk).update(result=result)  # Legacy inconsistent submission.
-    with pytest.raises(ValidationError, match="todos os testes"):
+    with pytest.raises(ValidationError, match="all tests"):
         approve_assessment(assessment, reviewer)
     ControlTestExecution.objects.filter(pk=run.pk).update(result="PASS")
     approve_assessment(assessment, reviewer)
@@ -270,7 +272,7 @@ def test_invalid_risk_acceptance_rolls_back(unit, user_factory, score, days):
             response="ACCEPT",
             residual_probability=probability,
             residual_impact=impact,
-            rationale="Decisão do responsável",
+            rationale="Owner decision",
             accepted_until=timezone.localdate() + timedelta(days=days),
         )
     risk.refresh_from_db()
@@ -285,14 +287,14 @@ def test_acceptance_expires_and_cannot_be_reused(unit, user_factory, monkeypatch
     record_risk_snapshot(
         risk,
         owner,
-        rationale="Dentro da tolerância",
+        rationale="Within tolerance",
         accepted_until=today + timedelta(days=40),
     )
     assert risk.acceptance_valid
     monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=41))
     assert not risk.acceptance_valid
     assert risk.review_overdue
-    with pytest.raises(ValidationError, match="futura"):
+    with pytest.raises(ValidationError, match="future"):
         record_risk_snapshot(risk, owner)
 
 
@@ -311,8 +313,8 @@ def test_baseline_reconciles_risk_links_and_flags_removed_controls(local_baselin
     # A later release removes the old control and introduces a different one.
     release, control, _ = catalog_factory(control_code="GOV-02")
     parent, warnings = create_next_baseline(baseline.parent_revision.program, release, manager)
-    assert any("retirado" in warning for warning in warnings)
-    BaselineDirectControl.objects.create(baseline=parent, control=control, rationale="Novo escopo")
+    assert any("withdrawn" in warning for warning in warnings)
+    BaselineDirectControl.objects.create(baseline=parent, control=control, rationale="New scope")
     rebuild_baseline_controls(parent)
     replacement = parent.controls.get()
     replacement.owner = manager
@@ -327,7 +329,7 @@ def test_baseline_reconciles_risk_links_and_flags_removed_controls(local_baselin
     posture = risk_control_posture(risk)
     assert posture["retired_count"] == 1
     assert posture["untested_count"] == 0
-    assert Notification.objects.filter(recipient=risk.owner, title=f"Reavalie o risco {risk.code}").exists()
+    assert Notification.objects.filter(recipient=risk.owner, title=f"Re-assess risk {risk.code}").exists()
 
 
 def test_planning_requires_material_risk_in_central_register(planning_case, unit):
@@ -335,8 +337,8 @@ def test_planning_requires_material_risk_in_central_register(planning_case, unit
     planned = m.PlanningRisk.objects.get(plan_revision=revision)
     planned.risk_register_justification = ""
     planned.save()
-    assert any("justifique" in error for error in pdca.planning_issues(revision))
-    planned.risk_register_justification = "Acompanhamento restrito ao cronograma"
+    assert any("justify" in error for error in pdca.planning_issues(revision))
+    planned.risk_register_justification = "Follow-up limited to the schedule"
     planned.save()
     assert not pdca.planning_issues(revision)
     planned.probability = planned.impact = 5
@@ -350,8 +352,8 @@ def test_planning_requires_material_risk_in_central_register(planning_case, unit
 def test_continuity_rejects_success_when_recovery_target_failed(unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     service = m.Service.objects.create(
-        name="Serviço",
-        description="Serviço crítico",
+        name="Service",
+        description="Critical service",
         service_type="TECHNICAL",
         unit=unit,
         rto_hours=4,
@@ -359,14 +361,14 @@ def test_continuity_rejects_success_when_recovery_target_failed(unit, user_facto
     )
     plan = m.ContinuityPlan.objects.create(
         code="REC",
-        title="Recuperação",
+        title="Recovery",
         service=service,
         unit=unit,
         owner=owner,
         strategy=m.ReferenceValue.objects.get(kind=m.ReferenceValueKind.CONTINUITY_STRATEGY, code="RESTORE"),
-        activation_criteria="Falha",
-        recovery_procedure="Restaurar",
-        communication_plan="Acionar equipe",
+        activation_criteria="Failure",
+        recovery_procedure="Restore",
+        communication_plan="Notify the team",
         next_review=timezone.localdate() + timedelta(days=30),
     )
     plan_execution(continuity=plan)
@@ -407,12 +409,12 @@ def test_continuity_rejects_success_when_recovery_target_failed(unit, user_facto
     review = m.PlanningManagementReview.objects.create(
         period=period,
         action=commitment.action,
-        analysis="Exercício avaliado",
+        analysis="Exercise evaluated",
         disposition="KEEP",
-        rationale="Monitorar",
+        rationale="Monitor",
         updated_by=owner,
     )
-    with pytest.raises(ValidationError, match="resultados insatisfatórios"):
+    with pytest.raises(ValidationError, match="unsatisfactory results"):
         pdca.validate_monitoring(period)
     review.has_deviation = True
     review.save()
@@ -433,10 +435,10 @@ def test_monitoring_can_register_newly_material_risk(planning_case, unit):
         status="OPEN",
         probability=5,
         impact=5,
-        narrative="Agravamento durante a execução",
+        narrative="Worsening during execution",
         updated_by=manager,
     )
-    with pytest.raises(ValidationError, match="registro central"):
+    with pytest.raises(ValidationError, match="central (risk )?record"):
         pdca.validate_monitoring(period)
     update.linked_risk = create_risk(unit, manager)
     update.save()
@@ -457,7 +459,7 @@ def test_risk_scheduler_escalates_and_alerts_expired_acceptance_once_per_day(uni
     history = record_risk_snapshot(
         risk,
         owner,
-        rationale="Dentro da tolerância",
+        rationale="Within tolerance",
         accepted_until=timezone.localdate() + timedelta(days=40),
     )
     m.GovernanceRiskAssessment.objects.filter(pk=history.pk).update(
@@ -491,7 +493,7 @@ def test_finding_requires_risk_link_and_notifies_risk_owner(finding_case, unit, 
     response = client.post(
         reverse("compliance:finding-link-risks", args=[finding.pk]),
         {
-            "no_link_justification": "Dispensar registro",
+            "no_link_justification": "Waive registration",
         },
     )
     assert response.status_code == 302
@@ -518,7 +520,7 @@ def test_finding_requires_risk_link_and_notifies_risk_owner(finding_case, unit, 
         ).count()
         == 1
     )
-    with pytest.raises(ValidationError, match="registro central"):
+    with pytest.raises(ValidationError, match="central (risk )?record"):
         set_finding_risks(finding, reviewer, [])
 
 
@@ -535,7 +537,7 @@ def test_create_risk_from_finding_links_origin_and_preserves_existing_links(find
     url = reverse("management:risk-create") + f"?finding={finding.pk}"
     response = client.get(url)
     assert response.context["form"].initial["title"] == finding.title
-    assert "vínculo será registrado" in without_analysis_html(response.content.decode())
+    assert "the link will be registered" in without_analysis_html(response.content.decode())
     response = client.post(url, risk_payload(unit=str(unit.pk), owner=str(manager.pk)))
     assert response.status_code == 302
     risk = m.GovernanceRisk.objects.get(code="R-WEB")
@@ -558,7 +560,7 @@ def test_create_risk_from_finding_rolls_back_when_link_fails(finding_case, unit,
     client.force_login(manager)
 
     def fail_link(*args, **kwargs):
-        raise ValidationError("Achado finalizado durante o cadastro.")
+        raise ValidationError("Finding finalized during registration.")
 
     monkeypatch.setattr("governance.management_views.risks.set_finding_risks", fail_link)
     response = client.post(
@@ -566,7 +568,7 @@ def test_create_risk_from_finding_rolls_back_when_link_fails(finding_case, unit,
         risk_payload(unit=str(unit.pk), owner=str(manager.pk)),
     )
     assert response.status_code == 200
-    assert "Achado finalizado" in without_analysis_html(response.content.decode())
+    assert "Finding finalized" in without_analysis_html(response.content.decode())
     assert not m.GovernanceRisk.objects.filter(code="R-WEB").exists()
     assert not m.GovernanceRiskAssessment.objects.filter(risk__code="R-WEB").exists()
     assert not finding.risks.exists()
@@ -580,12 +582,12 @@ def test_finding_risk_handoff_enforces_permissions_and_scope(finding_case, unit,
     from tests.support.risk_governance import risk_payload
 
     finding, manager, reviewer = finding_case
-    other_unit = OrganizationUnit.objects.create(code="OUTSIDE", name="Outra unidade")
+    other_unit = OrganizationUnit.objects.create(code="OUTSIDE", name="Other unit")
     other_risk = create_risk(other_unit, manager)
     from core.models import RoleAssignment
 
     RoleAssignment.objects.filter(user=manager).update(unit=unit)
-    with pytest.raises(ValidationError, match="escopo"):
+    with pytest.raises(ValidationError, match="scope"):
         set_finding_risks(finding, manager, [other_risk])
     client.force_login(manager)
     response = client.post(
@@ -624,7 +626,7 @@ def test_finding_risk_api_rejects_exemption_and_unlinking(finding_case, unit, cl
         url,
         {
             "risk_disposition": "NOT_APPLICABLE",
-            "risk_justification": "Sem risco adicional",
+            "risk_justification": "No additional risk",
         },
         content_type="application/json",
     )
@@ -651,7 +653,7 @@ def test_accepting_risk_does_not_resolve_finding_or_change_conformity(finding_ca
         risk,
         manager,
         response="ACCEPT",
-        rationale="Exposição dentro da tolerância",
+        rationale="Exposure within tolerance",
         accepted_until=timezone.localdate() + timedelta(days=40),
     )
     finding.refresh_from_db()
@@ -703,7 +705,7 @@ def test_new_evaluation_preserves_previous_finding(finding_case, unit):
     prepare_procedures(finding.program)
     campaign = start_campaign(
         program=finding.program,
-        name="Novo ciclo",
+        name="New cycle",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=10),
         actor=manager,
@@ -711,14 +713,14 @@ def test_new_evaluation_preserves_previous_finding(finding_case, unit):
     assessment = campaign.assessments.get()
     assessment.result = ConformityResult.CONFORMS
     assessment.actual_maturity = 3
-    assessment.justification = "Controle reavaliado neste ciclo."
+    assessment.justification = "Control reassessed in this cycle."
     assessment.save()
     create_evidence(
         actor=manager,
         program=finding.program,
         assessment=assessment,
-        title="Evidência do novo ciclo",
-        url="https://example.org/nova-avaliacao",
+        title="New cycle evidence",
+        url="https://example.org/new-assessment",
     )
     run = assessment.test_runs.get()
     run.result = "PASS"
@@ -757,9 +759,9 @@ def test_audit_closes_after_responses_without_closing_findings(finding_case, tmp
     engagement = ExternalAuditEngagement.objects.create(
         program=internal_finding.program,
         reference="AUD-RECORD",
-        title="Auditoria",
-        audit_firm="Auditoria",
-        scope="Controles",
+        title="Audit",
+        audit_firm="Audit firm",
+        scope="Controls",
         starts_on=today,
         registered_by=reviewer,
     )
@@ -767,30 +769,30 @@ def test_audit_closes_after_responses_without_closing_findings(finding_case, tmp
         engagement=engagement,
         actor=reviewer,
         reference="REL-RECORD",
-        title="Relatório",
+        title="Report",
         issued_on=today,
         received_on=today,
         response_due_date=today,
-        upload=SimpleUploadedFile("relatorio.txt", b"Constatacao da auditoria", content_type="text/plain"),
+        upload=SimpleUploadedFile("report.txt", b"Audit finding", content_type="text/plain"),
     )
     finding = create_external_finding(
         report=report,
         actor=reviewer,
         reference="ACH-RECORD",
-        title="Constatação",
-        description="Desvio",
+        title="Observation",
+        description="Deviation",
         owner=manager,
     )
-    with pytest.raises(ValidationError, match="respostas formais"):
+    with pytest.raises(ValidationError, match="formal responses"):
         close_external_audit_engagement(engagement, reviewer)
-    response = submit_finding_response(finding, manager, response_text="Risco encaminhado para avaliação.")
+    response = submit_finding_response(finding, manager, response_text="Risk forwarded for assessment.")
     review_finding_response(response, reviewer, approve=True)
     send_finding_response(response, reviewer, delivery_reference="PROTOCOLO-RECORD")
     close_external_audit_engagement(engagement, reviewer)
     engagement.refresh_from_db()
     finding.refresh_from_db()
     assert engagement.status == ExternalAuditEngagementStatus.CLOSED
-    assert finding.title == "Constatação"
+    assert finding.title == "Observation"
     assert finding.legacy_workflow == {}
     assert not hasattr(finding, "status")
 
@@ -800,7 +802,7 @@ def test_archived_workflow_cannot_change_or_block_risk_links(finding_case, unit)
     from compliance.services.findings import set_finding_risks
 
     finding, manager, _ = finding_case
-    history = {"status": "CONCLUIDO_INTERNAMENTE", "completion_notes": "Validação histórica"}
+    history = {"status": "CONCLUIDO_INTERNAMENTE", "completion_notes": "Historical validation"}
     ComplianceFinding.objects.filter(pk=finding.pk).update(legacy_workflow=history)
     risk = create_risk(unit, manager)
     set_finding_risks(finding, manager, [risk])
@@ -808,5 +810,5 @@ def test_archived_workflow_cannot_change_or_block_risk_links(finding_case, unit)
     assert finding.legacy_workflow == history
     assert list(finding.risks.all()) == [risk]
     finding.legacy_workflow = {}
-    with pytest.raises(ValidationError, match="histórico.*imutável"):
+    with pytest.raises(ValidationError, match="history.*unchangeable"):
         finding.save()

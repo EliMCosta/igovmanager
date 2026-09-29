@@ -15,12 +15,10 @@ from integrations.glpi import (
 )
 from integrations.models import GLPIConnection, GLPIVersion
 
-pytestmark = pytest.mark.locale("pt-br")
-
 
 def legacy_connection() -> GLPIConnection:
     return GLPIConnection(
-        name="GLPI legado",
+        name="Legacy GLPI",
         base_url="https://glpi.example/",
         version=GLPIVersion.V10,
         app_token="app",
@@ -30,7 +28,7 @@ def legacy_connection() -> GLPIConnection:
 
 def modern_connection() -> GLPIConnection:
     return GLPIConnection(
-        name="GLPI moderno",
+        name="Modern GLPI",
         base_url="https://glpi.example/",
         version=GLPIVersion.V11,
         app_token="app",
@@ -47,11 +45,11 @@ def modern_connection() -> GLPIConnection:
 def test_legacy_contracts_are_enriched_from_real_relation_resources():
     client = LegacyGLPIClient(legacy_connection())
     responses = {
-        "Contract": [{"id": 9, "num": "42/2026", "name": "Contrato"}],
+        "Contract": [{"id": 9, "num": "42/2026", "name": "Support contract"}],
         "Contract_Supplier": [{"id": 4, "contracts_id": 9, "suppliers_id": 7}],
         "ContractCost": [
-            {"id": 5, "contracts_id": 9, "name": "Parcela 1", "cost": "1000.0000"},
-            {"id": 6, "contracts_id": 9, "name": "Parcela 2", "cost": "500.0000"},
+            {"id": 5, "contracts_id": 9, "name": "Installment 1", "cost": "1000.0000"},
+            {"id": 6, "contracts_id": 9, "name": "Installment 2", "cost": "500.0000"},
         ],
     }
 
@@ -85,7 +83,7 @@ def test_legacy_contract_with_multiple_suppliers_fails_explicitly():
                 [] if kwargs.get("is_deleted") else responses[item_type]
             ),
         ),
-        pytest.raises(GLPIError, match="possui 2 fornecedores"),
+        pytest.raises(GLPIError, match="has 2 suppliers"),
     ):
         client.list("Contract")
 
@@ -130,14 +128,14 @@ def test_legacy_contract_create_writes_supplier_and_cost_as_relations():
         if (method, path) == ("GET", "ContractCost"):
             return cost_rows
         if (method, path) == ("GET", "Contract/9"):
-            return {"id": 9, "name": "Contrato", "num": "42/2026"}
-        raise AssertionError(f"Chamada inesperada: {method} {path}")
+            return {"id": 9, "name": "Support contract", "num": "42/2026"}
+        raise AssertionError(f"Unexpected call: {method} {path}")
 
     with patch.object(client, "request", side_effect=request) as mocked_request:
         contract = client.create(
             "Contract",
             {
-                "name": "Contrato",
+                "name": "Support contract",
                 "num": "42/2026",
                 "cost": "1500.00",
                 "suppliers_id": "7",

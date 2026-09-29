@@ -21,8 +21,8 @@ def create_risk(unit, owner, **overrides):
     today = timezone.localdate()
     values = {
         "code": "R-01",
-        "title": "Indisponibilidade prolongada",
-        "description": "Falha simultânea de dependências críticas.",
+        "title": "Prolonged unavailability",
+        "description": "Simultaneous failure of critical dependencies.",
         "category": reference(ReferenceValueKind.RISK_CATEGORY, "CONTINUITY"),
         "unit": unit,
         "owner": owner,
@@ -31,7 +31,7 @@ def create_risk(unit, owner, **overrides):
         "residual_probability": 2,
         "residual_impact": 3,
         "response": RiskResponse.MITIGATE,
-        "treatment_plan": "Implantar redundância.",
+        "treatment_plan": "Deploy redundancy.",
         "next_review": today + timedelta(days=30),
         "status": RiskStatus.OPEN,
     }
@@ -42,8 +42,8 @@ def create_risk(unit, owner, **overrides):
 def risk_payload(risk=None, **overrides):
     values = {
         "code": risk.code if risk else "R-WEB",
-        "title": risk.title if risk else "Risco de teste",
-        "description": "Descrição do risco.",
+        "title": risk.title if risk else "Test risk",
+        "description": "Risk description.",
         "category": (risk.category if risk else reference(ReferenceValueKind.RISK_CATEGORY, "CONTINUITY")).pk,
         "unit": risk.unit_id if risk else None,
         "owner": risk.owner_id if risk else None,
@@ -52,7 +52,7 @@ def risk_payload(risk=None, **overrides):
         "residual_probability": risk.residual_probability if risk else 2,
         "residual_impact": risk.residual_impact if risk else 2,
         "response": (risk.response if risk else RiskResponse.MITIGATE),
-        "treatment_plan": risk.treatment_plan if risk else "Tratar o risco.",
+        "treatment_plan": risk.treatment_plan if risk else "Treat the risk.",
         "next_review": (timezone.localdate() + timedelta(days=30)).isoformat(),
         "status": (risk.status if risk else RiskStatus.OPEN),
     }

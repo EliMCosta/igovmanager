@@ -25,14 +25,14 @@ def assessment_setup(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="TESTS", name="Testes obrigatórios")
+    program = ComplianceProgram.objects.create(code="TESTS", name="Required tests")
     baseline, item = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     prepare_procedures(program)
     campaign = start_campaign(
         program=program,
-        name="Avaliar",
+        name="Assess",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=manager,
@@ -44,7 +44,7 @@ def assessment_setup(catalog_factory, user_factory):
     assessment.program_control.tests.update(active=False)
     assessment.result = ConformityResult.NOT_APPLICABLE
     assessment.actual_maturity = 0
-    assessment.justification = "Justificativa"
+    assessment.justification = "Justification"
     assessment.save()
     return assessment, manager, reviewer
 
@@ -53,10 +53,10 @@ def create_test(assessment, **kwargs):
     return approve_test(
         ControlTest.objects.create(
             program_control=assessment.program_control,
-            name="Verificar acesso",
-            objective="Verificar permissões",
-            procedure="Inspecionar registros",
-            expected_result="Acessos autorizados",
+            name="Verify access",
+            objective="Verify permissions",
+            procedure="Inspect records",
+            expected_result="Authorized access",
             **kwargs,
         )
     )

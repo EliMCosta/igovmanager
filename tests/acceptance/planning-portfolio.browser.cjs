@@ -5,7 +5,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({locale:'pt-BR', viewport:{width:1440,height:1000}});
+    const context = await browser.newContext({locale:'en-US', viewport:{width:1440,height:1000}});
     await context.addCookies([{name:'sessionid', value:data.session, url:data.base}]);
     const page = await context.newPage();
     const errors = [];
@@ -16,24 +16,24 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('#id_title')).toHaveValue(data.title);
     await expect(page.locator('#id_planned_start')).toHaveValue(data.start);
     await expect(page.locator('#id_planned_end')).toHaveValue(data.end);
-    await page.getByRole('button', {name:'Criar e associar portfólio', exact:true}).click();
+    await page.getByRole('button', {name:'Create and associate portfolio', exact:true}).click();
     await expect(page.getByRole('heading', {name:data.labels.associatedPlan})).toBeVisible();
     const portfolioURL = page.url();
     const sidebar = page.locator('.sidebar');
-    await expect(sidebar.getByRole('link', {name:'Gestão de portfólios', exact:true})).toHaveCount(0);
-    await sidebar.getByRole('link', {name:'Projetos', exact:true}).click();
-    const programs = page.locator('details').filter({has:page.locator('summary', {hasText:'Programas e portfólios'})});
+    await expect(sidebar.getByRole('link', {name:'Portfolio management', exact:true})).toHaveCount(0);
+    await sidebar.getByRole('link', {name:'Projects', exact:true}).click();
+    const programs = page.locator('details').filter({has:page.locator('summary', {hasText:'Programs and portfolios'})});
     await programs.locator('summary').click();
     // Links carry the organizational analysis scope query.
     await expect(programs.locator(`a[href^="${new URL(portfolioURL).pathname}?"]`)).toBeVisible();
     await page.goto(new URL(data.projectURL, data.base).href);
     await expect(page.locator('#id_manager')).toHaveValue(String(data.manager));
     await page.locator('#id_code').fill('UI-TACT-PROJECT');
-    await page.getByRole('button', {name:'Criar e vincular projeto', exact:true}).click();
+    await page.getByRole('button', {name:'Create and bind project', exact:true}).click();
     await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/[a-f0-9-]+\/(\?[^#]*)?$/);
     await page.goto(portfolioURL);
-    await page.getByRole('link', {name:'Lista', exact:true}).click();
-    await expect(page.locator('[aria-label="Resumo executivo"] strong').first()).toHaveText('1');
+    await page.getByRole('link', {name:'List', exact:true}).click();
+    await expect(page.locator('[aria-label="Executive summary"] strong').first()).toHaveText('1');
     await expect(page.getByRole('link').filter({hasText:'UI-TACT-PROJECT'}).first()).toBeVisible();
     for (const width of [1440,390]) {
       await page.setViewportSize({width,height:900});
@@ -41,7 +41,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.screenshot({path:`/artifacts/planning-portfolio-${width}.png`, fullPage:true});
     }
     expect(errors).toEqual([]);
-    console.log('Plano tático → portfólio → projeto: preenchimento, confirmação, vínculo e contagem validados.');
+    console.log('Tactical plan → portfolio → project: prefill, confirmation, link and count validated.');
   } finally {
     await browser.close();
   }

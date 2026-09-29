@@ -44,7 +44,7 @@ def test_creation_uses_separate_documents_without_modality(client, organization_
     form = client.get(url).context["form"]
     assert "mode" not in form.fields
     assert "plan_organization" not in form.fields
-    payload = _payload(cycle) | {"code": "NEW-CYCLE", "title": "Novo ciclo"}
+    payload = _payload(cycle) | {"code": "NEW-CYCLE", "title": "New cycle"}
     result = client.post(url, payload)
     assert result.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-CYCLE")
@@ -66,7 +66,7 @@ def test_settings_switch_empty_plans_and_preserve_separate_on_unrelated_edit(cli
     assert cycle.mode == "SEPARATE"
     plan_ids = set(cycle.plans.values_list("pk", flat=True))
     assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC"}
-    result = client.post(url, _payload(cycle) | {"title": "Título atualizado"})
+    result = client.post(url, _payload(cycle) | {"title": "Updated title"})
     assert result.status_code == 302
     cycle.refresh_from_db()
     assert cycle.mode == "SEPARATE"
@@ -101,9 +101,9 @@ def test_portfolio_links_block_organization_changes(organization_case):
     plan = cycle.plans.get()
     portfolio = ManagementPortfolio.objects.create(
         code="PORT-ORG",
-        title="Portfólio",
-        description="Teste",
-        objective="Teste",
+        title="Portfolio",
+        description="Test",
+        objective="Test",
         manager=manager,
         created_by=manager,
         planning_plan=plan,
@@ -139,7 +139,7 @@ def test_api_creation_defaults_to_separate_documents(organization_case):
     manager, _, cycle = organization_case
     api = APIClient()
     api.force_authenticate(manager)
-    payload = _payload(cycle) | {"code": "API-NEW", "title": "Novo ciclo pela API"}
+    payload = _payload(cycle) | {"code": "API-NEW", "title": "New cycle via API"}
     result = api.post(reverse("planningcycle-list"), payload, format="json")
     assert result.status_code == 201, result.data
     created = PlanningCycle.objects.get(code="API-NEW")

@@ -41,7 +41,7 @@ def test_execution_is_preserved_and_reasons_required(project_setup):
     task = task_for(actor, project, "Execution history")
     with pytest.raises(ValidationError):
         transition_task(actor=actor, task=task, target_status="WAITING")
-    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Aguardando insumo")
+    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Waiting for input")
     assert execution_start(task) is None
     task = transition_task(actor=actor, task=task, target_status="IN_PROGRESS")
     started = execution_start(task)
@@ -216,7 +216,7 @@ def test_policy_invalidates_gantt_preview_and_ambiguous_inputs(project_setup, cl
         project=project,
         version=editor_data(actor=actor, project=project)["version"],
         operations=[
-            {"type": "transition", "ref": str(task.pk), "target_status": "WAITING", "justification": "Insumo"}
+            {"type": "transition", "ref": str(task.pk), "target_status": "WAITING", "justification": "Input"}
         ],
     )
     policy(actor, project, require_dependencies=True)
@@ -334,7 +334,7 @@ def test_manager_obeys_transition_matrix(project_setup, mode, reason, allowed):
 def test_waiting_does_not_bypass_institutional_approval(project_setup, monkeypatch):
     actor, project = project_setup
     task = task_for(actor, project, "Not started")
-    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Aguardando insumo")
+    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Waiting for input")
 
     def unavailable(project):
         raise ValidationError("Institutional approval unavailable")
@@ -350,7 +350,7 @@ def test_combined_completion_restrictions(project_setup):
     actor, project = project_setup
     # FF releases on the next working day; make today one so the scenario does not depend on the weekday.
     CalendarException.objects.create(
-        project=project, date=timezone.localdate(), working=True, label="Plantão"
+        project=project, date=timezone.localdate(), working=True, label="On-call shift"
     )
     policy(actor, project, **dict.fromkeys(RESTRICTIONS, True))
     predecessor = task_for(actor, project, "Predecessor")

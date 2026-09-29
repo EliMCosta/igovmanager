@@ -22,12 +22,15 @@
         <form method="post" novalidate>
           {% csrf_token %}
           {% include "management/_form_errors.html" %}
-          {% for field in form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}
+          {% for field in form %}{% if field.name != "totp" %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endif %}{% endfor %}
+          <details class="login-totp mb-3"{% if form.totp.errors or form.totp.value or form.totp_requested %} open{% endif %}>
+            <summary>{% translate "Local contingency account? Enter TOTP code" %}</summary>
+            {% include "management/_form_field.html" with field=form.totp field_class="mt-3" %}
+          </details>
           <button class="ui-button ui-button-primary ui-button-large w-full mt-2" type="submit">
             {% translate "Sign in" %}
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
           </button>
-          <p class="ui-hint mt-4 mb-0">{% translate "TOTP exclusively protects the local contingency account and will be configured by the interface in the first access." %}</p>
         </form>
       </div>
     </div>

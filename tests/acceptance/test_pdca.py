@@ -38,7 +38,7 @@ def test_browser_pdca_journey(planning_case, catalog_factory, live_server, clien
 
     manager, approver, cycle, _, _, revision, action = planning_case
     release, control, _ = catalog_factory()
-    program = ComplianceProgram.objects.create(code="BROWSER-PDCA", name="Programa planejado no navegador")
+    program = ComplianceProgram.objects.create(code="BROWSER-PDCA", name="Program planned in the browser")
     client.force_login(manager)
     approver_client = Client()
     approver_client.force_login(approver)

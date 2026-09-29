@@ -6,17 +6,17 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await login(page, process.env.MODULE_SETTINGS_ADMIN || "operator.local");
     await page.goto("/manage/settings/modules/");
-    await expect(page.getByRole("heading", { name: "Módulos e menus", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Modules and menus", exact: true })).toBeVisible();
     const original = await page.locator("[data-module-key]").evaluateAll((inputs) =>
       inputs.filter((input) => input.checked).map((input) => input.value),
     );
     const checkbox = (key) => page.locator(`[data-module-key="${key}"]`);
     const save = async () => {
-      await page.getByRole("button", { name: "Salvar", exact: true }).click();
-      await expect(page.getByText("Módulos e menus atualizados.")).toBeVisible();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Updated modules and menus.")).toBeVisible();
     };
     try {
-      await page.getByRole("button", { name: "Habilitar todos" }).click();
+      await page.getByRole("button", { name: "Enable all" }).click();
       await checkbox("planning-objectives").uncheck();
       await checkbox("planning").uncheck();
       await expect(checkbox("planning-cycles")).toBeChecked();

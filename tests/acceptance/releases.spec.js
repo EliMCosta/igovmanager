@@ -12,22 +12,22 @@ test("versions, projects, and releases pass through testing, pilot, and producti
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
   await expect(page.getByRole('heading', {name:/Product X.*2.0/})).toBeVisible();
-  await expect(page.getByRole('heading', {name:'Projetos contribuintes'})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Contributing projects'})).toBeVisible();
   await page.locator('#compare-version').selectOption({label:'1.0.0'});
-  await page.getByRole('button', {name:'Comparar', exact:true}).click();
+  await page.getByRole('button', {name:'Compare', exact:true}).click();
   await expect(page.getByRole('cell', {name:'Platform with new digital services', exact:true})).toBeVisible();
   const releaseURL = `/manage/management/releases/${fixture.release}/`;
   await page.goto(releaseURL);
-  await page.getByRole('button', {name:'Aprovar lançamento', exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('Operação registrada.');
+  await page.getByRole('button', {name:'Approve release', exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Operation registered.');
   for (const [index, stage] of fixture.stages.entries()) {
     execFileSync(process.env.RELEASE_PYTHON || '.venv/bin/python', ['tests/acceptance/releases.executor.py', stage], {env:process.env});
     await page.goto(`/manage/management/releases/records/stages/${stage}/`);
-    await expect(page.getByText('Implantada — aguarda aceite', {exact:true})).toBeVisible();
-    await page.locator('#notes-accept-stage').fill('Validação funcional concluída. Disponibilização autorizada.');
-    await page.getByRole('button', {name:'Aceitar e disponibilizar', exact:true}).click();
-    await expect(page.getByRole('alert')).toContainText('Operação registrada.');
-    await expect(page.getByText('Disponibilizada', {exact:true})).toBeVisible();
+    await expect(page.getByText('Implanted — Waits Accepted', {exact:true})).toBeVisible();
+    await page.locator('#notes-accept-stage').fill('Functional validation completed. Rollout authorized.');
+    await page.getByRole('button', {name:'Accept and make available', exact:true}).click();
+    await expect(page.getByRole('alert')).toContainText('Operation registered.');
+    await expect(page.getByText('Available', {exact:true})).toBeVisible();
     const response = await page.request.get('/api/v1/management/deployment-states/?all_destinations=true');
     expect(response.ok()).toBeTruthy();
     const payload = await response.json();
@@ -40,13 +40,13 @@ test("versions, projects, and releases pass through testing, pilot, and producti
     }
   }
   await page.goto(releaseURL);
-  await expect(page.getByText('Concluída', {exact:true}).first()).toBeVisible();
+  await expect(page.getByText('Completed', {exact:true}).first()).toBeVisible();
   await page.screenshot({path:test.info().outputPath('releases-acceptance.png'), fullPage:true});
   await page.goto(`/manage/portfolio/projects/${fixture.project}/views/gantt/`);
-  await expect(page.locator('main').getByRole('heading', {name:'Cronograma', exact:true})).toBeVisible();
+  await expect(page.locator('main').getByRole('heading', {name:'Timetable', exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   await page.goto('/manage/management/releases/');
-  await expect(page.getByRole('heading', {name:'Lançamentos', exact:true})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Releases', exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(errors).toEqual([]);
 });

@@ -24,13 +24,13 @@ pytestmark = pytest.mark.django_db
 @pytest.mark.parametrize("permission", ["create", "reassign"])
 def test_preview_rejects_missing_operation_permission(project_setup, permission):
     actor, project = project_setup
-    task = task_for(actor, project, "Permissão específica")
+    task = task_for(actor, project, "Specific permission")
     actor.role_assignments.get().role.capabilities.remove(f"management.tasks.{permission}")
     operation = (
         {
             "type": "create",
             "ref": "new:denied",
-            "title": "Sem permissão",
+            "title": "No permission",
             "structure_type": "ACTIVITY",
             "start": working(project),
             "end": working(project),
@@ -54,7 +54,7 @@ def test_gantt_execution_does_not_require_task_update_permission(project_setup, 
     actor, project = project_setup
     member = user_factory(role=actor.role_assignments.get().role)
     ProjectMember.objects.create(project=project, user=member, added_by=actor)
-    task = task_for(actor, project, "Execução do gestor")
+    task = task_for(actor, project, "Manager execution")
     task.assignee = member
     task.save()
     actor.role_assignments.get().role.capabilities.remove("management.tasks.update")
@@ -79,11 +79,11 @@ def test_mixed_batch_preview_is_read_only_and_apply_is_atomic(project_setup):
         actor, project, "Original", start_date=date.fromisoformat(day), due_date=date.fromisoformat(day)
     )
     operations = [
-        {"type": "update", "ref": str(original.pk), "title": "Alterada"},
+        {"type": "update", "ref": str(original.pk), "title": "Changed"},
         {
             "type": "create",
             "ref": "new:one",
-            "title": "Nova",
+            "title": "New",
             "structure_type": "ACTIVITY",
             "start": day,
             "end": day,
@@ -104,10 +104,10 @@ def test_mixed_batch_preview_is_read_only_and_apply_is_atomic(project_setup):
     assert not any(q["sql"].lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE")) for q in queries)
     original.refresh_from_db()
     assert original.title == "Original"
-    assert not Task.objects.filter(title="Nova").exists()
+    assert not Task.objects.filter(title="New").exists()
     applied = apply_gantt(actor=actor, project=project, token=result["token"])
     original.refresh_from_db()
-    assert original.title == "Alterada"
+    assert original.title == "Changed"
     new = Task.objects.get(pk=applied["ids"]["new:one"])
     assert new.start_date > original.due_date
     assert TaskDependency.objects.filter(predecessor=original, successor=new).exists()
@@ -118,12 +118,12 @@ def test_mixed_batch_preview_is_read_only_and_apply_is_atomic(project_setup):
 def test_conflicts_and_concurrent_edit_preserve_data(project_setup):
     actor, project = project_setup
     task = task_for(actor, project, "Original")
-    result = review(actor, project, [{"type": "update", "ref": str(task.pk), "title": "Pendente"}])
-    update_task(actor=actor, task=task, title="Concorrente")
+    result = review(actor, project, [{"type": "update", "ref": str(task.pk), "title": "Pending"}])
+    update_task(actor=actor, task=task, title="Concurrent")
     with pytest.raises(ProjectConflict):
         apply_gantt(actor=actor, project=project, token=result["token"])
     task.refresh_from_db()
-    assert task.title == "Concorrente"
+    assert task.title == "Concurrent"
     bad = review(
         actor, project, [{"type": "dates", "ref": str(task.pk), "start": "2000-01-03", "end": "2000-01-04"}]
     )
@@ -137,7 +137,7 @@ def test_ordered_create_assign_start_and_fixed_dates(project_setup):
         {
             "type": "create",
             "ref": "new:one",
-            "title": "Nova",
+            "title": "New",
             "structure_type": "ACTIVITY",
             "start": day,
             "end": day,
@@ -158,7 +158,7 @@ def test_ordered_create_assign_start_and_fixed_dates(project_setup):
 def test_invalid_token_and_other_actor(project_setup, user_factory):
     actor, project = project_setup
     task = task_for(actor, project, "Original")
-    result = review(actor, project, [{"type": "update", "ref": str(task.pk), "title": "Outra"}])
+    result = review(actor, project, [{"type": "update", "ref": str(task.pk), "title": "Other"}])
     with pytest.raises(ProjectConflict):
         apply_gantt(actor=actor, project=project, token="invalid")
     with pytest.raises(PermissionDenied):
@@ -172,13 +172,13 @@ def test_rollback_includes_audit_and_notifications(project_setup, monkeypatch):
     from work import gantt_services
 
     actor, project = project_setup
-    first = task_for(actor, project, "Primeira")
-    second = task_for(actor, project, "Segunda")
+    first = task_for(actor, project, "First")
+    second = task_for(actor, project, "Second")
     result = review(
         actor,
         project,
         [
-            {"type": "update", "ref": str(first.pk), "title": "Pendente"},
+            {"type": "update", "ref": str(first.pk), "title": "Pending"},
             {"type": "assign", "ref": str(second.pk), "assignee": actor.pk},
         ],
     )
@@ -190,13 +190,13 @@ def test_rollback_includes_audit_and_notifications(project_setup, monkeypatch):
     )
 
     def reject(**kwargs):
-        raise ValidationError("Responsável indisponível")
+        raise ValidationError("Assignee unavailable")
 
     monkeypatch.setattr(gantt_services, "assign_task", reject)
     with pytest.raises(ValidationError):
         apply_gantt(actor=actor, project=project, token=result["token"])
     first.refresh_from_db()
-    assert first.title == "Primeira"
+    assert first.title == "First"
     assert counts == (
         project.activities.count(),
         first.activities.count(),
@@ -208,8 +208,8 @@ def test_rollback_includes_audit_and_notifications(project_setup, monkeypatch):
 def test_dependency_cycles_removal_and_grouping_in_order(project_setup):
     actor, project = project_setup
     day = date.fromisoformat(working(project))
-    first = task_for(actor, project, "Primeira", start_date=day, due_date=day)
-    second = task_for(actor, project, "Segunda", start_date=day, due_date=day)
+    first = task_for(actor, project, "First", start_date=day, due_date=day)
+    second = task_for(actor, project, "Second", start_date=day, due_date=day)
     create_link = {
         "type": "dependency",
         "ref": "link:one",
@@ -225,19 +225,19 @@ def test_dependency_cycles_removal_and_grouping_in_order(project_setup):
             {**create_link, "ref": "link:two", "predecessor": str(second.pk), "successor": str(first.pk)},
         ],
     )
-    assert any("ciclo" in conflict for conflict in cycle["conflicts"])
+    assert any("cycle" in conflict for conflict in cycle["conflicts"])
     saved = apply_gantt(actor=actor, project=project, token=review(actor, project, [create_link])["token"])
     dep_id = saved["ids"]["link:one"]
     result = review(
         actor,
         project,
         [
-            {"type": "remove_dependency", "ref": dep_id, "justification": "Transformar em agrupador"},
+            {"type": "remove_dependency", "ref": dep_id, "justification": "Turn into a group"},
             {
                 "type": "create",
                 "ref": "new:child",
                 "parent": str(first.pk),
-                "title": "Filha",
+                "title": "Child",
                 "structure_type": "ACTIVITY",
                 "assignee": actor.pk,
                 "start": day.isoformat(),
@@ -266,7 +266,9 @@ def test_milestones_holidays_and_status_requirements(project_setup):
     project.task_workflow["require_checklist"] = True
     project.save()
     day = date.fromisoformat(working(project))
-    milestone = task_for(actor, project, "Marco", structure_type="MILESTONE", start_date=day, due_date=day)
+    milestone = task_for(
+        actor, project, "Milestone", structure_type="MILESTONE", start_date=day, due_date=day
+    )
     bad = review(
         actor,
         project,
@@ -281,12 +283,12 @@ def test_milestones_holidays_and_status_requirements(project_setup):
     )
     assert bad["conflicts"]
     bad = review(actor, project, [{"type": "transition", "ref": str(milestone.pk), "action": "done"}])
-    assert any("aceite" in error for error in bad["conflicts"])
-    task = task_for(actor, project, "Com checklist", start_date=day, due_date=day)
-    add_checklist_item(actor=actor, task=task, title="Verificar")
+    assert any("accept criteria" in error for error in bad["conflicts"])
+    task = task_for(actor, project, "With checklist", start_date=day, due_date=day)
+    add_checklist_item(actor=actor, task=task, title="Verify")
     bad = review(actor, project, [{"type": "transition", "ref": str(task.pk), "action": "done"}])
     assert any("checklist" in error for error in bad["conflicts"])
-    CalendarException.objects.create(project=project, date=day, working=False, label="Feriado")
+    CalendarException.objects.create(project=project, date=day, working=False, label="Holiday")
     bad = review(
         actor,
         project,
@@ -309,7 +311,7 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
     prefix = f"/api/v1/portfolio/projects/{project.pk}/gantt/"
     data = api.get(prefix + "data/").json()
     assert data["dependency_graph"] == []
-    operation = {"type": "update", "ref": str(task.pk), "title": "Alterada"}
+    operation = {"type": "update", "ref": str(task.pk), "title": "Changed"}
     response = api.post(
         prefix + "simulate/", {"version": data["version"], "operations": [operation]}, format="json"
     )
@@ -329,7 +331,7 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
     assert response.status_code == 409
     response = api.post(prefix + "apply/", {"token": token}, format="json")
     assert response.status_code == 200
-    assert any(row["title"] == "Alterada" for row in response.json()["workspace"]["tasks"])
+    assert any(row["title"] == "Changed" for row in response.json()["workspace"]["tasks"])
     api.force_authenticate(user_factory())
     assert api.post(
         prefix + "simulate/", {"version": data["version"], "operations": [operation]}, format="json"
@@ -350,16 +352,16 @@ def test_external_impacts_are_reviewed_but_audit_stays_in_its_project(project_se
         actor=actor,
         manager=actor,
         code="CONNECTED",
-        title="Outro projeto",
-        description="Outro",
+        title="Other project",
+        description="Other",
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
     day = date.fromisoformat(working(project))
     calendar = WorkCalendar(project)
-    first = task_for(actor, project, "Predecessora", start_date=day, due_date=day)
+    first = task_for(actor, project, "Predecessor", start_date=day, due_date=day)
     second = task_for(
-        actor, other, "Sucessora externa", start_date=calendar.add(day, 1), due_date=calendar.add(day, 1)
+        actor, other, "External successor", start_date=calendar.add(day, 1), due_date=calendar.add(day, 1)
     )
     save_dependency(actor=actor, predecessor=first, successor=second)
     assert editor_data(actor=actor, project=project)["dependency_graph"] == [
@@ -372,8 +374,8 @@ def test_external_impacts_are_reviewed_but_audit_stays_in_its_project(project_se
     apply_gantt(actor=actor, project=project, token=result["token"])
     own_audit = project.activities.get(event_type="GANTT_APPLIED")
     other_audit = other.activities.get(event_type="GANTT_APPLIED")
-    assert "Sucessora externa" not in str(own_audit.metadata)
-    assert "Sucessora externa" in str(other_audit.metadata)
+    assert "External successor" not in str(own_audit.metadata)
+    assert "External successor" in str(other_audit.metadata)
     second.refresh_from_db()
     assert second.start_date > date.fromisoformat(moved)
 
@@ -386,9 +388,9 @@ def test_fixed_external_successor_warns_and_preserves_source_dates(project_setup
     project.save()
     day = date.fromisoformat(working(project))
     calendar = WorkCalendar(project)
-    first = task_for(actor, project, "Predecessora", start_date=day, due_date=day)
+    first = task_for(actor, project, "Predecessor", start_date=day, due_date=day)
     second = task_for(
-        actor, project, "Sucessora fixa", start_date=calendar.add(day, 1), due_date=calendar.add(day, 1)
+        actor, project, "Fixed successor", start_date=calendar.add(day, 1), due_date=calendar.add(day, 1)
     )
     save_dependency(actor=actor, predecessor=first, successor=second)
     Task.objects.filter(pk=second.pk).update(status="IN_PROGRESS")
@@ -397,14 +399,14 @@ def test_fixed_external_successor_warns_and_preserves_source_dates(project_setup
         actor,
         project,
         [
-            {"type": "update", "ref": str(first.pk), "title": "Rascunho"},
+            {"type": "update", "ref": str(first.pk), "title": "Draft"},
             {"type": "dates", "ref": str(first.pk), "start": moved, "end": moved},
         ],
     )
     assert result["token"] and not result["conflicts"]
     assert result["warnings"]
     first.refresh_from_db()
-    assert first.title == "Predecessora"
+    assert first.title == "Predecessor"
 
 
 def test_audit_resolves_temporary_references(project_setup):
@@ -417,7 +419,7 @@ def test_audit_resolves_temporary_references(project_setup):
             {
                 "type": "create",
                 "ref": "new:one",
-                "title": "Nova",
+                "title": "New",
                 "structure_type": "ACTIVITY",
                 "start": day,
                 "end": day,
@@ -439,14 +441,14 @@ def test_existing_external_dependency_can_change_lag_but_not_endpoints(project_s
         actor=actor,
         manager=actor,
         code="EXTERNAL",
-        title="Externo",
-        description="Externo",
+        title="External",
+        description="External",
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
     day = date.fromisoformat(working(project))
-    predecessor = task_for(actor, other, "Externa", start_date=day, due_date=day)
-    successor = task_for(actor, project, "Interna", start_date=day, due_date=day)
+    predecessor = task_for(actor, other, "External", start_date=day, due_date=day)
+    successor = task_for(actor, project, "Internal", start_date=day, due_date=day)
     dep = save_dependency(actor=actor, predecessor=predecessor, successor=successor)
     op = {
         "type": "dependency",
@@ -454,7 +456,7 @@ def test_existing_external_dependency_can_change_lag_but_not_endpoints(project_s
         "predecessor": str(predecessor.pk),
         "successor": str(successor.pk),
         "lag": 2,
-        "justification": "Aguardar liberação",
+        "justification": "Wait for release",
     }
     result = review(actor, project, [op])
     assert not result["conflicts"]
@@ -470,7 +472,7 @@ def test_existing_external_dependency_can_change_lag_but_not_endpoints(project_s
 def test_new_child_can_be_completed_then_reopened_in_same_draft(project_setup):
     actor, project = project_setup
     day = working(project)
-    package = task_for(actor, project, "Entrega", structure_type="PACKAGE")
+    package = task_for(actor, project, "Delivery", structure_type="PACKAGE")
     result = review(
         actor,
         project,
@@ -478,7 +480,7 @@ def test_new_child_can_be_completed_then_reopened_in_same_draft(project_setup):
             {
                 "type": "create",
                 "ref": "new:child",
-                "title": "Filha",
+                "title": "Child",
                 "parent": str(package.pk),
                 "structure_type": "ACTIVITY",
                 "start": day,
@@ -490,7 +492,7 @@ def test_new_child_can_be_completed_then_reopened_in_same_draft(project_setup):
                 "type": "transition",
                 "ref": "new:child",
                 "action": "reopen",
-                "justification": "Retomar validação",
+                "justification": "Resume validation",
             },
         ],
     )
@@ -501,14 +503,14 @@ def test_new_child_can_be_completed_then_reopened_in_same_draft(project_setup):
 
 def test_review_reuses_workspace_structure_labels(project_setup):
     actor, project = project_setup
-    delivery = project.tasks.get(title="Entrega principal")
-    package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
-    task = task_for(actor, project, "Execução", parent=package)
-    child = task_for(actor, project, "Parte da execução", parent=task)
+    delivery = project.tasks.get(title="Main delivery")
+    package = task_for(actor, project, "Package", structure_type="PACKAGE", parent=delivery)
+    task = task_for(actor, project, "Execution", parent=package)
+    child = task_for(actor, project, "Part of the execution", parent=task)
     milestone = task_for(
         actor,
         project,
-        "Aceite",
+        "Acceptance",
         structure_type="MILESTONE",
         parent=package,
         due_date=timezone.localdate(),
@@ -516,7 +518,7 @@ def test_review_reuses_workspace_structure_labels(project_setup):
     expected = dict(
         zip(
             (str(item.pk) for item in (delivery, package, task, child, milestone)),
-            ("Entrega/Fase", "Pacote de trabalho", "Tarefa", "Subtarefa", "Marco"),
+            ("Delivery/Phase", "Work Package", "Task", "Subtask", "Milestone"),
             strict=True,
         )
     )
@@ -525,7 +527,7 @@ def test_review_reuses_workspace_structure_labels(project_setup):
     result = review(
         actor,
         project,
-        [{"type": "update", "ref": row["id"], "title": row["title"] + " revisado"} for row in data["tasks"]],
+        [{"type": "update", "ref": row["id"], "title": row["title"] + " revised"} for row in data["tasks"]],
     )
     assert not result["conflicts"]
     for change in result["changes"]:

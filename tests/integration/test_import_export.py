@@ -48,10 +48,10 @@ def test_import_validates_model_limits_before_confirmation(column, value, user_f
     raw = {
         "number": "1",
         "year": "2026",
-        "supplier_name": "Fornecedor",
+        "supplier_name": "Supplier",
         "tax_id": "11222333000181",
         "tax_country": "BR",
-        "object": "Serviço",
+        "object": "Service",
         "unit": "TIC",
         column: value,
     }
@@ -63,7 +63,7 @@ def test_import_validates_model_limits_before_confirmation(column, value, user_f
     row = batch.rows.get()
     assert row.status == ImportRowStatus.INVALID
     assert any(column in message for message in row.messages)
-    with pytest.raises(ValidationError, match="linhas inválidas"):
+    with pytest.raises(ValidationError, match="invalid lines"):
         confirm_import(batch)
     assert not Contract.objects.exists()
 
@@ -72,9 +72,7 @@ def test_import_validates_model_limits_before_confirmation(column, value, user_f
 def test_import_reuses_unit_code_case_insensitively(unit, user_factory):
     from core.models import OrganizationUnit
 
-    content = (
-        "number;year;supplier_name;tax_id;tax_country;object;unit\n1;2026;Fornecedor;11222333000181;BR;Serviço;tic\n"
-    ).encode()
+    content = b"number;year;supplier_name;tax_id;tax_country;object;unit\n1;2026;Supplier;11222333000181;BR;Service;tic\n"
     batch = stage_csv(content, "unit.csv", user_factory(role=Role.ADMIN))
     confirm_import(batch)
     assert Contract.objects.get().unit_id == unit.pk
@@ -84,17 +82,17 @@ def test_import_reuses_unit_code_case_insensitively(unit, user_factory):
 @pytest.mark.django_db
 def test_import_stores_unnumbered_placeholders_as_blank_number(unit, user_factory):
     content = (
-        "number;year;supplier_name;object;unit\n"
-        "S/N;2026;Fornecedor A;Serviço;TIC\n"
-        ";2026;Fornecedor B;Serviço;TIC\n"
-        "47QTCA22D0001;;Fornecedor C;Serviço;\n"
-    ).encode()
+        b"number;year;supplier_name;object;unit\n"
+        b"S/N;2026;Supplier A;Service;TIC\n"
+        b";2026;Supplier B;Service;TIC\n"
+        b"47QTCA22D0001;;Supplier C;Service;\n"
+    )
     confirm_import(stage_csv(content, "unnumbered.csv", user_factory(role=Role.ADMIN)))
     contracts = list(Contract.objects.order_by("supplier__legal_name").select_related("unit"))
     assert [contract.number for contract in contracts] == ["", "", "47QTCA22D0001"]
     assert [contract.display_number for contract in contracts] == [
-        "Sem número/2026",
-        "Sem número/2026",
+        "No number/2026",
+        "No number/2026",
         "47QTCA22D0001",
     ]
     assert contracts[2].year is None
@@ -107,11 +105,11 @@ def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
 
     from governance.models import Supplier
 
-    supplier = Supplier.objects.create(legal_name="Fornecedor")
+    supplier = Supplier.objects.create(legal_name="Supplier")
     Contract.objects.create(
         number="ZERO",
         year=2026,
-        object="Sem custo",
+        object="No cost",
         unit=unit,
         supplier=supplier,
         current_value=Decimal("0.00"),
@@ -119,7 +117,7 @@ def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
     Contract.objects.create(
         number="UNKNOWN",
         year=2026,
-        object="Valor pendente",
+        object="Value pending",
         unit=unit,
         supplier=supplier,
     )
@@ -169,14 +167,14 @@ def contract_csv() -> tuple[bytes, str]:
         row = {
             "number": str(index),
             "year": 2026,
-            "supplier_name": "Fornecedor Exemplo S.A.",
+            "supplier_name": "Example Supplier Inc.",
             "tax_id": "11222333000181",
             "tax_country": "BR",
-            "object": f"Serviço continuado {index}",
+            "object": f"Continuous service {index}",
             "unit": "TIC",
-            "manager": "Gestora Exemplo" if index <= 30 else "",
+            "manager": "Example Manager" if index <= 30 else "",
             "manager_registration": "1001",
-            "technical_reviewer": "Fiscal Exemplo",
+            "technical_reviewer": "Example Inspector",
             "technical_reviewer_registration": "2001",
             "status": "NORMAL",
             "phase": "EXECUTION",
@@ -196,7 +194,7 @@ def contract_csv() -> tuple[bytes, str]:
                 }
             )
         writer.writerow(row)
-    return b"\xef\xbb\xbf" + output.getvalue().encode(), "contratos-teste.csv"
+    return b"\xef\xbb\xbf" + output.getvalue().encode(), "contracts-test.csv"
 
 
 @pytest.mark.django_db
@@ -226,12 +224,12 @@ def test_uploaded_csv_is_staged_asynchronously_and_raw_content_is_removed(user_f
 
 
 def test_contract_import_form_accepts_csv_and_rejects_xlsx():
-    csv_form = ImportUploadForm(files={"file": SimpleUploadedFile("contratos.csv", b"number;year")})
-    xlsx_form = ImportUploadForm(files={"file": SimpleUploadedFile("contratos.xlsx", b"PK")})
+    csv_form = ImportUploadForm(files={"file": SimpleUploadedFile("contracts.csv", b"number;year")})
+    xlsx_form = ImportUploadForm(files={"file": SimpleUploadedFile("contracts.xlsx", b"PK")})
 
     assert csv_form.is_valid()
     assert not xlsx_form.is_valid()
-    assert "formato CSV" in xlsx_form.errors["file"][0]
+    assert "CSV format" in xlsx_form.errors["file"][0]
 
 
 @pytest.mark.django_db
@@ -241,7 +239,7 @@ def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, 
 
     rejected = client.post(
         "/api/v1/operation/imports/upload/",
-        {"file": SimpleUploadedFile("contratos.xlsx", b"PK")},
+        {"file": SimpleUploadedFile("contracts.xlsx", b"PK")},
     )
     content, filename = contract_csv
     accepted = client.post(
@@ -250,7 +248,7 @@ def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, 
     )
 
     assert rejected.status_code == 400
-    assert rejected.json()["detail"] == "Envie o campo file com um arquivo CSV."
+    assert rejected.json()["detail"] == "Send the file field with a CSV file."
     assert accepted.status_code == 202
     assert accepted.json()["batch"]["original_name"] == filename
 
@@ -259,7 +257,7 @@ def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, 
 def test_contract_import_manager_can_read_batches_without_separate_view_capability(client, user_factory):
     role = AccessRole.objects.create(
         code="CONTRACT_IMPORT_OPERATOR",
-        name="Operador de importações contratuais",
+        name="Contract import operator",
     )
     role.capabilities.add(
         Capability.objects.get(pk="operation.contract-imports.read"),
@@ -268,7 +266,7 @@ def test_contract_import_manager_can_read_batches_without_separate_view_capabili
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     batch = ImportBatch.objects.create(
-        original_name="contratos-operador.csv",
+        original_name="contracts-operator.csv",
         source_hash="3" * 64,
         source_content=b"contract upload",
         uploaded_by=user,
@@ -331,7 +329,7 @@ def test_export_only_includes_units_with_export_grant(unit, other_unit, user_fac
     actor = user_factory(role=None)
     _grant(actor, "EXPORT_A", ["contracts.records.read", "contracts.records.export"], unit)
     _grant(actor, "READ_B", ["contracts.records.read"], other_unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor")
+    supplier = Supplier.objects.create(legal_name="Supplier")
     for scope, number in [(unit, "UNIT_A"), (other_unit, "UNIT_B")]:
         Contract.objects.create(number=number, year=2026, object=number, supplier=supplier, unit=scope)
 
@@ -375,7 +373,7 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
     admin = user_factory(role=Role.CONTRACT_MANAGER)
     RoleAssignment.objects.create(user=admin, role=Role.GOVERNANCE_MANAGER, unit=None)
     contract_batch = ImportBatch.objects.create(
-        original_name="contratos.csv",
+        original_name="contracts.csv",
         source_hash="1" * 64,
         source_content=b"contract upload",
         uploaded_by=admin,
@@ -395,8 +393,8 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
         response = client.get(reverse("management:import-list"))
 
     assert response.status_code == 200
-    assert b"Contratos" in response.content
-    assert b"Cat\xc3\xa1logo SCF" in response.content
+    assert b"Contracts" in response.content
+    assert b"SCF catalog" in response.content
     assert reverse("management:import-detail", args=[contract_batch.pk]).encode() in response.content
     assert reverse("management:scf-import-detail", args=[scf_batch.pk]).encode() in response.content
     assert reverse("management:import-upload").encode() in response.content
@@ -426,8 +424,8 @@ def test_governance_manager_uses_operation_imports_only_for_scf(client, user_fac
     assert response.status_code == 200
     assert reverse("management:scf-import-upload").encode() in response.content
     assert reverse("management:import-upload").encode() not in response.content
-    assert b"Opera\xc3\xa7\xc3\xa3o" in response.content
-    assert b"Importa\xc3\xa7\xc3\xb5es" in response.content
+    assert b"Operation" in response.content
+    assert b"Imports" in response.content
     assert client.get("/manage/management/compliance/imports/").status_code == 404
 
 
@@ -474,7 +472,7 @@ def test_import_template_csv_header_matches_importer_and_example_row_validates(c
     assert header == list(TEMPLATE_HEADERS)
     assert example == [str(TEMPLATE_EXAMPLE_ROW[column]) for column in TEMPLATE_HEADERS]
 
-    batch = stage_csv(response.content, "contratos-modelo.csv", admin)
+    batch = stage_csv(response.content, "contracts-template.csv", admin)
     row = batch.rows.get()
     assert row.status == ImportRowStatus.VALID, row.messages
 

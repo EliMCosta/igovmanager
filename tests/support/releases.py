@@ -30,7 +30,7 @@ from integrations.release_transport import apply_callback, dispatch_release
 @pytest.fixture
 def release_actor(user_factory, unit):
     actor = user_factory(role=None)
-    role = AccessRole.objects.create(code="RELEASE_TEST", name="Responsável de releases")
+    role = AccessRole.objects.create(code="RELEASE_TEST", name="Release manager")
     role.capabilities.add(*Capability.objects.all())
     RoleAssignment.objects.create(user=actor, role=role, unit=unit)
     return actor
@@ -50,14 +50,14 @@ def release_setup(release_actor, release_reviewer, unit, settings):
     settings.RELEASE_CALLBACK_BASE_URL = "https://govtic.example"
     product = Product.objects.create(
         name="X",
-        description="Produto",
-        purpose="Atender",
+        description="Product",
+        purpose="Serve citizens",
         unit=unit,
         owner=release_actor,
-        expected_results="Serviço digital",
+        expected_results="Digital service",
     )
     service = Service.objects.create(
-        name="Serviços Online", description="Atendimento digital", unit=unit, service_type="BUSINESS"
+        name="Online Services", description="Digital support", unit=unit, service_type="BUSINESS"
     )
     old = create_version(actor=release_actor, target=product, label="1.0.0")
     approve_version(actor=release_reviewer, version=old)
@@ -66,25 +66,25 @@ def release_setup(release_actor, release_reviewer, unit, settings):
     sv = create_version(actor=release_actor, target=service, label="2.0.0")
     VersionDependency.objects.create(source=sv, accepted_version=new)
     approve_version(actor=release_reviewer, version=sv)
-    target = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="Geral")
+    target = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="General")
     executor = ReleaseExecutor.objects.create(
         unit=unit, name="CI", endpoint="https://executor.example/deploy", secret="x" * 40
     )
     release = Release.objects.create(
         code="R1",
-        title="Serviços Online 2",
+        title="Online Services 2",
         unit=unit,
         owner=release_actor,
-        justification="Evolução",
-        acceptance_criteria="Teste aprovado",
-        communication="Avisar usuários",
-        deployment_plan="Implantar",
-        rollback_plan="Restaurar versão anterior",
+        justification="Improvement",
+        acceptance_criteria="Test approved",
+        communication="Notify users",
+        deployment_plan="Deploy",
+        rollback_plan="Restore previous version",
     )
     stage = ReleaseStage.objects.create(
         release=release,
         position=1,
-        title="Homologação",
+        title="Staging",
         target=target,
         executor=executor,
         planned_start=timezone.now() - timedelta(minutes=1),
@@ -118,7 +118,7 @@ def callback(operation, status="SUCCEEDED", sequence=1, failed=None):
                 "item_key": item["item_key"],
                 "version_id": item["version_id"],
                 "status": "FAILED" if item["item_key"] == failed else "SUCCEEDED",
-                "evidence": "Resultado verificado",
+                "evidence": "Verified result",
             }
             for item in operation.payload["items"]
         ],

@@ -7,7 +7,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
   for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
     const browser = await engine.launch();
     try {
-      const context = await browser.newContext({ locale: 'pt-BR' });
+      const context = await browser.newContext({ locale: 'en-US' });
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -87,6 +87,15 @@ const AxeBuilder = require('@axe-core/playwright').default;
         }
       }
       // An enlarged text setting must reflow within the same field containers.
+      await page.goto('http://frontend.test/login.html');
+      await expect(page.locator('#id_totp')).toBeHidden();
+      await page.locator('.login-totp > summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#id_totp')).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#id_totp')).toBeFocused();
+      await page.locator('#id_totp').fill('123456');
+      await expect(page.locator('#id_totp')).toHaveValue('123456');
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('http://frontend.test/decision-en.html');
       await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
@@ -105,14 +114,14 @@ const AxeBuilder = require('@axe-core/playwright').default;
       await page.locator('.language-selector button').click();
       expect((await languageRequest).postData()).toContain('language=en');
       await page.goto('http://frontend.test/public-single.html');
-      await page.locator('input[name=q]').fill('rede pública');
+      await page.locator('input[name=q]').fill('public network');
       const searchRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/services/');
       await page.getByRole('search').getByRole('button').click();
-      expect(new URL((await searchRequest).url()).searchParams.get('q')).toBe('rede pública');
+      expect(new URL((await searchRequest).url()).searchParams.get('q')).toBe('public network');
       await page.goto('http://frontend.test/contracts-catalog.html');
       const next = page.locator('.ui-pagination a').last();
       const nextUrl = new URL(await next.getAttribute('href'), page.url());
-      expect(nextUrl.searchParams.get('q')).toBe('rede');
+      expect(nextUrl.searchParams.get('q')).toBe('network');
       expect(nextUrl.searchParams.get('page')).toBe('2');
       for (const fixture of ['detail', 'document-detail', 'planning-detail']) {
         await page.goto(`http://frontend.test/${fixture}.html`);

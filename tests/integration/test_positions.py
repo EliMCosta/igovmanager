@@ -21,12 +21,12 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def unit():
-    return OrganizationUnit.objects.create(code="STI", name="Tecnologia")
+    return OrganizationUnit.objects.create(code="STI", name="Technology")
 
 
 @pytest.fixture
 def career():
-    return JobPosition.objects.create(kind=JobPositionKind.CAREER, code="ATI", name="Analista de TI")
+    return JobPosition.objects.create(kind=JobPositionKind.CAREER, code="ATI", name="IT Analyst")
 
 
 def _seat(unit, career, roles=(), **fields):
@@ -74,7 +74,7 @@ def test_segregation_conflict_rolls_back_occupation(unit, career, user_factory):
     SegregationRule.objects.create(
         role_a=AccessRole.objects.get(pk=Role.AUDITOR),
         role_b=AccessRole.objects.get(pk=Role.EDITOR),
-        reason="Separar auditoria da edição.",
+        reason="Separate auditing from editing.",
     )
     seat = _seat(unit, career, [Role.EDITOR])
     seat.occupant = user
@@ -86,7 +86,7 @@ def test_segregation_conflict_rolls_back_occupation(unit, career, user_factory):
 
 def test_seat_rules(unit, career, user_factory):
     _seat(unit, career, leadership=PositionLeadership.HEAD)
-    with pytest.raises(ValidationError, match="já tem um posto de chefia"):
+    with pytest.raises(ValidationError, match="already has a head position"):
         _seat(unit, career, leadership=PositionLeadership.HEAD)
     user = user_factory(role=None)
     _seat(unit, career, occupant=user)
@@ -115,7 +115,7 @@ def test_position_assignment_is_read_only(client, unit, career, user_factory):
     client.force_login(user_factory(role=Role.ADMIN))
     response = client.get(reverse("management:role-assignment-edit", args=[assignment.pk]))
     assert response.status_code == 403
-    assert "Papéis concedidos por um posto devem ser alterados no posto." in response.content.decode()
+    assert "Roles granted by a position should be changed on the position." in response.content.decode()
     assert client.post(reverse("management:role-assignment-delete", args=[assignment.pk])).status_code == 403
     assert client.delete(f"/api/v1/settings/assignments/{assignment.pk}/").status_code == 403
 
@@ -131,7 +131,7 @@ def test_create_several_vacant_seats_and_list_pages(client, unit, career, user_f
 
     page = client.get(reverse("management:unit-positions", args=[unit.pk]))
     assert page.status_code == 200
-    assert "Analista de TI" in page.content.decode()
+    assert "IT Analyst" in page.content.decode()
     assert client.get(reverse("management:unit-list")).status_code == 200
     assert client.get(reverse("management:job-position-list"), {"kind": "CAREER"}).status_code == 200
 

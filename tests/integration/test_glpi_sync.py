@@ -50,7 +50,7 @@ def test_contract_payload_uses_glpi_zero_duration_for_unspecified_term(start, en
 def grant_synced_data_operation(user) -> None:
     role, _ = AccessRole.objects.get_or_create(
         code="SYNCED_DATA_OPERATOR_TEST",
-        defaults={"name": "Operador de dados sincronizados"},
+        defaults={"name": "Synchronized data operator"},
     )
     role.capabilities.add(
         Capability.objects.get(pk="operation.synced-data.read"),
@@ -62,7 +62,7 @@ def grant_synced_data_operation(user) -> None:
 @pytest.fixture
 def glpi_connection():
     return GLPIConnection.objects.create(
-        name="GLPI teste",
+        name="GLPI test",
         base_url="https://glpi.example/",
         version=GLPIVersion.V10,
         app_token="app",
@@ -78,7 +78,7 @@ def test_ci_item_types_with_same_external_id_do_not_collide(glpi_connection):
         client,
         ExternalEntityType.CI,
         "Computer",
-        {"id": 1, "name": "Servidor"},
+        {"id": 1, "name": "Server"},
     )
     network = sync_external_item(
         glpi_connection,
@@ -99,14 +99,14 @@ def test_glpi_supplier_contract_and_ci_association_are_applied(glpi_connection):
         client,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Fornecedor Integrado", "registration_number": "11222333000181"},
+        {"id": 7, "name": "Integrated Supplier", "registration_number": "11222333000181"},
     )
     ci_mapping = sync_external_item(
         glpi_connection,
         client,
         ExternalEntityType.CI,
         "Computer",
-        {"id": 3, "name": "Servidor de aplicação"},
+        {"id": 3, "name": "Application server"},
     )
     contract_mapping = sync_external_item(
         glpi_connection,
@@ -116,7 +116,7 @@ def test_glpi_supplier_contract_and_ci_association_are_applied(glpi_connection):
         {
             "id": 9,
             "num": "42/2026",
-            "name": "Sustentação integrada",
+            "name": "Integrated support",
             "begin_date": "2026-01-01",
             "duration": 12,
             "cost": "1500.00",
@@ -151,10 +151,10 @@ def test_shared_changes_on_both_sides_create_conflict_and_require_reconciliation
         client,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Nome inicial", "registration_number": "11222333000181"},
+        {"id": 7, "name": "Initial name", "registration_number": "11222333000181"},
     )
     supplier = Supplier.objects.get(pk=mapping.local_id)
-    supplier.legal_name = "Nome alterado localmente"
+    supplier.legal_name = "Name changed locally"
     supplier.save()
 
     mapping = sync_external_item(
@@ -162,16 +162,16 @@ def test_shared_changes_on_both_sides_create_conflict_and_require_reconciliation
         client,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Nome alterado no GLPI", "registration_number": "11222333000181"},
+        {"id": 7, "name": "Name changed in GLPI", "registration_number": "11222333000181"},
     )
     assert mapping.state == SyncState.CONFLICT
     supplier.refresh_from_db()
-    assert supplier.legal_name == "Nome alterado localmente"
+    assert supplier.legal_name == "Name changed locally"
 
     reconcile_mapping(mapping, "external", client)
     supplier.refresh_from_db()
     mapping.refresh_from_db()
-    assert supplier.legal_name == "Nome alterado no GLPI"
+    assert supplier.legal_name == "Name changed in GLPI"
     assert mapping.state == SyncState.SYNCED
     assert mapping.conflict == {}
 
@@ -185,20 +185,20 @@ def test_reconciliation_preserves_changes_made_after_conflict(glpi_connection, c
     initial = {"id": 7, "name": "Original", "registration_number": "11222333000181"}
     mapping = sync_external_item(glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", initial)
     supplier = Supplier.objects.get(pk=mapping.local_id)
-    supplier.legal_name = "Primeira edição"
+    supplier.legal_name = "First edit"
     supplier.save()
     mapping = sync_external_item(
-        glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", {**initial, "name": "Remoto"}
+        glpi_connection, client, ExternalEntityType.SUPPLIER, "Supplier", {**initial, "name": "Remote"}
     )
     assert mapping.state == SyncState.CONFLICT
     baseline = mapping.baseline_local.copy()
-    supplier.legal_name = "Edição posterior ao conflito"
+    supplier.legal_name = "Edit after the conflict"
     supplier.save()
 
     reconciled = reconcile_mapping(mapping, choice, client)
 
     supplier.refresh_from_db()
-    assert supplier.legal_name == "Edição posterior ao conflito"
+    assert supplier.legal_name == "Edit after the conflict"
     assert reconciled.state == SyncState.CONFLICT
     assert reconciled.conflict["local"]["legal_name"] == supplier.legal_name
     assert reconciled.baseline_local == baseline
@@ -207,9 +207,9 @@ def test_reconciliation_preserves_changes_made_after_conflict(glpi_connection, c
     resolved = reconcile_mapping(reconciled, "external", client)
     supplier.refresh_from_db()
     assert resolved.state == SyncState.SYNCED
-    assert supplier.legal_name == "Remoto"
+    assert supplier.legal_name == "Remote"
     # An old in-memory conflict cannot repeat a decision already completed.
-    with pytest.raises(ValidationError, match="conflito conciliável"):
+    with pytest.raises(ValidationError, match="conciliable conflict"):
         reconcile_mapping(mapping, "external", client)
 
 
@@ -220,8 +220,8 @@ def test_bidirectional_write_is_read_back_before_baseline_advances(glpi_connecti
     remote = Mock()
     initial = {
         "id": 7,
-        "name": "Nome inicial",
-        "comment": "Fantasia inicial",
+        "name": "Initial name",
+        "comment": "Initial trade name",
         "registration_number": "11222333000181",
         "is_deleted": False,
     }
@@ -233,9 +233,9 @@ def test_bidirectional_write_is_read_back_before_baseline_advances(glpi_connecti
         initial,
     )
     supplier = Supplier.objects.get(pk=mapping.local_id)
-    supplier.trade_name = "Fantasia atualizada"
+    supplier.trade_name = "Updated trade name"
     supplier.save()
-    remote.get.return_value = {**initial, "comment": "Fantasia atualizada"}
+    remote.get.return_value = {**initial, "comment": "Updated trade name"}
 
     mapping = sync_external_item(
         glpi_connection,
@@ -246,7 +246,7 @@ def test_bidirectional_write_is_read_back_before_baseline_advances(glpi_connecti
     )
 
     assert mapping.state == SyncState.SYNCED
-    assert mapping.baseline_external["trade_name"] == "Fantasia atualizada"
+    assert mapping.baseline_external["trade_name"] == "Updated trade name"
     remote.update.assert_called_once()
     remote.get.assert_called_once_with("Supplier", "7")
 
@@ -258,8 +258,8 @@ def test_silent_remote_field_rejection_creates_conflict(glpi_connection):
     remote = Mock()
     initial = {
         "id": 7,
-        "name": "Nome inicial",
-        "comment": "Fantasia inicial",
+        "name": "Initial name",
+        "comment": "Initial trade name",
         "registration_number": "11222333000181",
         "is_deleted": False,
     }
@@ -271,7 +271,7 @@ def test_silent_remote_field_rejection_creates_conflict(glpi_connection):
         initial,
     )
     supplier = Supplier.objects.get(pk=mapping.local_id)
-    supplier.trade_name = "Valor ignorado pelo remoto"
+    supplier.trade_name = "Value ignored by the remote"
     supplier.save()
     remote.get.return_value = initial
 
@@ -284,8 +284,8 @@ def test_silent_remote_field_rejection_creates_conflict(glpi_connection):
     )
 
     assert mapping.state == SyncState.CONFLICT
-    assert "não persistiu" in mapping.conflict["reason"]
-    assert mapping.baseline_external["trade_name"] == "Fantasia inicial"
+    assert "did not persist" in mapping.conflict["reason"]
+    assert mapping.baseline_external["trade_name"] == "Initial trade name"
 
 
 @pytest.mark.django_db
@@ -296,19 +296,19 @@ def test_contract_supplier_relation_changes_are_applied(glpi_connection):
         remote,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Fornecedor inicial"},
+        {"id": 7, "name": "Initial supplier"},
     )
     second_supplier = sync_external_item(
         glpi_connection,
         remote,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 8, "name": "Fornecedor substituto"},
+        {"id": 8, "name": "Replacement supplier"},
     )
     initial = {
         "id": 9,
         "num": "42/2026",
-        "name": "Contrato",
+        "name": "Contract",
         "suppliers_id": 7,
     }
     mapping = sync_external_item(
@@ -343,21 +343,21 @@ def test_bidirectional_contract_ci_removal_is_deleted_remotely(glpi_connection):
         remote,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Fornecedor"},
+        {"id": 7, "name": "Supplier"},
     )
     sync_external_item(
         glpi_connection,
         remote,
         ExternalEntityType.CI,
         "Computer",
-        {"id": 3, "name": "Servidor"},
+        {"id": 3, "name": "Server"},
     )
     sync_external_item(
         glpi_connection,
         remote,
         ExternalEntityType.CONTRACT,
         "Contract",
-        {"id": 9, "num": "42/2026", "name": "Contrato", "suppliers_id": 7},
+        {"id": 9, "num": "42/2026", "name": "Contract", "suppliers_id": 7},
     )
     relation = {"id": 55, "contracts_id": 9, "items_id": 3, "itemtype": "Computer"}
     mapping = sync_external_item(
@@ -410,7 +410,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     update = client.patch(
         f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/",
         {
-            "name": "GLPI teste atualizado",
+            "name": "Updated GLPI test",
             "app_token": "",
             "user_token": "",
         },
@@ -418,7 +418,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     )
     assert update.status_code == 200
     glpi_connection.refresh_from_db()
-    assert glpi_connection.name == "GLPI teste atualizado"
+    assert glpi_connection.name == "Updated GLPI test"
     assert glpi_connection.app_token == "app"
     assert glpi_connection.user_token == "user"
 
@@ -429,9 +429,9 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
         external_id="99",
         state=SyncState.CONFLICT,
         conflict={
-            "reason": "Alterações concorrentes",
-            "local": {"name": "Versão local"},
-            "external": {"name": "Versão GLPI"},
+            "reason": "Concurrent changes",
+            "local": {"name": "Local version"},
+            "external": {"name": "GLPI version"},
         },
     )
     reconcile_url = f"/api/v1/settings/integrations/mappings/{mapping.pk}/reconcile/"
@@ -515,7 +515,7 @@ def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
         external_id="99",
         entity_type=ExternalEntityType.SUPPLIER,
         state=SyncState.CONFLICT,
-        conflict={"external": {"name": "Não importar"}},
+        conflict={"external": {"name": "Do not import"}},
     )
     response = client.post(
         f"/api/v1/settings/integrations/mappings/{mapping.pk}/reconcile/",
@@ -533,7 +533,7 @@ def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
         with pytest.raises(ValidationError, match="disabled"):
             reconcile_mapping_job({"mapping_id": str(mapping.pk), "choice": "external"})
     factory.assert_not_called()
-    with pytest.raises(ValidationError, match="desabilitada"):
+    with pytest.raises(ValidationError, match="disabled"):
         reconcile_mapping(mapping, "external", Mock())
     assert not Supplier.objects.exists()
     mapping.refresh_from_db()
@@ -547,8 +547,8 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
     glpi_connection.save(update_fields=["access_token", "refresh_token", "updated_at"])
     role = AccessRole.objects.create(
         code="INTEGRATION_VIEWER",
-        name="Leitor de integrações",
-        description="Consulta integrações sem alterar configurações.",
+        name="Integrations reader",
+        description="Views integrations without changing settings.",
     )
     role.capabilities.add(Capability.objects.get(pk="settings.integrations.read"))
     user = user_factory(role=None)
@@ -614,17 +614,17 @@ def test_second_glpi_connection_cannot_claim_an_existing_contract(glpi_connectio
         first_client,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Fornecedor da primeira conexão"},
+        {"id": 7, "name": "Supplier from the first connection"},
     )
     first_mapping = sync_external_item(
         glpi_connection,
         first_client,
         ExternalEntityType.CONTRACT,
         "Contract",
-        {"id": 9, "num": "42/2026", "name": "Contrato", "suppliers_id": 7},
+        {"id": 9, "num": "42/2026", "name": "Contract", "suppliers_id": 7},
     )
     second = GLPIConnection.objects.create(
-        name="GLPI secundário",
+        name="Secondary GLPI",
         base_url="https://glpi.example/",
         version=GLPIVersion.V10,
         app_token="second-app",
@@ -636,7 +636,7 @@ def test_second_glpi_connection_cannot_claim_an_existing_contract(glpi_connectio
         second_client,
         ExternalEntityType.SUPPLIER,
         "Supplier",
-        {"id": 7, "name": "Fornecedor da segunda conexão"},
+        {"id": 7, "name": "Supplier from the second connection"},
     )
 
     with pytest.raises(ValidationError):
@@ -645,10 +645,10 @@ def test_second_glpi_connection_cannot_claim_an_existing_contract(glpi_connectio
             second_client,
             ExternalEntityType.CONTRACT,
             "Contract",
-            {"id": 9, "num": "42/2026", "name": "Contrato invasor", "suppliers_id": 7},
+            {"id": 9, "num": "42/2026", "name": "Intruding contract", "suppliers_id": 7},
         )
 
-    assert Contract.objects.get(pk=first_mapping.local_id).object == "Contrato"
+    assert Contract.objects.get(pk=first_mapping.local_id).object == "Contract"
     assert not ExternalMapping.objects.filter(
         connection=second,
         entity_type=ExternalEntityType.CONTRACT,
@@ -665,7 +665,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     administrator = user_factory(role=Role.ADMIN)
     remote = Mock()
     remote.test_connection.return_value = None
-    remote.close.side_effect = RuntimeError("killSession indisponível")
+    remote.close.side_effect = RuntimeError("killSession unavailable")
     client.force_login(administrator)
 
     with patch("integrations.services.client_for", return_value=remote):
@@ -675,7 +675,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
         )
     with patch("integrations.services.client_for", return_value=remote):
         web_response = client.post(reverse("management:integration-test", args=[glpi_connection.pk]))
-    remote.test_connection.side_effect = RuntimeError("credenciais inválidas")
+    remote.test_connection.side_effect = RuntimeError("invalid credentials")
     with patch("integrations.services.client_for", return_value=remote):
         failed_response = client.post(
             f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/",
@@ -688,7 +688,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     assert failed_response.status_code == 400
     assert remote.close.call_count == 3
     glpi_connection.refresh_from_db()
-    assert glpi_connection.last_error == "credenciais inválidas"
+    assert glpi_connection.last_error == "invalid credentials"
 
 
 @pytest.mark.django_db
@@ -718,11 +718,11 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
     assert str(event.request_id) == response.headers["X-Request-ID"]
     assert event.after == {"success": True, "version": glpi_connection.version}
 
-    with patch("integrations.services.client_for", side_effect=ValidationError("Origem inválida")):
+    with patch("integrations.services.client_for", side_effect=ValidationError("Invalid origin")):
         response = client.post(url)
     assert response.status_code == (302 if channel == "web" else 400)
     glpi_connection.refresh_from_db()
-    assert "Origem inválida" in glpi_connection.last_error
+    assert "Invalid origin" in glpi_connection.last_error
     assert (
         AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count()
         == 1

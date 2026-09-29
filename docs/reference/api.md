@@ -83,13 +83,13 @@ Retry safe reads after transient transport failures with a bounded delay. Do not
 
 Sources: [REST settings](../../config/settings.py), [exception handler](../../core/api.py), [CSRF endpoint](../../core/views.py), [API hierarchy coverage](../../tests/integration/test_api_hierarchy.py), [schema coverage](../../tests/integration/test_api_schema.py).
 
-### Recorte analítico opcional
+### Optional analysis scope
 
-Coleções organizacionais aceitam `scope_unit=all|<uuid>` e `scope_mode=subtree|own`.
-Recursos com conteúdo institucional separado também aceitam `scope_content=local|institutional`.
-A autorização é aplicada antes do filtro. A ausência desses parâmetros mantém o comportamento
-autorizado anterior, independentemente da preferência web. Detalhes e mutações permanecem
-independentes do recorte. Parâmetros inválidos retornam HTTP 400.
+Organizational collections accept `scope_unit=all|<uuid>` and `scope_mode=subtree|own`.
+Resources with separate institutional content also accept `scope_content=local|institutional`.
+Authorization is applied before the filter. Without these parameters the previous authorized
+behavior is kept, regardless of the web preference. Details and mutations remain
+independent of the scope. Invalid parameters return HTTP 400.
 Veja o [contrato de análise organizacional](../workflows/organizational-analysis.md).
 
 ## Recurring work and action execution

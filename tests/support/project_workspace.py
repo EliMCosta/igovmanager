@@ -19,7 +19,7 @@ def offered_transition(html, target):
 def make_project_setup(user_factory):
     role = AccessRole.objects.create(
         code="TEST_PROJECT_MANAGER",
-        name="Gestor de projetos dos testes",
+        name="Test project manager",
     )
     role.capabilities.add(
         *Capability.objects.filter(
@@ -34,8 +34,8 @@ def make_project_setup(user_factory):
     project = create_project(
         actor=actor,
         code="HYB-1",
-        title="Projeto híbrido",
-        description="Teste",
+        title="Hybrid project",
+        description="Test",
         manager=actor,
         planned_start=today - timedelta(days=60),
         planned_end=today + timedelta(days=365),
@@ -50,7 +50,7 @@ def make_project_setup(user_factory):
 def task_for(actor, project, title, **values):
     if project and values.get("structure_type", "ACTIVITY") != "PACKAGE" and "parent" not in values:
         values["parent"] = project.tasks.get(
-            title="Entrega principal", structure_type="PACKAGE", parent__isnull=True
+            title="Main delivery", structure_type="PACKAGE", parent__isnull=True
         )
     day = timezone.localdate()
     task = create_task(

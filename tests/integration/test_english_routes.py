@@ -76,7 +76,7 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         ("compliance:assessment-list", {}, "/manage/management/compliance/assessments/"),
         ("public:services", {}, "/services/"),
         ("public:contracts-csv", {}, "/published-contracts.csv"),
-        ("public:service-detail", {"slug": "servico-do-cidadao"}, "/services/servico-do-cidadao/"),
+        ("public:service-detail", {"slug": "citizen-service"}, "/services/citizen-service/"),
         ("service-list", {}, "/api/v1/portfolio/services/"),
         ("task-list", {}, "/api/v1/tasks/"),
         ("task-pool-policy-list", {}, "/api/v1/tasks/pool-policies/"),

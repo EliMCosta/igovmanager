@@ -28,7 +28,7 @@ def pdf_upload():
     writer.add_blank_page(width=595, height=842)
     data = BytesIO()
     writer.write(data)
-    return SimpleUploadedFile("decisao.pdf", data.getvalue(), content_type="application/pdf")
+    return SimpleUploadedFile("decision.pdf", data.getvalue(), content_type="application/pdf")
 
 
 @pytest.fixture
@@ -36,21 +36,21 @@ def grc_case(catalog_factory, user_factory, unit):
     ReferenceValue.objects.get_or_create(
         kind=ReferenceValueKind.RISK_CATEGORY,
         code="CONTINUITY",
-        defaults={"label": "Continuidade"},
+        defaults={"label": "Continuity"},
     )
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     release, control, _ = catalog_factory()
-    program = ComplianceProgram.objects.create(code="GRC-INST", name="Conformidade")
+    program = ComplianceProgram.objects.create(code="GRC-INST", name="Compliance")
     baseline, item = configured_baseline(program, release, control, owner)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, owner)
     test = ControlTest.objects.create(
         program_control=item,
-        name="Verificar",
-        objective="Examinar controle",
-        procedure="Inspecionar amostra",
-        expected_result="Controle eficaz",
+        name="Verify",
+        objective="Examine control",
+        procedure="Inspect sample",
+        expected_result="Effective control",
     )
     revision = draft_revision(test, owner)
     submit_revision(revision, owner, reviewer)
@@ -65,7 +65,7 @@ def failed_assessment(case, classification="MCR"):
     today = timezone.localdate()
     campaign = start_campaign(
         program=baseline.program,
-        name="Confirmação",
+        name="Confirmation",
         starts_on=today,
         due_date=today + timedelta(days=5),
         actor=owner,
@@ -73,7 +73,7 @@ def failed_assessment(case, classification="MCR"):
     )
     a = campaign.assessments.get()
     a.snapshot["classification"] = classification
-    a.result, a.actual_maturity, a.justification = "NAO_CONFORME", 0, "Falha comprovada"
+    a.result, a.actual_maturity, a.justification = "NAO_CONFORME", 0, "Confirmed failure"
     a.save()
     a.risks.add(risk)
     run = a.test_runs.get()

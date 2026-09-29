@@ -279,7 +279,7 @@ def test_deactivating_completed_release_reopens_it_for_reactivation(release_setu
     assert (s["release"].state, s["stage"].state) == ("COMPLETED", "ACCEPTED")
     assert s["stage"].accepted_at == accepted_at
     last_event = s["stage"].release.events.filter(stage=s["stage"]).order_by("-created_at").first()
-    assert "restaurado" in last_event.notes
+    assert "restored" in last_event.notes
 
 
 def test_activation_rechecks_acceptance_authority_at_dispatch(release_setup):
@@ -386,7 +386,7 @@ def test_schedule_reviews_links_each_kind_to_its_own_detail_page(release_setup, 
     s = release_setup
     today = timezone.localdate()
     policy = ChangePolicy.objects.create(
-        title="Rotina vencida",
+        title="Expired routine",
         unit=unit,
         owner=s["actor"],
         code="EXPIRED",
@@ -405,7 +405,7 @@ def test_schedule_reviews_links_each_kind_to_its_own_detail_page(release_setup, 
     )
     change = make_change(s, unit)
     review = ChangeReview.objects.create(
-        title="Revisão pós-mudança",
+        title="Post-change review",
         unit=unit,
         owner=s["actor"],
         change=change,
@@ -1128,9 +1128,7 @@ def test_capacity_api_is_unit_scoped(client, release_setup, unit, other_unit, us
     for page in ("capacity-metrics/", "capacity-metrics/create/", "capacity-observations/create/"):
         assert client.get(f"/manage/management/service-management/{page}").status_code == 200
     detail = client.get(f"/manage/management/service-management/capacity-metrics/{metric.pk}/")
-    assert detail.status_code == 200 and "Sem tendência de alta" in without_analysis_html(
-        detail.content.decode()
-    )
+    assert detail.status_code == 200 and "No rising trend" in without_analysis_html(detail.content.decode())
     other = user_factory(role=None)
     RoleAssignment.objects.create(user=other, role=s["actor"].role_assignments.first().role, unit=other_unit)
     client.force_login(other)

@@ -66,8 +66,8 @@ def pei(user_factory):
     january = today.replace(month=1, day=1)
     body = GovernanceBody.objects.create(
         code="CONS-PEI",
-        name="Conselho de Administração",
-        mandate="Aprovar o plano estratégico.",
+        name="Board of Directors",
+        mandate="Approve the strategic plan.",
         chair=manager,
     )
     document = GuidingDocument.objects.create(
@@ -79,21 +79,21 @@ def pei(user_factory):
     revision = GuidingDocumentRevision.objects.create(
         document=document,
         revision=1,
-        title="Plano Estratégico 2026–2030",
-        summary="Plano estratégico institucional.",
-        mission="Prover soluções que desenvolvam a organização.",
-        vision="Ser referência nacional em gestão pública.",
-        values="Integridade\nInovação\nTransparência",
+        title="Strategic Plan 2026–2030",
+        summary="Institutional strategic plan.",
+        mission="Provide solutions that develop the organization.",
+        vision="Be a national reference in public management.",
+        values="Integrity\nInnovation\nTransparency",
         issuer="Senior management",
         reference="PEI-2026-R1",
-        jurisdiction="Institucional",
+        jurisdiction="Institutional",
         approval_body=body,
         published_on=today,
         effective_from=january,
         effective_to=_future_year(january, 4).replace(month=12, day=31),
         next_review=_future_year(today, 1),
         source_kind=GuidingDocumentSourceKind.LINK,
-        url="https://planejamento.example.invalid/pei-2026",
+        url="https://planning.example.invalid/pei-2026",
         created_by=manager,
     )
     return document, revision, manager
@@ -106,9 +106,9 @@ def oei(pei):
     version = InstitutionalObjectiveVersion.objects.create(
         objective=identity,
         document_revision=revision,
-        title="Prover soluções tecnológicas integradas",
-        description="Diretriz estratégica de tecnologia.",
-        expected_outcome="Digital services integrados e mensuráveis.",
+        title="Provide integrated technology solutions",
+        description="Strategic technology guideline.",
+        expected_outcome="Integrated and measurable digital services.",
     )
     return identity, version
 
@@ -116,8 +116,8 @@ def oei(pei):
 def _institutional_indicator(identity, manager, *, code="IE01") -> PerformanceIndicator:
     return PerformanceIndicator.objects.create(
         code=code,
-        name="Percentual de entregas pactuadas realizadas",
-        description="Entregas realizadas sobre pactuadas no exercício.",
+        name="Percentage of agreed deliveries completed",
+        description="Completed deliveries over agreed deliveries in the fiscal year.",
         owner=manager,
         institutional_objective=identity,
         unit_of_measure=_unit_measure(),
@@ -126,7 +126,7 @@ def _institutional_indicator(identity, manager, *, code="IE01") -> PerformanceIn
         direction=IndicatorDirection.AT_LEAST,
         target_value=TARGET_VALUE,
         periodicity=IndicatorPeriodicity.ANNUAL,
-        calculation_method="Entregas realizadas / entregas pactuadas x 100.",
+        calculation_method="Completed deliveries / agreed deliveries x 100.",
     )
 
 
@@ -135,8 +135,8 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
     identity, _ = oei
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, username="indicator.owner")
     base = dict(
-        name="Percentual de entregas pactuadas realizadas",
-        description="Entregas realizadas sobre pactuadas.",
+        name="Percentage of agreed deliveries completed",
+        description="Completed deliveries over agreed deliveries.",
         owner=manager,
         unit_of_measure=_unit_measure(),
         management_level=IndicatorManagementLevel.STRATEGIC,
@@ -144,7 +144,7 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
         direction=IndicatorDirection.AT_LEAST,
         target_value=TARGET_VALUE,
         periodicity=IndicatorPeriodicity.ANNUAL,
-        calculation_method="Entregas realizadas / entregas pactuadas x 100.",
+        calculation_method="Completed deliveries / agreed deliveries x 100.",
     )
     scoped = PerformanceIndicator(code="IE01", institutional_objective=identity, **base)
     scoped.full_clean()
@@ -153,7 +153,7 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
     assert scoped.definition_snapshot()["scope"]["type"] == "INSTITUTIONAL_OBJECTIVE"
 
     with_unit = PerformanceIndicator(code="IE02", institutional_objective=identity, unit=unit, **base)
-    with pytest.raises(ValidationError, match="não pertencem a uma unidade"):
+    with pytest.raises(ValidationError, match="do not belong to a unit"):
         with_unit.full_clean()
 
     tactical = PerformanceIndicator(
@@ -162,15 +162,15 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
         management_level=IndicatorManagementLevel.TACTICAL,
         **{key: value for key, value in base.items() if key != "management_level"},
     )
-    with pytest.raises(ValidationError, match="nível de gestão estratégico"):
+    with pytest.raises(ValidationError, match="strategic management level"):
         tactical.full_clean()
 
     from governance.models import Service, ServiceType
 
     service = Service.objects.create(
-        name="Serviço de teste",
+        name="Test service",
         service_type=ServiceType.TECHNICAL,
-        description="Serviço",
+        description="Service",
         unit=unit,
     )
     dual = PerformanceIndicator(
@@ -182,7 +182,7 @@ def test_institutional_indicator_scope_rules(oei, user_factory, unit):
     )
     with pytest.raises(
         ValidationError,
-        match="exatamente um serviço, produto, aplicação, CI, processo, contrato, objetivo ou objetivo organizacional",
+        match="exactly one service, product, application, CI, process, contract, objective or organizational goal",
     ):
         dual.full_clean()
 
@@ -221,7 +221,7 @@ def test_institutional_scope_immutable_after_approved_measurement(oei, user_fact
     indicator.institutional_objective = InstitutionalObjective.objects.create(
         document=identity.document, code="OEI-02"
     )
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="immutable"):
         indicator.save()
 
 
@@ -234,8 +234,8 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
     theme = InstitutionalTheme.objects.create(
         document_revision=revision,
         code="SOC",
-        title="Sociedade",
-        description="Perspectiva de resultados para a sociedade.",
+        title="Society",
+        description="Perspective of results for society.",
     )
     version.theme = theme
     version.save()
@@ -251,25 +251,25 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
     other_revision = GuidingDocumentRevision.objects.create(
         document=other_document,
         revision=1,
-        title="Plano de outra organização",
-        summary="Outro plano.",
+        title="Plan of another organization",
+        summary="Another plan.",
         issuer=revision.issuer,
         reference="PEI-OUTRO-R1",
         approval_body=revision.approval_body,
         effective_from=revision.effective_from,
         effective_to=revision.effective_to,
         source_kind=GuidingDocumentSourceKind.LINK,
-        url="https://planejamento.example.invalid/pei-outro",
+        url="https://planning.example.invalid/pei-other",
         created_by=manager,
     )
     other_theme = InstitutionalTheme.objects.create(
         document_revision=other_revision,
         code="PROC",
-        title="Processos internos",
-        description="Outra revisão.",
+        title="Internal processes",
+        description="Another revision.",
     )
     version.theme = other_theme
-    with pytest.raises(ValidationError, match="mesma revisão"):
+    with pytest.raises(ValidationError, match="The theme should be the same"):
         version.save()
     version.theme = theme
     version.save()
@@ -289,7 +289,7 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
         manager,
         code="IE99",
     )
-    with pytest.raises(ValidationError, match="vinculado a este objetivo organizacional"):
+    with pytest.raises(ValidationError, match="linked to this organizational objective"):
         InstitutionalIndicatorTarget(
             institutional_objective_version=version,
             indicator=wrong_indicator,
@@ -297,7 +297,7 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
             target_value=TARGET_VALUE,
         ).full_clean()
 
-    with pytest.raises(ValidationError, match="vigência do plano"):
+    with pytest.raises(ValidationError, match="cannot exceed the end of the plan"):
         InstitutionalIndicatorTarget(
             institutional_objective_version=version,
             indicator=indicator,
@@ -307,10 +307,10 @@ def test_theme_target_validation_and_state_gating(oei, user_factory):
 
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="theme.reviewer")
     submit_revision(revision, manager, reviewer)
-    theme.title = "Sociedade e cidadãos"
-    with pytest.raises(ValidationError, match="revisão editável"):
+    theme.title = "Society and citizens"
+    with pytest.raises(ValidationError, match="editable review"):
         theme.save()
-    with pytest.raises(ValidationError, match="revisão editável"):
+    with pytest.raises(ValidationError, match="editable review"):
         InstitutionalIndicatorTarget.objects.create(
             institutional_objective_version=version,
             indicator=indicator,
@@ -326,8 +326,8 @@ def test_clone_preserves_themes_targets_and_projects(pei, oei, user_factory):
     theme = InstitutionalTheme.objects.create(
         document_revision=revision,
         code="SOC",
-        title="Sociedade",
-        description="Perspectiva de resultados para a sociedade.",
+        title="Society",
+        description="Perspective of results for society.",
         visibility=PlanningVisibility.PUBLIC,
     )
     version.theme = theme
@@ -341,8 +341,8 @@ def test_clone_preserves_themes_targets_and_projects(pei, oei, user_factory):
     )
     Project.objects.create(
         code="PRJ-01",
-        title="Modernização do ERP",
-        description="Projeto estratégico.",
+        title="ERP modernization",
+        description="Strategic project.",
         manager=manager,
         planned_start=timezone.localdate(),
         planned_end=_future_year(timezone.localdate(), 1),
@@ -356,8 +356,8 @@ def test_clone_preserves_themes_targets_and_projects(pei, oei, user_factory):
     follow_up = GuidingDocumentRevision.objects.create(
         document=document,
         revision=2,
-        title="Plano Estratégico 2026–2030 — revisão 2",
-        summary="Revisão anual.",
+        title="Strategic Plan 2026–2030 — revision 2",
+        summary="Annual review.",
         mission=revision.mission,
         vision=revision.vision,
         values=revision.values,
@@ -368,7 +368,7 @@ def test_clone_preserves_themes_targets_and_projects(pei, oei, user_factory):
         effective_from=revision.effective_from,
         effective_to=revision.effective_to,
         source_kind=GuidingDocumentSourceKind.LINK,
-        url="https://planejamento.example.invalid/pei-2026-r2",
+        url="https://planning.example.invalid/pei-2026-r2",
         created_by=manager,
     )
     clone_institutional_content(revision, follow_up)
@@ -400,15 +400,15 @@ def test_pei_management_crud_and_indicator_targets_block(client, pei, oei, user_
     detail = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
     assert detail.status_code == 200
     body = detail.content.decode()
-    assert "Prover soluções tecnológicas integradas" in body
+    assert "Provide integrated technology solutions" in body
     assert indicator.code in body
 
     theme_response = client.post(
         reverse("management:institutional-theme-create", args=[revision.pk]),
         {
             "code": "eco",
-            "title": "Economia e eficiência",
-            "description": "Perspectiva de eficiência.",
+            "title": "Economy and efficiency",
+            "description": "Efficiency perspective.",
             "visibility": PlanningVisibility.INTERNAL,
             "sort_order": 10,
         },
@@ -451,8 +451,8 @@ def test_public_payload_includes_pei_indicator_targets_with_redaction(pei, oei, 
     theme = InstitutionalTheme.objects.create(
         document_revision=revision,
         code="SOC",
-        title="Sociedade",
-        description="Perspectiva pública.",
+        title="Society",
+        description="Public perspective.",
         visibility=PlanningVisibility.PUBLIC,
     )
     version.theme = theme
@@ -461,9 +461,9 @@ def test_public_payload_includes_pei_indicator_targets_with_redaction(pei, oei, 
     InstitutionalObjectiveVersion.objects.create(
         objective=InstitutionalObjective.objects.create(document=document, code="OEI-02"),
         document_revision=revision,
-        title="Objetivo restrito",
-        description="Restrito.",
-        expected_outcome="Restrito.",
+        title="Restricted objective",
+        description="Restricted.",
+        expected_outcome="Restricted.",
         visibility=PlanningVisibility.RESTRICTED,
     )
     indicator = _institutional_indicator(identity, manager)
@@ -498,7 +498,7 @@ def test_public_payload_includes_pei_indicator_targets_with_redaction(pei, oei, 
     restricted_entry = next(item for item in objectives if item.get("redacted"))
     assert restricted_entry["marker"]
 
-    with pytest.raises(ValidationError, match="publicação de indicadores"):
+    with pytest.raises(ValidationError, match="Indicator publication"):
         prepare_draft(indicator, editor)
 
 
@@ -508,8 +508,8 @@ def test_project_portfolio_scopes_by_oei(pei, user_factory):
     identity = InstitutionalObjective.objects.create(document=document, code="OEI-01")
     project = Project.objects.create(
         code="PRJ-PORT",
-        title="Portfólio estratégico",
-        description="Projeto do PEI.",
+        title="Strategic portfolio",
+        description="PEI project.",
         manager=manager,
         planned_start=timezone.localdate(),
         planned_end=_future_year(timezone.localdate(), 1),
@@ -546,8 +546,8 @@ def test_clone_skips_targets_outside_new_vigency(pei, oei, user_factory):
     follow_up = GuidingDocumentRevision.objects.create(
         document=document,
         revision=2,
-        title="PEI com vigência encurtada",
-        summary="Revisão com vigência menor.",
+        title="PEI with shortened term",
+        summary="Revision with a shorter term.",
         mission=revision.mission,
         vision=revision.vision,
         values=revision.values,
@@ -558,7 +558,7 @@ def test_clone_skips_targets_outside_new_vigency(pei, oei, user_factory):
         effective_from=revision.effective_from,
         effective_to=revision.effective_from.replace(month=12, day=31, year=year + 1),
         source_kind=GuidingDocumentSourceKind.LINK,
-        url="https://planejamento.example.invalid/pei-short",
+        url="https://planning.example.invalid/pei-short",
         created_by=manager,
     )
     clone_institutional_content(revision, follow_up)
@@ -578,8 +578,8 @@ def test_public_payload_redacts_non_public_theme_codes(pei, oei, user_factory):
     theme = InstitutionalTheme.objects.create(
         document_revision=revision,
         code="INT",
-        title="Interno",
-        description="Tema interno.",
+        title="Internal",
+        description="Internal theme.",
         visibility=PlanningVisibility.INTERNAL,
     )
     version.theme = theme
@@ -615,8 +615,8 @@ def test_project_form_limits_oei_to_approved_pei(pei, oei, user_factory):
 
     project = Project(
         code="PRJ-FORM",
-        title="Projeto com OEI legado",
-        description="Mantém seleção atual.",
+        title="Project with legacy OEI",
+        description="Keeps the current selection.",
         manager=manager,
         planned_start=timezone.localdate(),
         planned_end=_future_year(timezone.localdate(), 1),

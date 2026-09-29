@@ -40,11 +40,11 @@ def _created_id(result: dict) -> str:
 def test_complete_sync_against_official_glpi_image(version):
     base_url = os.getenv(f"GLPI{version}_E2E_URL")
     if not base_url:
-        pytest.fail(f"Defina GLPI{version}_E2E_URL para executar o teste de contêiner oficial.")
+        pytest.fail(f"Set GLPI{version}_E2E_URL to run the official container test.")
 
     suffix = uuid4().hex[:10]
     connection = GLPIConnection.objects.create(
-        name=f"GLPI {version} oficial {suffix}",
+        name=f"GLPI {version} official {suffix}",
         base_url=base_url,
         version=version,
         api_version="v2.3",
@@ -74,7 +74,7 @@ def test_complete_sync_against_official_glpi_image(version):
                 "Supplier",
                 {
                     "name": f"GovTIC Supplier {version} {suffix}",
-                    "comment": f"Fantasia {suffix}",
+                    "comment": f"Trade name {suffix}",
                     "registration_number": _cnpj(
                         "123456780001" if version == GLPIVersion.V10 else "123456790001"
                     ),
@@ -146,7 +146,7 @@ def test_complete_sync_against_official_glpi_image(version):
         assert edge.source_id == computer_mapping.local_id
         assert edge.target.contract_id == contract.pk
 
-        supplier.trade_name = f"Fantasia atualizada {suffix}"
+        supplier.trade_name = f"Updated trade name {suffix}"
         supplier.save()
         supplier_mapping = sync_external_item(
             connection,
@@ -213,11 +213,11 @@ def test_complete_sync_against_official_glpi_image(version):
 
         client.create(
             "ContractCost",
-            {"contracts_id": contract_id, "name": "Parcela A", "cost": "1000.00"},
+            {"contracts_id": contract_id, "name": "Installment A", "cost": "1000.00"},
         )
         client.create(
             "ContractCost",
-            {"contracts_id": contract_id, "name": "Parcela B", "cost": "500.00"},
+            {"contracts_id": contract_id, "name": "Installment B", "cost": "500.00"},
         )
         contract_mapping = sync_external_item(
             connection,

@@ -159,10 +159,10 @@ def test_disabled_modules_block_html_and_api_reads_and_writes(admin_client, disa
     for method in (admin_client.get, admin_client.post):
         response = method(reverse(html))
         assert response.status_code == 403
-        assert "Este módulo foi desabilitado" in response.content.decode()
+        assert "This module has been disabled" in response.content.decode()
         response = method(api)
         assert response.status_code == 403
-        assert response.json() == {"detail": "Este módulo foi desabilitado pelo Administrador."}
+        assert response.json() == {"detail": "This module has been disabled by the Administrator."}
 
 
 @pytest.mark.django_db
@@ -230,7 +230,7 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
     url = reverse(route)
     chart = {
         "total": 1,
-        "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Ativo", "url": url}],
+        "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Active", "url": url}],
     }
     context = (
         {"request": request, "charts": {chart_key: chart}}
@@ -240,7 +240,7 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
     body = render_to_string(f"management/{template_name}", context)
     assert 'class="dashboard-segment dashboard-segment-success"' in body
     assert 'style="--segment-size: 100%"' in body
-    assert 'title="Ativo: 1"' in body
+    assert 'title="Active: 1"' in body
     assert ('class="dashboard-segment-link"' in body) is not disabled
     assert (f'href="{url}"' in body) is not disabled
 
@@ -251,17 +251,17 @@ def test_dashboard_donut_legend_links_follow_destination_module(disabled):
     request.module_availability = ModuleAvailability(["contracts-register"] if disabled else [])
     url = reverse("management:contract-list")
     chart = {
-        "title": "Situação das renovações",
+        "title": "Renewal status",
         "total": 1,
         "style": "background: conic-gradient(red 0% 100%)",
         "url": url,
-        "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Ativo", "url": url}],
+        "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Active", "url": url}],
     }
     body = render_to_string(
         "management/_dashboard_donut.html", {"request": request, "chart": chart, "chart_id": "renewals"}
     )
     assert 'class="dashboard-donut" style="background: conic-gradient(red 0% 100%)"' in body
-    assert "Ativo" in body
+    assert "Active" in body
     assert (f'href="{url}"' in body) is not disabled
 
 
@@ -273,8 +273,8 @@ def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disab
     chart = {
         "total": 8,
         "segments": [
-            {"count": 3, "percent": 37.5, "tone": "success", "label": "Ativo", "url": url},
-            {"count": 5, "percent": 62.5, "tone": "neutral", "label": "Concluído", "url": url},
+            {"count": 3, "percent": 37.5, "tone": "success", "label": "Active", "url": url},
+            {"count": 5, "percent": 62.5, "tone": "neutral", "label": "Completed", "url": url},
         ],
     }
     body = render_to_string(
@@ -348,10 +348,10 @@ def test_reference_links_keep_labels_but_actions_disappear():
     request = RequestFactory().get("/manage/governance/overview/")
     request.module_availability = ModuleAvailability(["services"])
     template = Template(
-        "{% module_link 'management:service-list' %}<a href='/manage/portfolio/services/'>Serviço existente</a>{% endmodule_link %}"
-        "{% module_link 'management:service-create' hide %}<a href='/manage/portfolio/services/create/'>Novo serviço</a>{% endmodule_link %}"
+        "{% module_link 'management:service-list' %}<a href='/manage/portfolio/services/'>Existing service</a>{% endmodule_link %}"
+        "{% module_link 'management:service-create' hide %}<a href='/manage/portfolio/services/create/'>New service</a>{% endmodule_link %}"
     )
-    assert template.render(Context({"request": request})) == "Serviço existente"
+    assert template.render(Context({"request": request})) == "Existing service"
 
 
 def test_catalog_and_all_html_routes_have_valid_requirements():
@@ -415,7 +415,7 @@ def test_api_function_routes_require_explicit_exemption():
 
     visit(get_resolver().url_patterns)
     assert seen == API_EXEMPT_ROUTES
-    with pytest.raises(ImproperlyConfigured, match="API sem módulo"):
+    with pytest.raises(ImproperlyConfigured, match="API without module"):
         route_requirements(
             SimpleNamespace(namespace="", url_name="new-api", func=lambda: None, route="api/v1/new/")
         )

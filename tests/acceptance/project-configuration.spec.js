@@ -7,7 +7,7 @@ for (const width of [1440, 768, 390]) {
     test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, 'Requires an isolated database and project-workspace.seed.py');
     const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, 'utf8'));
     const baseURL = process.env.ACCEPTANCE_BASE_URL;
-    const context = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, locale: 'pt-BR', reducedMotion: 'reduce' });
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, locale: 'en-US', reducedMotion: 'reduce' });
     await context.addCookies([{ name: 'sessionid', value: fixture.session, url: baseURL }]);
     const page = await context.newPage();
     const errors = [];
@@ -15,7 +15,7 @@ for (const width of [1440, 768, 390]) {
     const base = `/manage/portfolio/projects/${fixture.project}`;
     try {
       await page.goto(`${base}/edit/`);
-      await expect(page.locator('h2').filter({ hasText: /^Configurações do projeto$/ })).toBeVisible();
+      await expect(page.locator('h2').filter({ hasText: /^Project settings$/ })).toBeVisible();
       const item = id => page.locator(`[data-catalog-item="${id}"]`);
       const link = id => item(id).locator('input[data-item-only]');
       await expect(item(fixture.product).locator('summary')).toContainText(fixture.owner_name);
@@ -24,14 +24,14 @@ for (const width of [1440, 768, 390]) {
       await page.locator('input[name=scrum_enabled]').check();
       await item(fixture.service).evaluate(element => { element.open = true; });
       await link(fixture.service).check();
-      await page.getByRole('button', { name: 'Salvar configurações', exact: true }).focus();
+      await page.getByRole('button', { name: 'Save settings', exact: true }).focus();
       await page.keyboard.press('Enter');
       await expect(link(fixture.service)).toBeChecked();
-      await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
       const labels = await page.locator('[data-project-tabs] a').allTextContents();
       expect(labels.map(label => label.trim())).toEqual([
-        'Visão geral', 'Escopo e tarefas', 'Backlog de Produto', 'Sprints',
-        'Equipe', 'Gestão', 'Configurações', 'Histórico',
+        'Overview', 'Scope and tasks', 'Product Backlog', 'Sprints',
+        'Team', 'Management', 'Settings', 'History',
       ]);
       await page.screenshot({ path: testInfo.outputPath('settings.png'), fullPage: true });
       if (width === 768) {
@@ -45,21 +45,21 @@ for (const width of [1440, 768, 390]) {
       expect(accessibility.violations).toEqual([]);
       await item(fixture.pending_service).evaluate(element => { element.open = true; });
       await link(fixture.pending_service).check();
-      await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();
-      await expect(page.getByText(/precisa de um responsável ativo no portfólio/)).toBeVisible();
+      await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+      await expect(page.getByText(/needs an active owner in the portfolio/)).toBeVisible();
       await expect(link(fixture.service)).toBeChecked();
       await expect(link(fixture.pending_service)).toBeChecked();
       await page.screenshot({ path: testInfo.outputPath('validation.png'), fullPage: true });
       await item(fixture.service).evaluate(element => { element.open = true; });
       await link(fixture.service).check();
       await link(fixture.pending_service).uncheck();
-      await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();
-      await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
+      await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+      await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
       await page.goto(`${base}/views/team/`);
       await expect(page.locator('table').last().locator('tr').filter({ hasText: fixture.owner_name })).toHaveCount(1);
       await page.screenshot({ path: testInfo.outputPath('team.png'), fullPage: true });
       expect(errors).toEqual([]);
-      const ownerContext = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, locale: 'pt-BR', reducedMotion: 'reduce' });
+      const ownerContext = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, locale: 'en-US', reducedMotion: 'reduce' });
       try {
         await ownerContext.addCookies([{ name: 'sessionid', value: fixture.owner_session, url: baseURL }]);
         const ownerPage = await ownerContext.newPage();

@@ -31,10 +31,10 @@ def prepare_procedures(program):
             tests = [
                 ControlTest.objects.create(
                     program_control=item,
-                    name="Procedimento do cenário",
-                    objective="Verificar implementação",
-                    procedure="Inspecionar evidências",
-                    expected_result="Implementação demonstrada",
+                    name="Scenario procedure",
+                    objective="Verify implementation",
+                    procedure="Inspect evidence",
+                    expected_result="Implementation demonstrated",
                 )
             ]
         for test in tests:

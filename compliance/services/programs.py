@@ -763,7 +763,7 @@ def archive_program(
         raise ValidationError(gettext("Cancel or complete active campaigns before archiving the program."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you're filing."))
+        raise ValidationError(gettext("Provide a reason for archiving the program."))
     program.status = ProgramStatus.ARCHIVED
     program.archived_by = actor
     program.archived_at = timezone.now()

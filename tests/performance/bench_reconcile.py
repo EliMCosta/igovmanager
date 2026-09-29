@@ -29,7 +29,7 @@ REPEAT = int(os.environ.get("BENCH_REPEAT", "5"))
 def _risk(unit, owner, code):
     return GovernanceRisk(
         code=code,
-        title=f"Risco {code}",
+        title=f"Risk {code}",
         description="Benchmark",
         category=reference(ReferenceValueKind.RISK_CATEGORY, "OPERATIONAL"),
         unit=unit,
@@ -39,7 +39,7 @@ def _risk(unit, owner, code):
         residual_probability=5,
         residual_impact=5,
         response=RiskResponse.MITIGATE,
-        treatment_plan="Tratar.",
+        treatment_plan="Treat.",
         next_review=timezone.localdate() - timedelta(days=1),
     )
 
@@ -64,7 +64,7 @@ def test_single_save_cost_by_open_items(unit, user_factory):
                 count += 1
                 return execute(*args)
 
-            risk.title = f"Risco revisado {attempt}"
+            risk.title = f"Reviewed risk {attempt}"
             with connection.execute_wrapper(counter):
                 started = time.perf_counter()
                 risk.save()

@@ -18,7 +18,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def ppm(user_factory):
-    role = AccessRole.objects.create(code="PPM_TEST", name="Gestor PPM")
+    role = AccessRole.objects.create(code="PPM_TEST", name="PPM manager")
     role.capabilities.add(
         *Capability.objects.filter(
             code__in={
@@ -36,18 +36,18 @@ def ppm(user_factory):
     actor = user_factory(role=role)
     today = timezone.localdate()
     values = dict(
-        title="Gestão integrada",
-        description="Descrição",
+        title="Integrated management",
+        description="Description",
         manager=actor,
         planned_start=today,
         planned_end=today + timedelta(days=90),
     )
     project = create_project(actor=actor, code="PPM-P1", **values)
     program = save_group(
-        actor=actor, kind="program", values={**values, "code": "PPM-G1", "objective": "Objetivo"}
+        actor=actor, kind="program", values={**values, "code": "PPM-G1", "objective": "Objective"}
     )
     portfolio = save_group(
-        actor=actor, kind="portfolio", values={**values, "code": "PPM-F1", "objective": "Objetivo"}
+        actor=actor, kind="portfolio", values={**values, "code": "PPM-F1", "objective": "Objective"}
     )
     return actor, project, program, portfolio, values, role
 
@@ -55,7 +55,7 @@ def ppm(user_factory):
 def test_shared_projects_are_counted_once(ppm):
     actor, project, program, portfolio, values, _ = ppm
     second = save_group(
-        actor=actor, kind="program", values={**values, "code": "PPM-G2", "objective": "Objetivo"}
+        actor=actor, kind="program", values={**values, "code": "PPM-G2", "objective": "Objective"}
     )
     for parent, child in [
         (program, project),
@@ -78,16 +78,18 @@ def test_shared_projects_are_counted_once(ppm):
 def test_dependencies_cycles_membership_and_alerts(ppm):
     actor, project, program, portfolio, values, _ = ppm
     second = create_project(actor=actor, code="PPM-P2", **values)
-    add_relation(actor=actor, source=project, target=second, kind="DEPENDS", justification="Necessário")
+    add_relation(actor=actor, source=project, target=second, kind="DEPENDS", justification="Required")
     assert project.status == "PLANNED"
     assert project.planned_end == values["planned_end"]
     for source, target in [(second, project), (project, project)]:
         with pytest.raises(ValidationError):
-            add_relation(actor=actor, source=source, target=target, kind="DEPENDS", justification="Ciclo")
+            add_relation(actor=actor, source=source, target=target, kind="DEPENDS", justification="Cycle")
     associate(actor=actor, parent=program, child=project)
     with pytest.raises(ValidationError):
-        add_relation(actor=actor, source=program, target=project, kind="DEPENDS", justification="Inválido")
-    add_relation(actor=actor, source=program, target=second, kind="DEPENDS", justification="Entrega externa")
+        add_relation(actor=actor, source=program, target=project, kind="DEPENDS", justification="Invalid")
+    add_relation(
+        actor=actor, source=program, target=second, kind="DEPENDS", justification="External delivery"
+    )
     with pytest.raises(ValidationError):
         associate(actor=actor, parent=program, child=second)
     data = ManagementData(actor)
@@ -99,17 +101,17 @@ def test_dependencies_cycles_membership_and_alerts(ppm):
 def test_related_is_symmetric_and_audited(ppm):
     actor, project, program, _, _, _ = ppm
     relation = add_relation(
-        actor=actor, source=project, target=program, kind="RELATED", justification="Integração"
+        actor=actor, source=project, target=program, kind="RELATED", justification="Integration"
     )
     with pytest.raises(ValidationError):
-        add_relation(actor=actor, source=program, target=project, kind="RELATED", justification="Duplicada")
+        add_relation(actor=actor, source=program, target=project, kind="RELATED", justification="Duplicate")
     assert AuditEvent.objects.filter(object_id=str(relation.pk), actor=actor).exists()
 
 
 def test_reports_immutable_and_do_not_change_status_note(ppm):
     actor, project, program, portfolio, _, _ = ppm
     for subject in [project, program, portfolio]:
-        report = publish_report(actor=actor, subject=subject, comment="Entrega validada", health="ON_TRACK")
+        report = publish_report(actor=actor, subject=subject, comment="Delivery validated", health="ON_TRACK")
         with pytest.raises(ValidationError):
             report.save()
         with pytest.raises(ValidationError):
@@ -117,13 +119,13 @@ def test_reports_immutable_and_do_not_change_status_note(ppm):
     publish_report(
         actor=actor,
         subject=project,
-        comment="Aguardando fornecedor",
+        comment="Waiting for supplier",
         health="ATTENTION",
-        next_steps="Reunião",
+        next_steps="Meeting",
     )
     project.refresh_from_db()
     assert project.status_note == ""
-    assert ManagementData(actor).row(project)["report"]["comment"] == "Aguardando fornecedor"
+    assert ManagementData(actor).row(project)["report"]["comment"] == "Waiting for supplier"
     with pytest.raises(ValidationError):
         publish_report(actor=actor, subject=project, comment="   ", health="ON_TRACK")
 
@@ -134,7 +136,7 @@ def test_deliveries_use_rollup_and_exclude_cancelled(ppm):
     Task.objects.create(
         project=project,
         parent=delivery,
-        title="Atividade concluída",
+        title="Completed activity",
         structure_type="ACTIVITY",
         status="DONE",
         assignee=actor,
@@ -143,7 +145,7 @@ def test_deliveries_use_rollup_and_exclude_cancelled(ppm):
     Task.objects.create(
         project=project,
         parent=delivery,
-        title="Atividade cancelada",
+        title="Cancelled activity",
         structure_type="ACTIVITY",
         status="CANCELLED",
         assignee=actor,
@@ -151,7 +153,7 @@ def test_deliveries_use_rollup_and_exclude_cancelled(ppm):
     )
     Task.objects.create(
         project=project,
-        title="Entrega cancelada",
+        title="Cancelled delivery",
         structure_type="PACKAGE",
         status="CANCELLED",
         assignee=actor,
@@ -256,15 +258,15 @@ def test_project_description_search_respects_portfolio_ownership(
 def test_scope_summary_does_not_grant_task_access(ppm, user_factory, unit, other_unit):
     actor, project, program, portfolio, values, role = ppm
     reader = user_factory(role=role)
-    publish_report(actor=actor, subject=project, comment="Informe público ao resumo", health="ON_TRACK")
+    publish_report(actor=actor, subject=project, comment="Public report for the summary", health="ON_TRACK")
     Task.objects.filter(project=project).update(title="ENTREGA_RESTRITA")
     data = ManagementData(reader)
-    assert data.row(project)["report"]["comment"] == "Informe público ao resumo"
+    assert data.row(project)["report"]["comment"] == "Public report for the summary"
     gantt = data.gantt_rows([data.row(project)])
     assert len(gantt) == 1
     assert "ENTREGA_RESTRITA" not in str(gantt)
     with pytest.raises(PermissionDenied):
-        publish_report(actor=reader, subject=project, comment="Não autorizado", health="ON_TRACK")
+        publish_report(actor=reader, subject=project, comment="Not authorized", health="ON_TRACK")
     restricted_reader = user_factory(role=role, unit=other_unit)
     assert not ManagementData(restricted_reader).objects["project"]
 
@@ -298,7 +300,7 @@ def test_dashboard_and_forms(ppm, client):
         for mode in ["list", "gantt"]:
             response = client.get(path, {"view": mode})
             assert response.status_code == 200
-            assert b"Gest" in response.content
+            assert b"Integrated management" in response.content
     response = client.get(
         reverse("management:project-list"),
         {"status": "PLANNED", "program": program.pk},
@@ -315,11 +317,11 @@ def test_dashboard_and_forms(ppm, client):
     assert b'"code": "PPM-P1"' in gantt.content
     report_url = reverse("management:ppm-action", args=["project", project.pk, "report"])
     assert client.get(report_url).status_code == 405
-    assert client.post(report_url, {"comment": "Novo informe", "health": "CRITICAL"}).status_code == 302
+    assert client.post(report_url, {"comment": "New report", "health": "CRITICAL"}).status_code == 302
     assert ExecutiveReport.objects.filter(project=project).count() == 1
     response = client.post(
         reverse("management:ppm-create", args=["program"]),
-        {**values, "code": "NEW", "objective": "Objetivo", "manager": actor.pk, "status": "PLANNED"},
+        {**values, "code": "NEW", "objective": "Objective", "manager": actor.pk, "status": "PLANNED"},
     )
     assert response.status_code == 302, (
         response.context["form"].errors if response.context else response.content
@@ -378,7 +380,7 @@ def test_concurrent_opposite_dependencies_cannot_create_cycle(ppm):
     from django.db import close_old_connections, connection
 
     if connection.vendor != "postgresql":
-        pytest.skip("A serialização do grafo usa trava transacional do PostgreSQL.")
+        pytest.skip("Graph serialization uses a PostgreSQL transactional lock.")
     actor, project, program, _, _, _ = ppm
     barrier = Barrier(2)
 
@@ -388,7 +390,7 @@ def test_concurrent_opposite_dependencies_cannot_create_cycle(ppm):
             barrier.wait(timeout=10)
             try:
                 add_relation(
-                    actor=actor, source=source, target=target, kind="DEPENDS", justification="Concorrência"
+                    actor=actor, source=source, target=target, kind="DEPENDS", justification="Concurrency"
                 )
                 return "created"
             except ValidationError:
@@ -410,7 +412,7 @@ def test_api_does_not_expose_hidden_relations_or_grant_permissions(ppm, user_fac
     )
     from core.models import OrganizationUnit
 
-    unit = OrganizationUnit.objects.create(code="PPM-UNIT", name="Unidade PPM")
+    unit = OrganizationUnit.objects.create(code="PPM-UNIT", name="PPM unit")
     Project.objects.filter(pk=project.pk).update(unit=unit)
     reader = user_factory(role=role, unit=unit)
     client.force_login(reader)
@@ -423,7 +425,7 @@ def test_api_does_not_expose_hidden_relations_or_grant_permissions(ppm, user_fac
     assert (
         client.post(
             f"/api/v1/portfolio/projects/{project.pk}/status-reports/",
-            {"comment": "Negado", "health": "ON_TRACK"},
+            {"comment": "Denied", "health": "ON_TRACK"},
             content_type="application/json",
         ).status_code
         == 403
@@ -435,12 +437,12 @@ def test_report_pagination_and_unique_field_ids(ppm, client):
     from core.list_filters import PAGE_SIZE
 
     for number in range(PAGE_SIZE + 1):
-        publish_report(actor=actor, subject=project, comment=f"Histórico {number}", health="ON_TRACK")
+        publish_report(actor=actor, subject=project, comment=f"History {number}", health="ON_TRACK")
     client.force_login(actor)
     url = reverse("management:ppm-detail", args=["project", project.pk])
     response = client.get(url, {"reports": 2})
     assert len(response.context["reports"]) == 1
-    assert response.context["reports"][0]["comment"] == "Histórico 0"
+    assert response.context["reports"][0]["comment"] == "History 0"
     assert response.content.count(b'id="id_health"') == 1
     assert response.content.count(b'id="report_health"') == 1
 
@@ -465,7 +467,7 @@ def test_milestone_with_restricted_parent_has_valid_gantt_parent(ppm):
     milestone = Task.objects.create(
         project=project,
         parent=delivery,
-        title="Marco visível",
+        title="Visible milestone",
         structure_type="MILESTONE",
         assignee=actor,
         created_by=actor,
@@ -489,7 +491,7 @@ def test_relation_api_and_unsupported_subject_types(ppm, client):
             "target_kind": "program",
             "target_id": str(program.pk),
             "kind": "RELATED",
-            "justification": "Integração gerencial",
+            "justification": "Management integration",
         },
         content_type="application/json",
     )
@@ -523,7 +525,7 @@ def test_gantt_delivery_always_precedes_its_milestones(ppm):
     Task.objects.create(
         project=project,
         parent=delivery,
-        title="Marco",
+        title="Milestone",
         structure_type="MILESTONE",
         assignee=actor,
         created_by=actor,
@@ -548,11 +550,15 @@ def test_group_defaults_and_automatic_code(ppm, client):
     group = save_group(
         actor=actor,
         kind="program",
-        values={key: value for key, value in {**values, "objective": "Objetivo"}.items() if key != "manager"},
+        values={
+            key: value for key, value in {**values, "objective": "Objective"}.items() if key != "manager"
+        },
     )
     assert group.code.startswith("PRG-")
     assert group.manager == actor
-    response = client.post(url, {**values, "manager": actor.pk, "objective": "Objetivo", "status": "PLANNED"})
+    response = client.post(
+        url, {**values, "manager": actor.pk, "objective": "Objective", "status": "PLANNED"}
+    )
     assert response.status_code == 302, response.context["form"].errors
 
 
@@ -575,7 +581,7 @@ def test_context_creation_prefills_and_links_atomically(ppm, client, user_factor
     assert response.context["form"].initial["planned_end"] == project.planned_end
     response = client.post(
         url,
-        {**values, "manager": actor.pk, "objective": "Objetivo", "status": "PLANNED", "link_context": "on"},
+        {**values, "manager": actor.pk, "objective": "Objective", "status": "PLANNED", "link_context": "on"},
     )
     assert response.status_code == 302
     assert ManagementMembership.objects.filter(project=project, program__code__startswith="PRG-").exists()
@@ -587,7 +593,7 @@ def test_context_creation_prefills_and_links_atomically(ppm, client, user_factor
         save_group(
             actor=reader,
             kind="program",
-            values={**values, "code": "ROLLED-BACK", "objective": "Objetivo"},
+            values={**values, "code": "ROLLED-BACK", "objective": "Objective"},
             context=portfolio,
         )
     assert Program.objects.count() == before
@@ -600,19 +606,17 @@ def test_association_choices_exclude_existing_without_hiding_memberships(ppm, cl
     response = client.get(reverse("management:ppm-detail", args=["program", program.pk]))
     assert response.context["association_choices"] == []
     assert len(response.context["memberships"]) == 1
-    assert b"Desassociar" in response.content
+    assert b"Dissociate" in response.content
 
 
 def test_invalid_report_and_relation_preserve_input(ppm, client):
     actor, project, _, _, _, _ = ppm
     client.force_login(actor)
     url = reverse("management:ppm-action", args=["project", project.pk, "report"])
-    response = client.post(
-        url, {"comment": "Texto que deve permanecer", "health": "", "next_steps": "Continuar"}
-    )
+    response = client.post(url, {"comment": "Text that must remain", "health": "", "next_steps": "Continue"})
     assert response.status_code == 400
-    assert response.context["report_form"]["comment"].value() == "Texto que deve permanecer"
-    assert response.context["report_form"]["next_steps"].value() == "Continuar"
+    assert response.context["report_form"]["comment"].value() == "Text that must remain"
+    assert response.context["report_form"]["next_steps"].value() == "Continue"
     assert not ExecutiveReport.objects.filter(project=project).exists()
     url = reverse("management:ppm-action", args=["project", project.pk, "relation"])
     response = client.post(
@@ -620,11 +624,11 @@ def test_invalid_report_and_relation_preserve_input(ppm, client):
         {
             "target": f"project:{project.pk}",
             "relation_kind": "DEPENDS",
-            "justification": "Preservar justificativa",
+            "justification": "Preserve justification",
         },
     )
     assert response.status_code == 400
-    assert b"Preservar justificativa" in response.content
+    assert b"Preserve justification" in response.content
 
 
 def test_view_preference_and_action_redirect_keep_context(ppm, client):
@@ -636,7 +640,7 @@ def test_view_preference_and_action_redirect_keep_context(ppm, client):
     action_url = (
         reverse("management:ppm-action", args=["project", project.pk, "report"]) + "?view=gantt&q=PPM"
     )
-    response = client.post(action_url, {"comment": "Atualizado", "health": "ON_TRACK"})
+    response = client.post(action_url, {"comment": "Updated", "health": "ON_TRACK"})
     assert without_analysis(response.url) == url + "?view=gantt&q=PPM#ppm-reports"
 
 
@@ -655,7 +659,7 @@ def test_date_suggestion_never_changes_record_and_requires_full_visibility(ppm, 
     associate(actor=actor, parent=program, child=hidden)
     from core.models import OrganizationUnit
 
-    unit = OrganizationUnit.objects.create(code="DATES-UNIT", name="Unidade")
+    unit = OrganizationUnit.objects.create(code="DATES-UNIT", name="Unit")
     Project.objects.filter(pk=project.pk).update(unit=unit)
     reader = user_factory(role=role, unit=unit)
     assert suggested_group_dates(reader, program) is None
@@ -675,15 +679,15 @@ def test_only_authorized_unit_is_selected_and_creation_does_not_guess_multiple_u
     group = save_group(
         actor=scoped,
         kind="program",
-        values={**values, "code": "UNIT-DEFAULT", "manager": scoped, "objective": "Objetivo"},
+        values={**values, "code": "UNIT-DEFAULT", "manager": scoped, "objective": "Objective"},
     )
     assert group.unit_id == unit.pk
     RoleAssignment.objects.create(user=scoped, role=role, unit=other_unit)
-    with pytest.raises(ValidationError, match="Selecione a unidade"):
+    with pytest.raises(ValidationError, match="Select the unit"):
         save_group(
             actor=scoped,
             kind="program",
-            values={**values, "code": "UNIT-AMBIGUOUS", "manager": scoped, "objective": "Objetivo"},
+            values={**values, "code": "UNIT-AMBIGUOUS", "manager": scoped, "objective": "Objective"},
         )
 
 
@@ -730,10 +734,10 @@ def test_groups_cannot_start_closed_complete_over_open_children_or_take_members_
         save_group(actor=actor, kind="program", values={**values, "code": "PPM-G2", "status": "COMPLETED"})
     associate(actor=actor, parent=program, child=project)
     program = save_group(actor=actor, kind="program", instance=program, values={"status": "ACTIVE"})
-    with pytest.raises(ValidationError, match="agrupados"):
+    with pytest.raises(ValidationError, match="grouped"):
         save_group(actor=actor, kind="program", instance=program, values={"status": "COMPLETED"})
     portfolio = save_group(actor=actor, kind="portfolio", instance=portfolio, values={"status": "CANCELLED"})
-    with pytest.raises(ValidationError, match="encerrados"):
+    with pytest.raises(ValidationError, match="Closed groupings"):
         associate(actor=actor, parent=portfolio, child=program)
 
 
@@ -743,24 +747,24 @@ def test_transition_group_requires_justification_and_blocks_open_children(ppm):
     actor, project, program, portfolio, values, _ = ppm
     assert program.status == "PLANNED"
 
-    with pytest.raises(ValidationError, match="Transição inválida"):
+    with pytest.raises(ValidationError, match="Invalid program or portfolio transition"):
         transition_group(actor=actor, group=program, target_status="COMPLETED")
 
-    with pytest.raises(ValidationError, match="justificativa"):
+    with pytest.raises(ValidationError, match="justification"):
         transition_group(actor=actor, group=program, target_status="CANCELLED")
 
     program = transition_group(actor=actor, group=program, target_status="ACTIVE")
     assert program.status == "ACTIVE"
 
     associate(actor=actor, parent=program, child=project)
-    with pytest.raises(ValidationError, match="agrupados"):
+    with pytest.raises(ValidationError, match="grouped"):
         transition_group(actor=actor, group=program, target_status="COMPLETED")
 
     cancelled = transition_group(
-        actor=actor, group=portfolio, target_status="CANCELLED", justification="Reprioridade"
+        actor=actor, group=portfolio, target_status="CANCELLED", justification="Reprioritization"
     )
     assert cancelled.status == "CANCELLED"
-    assert cancelled.status_note == "Reprioridade"
+    assert cancelled.status_note == "Reprioritization"
     assert AuditEvent.objects.filter(action="WORKFLOW_CANCELLED", object_id=str(portfolio.pk)).exists()
 
 
@@ -778,7 +782,7 @@ def test_ppm_action_transition_endpoint_updates_group_and_rejects_projects(ppm, 
 
     detail = client.get(reverse("management:ppm-detail", args=["program", program.pk]))
     assert detail.status_code == 200
-    assert "Alterar situa" in detail.content.decode()
+    assert "Change situation" in detail.content.decode()
 
     # The dedicated project-transition view/service owns projects; this generic action does not.
     project_url = reverse("management:ppm-action", args=["project", project.pk, "transition"])
@@ -852,3 +856,43 @@ def test_overdue_open_work_cannot_forecast_a_finish_before_today(ppm):
     data = ManagementData(actor)
     data.load_task_facts({project.pk})
     assert data.row(project)["metrics"]["finish_variance_days"] == (today - project.planned_end).days
+
+
+@pytest.mark.parametrize("kind", ["program", "portfolio"])
+def test_group_detail_search_handles_projects_outside_the_filter(client, ppm, kind):
+    actor, project, program, portfolio, values, _ = ppm
+    other = create_project(actor=actor, code="PPM-P2", **values)
+    group = program if kind == "program" else portfolio
+    associate(actor=actor, parent=group, child=project)
+    associate(actor=actor, parent=group, child=other)
+    client.force_login(actor)
+    url = reverse("management:ppm-detail", args=[kind, group.pk])
+    for query, count in [("PPM-P1", 1), ("no-matching-project", 0)]:
+        response = client.get(url, {"q": query, "view": "list"})
+        assert response.status_code == 200
+        assert response.context["data"]["summary"]["projects"] == count
+        assert response.context["subject_row"]["status_label"] == group.get_status_display()
+
+
+@pytest.mark.parametrize("kind", ["project", "program"])
+@pytest.mark.parametrize("incoming", [False, True])
+def test_detail_keeps_relation_removal_available(client, ppm, kind, incoming):
+    actor, project, program, portfolio, values, _ = ppm
+    other = create_project(actor=actor, code="PPM-RELATED", **values)
+    subject = project if kind == "project" else program
+    source, target = (other, subject) if incoming else (subject, other)
+    relation = add_relation(
+        actor=actor, source=source, target=target, kind="DEPENDS", justification="Required delivery"
+    )
+    if kind == "program":
+        associate(actor=actor, parent=program, child=project)
+    client.force_login(actor)
+    response = client.get(reverse("management:ppm-detail", args=[kind, subject.pk]))
+    assert response.status_code == 200
+    assert b"Remove relation" in response.content
+    response = client.post(
+        reverse("management:ppm-action", args=[kind, subject.pk, "remove-relation"]),
+        {"relation": relation.pk},
+    )
+    assert response.status_code == 302
+    assert not type(relation).objects.filter(pk=relation.pk).exists()

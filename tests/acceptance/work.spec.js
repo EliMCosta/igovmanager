@@ -9,27 +9,27 @@ test("projects and tasks integrate navigation, filters, and work queues", async 
 
   let response = await page.goto("/manage/tasks/");
   expect(response.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
-  const tabs = page.getByRole("navigation", { name: "Caixas de tarefas" });
+  await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Task inboxes" });
   for (const name of [
-    "Minhas",
-    "Filas disponíveis",
-    "Acompanhando",
-    "Sob minha gestão",
-    "Operação",
+    "Mine",
+    "Task pools",
+    "Following",
+    "Managed by me",
+    "Operation",
   ]) {
     await expect(tabs.getByRole("link", { name, exact: true })).toBeVisible();
   }
-  await expect(page.getByRole("form", { name: "Filtrar tarefas" })).toBeVisible();
-  await tabs.getByRole("link", { name: "Operação", exact: true }).click();
-  await expect(tabs.getByRole("link", { name: "Operação", exact: true })).toHaveClass(
+  await expect(page.getByRole("form", { name: "Filter tasks" })).toBeVisible();
+  await tabs.getByRole("link", { name: "Operation", exact: true }).click();
+  await expect(tabs.getByRole("link", { name: "Operation", exact: true })).toHaveClass(
     /active/,
   );
 
   response = await page.goto("/manage/portfolio/projects/");
   expect(response.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Projetos", exact: true })).toBeVisible();
-  await expect(page.getByRole("form", { name: "Filtrar projetos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Filter Projects" })).toBeVisible();
 
   response = await page.goto("/manage/pendencias/");
   expect(response.status()).toBe(404);
@@ -39,8 +39,8 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   test.setTimeout(120000);
   page.setDefaultTimeout(10000);
   const suffix = Date.now().toString(36);
-  const projectTitle = `Entrega integrada ${suffix}`;
-  const taskTitle = `Validar entrega ${suffix}`;
+  const projectTitle = `Integrated delivery ${suffix}`;
+  const taskTitle = `Validate delivery ${suffix}`;
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("dialog", dialog => dialog.accept());
@@ -48,10 +48,10 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
     has: page.locator(`input[name="target_status"][value="${status}"]`),
   });
   async function openTransitions() {
-    const panel = page.getByRole("region", { name: "Alterar situação", exact: true });
+    const panel = page.getByRole("region", { name: "Change status", exact: true });
     if (!(await panel.isVisible())) {
-      await page.getByRole("button", { name: "Mais ações", exact: true }).click();
-      await page.getByRole("button", { name: "Alterar situação", exact: true }).click();
+      await page.getByRole("button", { name: "More actions", exact: true }).click();
+      await page.getByRole("button", { name: "Change status", exact: true }).click();
     }
     return panel;
   }
@@ -67,17 +67,17 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const action = paginatedResults(await actionsResponse.json()).find(item => item.code === "ACE-ACAO-01");
   expect(action).toBeTruthy();
   await page.goto("/manage/portfolio/projects/create/");
-  await page.getByLabel(/Código/).fill(`REV-${suffix}`);
-  await page.getByLabel(/Título/).fill(projectTitle);
-  await page.getByLabel(/Descrição/).fill("Entrega com aceite verificado.");
+  await page.getByLabel(/Code/).fill(`REV-${suffix}`);
+  await page.getByLabel(/Title/).fill(projectTitle);
+  await page.getByLabel(/Description/).fill("Delivery with verified acceptance.");
   await (await reveal(page.locator("#id_manager"))).selectOption({ label: "operator.local" });
-  await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Tecnologia da Informação e Comunicação" });
+  await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Information and Communication Technology" });
   const service = page.locator('[data-catalog-kind="services"]').filter({ hasText: "Citizen Service Portal" });
   await (await reveal(service)).locator('summary').click();
   await service.locator('[data-item-only]').check();
   await (await reveal(page.locator("#id_planned_start"))).fill(action.planned_start);
   await (await reveal(page.locator("#id_planned_end"))).fill(action.planned_end);
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(projectTitle);
   const projectUrl = page.url().split("#")[0];
   const projectId = new URL(projectUrl).pathname.split("/").filter(Boolean).at(-1);
@@ -86,7 +86,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const linkResponse = await page.goto(`/manage/management/planning/actions/${action.id}/projects/`);
   expect(linkResponse.status()).toBe(200);
   await page.locator('select[name="project"]').selectOption(projectId);
-  await page.getByRole("button", { name: "Vincular projeto", exact: true }).click();
+  await page.getByRole("button", { name: "Link Project", exact: true }).click();
   await expect(page.getByRole("link", { name: new RegExp(projectTitle) })).toBeVisible();
   await resetSession(page);
   await login(page, "operator.local");
@@ -96,27 +96,27 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.locator('form[action$="/activate/"] button').click();
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
-  await page.getByLabel(/Título/).fill(taskTitle);
+  await page.getByLabel(/Title/).fill(taskTitle);
   await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "operator.local" });
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();
-  await page.locator('form[action$="/checklist/add/"] input[name="title"]').fill("Conferir resultado");
+  await page.locator('form[action$="/checklist/add/"] input[name="title"]').fill("Check the result");
   await page.locator('form[action$="/checklist/add/"] button').click();
-  await expect(await openTransitions()).toContainText("Conclua todos os itens do checklist.");
+  await expect(await openTransitions()).toContainText("Complete all items in the checklist.");
   await expect(transitionForm("DONE")).toHaveCount(0);
   await page.goto(`${projectUrl}edit/`);
   await page.locator('form[action$="/complete/"] button').click();
-  await expect(page.getByRole("alert")).toContainText("Encerre todas as tarefas");
+  await expect(page.getByRole("alert")).toContainText("Close all tasks");
   await page.goto(taskUrl);
   await transition("IN_PROGRESS");
-  await transition("BLOCKED", "Aguardando acesso ao ambiente");
-  await expect(page.locator(".content-heading")).toContainText("Bloqueada");
+  await transition("BLOCKED", "Waiting for environment access");
+  await expect(page.locator(".content-heading")).toContainText("Blocked");
   await transition("IN_PROGRESS");
   await page.locator('form[action*="/checklist/"][action$="/toggle/"] button').click();
-  await page.locator('form[action$="/comment/"] textarea').fill("Resultado conferido pela equipe.");
-  await page.getByRole("button", { name: "Comentar", exact: true }).click();
-  await expect(page.getByText("Resultado conferido pela equipe.", { exact: true })).toBeVisible();
+  await page.locator('form[action$="/comment/"] textarea').fill("Result checked by the team.");
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(page.getByText("Result checked by the team.", { exact: true })).toBeVisible();
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await openTransitions();
@@ -124,10 +124,10 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
     await expect(transitionForm("DONE").locator('button[type="submit"]')).toBeVisible();
   }
   await transition("DONE");
-  await expect(page.locator(".content-heading")).toContainText("Concluída");
-  await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(0);
+  await expect(page.locator(".content-heading")).toContainText("Completed");
+  await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
   await page.goto(`${projectUrl}edit/`);
   await page.locator('form[action$="/complete/"] button').click();
-  await expect(page.locator("header.content-heading")).toContainText("Concluída");
+  await expect(page.locator("header.content-heading")).toContainText("Completed");
   expect(errors).toEqual([]);
 });

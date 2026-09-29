@@ -14,7 +14,7 @@ module.exports = defineConfig({
   ],
   use: {
     baseURL: process.env.ACCEPTANCE_BASE_URL || "http://proxy:8080",
-    locale: "pt-BR",
+    locale: "en-US",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

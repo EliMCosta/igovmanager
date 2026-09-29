@@ -11,8 +11,8 @@ def make_project(admin, *, unit=None):
     return create_project(
         actor=admin,
         code="REVIEW",
-        title="Projeto reservado",
-        description="Descrição interna",
+        title="Restricted project",
+        description="Internal description",
         manager=admin,
         unit=unit,
         planned_start=timezone.localdate(),

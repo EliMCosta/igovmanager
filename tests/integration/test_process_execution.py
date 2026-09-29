@@ -50,7 +50,7 @@ def test_guiding_document_approval_with_return_is_observed(document_case):
     author, reviewer, release, control, document = document_case
     revision = _draft_revision(document, release, control, author)
     submit_revision(revision, author, reviewer)
-    return_revision(revision, reviewer, reason="Ajustar escopo.")
+    return_revision(revision, reviewer, reason="Adjust the scope.")
     revision.refresh_from_db()
     submit_revision(revision, author, reviewer)
     approve_revision(revision, reviewer)
@@ -139,14 +139,14 @@ def test_late_correction_reorders_the_timeline(document_case, user_factory, unit
         monitoring.correct_event(started, manager, occurred_at=started.occurred_at, reason=" ")
     earlier = started.occurred_at - timedelta(days=3)
     correction = monitoring.correct_event(
-        started, manager, occurred_at=earlier, reason="Rascunho iniciado em papel."
+        started, manager, occurred_at=earlier, reason="Draft started on paper."
     )
     execution.refresh_from_db()
     assert execution.started_at == earlier
     assert correction.late and correction.corrects_id == started.pk
     assert ProcessEvent.objects.filter(pk=started.pk).exists()  # original kept as evidence
     with pytest.raises(ValidationError):
-        monitoring.correct_event(started, manager, occurred_at=earlier, reason="De novo.")
+        monitoring.correct_event(started, manager, occurred_at=earlier, reason="Again.")
     with pytest.raises(ValidationError):
         started.delete()
 
@@ -286,7 +286,7 @@ def test_plan_approval_through_both_gates_with_return_and_withdrawal(planning_ca
     planning.decide_plan_revision(revision, approver, **returned)
     revision.refresh_from_db()
     planning.submit_plan_revision(revision, manager, approver)
-    planning.withdraw_plan_revision(revision, manager, reason="Incluir anexo.")
+    planning.withdraw_plan_revision(revision, manager, reason="Include an annex.")
     revision.refresh_from_db()
     planning.submit_plan_revision(revision, manager, approver)
     planning.decide_plan_revision(revision, approver, **_decision("APPRAISAL-2"))
@@ -417,7 +417,7 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
     day = timezone.localtime(past).date()
     start, end = day - timedelta(days=5), day + timedelta(days=5)
 
-    with pytest.raises(ValidationError, match="não está vinculado|not linked"):
+    with pytest.raises(ValidationError, match="not linked"):
         monitoring.prepare_measurement(indicator, author, start, end)
     IndicatorOperationalSource.objects.create(indicator=indicator, measure="COMPLETED", created_by=author)
     measurement = monitoring.prepare_measurement(indicator, author, start, end)
@@ -434,7 +434,7 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
     # A late correction moves the completion outside the period; the approved record does not move.
     approved_event = _execution(revision).events.get(code="APPROVED")
     monitoring.correct_event(
-        approved_event, author, occurred_at=past + timedelta(days=20), reason="Data da ata."
+        approved_event, author, occurred_at=past + timedelta(days=20), reason="Date of the minutes."
     )
     measurement.refresh_from_db()
     assert (measurement.state, measurement.actual_value) == ("APPROVED", Decimal("1"))
@@ -447,7 +447,7 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
 
     IndicatorOperationalSource.objects.filter(indicator=indicator).update(measure="CYCLE_MEDIAN")
     empty_start = start - timedelta(days=60)
-    with pytest.raises(ValidationError, match="Nenhuma|No observed"):
+    with pytest.raises(ValidationError, match="No observed"):
         monitoring.prepare_measurement(indicator, author, empty_start, empty_start + timedelta(days=5))
 
 

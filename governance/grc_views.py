@@ -354,7 +354,7 @@ def report_download(request, pk, format):
     return FileResponse(
         field.open("rb"),
         as_attachment=True,
-        filename=f"relatorio-v{item.version}.{format.lower()}",
+        filename=f"report-v{item.version}.{format.lower()}",
         content_type="application/pdf" if format == "PDF" else "text/csv; charset=utf-8",
     )
 

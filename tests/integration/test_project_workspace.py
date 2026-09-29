@@ -48,7 +48,7 @@ def test_disabled_tasks_preserve_project_gantt_without_links_or_editor(project_s
     from core.models import ModuleConfiguration
 
     actor, project = project_setup
-    task = task_for(actor, project, "Referência preservada")
+    task = task_for(actor, project, "Preserved reference")
     ModuleConfiguration.objects.create(disabled_keys=["tasks"])
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "gantt"]))
@@ -69,7 +69,7 @@ def test_kanban_drag_controls_follow_task_availability(project_setup, client, di
     from core.models import ModuleConfiguration
 
     actor, project = project_setup
-    task = task_for(actor, project, "Tarefa no quadro")
+    task = task_for(actor, project, "Task on the board")
     if disabled:
         ModuleConfiguration.objects.create(disabled_keys=["tasks"])
     client.force_login(actor)
@@ -104,12 +104,12 @@ def test_read_only_project_creator_keeps_detail_access_without_membership(
     assert not response.context["can_manage"]
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
-    assert "Novo item do projeto" not in without_analysis_html(response.content.decode())
+    assert "New Project Item" not in without_analysis_html(response.content.decode())
 
 
 def test_kanban_execution_without_order_permission(project_setup, client):
     actor, project = project_setup
-    task = task_for(actor, project, "Executar sem ordenar")
+    task = task_for(actor, project, "Run without ordering")
     actor.role_assignments.get().role.capabilities.set(
         [
             "portfolio.projects.read",
@@ -123,7 +123,7 @@ def test_kanban_execution_without_order_permission(project_setup, client):
     html = without_analysis_html(response.content.decode())
     assert "data-card-handle" in html
     assert offered_transition(html, "IN_PROGRESS")
-    assert "Mover para o fim da coluna</option>" not in html
+    assert "Move to the end of the column</option>" not in html
     assert not response.context["rows"][0]["can_order"]
     moved = client.post(
         reverse("management:project-card-move", args=[project.pk, task.pk]),
@@ -153,7 +153,7 @@ def test_team_link_uses_assignment_permission(project_setup, client):
 @pytest.mark.parametrize("tab", [None, "work", "kanban", "gantt"])
 def test_closed_project_hides_task_creation(project_setup, client, tab):
     actor, project = project_setup
-    project = transition_project(actor=actor, project=project, target_status="CANCELLED", justification="Fim")
+    project = transition_project(actor=actor, project=project, target_status="CANCELLED", justification="End")
     client.force_login(actor)
     url = (
         reverse("management:project-workspace", args=[project.pk, tab])
@@ -171,18 +171,18 @@ def test_closed_project_hides_task_creation(project_setup, client, tab):
 def test_hierarchy_rollup_and_execution_exclude_groups_and_milestones(project_setup):
     actor, project = project_setup
     package = task_for(
-        actor, project, "Entrega", structure_type="PACKAGE", acceptance_criteria="Entrega aceita"
+        actor, project, "Delivery", structure_type="PACKAGE", acceptance_criteria="Delivery accepted"
     )
-    activity = task_for(actor, project, "Executar", parent=package)
-    child = task_for(actor, project, "Subtarefa", parent=activity)
+    activity = task_for(actor, project, "Execute", parent=package)
+    child = task_for(actor, project, "Subtask", parent=activity)
     milestone = task_for(
         actor,
         project,
-        "Aceite",
+        "Acceptance",
         structure_type="MILESTONE",
         start_date=timezone.localdate(),
         due_date=timezone.localdate(),
-        acceptance_criteria="Homologado",
+        acceptance_criteria="Approved in staging",
         parent=package,
     )
     assert project.progress_percent == 0
@@ -190,7 +190,7 @@ def test_hierarchy_rollup_and_execution_exclude_groups_and_milestones(project_se
     activity.refresh_from_db()
     assert activity.status == "DONE"
     assert project.progress_percent == 100
-    with pytest.raises(ValidationError, match="calculada"):
+    with pytest.raises(ValidationError, match="calculated"):
         transition_task(actor=actor, task=package, action="done")
     transition_task(actor=actor, task=milestone, action="done")
     package.refresh_from_db()
@@ -200,13 +200,13 @@ def test_hierarchy_rollup_and_execution_exclude_groups_and_milestones(project_se
 
 def test_work_package_dates_follow_activity_boundaries(project_setup):
     actor, project = project_setup
-    delivery = project.tasks.get(title="Entrega principal")
-    package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
+    delivery = project.tasks.get(title="Main delivery")
+    package = task_for(actor, project, "Package", structure_type="PACKAGE", parent=delivery)
     today = timezone.localdate()
     first = task_for(
         actor,
         project,
-        "Primeira",
+        "First",
         parent=package,
         scheduling_mode="MANUAL",
         start_date=today,
@@ -215,7 +215,7 @@ def test_work_package_dates_follow_activity_boundaries(project_setup):
     last = task_for(
         actor,
         project,
-        "Última",
+        "Last",
         scheduling_mode="MANUAL",
         parent=package,
         start_date=today + timedelta(days=4),
@@ -245,12 +245,12 @@ def test_hierarchy_rejects_cycles_and_cross_project_parents(project_setup):
     actor, project = project_setup
     a = task_for(actor, project, "A")
     b = task_for(actor, project, "B", parent=a)
-    with pytest.raises(ValidationError, match="ciclos"):
+    with pytest.raises(ValidationError, match="cycles"):
         update_task(actor=actor, task=a, parent=b)
-    with pytest.raises(ValidationError, match="mesmo projeto"):
-        create_task(actor=actor, title="Pessoal", assignee=actor, parent=a)
-    with pytest.raises(ValidationError, match="same start|mesma data"):
-        task_for(actor, project, "Marco inválido", structure_type="MILESTONE")
+    with pytest.raises(ValidationError, match="same project"):
+        create_task(actor=actor, title="Personal", assignee=actor, parent=a)
+    with pytest.raises(ValidationError, match="same start"):
+        task_for(actor, project, "Invalid milestone", structure_type="MILESTONE")
 
 
 @pytest.mark.parametrize("edit", [False, True])
@@ -288,7 +288,7 @@ def test_dependency_service_rejects_standalone_tasks(project_setup, standalone_s
     project_task = task_for(actor, project, "Project task")
     standalone = create_task(actor=actor, title="Standalone task", assignee=actor)
     values = {"predecessor": project_task, "successor": project_task, standalone_side: standalone}
-    with pytest.raises(ValidationError, match="Dependencies require project tasks|Dependências exigem"):
+    with pytest.raises(ValidationError, match="Dependencies require project tasks"):
         save_dependency(actor=actor, **values)
     assert not TaskDependency.objects.exists()
 
@@ -300,13 +300,13 @@ def test_dependency_cycle_date_validation_and_execution_guard(project_setup):
     a, b, c = [task_for(actor, project, title) for title in "ABC"]
     save_dependency(actor=actor, predecessor=a, successor=b)
     save_dependency(actor=actor, predecessor=b, successor=c, lag=1)
-    with pytest.raises(ValidationError, match="ciclo"):
+    with pytest.raises(ValidationError, match="cycle"):
         save_dependency(actor=actor, predecessor=c, successor=a)
-    with pytest.raises(ValidationError, match="pendente"):
+    with pytest.raises(ValidationError, match="Pending dependency"):
         transition_task(actor=actor, task=b, action="start")
-    transition_task(actor=actor, task=a, action="cancel", justification="Cancelado")
+    transition_task(actor=actor, task=a, action="cancel", justification="Cancelled")
     assert dependency_conflicts(b)
-    with pytest.raises(ValidationError, match="pendente"):
+    with pytest.raises(ValidationError, match="Pending dependency"):
         transition_task(actor=actor, task=b, action="done")
 
 
@@ -333,7 +333,7 @@ def test_dependency_component_and_cross_project_cycle(project_setup):
     save_dependency(actor=actor, predecessor=lone[0], successor=lone[1])
     assert connected_project_ids({project.pk}) == {project.pk, others[0].pk, others[1].pk}
     assert connected_project_ids({others[2].pk}) == {others[2].pk}
-    with pytest.raises(ValidationError, match="ciclo"):
+    with pytest.raises(ValidationError, match="cycle"):
         save_dependency(actor=actor, predecessor=c, successor=a)
 
 
@@ -342,8 +342,8 @@ def test_dependency_respects_actual_completion_and_business_calendar(project_set
     friday = date(2026, 9, 4)
     calendar = WorkCalendar(project)
     assert calendar.add(friday, 1) == date(2026, 9, 7)
-    CalendarException.objects.create(project=project, date=date(2026, 9, 7), working=False, label="Feriado")
-    CalendarException.objects.create(project=project, date=date(2026, 9, 5), working=True, label="Plantão")
+    CalendarException.objects.create(project=project, date=date(2026, 9, 7), working=False, label="Holiday")
+    CalendarException.objects.create(project=project, date=date(2026, 9, 5), working=True, label="On duty")
     calendar = WorkCalendar(project)
     assert calendar.add(friday, 1) == date(2026, 9, 5)
     assert calendar.add(friday, 2) == date(2026, 9, 8)
@@ -374,12 +374,10 @@ def test_simulate_apply_atomic_and_stale_proposal(project_setup):
     assert b.due_date == start + timedelta(days=7)
     with pytest.raises(ProjectConflict):
         apply_schedule(actor=actor, project=project, token=proposal["token"])
-    baseline = create_baseline(
-        actor=actor, project=project, title="Base 1", justification="Planejamento inicial"
-    )
-    with pytest.raises(ValidationError, match="imutáveis"):
+    baseline = create_baseline(actor=actor, project=project, title="Base 1", justification="Initial planning")
+    with pytest.raises(ValidationError, match="immutable"):
         baseline.save()
-    with pytest.raises(ValidationError, match="Revise as alterações do cronograma"):
+    with pytest.raises(ValidationError, match="Review the schedule changes"):
         update_task(actor=actor, task=a, due_date=start + timedelta(days=10))
 
 
@@ -411,13 +409,13 @@ def test_fixed_successor_warns_without_moving_executed_dates(project_setup):
 
 def test_pending_dependencies_include_only_unmet_requirements(project_setup, client):
     actor, project = project_setup
-    successor = task_for(actor, project, "Sucessora")
+    successor = task_for(actor, project, "Successor")
     for kind in ("FS", "SS", "FF", "SF"):
-        predecessor = task_for(actor, project, f"Predecessora {kind}")
+        predecessor = task_for(actor, project, f"Predecessor {kind}")
         TaskDependency.objects.create(
             predecessor=predecessor, successor=successor, dependency_type=kind, lag=2, created_by=actor
         )
-    ready = task_for(actor, project, "Já atendida")
+    ready = task_for(actor, project, "Already satisfied")
     ready.status = "DONE"
     ready.closed_at = timezone.now() - timedelta(days=10)
     ready.save()
@@ -426,14 +424,12 @@ def test_pending_dependencies_include_only_unmet_requirements(project_setup, cli
     )
     rows = workspace_data(project, actor)["tasks"]
     pending = next(row for row in rows if row["id"] == str(successor.pk))["pending_dependencies"]
-    assert {item["title"] for item in pending} == {
-        f"Predecessora {kind}" for kind in ("FS", "SS", "FF", "SF")
-    }
+    assert {item["title"] for item in pending} == {f"Predecessor {kind}" for kind in ("FS", "SS", "FF", "SF")}
     assert {(item["origin"], item["target"], item["lag"]) for item in pending} == {
-        ("conclusão", "início", 3),
-        ("início", "início", 2),
-        ("conclusão", "conclusão", 2),
-        ("início", "conclusão", 2),
+        ("conclusion", "start", 3),
+        ("start", "start", 2),
+        ("conclusion", "conclusion", 2),
+        ("start", "conclusion", 2),
     }
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
@@ -447,24 +443,24 @@ def test_cross_project_and_restricted_dependency_access(project_setup, user_fact
     other = create_project(
         actor=actor,
         code="OTHER",
-        title="Outro",
-        description="Outro",
+        title="Other",
+        description="Other",
         manager=other_owner,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
     ProjectMember.objects.create(project=other, user=actor, added_by=actor)
-    a = task_for(actor, other, "Segredo de outro projeto")
+    a = task_for(actor, other, "Secret from another project")
     b = task_for(actor, project, "B")
     save_dependency(actor=actor, predecessor=a, successor=b)
     viewer = user_factory()
     ProjectMember.objects.create(project=project, user=viewer, added_by=actor)
     data = workspace_data(project, viewer)
     assert data["dependencies"] == []
-    assert "Segredo" not in str(data)
+    assert "Secret" not in str(data)
     row = next(row for row in data["tasks"] if row["id"] == str(b.pk))
     assert row["blocked_by_dependency"]
-    assert row["pending_dependencies"] == [{"title": "Tarefa restrita"}]
+    assert row["pending_dependencies"] == [{"title": "Restricted task"}]
     with pytest.raises(PermissionDenied):
         simulate_schedule(actor=viewer, project=project, changes={})
 
@@ -481,16 +477,16 @@ def _hand_over_to_requester(change):
 
 def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(project_setup):
     actor, project = project_setup
-    delivery = task_for(actor, project, "Entrega", structure_type="PACKAGE")
+    delivery = task_for(actor, project, "Delivery", structure_type="PACKAGE")
     charter = save_resource(
         actor=actor,
         project=project,
         kind="charter",
         values={
-            "justification": "Necessidade",
-            "scope": "Escopo inicial",
-            "sponsor": "Direção",
-            "success_criteria": "Aceite",
+            "justification": "Need",
+            "scope": "Initial scope",
+            "sponsor": "Board",
+            "success_criteria": "Acceptance",
         },
     )
     cost = save_resource(
@@ -499,13 +495,13 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
         kind="costs",
         values={
             "delivery": delivery,
-            "description": "Serviço",
+            "description": "Service",
             "estimated": Decimal(100),
             "actual": Decimal(0),
         },
     )
     baseline = create_baseline(
-        actor=actor, project=project, title="Original", justification="Aprovação inicial"
+        actor=actor, project=project, title="Original", justification="Initial approval"
     )
     snapshot = baseline.snapshot.copy()
     change = save_resource(
@@ -513,26 +509,26 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
         project=project,
         kind="changes",
         values={
-            "title": "Expandir",
-            "justification": "Demanda",
-            "scope_impact": "Expansão",
-            "schedule_impact": "Sem impacto",
-            "cost_impact": "Mais 50",
-            "proposed_scope": "Escopo ampliado",
+            "title": "Expand",
+            "justification": "Demand",
+            "scope_impact": "Expansion",
+            "schedule_impact": "No impact",
+            "cost_impact": "Plus 50",
+            "proposed_scope": "Expanded scope",
             "cost": cost,
             "proposed_estimated": Decimal(150),
         },
     )
     _hand_over_to_requester(change)
-    decide_change(actor=actor, change=change, approve=True, justification="Aprovado")
+    decide_change(actor=actor, change=change, approve=True, justification="Approved")
     charter.refresh_from_db()
     cost.refresh_from_db()
     baseline.refresh_from_db()
-    assert charter.scope == "Escopo ampliado"
+    assert charter.scope == "Expanded scope"
     assert cost.estimated == 150
     assert baseline.snapshot == snapshot
     with pytest.raises(ValidationError):
-        decide_change(actor=actor, change=change, approve=False, justification="Rejeitado")
+        decide_change(actor=actor, change=change, approve=False, justification="Rejected")
 
 
 def test_change_decision_notifies_requester(project_setup):
@@ -544,16 +540,16 @@ def test_change_decision_notifies_requester(project_setup):
         project=project,
         kind="changes",
         values={
-            "title": "Ajustar escopo",
-            "justification": "Necessidade",
-            "scope_impact": "Pequeno",
-            "schedule_impact": "Nenhum",
-            "cost_impact": "Nenhum",
-            "proposed_scope": "Escopo revisto",
+            "title": "Adjust scope",
+            "justification": "Need",
+            "scope_impact": "Small",
+            "schedule_impact": "None",
+            "cost_impact": "None",
+            "proposed_scope": "Revised scope",
         },
     )
     requester = _hand_over_to_requester(change)
-    decide_change(actor=actor, change=change, approve=False, justification="Sem orçamento")
+    decide_change(actor=actor, change=change, approve=False, justification="No budget")
     assert Notification.objects.filter(
         recipient=requester, dedup_key=f"work:change:{change.pk}:decided"
     ).exists()
@@ -567,7 +563,7 @@ def test_project_reopen_requires_justification(project_setup):
     project.refresh_from_db()
     assert project.status == "COMPLETED"
     project = transition_project(
-        actor=actor, project=project, target_status="ACTIVE", justification="Retomada por nova demanda"
+        actor=actor, project=project, target_status="ACTIVE", justification="Resumed due to new demand"
     )
     assert project.status == "ACTIVE"
 
@@ -581,12 +577,12 @@ def test_completing_project_rejects_pending_changes_and_notifies(project_setup):
         project=project,
         kind="changes",
         values={
-            "title": "Ampliar escopo",
-            "justification": "Necessidade",
-            "scope_impact": "Médio",
-            "schedule_impact": "Nenhum",
-            "cost_impact": "Nenhum",
-            "proposed_scope": "Escopo ampliado",
+            "title": "Broaden scope",
+            "justification": "Need",
+            "scope_impact": "Medium",
+            "schedule_impact": "None",
+            "cost_impact": "None",
+            "proposed_scope": "Expanded scope",
         },
     )
     transition_project(actor=actor, project=project, target_status="COMPLETED")
@@ -605,11 +601,11 @@ def test_project_change_rejects_effective_end_before_start(project_setup):
             project=project,
             kind="changes",
             values={
-                "title": "Prazo inválido",
-                "justification": "Teste",
-                "scope_impact": "Nenhum",
-                "schedule_impact": "Atraso",
-                "cost_impact": "Nenhum",
+                "title": "Invalid deadline",
+                "justification": "Test",
+                "scope_impact": "None",
+                "schedule_impact": "Delay",
+                "cost_impact": "None",
                 "planned_start": project.planned_end,
                 "planned_end": project.planned_start,
             },
@@ -619,23 +615,23 @@ def test_project_change_rejects_effective_end_before_start(project_setup):
 @pytest.mark.parametrize("tab", ["work", "kanban", "gantt", "team", "history", "management"])
 def test_workspace_pages_and_api(project_setup, client, tab):
     actor, project = project_setup
-    task_for(actor, project, "Preparar entrega")
+    task_for(actor, project, "Prepare delivery")
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, tab]))
     assert response.status_code == 200
     api = client.get(f"/api/v1/portfolio/projects/{project.pk}/work/")
     assert api.status_code == 200
-    assert any(row["title"] == "Preparar entrega" for row in api.json()["tasks"])
+    assert any(row["title"] == "Prepare delivery" for row in api.json()["tasks"])
 
 
 def test_workspace_summary_uses_filtered_leaves_and_excludes_finished_overdue(project_setup, client):
     actor, project = project_setup
     yesterday = timezone.localdate() - timedelta(days=1)
-    package = task_for(actor, project, "Entrega", structure_type="PACKAGE", acceptance_criteria="Aceita")
+    package = task_for(actor, project, "Delivery", structure_type="PACKAGE", acceptance_criteria="Accepted")
     task_for(
         actor,
         project,
-        "Portal pendente",
+        "Pending portal",
         scheduling_mode="MANUAL",
         parent=package,
         start_date=yesterday,
@@ -645,7 +641,7 @@ def test_workspace_summary_uses_filtered_leaves_and_excludes_finished_overdue(pr
     done = task_for(
         actor,
         project,
-        "Portal entregue",
+        "Portal delivered",
         scheduling_mode="MANUAL",
         parent=package,
         start_date=yesterday,
@@ -664,12 +660,12 @@ def test_workspace_summary_uses_filtered_leaves_and_excludes_finished_overdue(pr
 
 def test_gantt_omits_filtered_predecessors_and_lists_unscheduled_tasks(project_setup, client):
     actor, project = project_setup
-    predecessor = task_for(actor, project, "Preparação")
-    successor = task_for(actor, project, "Entrega programada", priority="HIGH")
+    predecessor = task_for(actor, project, "Preparation")
+    successor = task_for(actor, project, "Scheduled delivery", priority="HIGH")
     unscheduled = task_for(
         actor,
         project,
-        "Sem programação",
+        "Unscheduled",
         start_date=None,
         due_date=None,
         priority="HIGH",
@@ -689,17 +685,17 @@ def test_gantt_omits_filtered_predecessors_and_lists_unscheduled_tasks(project_s
 @pytest.mark.parametrize("as_json", [False, True])
 def test_card_move_preserves_workspace_filters(project_setup, client, as_json):
     actor, project = project_setup
-    task = task_for(actor, project, "Filtrada")
+    task = task_for(actor, project, "Filtered")
     client.force_login(actor)
     response = client.post(
-        reverse("management:project-card-move", args=[project.pk, task.pk]) + "?q=Filtrada&priority=NORMAL",
+        reverse("management:project-card-move", args=[project.pk, task.pk]) + "?q=Filtered&priority=NORMAL",
         {"version": task.updated_at.isoformat(), "action": "start"},
         headers={"Accept": "application/json"} if as_json else {},
     )
     assert response.status_code == (200 if as_json else 302)
     assert (response.json()["url"] if as_json else without_analysis(response.url)) == reverse(
         "management:project-workspace", args=[project.pk, "kanban"]
-    ) + "?q=Filtrada&priority=NORMAL"
+    ) + "?q=Filtered&priority=NORMAL"
 
 
 @pytest.mark.parametrize("as_json", [False, True])
@@ -708,21 +704,21 @@ def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, 
     actor, project = project_setup
     project.task_workflow["transitions"]["TODO"]["WAITING"] = "deny"
     project.save()
-    task = task_for(actor, project, "Tarefa pendente")
+    task = task_for(actor, project, "Pending task")
     client.force_login(actor)
     response = client.post(
-        reverse("management:project-card-move", args=[project.pk, task.pk]) + "?q=pendente",
+        reverse("management:project-card-move", args=[project.pk, task.pk]) + "?q=pending",
         {"version": "" if stale else task.updated_at.isoformat(), "action": "wait"},
         headers={"Accept": "application/json"} if as_json else {},
     )
-    message = "O cartão mudou" if stale else "Esta transição não é permitida"
+    message = "The card changed" if stale else "This transition is disabled"
     if as_json:
         assert response.status_code == (409 if stale else 400)
         assert message in response.json()["error"]
         assert not list(get_messages(response.wsgi_request))
     else:
         assert response.status_code == 302
-        assert without_analysis(response.url).endswith("/kanban/?q=pendente")
+        assert without_analysis(response.url).endswith("/kanban/?q=pending")
         assert message in without_analysis_html(client.get(without_analysis(response.url)).content.decode())
     task.refresh_from_db()
     assert task.status == "TODO"
@@ -731,7 +727,7 @@ def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, 
 @pytest.mark.parametrize("viewer", ["assignee", "project_manager", "manager", "member"])
 def test_kanban_only_offers_authorized_actions(project_setup, client, user_factory, viewer):
     actor, project = project_setup
-    task = task_for(actor, project, "Cartão protegido")
+    task = task_for(actor, project, "Protected card")
     if viewer == "project_manager":
         assignee = user_factory(role=actor.role_assignments.get().role)
         ProjectMember.objects.create(project=project, user=assignee, added_by=actor)
@@ -763,7 +759,7 @@ def test_kanban_manager_can_move_member_card_through_execution(project_setup, cl
     actor, project = project_setup
     member = user_factory(role=actor.role_assignments.get().role)
     ProjectMember.objects.create(project=project, user=member, added_by=actor)
-    task = task_for(actor, project, "Execução gerenciada")
+    task = task_for(actor, project, "Managed execution")
     task.assignee = member
     task.save()
     client.force_login(actor)
@@ -782,7 +778,7 @@ def test_kanban_manager_can_move_member_card_through_execution(project_setup, cl
             {
                 "version": task.updated_at.isoformat(),
                 "action": action,
-                "justification": "Atualização pelo gestor",
+                "justification": "Update by the manager",
             },
             headers={"Accept": "application/json"},
         )
@@ -801,7 +797,7 @@ def test_kanban_manager_can_move_member_card_through_execution(project_setup, cl
 )
 def test_kanban_actions_respect_explicit_permissions(project_setup, client, permission, hidden_actions):
     actor, project = project_setup
-    task_for(actor, project, "Permissões granulares")
+    task_for(actor, project, "Granular permissions")
     actor.role_assignments.get().role.capabilities.remove(
         Capability.objects.get(pk=f"management.tasks.{permission}")
     )
@@ -819,7 +815,7 @@ def test_kanban_actions_respect_explicit_permissions(project_setup, client, perm
 @pytest.mark.parametrize("as_json", [False, True])
 def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, user_factory, as_json):
     actor, project = project_setup
-    task = task_for(actor, project, "Responsável exclusivo")
+    task = task_for(actor, project, "Sole assignee")
     manager = user_factory(role=actor.role_assignments.get().role)
     ProjectMember.objects.create(project=project, user=manager, added_by=actor)
     client.force_login(manager)
@@ -832,7 +828,7 @@ def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, 
     if as_json:
         assert response.status_code == 403
         assert (
-            "Somente o responsável atual ou o gestor do projeto pode executar esta ação."
+            "Only the current person responsible or the project manager can perform this action."
             in response.json()["error"]
         )
     else:
@@ -841,7 +837,7 @@ def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, 
             (reverse("management:project-workspace", args=[project.pk, "kanban"]) + "?priority=NORMAL", 302)
         ]
         assert (
-            "Somente o responsável atual ou o gestor do projeto pode executar esta ação."
+            "Only the current person responsible or the project manager can perform this action."
             in without_analysis_html(response.content.decode())
         )
     task.refresh_from_db()
@@ -866,21 +862,21 @@ def test_resource_forms_and_api_create(project_setup, client):
         assert client.get(reverse("management:project-records", args=[project.pk, kind])).status_code == 200
     response = client.post(
         f"/api/v1/portfolio/projects/{project.pk}/stakeholders/",
-        {"name": "API", "role": "Usuário", "expectations": "Entrega"},
+        {"name": "API", "role": "User", "expectations": "Delivery"},
         content_type="application/json",
     )
     assert response.status_code == 201, response.content
     assert response.json()["name"] == "API"
     response = client.post(
         reverse("management:project-resource-create", args=[project.pk, "stakeholders"]),
-        {"name": "Formulário", "role": "Usuário", "expectations": "Entrega"},
+        {"name": "Form", "role": "User", "expectations": "Delivery"},
     )
     assert response.status_code == 302, response.content
 
 
 def test_card_version_and_permission_enforcement(project_setup, client, user_factory):
     actor, project = project_setup
-    task = task_for(actor, project, "Cartão")
+    task = task_for(actor, project, "Card")
     version = task.updated_at.isoformat()
     move_card(actor=actor, task=task, version=version, action="start")
     with pytest.raises(ProjectConflict):
@@ -908,7 +904,7 @@ def test_card_version_and_permission_enforcement(project_setup, client, user_fac
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_cycle_creation_serialized_postgresql(project_setup):
     if connection.vendor != "postgresql":
-        pytest.skip("Exige PostgreSQL para validar travas concorrentes")
+        pytest.skip("Requires PostgreSQL to validate concurrent locks")
     actor, project = project_setup
     a, b = [task_for(actor, project, name) for name in "AB"]
     barrier = Barrier(2)
@@ -934,11 +930,11 @@ def test_concurrent_cycle_creation_serialized_postgresql(project_setup):
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_card_moves_and_database_evidence_protection(project_setup):
     if connection.vendor != "postgresql":
-        pytest.skip("Exige PostgreSQL")
+        pytest.skip("Requires PostgreSQL")
     from django.db import DatabaseError, transaction
 
     actor, project = project_setup
-    task = task_for(actor, project, "Concorrência")
+    task = task_for(actor, project, "Concurrency")
     version = task.updated_at.isoformat()
     barrier = Barrier(2)
 
@@ -956,9 +952,9 @@ def test_concurrent_card_moves_and_database_evidence_protection(project_setup):
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(move), pool.submit(move)]
         assert sorted(f.result(timeout=30) for f in futures) == ["conflict", "moved"]
-    baseline = create_baseline(actor=actor, project=project, title="Protegida", justification="Controle")
+    baseline = create_baseline(actor=actor, project=project, title="Protected", justification="Control")
     with pytest.raises(DatabaseError), transaction.atomic():
-        type(baseline).objects.filter(pk=baseline.pk).update(title="Adulterada")
+        type(baseline).objects.filter(pk=baseline.pk).update(title="Tampered")
 
 
 def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setup, client, user_factory):
@@ -966,7 +962,7 @@ def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setu
     client.force_login(actor)
     for kind in ("stakeholders", "costs", "risks"):
         response = client.post(
-            reverse("management:project-resource-create", args=[project.pk, kind]), {"title": "Incompleto"}
+            reverse("management:project-resource-create", args=[project.pk, kind]), {"title": "Incomplete"}
         )
         assert response.status_code == 200
         assert response.context["form"].errors
@@ -975,7 +971,7 @@ def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setu
     client.force_login(other)
     response = client.post(
         f"/api/v1/portfolio/projects/{project.pk}/calendar/",
-        {"date": timezone.localdate().isoformat(), "working": False, "label": "Indevido"},
+        {"date": timezone.localdate().isoformat(), "working": False, "label": "Improper"},
         content_type="application/json",
     )
     assert response.status_code == 403
@@ -983,27 +979,27 @@ def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setu
 
 def test_rollup_reopen_and_unrelated_updates_do_not_change_groups(project_setup):
     actor, project = project_setup
-    package = task_for(actor, project, "Pacote", structure_type="PACKAGE")
-    child = task_for(actor, project, "Filha", parent=package)
+    package = task_for(actor, project, "Package", structure_type="PACKAGE")
+    child = task_for(actor, project, "Child", parent=package)
     package.refresh_from_db()
     before = package.updated_at
-    task_for(actor, project, "Independente")
+    task_for(actor, project, "Independent")
     package.refresh_from_db()
     assert package.updated_at == before
     transition_task(actor=actor, task=child, action="done")
-    transition_task(actor=actor, task=child, action="reopen", justification="Retrabalho")
+    transition_task(actor=actor, task=child, action="reopen", justification="Rework")
     package.refresh_from_db()
     assert package.status == "TODO"
     update_task(
         actor=actor,
         task=package,
-        title="Entrega revisada",
+        title="Revised delivery",
         start_date=package.start_date,
         due_date=package.due_date,
     )
     package.refresh_from_db()
-    assert package.title == "Entrega revisada"
-    with pytest.raises(ValidationError, match="calculadas"):
+    assert package.title == "Revised delivery"
+    with pytest.raises(ValidationError, match="calculated"):
         update_task(actor=actor, task=package, due_date=package.due_date + timedelta(days=1))
 
 
@@ -1012,56 +1008,56 @@ def test_invalid_schedule_token_renders_conflict(project_setup, client):
     client.force_login(actor)
     response = client.post(reverse("management:project-schedule", args=[project.pk]), {"token": "invalid"})
     assert response.status_code == 409
-    assert "simulação" in without_analysis_html(response.content.decode())
+    assert "simulation" in without_analysis_html(response.content.decode())
 
 
 def test_cancelled_empty_package_stays_cancelled_in_workspace(project_setup):
     actor, project = project_setup
-    package = task_for(actor, project, "Entrega cancelada", structure_type="PACKAGE")
-    transition_task(actor=actor, task=package, action="cancel", justification="Escopo cancelado")
+    package = task_for(actor, project, "Cancelled delivery", structure_type="PACKAGE")
+    transition_task(actor=actor, task=package, action="cancel", justification="Cancelled scope")
     row = next(row for row in workspace_data(project, actor)["tasks"] if row["id"] == str(package.pk))
     assert row["status"] == "CANCELLED"
 
 
 def test_moving_task_refreshes_former_project_rollup(project_setup):
     actor, project = project_setup
-    package = task_for(actor, project, "Entrega", structure_type="PACKAGE")
-    first = task_for(actor, project, "Primeira", parent=package)
+    package = task_for(actor, project, "Delivery", structure_type="PACKAGE")
+    first = task_for(actor, project, "First", parent=package)
     last = task_for(
-        actor, project, "Última", parent=package, due_date=timezone.localdate() + timedelta(days=10)
+        actor, project, "Last", parent=package, due_date=timezone.localdate() + timedelta(days=10)
     )
     other = create_project(
         actor=actor,
         code="MOVE",
-        title="Destino",
-        description="Destino",
+        title="Destination",
+        description="Destination",
         manager=actor,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    update_task(actor=actor, task=last, project=other, parent=other.tasks.get(title="Entrega principal"))
+    update_task(actor=actor, task=last, project=other, parent=other.tasks.get(title="Main delivery"))
     package.refresh_from_db()
     assert package.due_date == first.due_date
-    update_task(actor=actor, task=first, parent=project.tasks.get(title="Entrega principal"))
+    update_task(actor=actor, task=first, parent=project.tasks.get(title="Main delivery"))
     package.refresh_from_db()
     assert package.start_date is None and package.due_date is None
 
 
 def test_task_changes_preserve_delivery_cost_links(project_setup):
     actor, project = project_setup
-    package = task_for(actor, project, "Entrega com custo", structure_type="PACKAGE")
+    package = task_for(actor, project, "Delivery with cost", structure_type="PACKAGE")
     save_resource(
         actor=actor,
         project=project,
         kind="costs",
-        values={"delivery": package, "description": "Serviço", "estimated": Decimal(100)},
+        values={"delivery": package, "description": "Service", "estimated": Decimal(100)},
     )
-    with pytest.raises(ValidationError, match="custo"):
+    with pytest.raises(ValidationError, match="cost"):
         update_task(
             actor=actor,
             task=package,
             structure_type="ACTIVITY",
-            parent=project.tasks.get(title="Entrega principal"),
+            parent=project.tasks.get(title="Main delivery"),
         )
 
 
@@ -1069,17 +1065,17 @@ def test_task_edit_form_uses_destination_project_parents(project_setup):
     from work.forms import TaskForm
 
     actor, project = project_setup
-    task = task_for(actor, project, "Mover")
+    task = task_for(actor, project, "Move")
     other = create_project(
         actor=actor,
         code="DEST",
-        title="Destino",
-        description="Destino",
+        title="Destination",
+        description="Destination",
         manager=actor,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    parent = task_for(actor, other, "Entrega", structure_type="PACKAGE")
+    parent = task_for(actor, other, "Delivery", structure_type="PACKAGE")
     form = TaskForm(
         actor=actor,
         instance=task,
@@ -1095,7 +1091,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
     actor, project = project_setup
     other = user_factory()
     client.force_login(actor)
-    values = {"title": "Atraso na entrega", "assessment": "Probabilidade alta", "response": "Replanejar"}
+    values = {"title": "Delivery delay", "assessment": "High probability", "response": "Replan"}
     if transport == "form":
         values.update(probability=4, impact=5, status="OPEN")
         url = reverse("management:project-resource-create", args=[project.pk, "risks"])
@@ -1105,7 +1101,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         assert "adjustment_reason" not in form.fields
         assert "ui-input" in form.fields["assessment"].widget.attrs["class"]
         assert "ui-select" in form.fields["institutional_risk"].widget.attrs["class"]
-        assert "GESTÃO &gt; Riscos" in without_analysis_html(page.content.decode())
+        assert "MANAGEMENT &gt; Risks" in without_analysis_html(page.content.decode())
         assert client.post(url, {}).context["form"].errors
         response = client.post(url, values)
         assert response.status_code == 302
@@ -1117,7 +1113,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
     risk = ProjectRisk.objects.get(project=project)
     assert risk.owner == actor
     assert risk.exposure == (20 if transport == "form" else 9)
-    values.update(title="Atraso revisado", owner=other.pk)
+    values.update(title="Revised delay", owner=other.pk)
     if transport == "form":
         response = client.post(
             reverse("management:project-resource-edit", args=[project.pk, "risks", risk.pk]), values
@@ -1128,7 +1124,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         assert response.status_code == 200, response.content
         assert response.json()["owner"] == actor.pk
     risk.refresh_from_db()
-    assert risk.title == "Atraso revisado"
+    assert risk.title == "Revised delay"
     assert risk.owner_id == actor.pk
 
 
@@ -1157,9 +1153,9 @@ def test_project_risk_follows_current_manager(project_setup, user_factory, appro
         project=project,
         kind="risks",
         values={
-            "title": "Atraso",
-            "assessment": "Alta",
-            "response": "Mitigar",
+            "title": "Delay",
+            "assessment": "High",
+            "response": "Mitigate",
             "owner": product_manager,
         },
     )
@@ -1180,9 +1176,9 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
     actor, project = project_setup
     institutional = create_risk(unit, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
     values = {
-        "title": "Atraso",
-        "assessment": "Alta",
-        "response": "Mitigar",
+        "title": "Delay",
+        "assessment": "High",
+        "response": "Mitigate",
         "institutional_risk": institutional,
     }
     governance_assignment = RoleAssignment.objects.create(
@@ -1195,7 +1191,7 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
     restricted = actor
     form = record_form("risks", actor=restricted, project=project)
     assert institutional not in form.fields["institutional_risk"].queryset
-    with pytest.raises(PermissionDenied, match="Referência organizacional"):
+    with pytest.raises(PermissionDenied, match="Organizational reference"):
         save_resource(actor=restricted, project=project, kind="risks", values=values)
 
 
@@ -1206,15 +1202,17 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     project.manager_role = "SCRUM_MASTER" if approach == "SCRUM" else "PROJECT_MANAGER"
     project.save(update_fields=["approach", "manager_role"])
     delivery = update_task(
-        actor=actor, task=project.tasks.get(title="Entrega principal"), title="Sistema implantado"
+        actor=actor, task=project.tasks.get(title="Main delivery"), title="System deployed"
     )
-    package = task_for(actor, project, "Ambiente homologado", structure_type="PACKAGE", parent=delivery)
-    activity = task_for(actor, project, "Configurar ambiente", parent=package)
-    child = task_for(actor, project, "Configurar acesso", parent=activity)
+    package = task_for(
+        actor, project, "Staging environment approved", structure_type="PACKAGE", parent=delivery
+    )
+    activity = task_for(actor, project, "Configure environment", parent=package)
+    child = task_for(actor, project, "Configure access", parent=activity)
     milestone = task_for(
         actor,
         project,
-        "Homologação concluída",
+        "Staging completed",
         structure_type="MILESTONE",
         parent=package,
         due_date=timezone.localdate(),
@@ -1229,30 +1227,30 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     ]
     execution = response.context["execution_rows"]
     assert [(row["id"], row["structure_label"]) for row in scope] == [
-        (str(delivery.pk), "Entrega/Fase"),
-        (str(package.pk), "Pacote de trabalho"),
+        (str(delivery.pk), "Delivery/Phase"),
+        (str(package.pk), "Work Package"),
     ]
     by_id = {row["id"]: row for row in execution}
     assert set(by_id) == {str(activity.pk), str(child.pk), str(milestone.pk)}
-    assert by_id[str(activity.pk)]["structure_label"] == "Tarefa"
+    assert by_id[str(activity.pk)]["structure_label"] == "Task"
     assert by_id[str(activity.pk)]["ancestors"] == ""
     assert by_id[str(activity.pk)]["depth"] == 0
     assert by_id[str(activity.pk)]["parent_title"] == package.title
-    assert by_id[str(child.pk)]["structure_label"] == "Subtarefa"
+    assert by_id[str(child.pk)]["structure_label"] == "Subtask"
     assert by_id[str(child.pk)]["ancestors"] == str(activity.pk)
     assert by_id[str(child.pk)]["depth"] == 1
-    assert by_id[str(milestone.pk)]["structure_label"] == "Marco"
+    assert by_id[str(milestone.pk)]["structure_label"] == "Milestone"
     html = without_analysis_html(response.content.decode())
-    assert 'aria-label="Estrutura Analítica do Projeto"' not in html
+    assert 'aria-label="Analytical Project Structure"' not in html
     assert activity.title in html and milestone.title in html
     eap_url = reverse("management:project-workspace", args=[project.pk, "management"])
     assert ">EAP</a>" not in html
     response = client.get(eap_url)
     assert response.status_code == 200
     eap_html = without_analysis_html(response.content.decode())
-    assert 'aria-current="page" href="' + eap_url + '">Gestão</a>' in eap_html
-    assert 'aria-label="Tarefas e marcos"' not in eap_html
-    eap = eap_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
+    assert 'aria-current="page" href="' + eap_url + '">Management</a>' in eap_html
+    assert 'aria-label="Tasks and milestones"' not in eap_html
+    eap = eap_html.split('aria-label="Analytical Project Structure"')[1].split("</section>")[0]
     assert delivery.title in eap and package.title in eap
     assert activity.title not in eap and milestone.title not in eap
     edit_url = reverse("management:task-edit", args=[package.pk])
@@ -1260,14 +1258,12 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     overview = client.get(reverse("management:project-detail", args=[project.pk]))
     assert overview.status_code == 200
     overview_html = without_analysis_html(overview.content.decode())
-    readonly_eap = overview_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[
-        0
-    ]
+    readonly_eap = overview_html.split('aria-label="Analytical Project Structure"')[1].split("</section>")[0]
     assert delivery.title in readonly_eap and package.title in readonly_eap
     assert activity.title not in readonly_eap and milestone.title not in readonly_eap
     assert "<a " not in readonly_eap and "<form" not in readonly_eap
     assert "project-scope-actions" not in readonly_eap
-    assert "<h2>Tarefas</h2>" not in overview_html
+    assert "<h2>Tasks</h2>" not in overview_html
     gantt_url = reverse("management:project-workspace", args=[project.pk, "gantt"])
     assert f'href="{gantt_url}">Gantt</a>' in html
     # Filtering a delivery includes its entire decomposition, without changing its classification.
@@ -1283,8 +1279,8 @@ def test_scope_row_marks_delivery_by_structure_role_in_pt_and_en(project_setup, 
     from core.models import UserIdentity
 
     actor, project = project_setup
-    delivery = project.tasks.get(title="Entrega principal")
-    task_for(actor, project, "Pacote de apoio", structure_type="PACKAGE")
+    delivery = project.tasks.get(title="Main delivery")
+    task_for(actor, project, "Support package", structure_type="PACKAGE")
     client.force_login(actor)
     url = reverse("management:project-workspace", args=[project.pk, "management"])
     html = client.get(url).content.decode()
@@ -1300,28 +1296,28 @@ def test_scope_row_marks_delivery_by_structure_role_in_pt_and_en(project_setup, 
 
 def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(project_setup, client):
     actor, project = project_setup
-    package = task_for(actor, project, "Pacote com orçamento", structure_type="PACKAGE")
-    empty = task_for(actor, project, "Pacote sem orçamento", structure_type="PACKAGE")
+    package = task_for(actor, project, "Package with budget", structure_type="PACKAGE")
+    empty = task_for(actor, project, "Package without budget", structure_type="PACKAGE")
     client.force_login(actor)
     workspace_url = reverse("management:project-workspace", args=[project.pk, "management"])
     create_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
     list_url = reverse("management:project-records", args=[project.pk, "costs"])
     response = client.get(workspace_url)
-    assert "Sem custos cadastrados" in without_analysis_html(response.content.decode())
+    assert "No registered costs" in without_analysis_html(response.content.decode())
     assert f"{create_url}?delivery={package.pk}" in without_analysis_html(response.content.decode())
     form = client.get(create_url, {"delivery": package.pk}).context["form"]
     assert form["delivery"].value() == package.pk
     assert "adjustment_reason" not in form.fields
-    values = {"delivery": str(package.pk), "description": "Licenças", "estimated": "1200,50", "actual": "0"}
+    values = {"delivery": str(package.pk), "description": "Licenses", "estimated": "1200.50", "actual": "0"}
     response = client.post(create_url, values)
     assert response.status_code == 302
     assert without_analysis(response.url) == f"{list_url}?delivery={package.pk}"
     cost = package.costs.get()
     edit_url = reverse("management:project-resource-edit", args=[project.pk, "costs", cost.pk])
-    assert client.post(edit_url, {**values, "actual": "350,25"}).status_code == 302
+    assert client.post(edit_url, {**values, "actual": "350.25"}).status_code == 302
     assert (
         client.post(
-            create_url, {**values, "description": "Suporte", "estimated": "200", "actual": "50"}
+            create_url, {**values, "description": "Support", "estimated": "200", "actual": "50"}
         ).status_code
         == 302
     )
@@ -1341,17 +1337,17 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
 
 def test_cost_package_selection_rejects_invalid_activity_and_foreign_project(project_setup, client):
     actor, project = project_setup
-    activity = task_for(actor, project, "Tarefa")
+    activity = task_for(actor, project, "Task")
     other = create_project(
         actor=actor,
         code="OTHER-COST",
-        title="Outro projeto",
-        description="Projeto para validar o isolamento dos custos.",
+        title="Other project",
+        description="Project to validate cost isolation.",
         manager=actor,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    foreign = task_for(actor, other, "Pacote de outro projeto", structure_type="PACKAGE")
+    foreign = task_for(actor, other, "Package from another project", structure_type="PACKAGE")
     client.force_login(actor)
     create_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
     list_url = reverse("management:project-records", args=[project.pk, "costs"])
@@ -1363,7 +1359,7 @@ def test_cost_package_selection_rejects_invalid_activity_and_foreign_project(pro
             create_url,
             {
                 "delivery": str(invalid.pk),
-                "description": "Inválido",
+                "description": "Invalid",
                 "estimated": "100",
                 "actual": "0",
             },
@@ -1375,7 +1371,7 @@ def test_cost_package_selection_rejects_invalid_activity_and_foreign_project(pro
 @pytest.mark.parametrize("view", ["task-detail", "task-edit"])
 def test_task_dialog_partial_and_direct_page(project_setup, client, view):
     actor, project = project_setup
-    task = task_for(actor, project, "Detalhes no workspace")
+    task = task_for(actor, project, "Details in the workspace")
     client.force_login(actor)
     url = reverse(f"management:{view}", args=[task.pk])
     direct = client.get(url)
@@ -1390,7 +1386,7 @@ def test_task_dialog_partial_and_direct_page(project_setup, client, view):
 
 def test_task_dialog_edit_validation_and_save(project_setup, client):
     actor, project = project_setup
-    task = task_for(actor, project, "Antes da edição")
+    task = task_for(actor, project, "Before editing")
     client.force_login(actor)
     url = reverse("management:task-edit", args=[task.pk])
     response = client.get(url, HTTP_X_PROJECT_DIALOG="1")
@@ -1401,8 +1397,8 @@ def test_task_dialog_edit_validation_and_save(project_setup, client):
     assert invalid.status_code == 200
     assert b"data-form-invalid" in invalid.content
     task.refresh_from_db()
-    assert task.title == "Antes da edição"
-    values["title"] = "Depois da edição"
+    assert task.title == "Before editing"
+    values["title"] = "After editing"
     saved = client.post(url, values, HTTP_X_PROJECT_DIALOG="1", follow=True)
     assert saved.status_code == 200
     assert b"data-project-task-content" in saved.content
@@ -1413,7 +1409,7 @@ def test_task_dialog_edit_validation_and_save(project_setup, client):
 
 def test_task_dialog_actions_return_partial_errors(project_setup, client):
     actor, project = project_setup
-    task = task_for(actor, project, "Ação no diálogo")
+    task = task_for(actor, project, "Dialog action")
     client.force_login(actor)
     invalid = client.post(
         reverse("management:task-comment", args=[task.pk]),
@@ -1425,18 +1421,18 @@ def test_task_dialog_actions_return_partial_errors(project_setup, client):
     assert b"ui-alert-danger" in invalid.content
     saved = client.post(
         reverse("management:task-comment", args=[task.pk]),
-        {"body": "Comentário no workspace"},
+        {"body": "Workspace comment"},
         HTTP_X_PROJECT_DIALOG="1",
         follow=True,
     )
     assert b"data-project-task-content" in saved.content
-    assert task.comments.filter(body="Comentário no workspace").exists()
+    assert task.comments.filter(body="Workspace comment").exists()
 
 
 @pytest.mark.parametrize("view", ["task-detail", "task-edit"])
 def test_task_dialog_keeps_access_checks(project_setup, client, user_factory, view):
     actor, project = project_setup
-    task = task_for(actor, project, "Tarefa restrita")
+    task = task_for(actor, project, "Private task")
     client.force_login(user_factory())
     url = reverse(f"management:{view}", args=[task.pk])
     direct = client.get(url)
@@ -1450,31 +1446,31 @@ def test_cancelled_project_is_read_only_and_closes_pending_work(project_setup, u
     from work.services import add_project_member, update_project
 
     actor, project = project_setup
-    package = task_for(actor, project, "Entrega vazia", structure_type="PACKAGE")
+    package = task_for(actor, project, "Empty delivery", structure_type="PACKAGE")
     change = save_resource(
         actor=actor,
         project=project,
         kind="changes",
         values={
-            "title": "Ampliar escopo",
-            "justification": "Necessidade",
-            "scope_impact": "Médio",
-            "schedule_impact": "Nenhum",
-            "cost_impact": "Nenhum",
-            "proposed_scope": "Escopo ampliado",
+            "title": "Broaden scope",
+            "justification": "Need",
+            "scope_impact": "Medium",
+            "schedule_impact": "None",
+            "cost_impact": "None",
+            "proposed_scope": "Expanded scope",
         },
     )
     project = transition_project(
-        actor=actor, project=project, target_status="CANCELLED", justification="Sem verba"
+        actor=actor, project=project, target_status="CANCELLED", justification="No funds"
     )
     change.refresh_from_db()
     package.refresh_from_db()
     assert change.state == "REJECTED"
     assert package.status == "CANCELLED"
     assert package.activities.filter(event_type="STATUS_CHANGED").exists()
-    with pytest.raises(ValidationError, match="consulta"):
-        update_project(actor=actor, project=project, title="Outro")
-    with pytest.raises(ValidationError, match="consulta"):
+    with pytest.raises(ValidationError, match="only allow consultation"):
+        update_project(actor=actor, project=project, title="Other")
+    with pytest.raises(ValidationError, match="only allow consultation"):
         add_project_member(actor=actor, project=project, user=user_factory(role=None), unit=project.unit)
 
 
@@ -1483,17 +1479,17 @@ def test_closed_linked_project_is_an_anchor_and_can_be_unlinked(project_setup):
     other = create_project(
         actor=actor,
         code="ANCORA",
-        title="Projeto encerrado",
-        description="Projeto encerrado",
+        title="Closed project",
+        description="Closed project",
         manager=actor,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    a = task_for(actor, other, "Predecessora")
-    b = task_for(actor, project, "Sucessora")
+    a = task_for(actor, other, "Predecessor")
+    b = task_for(actor, project, "Successor")
     dependency = save_dependency(actor=actor, predecessor=a, successor=b)
-    transition_task(actor=actor, task=a, action="cancel", justification="Fora de escopo")
-    transition_project(actor=actor, project=other, target_status="CANCELLED", justification="Encerrado")
+    transition_task(actor=actor, task=a, action="cancel", justification="Out of scope")
+    transition_project(actor=actor, project=other, target_status="CANCELLED", justification="Closed")
     assert simulate_schedule(actor=actor, project=project, changes={})["conflicts"] == []
     save_dependency(
         actor=actor,
@@ -1501,7 +1497,7 @@ def test_closed_linked_project_is_an_anchor_and_can_be_unlinked(project_setup):
         successor=b,
         instance=dependency,
         remove=True,
-        justification="Projeto de origem encerrado",
+        justification="Source project closed",
     )
     assert not TaskDependency.objects.filter(pk=dependency.pk).exists()
 
@@ -1616,7 +1612,7 @@ def test_portfolio_approver_applies_a_date_change(project_setup, user_factory):
 
 def test_schedule_simulation_cannot_move_an_active_project_dates(project_setup):
     actor, project = project_setup
-    task = task_for(actor, project, "Atividade")
+    task = task_for(actor, project, "Activity")
     with pytest.raises(ValidationError):
         simulate_schedule(
             actor=actor,
@@ -1666,8 +1662,8 @@ def test_approver_without_schedule_access_gets_a_message_not_a_403(project_setup
     other = create_project(
         actor=actor,
         code="OTHER",
-        title="Outro",
-        description="Outro",
+        title="Other",
+        description="Other",
         manager=user_factory(),
         planned_start=project.planned_start,
         planned_end=project.planned_end,
@@ -1675,8 +1671,8 @@ def test_approver_without_schedule_access_gets_a_message_not_a_403(project_setup
     ProjectMember.objects.create(project=other, user=actor, added_by=actor)
     save_dependency(
         actor=actor,
-        predecessor=task_for(actor, other, "Segredo"),
-        successor=task_for(actor, project, "Atividade"),
+        predecessor=task_for(actor, other, "Secret"),
+        successor=task_for(actor, project, "Activity"),
     )
     role = AccessRole.objects.create(code="TEST_PROJECT_APPROVER", name="Project approver")
     role.capabilities.add(

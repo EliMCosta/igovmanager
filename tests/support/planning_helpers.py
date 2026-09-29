@@ -46,8 +46,8 @@ def planned_objective(
     owner,
     unit=None,
     title: str | None = None,
-    description: str = "Definição de objetivo vinculada a plano.",
-    target_description: str = "Resultado esperado do objetivo.",
+    description: str = "Objective definition linked to a plan.",
+    target_description: str = "Expected result of the objective.",
     start_date=None,
     target_date=None,
     status: str = ObjectiveStatus.ACTIVE,
@@ -68,19 +68,19 @@ def planned_objective(
     rev_end = max(today, target_date) + timedelta(days=90)
     next_review = min(rev_start + timedelta(days=170), rev_end)
     chair = get_user_model().objects.create_user(
-        username=_unique("presidente-obj"),
+        username=_unique("chair-obj"),
         password="correct-horse-battery-staple",
     )
     RoleAssignment.objects.create(user=chair, role=Role.GOVERNANCE_MANAGER)
     body = GovernanceBody.objects.create(
-        code=_unique("CORPO-OBJ"),
-        name="Colegiado de planejamento do teste",
-        mandate="Deliberar o planejamento nos testes.",
+        code=_unique("BODY-OBJ"),
+        name="Test planning board",
+        mandate="Deliberate on planning in tests.",
         chair=chair,
     )
     cycle = PlanningCycle.objects.create(
-        code=_unique("CICLO-OBJ"),
-        title="Ciclo de planejamento do teste",
+        code=_unique("CYCLE-OBJ"),
+        title="Test planning cycle",
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
         template=PlanningTemplate.objects.get(code="STANDARD"),
@@ -95,22 +95,22 @@ def planned_objective(
     plan = ICTPlan.objects.create(
         cycle=cycle,
         kind=ICTPlanKind.CONSOLIDATED,
-        code=_unique("PLANO-OBJ"),
-        title="Plano consolidado do teste",
+        code=_unique("PLAN-OBJ"),
+        title="Test consolidated plan",
     )
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Metodologia sintética para testes.",
-        organizational_strategies="Estratégias institucionais de teste.",
-        work_plan="Executar o ciclo nos testes.",
+        ict_mission="Enable institutional objectives through IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Synthetic methodology for tests.",
+        organizational_strategies="Test institutional strategies.",
+        work_plan="Run the cycle in tests.",
         work_start=today - timedelta(days=30),
         work_end=today + timedelta(days=30),
-        previous_plan_results="Resultados do ciclo anterior registrados.",
-        ict_organization="Unidade central de TIC.",
-        execution_capacity="Capacidade dimensionada para os testes.",
+        previous_plan_results="Previous cycle results recorded.",
+        ict_organization="Central IT unit.",
+        execution_capacity="Capacity sized for the tests.",
         created_by=owner,
     )
     revision = ICTPlanRevision.objects.create(
@@ -120,8 +120,8 @@ def planned_objective(
         start_date=rev_start,
         end_date=rev_end,
         next_review=next_review,
-        presentation="Planejamento consolidado para testes.",
-        introduction="O plano organiza objetivos, ações e recursos.",
+        presentation="Consolidated planning for tests.",
+        introduction="The plan organizes objectives, actions and resources.",
         created_by=owner,
     )
     objective = ICTStrategicObjective.objects.create(
@@ -133,7 +133,7 @@ def planned_objective(
     version = ICTStrategicObjectiveVersion.objects.create(
         objective=objective,
         plan_revision=revision,
-        title=title or f"Objetivo {code}",
+        title=title or f"Objective {code}",
         description=description,
         target_description=target_description,
         start_date=start_date,
@@ -168,14 +168,14 @@ def link_project_product(project, owner=None):
     unit = (
         project.unit
         or OrganizationUnit.objects.get_or_create(
-            code="PROJECT-PORTFOLIO", defaults={"name": "Portfólio de projetos"}
+            code="PROJECT-PORTFOLIO", defaults={"name": "Project portfolio"}
         )[0]
     )
     product = Product.objects.create(
-        name=f"Produto {project.code}",
-        description="Escopo do projeto",
-        purpose="Entrega",
-        expected_results="Evolução",
+        name=f"Product {project.code}",
+        description="Project scope",
+        purpose="Delivery",
+        expected_results="Evolution",
         unit=unit,
         owner=owner or project.manager,
     )
@@ -208,7 +208,7 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
     m.PlanningTemplate.objects.get_or_create(
         code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
     )
-    planner = get_user_model().objects.create_user(username=_unique("planejador"))
+    planner = get_user_model().objects.create_user(username=_unique("planner"))
     RoleAssignment.objects.create(user=planner, role=Role.GOVERNANCE_MANAGER)
     start = (
         min(timezone.localdate() - timedelta(days=366), project.planned_start)
@@ -229,25 +229,25 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
         plan_revision=revision,
         strategic_objective=version,
         code="EXEC",
-        title="Executar compromissos",
-        description="Objetivo tático do teste de domínio.",
+        title="Carry out commitments",
+        description="Tactical objective for the domain test.",
         owner=planner,
     )
     operational = m.PlanningOperationalObjective.objects.create(
         plan_revision=revision,
         tactical_objective=tactical,
         code="EXEC",
-        title="Executar compromisso",
-        description="Objetivo operacional do teste de domínio.",
+        title="Carry out commitment",
+        description="Operational objective for the domain test.",
         owner=planner,
     )
     goal = m.PlanningGoal.objects.create(
         plan_revision=revision,
         operational_objective=operational,
         code="EXEC",
-        title="Executar compromisso",
-        description="Compromisso planejado para o teste de domínio.",
-        target_description="Resultado verificado",
+        title="Carry out commitment",
+        description="Commitment planned for the domain test.",
+        target_description="Verified result",
         target_date=end,
         owner=planner,
     )
@@ -282,13 +282,13 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
     solution.save()
     action = m.PlanningAction.objects.create(
         solution=solution,
-        execution_scope="Escopo do cenário de teste",
+        execution_scope="Test scenario scope",
         plan_revision=revision,
         operational_objective=operational,
         goal=goal,
         code="EXEC",
-        title="Executar compromisso",
-        description="Executar e avaliar",
+        title="Carry out commitment",
+        description="Execute and assess",
         owner=planner,
         planned_start=start,
         planned_end=end,
@@ -299,10 +299,10 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
             action=action,
             baseline=baseline,
             continuity_plan=continuity,
-            scope="Escopo do cenário de teste",
-            expected_result="Resultado esperado",
-            verification_method="Verificação com evidências",
-            resources="Recursos disponíveis",
+            scope="Test scenario scope",
+            expected_result="Expected result",
+            verification_method="Verification with evidence",
+            resources="Available resources",
         )
     if indicator:
         action.linked_indicators.add(indicator)

@@ -33,7 +33,7 @@ for name in ("operator", "reviewer", "victim", "contingency"):
         is_staff=name in {"operator", "contingency"},
         is_superuser=name == "contingency",
     )
-    UserIdentity.objects.filter(user=user).update(preferred_language="pt-br")
+    UserIdentity.objects.filter(user=user).update(preferred_language="en")
     if name in {"operator", "reviewer"}:
         RoleAssignment.objects.create(user=user, role=role)
     if name == "contingency":

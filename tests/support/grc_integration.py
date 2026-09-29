@@ -33,7 +33,7 @@ planning_case = planning_cases.planning_case
 def local_baseline(catalog_factory, user_factory, unit):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    institutional = ComplianceProgram.objects.create(code="INST", name="Institucional")
+    institutional = ComplianceProgram.objects.create(code="INST", name="Institutional")
     parent, _ = configured_baseline(institutional, release, control, manager)
     plan_execution(baseline=parent)
     activate_baseline(parent, manager)
@@ -52,15 +52,15 @@ def finding_case(local_baseline, user_factory):
     manager, baseline, item = local_baseline
     ControlTest.objects.create(
         program_control=item,
-        name="Verificar controle",
-        objective="Verificar operação",
-        procedure="Inspecionar amostra",
-        expected_result="Operação comprovada",
+        name="Verify control",
+        objective="Verify operation",
+        procedure="Inspect sample",
+        expected_result="Operation demonstrated",
     )
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     risk_reader = AccessRole.objects.create(
         code="FINDING_RISK_READER",
-        name="Leitor de riscos para achados",
+        name="Risk reader for findings",
     )
     risk_reader.capabilities.add(Capability.objects.get(pk="governance.strategy.read"))
     RoleAssignment.objects.create(
@@ -72,7 +72,7 @@ def finding_case(local_baseline, user_factory):
     prepare_procedures(baseline.program)
     campaign = start_campaign(
         program=baseline.program,
-        name="Avaliação de conformidade",
+        name="Compliance assessment",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=manager,
@@ -83,7 +83,7 @@ def finding_case(local_baseline, user_factory):
     run.save()
     assessment.result = "NAO_CONFORME"
     assessment.actual_maturity = 1
-    assessment.justification = "Controle sem evidência de operação."
+    assessment.justification = "Control without evidence of operation."
     assessment.save()
     # Historical approved finding awaiting risk triage, predating mandatory links.
     from compliance.models import CampaignStatus, ComplianceFinding
@@ -98,7 +98,7 @@ def finding_case(local_baseline, user_factory):
     finding = ComplianceFinding.objects.create(
         assessment=assessment,
         program=baseline.program,
-        title="Falha no controle",
+        title="Control failure",
         description=assessment.justification,
     )
     finding.owner = manager

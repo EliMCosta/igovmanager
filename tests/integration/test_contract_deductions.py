@@ -161,7 +161,7 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
         {
             "entry_type": FinancialEntryType.SETTLEMENT,
             "reference": form.initial["reference"],
-            "amount": "950,00",
+            "amount": "950.00",
             "occurred_on": today.isoformat(),
             "fiscal_year": "",
         },
@@ -213,7 +213,7 @@ def test_total_deduction_can_be_waived_with_a_justification(unit, user_factory):
     )
     review.recommendation = AcceptanceRecommendation.ACCEPT
     review.save()
-    with pytest.raises(ValidationError, match="dedução total"):
+    with pytest.raises(ValidationError, match="total deduction"):
         submit_contract_review(review, inspector, approver)
 
     review.refresh_from_db()

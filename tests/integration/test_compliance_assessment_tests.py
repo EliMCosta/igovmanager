@@ -54,10 +54,10 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     response = client.post(
         create_url + f"?assessment={assessment.pk}",
         {
-            "name": "Teste novo",
-            "objective": "Objetivo",
-            "procedure": "Procedimento",
-            "expected_result": "Esperado",
+            "name": "New test",
+            "objective": "Objective",
+            "procedure": "Procedure",
+            "expected_result": "Expected",
             "active": "on",
             "sort_order": 0,
         },
@@ -98,7 +98,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
                 "tests-MAX_NUM_FORMS": 1000,
                 "tests-0-id": str(run.pk),
                 "tests-0-result": "PASS",
-                "tests-0-notes": "Verificado",
+                "tests-0-notes": "Verified",
             },
         )
         assert response.status_code == 302
@@ -128,7 +128,7 @@ def test_old_submission_without_tests_must_be_returned(client, assessment_setup,
     response = client.post(url)
     assert response.status_code == (400 if api else 200)
     if not api:
-        assert "Adicione pelo menos um teste" in without_analysis_html(response.content.decode())
+        assert "Add at least one test" in without_analysis_html(response.content.decode())
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
     assert assessment.approved_at is None
@@ -139,23 +139,23 @@ def test_add_preserves_snapshot_and_rejects_duplicates_and_invalid_tests(assessm
     test = create_test(assessment)
     run = add_assessment_test(assessment, manager, test.pk)
     original = run.test_snapshot.copy()
-    test.procedure = "Procedimento novo"
+    test.procedure = "New procedure"
     test.active = False
     test.save()
     run.refresh_from_db()
     assert run.test_snapshot == original
-    with pytest.raises(ValidationError, match="ativo"):
+    with pytest.raises(ValidationError, match="active test"):
         add_assessment_test(assessment, manager, test.pk)
     test.active = True
     test.save()
-    with pytest.raises(ValidationError, match="já foi"):
+    with pytest.raises(ValidationError, match="already been added"):
         add_assessment_test(assessment, manager, test.pk)
     release, control, _ = catalog_factory()
-    other = ComplianceProgram.objects.create(code="OTHER", name="Outro")
+    other = ComplianceProgram.objects.create(code="OTHER", name="Other")
     _, item = configured_baseline(other, release, control, manager)
     test.program_control = item
     test.save()
-    with pytest.raises(ValidationError, match="controle"):
+    with pytest.raises(ValidationError, match="control"):
         add_assessment_test(assessment, manager, test.pk)
 
 
@@ -164,7 +164,7 @@ def test_cannot_add_after_submission(assessment_setup, state):
     assessment, manager, _ = assessment_setup
     test = create_test(assessment)
     type(assessment).objects.filter(pk=assessment.pk).update(state=state)
-    with pytest.raises(ValidationError, match="disponível"):
+    with pytest.raises(ValidationError, match="not available"):
         add_assessment_test(assessment, manager, test.pk)
 
 
@@ -174,7 +174,7 @@ def test_cannot_add_to_closed_campaign(assessment_setup, status):
     test = create_test(assessment)
     assessment.campaign.status = status
     assessment.campaign.save()
-    with pytest.raises(ValidationError, match="disponível"):
+    with pytest.raises(ValidationError, match="not available"):
         add_assessment_test(assessment, manager, test.pk)
 
 
@@ -213,10 +213,10 @@ def test_conformity_still_requires_passing_tests(assessment_setup):
         actor=manager,
         program=assessment.campaign.program,
         assessment=assessment,
-        title="Evidência",
+        title="Evidence",
         url="https://example.org/evidence",
     )
-    with pytest.raises(ValidationError, match="passado"):
+    with pytest.raises(ValidationError, match="passed"):
         submit_assessment(assessment, manager)
 
 
@@ -231,14 +231,14 @@ def test_test_choices_and_creation_permissions(client, assessment_setup, user_fa
     linked = create_test(assessment)
     add_assessment_test(assessment, manager, linked.pk)
     release, control, _ = catalog_factory()
-    other = ComplianceProgram.objects.create(code="OTHER", name="Outro programa")
+    other = ComplianceProgram.objects.create(code="OTHER", name="Other program")
     _, item = configured_baseline(other, release, control, manager)
     foreign = ControlTest.objects.create(
         program_control=item,
-        name="Outro",
-        objective="Objetivo",
-        procedure="Procedimento",
-        expected_result="Esperado",
+        name="Other",
+        objective="Objective",
+        procedure="Procedure",
+        expected_result="Expected",
     )
     assert list(AssessmentTestForm(assessment=assessment).fields["test"].queryset) == [active]
     client.force_login(executor)
@@ -285,7 +285,7 @@ def test_failure_requires_risks_and_assigns_owner(client, assessment_setup, user
     data = {
         "result": assessment.result,
         "actual_maturity": 0,
-        "justification": "Falha identificada em teste.",
+        "justification": "Failure identified in testing.",
         "risks": [str(r.pk) for r in risks],
     }
     if api:
@@ -368,7 +368,7 @@ def test_partial_and_nonconforming_results_require_a_deficiency_justification(as
     assessment.save()
     assert expected_issue in assessment_submission_issues(assessment)
 
-    assessment.justification = "Falha identificada em teste."
+    assessment.justification = "Failure identified in testing."
     assessment.save()
     assert expected_issue not in assessment_submission_issues(assessment)
 
@@ -379,7 +379,7 @@ def test_execute_page_renders_maturity_radio_buttons_with_criteria_text_and_targ
     response = client.get(reverse("compliance:assessment-execute", args=[assessment.pk]))
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Nível 3" in content
+    assert "Level 3" in content
     assert str(assessment.snapshot["target_maturity"]) in content
     assert 'type="radio"' in content
 
@@ -390,7 +390,7 @@ def test_only_binary_test_results_are_accepted(client, assessment_setup):
     assessment, manager, _ = assessment_setup
     run = add_assessment_test(assessment, manager, create_test(assessment).pk)
     choices = dict(TestExecutionForm(instance=run).fields["result"].choices)
-    assert choices == {"": "---------", "PASS": "Passar", "FAIL": "Falhar"}
+    assert choices == {"": "---------", "PASS": "Pass", "FAIL": "Fail"}
     client.force_login(manager)
     response = client.patch(
         f"/api/v1/management/compliance/test-executions/{run.pk}/",
@@ -399,7 +399,7 @@ def test_only_binary_test_results_are_accepted(client, assessment_setup):
     )
     assert response.status_code == 400
     run.result = "INCONCLUSIVE"
-    with pytest.raises(ValidationError, match="Passar ou Falhar"):
+    with pytest.raises(ValidationError, match="Pass or Fail"):
         run.save()
 
 
@@ -412,7 +412,7 @@ def test_legacy_failure_without_risks_cannot_be_approved(assessment_setup):
     run.save()
     assessment.state = AssessmentState.SUBMITTED
     assessment.save()
-    with pytest.raises(ValidationError, match="riscos"):
+    with pytest.raises(ValidationError, match="risks"):
         approve_assessment(assessment, reviewer)
     assert not assessment.findings.exists()
 
@@ -442,9 +442,9 @@ def test_assessment_risks_respect_scope_and_submission_lock(client, assessment_s
     run.save()
     submit_assessment(assessment, manager)
     assert client.patch(url, {"risks": []}, content_type="application/json").status_code == 403
-    with pytest.raises(ValidationError, match="imutáveis"), transaction.atomic():
+    with pytest.raises(ValidationError, match="immutable"), transaction.atomic():
         assessment.risks.clear()
-    with pytest.raises(ValidationError, match="imutáveis"), transaction.atomic():
+    with pytest.raises(ValidationError, match="immutable"), transaction.atomic():
         risk.control_assessments.remove(assessment)
 
 
@@ -458,7 +458,7 @@ def test_list_offers_test_execution_for_editable_assessments(client, assessment_
         response = client.get(institutional_url(reverse("compliance:assessment-list")))
         assert response.status_code == 200
         assert f'href="{execute_url}"' in without_analysis_html(response.text)
-        assert "Realizar teste" in without_analysis_html(response.text)
+        assert "Perform test" in without_analysis_html(response.text)
         assert f'href="{detail_url}"' in without_analysis_html(response.text)
         execution = client.get(institutional_url(execute_url))
         assert execution.status_code == 200
@@ -516,7 +516,7 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     create_test_url = reverse("compliance:control-test-create", args=[assessment.program_control_id])
     initial_count = program.campaigns.count()
     data = {
-        "name": "Campanha com testes preparados",
+        "name": "Campaign with prepared tests",
         "starts_on": timezone.localdate().isoformat(),
         "due_date": (timezone.localdate() + timedelta(days=5)).isoformat(),
         "controls": [str(assessment.program_control_id)],
@@ -524,14 +524,14 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     }
     response = client.get(url)
     assert response.status_code == 200
-    assert "1. Prepare os testes dos controles" in without_analysis_html(response.text)
-    assert "Criar campanha</button>" in without_analysis_html(response.text)
+    assert "1. Prepare the controls tests" in without_analysis_html(response.text)
+    assert "Create Campaign</button>" in without_analysis_html(response.text)
     response = client.get(search_url)
-    assert "Sem teste ativo" in without_analysis_html(response.text)
+    assert "No active test" in without_analysis_html(response.text)
     assert f'href="{create_test_url}"' in without_analysis_html(response.text)
     response = client.post(url, data)
     assert response.status_code == 200
-    assert "precisam de um teste ativo com procedimento aprovado antes da campanha" in without_analysis_html(
+    assert "need an active test with an approved procedure before the campaign" in without_analysis_html(
         response.text
     )
     assert program.campaigns.count() == initial_count
@@ -542,12 +542,12 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     test.active = True
     test.save()
     response = client.get(search_url)
-    assert "1 teste aprovado" in without_analysis_html(response.text)
-    assert "Sem teste ativo" not in without_analysis_html(response.text)
+    assert "1 approved test" in without_analysis_html(response.text)
+    assert "No active test" not in without_analysis_html(response.text)
     # The control is still open in the setup campaign, so it can't be opened twice.
     response = client.post(url, data)
     assert response.status_code == 200
-    assert "já estão abertos em outra campanha ativa" in without_analysis_html(response.text)
+    assert "are already open in another active campaign" in without_analysis_html(response.text)
     type(assessment.campaign).objects.filter(pk=assessment.campaign_id).update(status="CANCELLED")
     response = client.post(url, data)
     assert response.status_code == 302
@@ -570,26 +570,26 @@ def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewe
     assert assessment.state == AssessmentState.SUBMITTED
 
     with pytest.raises(ValidationError) as exc_info:
-        withdraw_assessment(assessment, reviewer, reason="Não sou o executor")
+        withdraw_assessment(assessment, reviewer, reason="I am not the executor")
     assert gettext("Only the designated executor may withdraw the evaluation.") in exc_info.value.messages
 
     with pytest.raises(ValidationError) as exc_info:
         withdraw_assessment(assessment, manager, reason="   ")
     assert gettext("Inform the reason for the withdrawal.") in exc_info.value.messages
 
-    withdraw_assessment(assessment, manager, reason="Preciso revisar uma evidência")
+    withdraw_assessment(assessment, manager, reason="I need to review a piece of evidence")
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.RETURNED
     assert assessment.review_notes == ""
     assert AuditEvent.objects.filter(
         action="WORKFLOW_ASSESSMENT_WITHDRAW",
         object_id=str(assessment.pk),
-        metadata__reason="Preciso revisar uma evidência",
+        metadata__reason="I need to review a piece of evidence",
     ).exists()
     assert reviewer.notifications.filter(dedup_key__startswith="compliance-withdrawn").exists()
 
     with pytest.raises(ValidationError) as exc_info:
-        withdraw_assessment(assessment, manager, reason="Já não está mais submetida")
+        withdraw_assessment(assessment, manager, reason="No longer submitted")
     assert gettext("Only submitted evaluations can be withdrawn.") in exc_info.value.messages
 
 
@@ -597,22 +597,22 @@ def test_start_campaign_assigns_the_test_default_executor_when_eligible(catalog_
     release, control, _ = catalog_factory()
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     designated = user_factory(role=Role.GOVERNANCE_MANAGER, username="designated.executor")
-    program = ComplianceProgram.objects.create(code="DEFEXEC", name="Executor padrão")
+    program = ComplianceProgram.objects.create(code="DEFEXEC", name="Default executor")
     baseline, item = configured_baseline(program, release, control, owner)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, owner)
     test = ControlTest.objects.create(
         program_control=item,
-        name="Verificar controle",
-        objective="Verificar implementação",
-        procedure="Inspecionar evidências",
-        expected_result="Controle implementado",
+        name="Verify control",
+        objective="Verify implementation",
+        procedure="Inspect evidence",
+        expected_result="Control implemented",
         default_executor=designated,
     )
     approve_test(test)
     campaign = start_campaign(
         program=program,
-        name="Campanha com executor padrão",
+        name="Campaign with default executor",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=owner,
@@ -631,22 +631,22 @@ def test_start_campaign_falls_back_to_the_owner_when_the_default_executor_is_ina
     designated = user_factory(role=Role.GOVERNANCE_MANAGER, username="inactive.executor")
     designated.is_active = False
     designated.save()
-    program = ComplianceProgram.objects.create(code="DEFEXEC2", name="Executor padrão inativo")
+    program = ComplianceProgram.objects.create(code="DEFEXEC2", name="Inactive default executor")
     baseline, item = configured_baseline(program, release, control, owner)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, owner)
     test = ControlTest.objects.create(
         program_control=item,
-        name="Verificar controle",
-        objective="Verificar implementação",
-        procedure="Inspecionar evidências",
-        expected_result="Controle implementado",
+        name="Verify control",
+        objective="Verify implementation",
+        procedure="Inspect evidence",
+        expected_result="Control implemented",
         default_executor=designated,
     )
     approve_test(test)
     campaign = start_campaign(
         program=program,
-        name="Campanha com executor padrão inativo",
+        name="Campaign with inactive default executor",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=owner,
@@ -665,7 +665,7 @@ def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, 
     detail_url = reverse("compliance:assessment-detail", args=[assessment.pk])
 
     client.force_login(reviewer)
-    response = client.post(url, {"reason": "Tentativa indevida"})
+    response = client.post(url, {"reason": "Improper attempt"})
     assert response.status_code == 302
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
@@ -680,7 +680,7 @@ def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, 
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
 
-    response = client.post(url, {"reason": "Preciso ajustar a evidência anexada"})
+    response = client.post(url, {"reason": "I need to adjust the attached evidence"})
     assert response.status_code == 302
     assert without_analysis(response.url) == detail_url
     assessment.refresh_from_db()

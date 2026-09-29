@@ -11,7 +11,7 @@ from governance.models import (
 @pytest.fixture
 def supplier():
     return Supplier.objects.create(
-        legal_name="Fornecedor Exemplo S.A.",
+        legal_name="Example Supplier Inc.",
         tax_id="11222333000181",
         tax_country="BR",
     )
@@ -22,7 +22,7 @@ def contract(unit, supplier):
     return Contract.objects.create(
         number="10",
         year=2026,
-        object="Sustentação de serviços digitais",
+        object="Digital services support",
         supplier=supplier,
         unit=unit,
     )

@@ -46,7 +46,7 @@ msgstr "Um teste não pode ser movido para outro controle."
 msgid "The campaign is not running."
 msgstr "A campanha não está em execução."
 
-msgid "Tell me why you returned it."
+msgid "Provide a reason for returning this item."
 msgstr "Informe o motivo da devolução."
 
 msgid "Report exactly an assessment or action."
@@ -2699,7 +2699,7 @@ msgstr "O programa já está arquivado."
 msgid "Cancel or complete active campaigns before archiving the program."
 msgstr "Cancele ou conclua as campanhas ativas antes de arquivar o programa."
 
-msgid "Tell me why you're filing."
+msgid "Provide a reason for archiving the program."
 msgstr "Informe o motivo do arquivamento."
 
 msgid "The user cannot create revisions in this scope."
@@ -17801,7 +17801,7 @@ msgstr "Você não pode contribuir por esta unidade."
 msgid "You're not authorized as a contributor in this cycle."
 msgstr "Você não está autorizado como contribuidor neste ciclo."
 
-msgid "The campaign's not open."
+msgid "The campaign is not open."
 msgstr "A campanha não está aberta."
 
 msgid "The deadline for contributing to this campaign is closed."
@@ -21521,8 +21521,8 @@ msgstr "Realizar teste"
 msgid "No visible evaluation."
 msgstr "Nenhuma avaliação visível."
 
-msgid "Controls r Baseline"
-msgstr "Linha de base de controles r"
+msgid "Controls baseline"
+msgstr "Linha de base de controles"
 
 msgid "Cycle planning"
 msgstr "Planejamento do ciclo"
@@ -23319,7 +23319,7 @@ msgstr ""
 "Use Subir e Descer para ordenar as colunas. Os campos selecionados serão "
 "preservados no CSV e no PDF."
 
-msgid "Save and preview preview preview"
+msgid "Save and preview"
 msgstr "Salvar e visualizar prévia"
 
 msgid ""
@@ -33410,12 +33410,8 @@ msgstr "Entrar na gestão"
 msgid "Use your organizational credentials to continue."
 msgstr "Use suas credenciais organizacionais para continuar."
 
-msgid ""
-"TOTP exclusively protects the local contingency account and will be "
-"configured by the interface in the first access."
-msgstr ""
-"O TOTP protege exclusivamente a conta local de contingência e será "
-"configurado pela interface no primeiro acesso."
+msgid "Local contingency account? Enter TOTP code"
+msgstr "Conta local de contingência? Informe o código TOTP"
 
 msgid "Configure Authenticator · ICT Governance"
 msgstr "Configurar autenticador · Governança de TIC"
@@ -34723,7 +34719,7 @@ msgstr "Associar ao plano tático de TI"
 msgid "Select a record."
 msgstr "Selecione um registro."
 
-msgid "Record's up."
+msgid "Record updated."
 msgstr "Registro atualizado."
 
 msgid "Registration changed; update the page."
@@ -35919,7 +35915,7 @@ msgstr "Somente tarefas pendentes podem ser iniciadas ou retomadas."
 msgid "Only task in progress can stand by."
 msgstr "Somente tarefa em andamento pode ficar aguardando."
 
-msgid "Tell me why you're waiting."
+msgid "Provide a reason for putting the task on hold."
 msgstr "Informe o motivo da espera."
 
 msgid "This task cannot be blocked."
@@ -35958,7 +35954,7 @@ msgstr "Somente tarefa encerrada pode ser reaberta."
 msgid "Unable to reopen closed project task."
 msgstr "Não é possível reabrir tarefa de projeto encerrado."
 
-msgid "Tell me why it's reopened."
+msgid "Provide a reason for reopening the task."
 msgstr "Informe o motivo da reabertura."
 
 msgid "Invalid task action."

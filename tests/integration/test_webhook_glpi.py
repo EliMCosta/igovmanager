@@ -25,7 +25,7 @@ from integrations.models import (
 @pytest.fixture
 def connection():
     return GLPIConnection.objects.create(
-        name="GLPI homologação",
+        name="GLPI staging",
         base_url="https://glpi.example/",
         version=GLPIVersion.V11,
         client_id="client",
@@ -124,18 +124,18 @@ def test_webhook_processing_refetches_canonical_remote_item(connection):
         delivery_id="event-refetch",
         payload={
             "itemtype": "Ticket",
-            "item": {"id": 10, "name": "Conteúdo parcial do webhook"},
+            "item": {"id": 10, "name": "Partial webhook content"},
         },
     )
     remote = Mock()
-    remote.get.return_value = {"id": 10, "name": "Conteúdo canônico"}
+    remote.get.return_value = {"id": 10, "name": "Canonical content"}
 
     with patch("integrations.jobs.client_for", return_value=remote):
         result = process_webhook({"event_id": event.pk})
 
     remote.get.assert_called_once_with("Ticket", "10")
     mapping = ExternalMapping.objects.get(pk=result["mapping_id"])
-    assert mapping.baseline_external["name"] == "Conteúdo canônico"
+    assert mapping.baseline_external["name"] == "Canonical content"
     event.refresh_from_db()
     assert event.state == WebhookState.PROCESSED
 
@@ -266,6 +266,6 @@ def test_webhook_rejects_invalid_encoding(client, connection, body):
         HTTP_X_GLPI_SIGNATURE=signature,
     )
     assert response.status_code == 400
-    assert response.json() == {"error": "JSON inválido."}
+    assert response.json() == {"error": "Invalid JSON."}
     assert not WebhookEvent.objects.exists()
     assert not BackgroundJob.objects.filter(job_type="glpi.process_webhook").exists()

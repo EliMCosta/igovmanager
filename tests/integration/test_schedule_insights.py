@@ -21,9 +21,9 @@ def test_progress_weighs_estimated_hours_everywhere(project_setup, client, ppm):
     from core.models import ModuleConfiguration
 
     actor, project = project_setup
-    done = task_for(actor, project, "Feita", estimated_hours=Decimal("30"))
-    task_for(actor, project, "Curta", estimated_hours=Decimal("10"))
-    task_for(actor, project, "Sem estimativa")  # weighs the average estimate, 20 hours
+    done = task_for(actor, project, "Done", estimated_hours=Decimal("30"))
+    task_for(actor, project, "Short", estimated_hours=Decimal("10"))
+    task_for(actor, project, "No estimate")  # weighs the average estimate, 20 hours
     Task.objects.filter(pk=done.pk).update(status="DONE")
 
     assert project.progress_percent == 50  # 30 of 60 hours; by count it would be 33
@@ -31,7 +31,7 @@ def test_progress_weighs_estimated_hours_everywhere(project_setup, client, ppm):
     assert ManagementData(actor).row(project)["metrics"]["progress"] == 50
     data = workspace_data(project, actor)
     assert data["outcomes"]["execution"] == 50
-    package = next(row for row in data["tasks"] if row["title"] == "Entrega principal")
+    package = next(row for row in data["tasks"] if row["title"] == "Main delivery")
     assert package["progress"] == 50
     if not ppm:
         ModuleConfiguration.objects.create(disabled_keys=["ppm"])
@@ -42,16 +42,16 @@ def test_progress_weighs_estimated_hours_everywhere(project_setup, client, ppm):
 
 def test_progress_counts_tasks_without_any_estimate(project_setup):
     actor, project = project_setup
-    done = task_for(actor, project, "Feita")
-    task_for(actor, project, "Aberta")
-    task_for(actor, project, "Outra")
+    done = task_for(actor, project, "Done")
+    task_for(actor, project, "Open")
+    task_for(actor, project, "Other")
     Task.objects.filter(pk=done.pk).update(status="DONE")
     assert project.progress_percent == 33
 
 
 def test_zero_hour_open_tasks_keep_the_project_below_done(project_setup):
     actor, project = project_setup
-    done = task_for(actor, project, "Feita", estimated_hours=Decimal("8"))
+    done = task_for(actor, project, "Done", estimated_hours=Decimal("8"))
     task_for(actor, project, "Trivial", estimated_hours=Decimal("0"))
     Task.objects.filter(pk=done.pk).update(status="DONE")
     assert project.progress_percent == 50
@@ -93,7 +93,7 @@ def test_critical_path_flags_the_zero_float_chain(project_setup):
 
 def test_gantt_rows_carry_the_critical_flag(project_setup, client):
     actor, project = project_setup
-    task = task_for(actor, project, "Única")
+    task = task_for(actor, project, "Only")
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "gantt"]))
     flags = {row["id"]: row["critical"] for row in response.context["gantt_data"]}

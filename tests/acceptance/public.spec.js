@@ -5,7 +5,7 @@ const { login } = require("./helpers");
 test("public portal displays linked snapshots", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("navigation", { name: "Navegação principal" }),
+    page.getByRole("navigation", { name: "Main navigation" }),
   ).toBeVisible();
 
   expect(await page.locator('.public-navigation-list').evaluate(

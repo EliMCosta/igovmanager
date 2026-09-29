@@ -116,7 +116,13 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
     ]
     if subject:
         context.update(
-            subject_row=data.row(subject),
+            subject_row={
+                "key": graph_key(subject),
+                "manager": subject.manager.get_full_name() or subject.manager.username,
+                "status_label": subject.get_status_display(),
+                "planned_start": subject.planned_start,
+                "planned_end": subject.planned_end,
+            },
             can_manage=can_manage(request.user, subject),
             report_form=action_form if action_form is not None else ReportForm(auto_id="report_%s"),
             sections=data.detail_sections(data.project_ids(subject)),
@@ -443,7 +449,7 @@ def action(request, kind, pk, operation):
         messages.error(request, " ".join(exc.messages))
         return dashboard(request, kind, pk, action_form=form, status=400)
     else:
-        messages.success(request, gettext("Record's up."))
+        messages.success(request, gettext("Record updated."))
     anchors = {
         "report": "ppm-reports",
         "associate": "ppm-associations",

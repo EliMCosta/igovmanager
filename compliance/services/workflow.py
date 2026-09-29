@@ -631,7 +631,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     ):
         raise ValidationError(gettext("The user is not allowed to review evaluations in this scope."))
     if not notes.strip():
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "review_notes", "updated_at"])

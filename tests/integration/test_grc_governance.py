@@ -79,20 +79,20 @@ def test_organization_and_decision_detail_respect_scope(client, unit, other_unit
     outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
     body = GovernanceBody.objects.create(
         code="CGOV",
-        name="Comitê de Governança",
+        name="Governance Committee",
         unit=unit,
-        mandate="Dirigir e supervisionar o sistema GRC.",
+        mandate="Direct and oversee the GRC system.",
         chair=manager,
     )
     body.members.add(manager)
     decision = GovernanceDecision.objects.create(
         reference="DEC-01",
-        title="Aprovar estratégia GRC",
+        title="Approve GRC strategy",
         unit=unit,
         decision_body=body,
         decided_on=timezone.localdate(),
-        decision="Estratégia aprovada.",
-        rationale="Alinhamento ao SCF.",
+        decision="Strategy approved.",
+        rationale="Alignment with the SCF.",
         owner=manager,
         due_date=timezone.localdate() + timedelta(days=30),
         status=DecisionStatus.OPEN,
@@ -101,10 +101,10 @@ def test_organization_and_decision_detail_respect_scope(client, unit, other_unit
     client.force_login(manager)
     organization = client.get(reverse("management:organization"))
     assert organization.status_code == 200
-    assert "Comitê de Governança" in without_analysis_html(organization.content.decode())
+    assert "Governance Committee" in without_analysis_html(organization.content.decode())
     detail = client.get(reverse("management:decision-detail", args=[decision.pk]))
     assert detail.status_code == 200
-    assert "Estratégia aprovada" in without_analysis_html(detail.content.decode())
+    assert "Strategy approved" in without_analysis_html(detail.content.decode())
 
     client.force_login(outsider)
     assert client.get(reverse("management:decision-detail", args=[decision.pk])).status_code == 404
@@ -138,14 +138,14 @@ def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, u
         user=consulted,
         responsibility=ResponsibilityKind.ACCOUNTABLE,
     )
-    with pytest.raises(ValidationError, match="exatamente um papel A"):
+    with pytest.raises(ValidationError, match="exactly an A-role"):
         duplicate_a.full_clean()
     outside_scope = ControlResponsibility(
         program_control=item,
         user=outsider,
         responsibility=ResponsibilityKind.INFORMED,
     )
-    with pytest.raises(ValidationError, match="escopo"):
+    with pytest.raises(ValidationError, match="scope"):
         outside_scope.full_clean()
     client.force_login(manager)
     added = client.post(
@@ -180,7 +180,7 @@ def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, u
     activate_baseline(baseline, manager)
     baseline.refresh_from_db()
     assert baseline.snapshot_hash
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="unchangeable"):
         consulted_assignment.delete()
     protected_remove = client.post(
         reverse("compliance:control-responsibility-remove", args=[consulted_assignment.pk])
@@ -259,8 +259,8 @@ def test_next_baseline_omits_an_owner_who_became_invalid(user_factory):
 
     assert next_item.owner is None
     assert not next_item.responsibilities.exists()
-    assert any("Responsável de GOV-01 não foi copiado" in warning for warning in warnings)
-    assert any("Responsabilidades inválidas de GOV-01" in warning for warning in warnings)
+    assert any("Responsible for GOV-01 was not copied" in warning for warning in warnings)
+    assert any("Invalid liabilities of GOV-01" in warning for warning in warnings)
 
 
 @pytest.mark.django_db
@@ -294,7 +294,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
         next(
             item["value"]
             for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
-            if item["label"] == "Lacunas RASCI"
+            if item["label"] == "RASCI gaps"
         )
         == 0
     )
@@ -304,7 +304,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
         next(
             item["value"]
             for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
-            if item["label"] == "Lacunas RASCI"
+            if item["label"] == "RASCI gaps"
         )
         == 1
     )
@@ -316,7 +316,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
         next(
             item["value"]
             for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
-            if item["label"] == "Lacunas RASCI"
+            if item["label"] == "RASCI gaps"
         )
         == 1
     )
@@ -336,15 +336,15 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
         owner=author,
         visibility=GuidingDocumentVisibility.PUBLISHABLE,
     )
-    first = _draft_revision(document, release, control, author, title="Política GRC original")
+    first = _draft_revision(document, release, control, author, title="Original GRC policy")
     submit_revision(first, author, approver)
-    with pytest.raises(ValidationError, match="revisor designado"):
+    with pytest.raises(ValidationError, match="designated reviewer"):
         approve_revision(first, author)
     approve_revision(first, approver)
     first.refresh_from_db()
     assert first.state == GuidingDocumentRevisionState.APPROVED
-    first.title = "Alteração indevida"
-    with pytest.raises(ValidationError, match="imutáveis"):
+    first.title = "Improper change"
+    with pytest.raises(ValidationError, match="immutable"):
         first.save()
 
     program = ComplianceProgram.objects.create(code="GRC", name="GRC", unit=unit)
@@ -358,9 +358,9 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
         baseline,
         first,
         classification="MCR",
-        rationale="Obrigação institucional",
+        rationale="Institutional obligation",
     )
-    assert snapshot.title == "Política GRC original"
+    assert snapshot.title == "Original GRC policy"
     assert list(snapshot.controls.values_list("code", flat=True)) == ["GOV-01"]
 
     client.force_login(author)
@@ -378,7 +378,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     public_url = reverse("public:guiding-document-detail", args=[document.slug])
-    assert "Política GRC original" in without_analysis_html(client.get(public_url).content.decode())
+    assert "Original GRC policy" in without_analysis_html(client.get(public_url).content.decode())
 
     second = _draft_revision(
         document,
@@ -386,20 +386,20 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
         control,
         author,
         number=2,
-        title="Política GRC revisada",
+        title="Revised GRC policy",
     )
     submit_revision(second, author, approver)
     approve_revision(second, approver)
     first.refresh_from_db()
     assert first.state == GuidingDocumentRevisionState.SUPERSEDED
     still_public = client.get(public_url)
-    assert "Política GRC original" in without_analysis_html(still_public.content.decode())
-    assert "Política GRC revisada" not in without_analysis_html(still_public.content.decode())
+    assert "Original GRC policy" in without_analysis_html(still_public.content.decode())
+    assert "Revised GRC policy" not in without_analysis_html(still_public.content.decode())
 
-    revoke_revision(second, author, reason="Normativo substituído por nova orientação.")
+    revoke_revision(second, author, reason="Regulation superseded by new guidance.")
     assert client.get(public_url).status_code == 404
     snapshot.refresh_from_db()
-    assert snapshot.title == "Política GRC original"
+    assert snapshot.title == "Original GRC policy"
     publication.refresh_from_db()
     assert publication.state == PublicationState.WITHDRAWN
 
@@ -412,7 +412,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     author = user_factory(role=Role.GOVERNANCE_MANAGER)
     review_role = AccessRole.objects.create(
         code="GUIDING_DOC_REVIEW_ONLY_TEST",
-        name="Revisor exclusivo de documentos direcionadores",
+        name="Guiding document reviewer only",
     )
     review_role.capabilities.add(
         *Capability.objects.filter(
@@ -431,8 +431,8 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     publisher = user_factory(role=Role.PUBLISHER)
     approval_body = GovernanceBody.objects.create(
         code="CONSUP-PEI-TEST",
-        name="Conselho Superior para o PEI",
-        mandate="Aprovar o plano institucional.",
+        name="Higher Council for the PEI",
+        mandate="Approve the institutional plan.",
         chair=reviewer,
     )
     today = timezone.localdate()
@@ -445,23 +445,23 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     revision = GuidingDocumentRevision.objects.create(
         document=document,
         revision=1,
-        title="Plano Estratégico Institucional",
-        summary="Direciona os resultados institucionais.",
+        title="Institutional Strategic Plan",
+        summary="Directs the institutional results.",
         issuer="Senior management",
         reference="PEI-FLUXO-R1",
-        jurisdiction="Institucional",
+        jurisdiction="Institutional",
         approval_body=approval_body,
         published_on=today,
         effective_from=today,
         effective_to=today + timedelta(days=1460),
         next_review=today + timedelta(days=365),
         source_kind=GuidingDocumentSourceKind.LINK,
-        url="https://planejamento.example.invalid/pei-fluxo",
+        url="https://planning.example.invalid/pei-flow",
         created_by=author,
     )
     save_revision_source(revision, url=revision.url)
 
-    with pytest.raises(ValidationError, match="ao menos um objetivo organizacional"):
+    with pytest.raises(ValidationError, match="at least one organizational goal"):
         submit_revision(revision, author, reviewer)
 
     public_identity = InstitutionalObjective.objects.create(
@@ -471,9 +471,9 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     public_objective = InstitutionalObjectiveVersion.objects.create(
         objective=public_identity,
         document_revision=revision,
-        title="Elevar a qualidade dos serviços institucionais",
-        description="Orientar a organização a resultados verificáveis.",
-        expected_outcome="Serviços prioritários com qualidade demonstrada.",
+        title="Raise the quality of institutional services",
+        description="Steer the organization towards verifiable results.",
+        expected_outcome="Priority services with demonstrated quality.",
         sort_order=10,
         visibility=PlanningVisibility.PUBLIC,
     )
@@ -484,9 +484,9 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     restricted_objective = InstitutionalObjectiveVersion.objects.create(
         objective=restricted_identity,
         document_revision=revision,
-        title="OEI-RESTRITO-NAO-PUBLICAR",
-        description="CONTEUDO-INSTITUCIONAL-RESTRITO",
-        expected_outcome="Resultado institucional restrito.",
+        title="OEI-RESTRICTED-DO-NOT-PUBLISH",
+        description="RESTRICTED-INSTITUTIONAL-CONTENT",
+        expected_outcome="Restricted institutional result.",
         sort_order=20,
         visibility=PlanningVisibility.RESTRICTED,
     )
@@ -494,10 +494,10 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     submit_revision(revision, author, reviewer)
     revision.refresh_from_db()
     assert len(revision.content_hash) == 64
-    public_objective.title = "Tentativa de alteração após submissão"
-    with pytest.raises(ValidationError, match="revisão editável"):
+    public_objective.title = "Change attempt after submission"
+    with pytest.raises(ValidationError, match="editable review"):
         public_objective.save()
-    with pytest.raises(ValidationError, match="revisor designado"):
+    with pytest.raises(ValidationError, match="designated reviewer"):
         approve_revision(revision, author)
 
     approve_revision(revision, reviewer)
@@ -514,16 +514,16 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     assert publication.draft_payload["institutional_objectives"] == [
         {
             "code": "OEI-01",
-            "title": "Elevar a qualidade dos serviços institucionais",
-            "description": "Orientar a organização a resultados verificáveis.",
-            "expected_outcome": ("Serviços prioritários com qualidade demonstrada."),
+            "title": "Raise the quality of institutional services",
+            "description": "Steer the organization towards verifiable results.",
+            "expected_outcome": ("Priority services with demonstrated quality."),
             "theme": "",
             "indicator_targets": [],
             "sort_order": 10,
         },
         {
             "redacted": True,
-            "marker": "Conteúdo não público omitido.",
+            "marker": "Non-public content omitted.",
             "sort_order": 20,
         },
     ]
@@ -532,16 +532,16 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     public_response = client.get(reverse("public:guiding-document-detail", args=[document.slug]))
     assert public_response.status_code == 200
     public_body = without_analysis_html(public_response.content.decode())
-    assert "Objetivos organizacionais" in public_body
-    assert "Elevar a qualidade dos serviços institucionais" in public_body
-    assert "Conteúdo não público omitido." in public_body
+    assert "Organizational objectives" in public_body
+    assert "Raise the quality of institutional services" in public_body
+    assert "Non-public content omitted." in public_body
     assert restricted_objective.title not in public_body
     assert restricted_objective.description not in public_body
 
     release, _control = _catalog(author, "30")
     program = ComplianceProgram.objects.create(
         code="PEI-EXCLUSION",
-        name="Exclusão de PEI da conformidade",
+        name="PEI exclusion from compliance",
     )
     baseline = BaselineRevision.objects.create(
         program=program,
@@ -551,7 +551,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     )
     form = BaselineRequirementForm(baseline=baseline)
     assert revision not in form.fields["source_revision"].queryset
-    with pytest.raises(ValidationError, match="não são requisitos de conformidade"):
+    with pytest.raises(ValidationError, match="not compliance requirements"):
         add_normative_requirement(baseline, revision, classification="MCR")
 
     client.force_login(author)
@@ -618,14 +618,14 @@ def test_publication_approval_rejects_a_revision_revoked_during_preparation(
 
     def revoke_after_payload(resource):
         payload = original_resource_payload(resource)
-        revoke_revision(revision, author, reason="Revogação concorrente de teste.")
+        revoke_revision(revision, author, reason="Concurrent test revocation.")
         return payload
 
     monkeypatch.setattr(publication_service, "resource_payload", revoke_after_payload)
     publication = prepare_draft(document, editor)
     submit_for_review(publication, editor, publisher)
 
-    with pytest.raises(ValidationError, match="revogada"):
+    with pytest.raises(ValidationError, match="revoked"):
         approve(publication, publisher)
 
     assert not publication.snapshots.exists()
@@ -658,7 +658,7 @@ def test_publication_approval_rejects_a_revision_superseded_during_preparation(
     submit_revision(second, author, approver)
     approve_revision(second, approver)
 
-    with pytest.raises(ValidationError, match="deixou de ser publicável"):
+    with pytest.raises(ValidationError, match="no longer publicable"):
         approve(publication, publisher)
 
     assert not publication.snapshots.exists()
@@ -699,7 +699,7 @@ def test_normative_revocation_locks_instrument_before_revision(
     monkeypatch.setattr(GuidingDocument.objects, "select_for_update", lock_instrument)
     monkeypatch.setattr(GuidingDocumentRevision.objects, "select_for_update", lock_revision)
 
-    revoke_revision(revision, author, reason="Revogação para validar a ordem dos bloqueios.")
+    revoke_revision(revision, author, reason="Revocation to validate the blocking order.")
 
     # Audit snapshots may reacquire rows already locked by this transaction.
     assert list(dict.fromkeys(lock_order)) == ["document", "revision"]
@@ -722,12 +722,12 @@ def test_submitted_normative_revision_rejects_stale_mutation_and_delete(unit, us
 
     submit_revision(revision, author, reviewer)
 
-    stale.title = "Alteração concorrente"
-    with pytest.raises(ValidationError, match="submetidas"):
+    stale.title = "Concurrent change"
+    with pytest.raises(ValidationError, match="Submission reviews are immutable"):
         stale.save()
-    with pytest.raises(ValidationError, match="editáveis"):
+    with pytest.raises(ValidationError, match="editable"):
         stale.delete()
-    with pytest.raises(ValidationError, match="mapeamento SCF"):
+    with pytest.raises(ValidationError, match="SCF mapping"):
         stale.controls.clear()
 
 
@@ -746,7 +746,7 @@ def test_returned_normative_revision_remains_in_submitter_tasks(unit, user_facto
     )
     revision = _draft_revision(document, release, control, creator)
     submit_revision(revision, submitter, reviewer)
-    return_revision(revision, reviewer, reason="Complementar a justificativa normativa.")
+    return_revision(revision, reviewer, reason="Complement the regulatory rationale.")
     revision.refresh_from_db()
     revision.controls.clear()
     revision.controls.add(control)
@@ -754,7 +754,7 @@ def test_returned_normative_revision_remains_in_submitter_tasks(unit, user_facto
     tasks = collect_open_responsibilities(submitter, raw_domain="documentos-direcionadores")["tasks"]
 
     assert [(item["url"], item["state"]) for item in tasks] == [
-        (reverse("management:guiding-document-detail", args=[document.pk]), "Corrigir e reenviar")
+        (reverse("management:guiding-document-detail", args=[document.pk]), "Fix and resend")
     ]
 
 
@@ -772,9 +772,9 @@ def test_normative_approval_rejects_content_hash_mismatch(unit, user_factory):
     )
     revision = _draft_revision(document, release, control, author)
     submit_revision(revision, author, approver)
-    GuidingDocumentRevision.objects.filter(pk=revision.pk).update(title="Conteúdo adulterado")
+    GuidingDocumentRevision.objects.filter(pk=revision.pk).update(title="Tampered content")
 
-    with pytest.raises(ValidationError, match="hash registrado"):
+    with pytest.raises(ValidationError, match="registered hash"):
         approve_revision(revision, approver)
 
 
@@ -783,7 +783,7 @@ def test_normative_owner_without_permission_cannot_receive_or_read_document(clie
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     release, control = _catalog(manager, "5")
-    with pytest.raises(ValidationError, match="responsável deve atuar"):
+    with pytest.raises(ValidationError, match="responsible shall act"):
         GuidingDocument.objects.create(
             code="POL-OWNER-INVALID",
             kind="POLICY",
@@ -833,7 +833,7 @@ def test_baseline_activation_rejects_revoked_normative_requirement(unit, user_fa
     revision = _draft_revision(document, release, control, author)
     submit_revision(revision, author, approver)
     approve_revision(revision, approver)
-    program = ComplianceProgram.objects.create(code="REV", name="Revogada", unit=unit)
+    program = ComplianceProgram.objects.create(code="REV", name="Revoked", unit=unit)
     baseline = BaselineRevision.objects.create(
         program=program,
         release=release,
@@ -845,9 +845,9 @@ def test_baseline_activation_rejects_revoked_normative_requirement(unit, user_fa
     item.owner = author
     item.target_maturity = 3
     item.save()
-    revoke_revision(revision, author, reason="Fonte normativa revogada.")
+    revoke_revision(revision, author, reason="Regulatory source revoked.")
 
-    with pytest.raises(ValidationError, match="permanecer aprovadas"):
+    with pytest.raises(ValidationError, match="remain approved"):
         plan_execution(baseline=baseline)
         activate_baseline(baseline, author)
 
@@ -901,7 +901,7 @@ def test_baseline_activation_locks_normative_requirements(unit, user_factory, mo
 def test_required_normative_owner_returns_form_error():
     form = GuidingDocumentForm(
         {
-            "code": "POL-SEM-RESPONSAVEL",
+            "code": "POL-NO-OWNER",
             "kind": "POLICY",
             "unit": "",
             "owner": "",
@@ -949,8 +949,8 @@ def test_normative_revision_form_switches_file_to_link(user_factory, tmp_path):
         revision = GuidingDocumentRevision.objects.create(
             document=document,
             revision=1,
-            title="Padrão com PDF",
-            summary="Resumo",
+            title="Standard with PDF",
+            summary="Summary",
             issuer="GovTIC",
             reference="PAD-TROCA-FONTE-1",
             catalog_release=release,
@@ -972,7 +972,7 @@ def test_normative_revision_form_switches_file_to_link(user_factory, tmp_path):
                 "catalog_release": str(release.pk),
                 "controls": [str(control.pk)],
                 "source_kind": GuidingDocumentSourceKind.LINK,
-                "url": "https://example.gov/padrao",
+                "url": "https://example.gov/standard",
             },
             instance=revision,
         )
@@ -980,7 +980,7 @@ def test_normative_revision_form_switches_file_to_link(user_factory, tmp_path):
         assert form.is_valid(), form.errors
         saved = form.save(commit=False)
         assert not saved.file
-        assert without_analysis(saved.url) == "https://example.gov/padrao"
+        assert without_analysis(saved.url) == "https://example.gov/standard"
 
 
 @pytest.mark.django_db
@@ -1010,7 +1010,7 @@ def test_baseline_diff_detects_a_new_revision_with_the_same_reference(unit, user
         owner=author,
         visibility=GuidingDocumentVisibility.INTERNAL,
     )
-    first = _draft_revision(document, release, control, author, title="Política original")
+    first = _draft_revision(document, release, control, author, title="Original policy")
     submit_revision(first, author, approver)
     approve_revision(first, approver)
 
@@ -1032,7 +1032,7 @@ def test_baseline_diff_detects_a_new_revision_with_the_same_reference(unit, user
         control,
         author,
         number=2,
-        title="Política revisada",
+        title="Revised policy",
     )
     second.reference = first.reference
     second.save()
@@ -1070,12 +1070,12 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
     submit_revision(revision, author, approver)
     approve_revision(revision, approver)
 
-    valid = SimpleUploadedFile("norma.pdf", _passive_pdf_bytes())
+    valid = SimpleUploadedFile("standard.pdf", _passive_pdf_bytes())
     assert inspect_guiding_document_pdf(valid)[1] > 0
-    active = SimpleUploadedFile("ativo.pdf", _active_pdf_bytes())
-    with pytest.raises(ValidationError, match="conteúdo ativo"):
+    active = SimpleUploadedFile("active.pdf", _active_pdf_bytes())
+    with pytest.raises(ValidationError, match="active content"):
         inspect_guiding_document_pdf(active)
-    with pytest.raises(ValidationError, match="publicável"):
+    with pytest.raises(ValidationError, match="publicizable"):
         prepare_draft(document, editor)
     client.force_login(editor)
     rejected_publication = client.post(
@@ -1087,7 +1087,7 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
         (reverse("management:publication-list"), 302)
     ]
     assert (
-        "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada"
+        "Only an approved review of a publicizable guiding document can be prepared"
         in without_analysis_html(rejected_publication.content.decode())
     )
 
@@ -1130,8 +1130,8 @@ def test_normative_api_enforces_source_and_segregated_approval(
     )
     payload = {
         "document": str(document.pk),
-        "title": "Diretriz criada pela API",
-        "summary": "Resumo",
+        "title": "Guideline created through the API",
+        "summary": "Summary",
         "issuer": "GovTIC",
         "semver": "0.1.0-alpha.1",
         "reference": "DIR-API-1",
@@ -1162,11 +1162,11 @@ def test_normative_api_enforces_source_and_segregated_approval(
     revision_id = created.json()["id"]
     updated = client.patch(
         f"/api/v1/governance/guiding-documents/revisions/{revision_id}/",
-        {"title": "Diretriz atualizada pela API"},
+        {"title": "Guideline updated through the API"},
         content_type="application/json",
     )
     assert updated.status_code == 200
-    assert updated.json()["title"] == "Diretriz atualizada pela API"
+    assert updated.json()["title"] == "Guideline updated through the API"
 
     other_release, _ = _catalog(author, "9")
     mismatched_catalog = client.patch(
@@ -1216,14 +1216,14 @@ def test_normative_api_enforces_source_and_segregated_approval(
     assert (
         client.patch(
             f"/api/v1/governance/guiding-documents/revisions/{revision_id}/",
-            {"title": "Tentativa"},
+            {"title": "Attempt"},
             content_type="application/json",
         ).status_code
         == 400
     )
     revoked = client.post(
         f"/api/v1/governance/guiding-documents/revisions/{revision_id}/revoke/",
-        {"reason": "Diretriz substituída."},
+        {"reason": "Guideline superseded."},
         content_type="application/json",
     )
     assert revoked.status_code == 200
@@ -1233,7 +1233,7 @@ def test_normative_api_enforces_source_and_segregated_approval(
 def test_baseline_requirement_api_requires_source_revision(client, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     release, _ = _catalog(manager, "11")
-    program = ComplianceProgram.objects.create(code="REQ-API", name="Requisitos API")
+    program = ComplianceProgram.objects.create(code="REQ-API", name="API requirements")
     baseline = BaselineRevision.objects.create(
         program=program,
         release=release,
@@ -1270,26 +1270,26 @@ def test_institutional_governance_body_api_updates_remain_scoped(
     local_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     body = GovernanceBody.objects.create(
         code="CGOV-GLOBAL",
-        name="Comitê Global",
-        mandate="Governança institucional.",
+        name="Global Committee",
+        mandate="Institutional governance.",
         chair=global_manager,
     )
 
     client.force_login(global_manager)
     updated = client.patch(
         f"/api/v1/governance/organization/bodies/{body.pk}/",
-        {"name": "Comitê Institucional"},
+        {"name": "Institutional Committee"},
         content_type="application/json",
     )
     assert updated.status_code == 200
     body.refresh_from_db()
-    assert body.name == "Comitê Institucional"
+    assert body.name == "Institutional Committee"
 
     local_body = GovernanceBody.objects.create(
         code="CGOV-LOCAL",
-        name="Comitê Local",
+        name="Local Committee",
         unit=unit,
-        mandate="Governança local.",
+        mandate="Local governance.",
         chair=local_manager,
     )
     client.force_login(local_manager)
@@ -1309,9 +1309,9 @@ def test_api_rejects_inactive_governance_bodies(client, unit, user_factory):
     release, control = _catalog(manager, "8")
     body = GovernanceBody.objects.create(
         code="CGOV-INACTIVE",
-        name="Comitê inativo",
+        name="Inactive committee",
         unit=unit,
-        mandate="Instância encerrada.",
+        mandate="Body closed.",
         chair=manager,
         active=False,
     )
@@ -1328,12 +1328,12 @@ def test_api_rejects_inactive_governance_bodies(client, unit, user_factory):
         "/api/v1/governance/decisions/",
         {
             "reference": "DEC-INACTIVE",
-            "title": "Decisão inválida",
+            "title": "Invalid decision",
             "unit": str(unit.pk),
             "decision_body": str(body.pk),
             "decided_on": timezone.localdate().isoformat(),
-            "decision": "Não deve ser registrada.",
-            "rationale": "A instância está inativa.",
+            "decision": "Must not be recorded.",
+            "rationale": "The body is inactive.",
             "owner": manager.pk,
         },
         content_type="application/json",
@@ -1345,8 +1345,8 @@ def test_api_rejects_inactive_governance_bodies(client, unit, user_factory):
         "/api/v1/governance/guiding-documents/revisions/",
         {
             "document": str(document.pk),
-            "title": "Política inválida",
-            "summary": "Resumo",
+            "title": "Invalid policy",
+            "summary": "Summary",
             "issuer": "GovTIC",
             "semver": "0.1.0-alpha.1",
             "reference": "POL-INACTIVE-BODY-1",
@@ -1373,9 +1373,9 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     local_member = user_factory(role=Role.VIEWER, unit=unit)
     body = GovernanceBody.objects.create(
         code="CGOV-MEMBERS",
-        name="Comitê com membros",
+        name="Committee with members",
         unit=unit,
-        mandate="Governança local.",
+        mandate="Local governance.",
         chair=global_manager,
     )
     body.members.add(local_member)
@@ -1393,19 +1393,19 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
 
     decision_body = GovernanceBody.objects.create(
         code="CGOV-DECISIONS",
-        name="Comitê com decisões",
+        name="Committee with decisions",
         unit=unit,
-        mandate="Governança local.",
+        mandate="Local governance.",
         chair=global_manager,
     )
     GovernanceDecision.objects.create(
         reference="DEC-SCOPE",
-        title="Decisão local",
+        title="Local decision",
         unit=unit,
         decision_body=decision_body,
         decided_on=timezone.localdate(),
-        decision="Permanecer no escopo.",
-        rationale="Integridade referencial.",
+        decision="Stay in scope.",
+        rationale="Referential integrity.",
         owner=global_manager,
     )
 
@@ -1436,9 +1436,9 @@ def test_governance_body_scope_change_validates_normative_revisions(
     release, control = _catalog(author, "12")
     body = GovernanceBody.objects.create(
         code="CGOV-NORMATIVES",
-        name="Comitê de normativos",
+        name="Regulations committee",
         unit=unit,
-        mandate="Aprovar normativos locais.",
+        mandate="Approve local regulations.",
         chair=author,
     )
     document = GuidingDocument.objects.create(
@@ -1527,7 +1527,7 @@ def test_older_normative_revision_cannot_replace_newer_approval(unit, user_facto
     approve_revision(second, approver)
     GuidingDocumentRevision.objects.filter(pk=first.pk).update(state=GuidingDocumentRevisionState.REVIEW)
 
-    with pytest.raises(ValidationError, match="mais recente"):
+    with pytest.raises(ValidationError, match="more recent"):
         approve_revision(first, approver)
 
     first.refresh_from_db()
@@ -1557,15 +1557,15 @@ def test_management_creates_normative_revision(client, unit, user_factory):
     response = client.post(
         revision_url,
         {
-            "title": "Padrão criado pela interface",
-            "summary": "Resumo",
+            "title": "Standard created through the interface",
+            "summary": "Summary",
             "issuer": "GovTIC",
             "semver": "0.1.0-alpha.1",
             "reference": "PAD-WEB-1",
             "catalog_release": str(release.pk),
             "controls": [str(control.pk)],
             "source_kind": GuidingDocumentSourceKind.LINK,
-            "url": "https://example.gov/padrao-web",
+            "url": "https://example.gov/standard-web",
         },
     )
 
@@ -1591,8 +1591,8 @@ def test_management_rejects_invalid_pdf_without_server_error(client, unit, user_
     response = client.post(
         reverse("management:guiding-document-revision-create", args=[document.pk]),
         {
-            "title": "Padrão com arquivo",
-            "summary": "Resumo",
+            "title": "Standard with file",
+            "summary": "Summary",
             "issuer": "GovTIC",
             "semver": "0.1.0-alpha.1",
             "reference": "PAD-PDF-1",
@@ -1600,12 +1600,12 @@ def test_management_rejects_invalid_pdf_without_server_error(client, unit, user_
             "controls": [str(control.pk)],
             "source_kind": GuidingDocumentSourceKind.FILE,
             "url": "",
-            "file": SimpleUploadedFile("invalido.pdf", b"nao e um pdf"),
+            "file": SimpleUploadedFile("invalid.pdf", b"not a pdf"),
         },
     )
 
     assert response.status_code == 200
-    assert "A assinatura do arquivo não corresponde a PDF" in without_analysis_html(response.content.decode())
+    assert "File signature does not match PDF" in without_analysis_html(response.content.decode())
     assert not document.revisions.exists()
 
 
@@ -1624,15 +1624,15 @@ def test_management_rejects_invalid_catalog_id_without_server_error(client, unit
     response = client.post(
         reverse("management:guiding-document-revision-create", args=[document.pk]),
         {
-            "title": "Padrão com catálogo inválido",
-            "summary": "Resumo",
+            "title": "Standard with invalid catalog",
+            "summary": "Summary",
             "issuer": "GovTIC",
             "semver": "0.1.0-alpha.1",
             "reference": "PAD-CATALOG-1",
             "catalog_release": "not-a-uuid",
             "controls": [],
             "source_kind": GuidingDocumentSourceKind.LINK,
-            "url": "https://example.gov/padrao",
+            "url": "https://example.gov/standard",
         },
     )
 
@@ -1676,18 +1676,18 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     content = without_analysis_html(response.content.decode())
     assert (
         f'<td><a href="{reverse("compliance:catalog-list")}">SCF</a>'
-        '<small class="block text-muted">Catálogo SCF</small></td>'
+        '<small class="block text-muted">SCF catalog</small></td>'
         "<td>Framework</td>"
         f'<td><a href="{reverse("compliance:catalog-detail", args=[release.pk])}">'
         f"SCF {release.version}</a></td>"
     ) in content
-    assert "Nenhum documento direcionador encontrado." not in content
+    assert "No guiding document found." not in content
 
     catalog_link = f'href="{reverse("compliance:catalog-list")}"'
     assert catalog_link in without_analysis_html(
         client.get(
             reverse("management:guiding-document-list"),
-            {**{"q": "Catálogo SCF"}, "scope_content": "institutional", "scope_unit": "all"},
+            {**{"q": "SCF catalog"}, "scope_content": "institutional", "scope_unit": "all"},
         ).content.decode()
     )
     assert catalog_link in without_analysis_html(
@@ -1739,8 +1739,8 @@ def test_normative_api_deletes_draft_pdf_from_storage(
             "/api/v1/governance/guiding-documents/revisions/",
             {
                 "document": str(document.pk),
-                "title": "Padrão descartável",
-                "summary": "Resumo",
+                "title": "Disposable standard",
+                "summary": "Summary",
                 "issuer": "GovTIC",
                 "semver": "0.1.0-alpha.1",
                 "reference": "PAD-DELETE-1",
@@ -1785,10 +1785,10 @@ def test_normative_alert_creation_rolls_back_when_queueing_fails(
     job_count = BackgroundJob.objects.count()
 
     def fail_enqueue(*args, **kwargs):
-        raise RuntimeError("fila indisponível")
+        raise RuntimeError("queue unavailable")
 
     monkeypatch.setattr(BackgroundJob, "enqueue", fail_enqueue)
-    with pytest.raises(RuntimeError, match="fila indisponível"):
+    with pytest.raises(RuntimeError, match="queue unavailable"):
         schedule_guiding_document_alerts()
 
     assert Notification.objects.count() == notification_count

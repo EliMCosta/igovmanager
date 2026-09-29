@@ -21,13 +21,13 @@ def test_direct_control_update_rejects_other_catalog_and_preserves_baseline(
     release, control, _ = catalog_factory()
     _, other_control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="REVIEW", name="Revisão")
+    program = ComplianceProgram.objects.create(code="REVIEW", name="Review")
     baseline, item = configured_baseline(program, release, control, manager)
     direct = baseline.direct_controls.get()
     client.force_login(manager)
     response = client.patch(
         f"/api/v1/management/compliance/direct-controls/{direct.pk}/",
-        {"control": str(other_control.pk), "rationale": "Mudança inválida"},
+        {"control": str(other_control.pk), "rationale": "Invalid change"},
         content_type="application/json",
     )
     assert response.status_code == 400
@@ -41,31 +41,31 @@ def test_direct_control_update_rejects_other_catalog_and_preserves_baseline(
 def test_direct_control_update_can_correct_an_invalid_request(client, catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="CORRECT", name="Correção")
+    program = ComplianceProgram.objects.create(code="CORRECT", name="Correction")
     baseline, _ = configured_baseline(program, release, control, manager)
     direct = baseline.direct_controls.get()
     client.force_login(manager)
     response = client.patch(
         f"/api/v1/management/compliance/direct-controls/{direct.pk}/",
-        {"rationale": "Justificativa revisada"},
+        {"rationale": "Revised justification"},
         content_type="application/json",
     )
     assert response.status_code == 200
-    assert BaselineDirectControl.objects.get(pk=direct.pk).rationale == "Justificativa revisada"
-    assert baseline.controls.get().origins[0]["rationale"] == "Justificativa revisada"
+    assert BaselineDirectControl.objects.get(pk=direct.pk).rationale == "Revised justification"
+    assert baseline.controls.get().origins[0]["rationale"] == "Revised justification"
 
 
 @pytest.mark.django_db
 def test_program_deletion_preserves_history(client, catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="HISTORY", name="Histórico")
+    program = ComplianceProgram.objects.create(code="HISTORY", name="History")
     configured_baseline(program, release, control, manager)
     client.force_login(manager)
     response = client.delete(f"/api/v1/management/compliance/programs/{program.pk}/")
     assert response.status_code == 409
     assert program.baselines.count() == 1
-    empty = ComplianceProgram.objects.create(code="EMPTY", name="Rascunho vazio")
+    empty = ComplianceProgram.objects.create(code="EMPTY", name="Empty draft")
     assert client.delete(f"/api/v1/management/compliance/programs/{empty.pk}/").status_code == 204
 
 
@@ -77,18 +77,18 @@ def test_expired_exception_cannot_be_approved_but_can_be_rejected(catalog_factor
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="EXPIRED", name="Exceção expirada")
+    program = ComplianceProgram.objects.create(code="EXPIRED", name="Expired exception")
     baseline, _ = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     child = ComplianceProgram.objects.create(
-        code="EXPIRED-UNIT", name="Programa local", unit=unit, parent=program
+        code="EXPIRED-UNIT", name="Local program", unit=unit, parent=program
     )
     inherited, _ = create_next_baseline(child, release, manager, parent_revision=baseline)
     exception = ControlException(
         program_control=inherited.controls.get(),
-        justification="Justificativa",
-        compensating_controls="Controle manual",
+        justification="Justification",
+        compensating_controls="Manual control",
         valid_until=timezone.localdate() + timedelta(days=1),
         requested_by=manager,
     )
@@ -97,12 +97,12 @@ def test_expired_exception_cannot_be_approved_but_can_be_rejected(catalog_factor
     ControlException.objects.filter(pk=exception.pk).update(
         valid_until=timezone.localdate() - timedelta(days=1)
     )
-    with pytest.raises(ValidationError, match="validade"):
+    with pytest.raises(ValidationError, match="validity of the exception"):
         decide_exception(exception, reviewer, approve=True)
     exception.refresh_from_db()
     assert exception.status == ExceptionStatus.REQUESTED
     assert exception.decided_at is None
-    decide_exception(exception, reviewer, approve=False, notes="Validade encerrada")
+    decide_exception(exception, reviewer, approve=False, notes="Validity ended")
     exception.refresh_from_db()
     assert exception.status == ExceptionStatus.REJECTED
 
@@ -131,21 +131,21 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
         pytest.skip("Row locking requires PostgreSQL")
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="RACE", name="Concorrência")
+    program = ComplianceProgram.objects.create(code="RACE", name="Concurrency")
     baseline, item = configured_baseline(program, release, control, manager)
     ControlTest.objects.create(
         program_control=item,
-        name="Amostra",
-        objective="Verificar",
-        procedure="Inspecionar",
-        expected_result="Conforme",
+        name="Sample",
+        objective="Verify",
+        procedure="Inspect",
+        expected_result="Compliant",
     )
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     prepare_procedures(program)
     campaign = start_campaign(
         program=program,
-        name="Campanha",
+        name="Campaign",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=manager,
@@ -178,7 +178,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
                     "/api/v1/management/compliance/evidence/",
                     {
                         "assessment": str(assessment.pk),
-                        "title": "Evidência tardia",
+                        "title": "Late evidence",
                         "url": "https://example.org/evidence",
                     },
                 ).status_code
@@ -187,14 +187,14 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
                 {
                     "result": "NAO_CONFORME",
                     "actual_maturity": 1,
-                    "justification": "Gravação tardia",
+                    "justification": "Late save",
                     "tests-TOTAL_FORMS": "1",
                     "tests-INITIAL_FORMS": "1",
                     "tests-MIN_NUM_FORMS": "0",
                     "tests-MAX_NUM_FORMS": "1000",
                     "tests-0-id": str(execution.pk),
                     "tests-0-result": "FAIL",
-                    "tests-0-notes": "Falha",
+                    "tests-0-notes": "Failure",
                 },
             ).status_code
         finally:
@@ -202,7 +202,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            cancel_campaign(campaign, manager, reason="Cancelamento concorrente")
+            cancel_campaign(campaign, manager, reason="Concurrent cancellation")
             result = pool.submit(save_in_other_connection)
             pid = backend_pid.get(timeout=10)
             deadline = time.monotonic() + 10
@@ -244,27 +244,27 @@ def test_diligence_send_waits_for_a_concurrent_extension_request(user_factory):
         pytest.skip("Row locking requires PostgreSQL")
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="DIL-RACE", name="Diligência concorrente")
+    program = ComplianceProgram.objects.create(code="DIL-RACE", name="Concurrent request")
     engagement = create_external_audit_engagement(
         program=program,
         actor=reviewer,
         reference="AUD",
-        title="Auditoria",
-        audit_firm="Auditoria externa",
-        scope="Controles",
+        title="Audit",
+        audit_firm="External audit",
+        scope="Controls",
         starts_on=timezone.localdate(),
     )
     diligence = create_external_audit_diligence(
         engagement=engagement,
         actor=reviewer,
         reference="DIL",
-        title="Diligência",
-        request_text="Solicitação",
+        title="Request",
+        request_text="Request text",
         received_on=timezone.localdate(),
         response_due_date=timezone.localdate() + timedelta(days=5),
         owner=owner,
     )
-    response = submit_diligence_response(diligence, owner, response_text="Resposta completa")
+    response = submit_diligence_response(diligence, owner, response_text="Complete response")
     review_diligence_response(response, reviewer, approve=True)
     backend_pid = Queue()
 
@@ -275,7 +275,7 @@ def test_diligence_send_waits_for_a_concurrent_extension_request(user_factory):
                 cursor.execute("SELECT pg_backend_pid()")
                 backend_pid.put(cursor.fetchone()[0])
             try:
-                send_diligence_response(response, reviewer, delivery_reference="Protocolo concorrente")
+                send_diligence_response(response, reviewer, delivery_reference="Concurrent protocol")
             except ValidationError:
                 return "rejected"
             return "sent"
@@ -288,7 +288,7 @@ def test_diligence_send_waits_for_a_concurrent_extension_request(user_factory):
                 diligence,
                 owner,
                 requested_due_date=timezone.localdate() + timedelta(days=10),
-                justification="Amostra complementar",
+                justification="Additional sample",
             )
             result = pool.submit(send_in_other_connection)
             pid = backend_pid.get(timeout=10)
@@ -317,21 +317,21 @@ def execution_case(catalog_factory, user_factory):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="EXECUTION", name="Execução")
+    program = ComplianceProgram.objects.create(code="EXECUTION", name="Execution")
     baseline, item = configured_baseline(program, release, control, manager)
     ControlTest.objects.create(
         program_control=item,
-        name="Amostra",
-        objective="Verificar",
-        procedure="Inspecionar",
-        expected_result="Conforme",
+        name="Sample",
+        objective="Verify",
+        procedure="Inspect",
+        expected_result="Compliant",
     )
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
     prepare_procedures(program)
     campaign = start_campaign(
         program=program,
-        name="Campanha",
+        name="Campaign",
         starts_on=timezone.localdate(),
         due_date=timezone.localdate() + timedelta(days=5),
         actor=manager,
@@ -349,7 +349,7 @@ def test_assessment_review_buttons_respect_the_designated_reviewer(
     assessment, executor, reviewer = execution_case
     assessment.result = "NAO_CONFORME"
     assessment.actual_maturity = 1
-    assessment.justification = "Falha identificada em teste."
+    assessment.justification = "Failure identified in testing."
     assessment.save()
     execution = assessment.test_runs.get()
     execution.result = "FAIL"
@@ -392,20 +392,20 @@ def test_exception_form_handles_a_control_that_does_not_accept_exceptions(
 ):
     release, control, _ = catalog_factory()
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
-    program = ComplianceProgram.objects.create(code="NO-EXCEPTION", name="Controle local")
+    program = ComplianceProgram.objects.create(code="NO-EXCEPTION", name="Local control")
     _, item = configured_baseline(program, release, control, manager)
     client.force_login(manager)
     response = client.post(
         f"/manage/management/compliance/program-controls/{item.pk}/exceptions/create/",
         {
-            "justification": "Justificativa preservada",
-            "compensating_controls": "Revisão manual",
+            "justification": "Preserved justification",
+            "compensating_controls": "Manual review",
             "valid_until": timezone.localdate() + timedelta(days=5),
         },
     )
     assert response.status_code == 200
-    assert "Somente controle organizacional herdado aceita exceção" in response.content.decode()
-    assert response.context["form"]["justification"].value() == "Justificativa preservada"
+    assert "Only inherited organizational control accepts exception" in response.content.decode()
+    assert response.context["form"]["justification"].value() == "Preserved justification"
     assert not item.exceptions.exists()
 
 

@@ -37,26 +37,26 @@ def foundation(user_factory):
     return PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
-        methodology="Oficinas",
-        organizational_strategies="Estratégia",
-        work_plan="Plano",
+        methodology="Workshops",
+        organizational_strategies="Strategy",
+        work_plan="Plan",
         work_start=today,
         work_end=today + timedelta(days=90),
-        previous_plan_results="Resultados",
-        ict_organization="Organização",
+        previous_plan_results="Results",
+        ict_organization="Organization",
         created_by=manager,
     )
 
 
 def test_preparation_requires_it_mission_and_vision(foundation):
-    message = "Registre a missão e a visão de TI."
+    message = "Record the IT mission and vision."
     assert message in preparation_issues(foundation)
     old_hash = _preparation_hash(foundation)
     assert "ict_mission" not in preparation_payload(foundation)
     assert "maturity" not in diagnosis_payload(foundation)
 
-    foundation.ict_mission = "Viabilizar a estratégia institucional."
-    foundation.ict_vision = "Ser referência em governo digital."
+    foundation.ict_mission = "Enable the institutional strategy."
+    foundation.ict_vision = "Be a reference in digital government."
     foundation.save()
     assert message not in preparation_issues(foundation)
     assert _preparation_hash(foundation) != old_hash
@@ -66,16 +66,16 @@ def test_direction_and_diagnosis_are_snapshotted_and_cloned(foundation, unit):
     service = Service.objects.create(name="Portal", service_type="BUSINESS", description="Portal", unit=unit)
     PlanningStakeholder.objects.create(
         foundation=foundation,
-        name="Comitê de Governança Digital",
+        name="Digital Governance Committee",
         category="GOVERNANCE",
         influence="HIGH",
         interest="HIGH",
-        expectations="Resultados mensuráveis.",
+        expectations="Measurable results.",
         visibility=PlanningVisibility.PUBLIC,
     )
     PlanningMaturityAssessment.objects.create(
         foundation=foundation,
-        dimension="Governança de TI",
+        dimension="IT governance",
         framework="COBIT 2019",
         current_level=Decimal("2.5"),
         target_level=Decimal("4"),
@@ -84,11 +84,11 @@ def test_direction_and_diagnosis_are_snapshotted_and_cloned(foundation, unit):
     )
     capability = PlanningCapabilityAssessment.objects.create(
         foundation=foundation,
-        title="Atendimento digital",
+        title="Digital service desk",
         category="DIGITAL_SERVICES",
         condition="CRITICAL",
-        assessment="Serviços sem redundância.",
-        constraints="Equipe reduzida.",
+        assessment="Services without redundancy.",
+        constraints="Small team.",
         visibility=PlanningVisibility.PUBLIC,
     )
     capability.services.add(service)
@@ -101,7 +101,7 @@ def test_direction_and_diagnosis_are_snapshotted_and_cloned(foundation, unit):
     assert "risks" not in diagnosis["capabilities"][0]
     assert "risks" in diagnosis_payload(foundation)["capabilities"][0]
 
-    foundation.ict_mission = "Missão"
+    foundation.ict_mission = "Mission"
     foundation.save()
     PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="READY")
     clone = _clone_foundation(
@@ -110,21 +110,21 @@ def test_direction_and_diagnosis_are_snapshotted_and_cloned(foundation, unit):
         campaign_starts_on=timezone.localdate(),
         campaign_ends_on=timezone.localdate() + timedelta(days=30),
     )
-    assert clone.ict_mission == "Missão"
+    assert clone.ict_mission == "Mission"
     assert clone.planningstakeholders.count() == 1
     assert clone.planningmaturityassessments.get().target_level == Decimal("4")
     assert list(clone.planningcapabilityassessments.get().services.all()) == [service]
 
 
 def test_maturity_levels_come_from_compliance_program(foundation, monkeypatch):
-    program = ComplianceProgram.objects.create(code="SEG", name="Segurança")
+    program = ComplianceProgram.objects.create(code="SEG", name="Security")
     monkeypatch.setattr(
         "compliance.services.dashboard.compliance_posture",
         lambda programs: {"maturity": {"current": 2.25, "target": 4.0}},
     )
     item = PlanningMaturityAssessment(
         foundation=foundation,
-        dimension="Segurança cibernética",
+        dimension="Cybersecurity",
         compliance_program=program,
         assessed_on=date(2026, 1, 15),
     )
@@ -145,7 +145,7 @@ def test_maturity_levels_come_from_compliance_program(foundation, monkeypatch):
     with pytest.raises(ValidationError):
         PlanningMaturityAssessment(
             foundation=foundation,
-            dimension="Sem avaliações",
+            dimension="No assessments",
             compliance_program=program,
             assessed_on=date(2026, 1, 1),
         ).full_clean()
@@ -171,7 +171,7 @@ def test_strategic_plan_horizon_follows_template(user_factory, unit):
                 introduction="I",
             )
     revision = create_plan_revision(
-        plan, manager, start_date=date(2026, 1, 1), presentation="Estratégia", introduction="Direção"
+        plan, manager, start_date=date(2026, 1, 1), presentation="Strategy", introduction="Direction"
     )
     assert isinstance(revision, ICTPlanRevision)
     assert revision.end_date == date(2030, 12, 31)

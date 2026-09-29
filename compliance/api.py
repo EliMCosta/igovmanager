@@ -721,7 +721,7 @@ class AssessmentViewSet(
             else:
                 notes = serializer.validated_data.get("notes", "")
                 if not notes:
-                    raise ValidationError({"notes": gettext("Tell me why you returned it.")})
+                    raise ValidationError({"notes": gettext("Provide a reason for returning this item.")})
                 item = return_assessment(item, request.user, notes)
         except DjangoValidationError as exc:
             _translate_validation(exc)

@@ -549,8 +549,8 @@ def generate_report(report):
             report = GRCReport.objects.select_for_update().get(pk=report.pk)
             if report.generation_state == "READY":
                 return report
-            report.csv_file.save("relatorio.csv", ContentFile(csv), save=False)
-            report.pdf_file.save("relatorio.pdf", ContentFile(pdf), save=False)
+            report.csv_file.save("report.csv", ContentFile(csv), save=False)
+            report.pdf_file.save("report.pdf", ContentFile(pdf), save=False)
             report.file_hashes = {
                 "CSV": hashlib.sha256(csv).hexdigest(),
                 "PDF": hashlib.sha256(pdf).hexdigest(),

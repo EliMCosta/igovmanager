@@ -21,17 +21,17 @@ def governance_objective(*, processes=(), **kwargs):
     return planned_objective(processes=processes, **kwargs)
 
 
-def make_process(unit, owner, *, code="PRC-1", name="Gestão de incidentes", **kwargs) -> ITProcess:
+def make_process(unit, owner, *, code="PRC-1", name="Incident management", **kwargs) -> ITProcess:
     return ITProcess.objects.create(
         code=code,
         name=name,
-        description="Processo governado de tecnologia da informação.",
-        purpose="Restabelecer a operação de forma controlada.",
+        description="Governed information technology process.",
+        purpose="Restore operations in a controlled way.",
         category=reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION"),
         unit=unit,
         owner=owner,
-        inputs="Incidentes registrados.",
-        outputs="Serviços restabelecidos e registros encerrados.",
+        inputs="Recorded incidents.",
+        outputs="Restored services and closed records.",
         next_review=timezone.localdate() + timedelta(days=180),
         **kwargs,
     )

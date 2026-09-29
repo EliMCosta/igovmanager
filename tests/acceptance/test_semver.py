@@ -17,7 +17,7 @@ release_actor = _release_actor
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True)
 def test_semver_browser(release_actor, unit, client, live_server):
-    UserIdentity.objects.filter(user=release_actor).update(preferred_language="pt-br")
+    UserIdentity.objects.filter(user=release_actor).update(preferred_language="en")
     product = Product.objects.create(
         name="SemVer browser",
         description="Description",

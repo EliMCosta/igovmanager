@@ -151,7 +151,7 @@ def test_browser_tactical_portfolio_and_project(planning_case, live_server, clie
         + f"?tab=plan&revision={revision.pk}",
         "projectURL": reverse("management:planning-action-project-create", args=[action.pk]),
     }
-    with override("pt-br"):
+    with override("en"):
         payload["labels"] = {
             key: gettext(message)
             for key, message in {

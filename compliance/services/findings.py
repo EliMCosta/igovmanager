@@ -474,7 +474,7 @@ def review_finding_response(
     if response.status != FindingResponseStatus.SUBMITTED:
         raise ValidationError(gettext("Only submitted answers can be reviewed."))
     if not approve and not notes.strip():
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     response.status = FindingResponseStatus.APPROVED if approve else FindingResponseStatus.REJECTED
     response.review_notes = notes.strip()
     response.reviewed_by = actor

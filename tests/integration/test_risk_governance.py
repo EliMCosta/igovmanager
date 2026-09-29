@@ -33,7 +33,7 @@ from tests.support.risk_governance import risk_payload as risk_payload
 def test_risk_policy_approve_supersedes_previous(unit, user_factory):
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
     assert RiskPolicy.current().version == 1  # Seeded during database initialization.
-    draft = RiskPolicy.objects.create(version=2, notes="Ajuste de tolerância.")
+    draft = RiskPolicy.objects.create(version=2, notes="Tolerance adjustment.")
 
     approved = approve_risk_policy(draft, actor)
 
@@ -64,7 +64,7 @@ def test_risk_policy_validation_and_immutability(user_factory):
         bad.full_clean()
 
     draft = RiskPolicy.objects.create(version=3)
-    draft.notes = "Ainda editável."
+    draft.notes = "Still editable."
     draft.save()
 
     current = RiskPolicy.current()
@@ -103,7 +103,7 @@ def test_record_risk_snapshot_derives_treatment_when_treatment_fields_change(uni
     risk = create_risk(unit, owner)
     record_risk_snapshot(risk, owner)
 
-    risk.treatment_plan = "Plano de mitigação revisado."
+    risk.treatment_plan = "Revised mitigation plan."
     risk.full_clean()
     risk.save()
     treated = record_risk_snapshot(risk, owner)
@@ -120,7 +120,7 @@ def test_record_risk_snapshot_derives_closure_on_status_transition(unit, user_fa
     risk.status = RiskStatus.CLOSED
     risk.full_clean()
     risk.save()
-    closed = record_risk_snapshot(risk, owner, rationale="Risco mitigado e encerrado.")
+    closed = record_risk_snapshot(risk, owner, rationale="Risk mitigated and closed.")
 
     assert closed.decision == RiskAssessmentDecision.CLOSURE
 
@@ -136,7 +136,7 @@ def test_record_risk_snapshot_enforces_acceptance_rules(unit, user_factory):
     accepted = record_risk_snapshot(
         risk,
         owner,
-        rationale="Dentro do apetite institucional.",
+        rationale="Within the institutional appetite.",
         accepted_until=timezone.localdate() + timedelta(days=180),
     )
     assert accepted.decision == RiskAssessmentDecision.ACCEPTANCE
@@ -144,7 +144,7 @@ def test_record_risk_snapshot_enforces_acceptance_rules(unit, user_factory):
     fallback = record_risk_snapshot(risk, owner)
     assert fallback.decision == RiskAssessmentDecision.REASSESSMENT
     assert fallback.accepted_until is not None
-    assert fallback.rationale == "Dentro do apetite institucional."
+    assert fallback.rationale == "Within the institutional appetite."
 
 
 @pytest.mark.django_db
@@ -154,7 +154,7 @@ def test_record_risk_snapshot_acceptance_terms_change_requires_fresh_rationale(u
     record_risk_snapshot(
         risk,
         owner,
-        rationale="Dentro do apetite institucional.",
+        rationale="Within the institutional appetite.",
         accepted_until=timezone.localdate() + timedelta(days=180),
     )
 
@@ -165,7 +165,7 @@ def test_record_risk_snapshot_acceptance_terms_change_requires_fresh_rationale(u
     renewed = record_risk_snapshot(
         risk,
         owner,
-        rationale="Renovado após nova análise de apetite.",
+        rationale="Renewed after a new appetite analysis.",
         accepted_until=timezone.localdate() + timedelta(days=365),
     )
     assert renewed.decision == RiskAssessmentDecision.ACCEPTANCE
@@ -187,7 +187,7 @@ def test_governance_risk_assessment_input_serializer_ignores_decision():
     from governance.serializers import GovernanceRiskAssessmentInputSerializer
 
     serializer = GovernanceRiskAssessmentInputSerializer(
-        data={"decision": "MIGRATION", "rationale": "Justificativa"}
+        data={"decision": "MIGRATION", "rationale": "Rationale"}
     )
     assert serializer.is_valid(), serializer.errors
     assert "decision" not in serializer.validated_data

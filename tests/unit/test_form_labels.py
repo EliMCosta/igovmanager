@@ -113,7 +113,7 @@ def test_shared_form_layout_classifies_widgets_by_rendered_type() -> None:
         summary = forms.CharField(widget=forms.Textarea)
         active = forms.BooleanField(required=False)
         options = forms.MultipleChoiceField(
-            choices=(("A", "Opção A"),),
+            choices=(("A", "Option A"),),
             widget=forms.CheckboxSelectMultiple,
         )
 

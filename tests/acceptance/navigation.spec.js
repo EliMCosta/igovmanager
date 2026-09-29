@@ -26,23 +26,23 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await login(page, "admin.local");
     await expect(page).toHaveURL(url => url.pathname === "/manage/settings/");
-    await expect(page.getByRole("heading", { name: "Configurações", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     const sidebar = page.locator(".sidebar");
-    if (width < 768) await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
-    const sections = sidebar.getByRole("navigation", { name: "Seções da gestão" });
-    await expect(sections.getByRole("link")).toHaveText(["Configurações", "Tarefas"]);
-    await expect(sections.locator('[aria-current="page"]')).toHaveText("Configurações");
+    if (width < 768) await page.getByRole("button", { name: "Open Menu", exact: true }).click();
+    const sections = sidebar.getByRole("navigation", { name: "Management sections" });
+    await expect(sections.getByRole("link")).toHaveText(["Settings", "Tasks"]);
+    await expect(sections.locator('[aria-current="page"]')).toHaveText("Settings");
     await expect(sidebar.locator(".sidebar-section")).toHaveCount(0);
     await expect(sidebar.locator(".sidebar-settings")).toHaveCount(0);
     await expectNoDocumentOverflow(page);
     await page.screenshot({
       path: testInfo.outputPath("admin-settings.png"), fullPage: width >= 768, animations: "disabled",
     });
-    await sections.getByRole("link", { name: "Tarefas", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
+    await sections.getByRole("link", { name: "Tasks", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
     await page.goto("/manage/settings/users/");
-    if (width < 768) await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
-    await expect(sections.locator('[aria-current="location"]')).toHaveText("Configurações");
+    if (width < 768) await page.getByRole("button", { name: "Open Menu", exact: true }).click();
+    await expect(sections.locator('[aria-current="location"]')).toHaveText("Settings");
   });
 }
 
@@ -53,22 +53,22 @@ test("compliance connects first-line and second-line work lists", async ({
   const destinations = [
     [
       "/manage/management/compliance/effective-controls/",
-      "Controles efetivos",
+      "Effective controls",
     ],
     [
       "/manage/management/compliance/tracking/",
-      "Pendências de conformidade",
+      "Compliance pending items",
     ],
-    ["/manage/management/compliance/programs/", "Programas de conformidade"],
-    ["/manage/management/compliance/campaigns/", "Campanhas"],
-    ["/manage/management/compliance/assessments/", "Avaliações de controles"],
-    ["/manage/management/compliance/evidence/", "Evidências"],
-    ["/manage/management/compliance/external-audits/", "Auditorias externas"],
+    ["/manage/management/compliance/programs/", "Compliance programs"],
+    ["/manage/management/compliance/campaigns/", "Campaigns"],
+    ["/manage/management/compliance/assessments/", "Control Assessments"],
+    ["/manage/management/compliance/evidence/", "Evidence"],
+    ["/manage/management/compliance/external-audits/", "External audits"],
     [
       "/manage/management/compliance/audit-reports/",
-      "Relatórios de auditoria independente",
+      "Independent audit reports",
     ],
-    ["/manage/management/compliance/findings/", "Achados, respostas e providências"],
+    ["/manage/management/compliance/findings/", "Findings, responses and actions"],
   ];
 
   for (const [url, heading] of destinations) {
@@ -80,10 +80,10 @@ test("compliance connects first-line and second-line work lists", async ({
 
   const localNavigation = page.locator(".module-navigation-desktop");
   for (const label of [
-    "Programas",
-    "Avaliação de controle",
-    "Auditoria",
-    "Resultados",
+    "Programs",
+    "Control assessment",
+    "Audit",
+    "Results",
   ]) {
     await expect(localNavigation.getByRole("link", { name: label, exact: true })).toHaveCount(1);
   }
@@ -91,7 +91,7 @@ test("compliance connects first-line and second-line work lists", async ({
     page,
     ".module-navigation-desktop nav:visible",
   );
-  await expect(localNavigation.getByRole("link", { name: "Exportações", exact: true })).toHaveCount(0);
+  await expect(localNavigation.getByRole("link", { name: "Exports", exact: true })).toHaveCount(0);
 
   await page.goto("/manage/management/compliance/findings/");
   const internalFindings = page.locator('section[aria-labelledby="internal-findings-title"]');
@@ -101,10 +101,10 @@ test("compliance connects first-line and second-line work lists", async ({
   await expect(internalFindings.locator('tbody a[href*="/findings/"]').first()).toBeVisible();
   await expect(externalFindings.locator('tbody a[href*="/findings/"]').first()).toBeVisible();
   await expect(
-    internalFindings.getByText("Registrar achado externo", { exact: true }),
+    internalFindings.getByText("Register external finding", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    externalFindings.getByText("Registrar achado externo", { exact: true }),
+    externalFindings.getByText("Register external finding", { exact: true }),
   ).toBeVisible();
 });
 
@@ -114,36 +114,36 @@ for (const width of [1440, 390]) {
     await login(page, "operator.local");
     await page.goto("/manage/operation/exports/");
     const sidebar = page.locator(".sidebar");
-    await expect(sidebar.locator("details[open] > summary")).toHaveText("Operação");
-    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exportações e relatórios");
+    await expect(sidebar.locator("details[open] > summary")).toHaveText("Operation");
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports and reports");
 
     const navigation = page.locator(
       width < 768 ? ".module-navigation-mobile" : ".module-navigation-desktop",
     );
     if (width < 768) await navigation.locator("summary").click();
-    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Contratos");
-    await navigation.getByRole("link", { name: "Conformidade", exact: true }).click();
-    await expect(page).toHaveURL(/\/manage\/management\/compliance\/reports\/$/);
-    await expect(page.getByRole("heading", { name: "Exportações e relatórios", exact: true })).toBeVisible();
-    await expect(page.locator(".management-breadcrumbs")).toContainText("Operação");
-    await expect(page.locator(".management-breadcrumbs")).not.toContainText("Resultados");
-    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exportações e relatórios");
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Exports");
+    await navigation.getByRole("link", { name: "Compliance", exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === "/manage/management/compliance/reports/");
+    await expect(page.getByRole("heading", { name: "Exports and reports", exact: true })).toBeVisible();
+    await expect(page.locator(".management-breadcrumbs")).toContainText("Operation");
+    await expect(page.locator(".management-breadcrumbs")).not.toContainText("Results");
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports and reports");
     await expectNoDocumentOverflow(page);
 
     if (width < 768) await navigation.locator("summary").click();
-    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Conformidade");
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Compliance");
     const creationMenu = page.locator(".creation-menu");
     if (await creationMenu.count()) await creationMenu.locator("summary").click();
     await page.locator('#content a[href*="/reports/create/"]').first().click();
-    await expect(page.getByRole("heading", { name: "Exportar resultados de conformidade" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Export compliance results" })).toBeVisible();
     if (width < 768) await navigation.locator("summary").click();
-    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Conformidade");
-    await page.getByRole("link", { name: "Cancelar", exact: true }).click();
-    await expect(page).toHaveURL(/\/manage\/management\/compliance\/reports\/$/);
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Compliance");
+    await page.getByRole("link", { name: "Cancel", exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === "/manage/management/compliance/reports/");
     if (width < 768) await navigation.locator("summary").click();
-    await navigation.getByRole("link", { name: "Contratos", exact: true }).click();
-    await expect(page).toHaveURL(/\/manage\/operation\/exports\/$/);
-    await expect(page.getByRole("heading", { name: "Exportações e relatórios", exact: true })).toBeVisible();
+    await navigation.getByRole("link", { name: "Exports", exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === "/manage/operation/exports/");
+    await expect(page.getByRole("heading", { name: "Exports and reports", exact: true })).toBeVisible();
     await expectNoDocumentOverflow(page);
   });
 }
@@ -152,19 +152,19 @@ test("planning provides local navigation and six workspace areas", async ({
   page,
 }) => {
   await login(page, "bruno.governanca");
-  await page.goto("/manage/management/strategy/");
+  await page.goto("/manage/management/strategy/?scope_content=institutional");
   const localNavigation = page.locator(".module-navigation-desktop");
-  await expect(localNavigation.getByRole("link", { name: "Ciclos e planos" })).toBeVisible();
+  await expect(localNavigation.getByRole("link", { name: "Cycles and plans" })).toBeVisible();
   await expect(
-    localNavigation.getByRole("link", { name: "Objetivos estratégicos de TI" }),
+    localNavigation.getByRole("link", { name: "Strategic IT objectives" }),
   ).toBeVisible();
 
   await page.getByRole("link", { name: /ACE-PLAN-2026/ }).first().click();
-  const phases = page.getByRole("navigation", { name: "Fases do planejamento" });
+  const phases = page.getByRole("navigation", { name: "Planning Phases" });
   await expect(phases.getByRole("link")).toHaveCount(6);
   await expect(phases.locator('[aria-current="page"]')).toHaveCount(1);
-  await phases.getByRole("link", { name: "Plano", exact: true }).click();
-  await expect(phases.locator('[aria-current="page"]')).toHaveText("Plano");
+  await phases.getByRole("link", { name: "Plan", exact: true }).click();
+  await expect(phases.locator('[aria-current="page"]')).toHaveText("Plan");
   await expect(
     page.locator('a[href*="/manage/management/strategy/ict-objectives/"]').first(),
   ).toBeVisible();
@@ -176,15 +176,15 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   await login(page, "fabio.fiscal");
   let response = await page.goto("/manage/portfolio/contracts/performance-reviews/");
   expect(response.status()).toBe(200);
-  await expect(page.getByLabel("Minha atuação")).toBeChecked();
+  await expect(page.getByLabel("My acting")).toBeChecked();
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
-  await expect(page.getByLabel("Situação")).toBeVisible();
-  await expect(page.getByLabel("Unidade", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Contrato", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Mês de referência")).toBeVisible();
+  await expect(page.getByLabel("Status")).toBeVisible();
+  await expect(page.locator("#content").getByLabel("Unit", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Contract", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Reference month")).toBeVisible();
   await expect(
     page.locator(".module-navigation-desktop").getByRole("link", {
-      name: "Revisões contratuais",
+      name: "Contract reviews",
       exact: true,
     }),
   ).toHaveAttribute("aria-current", "page");
@@ -193,13 +193,13 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   await login(page, "gina.editorial");
   response = await page.goto("/manage/operation/publications/prepare/");
   expect(response.status()).toBe(200);
-  await expect(page.getByLabel("Tipo", { exact: true }).locator("option")).toHaveCount(9);
+  await expect(page.getByLabel("Type", { exact: true }).locator("option")).toHaveCount(9);
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
-  await expect(page.getByLabel("Unidade", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^(Pronto|Atualizar rascunho)$/ }).first()).toBeVisible();
+  await expect(page.locator("#content").getByLabel("Unit", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Ready|Update draft)$/ }).first()).toBeVisible();
   await expect(
     page.locator(".module-navigation-desktop").getByRole("link", {
-      name: "Preparar conteúdo",
+      name: "Prepare content",
       exact: true,
     }),
   ).toHaveAttribute("aria-current", "page");
@@ -210,9 +210,9 @@ test("independent auditors inspect traceability and compliance without operation
 }) => {
   await login(page, "hugo.auditor");
   for (const [url, heading] of [
-    ["/manage/operation/queue/", "Fila de processamento"],
-    ["/manage/settings/integrations/", "Integrações GLPI"],
-    ["/manage/operation/audit/", "Trilha de auditoria"],
+    ["/manage/operation/queue/", "Processing queue"],
+    ["/manage/settings/integrations/", "GLPI Integrations"],
+    ["/manage/operation/audit/", "Audit trail"],
   ]) {
     const response = await page.goto(url);
     expect(response.status(), url).toBe(200);
@@ -221,20 +221,20 @@ test("independent auditors inspect traceability and compliance without operation
 
   const assurance = await page.goto("/manage/management/overview/");
   expect(assurance.status()).toBe(200);
-  await expect(page.getByRole("link", { name: "Novo programa", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New program", exact: true })).toHaveCount(0);
 });
 
 test("viewers receive no mutation actions", async ({ page }) => {
   await login(page, "iris.leitora");
   await page.goto("/manage/portfolio/services/");
-  await expect(page.getByRole("link", { name: "Novo serviço" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New service" })).toHaveCount(0);
 });
 
 test("local navigation and phases remain accessible at 390, 768, and 1440px", async ({
   page,
 }) => {
   await login(page, "operator.local");
-  await page.goto("/manage/management/strategy/");
+  await page.goto("/manage/management/strategy/?scope_content=institutional");
   const cycleUrl = await page
     .getByRole("link", { name: /ACE-PLAN-2026/ })
     .first()
@@ -276,30 +276,30 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
     await expectNoDocumentOverflow(page);
     await expect(page.locator(".module-navigation-secondary")).toHaveCount(0);
     await expect(
-      page.locator(".module-navigation").getByRole("link", { name: "Achados", exact: true }),
+      page.locator(".module-navigation").getByRole("link", { name: "Findings", exact: true }),
     ).toHaveCount(0);
     if (width === 390) {
-      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Conformidade: Resultados");
+      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Compliance: Results");
       await page.locator(".module-navigation-mobile summary").click();
-      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Resultados");
+      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Results");
     } else {
       const complianceNavigation = page.locator(".module-navigation-desktop");
       await expect(complianceNavigation).toBeVisible();
       await expect(
-        complianceNavigation.getByRole("link", { name: "Resultados", exact: true }),
+        complianceNavigation.getByRole("link", { name: "Results", exact: true }),
       ).toHaveAttribute("aria-current", "page");
     }
 
     await page.goto(cycleUrl);
     await expectNoDocumentOverflow(page);
     if (width === 390) {
-      await expect(page.getByLabel("Fase do planejamento")).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Fases do planejamento" })).toBeHidden();
+      await expect(page.getByLabel("Planning phase", { exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Planning Phases" })).toBeHidden();
     } else {
-      const phases = page.getByRole("navigation", { name: "Fases do planejamento" });
+      const phases = page.getByRole("navigation", { name: "Planning Phases" });
       await expect(phases).toBeVisible();
       await expect(phases.locator('[aria-current="page"]')).toHaveCount(1);
-      await expect(page.getByLabel("Fase do planejamento")).toBeHidden();
+      await expect(page.getByLabel("Planning phase", { exact: true })).toBeHidden();
     }
   }
 });
@@ -312,7 +312,7 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
     await page.goto("/manage/management/overview/");
     await expectNoDocumentOverflow(page);
     await expect(
-      page.getByRole("heading", { name: "Visão geral", exact: true }),
+      page.getByRole("heading", { name: "Overview", exact: true }),
     ).toBeVisible();
     const metricLinks = page.locator(".metric-card a");
     expect(await metricLinks.count()).toBeGreaterThan(8);
@@ -331,19 +331,19 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
     );
     await expectNoDocumentOverflow(page);
     await expect(
-      page.getByRole("heading", { name: "Controles efetivos", exact: true }),
+      page.getByRole("heading", { name: "Effective controls", exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("Filtro aplicado:", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Limpar filtro" }).first().focus();
+    await expect(page.getByText("Filter applied:", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Clear Filter" }).first().focus();
     await expect(
-      page.getByRole("link", { name: "Limpar filtro" }).first(),
+      page.getByRole("link", { name: "Clear Filter" }).first(),
     ).toBeFocused();
 
     await page.goto("/manage/management/compliance/tracking/");
     await expectNoDocumentOverflow(page);
     if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
-    await expect(page.getByLabel("Tipo", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Prazo")).toBeVisible();
+    await expect(page.getByLabel("Type", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Time limit")).toBeVisible();
   }
 
   const inventory = await page.goto(
@@ -351,9 +351,9 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
   );
   expect(inventory.status()).toBe(200);
   await expect(
-    page.getByRole("heading", { name: "Inventário de topologia", exact: true }),
+    page.getByRole("heading", { name: "Topology Inventory", exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Tipo", { exact: true })).toHaveValue("relations");
+  await expect(page.getByLabel("Type", { exact: true })).toHaveValue("relations");
 });
 
 test("each group has an overview and preserves the selected unit", async ({ page }) => {
@@ -361,22 +361,33 @@ test("each group has an overview and preserves the selected unit", async ({ page
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/manage/governance/overview/");
-    const scope = page.getByLabel("Unidade analisada", { exact: true });
-    const selectedUnit = await scope.locator("option").nth(1).getAttribute("value");
-    await Promise.all([page.waitForNavigation({ waitUntil: "load" }), scope.selectOption(selectedUnit)]);
+    const scope = page.locator("#management-unit-scope");
+    async function selectScope(value) {
+      await page.locator("[data-analysis-selector] > summary").click();
+      await scope.selectOption(value);
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "load" }),
+        page.locator("[data-analysis-form]").getByRole("button", { name: "Apply", exact: true }).click(),
+      ]);
+    }
+    const selectedUnit = await scope.locator('option:not([value="all"])').first().getAttribute("value");
+    await selectScope(selectedUnit);
     for (const section of ["governance", "management", "portfolio", "operation"]) {
       const url = `/manage/${section}/overview/`;
       const response = await page.goto(url);
       expect(response.status()).toBe(200);
-      await expect(page.getByRole("heading", { name: "Visão geral", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
       await expect(scope).toHaveValue(selectedUnit);
-      await expect(page.locator(`[data-navigation-section="${section}"] a`).first()).toHaveAttribute("href", url);
+      const overviewLink = page.locator(`[data-navigation-section="${section}"] a`).first();
+      const target = new URL(await overviewLink.getAttribute("href"), page.url());
+      expect(target.pathname).toBe(url);
+      expect(target.searchParams.get("scope_unit")).toBe(selectedUnit);
       await expect(page.locator(`[data-navigation-section="${section}"] a`).first()).toHaveAttribute("aria-current", "page");
       await expectNoDocumentOverflow(page);
       const link = page.locator("#content a[href]").first();
       await link.focus();
       await expect(link).toBeFocused();
     }
-    await Promise.all([page.waitForNavigation({ waitUntil: "load" }), scope.selectOption("")]);
+    await selectScope("all");
   }
 });

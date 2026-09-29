@@ -30,8 +30,8 @@ def setup_project(unit, user_factory):
     project = create_project(
         actor=actor,
         code="CONFIG",
-        title="Configurações",
-        description="Projeto",
+        title="Settings",
+        description="Project",
         manager=actor,
         unit=unit,
         planned_start=date(2026, 1, 1),
@@ -42,8 +42,8 @@ def setup_project(unit, user_factory):
 
 def service_for(project, owner=None, unit=None):
     return Service.objects.create(
-        name="Serviço vinculado",
-        description="Serviço",
+        name="Linked service",
+        description="Service",
         service_type="BUSINESS",
         unit=unit or project.unit,
         owner=owner,
@@ -91,7 +91,7 @@ def test_portfolio_owners_are_dynamic_deduplicated_and_read_only(setup_project, 
     assert client.get(reverse("management:project-edit", args=[project.pk])).status_code == 403
     assert (
         client.patch(
-            f"/api/v1/portfolio/projects/{project.pk}/", {"title": "Não"}, content_type="application/json"
+            f"/api/v1/portfolio/projects/{project.pk}/", {"title": "No"}, content_type="application/json"
         ).status_code
         == 403
     )
@@ -113,7 +113,7 @@ def test_activation_and_active_link_changes_require_portfolio(setup_project):
     actor, project = setup_project
     plan_execution(project=project)
     project.products.clear()
-    with pytest.raises(ValidationError, match="produto|product"):
+    with pytest.raises(ValidationError, match="product"):
         transition_project(actor=actor, project=project, target_status="ACTIVE")
     service = service_for(project)
     project = update_project(actor=actor, project=project, services=[service])
@@ -131,8 +131,8 @@ def test_activation_and_active_link_changes_require_portfolio(setup_project):
     project.refresh_from_db()
     assert project.status == "ACTIVE"
     # Existing execution can still edit unrelated settings.
-    update_project(actor=actor, project=project, title="Operacional", services=[service])
-    project = transition_project(actor=actor, project=project, target_status="PAUSED", justification="Pausa")
+    update_project(actor=actor, project=project, title="Operational", services=[service])
+    project = transition_project(actor=actor, project=project, target_status="PAUSED", justification="Pause")
     with pytest.raises(ValidationError):
         transition_project(actor=actor, project=project, target_status="ACTIVE")
 
@@ -186,7 +186,7 @@ def test_derived_participation_does_not_grant_operational_capabilities(setup_pro
 
     actor, project = setup_project
     owner = user_factory(role=None)
-    role = AccessRole.objects.create(code="PORTFOLIO-READER", name="Leitura")
+    role = AccessRole.objects.create(code="PORTFOLIO-READER", name="Read")
     role.capabilities.add(
         *Capability.objects.filter(code__in=["portfolio.projects.read", "management.tasks.read"])
     )
@@ -196,8 +196,8 @@ def test_derived_participation_does_not_grant_operational_capabilities(setup_pro
         actor=actor,
         project=project,
         assignee=actor,
-        title="Entrega",
-        description="Consulta",
+        title="Delivery",
+        description="Lookup",
         structure_type="PACKAGE",
     )
     assert can_view_task(owner, task)
@@ -215,7 +215,7 @@ def test_settings_post_and_audit(setup_project, client):
     client.force_login(actor)
     values = {
         "code": project.code,
-        "title": "Configuração salva",
+        "title": "Saved settings",
         "description": project.description,
         "unit": project.unit_id,
         "manager": actor.pk,
@@ -340,7 +340,7 @@ def test_settings_preserves_action_only_access(setup_project, client, action):
     assert "data-track-unsaved" not in without_analysis_html(response.content.decode())
     assert client.post(url, {"title": "Unauthorized"}).status_code == 403
     project.refresh_from_db()
-    assert project.title == "Configurações"
+    assert project.title == "Settings"
 
 
 @pytest.mark.parametrize("valid", [True, False])
@@ -413,7 +413,7 @@ def test_planning_gate_shows_a_link_for_each_specific_reason(setup_project, clie
         client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
     )
     assert body.count('id="project-activation-issues"') == 1
-    assert body.count("Corrigir") == len(issues)
+    assert body.count("Fix") == len(issues)
 
 
 def test_portfolio_requirement_follows_enabled_catalog_modules(setup_project):

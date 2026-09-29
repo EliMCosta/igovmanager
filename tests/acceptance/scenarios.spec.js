@@ -81,25 +81,25 @@ test("dataset exposes valid states across all core workflows", async ({
 
 test("architect creates and edits services within TIC scope", async ({ page }) => {
   const suffix = Date.now().toString(36);
-  const name = `[PW] Serviço de aceite ${suffix}`;
+  const name = `[PW] Acceptance service ${suffix}`;
   await login(page, "diego.arquiteto");
   await page.goto("/manage/portfolio/services/create/");
-  await page.getByLabel("Nome").fill(name);
-  await page.getByLabel("Tipo de serviço").selectOption("TECHNICAL");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Type of service").selectOption("TECHNICAL");
   await page
-    .getByLabel("Descrição")
-    .fill("Criado pelo fluxo real do Playwright.");
+    .getByLabel("Description")
+    .fill("Created by the real Playwright flow.");
   await (await reveal(page.locator("#id_unit")))
-    .selectOption({ label: "TIC — Tecnologia da Informação e Comunicação" });
-  await page.getByRole("button", { name: "Salvar" }).click();
+    .selectOption({ label: "TIC — Information and Communication Technology" });
+  await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Editar" }).click();
+  await page.getByRole("link", { name: "Edit" }).click();
   await page
-    .getByLabel("Descrição")
-    .fill("Criado e editado pelo fluxo real do Playwright.");
-  await page.getByRole("button", { name: "Salvar" }).click();
+    .getByLabel("Description")
+    .fill("Created and edited by the real Playwright flow.");
+  await page.getByRole("button", { name: "Save" }).click();
   await expect(
-    page.getByText("Criado e editado pelo fluxo real do Playwright."),
+    page.getByText("Created and edited by the real Playwright flow."),
   ).toBeVisible();
 });
 
@@ -107,20 +107,20 @@ test("publication supports submission, return, and approval with segregation", a
   page,
 }) => {
   const suffix = Date.now().toString(36);
-  const title = `[PW] Transparência de aceite ${suffix}`;
+  const title = `[PW] Acceptance transparency ${suffix}`;
   await login(page, "gina.editorial");
   await page.goto("/manage/operation/pages/create/");
-  await page.getByLabel("Título").fill(title);
+  await page.getByLabel("Title").fill(title);
   await page
-    .getByLabel("Identificador da URL")
-    .fill(`pw-transparencia-${suffix}`);
+    .getByLabel("URL ID")
+    .fill(`pw-transparency-${suffix}`);
   await page
-    .getByRole("textbox", { name: "Conteúdo obrigatório", exact: true })
-    .fill("Conteúdo criado para validar o fluxo editorial ponta a ponta.");
-  await page.getByRole("button", { name: "Salvar" }).click();
+    .getByRole("textbox", { name: "Content mandatory", exact: true })
+    .fill("Content created to validate the end-to-end editorial flow.");
+  await page.getByRole("button", { name: "Save" }).click();
 
   const row = page.getByRole("row").filter({ hasText: title });
-  await row.getByRole("button", { name: "Preparar publicação" }).click();
+  await row.getByRole("button", { name: "Prepare publication" }).click();
   const publicationUrl = page.url();
   const submission = page.locator(".workflow-action").filter({
     has: page.locator('form[action$="/send/"]'),
@@ -131,19 +131,19 @@ test("publication supports submission, return, and approval with segregation", a
   await reviewer.selectOption({ label: "Joao Multifuncao" });
   await submission.locator("form").getByRole("button").click();
   await expect(
-    page.getByText("Em revisão", { exact: false }).first(),
+    page.getByText("In review", { exact: false }).first(),
   ).toBeVisible();
 
   await resetSession(page);
   await login(page, "joao.multifuncao");
   await page.goto(publicationUrl);
-  await page.getByText("Devolver", { exact: true }).click();
+  await page.getByText("Return", { exact: true }).click();
   await page
-    .getByLabel("Motivo da devolução")
-    .fill("Complementar a linguagem de transparência.");
-  await page.getByRole("button", { name: "Confirmar devolução" }).click();
+    .getByLabel("Reason for return")
+    .fill("Complement the transparency wording.");
+  await page.getByRole("button", { name: "Confirm Return" }).click();
   await expect(
-    page.getByText("Devolvida", { exact: false }).first(),
+    page.getByText("Returned", { exact: false }).first(),
   ).toBeVisible();
 
   await resetSession(page);
@@ -157,9 +157,9 @@ test("publication supports submission, return, and approval with segregation", a
   await login(page, "joao.multifuncao");
   await page.goto(publicationUrl);
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Aprovar e publicar" }).click();
+  await page.getByRole("button", { name: "Approve and publish" }).click();
   await expect(
-    page.getByText("Publicada", { exact: false }).first(),
+    page.getByText("Published", { exact: false }).first(),
   ).toBeVisible();
 });
 
@@ -177,7 +177,7 @@ test("approved planning passes editorial publication in the browser", async ({ p
   const response = await page.goto(`/manage/management/planning/cycles/${cycle.id}/?tab=versions`);
   expect(response.status()).toBe(200);
   await page.locator(`form[action*="/PLAN/${plan.id}/"] button`).click();
-  await expect(page.getByRole("heading", { name: "Prévia pública", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Public preview", exact: true })).toBeVisible();
   const submission = page.locator(".workflow-action").filter({
     has: page.locator('form[action$="/send/"]'),
   });
@@ -188,8 +188,8 @@ test("approved planning passes editorial publication in the browser", async ({ p
   await resetSession(page);
   await login(page, "joao.multifuncao");
   await page.goto(reviewUrl);
-  await page.getByRole("button", { name: "Aprovar e publicar", exact: true }).click();
-  await expect(page.locator(".content-heading")).toContainText("Publicado");
+  await page.getByRole("button", { name: "Approve and publish", exact: true }).click();
+  await expect(page.locator(".content-heading")).toContainText("Published");
   await expectPublishedPlan(page, plan);
 });
 
@@ -214,15 +214,15 @@ test("contract review supports creation, editing, return, and independent approv
     {
       number: `PW-${suffix}`,
       year: new Date().getFullYear(),
-      object: "Contrato criado pelo fluxo de aceitação do Playwright.",
+      object: "Contract created by the Playwright acceptance flow.",
       supplier: seedContract.supplier,
       unit: seedContract.unit,
       status: "NORMAL",
       phase: "EXECUTION",
-      procurement_process: `PW-CONTRATACAO-${suffix}`,
-      payment_process: `PW-PAGAMENTO-${suffix}`,
+      procurement_process: `PW-PROCUREMENT-${suffix}`,
+      payment_process: `PW-PAYMENT-${suffix}`,
       active: true,
-      notes: "Rascunho contratual do teste de aceitação.",
+      notes: "Contract draft from the acceptance test.",
     },
     201,
   );
@@ -231,10 +231,10 @@ test("contract review supports creation, editing, return, and independent approv
     "patch",
     `/api/v1/portfolio/contracts/${contract.id}/`,
     {
-      notes: "Contrato criado e editado pelo teste de aceitação.",
+      notes: "Contract created and edited by the acceptance test.",
     },
   );
-  expect(editedContract.notes).toContain("criado e editado");
+  expect(editedContract.notes).toContain("created and edited");
 
   const review = await apiMutation(
     page,
@@ -243,10 +243,10 @@ test("contract review supports creation, editing, return, and independent approv
     {
       contract: contract.id,
       reference_month: `${new Date().getFullYear()}-01-01`,
-      summary: "Fiscalização contratual criada pelo Playwright.",
+      summary: "Contract inspection created by Playwright.",
       gross_amount: "1000.00",
       recommendation: "ACCEPT",
-      evidence_url: "https://evidencias.example.invalid/playwright-contrato",
+      evidence_url: "https://evidence.example.invalid/playwright-contract",
       measurements: [],
     },
     201,
@@ -272,7 +272,7 @@ test("contract review supports creation, editing, return, and independent approv
     page,
     "post",
     `/api/v1/portfolio/contract-performance-reviews/${review.id}/return/`,
-    { reason: "Anexar a memória de cálculo da fiscalização." },
+    { reason: "Attach the inspection calculation worksheet." },
   );
   expect(returned.state).toBe("RETURNED");
 
@@ -311,20 +311,20 @@ test("continuity supports return and segregated decisions", async ({
     "/api/v1/management/continuity/plans/",
     {
       code: `PW-PCN-${suffix}`,
-      title: "Plano de continuidade criado pelo Playwright",
+      title: "Continuity plan created by Playwright",
       service: seedPlan.service,
       process: seedPlan.process,
       unit: seedPlan.unit,
       owner: seedPlan.owner,
       strategy: seedPlan.strategy,
       activation_criteria:
-        "Indisponibilidade confirmada durante o teste de aceitação.",
+        "Outage confirmed during the acceptance test.",
       recovery_procedure:
-        "Ativar o contingenciamento e validar as dependências.",
-      dependencies: "Identidade, rede e banco de dados.",
+        "Activate the contingency and validate the dependencies.",
+      dependencies: "Identity, network and database.",
       communication_plan:
-        "Comunicar responsáveis e registrar a linha do tempo.",
-      document_url: "https://continuidade.example.invalid/playwright",
+        "Notify owners and record the timeline.",
+      document_url: "https://continuity.example.invalid/playwright",
       next_review: relativeDate(180),
     },
     201,
@@ -344,7 +344,7 @@ test("continuity supports return and segregated decisions", async ({
     page,
     "post",
     `/api/v1/management/continuity/plans/${plan.id}/return/`,
-    { reason: "Detalhar a ordem de recuperação das dependências." },
+    { reason: "Detail the recovery order of the dependencies." },
   );
   expect(returnedPlan.status).toBe("RETURNED");
   await resetSession(page);
@@ -385,9 +385,9 @@ test("changes support return and segregated decisions", async ({ page }) => {
     "/api/v1/management/changes/",
     {
       external_reference: `PW-CHG-${suffix}`,
-      title: "Mudança operacional criada pelo Playwright",
+      title: "Operational change created by Playwright",
       description:
-        "Atualizar um componente com janela e reversão documentadas.",
+        "Update a component with a documented window and rollback.",
       planned_start: plannedStart.toISOString(),
       planned_end: plannedEnd.toISOString(),
       likelihood: 2,
@@ -415,7 +415,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
     page,
     "post",
     `/api/v1/management/changes/${change.id}/return/`,
-    { reason: "Explicitar a verificação pós-mudança." },
+    { reason: "Make the post-change verification explicit." },
   );
   expect(returnedChange.status).toBe("RETURNED");
   await resetSession(page);
@@ -434,7 +434,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
     page,
     "post",
     `/api/v1/management/changes/${change.id}/approve/`,
-    { notes: "Janela, impacto e reversão validados pela governança." },
+    { notes: "Window, impact and rollback validated by governance." },
   );
   expect(approvedChange.status).toBe("APPROVED");
 });
@@ -463,7 +463,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     "/api/v1/management/compliance/campaigns/",
     {
       program: seedCampaign.program,
-      name: `[PW] Campanha SCF ${suffix}`,
+      name: `[PW] SCF campaign ${suffix}`,
       starts_on: relativeDate(0),
       due_date: relativeDate(30),
       controls: [seedAssessment.program_control],
@@ -485,7 +485,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
       result: "NAO_CONFORME",
       actual_maturity: 1,
       justification:
-        "O teste de aceitação encontrou execução incompleta do controle.",
+        "The acceptance test found incomplete execution of the control.",
     },
   );
   for (const execution of inProgress.tests) {
@@ -495,7 +495,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
       `/api/v1/management/compliance/test-executions/${execution.id}/`,
       {
         result: "FAIL",
-        notes: "A amostra do Playwright identificou uma falha controlada.",
+        notes: "The Playwright sample identified a controlled failure.",
       },
     );
   }
@@ -512,7 +512,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   const selfApproval = await page.request.post(
     `/api/v1/management/compliance/assessments/${assessment.id}/approve/`,
     {
-      data: { notes: "Tentativa deliberada de autoaprovação." },
+      data: { notes: "Deliberate self-approval attempt." },
       headers: { "X-CSRFToken": csrf },
     },
   );
@@ -524,7 +524,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     page,
     "post",
     `/api/v1/management/compliance/assessments/${assessment.id}/return/`,
-    { notes: "Complementar a justificativa da amostra." },
+    { notes: "Complement the sample justification." },
   );
   expect(returned.state).toBe("DEVOLVIDA");
   await resetSession(page);
@@ -541,7 +541,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     page,
     "post",
     `/api/v1/management/compliance/assessments/${assessment.id}/approve/`,
-    { notes: "Não conformidade confirmada e encaminhada para tratamento." },
+    { notes: "Nonconformity confirmed and routed for treatment." },
   );
   expect(approved.state).toBe("APROVADA");
 });
@@ -552,10 +552,10 @@ test("second line, inspectors, and auditors view results and private attachments
   await login(page, "carla.conformidade");
   await page.goto("/manage/management/compliance/assessments/");
   await expect(
-    page.getByText("Não conforme", { exact: false }).first(),
+    page.getByText("Not conforming", { exact: false }).first(),
   ).toBeVisible();
   await expect(
-    page.getByRole("cell", { name: "Aprovada", exact: true }).first(),
+    page.getByRole("cell", { name: "Approved", exact: true }).first(),
   ).toBeVisible();
   await page.goto("/manage/management/compliance/evidence/?q=Control+sample+record");
   await expect(page.getByRole("table").getByText("Control sample record", { exact: true })).toBeVisible();
@@ -570,6 +570,6 @@ test("second line, inspectors, and auditors view results and private attachments
     page.getByText("Monthly availability report"),
   ).toBeVisible();
   await expect(
-    page.getByText("Aceitar com dedução", { exact: true }),
+    page.getByText("Accept with deduction", { exact: true }),
   ).toBeVisible();
 });

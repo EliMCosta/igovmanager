@@ -65,7 +65,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         for (const tab of ['overview', 'work', 'kanban', 'gantt', 'team', 'history', 'management', 'records']) {
           await page.goto(`http://frontend.test/project-${tab}.html`);
           await page.evaluate(() => document.fonts.ready);
-          const tabs = page.getByRole('navigation', { name: 'Seções do projeto' });
+          const tabs = page.getByRole('navigation', { name: 'Project sections' });
           const geometry = await tabs.evaluate(nav => {
             const rect = nav.getBoundingClientRect();
             return { x: rect.x, y: rect.y, width: rect.width,
@@ -104,16 +104,16 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         expect(after.width).toBe(before.width);
       }
       await page.goto('http://frontend.test/import-pending.html');
-      await expect(page.getByRole('button', { name: 'Confirmar importação' })).toBeVisible({ timeout: 10000 });
-      await expect(page.getByRole('heading', { name: 'Linhas do lote' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Confirm import' })).toBeVisible({ timeout: 10000 });
+      await expect(page.getByRole('heading', { name: 'Batch lines' })).toBeVisible();
       await expect(page.getByRole('row').filter({ hasText: 'REV-UI' })).toBeVisible();
       await page.goto('http://frontend.test/public.html');
       for (const fixture of ['workflow-short', 'workflow-long']) {
         for (const width of [320, 390, 768, 1024, 1280, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await page.goto(`http://frontend.test/${fixture}.html`);
-          const edit = page.getByRole('link', { name: 'Editar', exact: true });
-          await expect(edit.locator('[data-action-label]')).toHaveText('Editar');
+          const edit = page.getByRole('link', { name: 'Edit', exact: true });
+          await expect(edit.locator('[data-action-label]')).toHaveText('Edit');
           await expect(edit.locator('[data-action-label]')).toBeVisible();
           await expect(edit.locator('svg')).toBeVisible();
           const editBox = await edit.boundingBox();
@@ -140,7 +140,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/help.html');
-        const firstLink = page.getByRole('navigation', { name: 'Índice dos fluxos' }).getByRole('link').first();
+        const firstLink = page.getByRole('navigation', { name: 'Flow index' }).getByRole('link').first();
         const target = await firstLink.getAttribute('href');
         await firstLink.click();
         const headerBottom = await page.locator('.topbar').evaluate(element => element.getBoundingClientRect().bottom);
@@ -173,7 +173,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
             `${name}: ${fixture} overflow at ${width}`).toBe(true);
           if (fixture === 'users' && width <= 390) {
             await page.locator('.filter-toggle').click();
-            for (const label of ['Situação', 'Origem', 'Papel', 'Unidade']) {
+            for (const label of ['Status', 'Origin', 'Role', 'Unit']) {
               expect((await page.getByRole('combobox', { name: label, exact: true }).boundingBox()).width)
                 .toBeGreaterThan(150);
             }
@@ -230,26 +230,26 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         }
       }
       await page.goto('http://frontend.test/tasks.html');
-      await page.locator('#task-q').fill('Atualização');
+      await page.locator('#task-q').fill('Update');
       await page.locator('.filter-toggle').click();
-      await page.getByLabel('Situação', { exact: true }).selectOption('TODO');
-      await page.getByLabel('Prioridade', { exact: true }).selectOption('HIGH');
+      await page.getByLabel('Status', { exact: true }).selectOption('TODO');
+      await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
       await expect(page.locator('[data-filter-count]')).toHaveText('2');
-      await page.locator('.filter-toolbar').getByRole('button', { name: 'Filtrar', exact: true }).click();
+      await page.locator('.filter-toolbar').getByRole('button', { name: 'Filter', exact: true }).click();
       await page.waitForURL(/tab=following/);
       const taskQuery = new URL(page.url()).searchParams;
-      expect(taskQuery.get('q')).toBe('Atualização');
+      expect(taskQuery.get('q')).toBe('Update');
       expect(taskQuery.get('status')).toBe('TODO');
       expect(taskQuery.get('priority')).toBe('HIGH');
       await page.goto('http://frontend.test/project-workspace.html');
-      await expect(page.getByRole('link', { name: 'Novo item do projeto', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'New Project Item', exact: true })).toBeVisible();
       await page.locator('.filter-toggle').click();
-      await page.getByLabel('Prioridade', { exact: true }).selectOption('HIGH');
-      await page.getByLabel('Prazo até').fill('2026-10-01');
-      await page.getByLabel('Mostrar canceladas').check();
+      await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
+      await page.getByLabel('Time limit up to').fill('2026-10-01');
+      await page.getByLabel('Show cancelled').check();
       await expect(page.locator('[data-filter-count]')).toHaveText('3');
       await page.locator('.filter-toggle').click();
-      await page.getByRole('button', { name: 'Filtrar', exact: true }).click();
+      await page.getByRole('button', { name: 'Filter', exact: true }).click();
       await page.waitForURL(/cancelled=1/);
       const projectQuery = new URL(page.url()).searchParams;
       expect(projectQuery.get('priority')).toBe('HIGH');
@@ -258,50 +258,50 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await page.goto('http://frontend.test/contract-reviews.html');
       await expect(page.locator('[data-filter-count]')).toHaveText('1');
       await page.locator('.filter-toggle').click();
-      await page.getByLabel('Minha atuação').uncheck();
-      await page.locator('.filter-toolbar').getByRole('button', { name: 'Filtrar', exact: true }).click();
+      await page.getByLabel('My acting').uncheck();
+      await page.locator('.filter-toolbar').getByRole('button', { name: 'Filter', exact: true }).click();
       await page.waitForURL(/mine=0/);
       expect(new URL(page.url()).searchParams.getAll('mine')).toEqual(['0']);
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/pagination.html');
-        const pagination = page.getByRole('navigation', { name: 'Paginação', exact: true });
-        await expect(pagination.getByText('Página 2 de 3')).toBeVisible();
-        await expect(pagination.getByRole('link', { name: 'Anterior' })).toHaveAttribute('href', '?q=rede&results=1');
-        await expect(pagination.getByRole('link', { name: 'Próxima' })).toHaveAttribute('href', '?q=rede&results=3');
+        const pagination = page.getByRole('navigation', { name: 'Pagination', exact: true });
+        await expect(pagination.getByText('Page 2 of 3')).toBeVisible();
+        await expect(pagination.getByRole('link', { name: 'Prev' })).toHaveAttribute('href', /^\?q=[^&]+&results=1$/);
+        await expect(pagination.getByRole('link', { name: 'Next' })).toHaveAttribute('href', /^\?q=[^&]+&results=3$/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       }
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/dashboard.html');
-        await expect(page.getByRole('heading', { name: 'Prioridades do escopo', exact: true })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Trabalho em andamento' })).toHaveCount(0);
-        await expect(page.getByText('Minhas tarefas vencidas', { exact: true })).toHaveCount(0);
-        await expect(page.getByText('Filas disponíveis', { exact: true })).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Scope Priorities', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Work in progress' })).toHaveCount(0);
+        await expect(page.getByText('My overdue tasks', { exact: true })).toHaveCount(0);
+        await expect(page.getByText('Task pools', { exact: true })).toHaveCount(0);
         await expect(page.locator('.dashboard-kpi')).toHaveCount(4);
         await page.goto('http://frontend.test/dashboard-planning.html');
-        await expect(page.getByRole('heading', { name: 'Estratégia de TI e planejamento tático', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'IT strategy and tactical planning', exact: true })).toBeVisible();
         await expect(page.locator('#objectives-chart-title')).toBeVisible();
         await expect(page.locator('#indicators-chart-title')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         const planning = page.locator('[aria-labelledby="planning-overview-title"]');
         await expect(planning.locator('.metric-card')).toHaveCount(6);
-        const prioritiesLink = planning.getByRole('link', { name: 'Autorizações pendentes', exact: true });
+        const prioritiesLink = planning.locator('.metric-attention > span a').first();
         await prioritiesLink.focus();
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(/#scope-priorities-title$/);
         await expect(page.locator('#scope-priorities-title')).toBeInViewport();
         await expect(page.locator('#scope-priorities-title')).toBeFocused();
         if (width === 390) await page.locator('[data-sidebar-toggle]').click();
-        const navigation = page.getByRole('navigation', { name: 'Seções da gestão' });
-        const governance = navigation.locator('details').filter({ has: page.locator('summary', { hasText: 'Governança' }) });
+        const navigation = page.getByRole('navigation', { name: 'Management sections' });
+        const governance = navigation.locator('details').filter({ has: page.locator('summary', { hasText: 'Governance' }) });
         await governance.locator('summary').focus();
         await page.keyboard.press('Enter');
         await expect(governance).toHaveAttribute('open', '');
         await expect(governance.getByRole('link')).toHaveText([
-          'Visão geral', 'Documentos direcionadores', 'Arquitetura Empresarial', 'Decisões e supervisão', 'Organização',
+          'Overview', 'Guiding documents', 'Enterprise architecture', 'Decisions and supervision', 'Organization',
         ]);
-        await expect(navigation.getByRole('link', { name: 'Visão da governança', exact: true })).toHaveCount(0);
+        await expect(navigation.getByRole('link', { name: 'Governance overview', exact: true })).toHaveCount(0);
         await page.keyboard.press('Tab');
         await expect(governance.getByRole('link').first()).toBeFocused();
       }
@@ -309,21 +309,21 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.setViewportSize({ width, height: 480 });
         await page.goto('http://frontend.test/settings.html');
         if (width === 390) await page.locator('[data-sidebar-toggle]').click();
-        const gear = page.getByRole('link', { name: 'Configurações', exact: true });
+        const gear = page.getByRole('link', { name: 'Settings', exact: true });
         await expect(gear).toHaveAttribute('href', '/manage/settings/');
         await expect(gear).toHaveAttribute('aria-current', 'page');
         const before = await gear.boundingBox();
         expect(before.width).toBeGreaterThanOrEqual(44);
         expect(before.height).toBeGreaterThanOrEqual(44);
         expect(before.y + before.height).toBeLessThanOrEqual(480);
-        const navigation = page.getByRole('navigation', { name: 'Seções da gestão' });
-        await navigation.locator('summary').filter({ hasText: 'Gestão' }).click();
+        const navigation = page.getByRole('navigation', { name: 'Management sections' });
+        await navigation.locator('summary').filter({ hasText: 'Management' }).click();
         await navigation.evaluate(element => { element.scrollTop = element.scrollHeight; });
         expect(await navigation.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
         expect((await gear.boundingBox()).y).toBeCloseTo(before.y, 0);
         await gear.focus();
         await expect(gear).toBeFocused();
-        await expect(page.getByRole('tooltip')).toHaveText('Configurações');
+        await expect(page.getByRole('tooltip')).toHaveText('Settings');
         await page.keyboard.press('Tab');
         await expect(page.getByRole('tooltip')).toBeHidden();
         if (name === 'chromium') {
@@ -333,18 +333,18 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await page.setViewportSize({ width: 390, height: 480 });
       await page.goto('http://frontend.test/users.html');
       await page.locator('[data-sidebar-toggle]').click();
-      const settingsLink = page.getByRole('link', { name: 'Configurações', exact: true });
+      const settingsLink = page.getByRole('link', { name: 'Settings', exact: true });
       await expect(settingsLink).toHaveAttribute('aria-current', 'location');
       await settingsLink.focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL('http://frontend.test/manage/settings/');
-      await expect(page.getByRole('heading', { name: 'Configurações', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
       await expect(page.locator('.sidebar')).toHaveJSProperty('inert', true);
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 480 });
         await page.goto('http://frontend.test/services.html');
         if (width === 390) await page.locator('[data-sidebar-toggle]').click();
-        const nav = page.getByRole('navigation', { name: 'Seções da gestão' });
+        const nav = page.getByRole('navigation', { name: 'Management sections' });
         const activeLink = nav.locator('a[aria-current="page"]');
         await expect(activeLink).toBeInViewport();
         const navBox = await nav.boundingBox();
@@ -407,13 +407,13 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(page.locator('form[data-track-unsaved]')).toHaveAttribute('data-dirty', 'true');
         expect(await values()).toEqual(['1']);
         const warning = page.waitForEvent('dialog', { timeout: 5000 });
-        const navigation = page.getByRole('link', { name: 'Cancelar', exact: true }).click({ noWaitAfter: true });
+        const navigation = page.getByRole('link', { name: 'Cancel', exact: true }).click({ noWaitAfter: true });
         const dialog = await warning;
         expect(dialog.type()).toBe('beforeunload');
         await dialog.dismiss();
         await navigation;
         await expect(page).toHaveURL(/form-(True|False)\.html$/);
-        await page.getByRole('button', { name: 'Próxima', exact: true }).click();
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
         await expect(option2).toBeEnabled();
         await option2.click();
         expect(await values()).toEqual(multiple ? ['1', '2'] : ['2']);

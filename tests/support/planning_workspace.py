@@ -15,7 +15,7 @@ from tests.support.planning import _tactical_content as _tactical_content
 def _grant_work_management(user) -> None:
     role, _ = AccessRole.objects.get_or_create(
         code="PLANNING_WORK_MANAGER_TEST",
-        defaults={"name": "Gestor de execução do planejamento"},
+        defaults={"name": "Planning execution manager"},
     )
     role.capabilities.add(
         *Capability.objects.filter(
@@ -99,7 +99,7 @@ def planning_world(request, django_db_setup, django_db_blocker):
     with django_db_blocker.unblock():
         atomic.__enter__()
         try:
-            unit = OrganizationUnit.objects.create(code="TIC", name="Tecnologia da Informação")
+            unit = OrganizationUnit.objects.create(code="TIC", name="Information Technology")
             active_world = unit, _build_planning_case(unit, make_superuser)
         except BaseException:
             transaction.set_rollback(True)
@@ -124,7 +124,7 @@ def planning_case(request, planning_world, unit, user_factory):
     locale = request.node.get_closest_marker("locale")
     if locale is None or locale.args:
         UserIdentity.objects.filter(user__in=fresh[:2]).update(
-            preferred_language=locale.args[0] if locale else "pt-br"
+            preferred_language=locale.args[0] if locale else "en"
         )
     return fresh
 

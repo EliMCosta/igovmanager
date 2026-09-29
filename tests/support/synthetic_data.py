@@ -1378,15 +1378,15 @@ def _seed_planning(context: SyntheticContext) -> None:
         cycle=cycle,
         kind=ICTPlanKind.CONSOLIDATED,
         code=CURRENT_PLANNING_CODE,
-        title="Planos de TI 2026–2027",
+        title="IT Plans 2026–2027",
         approval_body=body,
     )
     foundation = _checked(
         PlanningFoundationRevision,
         cycle=cycle,
         revision=1,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
+        ict_mission="Enable institutional goals through IT.",
+        ict_vision="Be a reference in digital government.",
         methodology=(
             "Participatory process based on the IT planning guide, with workshops, a needs "
             "inventory, and collective prioritization."

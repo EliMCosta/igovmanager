@@ -8,7 +8,7 @@ for (const width of [1440, 768, 390]) {
       test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, 'Requires isolated project-catalog-links.seed.py');
       const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, 'utf8'));
       const baseURL = process.env.ACCEPTANCE_BASE_URL;
-      const context = await browser.newContext({ locale: "pt-BR", baseURL, viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ locale: "en-US", baseURL, viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
       await context.addCookies([{ name: 'sessionid', value: fixture.session, url: baseURL }]);
       const page = await context.newPage();
       const errors = [];
@@ -21,7 +21,7 @@ for (const width of [1440, 768, 390]) {
         const editor = page.locator('[data-project-catalog-links]');
         const item = editor.locator(`[data-catalog-item="${fixture.product}"]`);
         await item.evaluate(element => { element.open = true; });
-        await expect(page.locator('[data-project-tabs] a').filter({ hasText: /^Versões e lançamentos$/ })).toHaveCount(0);
+        await expect(page.locator('[data-project-tabs] a').filter({ hasText: /^Versions and releases$/ })).toHaveCount(0);
         const version = page.locator(`input[data-version-toggle][value="${fixture.version}"]`);
         await version.uncheck();
         await version.focus();
@@ -31,9 +31,9 @@ for (const width of [1440, 768, 390]) {
         await expect(row.locator(`input[value="${fixture.releases[2]}"]`)).toHaveCount(0);
         const release = row.locator(`input[value="${fixture.releases[0]}"]`);
         await release.check();
-        await page.getByRole('button', { name: 'Salvar configurações', exact: true }).focus();
+        await page.getByRole('button', { name: 'Save settings', exact: true }).focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
+        await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
         await expect(version).toBeChecked();
         await expect(release).toBeChecked();
         await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
@@ -53,8 +53,8 @@ for (const width of [1440, 768, 390]) {
         await expect(release).not.toBeChecked();
         // An active project must keep a product or service contribution.
         await version.check();
-        await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();
-        await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
+        await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+        await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {
         await context.close();

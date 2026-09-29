@@ -33,17 +33,19 @@ def manager(user_factory, unit):
 @pytest.fixture
 def template(manager):
     template = FlowTemplate(
-        flow_type="contract-renewal", name="Renovação", safety_margin_days=2, is_default=True
+        flow_type="contract-renewal", name="Renewal", safety_margin_days=2, is_default=True
     )
     rows = [
         {
             "instance": FlowTemplateStep(
-                position=1, title="Consultar contratada", duration_days=2, assignee=manager
+                position=1, title="Consult the contractor", duration_days=2, assignee=manager
             )
         },
-        {"instance": FlowTemplateStep(position=2, title="Relatório", duration_days=3, assignee=manager)},
+        {"instance": FlowTemplateStep(position=2, title="Report", duration_days=3, assignee=manager)},
         {
-            "instance": FlowTemplateStep(position=3, title="Autorização", duration_days=1, assignee=manager),
+            "instance": FlowTemplateStep(
+                position=3, title="Authorization", duration_days=1, assignee=manager
+            ),
             "predecessors": "1, 2",
         },
     ]
@@ -81,7 +83,7 @@ def test_start_creates_every_task_with_planned_dates(manager, template, renewal)
     assert run.schedule_status == ScheduleStatus.ON_TRACK
     renewal.refresh_from_db()
     assert renewal.renewal_started_at == MONDAY
-    with pytest.raises(ValidationError, match="Já existe um fluxo em andamento"):
+    with pytest.raises(ValidationError, match="A flow is already running"):
         start(manager, renewal)
     # Runs are isolated from later template edits.
     template.steps.filter(code="2").update(duration_days=30)
@@ -176,7 +178,7 @@ def test_reproject_reads_do_not_grow_with_steps(manager, template, renewal):
 
 def test_closing_the_contract_cancels_the_flow(manager, template, renewal):
     run = start(manager, renewal)
-    close_contract(actor=manager, contract=renewal, reason="Encerrado")
+    close_contract(actor=manager, contract=renewal, reason="Closed")
     run.refresh_from_db()
     assert run.state == FlowRunState.CANCELLED
     assert set(Task.objects.filter(flow_step__run=run).values_list("status", flat=True)) == {
@@ -227,7 +229,7 @@ def test_settings_and_run_views_are_guarded(client, manager, template, renewal, 
     assert client.get(reverse("management:flow-template-list")).status_code == 403
     assert client.get(reverse("management:flow-run-detail", args=[run.pk])).status_code == 200
     page = client.get(reverse("management:contract-detail", args=[renewal.pk]))
-    assert "Abrir fluxo" in page.content.decode()
+    assert "Open flow" in page.content.decode()
     outsider = user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit)
     client.force_login(outsider)
     assert client.get(reverse("management:flow-run-detail", args=[run.pk])).status_code in {403, 404}
@@ -248,7 +250,7 @@ def test_admin_builds_a_template_in_settings(client, user_factory, manager):
     client.force_login(admin)
     data = {
         "flow_type": "contract-renewal",
-        "name": "Renovação simples",
+        "name": "Simple renewal",
         "safety_margin_days": "5",
         "is_default": "on",
         "active": "on",
@@ -259,7 +261,7 @@ def test_admin_builds_a_template_in_settings(client, user_factory, manager):
         # An untouched extra row, as the browser posts it.
         "steps-2-duration_days": "1",
     }
-    for index, (title, days, predecessors) in enumerate([("Consulta", "2", ""), ("Aditivo", "4", "")]):
+    for index, (title, days, predecessors) in enumerate([("Consultation", "2", ""), ("Amendment", "4", "")]):
         data |= {
             f"steps-{index}-position": str(index + 1),
             f"steps-{index}-title": title,
@@ -273,7 +275,7 @@ def test_admin_builds_a_template_in_settings(client, user_factory, manager):
         response.context["formset"].errors,
         response.context["formset"].non_form_errors(),
     )
-    template = FlowTemplate.objects.get(name="Renovação simples")
+    template = FlowTemplate.objects.get(name="Simple renewal")
     steps = list(template.steps.order_by("position"))
     assert [(s.code, s.duration_days) for s in steps] == [("1", 2), ("2", 4)]
     assert list(steps[1].predecessors.values_list("code", flat=True)) == ["1"]

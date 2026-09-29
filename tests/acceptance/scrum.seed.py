@@ -22,7 +22,7 @@ from tests.support.planning_helpers import plan_execution  # noqa: E402
 from work.services import create_project, create_task, transition_project  # noqa: E402
 
 if not Path(settings.DATABASES["default"]["NAME"]).name.startswith(("govtic_scrum_", "test_govtic_")):
-    raise RuntimeError("Use um banco isolado com prefixo govtic_scrum_")
+    raise RuntimeError("Use an isolated database with the govtic_scrum_ prefix")
 suffix = uuid4().hex[:8]
 actor = get_user_model().objects.create_user(username=f"scrum.{suffix}", password="scrum-browser-local")
 role = AccessRole.objects.create(code=f"SCRUM_BROWSER_{suffix}", name="Scrum acceptance manager")
@@ -39,7 +39,7 @@ today = timezone.localdate()
 project = create_project(
     actor=actor,
     code=f"SCRUM-{suffix}",
-    title="Projeto Scrum opcional",
+    title="Optional Scrum project",
     description="Acceptance",
     manager=actor,
     approach="SCRUM",
@@ -53,9 +53,9 @@ from tests.support import planning_helpers  # noqa: E402
 planning_helpers._counter = int(suffix, 16)
 plan_execution(project=project)
 project = transition_project(actor=actor, project=project, target_status="ACTIVE")
-task = create_task(actor=actor, project=project, title="Implementar atendimento", assignee=actor)
+task = create_task(actor=actor, project=project, title="Implement service desk", assignee=actor)
 delivery = create_task(
-    actor=actor, project=project, title="Entrega reutilizada", structure_type="PACKAGE", assignee=actor
+    actor=actor, project=project, title="Reused delivery", structure_type="PACKAGE", assignee=actor
 )
 client = Client()
 client.force_login(actor)

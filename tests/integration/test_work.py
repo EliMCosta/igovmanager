@@ -93,8 +93,8 @@ def test_project_task_checklist_and_terminal_rules(unit, user_factory):
     project = create_project(
         actor=admin,
         code="prj-1",
-        title="Implantação integrada",
-        description="Projeto de teste.",
+        title="Integrated rollout",
+        description="Test project.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -106,7 +106,7 @@ def test_project_task_checklist_and_terminal_rules(unit, user_factory):
         actor=manager,
         project=project,
         unit=unit,
-        title="Preparar entrega",
+        title="Prepare delivery",
         assignee=manager,
         start_date=today,
         due_date=today + timedelta(days=5),
@@ -114,7 +114,7 @@ def test_project_task_checklist_and_terminal_rules(unit, user_factory):
     from tests.support.task_workflow import policy
 
     policy(admin, project, require_checklist=True)
-    item = add_checklist_item(actor=manager, task=task, title="Validar aceite")
+    item = add_checklist_item(actor=manager, task=task, title="Validate acceptance")
 
     with pytest.raises(ValidationError, match="checklist"):
         transition_task(actor=manager, task=task, action="done")
@@ -138,8 +138,8 @@ def test_checklist_item_edit_remove_reorder_and_not_applicable(unit, user_factor
     project = create_project(
         actor=admin,
         code="prj-checklist",
-        title="Projeto checklist",
-        description="Projeto de teste.",
+        title="Checklist project",
+        description="Test project.",
         manager=manager,
         unit=unit,
         planned_start=today,
@@ -151,7 +151,7 @@ def test_checklist_item_edit_remove_reorder_and_not_applicable(unit, user_factor
         actor=manager,
         project=project,
         unit=unit,
-        title="Preparar entrega",
+        title="Prepare delivery",
         assignee=manager,
         start_date=today,
         due_date=today + timedelta(days=5),
@@ -159,26 +159,26 @@ def test_checklist_item_edit_remove_reorder_and_not_applicable(unit, user_factor
     from tests.support.task_workflow import policy
 
     policy(admin, project, require_checklist=True)
-    first = add_checklist_item(actor=manager, task=task, title="Validar aceite")
-    second = add_checklist_item(actor=manager, task=task, title="Revisar riscos")
+    first = add_checklist_item(actor=manager, task=task, title="Validate acceptance")
+    second = add_checklist_item(actor=manager, task=task, title="Review risks")
 
-    edit_checklist_item(actor=manager, item=first, title="Validar aceite formal")
+    edit_checklist_item(actor=manager, item=first, title="Validate formal acceptance")
     first.refresh_from_db()
-    assert first.title == "Validar aceite formal"
+    assert first.title == "Validate formal acceptance"
 
     move_checklist_item(actor=manager, item=second, direction="up")
     assert list(task.checklist.order_by("position").values_list("pk", flat=True)) == [second.pk, first.pk]
-    with pytest.raises(ValidationError, match="borda"):
+    with pytest.raises(ValidationError, match="edge"):
         move_checklist_item(actor=manager, item=second, direction="up")
 
-    with pytest.raises(ValidationError, match="aplica"):
+    with pytest.raises(ValidationError, match="does not apply"):
         set_checklist_item_not_applicable(actor=manager, item=first, not_applicable=True, reason="")
     set_checklist_item_not_applicable(
-        actor=manager, item=first, not_applicable=True, reason="Não se aplica a este escopo."
+        actor=manager, item=first, not_applicable=True, reason="Does not apply to this scope."
     )
     first.refresh_from_db()
     assert first.not_applicable
-    assert first.not_applicable_reason == "Não se aplica a este escopo."
+    assert first.not_applicable_reason == "Does not apply to this scope."
 
     second.refresh_from_db()
     second.completed_at = timezone.now()
@@ -192,13 +192,13 @@ def test_checklist_item_edit_remove_reorder_and_not_applicable(unit, user_factor
     events = set(TaskActivity.objects.filter(task=task).values_list("event_type", flat=True))
     assert {"CHECKLIST_EDITED", "CHECKLIST_REORDERED", "CHECKLIST_NOT_APPLICABLE"} <= events
 
-    with pytest.raises(ValidationError, match="imutáve"):
-        edit_checklist_item(actor=manager, item=first, title="Outro título")
-    with pytest.raises(ValidationError, match="imutáve"):
+    with pytest.raises(ValidationError, match="immutable"):
+        edit_checklist_item(actor=manager, item=first, title="Another title")
+    with pytest.raises(ValidationError, match="immutable"):
         remove_checklist_item(actor=manager, item=second)
-    with pytest.raises(ValidationError, match="imutáve"):
+    with pytest.raises(ValidationError, match="immutable"):
         move_checklist_item(actor=manager, item=first, direction="down")
-    with pytest.raises(ValidationError, match="imutáve"):
+    with pytest.raises(ValidationError, match="immutable"):
         set_checklist_item_not_applicable(actor=manager, item=first, not_applicable=False)
 
 
@@ -208,8 +208,8 @@ def test_checklist_item_removal_shrinks_the_list(unit, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     grant_work_management(admin)
     grant_work_management(manager, unit=unit)
-    task = create_task(actor=manager, title="Tarefa pessoal", unit=unit, assignee=manager)
-    item = add_checklist_item(actor=manager, task=task, title="Item removível")
+    task = create_task(actor=manager, title="Personal task", unit=unit, assignee=manager)
+    item = add_checklist_item(actor=manager, task=task, title="Removable item")
     remove_checklist_item(actor=manager, item=item)
     assert not task.checklist.filter(pk=item.pk).exists()
     assert TaskActivity.objects.filter(task=task, event_type="CHECKLIST_REMOVED").exists()
@@ -226,7 +226,7 @@ def test_pool_claim_is_single_winner(unit, user_factory):
     role = first.role_assignments.get(role=Role.GOVERNANCE_MANAGER).role
     task = create_task(
         actor=admin,
-        title="Atividade do pool",
+        title="Pool activity",
         unit=unit,
         required_role=role,
     )
@@ -245,9 +245,9 @@ def test_pool_claim_is_single_winner(unit, user_factory):
     assert task.assignee == first
     assert task.required_role == role
 
-    with pytest.raises(ValidationError, match="justificativa"):
+    with pytest.raises(ValidationError, match="justification"):
         return_task_to_pool(actor=first, task=task, justification="")
-    return_task_to_pool(actor=first, task=task, justification="Prioridade redistribuída.")
+    return_task_to_pool(actor=first, task=task, justification="Priority reallocated.")
     task.refresh_from_db()
     assert task.assignee is None
     assert task.status == TaskStatus.TODO
@@ -262,8 +262,8 @@ def test_governance_responsibility_is_materialized_and_source_managed(unit, user
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
         external_reference="CHG-WORK",
-        title="Mudança sincronizada",
-        description="Validar a materialização.",
+        title="Synchronized change",
+        description="Validate the materialization.",
         unit=unit,
         change_type=change_type,
         owner=owner,
@@ -277,7 +277,7 @@ def test_governance_responsibility_is_materialized_and_source_managed(unit, user
     assert task.assignee == owner
     assert task.origin == TaskOrigin.MODULE
     assert task.source_managed
-    with pytest.raises(ValidationError, match="módulo de origem"):
+    with pytest.raises(ValidationError, match="source module"):
         transition_task(actor=owner, task=task, action="done")
 
 
@@ -312,15 +312,15 @@ def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_f
             project = create_project(
                 actor=manager,
                 code=f"LIST-{Task.objects.count()}",
-                title="Lista",
-                description="Teste",
+                title="List",
+                description="Test",
                 manager=manager,
                 planned_start=today,
                 planned_end=today + timedelta(days=28),
             )
             create_task(
                 actor=manager,
-                title="Entrega",
+                title="Delivery",
                 assignee=manager,
                 project=project,
                 start_date=today,

@@ -433,7 +433,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     change.status = ChangeStatus.RETURNED
     change.returned_by = actor
     change.returned_at = timezone.now()
@@ -559,7 +559,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     measurement.state = MeasurementState.RETURNED
     measurement.returned_by = actor
     measurement.returned_at = timezone.now()
@@ -838,7 +838,7 @@ def return_contract_review(
     _ensure_contract_measurements_visible(review, actor)
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     review.state = MeasurementState.RETURNED
     review.returned_by = actor
     review.returned_at = timezone.now()
@@ -1042,7 +1042,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     plan.status = ContinuityPlanStatus.RETURNED
     plan.returned_by = actor
     plan.returned_at = timezone.now()
@@ -1192,7 +1192,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     evaluation.state = EvaluationState.RETURNED
     evaluation.returned_by = actor
     evaluation.returned_at = timezone.now()

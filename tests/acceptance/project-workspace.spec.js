@@ -19,33 +19,33 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   const projectURL = `/manage/portfolio/projects/${fixture.project}`;
   await page.goto(`${projectURL}/views/gantt/`);
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
-  await page.getByRole("button", { name: "Localizar no cronograma: Prepare integration", exact: true }).click();
+  await page.getByRole("button", { name: "Locate in schedule: Prepare integration", exact: true }).click();
   await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
-  await expect(page.locator("[data-gantt-selection]")).toContainText("Prioridade normal");
-  await expect(page.getByRole("heading", { name: "Dependências" })).toBeVisible();
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Priority normal");
+  await expect(page.getByRole("heading", { name: "Dependencies" })).toBeVisible();
   await page.locator("[data-gantt-scale]").selectOption("Month");
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
   await page.locator("[data-gantt-scale]").selectOption("Day");
-  await page.getByRole("button", { name: "Hoje", exact: true }).click();
-  await page.getByRole("button", { name: "Início", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.goto(`${projectURL}/views/kanban/`);
-  await page.getByLabel("Pesquisar", { exact: true }).fill("Validate integration");
-  await page.getByRole("button", { name: "Filtrar", exact: true }).click();
+  await page.getByLabel("Search", { exact: true }).fill("Validate integration");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await expect(page.locator("[data-task]")).toHaveCount(1);
-  await page.getByRole("link", { name: "Escopo e tarefas", exact: true }).click();
-  await expect(page.getByLabel("Pesquisar", { exact: true })).toHaveValue("Validate integration");
+  await page.getByRole("link", { name: "Scope and tasks", exact: true }).click();
+  await expect(page.getByLabel("Search", { exact: true })).toHaveValue("Validate integration");
   await expect(page.getByRole("link", { name: "Prepare integration", exact: true })).toHaveCount(0);
   await page.goto(`${projectURL}/views/kanban/`);
   const blocked = page.locator(`[data-task="${fixture.b}"]`);
   await expect(blocked.locator("[data-dependency-trigger]")).toBeVisible();
   await blocked.locator("summary").click();
   await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toBeDisabled();
-  await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toContainText("Dependência pendente");
+  await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toContainText("Dependence pending");
   const independent = page.locator(`[data-task="${fixture.c}"]`);
-  await page.getByLabel("Cartões compactos").check();
+  await page.getByLabel("Compact cards").check();
   await expect(page.locator("[data-project-board]")).toHaveClass(/is-compact/);
-  await page.getByLabel("Cartões compactos").uncheck();
+  await page.getByLabel("Compact cards").uncheck();
   await independent.locator("summary").focus();
   await page.keyboard.press("Enter");
   await independent.locator("select[name=target_status]").selectOption("IN_PROGRESS");
@@ -60,23 +60,23 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
   await handle.dragTo(page.locator("[data-status=WAITING] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
-  await page.getByLabel("Motivo da movimentação").fill("Impedimento identificado na homologação");
+  await page.getByLabel("Reason for moving").fill("Blocker found during acceptance testing");
   await Promise.all([
     page.waitForEvent("load"),
-    page.getByRole("button", { name: "Confirmar movimentação" }).click(),
+    page.getByRole("button", { name: "Confirm move" }).click(),
   ]);
   await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
   await page.goto(`${projectURL}/schedule/`);
-  await page.getByLabel(/^Tarefa\b/).selectOption(fixture.a);
+  await page.getByLabel(/^Task\b/).selectOption(fixture.a);
   const start = new Date(`${fixture.start}T12:00:00Z`);
   start.setUTCDate(start.getUTCDate() + 2);
   const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
-  await page.getByLabel(/^Novo início(?! do projeto)/).fill(start.toISOString().slice(0, 10));
-  await page.getByLabel(/^Novo término(?! do projeto)/).fill(end.toISOString().slice(0, 10));
-  await page.getByRole("button", { name: "Simular", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Impacto proposto" })).toBeVisible();
+  await page.getByLabel(/^New Start/).fill(start.toISOString().slice(0, 10));
+  await page.getByLabel(/^New End/).fill(end.toISOString().slice(0, 10));
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Proposed impact" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Aplicar cronograma" }).click();
+  await page.getByRole("button", { name: "Apply Schedule" }).click();
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -113,12 +113,12 @@ test("accessible scheduling, milestones, synchronized scrolling, and small scree
   const listBox = await row.boundingBox();
   const barBox = await page.locator(`.bar-wrapper[data-id="${rowId}"] .bar`).boundingBox();
   expect(Math.abs(listBox.y + listBox.height / 2 - barBox.y - barBox.height / 2)).toBeLessThan(2);
-  await expect(page.getByRole("button", { name: "Localizar no cronograma: Plan next delivery", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Locate in schedule: Plan next delivery", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.ganttXss)).toBeUndefined();
   await expect(page.locator("#project-gantt image, #project-gantt img")).toHaveCount(0);
-  await page.getByLabel("Pesquisar", { exact: true }).fill("tarefa inexistente");
-  await page.getByRole("button", { name: "Filtrar", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Nenhum item programado" })).toBeVisible();
+  await page.getByLabel("Search", { exact: true }).fill("nonexistent task");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No scheduled item" })).toBeVisible();
   await expect(page.locator("[data-gantt-scale]")).toBeDisabled();
   for (const tab of ["kanban", "gantt"]) {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -129,7 +129,7 @@ test("accessible scheduling, milestones, synchronized scrolling, and small scree
       await card.locator("summary").click();
       await expect(card.locator("select[name=target_status]")).toBeVisible();
     } else {
-      await page.getByRole("button", { name: "Localizar no cronograma: Prepare integration", exact: true }).click();
+      await page.getByRole("button", { name: "Locate in schedule: Prepare integration", exact: true }).click();
       await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
     }
   }
@@ -138,19 +138,19 @@ test("accessible scheduling, milestones, synchronized scrolling, and small scree
 
 test("collapsing hierarchy keeps groups, selection, and bars synchronized", async ({ page }) => {
   const tasks = [
-    { id: "stage", name: "Planejamento", group: true, type: "PACKAGE", ancestors: "" },
-    { id: "activity", name: "Requisitos", group: true, type: "ACTIVITY", ancestors: "stage" },
-    { id: "child", name: "Entrevistas", group: false, type: "ACTIVITY", ancestors: "activity stage" },
-    { id: "milestone", name: "Aprovação", group: false, type: "MILESTONE", ancestors: "" },
+    { id: "stage", name: "Planning", group: true, type: "PACKAGE", ancestors: "" },
+    { id: "activity", name: "Requirements", group: true, type: "ACTIVITY", ancestors: "stage" },
+    { id: "child", name: "Interviews", group: false, type: "ACTIVITY", ancestors: "activity stage" },
+    { id: "milestone", name: "Approval", group: false, type: "MILESTONE", ancestors: "" },
   ].map(task => ({ ...task, start: "2026-09-09", end: "2026-09-09", progress: 0,
-    status_label: "A fazer", assignee_name: "Equipe", priority_label: "Normal", url: "#",
+    status_label: "To do", assignee_name: "Team", priority_label: "Normal", url: "#",
     custom_class: "project-status-todo", dependencies: task.id === "milestone" ? ["child"] : [],
   }));
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.setContent(`<div class="project-timeline"><div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
-    <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
-    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt"></div></div>
+  await page.setContent(`<div class="project-timeline"><div data-hierarchy-controls><button data-hierarchy-all="expand">Expand All</button><button data-hierarchy-all="collapse">Collapse all</button></div>
+    <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button>
+    <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tasks</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Locate</button></div>`).join("")}</div><div id="project-gantt"></div></div>
     <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script></div>`);
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
@@ -165,7 +165,7 @@ test("collapsing hierarchy keeps groups, selection, and bars synchronized", asyn
   await expect(group).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator('[data-gantt-row="child"]')).toBeHidden();
   await expect(page.locator(".bar-wrapper")).toHaveCount(3);
-  await expect(page.locator("[data-gantt-selection]")).toContainText("Requisitos");
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Requirements");
   await page.locator('[data-hierarchy-toggle="stage"]').click();
   await expect(page.locator(".bar-wrapper")).toHaveCount(2);
   await page.locator('[data-hierarchy-toggle="stage"]').click();
@@ -185,13 +185,13 @@ test("collapsing hierarchy keeps groups, selection, and bars synchronized", asyn
 test("Kanban fits the viewport, scrolls by column, and restores expansion", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.setContent(`<main class="management-content">
-    <div class="content-heading"><h1>Projeto de teste</h1></div>
+    <div class="content-heading"><h1>Test project</h1></div>
     <nav class="ui-tabs ui-tabs-line mb-6">Kanban</nav>
-    <form class="filter-toolbar mb-4"><input placeholder="Pesquisar"></form>
-    <div class="project-summary">30 tarefas</div>
+    <form class="filter-toolbar mb-4"><input placeholder="Search"></form>
+    <div class="project-summary">30 tasks</div>
     <section class="project-board-view" data-project-viewport>
-      <div class="project-view-toolbar"><h2>Quadro de tarefas</h2><button data-project-expand aria-label="Expandir quadro" hidden><span data-action-label>Expandir quadro</span></button><span data-project-expand-message></span></div>
-      <div class="project-board" data-project-board>${["A fazer", "Concluída"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Tarefa ${index}</h4><p>Descrição da tarefa</p></article>`).join("")}</div></section>`).join("")}</div>
+      <div class="project-view-toolbar"><h2>Task board</h2><button data-project-expand aria-label="Expand board" hidden><span data-action-label>Expand board</span></button><span data-project-expand-message></span></div>
+      <div class="project-board" data-project-board>${["To do", "Done"].map(label => `<section class="project-column project-status-todo"><header class="project-column-heading"><h3>${label}</h3></header><div class="project-column-cards" tabindex="0">${Array.from({ length: 15 }, (_, index) => `<article class="project-card"><h4>Task ${index}</h4><p>Task description</p></article>`).join("")}</div></section>`).join("")}</div>
     </section></main>`);
   for (const path of ["static/css/govtic.css", "static/css/project-workspace.css"]) await page.addStyleTag({ path });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
@@ -216,11 +216,11 @@ test("Kanban fits the viewport, scrolls by column, and restores expansion", asyn
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await page.locator(".project-column-cards").last().evaluate(element => element.scrollTop)).toBe(0);
   const scroll = await cards.evaluate(element => element.scrollTop);
-  await page.getByRole("button", { name: "Expandir quadro" }).click();
+  await page.getByRole("button", { name: "Expand board" }).click();
   await expect(viewport).toHaveAttribute("data-project-view-mode", "workspace");
   await expect(viewport).toHaveAttribute("data-project-view-mode", "workspace");
-  await page.getByRole("button", { name: "Contrair" }).click();
-  await expect(page.getByRole("button", { name: "Expandir quadro" })).toBeFocused();
+  await page.getByRole("button", { name: "Collapse" }).click();
+  await expect(page.getByRole("button", { name: "Expand board" })).toBeFocused();
   expect(await cards.evaluate(element => element.scrollTop)).toBe(scroll);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -235,7 +235,7 @@ test("filters preserve package roles and hide overlays without visible tasks", a
   await expect(page.locator(".bar-wrapper")).toHaveCount(1);
   await expect(page.locator(".project-work-package")).toHaveCount(1);
   await expect(page.locator(".project-delivery-summary, [data-package-shadow]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
+  await page.getByRole("button", { name: "Edit Gantt", exact: true }).click();
   await expect(page.locator(".bar-wrapper")).toHaveCount(1);
   await expect(page.locator(".project-work-package")).toHaveCount(1);
   await expect(page.locator(".project-delivery-summary, [data-package-shadow]")).toHaveCount(0);

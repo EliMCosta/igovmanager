@@ -22,7 +22,7 @@ def test_analysis_scope_browsers(client, user_factory, scope_tree, live_server):
     services = services_for_tree(scope_tree)
     indicator_at(None, actor)
     indicator_at(scope_tree["tic"], actor)
-    scope_tree["tic"].name = "Tecnologia da Informação, Comunicação, Inovação e Transformação Digital"
+    scope_tree["tic"].name = "Information Technology, Communication, Innovation and Digital Transformation"
     scope_tree["tic"].save(update_fields=["name"])
     UserIdentity.objects.filter(user=actor).update(preferred_language="")
     client.force_login(actor)

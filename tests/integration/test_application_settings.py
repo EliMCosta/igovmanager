@@ -40,17 +40,17 @@ def test_settings_navigation_uses_only_new_web_paths(client, user_factory):
     assert client.get("/manage/integrations/").status_code == 404
 
     body = client.get(reverse("management:settings-overview")).content.decode()
-    assert "Usuários" in body
-    assert "Papéis e permissões" in body
-    assert "Integrações" in body
+    assert "Users" in body
+    assert "Roles and permissions" in body
+    assert "Integrations" in body
 
 
 @pytest.mark.django_db
 def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, other_unit, user_factory):
     role = AccessRole.objects.create(
         code="SERVICE_EDITOR_LOCAL",
-        name="Editor local de serviços",
-        description="Mantém serviços somente na unidade atribuída.",
+        name="Local service editor",
+        description="Maintains services only in the assigned unit.",
     )
     role.capabilities.add(
         Capability.objects.get(pk="portfolio.services.read"),
@@ -62,15 +62,15 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
 
     service_page = client.get(reverse("management:service-list")).content.decode()
     process_page = client.get(reverse("management:process-list")).content.decode()
-    assert "Novo serviço" in service_page
-    assert "Novo processo" not in process_page
+    assert "New service" in service_page
+    assert "New process" not in process_page
 
     allowed = client.post(
         "/api/v1/portfolio/services/",
         {
-            "name": "Serviço permitido",
+            "name": "Allowed service",
             "service_type": ServiceType.BUSINESS,
-            "description": "No escopo",
+            "description": "In scope",
             "unit": str(unit.pk),
             "criticality": "MEDIUM",
             "lifecycle": "ACTIVE",
@@ -80,9 +80,9 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     forbidden = client.post(
         "/api/v1/portfolio/services/",
         {
-            "name": "Serviço fora do escopo",
+            "name": "Out-of-scope service",
             "service_type": ServiceType.BUSINESS,
-            "description": "Fora do escopo",
+            "description": "Out of scope",
             "unit": str(other_unit.pk),
             "criticality": "MEDIUM",
             "lifecycle": "ACTIVE",
@@ -91,7 +91,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     )
     unrelated = client.post(
         "/api/v1/portfolio/processes/",
-        {"code": "PROC-X", "name": "Processo não autorizado", "unit": str(unit.pk)},
+        {"code": "PROC-X", "name": "Unauthorized process", "unit": str(unit.pk)},
         content_type="application/json",
     )
 
@@ -104,9 +104,9 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     denied_after_deactivation = client.post(
         "/api/v1/portfolio/services/",
         {
-            "name": "Serviço após desativação",
+            "name": "Service after deactivation",
             "service_type": ServiceType.BUSINESS,
-            "description": "Não deve ser criado",
+            "description": "Must not be created",
             "unit": str(unit.pk),
             "criticality": "MEDIUM",
             "lifecycle": "ACTIVE",
@@ -126,8 +126,8 @@ def test_responsible_api_creates_exactly_one_identity_record(client, user_factor
         "/api/v1/settings/users/",
         {
             "username": "api-reference-user",
-            "first_name": "Usuário",
-            "last_name": "de referência",
+            "first_name": "Reference",
+            "last_name": "User",
             "email": "reference@example.test",
             "is_active": True,
         },
@@ -143,8 +143,8 @@ def test_responsible_api_creates_exactly_one_identity_record(client, user_factor
 def test_access_administration_is_global_and_default_roles_are_editable(client, unit, user_factory):
     delegated_role = AccessRole.objects.create(
         code="SETTINGS_OPERATOR",
-        name="Operador de configurações",
-        description="Administra unidades, sem administrar acessos.",
+        name="Settings operator",
+        description="Manages units without managing access.",
     )
     delegated_role.capabilities.add(Capability.objects.get(pk="settings.units.read"))
     delegated = user_factory(role=None)
@@ -161,7 +161,7 @@ def test_access_administration_is_global_and_default_roles_are_editable(client, 
     assert roles.status_code == 200
     changed = client.patch(
         f"/api/v1/settings/roles/{Role.ADMIN}/",
-        {"name": "Administrador de acessos"},
+        {"name": "Access administrator"},
         content_type="application/json",
     )
     assert changed.status_code == 200
@@ -174,8 +174,8 @@ def test_access_role_api_normalizes_code_before_uniqueness_validation(client, us
     client.force_login(admin)
     payload = {
         "code": "CUSTOM_REVIEWER",
-        "name": "Revisor personalizado",
-        "description": "Papel usado para validar a normalização do código.",
+        "name": "Custom reviewer",
+        "description": "Role used to validate code normalization.",
         "active": True,
         "capabilities": [],
     }
@@ -196,12 +196,12 @@ def test_access_role_api_normalizes_code_before_uniqueness_validation(client, us
 def test_access_role_code_is_immutable_on_the_instance_that_created_it():
     role = AccessRole.objects.create(
         code="STABLE_CODE",
-        name="Papel de código estável",
-        description="Valida a imutabilidade após a primeira gravação.",
+        name="Stable code role",
+        description="Validates immutability after the first save.",
     )
     role.code = "RENAMED_CODE"
 
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="unchangeable"):
         role.save()
     assert AccessRole.objects.filter(pk="STABLE_CODE").exists()
     assert not AccessRole.objects.filter(pk="RENAMED_CODE").exists()
@@ -211,8 +211,8 @@ def test_access_role_code_is_immutable_on_the_instance_that_created_it():
 def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, user_factory):
     role = AccessRole.objects.create(
         code="BODY_MEMBER",
-        name="Membro de instância",
-        description="Permite atuação na unidade enquanto estiver ativo.",
+        name="Body member",
+        description="Allows acting in the unit while active.",
     )
     role.capabilities.add(
         Capability.objects.get(pk="governance.strategy.read"),
@@ -222,9 +222,9 @@ def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, use
     RoleAssignment.objects.create(user=user, role=role, unit=unit)
     body = GovernanceBody(
         code="BODY-1",
-        name="Instância de teste",
+        name="Test body",
         unit=unit,
-        mandate="Validar a elegibilidade por escopo.",
+        mandate="Validate eligibility by scope.",
         chair=user,
     )
     body.full_clean()
@@ -232,7 +232,7 @@ def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, use
     role.active = False
     role.save(update_fields=["active", "updated_at"])
 
-    with pytest.raises(ValidationError, match="deve atuar no escopo"):
+    with pytest.raises(ValidationError, match="must act within the scope"):
         body.full_clean()
 
 
@@ -275,8 +275,8 @@ def test_scoped_role_assignment_web_audit_serializes_unit(client, unit, user_fac
 def test_integration_manager_can_open_mapping_details(client, user_factory):
     role = AccessRole.objects.create(
         code="INTEGRATION_MANAGER",
-        name="Gestor de integrações",
-        description="Configura e opera integrações sem outras permissões.",
+        name="Integration manager",
+        description="Configures and operates integrations without other permissions.",
     )
     role.capabilities.add(
         Capability.objects.get(pk="settings.integrations.read"),
@@ -285,7 +285,7 @@ def test_integration_manager_can_open_mapping_details(client, user_factory):
     user = user_factory(role=None)
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     connection = GLPIConnection.objects.create(
-        name="GLPI de teste",
+        name="Test GLPI",
         base_url="https://glpi.example.test",
         version=GLPIVersion.V11,
     )
@@ -332,8 +332,8 @@ def test_role_assignment_api_uses_stable_code_and_ldap_assignment_is_read_only(c
 def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(settings, unit, user_factory):
     role = AccessRole.objects.create(
         code="LDAP_CUSTOM",
-        name="Papel LDAP personalizado",
-        description="Papel sincronizável pelo código estável.",
+        name="Custom LDAP role",
+        description="Role synchronizable by its stable code.",
     )
     role.capabilities.add(
         Capability.objects.get(pk="portfolio.services.read"),
@@ -349,7 +349,7 @@ def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(se
 
     role.active = False
     role.save(update_fields=["active", "updated_at"])
-    with pytest.raises(ImproperlyConfigured, match="inexistente ou inativo"):
+    with pytest.raises(ImproperlyConfigured, match="nonexistent or inactive"):
         LDAPBackend._sync_roles(user, ["govtic-custom"])
     assert RoleAssignment.objects.filter(pk=assignment.pk).exists()
 
@@ -378,11 +378,11 @@ def test_ldap_login_preserves_other_sessions_while_refreshing_identity(client, s
     assert client.get(reverse("management:help")).status_code == 200
 
     refreshed = _authenticate_directory_user(
-        settings, username="ana", attributes={"uid": ["ana"], "givenName": ["Ana atualizada"]}
+        settings, username="ana", attributes={"uid": ["ana"], "givenName": ["Ana updated"]}
     )
 
     assert refreshed.pk == user.pk
-    assert refreshed.first_name == "Ana atualizada"
+    assert refreshed.first_name == "Ana updated"
     assert not refreshed.has_usable_password()
     assert refreshed.password == original_password
     assert client.get(reverse("management:help")).status_code == 200
@@ -557,8 +557,8 @@ def test_access_role_web_rolls_back_when_semantic_audit_fails(client, user_facto
                 reverse("management:access-role-create"),
                 {
                     "code": "ROLLBACK_ROLE",
-                    "name": "Papel sujeito a rollback",
-                    "description": "Não deve persistir sem auditoria semântica.",
+                    "name": "Role subject to rollback",
+                    "description": "Must not persist without semantic auditing.",
                     "active": True,
                     "capabilities": [],
                 },
@@ -573,8 +573,8 @@ def test_matrix_change_rejects_users_who_already_hold_both_roles(client, user_fa
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
         code="AUDITOR_CUSTOM_ROLE",
-        name="Papel adicional do auditor",
-        description="Papel adicional sujeito à matriz editável.",
+        name="Additional auditor role",
+        description="Additional role subject to the editable matrix.",
     )
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
     client.force_login(admin)
@@ -583,7 +583,7 @@ def test_matrix_change_rejects_users_who_already_hold_both_roles(client, user_fa
         {
             "role_a": Role.AUDITOR,
             "role_b": role.code,
-            "reason": "Separar auditoria da operação.",
+            "reason": "Separate auditing from operations.",
             "active": True,
         },
         content_type="application/json",
@@ -600,13 +600,13 @@ def test_incompatible_role_cannot_be_reactivated_through_api(client, user_factor
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
         code="INACTIVE_INCOMPATIBLE_ROLE",
-        name="Papel incompatível inativo",
+        name="Inactive incompatible role",
         active=False,
     )
     SegregationRule.objects.create(
         role_a=AccessRole.objects.get(pk=Role.AUDITOR),
         role_b=role,
-        reason="Separar auditoria da operação.",
+        reason="Separate auditing from operations.",
     )
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
     client.force_login(admin)
@@ -629,12 +629,12 @@ def test_incompatibility_applies_across_distinct_units(client, unit, other_unit,
     auditor = user_factory(role=Role.AUDITOR, unit=None)
     role = AccessRole.objects.create(
         code="UNIT_INCOMPATIBLE_ROLE",
-        name="Papel incompatível em outra unidade",
+        name="Incompatible role in another unit",
     )
     SegregationRule.objects.create(
         role_a=AccessRole.objects.get(pk=Role.AUDITOR),
         role_b=role,
-        reason="A incompatibilidade vale para a pessoa inteira.",
+        reason="The incompatibility applies to the whole person.",
     )
     auditor.role_assignments.update(unit=unit)
     client.force_login(admin)
@@ -658,7 +658,7 @@ def test_incompatibility_applies_across_distinct_units(client, unit, other_unit,
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_incompatible_assignments_never_both_persist(user_factory):
     if connection.vendor != "postgresql":
-        pytest.skip("A serialização concorrente é validada no PostgreSQL.")
+        pytest.skip("Concurrent serialization is validated on PostgreSQL.")
     # Transactional tests flush data between cases, including the editable matrix.
     SegregationRule.objects.get_or_create(
         role_a_id=Role.EDITOR,

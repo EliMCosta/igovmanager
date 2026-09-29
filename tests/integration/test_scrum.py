@@ -28,12 +28,12 @@ def test_optional_activation_and_history(scrum_setup):
     item = item_for(actor, project)
     sprint = sprint_for(actor, project)
     act(actor, project, "start", sprint=sprint.pk)
-    with pytest.raises(ValidationError, match="Sprint ativa"):
+    with pytest.raises(ValidationError, match="active Sprint"):
         update_project(actor=actor, project=project, scrum_enabled=False)
-    act(actor, project, "cancel", sprint=sprint.pk, justification="Replanejamento")
+    act(actor, project, "cancel", sprint=sprint.pk, justification="Replanning")
     project = update_project(actor=actor, project=project, scrum_enabled=False)
     assert project.scrum_visible
-    with pytest.raises(ValidationError, match="Habilite"):
+    with pytest.raises(ValidationError, match="Enable"):
         act(actor, project, "archive", item=item.pk)
     project = update_project(
         actor=actor, project=project, approach="TRADITIONAL", manager_role="PROJECT_MANAGER"
@@ -51,7 +51,7 @@ def test_optional_activation_and_history(scrum_setup):
 
 def test_approach_requires_separate_deactivation(scrum_setup):
     actor, project = scrum_setup
-    with pytest.raises(ValidationError, match="Desative"):
+    with pytest.raises(ValidationError, match="Disable"):
         update_project(
             actor=actor,
             project=project,
@@ -63,7 +63,7 @@ def test_approach_requires_separate_deactivation(scrum_setup):
 
 def test_sprint_lifecycle_and_snapshots(scrum_setup):
     actor, project = scrum_setup
-    first, second = item_for(actor, project, "Primeiro"), item_for(actor, project, "Segundo")
+    first, second = item_for(actor, project, "First"), item_for(actor, project, "Second")
     sprint = sprint_for(actor, project)
     for item in [first, second]:
         act(actor, project, "allocate", sprint=sprint.pk, item=item.pk)
@@ -75,14 +75,14 @@ def test_sprint_lifecycle_and_snapshots(scrum_setup):
     assert not sprint.items.filter(allocated=True).exists()
     assert list(project.backlog_items.values_list("pk", flat=True)) == [first.pk, second.pk]
     act(actor, project, "reopen", item=first.pk)
-    save_scrum(actor=actor, project=project, kind="backlog", pk=first.pk, values={"title": "Mudou"})
+    save_scrum(actor=actor, project=project, kind="backlog", pk=first.pk, values={"title": "Changed"})
     entries[0].refresh_from_db()
-    assert entries[0].result["title"] == "Primeiro"
+    assert entries[0].result["title"] == "First"
     assert entries[0].result["state"] == "DONE"
     with pytest.raises(ValidationError):
         act(actor, project, "start", sprint=sprint.pk)
     with pytest.raises(ValidationError):
-        save_scrum(actor=actor, project=project, kind="sprints", pk=sprint.pk, values={"title": "Mudou"})
+        save_scrum(actor=actor, project=project, kind="sprints", pk=sprint.pk, values={"title": "Changed"})
     another = sprint_for(actor, project, "Sprint 2")
     act(actor, project, "allocate", sprint=another.pk, item=second.pk)
     assert project.activities.filter(event_type="SCRUM_ACTION").exists()
@@ -91,14 +91,14 @@ def test_sprint_lifecycle_and_snapshots(scrum_setup):
 def test_task_link_and_explicit_completion(scrum_setup):
     actor, project = scrum_setup
     item = item_for(actor, project)
-    other = item_for(actor, project, "Outra")
-    task = task_for(actor, project, "Executar")
+    other = item_for(actor, project, "Other")
+    task = task_for(actor, project, "Execute")
     act(actor, project, "link_task", item=item.pk, task=task.pk)
     act(actor, project, "link_task", item=other.pk, task=task.pk)
     act(actor, project, "link_task", item=item.pk, task=task.pk)
-    with pytest.raises(ValidationError, match="tarefas abertas"):
+    with pytest.raises(ValidationError, match="open tasks"):
         act(actor, project, "complete", item=item.pk)
-    with pytest.raises(ValidationError, match="mesmo projeto"):
+    with pytest.raises(ValidationError, match="same"):
         update_task(actor=actor, task=task, project=None)
     task = transition_task(actor=actor, task=task, action="start")
     task = transition_task(actor=actor, task=task, action="done")
@@ -106,7 +106,7 @@ def test_task_link_and_explicit_completion(scrum_setup):
     assert item.state == "PENDING"
     act(actor, project, "complete", item=item.pk)
     act(actor, project, "reopen", item=item.pk)
-    destination = project.tasks.get(title="Entrega principal")
+    destination = project.tasks.get(title="Main delivery")
     act(actor, project, "unlink_task", item=item.pk, task=task.pk, destination_parent=destination.pk)
     task.refresh_from_db()
     assert task.parent_id == destination.pk
@@ -115,9 +115,9 @@ def test_task_link_and_explicit_completion(scrum_setup):
 def test_cancelled_tasks_not_automatic_completion(scrum_setup):
     actor, project = scrum_setup
     item = item_for(actor, project)
-    task = task_for(actor, project, "Cancelada")
+    task = task_for(actor, project, "Cancelled")
     act(actor, project, "link_task", item=item.pk, task=task.pk)
-    transition_task(actor=actor, task=task, action="cancel", justification="Não necessária")
+    transition_task(actor=actor, task=task, action="cancel", justification="Not needed")
     item.refresh_from_db()
     assert item.state == "PENDING"
 
@@ -127,7 +127,7 @@ def test_validation_and_ordering(scrum_setup):
     a, b = item_for(actor, project, "A"), item_for(actor, project, "B")
     act(actor, project, "order_backlog", item=b.pk, direction="up")
     assert list(project.backlog_items.values_list("pk", flat=True)) == [b.pk, a.pk]
-    s, other = sprint_for(actor, project), sprint_for(actor, project, "Outra")
+    s, other = sprint_for(actor, project), sprint_for(actor, project, "Other")
     act(actor, project, "allocate", sprint=s.pk, item=a.pk)
     with pytest.raises(ProjectConflict):
         act(actor, project, "allocate", sprint=other.pk, item=a.pk)
@@ -148,7 +148,7 @@ def test_validation_and_ordering(scrum_setup):
             actor, project, end_date=project.planned_start.replace(year=project.planned_start.year - 1)
         )
     empty = sprint_for(actor, project, goal="")
-    with pytest.raises(ValidationError, match="objetivo"):
+    with pytest.raises(ValidationError, match="target"):
         act(actor, project, "start", sprint=empty.pk)
 
 
@@ -157,7 +157,7 @@ def test_permissions_and_restricted_tasks(scrum_setup, user_factory, client):
     viewer = user_factory(role=actor.role_assignments.first().role)
     ProjectMember.objects.create(project=project, user=viewer, added_by=actor)
     item = item_for(actor, project)
-    task = task_for(actor, project, "Restrita")
+    task = task_for(actor, project, "Restricted")
     act(actor, project, "link_task", item=item.pk, task=task.pk)
     assert scrum_data(project, viewer)["backlog"][0]["id"] == str(item.pk)
     with pytest.raises(PermissionDenied):
@@ -175,7 +175,7 @@ def test_permissions_and_restricted_tasks(scrum_setup, user_factory, client):
     client.force_login(actor)
     response = client.get(reverse("management:project-scrum-detail", args=[project.pk, "backlog", item.pk]))
     assert response.status_code == 200
-    assert "Restrita" not in without_analysis_html(response.content.decode())
+    assert "Restricted" not in without_analysis_html(response.content.decode())
 
 
 def test_api_and_html(scrum_setup, client):
@@ -186,7 +186,7 @@ def test_api_and_html(scrum_setup, client):
     assert response.status_code == 201, response.content
     item_id = response.json()["id"]
     response = client.patch(
-        base + f"scrum/backlog/{item_id}/", {"description": "Editado"}, content_type="application/json"
+        base + f"scrum/backlog/{item_id}/", {"description": "Edited"}, content_type="application/json"
     )
     assert response.status_code == 200
     response = client.post(
@@ -209,11 +209,11 @@ def test_api_and_html(scrum_setup, client):
         == 200
     )
     update_project(actor=actor, project=project, scrum_enabled=False)
-    response = client.post(base + "scrum/backlog/", {"title": "Bloqueado"}, content_type="application/json")
+    response = client.post(base + "scrum/backlog/", {"title": "Blocked"}, content_type="application/json")
     assert response.status_code == 400
     response = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"]))
-    assert "somente para consulta" in without_analysis_html(response.content.decode())
-    assert "Criar entrega" not in without_analysis_html(response.content.decode())
+    assert "for query only" in without_analysis_html(response.content.decode())
+    assert "Create Delivery" not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.postgres
@@ -221,9 +221,9 @@ def test_api_and_html(scrum_setup, client):
 @pytest.mark.parametrize("operation", ["start", "allocate"])
 def test_concurrent_sprints(scrum_setup, operation):
     if connection.vendor != "postgresql":
-        pytest.skip("Bloqueio concorrente exige PostgreSQL")
+        pytest.skip("Concurrent locking requires PostgreSQL")
     actor, project = scrum_setup
-    a, b = sprint_for(actor, project), sprint_for(actor, project, "Outra")
+    a, b = sprint_for(actor, project), sprint_for(actor, project, "Other")
     item = item_for(actor, project)
     barrier = Barrier(2)
 
@@ -292,13 +292,13 @@ def test_cross_project_links_rejected(scrum_setup):
     other = create_project(
         actor=actor,
         code="OTHER",
-        title="Outro projeto",
-        description="Outro projeto",
+        title="Other project",
+        description="Other project",
         manager=actor,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    task = task_for(actor, other, "Tarefa de outro projeto")
+    task = task_for(actor, other, "Task from another project")
     with pytest.raises(Http404):
         act(actor, project, "link_task", item=item.pk, task=task.pk)
     task.refresh_from_db()
@@ -310,7 +310,7 @@ def test_disabled_task_module_blocks_link_actions(scrum_setup, client):
 
     actor, project = scrum_setup
     item = item_for(actor, project)
-    task = task_for(actor, project, "Tarefa")
+    task = task_for(actor, project, "Task")
     ModuleConfiguration.objects.create(disabled_keys=["tasks"])
     client.force_login(actor)
     payload = {"operation": "link_task", "item": str(item.pk), "task": str(task.pk)}
@@ -330,7 +330,7 @@ def test_disabled_task_module_blocks_link_actions(scrum_setup, client):
             reverse("management:project-scrum-detail", args=[project.pk, "backlog", item.pk])
         ).content.decode()
     )
-    assert "Mover tarefa existente para esta entrega" not in body
+    assert "Move existing task to this delivery" not in body
 
 
 def test_closed_sprint_api_reads_and_rejects_edits(scrum_setup, client):
@@ -341,7 +341,7 @@ def test_closed_sprint_api_reads_and_rejects_edits(scrum_setup, client):
         base + "scrum/sprints/",
         {
             "title": "API Sprint",
-            "goal": "Objetivo",
+            "goal": "Goal",
             "start_date": project.planned_start.isoformat(),
             "end_date": project.planned_end.isoformat(),
         },
@@ -359,7 +359,7 @@ def test_closed_sprint_api_reads_and_rejects_edits(scrum_setup, client):
         assert response.status_code == 200
     assert (
         client.patch(
-            base + f"scrum/sprints/{sprint}/", {"title": "Alteração"}, content_type="application/json"
+            base + f"scrum/sprints/{sprint}/", {"title": "Change"}, content_type="application/json"
         ).status_code
         == 400
     )
@@ -371,11 +371,11 @@ def test_project_cannot_end_with_active_sprint(scrum_setup):
     actor, project = scrum_setup
     sprint = sprint_for(actor, project)
     act(actor, project, "start", sprint=sprint.pk)
-    with pytest.raises(ValidationError, match="Sprint ativa"):
+    with pytest.raises(ValidationError, match="active Sprint"):
         transition_project(actor=actor, project=project, target_status="COMPLETED")
     act(actor, project, "close", sprint=sprint.pk)
     project = transition_project(actor=actor, project=project, target_status="COMPLETED")
-    with pytest.raises(ValidationError, match="somente consulta"):
+    with pytest.raises(ValidationError, match="only allow consultation"):
         item_for(actor, project)
 
 
@@ -384,47 +384,47 @@ def test_delivery_identity_and_refinement(scrum_setup, client):
     from work.services import create_task
 
     actor, project = scrum_setup
-    item = item_for(actor, project, "Entrega única")
+    item = item_for(actor, project, "Single delivery")
     assert item.delivery.structure_type == "PACKAGE"
     assert item.delivery.project_id == project.pk
     assert Task.objects.filter(project=project, title=item.title).count() == 1
-    task = create_task(actor=actor, project=project, title="Refinar", assignee=actor, parent=item.delivery)
-    subtask = create_task(actor=actor, project=project, title="Detalhar", assignee=actor, parent=task)
+    task = create_task(actor=actor, project=project, title="Refine", assignee=actor, parent=item.delivery)
+    subtask = create_task(actor=actor, project=project, title="Detail", assignee=actor, parent=task)
     assert set(item.tasks.values_list("pk", flat=True)) == {task.pk, subtask.pk}
-    update_task(actor=actor, task=item.delivery, title="Resultado esperado")
+    update_task(actor=actor, task=item.delivery, title="Expected outcome")
     item.refresh_from_db()
-    assert item.title == "Resultado esperado"
+    assert item.title == "Expected outcome"
     client.force_login(actor)
     url = reverse("project-detail", args=[project.pk]) + f"scrum/backlog/{item.pk}/"
     response = client.get(url)
     assert response.status_code == 200
     assert response.json()["delivery_id"] == str(item.delivery_id)
-    assert response.json()["title"] == "Resultado esperado"
+    assert response.json()["title"] == "Expected outcome"
     response = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"]))
-    assert "Resultado esperado" in without_analysis_html(response.content.decode())
-    assert "Refinar" not in without_analysis_html(response.content.decode())
+    assert "Expected outcome" in without_analysis_html(response.content.decode())
+    assert "Refine" not in without_analysis_html(response.content.decode())
 
 
 def test_add_existing_delivery_and_reject_invalid_identity(scrum_setup):
     actor, project = scrum_setup
-    delivery = task_for(actor, project, "Existente", structure_type="PACKAGE")
+    delivery = task_for(actor, project, "Existing", structure_type="PACKAGE")
     item = save_scrum(actor=actor, project=project, kind="backlog", values={"delivery_id": delivery.pk})
     assert item.delivery_id == delivery.pk
-    with pytest.raises(ProjectConflict, match="já pertence"):
+    with pytest.raises(ProjectConflict, match="already belongs"):
         save_scrum(actor=actor, project=project, kind="backlog", values={"delivery_id": delivery.pk})
-    with pytest.raises(ValidationError, match="permanecer"):
+    with pytest.raises(ValidationError, match="remain"):
         update_task(
             actor=actor,
             task=delivery,
             structure_type="ACTIVITY",
-            parent=project.tasks.get(title="Entrega principal"),
+            parent=project.tasks.get(title="Main delivery"),
         )
     with pytest.raises(ValidationError):
         save_scrum(
             actor=actor,
             project=project,
             kind="backlog",
-            values={"delivery_id": delivery.pk, "title": "Duplicada"},
+            values={"delivery_id": delivery.pk, "title": "Duplicate"},
         )
 
 
@@ -433,41 +433,39 @@ def test_acceptance_guards_descendants_and_content(scrum_setup):
 
     actor, project = scrum_setup
     item = item_for(actor, project)
-    task = task_for(actor, project, "Executar", parent=item.delivery)
+    task = task_for(actor, project, "Execute", parent=item.delivery)
     transition_task(actor=actor, task=task, action="start")
     transition_task(actor=actor, task=task, action="done")
     item.refresh_from_db()
     assert item.delivery.status == "DONE"
     assert item.state == "PENDING"
-    update_task(actor=actor, task=item.delivery, description="Pronto para aceite")
+    update_task(actor=actor, task=item.delivery, description="Ready for acceptance")
     act(actor, project, "complete", item=item.pk)
-    with pytest.raises(ValidationError, match="Reabra"):
-        transition_task(actor=actor, task=task, action="reopen", justification="Novo trabalho")
-    with pytest.raises(ValidationError, match="Reabra"):
-        create_task(actor=actor, project=project, title="Novo trabalho", assignee=actor, parent=item.delivery)
-    with pytest.raises(ValidationError, match="Reabra"):
-        update_task(actor=actor, task=item.delivery, title="Alteração após aceite")
+    with pytest.raises(ValidationError, match="Reopen"):
+        transition_task(actor=actor, task=task, action="reopen", justification="New work")
+    with pytest.raises(ValidationError, match="Reopen"):
+        create_task(actor=actor, project=project, title="New work", assignee=actor, parent=item.delivery)
+    with pytest.raises(ValidationError, match="Reopen"):
+        update_task(actor=actor, task=item.delivery, title="Change after acceptance")
     act(actor, project, "reopen", item=item.pk)
-    new = create_task(
-        actor=actor, project=project, title="Novo trabalho", assignee=actor, parent=item.delivery
-    )
+    new = create_task(actor=actor, project=project, title="New work", assignee=actor, parent=item.delivery)
     assert item.tasks.filter(pk=new.pk).exists()
-    with pytest.raises(ValidationError, match="tarefas abertas"):
+    with pytest.raises(ValidationError, match="open tasks"):
         act(actor, project, "complete", item=item.pk)
 
 
 @pytest.mark.parametrize("parent_first", [True, False])
 def test_overlapping_sprint_allocations_rejected(scrum_setup, parent_first):
     actor, project = scrum_setup
-    parent = item_for(actor, project, "Entrega maior")
-    child = item_for(actor, project, "Entrega menor")
+    parent = item_for(actor, project, "Larger delivery")
+    child = item_for(actor, project, "Smaller delivery")
     update_task(actor=actor, task=child.delivery, parent=parent.delivery)
     first, second = (parent, child) if parent_first else (child, parent)
     sprint = sprint_for(actor, project)
-    other = sprint_for(actor, project, "Outra")
+    other = sprint_for(actor, project, "Other")
     act(actor, project, "allocate", item=first.pk, sprint=sprint.pk)
     for target in (sprint, other):
-        with pytest.raises(ProjectConflict, match="ancestral ou descendente"):
+        with pytest.raises(ProjectConflict, match="ancestral or descending"):
             act(actor, project, "allocate", item=second.pk, sprint=target.pk)
 
 
@@ -477,7 +475,7 @@ def test_reparenting_cannot_introduce_allocation_overlap(scrum_setup):
     sprint = sprint_for(actor, project)
     for item in (first, second):
         act(actor, project, "allocate", item=item.pk, sprint=sprint.pk)
-    with pytest.raises(ValidationError, match="ancestral ou descendente"):
+    with pytest.raises(ValidationError, match="ancestral or descending"):
         update_task(actor=actor, task=second.delivery, parent=first.delivery)
     second.delivery.refresh_from_db()
     assert second.delivery.parent_id is None
@@ -487,12 +485,12 @@ def test_operational_lists_exclude_packages_and_milestones(scrum_setup, client):
     from work.services import emit_deadline_alerts
 
     actor, project = scrum_setup
-    item = item_for(actor, project, "Pacote invisível na fila")
-    task = task_for(actor, project, "Trabalho executável")
+    item = item_for(actor, project, "Package hidden from the queue")
+    task = task_for(actor, project, "Executable work")
     milestone = task_for(
         actor,
         project,
-        "Marco do projeto",
+        "Project milestone",
         structure_type="MILESTONE",
         due_date=project.planned_start,
         start_date=project.planned_start,
@@ -522,7 +520,7 @@ def test_task_create_in_delivery_context_and_generic_type_guard(scrum_setup, cli
     client.force_login(actor)
     url = reverse("management:project-task-create", args=[project.pk]) + f"?parent={item.delivery_id}"
     payload = {
-        "title": "Criada no contexto",
+        "title": "Created in context",
         "assignee": actor.pk,
         "structure_type": "ACTIVITY",
         "priority": "NORMAL",
@@ -531,7 +529,7 @@ def test_task_create_in_delivery_context_and_generic_type_guard(scrum_setup, cli
     }
     assert client.post(url, payload).status_code == 302
     assert item.tasks.filter(title=payload["title"]).exists()
-    payload.update(title="Pacote indevido", structure_type="PACKAGE", project=str(project.pk))
+    payload.update(title="Improper package", structure_type="PACKAGE", project=str(project.pk))
     response = client.post(reverse("management:task-create"), payload)
     assert response.status_code == 200
     assert "structure_type" in response.context["form"].errors
@@ -539,7 +537,7 @@ def test_task_create_in_delivery_context_and_generic_type_guard(scrum_setup, cli
 
 def test_existing_delivery_form(scrum_setup, client):
     actor, project = scrum_setup
-    delivery = task_for(actor, project, "Entrega fora do backlog", structure_type="PACKAGE")
+    delivery = task_for(actor, project, "Delivery outside the backlog", structure_type="PACKAGE")
     client.force_login(actor)
     url = reverse("management:project-scrum-create", args=[project.pk, "backlog"]) + "?existing=1"
     assert client.post(url, {"delivery_id": str(delivery.pk)}).status_code == 302
@@ -549,7 +547,7 @@ def test_existing_delivery_form(scrum_setup, client):
 @pytest.mark.parametrize("historical", [False, True])
 def test_restricted_deliveries_hidden_across_scrum_views(scrum_setup, client, user_factory, historical):
     actor, project = scrum_setup
-    item = item_for(actor, project, "Entrega confidencial")
+    item = item_for(actor, project, "Confidential delivery")
     sprint = sprint_for(actor, project)
     act(actor, project, "allocate", item=item.pk, sprint=sprint.pk)
     if historical:
@@ -598,18 +596,18 @@ def test_accepted_delivery_cannot_lose_descendants_to_another_project(scrum_setu
 
     actor, project = scrum_setup
     item = item_for(actor, project)
-    child = task_for(actor, project, "Pacote filho", structure_type="PACKAGE", parent=item.delivery)
+    child = task_for(actor, project, "Child package", structure_type="PACKAGE", parent=item.delivery)
     act(actor, project, "complete", item=item.pk)
     other = create_project(
         actor=actor,
         code="OTHER",
-        title="Outro projeto",
-        description="Outro projeto",
+        title="Other project",
+        description="Other project",
         manager=actor,
         planned_start=project.planned_start,
         planned_end=project.planned_end,
     )
-    with pytest.raises(ValidationError, match="Reabra"):
+    with pytest.raises(ValidationError, match="Reopen"):
         update_task(actor=actor, task=child, project=other, parent=None)
     child.refresh_from_db()
     assert child.parent_id == item.delivery_id

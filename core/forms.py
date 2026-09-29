@@ -99,6 +99,7 @@ class TotpAuthenticationForm(AuthenticationForm):
                 )
             return
         if not verify_and_consume_totp(user, self.cleaned_data.get("totp", "")):
+            self.totp_requested = True  # keeps the collapsed TOTP field open on the login page
             clear_totp_verification(self.request, user)
             security_event(
                 "MFA_TOTP_FAILED", request=self.request, actor=user, reason="invalid_code", audit=True

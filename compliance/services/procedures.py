@@ -112,7 +112,7 @@ def review_revision(revision, actor, *, approve, notes=""):
     ):
         raise PermissionDenied(gettext("Only the designated reviewer can decide."))
     if not approve and not notes.strip():
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     revision.state, revision.notes = ("APPROVED" if approve else "RETURNED"), notes
     if approve:
         revision.approved_at = timezone.now()

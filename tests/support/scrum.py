@@ -15,7 +15,7 @@ def scrum_setup(project_setup):  # noqa: F811
     return actor, project
 
 
-def item_for(actor, project, title="Demanda"):
+def item_for(actor, project, title="Request"):
     return save_scrum(actor=actor, project=project, kind="backlog", values={"title": title})
 
 
@@ -37,7 +37,7 @@ def sprint_for(actor, project, title="Sprint 1", **values):
         actor=actor,
         project=project,
         kind="sprints",
-        values={"title": title, "goal": "Entregar valor", "start_date": start, "end_date": end, **values},
+        values={"title": title, "goal": "Deliver value", "start_date": start, "end_date": end, **values},
     )
 
 

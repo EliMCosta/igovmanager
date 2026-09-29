@@ -366,7 +366,7 @@ def review_diligence_response(
     if response.status != DiligenceResponseStatus.SUBMITTED:
         raise ValidationError(gettext("Only submitted answers can be reviewed."))
     if not approve and not notes.strip():
-        raise ValidationError(gettext("Tell me why you returned it."))
+        raise ValidationError(gettext("Provide a reason for returning this item."))
     response.status = DiligenceResponseStatus.APPROVED if approve else DiligenceResponseStatus.REJECTED
     response.review_notes = notes.strip()
     response.reviewed_by = actor

@@ -114,7 +114,7 @@ def test_task_list_deadline_filter_is_independent_from_due_date(client, user_fac
     assert [task.pk for task in soon_page.context["page"]] == [soon.pk]
 
     html = soon_page.content.decode()
-    assert "Prazo:" in html
+    assert "Deadline:" in html
 
 
 @pytest.mark.django_db
@@ -122,11 +122,7 @@ def test_manual_task_authorization_does_not_materialize_history(user_factory):
     user = user_factory()
     other = user_factory()
     Task.objects.bulk_create(
-        [
-            Task(title=f"Tarefa {index}", assignee=assignee)
-            for index in range(100)
-            for assignee in (user, other)
-        ]
+        [Task(title=f"Task {index}", assignee=assignee) for index in range(100) for assignee in (user, other)]
     )
     with patch.object(Task, "from_db", side_effect=AssertionError("Loaded task before pagination")):
         queryset = task_queryset_for_user(user)
@@ -150,8 +146,8 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
     project = create_project(
         actor=admin,
         code="QUERY",
-        title="Projeto",
-        description="Teste de acesso",
+        title="Project",
+        description="Access test",
         manager=owner,
         unit=unit,
         planned_start=today,
@@ -159,15 +155,15 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
     )
     ProjectMember.objects.create(project=project, user=executor, unit=unit, added_by=admin)
     tasks = [
-        Task(title="Pessoal", assignee=owner, unit=unit),
-        Task(title="Outra unidade", assignee=outsider, unit=other_unit),
-        Task(title="Projeto", assignee=owner, unit=unit, project=project),
+        Task(title="Personal", assignee=owner, unit=unit),
+        Task(title="Other unit", assignee=outsider, unit=other_unit),
+        Task(title="Project", assignee=owner, unit=unit, project=project),
         Task(title="Pool", required_role=role, unit=unit),
-        Task(title="Pool aguardando", required_role=role, unit=unit, status=TaskStatus.WAITING),
-        Task(title="Pool sem política", required_role=role, unit=other_unit),
-        Task(title="Projeto planejado", required_role=role, unit=unit, project=project),
+        Task(title="Waiting pool", required_role=role, unit=unit, status=TaskStatus.WAITING),
+        Task(title="Pool without policy", required_role=role, unit=other_unit),
+        Task(title="Planned project", required_role=role, unit=unit, project=project),
         Task(
-            title="Origem autorizada",
+            title="Authorized source",
             assignee=owner,
             source_managed=True,
             source_type="governance",
@@ -177,7 +173,7 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
             origin=TaskOrigin.MODULE,
         ),
         Task(
-            title="Origem negada ao seguidor",
+            title="Source denied to follower",
             assignee=owner,
             source_managed=True,
             source_type="governance",
@@ -186,7 +182,7 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
             origin=TaskOrigin.MODULE,
         ),
         Task(
-            title="Operação",
+            title="Operation",
             required_capability_id="operation.jobs.execute",
             source_managed=True,
             source_type="operation",
@@ -195,7 +191,7 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
             origin=TaskOrigin.OPERATION,
         ),
         Task(
-            title="Origem desconhecida",
+            title="Unknown source",
             assignee=owner,
             source_managed=True,
             source_type="unknown",
@@ -204,14 +200,14 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
             source_snapshot={"participant_ids": [follower.pk]},
             origin=TaskOrigin.MODULE,
         ),
-        Task(title="Pool capacidade", required_capability_id="governance.strategy.execute", unit=unit),
+        Task(title="Capability pool", required_capability_id="governance.strategy.execute", unit=unit),
     ]
     # Source rows decided in SQL (domain scope) and per object (dead jobs, planning needs).
     job = BackgroundJob.objects.create(job_type="query.fixture", status=JobStatus.DEAD)
     for index, (domain, scope) in enumerate((("decisoes", unit), ("decisoes", other_unit), ("", unit))):
         tasks.append(
             Task(
-                title=f"Governança {index}",
+                title=f"Governance {index}",
                 assignee=executor,
                 source_managed=True,
                 source_type="governance",
@@ -222,7 +218,7 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         )
     tasks += [
         Task(
-            title="Pool de governança",
+            title="Governance pool",
             required_role=role,
             source_managed=True,
             source_type="governance",
@@ -231,7 +227,7 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
             source_snapshot={"domain_key": "decisoes"},
         ),
         Task(
-            title="Necessidade restrita",
+            title="Restricted need",
             assignee=executor,
             source_managed=True,
             source_type="governance",
@@ -245,8 +241,8 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
     agile = create_project(
         actor=admin,
         code="QUERY-AGILE",
-        title="Ágil",
-        description="Teste de acesso",
+        title="Agile",
+        description="Access test",
         manager=owner,
         unit=unit,
         planned_start=today,
@@ -256,9 +252,9 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
     ProjectMember.objects.create(project=agile, user=executor, unit=unit, added_by=admin)
     agile_delivery = agile.tasks.get()
     tasks += [
-        Task(title="Ágil livre", unit=unit, project=agile, parent=agile_delivery),
-        Task(title="Ágil com papel", required_role=role, unit=unit, project=agile, parent=agile_delivery),
-        Task(title="Ágil outra unidade", unit=other_unit, project=agile, parent=agile_delivery),
+        Task(title="Open agile", unit=unit, project=agile, parent=agile_delivery),
+        Task(title="Agile with role", required_role=role, unit=unit, project=agile, parent=agile_delivery),
+        Task(title="Agile other unit", unit=other_unit, project=agile, parent=agile_delivery),
     ]
     delivery = project.tasks.get()
     for task in tasks:
@@ -414,8 +410,8 @@ def test_task_api_list_rows_match_detail_with_flat_queries(client, user_factory)
     project = create_project(
         actor=manager,
         code="API-LIST",
-        title="Lista",
-        description="Teste",
+        title="List",
+        description="Test",
         manager=manager,
         planned_start=today,
         planned_end=today + timedelta(days=90),
@@ -426,7 +422,7 @@ def test_task_api_list_rows_match_detail_with_flat_queries(client, user_factory)
         for index in range(count):
             task = create_task(
                 actor=manager,
-                title=f"Tarefa {Task.objects.count()}",
+                title=f"Task {Task.objects.count()}",
                 assignee=manager,
                 project=project,
                 start_date=today + timedelta(days=index * 3),

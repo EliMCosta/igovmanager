@@ -54,8 +54,8 @@ def _change(unit, owner, reviewer):
     start = timezone.now() + timedelta(days=1)
     change = ChangeAssessment.objects.create(
         external_reference="CHG-REASSIGN",
-        title="Atualizar balanceador",
-        description="Mudança registrada no GLPI.",
+        title="Update load balancer",
+        description="Change recorded in GLPI.",
         unit=unit,
         change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
         owner=owner,
@@ -72,18 +72,18 @@ def _change(unit, owner, reviewer):
 
 def _continuity_plan(unit, owner, reviewer):
     service = Service.objects.create(
-        name="Serviço contínuo", service_type=ServiceType.TECHNICAL, description="Serviço", unit=unit
+        name="Continuous service", service_type=ServiceType.TECHNICAL, description="Service", unit=unit
     )
     plan = ContinuityPlan.objects.create(
         code="PC-REASSIGN",
-        title="Plano de continuidade",
+        title="Continuity plan",
         service=service,
         unit=unit,
         owner=owner,
         strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
-        activation_criteria="Interrupção crítica.",
-        recovery_procedure="Restaurar e validar.",
-        communication_plan="Comunicar gestores.",
+        activation_criteria="Critical outage.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
         next_review=timezone.localdate() + timedelta(days=180),
     )
     return submit_continuity_plan(plan, owner, reviewer), "reviewer"
@@ -92,7 +92,7 @@ def _continuity_plan(unit, owner, reviewer):
 def _supplier_evaluation(unit, owner, reviewer):
     today = timezone.localdate()
     evaluation = SupplierEvaluation.objects.create(
-        supplier=Supplier.objects.create(legal_name="Fornecedor avaliado"),
+        supplier=Supplier.objects.create(legal_name="Evaluated supplier"),
         unit=unit,
         period_start=today - timedelta(days=30),
         period_end=today,
@@ -101,7 +101,7 @@ def _supplier_evaluation(unit, owner, reviewer):
         timeliness_score=3,
         support_score=4,
         compliance_score=3,
-        findings="Atrasos ocasionais.",
+        findings="Occasional delays.",
     )
     return submit_supplier_evaluation(evaluation, owner, reviewer), "reviewer"
 
@@ -115,13 +115,13 @@ def _guiding_document_revision(unit, owner, reviewer):
 
 def _audit(unit, owner):
     today = timezone.localdate()
-    program = ComplianceProgram.objects.create(code="REASSIGN", name="Programa de reatribuição", unit=unit)
+    program = ComplianceProgram.objects.create(code="REASSIGN", name="Reassignment program", unit=unit)
     engagement = ExternalAuditEngagement.objects.create(
         program=program,
         reference="AUD-REASSIGN",
-        title="Auditoria externa",
-        audit_firm="Auditoria Externa",
-        scope="Controles do programa.",
+        title="External audit",
+        audit_firm="External Auditors",
+        scope="Program controls.",
         starts_on=today - timedelta(days=10),
         status="REPORT_RECEIVED",
         registered_by=owner,
@@ -134,8 +134,8 @@ def _diligence(unit, owner, reviewer):
     diligence = ExternalAuditDiligence.objects.create(
         engagement=engagement,
         reference="DIL-REASSIGN",
-        title="Diligência",
-        request_text="Apresentar evidências.",
+        title="Diligence",
+        request_text="Submit evidence.",
         received_on=today - timedelta(days=5),
         response_due_date=today + timedelta(days=5),
         owner=owner,
@@ -149,7 +149,7 @@ def _finding_action(unit, owner, reviewer):
         engagement=engagement,
         program=engagement.program,
         reference="REL-REASSIGN",
-        title="Relatório de auditoria",
+        title="Audit report",
         issuer=engagement.audit_firm,
         issued_on=today - timedelta(days=5),
         received_on=today - timedelta(days=4),
@@ -165,16 +165,16 @@ def _finding_action(unit, owner, reviewer):
         program=engagement.program,
         external_report=report,
         reference="AE-REASSIGN",
-        title="Achado",
-        description="Falha apontada pela auditoria.",
+        title="Finding",
+        description="Failure pointed out by the audit.",
         owner=owner,
         response_due_date=today + timedelta(days=5),
         remediation_due_date=today + timedelta(days=20),
     )
     action = FindingAction.objects.create(
         finding=finding,
-        title="Providência",
-        description="Corrigir o controle.",
+        title="Remediation",
+        description="Fix the control.",
         owner=owner,
         due_date=today + timedelta(days=10),
     )
@@ -206,7 +206,7 @@ def test_task_reassignment_delegates_to_the_source_service(request, build, unit,
     RoleAssignment.objects.create(user=replacement, role_id=Role.COMPLIANCE_MANAGER)
     # Sees the source and takes part in tasks, but lacks the source's review/ownership rights.
     invalid = user_factory(role=Role.VIEWER)
-    participant = AccessRole.objects.create(code="TEST_TASK_PARTICIPANT", name="Participante")
+    participant = AccessRole.objects.create(code="TEST_TASK_PARTICIPANT", name="Participant")
     participant.capabilities.set(granular_codes_for_capability(TASK_PARTICIPATION))
     RoleAssignment.objects.create(user=invalid, role=participant)
     admin = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -226,7 +226,7 @@ def test_task_reassignment_delegates_to_the_source_service(request, build, unit,
         source.refresh_from_db()
         assert getattr(source, field) == current
 
-    assign_task(actor=admin, task=task, assignee=replacement, reason="Férias")
+    assign_task(actor=admin, task=task, assignee=replacement, reason="Vacation")
     source.refresh_from_db()
     task.refresh_from_db()
     assert getattr(source, field) == replacement
@@ -237,7 +237,7 @@ def test_task_reassignment_delegates_to_the_source_service(request, build, unit,
 
 
 def test_governance_body_members_must_act_in_body_scope(unit, other_unit, user_factory):
-    body = GovernanceBody.objects.create(code="CGOV-SCOPE", name="Comitê local", unit=unit)
+    body = GovernanceBody.objects.create(code="CGOV-SCOPE", name="Local committee", unit=unit)
     foreign = user_factory(role=Role.VIEWER, unit=other_unit)
     inactive = user_factory(role=Role.VIEWER, unit=unit)
     inactive.is_active = False
@@ -252,7 +252,7 @@ def test_governance_body_members_must_act_in_body_scope(unit, other_unit, user_f
 
 def test_need_links_lock_after_submission(planning_case):
     need = planning_case[4]
-    item = ConfigurationItem.objects.create(name="Item da necessidade", description="Item", unit=need.unit)
+    item = ConfigurationItem.objects.create(name="Need item", description="Item", unit=need.unit)
     assert need.state != "DRAFT"
     with pytest.raises(ValidationError), transaction.atomic():
         need.configuration_items.add(item)
@@ -270,7 +270,7 @@ def test_cycle_scope_locks_once_plans_exist(planning_case, other_unit):
         cycle.covered_units.add(other_unit)
     fresh = PlanningCycle.objects.create(
         code="PLAN-FRESH",
-        title="Ciclo sem planos",
+        title="Cycle without plans",
         mode=cycle.mode,
         scope="SELECTED_UNITS",
         template=cycle.template,
@@ -291,7 +291,7 @@ def test_cycle_scope_locks_once_plans_exist(planning_case, other_unit):
 def test_change_policy_targets_share_the_policy_unit(unit, other_unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     policy = ChangePolicy.objects.create(
-        title="Rotina",
+        title="Routine",
         unit=unit,
         owner=owner,
         code="ROUTINE",
@@ -303,12 +303,12 @@ def test_change_policy_targets_share_the_policy_unit(unit, other_unit, user_fact
         max_uses=1,
         preconditions="Backup",
         test_plan="Health check",
-        rollback_plan="Restaurar",
+        rollback_plan="Restore",
         review_due=timezone.localdate() + timedelta(days=20),
     )
     local = ConfigurationItem.objects.create(name="Local", description="Item", unit=unit).topology_node
     foreign = ConfigurationItem.objects.create(
-        name="Externo", description="Item", unit=other_unit
+        name="External", description="Item", unit=other_unit
     ).topology_node
     with pytest.raises(ValidationError), transaction.atomic():
         policy.allowed_nodes.add(foreign)
@@ -371,8 +371,8 @@ def test_imported_scf_catalog_relations_are_immutable(catalog_factory):
 
 def test_role_deactivation_is_refused_while_open_work_needs_it(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
-    role = AccessRole.objects.create(code="TEST_POOL_ROLE", name="Papel da fila")
-    task = Task.objects.create(title="Tarefa da fila", unit=unit, required_role=role)
+    role = AccessRole.objects.create(code="TEST_POOL_ROLE", name="Pool role")
+    task = Task.objects.create(title="Pool task", unit=unit, required_role=role)
     role.active = False
     with pytest.raises(ValidationError):
         role.save()
@@ -389,7 +389,7 @@ def test_role_deactivation_is_refused_while_open_work_needs_it(unit, user_factor
 
 def test_unit_deactivation_is_refused_while_it_performs_open_tasks(other_unit, user_factory):
     assignee = user_factory(role=Role.PROJECT_MANAGER)
-    task = Task.objects.create(title="Tarefa da unidade", unit=other_unit, assignee=assignee)
+    task = Task.objects.create(title="Unit task", unit=other_unit, assignee=assignee)
     other_unit.active = False
     with pytest.raises(ValidationError):
         other_unit.save()
@@ -407,15 +407,15 @@ def test_projects_and_tasks_cannot_be_deleted(unit, user_factory):
         approach="SCRUM",
         manager_role="SCRUM_MASTER",
         code="DEL-1",
-        title="Projeto protegido",
-        description="Teste",
+        title="Protected project",
+        description="Test",
         unit=unit,
         manager=actor,
         planned_start=today,
         planned_end=today + timedelta(days=30),
         created_by=actor,
     )
-    task = Task.objects.create(title="Tarefa avulsa", unit=unit, assignee=actor)
+    task = Task.objects.create(title="Standalone task", unit=unit, assignee=actor)
     for delete in (
         project.delete,
         task.delete,

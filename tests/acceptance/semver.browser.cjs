@@ -4,7 +4,7 @@ const fs = require('fs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const browser = await chromium.launch();
-  const context = await browser.newContext({viewport: {width: 1440, height: 1000}, locale: 'pt-BR'});
+  const context = await browser.newContext({viewport: {width: 1440, height: 1000}, locale: 'en-US'});
   await context.addCookies([{name: 'sessionid', value: data.session, url: data.base}]);
   const page = await context.newPage();
   const errors = [];
@@ -18,11 +18,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await go();
     const form = page.locator('form').filter({has: page.locator('input[name="label"]')});
     await expect(form.locator('input[name="label"]')).toHaveValue('1.0.1');
-    await page.getByText('Sugerir versão', {exact: true}).click();
+    await page.getByText('Suggest a version', {exact: true}).click();
     await page.locator('[data-semver-origin]').fill('1.0.0');
     await page.locator('[data-semver-change]').selectOption('minor');
     await page.locator('[data-semver-phase]').selectOption('beta');
-    await page.getByRole('button', {name: 'Usar sugestão', exact: true}).focus();
+    await page.getByRole('button', {name: 'Use suggestion', exact: true}).focus();
     await page.keyboard.press('Enter');
     await expect(form.locator('input[name="label"]')).toHaveValue('1.1.0-beta.1');
     await expect(form.locator('input[name="label"]')).toBeFocused();
@@ -38,7 +38,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await go();
     await form.locator('input[name="label"]').fill('1.1.0-beta.1');
     await form.locator('button[type="submit"]').click();
-    await expect(page.getByText('Esta versão já existe para este item.', {exact:true}).first()).toBeVisible();
+    await expect(page.getByText('This version already exists for this item.', {exact:true}).first()).toBeVisible();
     await expect(form.locator('input[name="label"]')).toHaveValue('1.1.0-beta.1');
     expect(errors).toEqual([]);
     const nojs = await browser.newContext({javaScriptEnabled:false});
@@ -59,7 +59,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       .filter({has: candidate.locator('input[name="label"]')})
       .locator('button[type="submit"]').click()));
     const conflicts = await Promise.all(contenders.map(candidate => candidate
-      .getByText('Esta versão já existe para este item.', {exact: true}).count()));
+      .getByText('This version already exists for this item.', {exact: true}).count()));
     expect(conflicts.filter(count => count > 0)).toHaveLength(1);
     for (let index = 0; index < contenders.length; index++) {
       if (conflicts[index]) {

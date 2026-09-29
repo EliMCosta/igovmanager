@@ -23,12 +23,12 @@ from governance.services.attention import _DashboardAccess, _scoped_guiding_docu
 @pytest.mark.django_db
 def test_api_protected_deletion_returns_conflict_and_preserves_records(client, unit, user_factory):
     supplier = Supplier.objects.create(
-        legal_name="Fornecedor protegido", tax_id="11222333000181", tax_country="BR"
+        legal_name="Protected supplier", tax_id="11222333000181", tax_country="BR"
     )
     contract = Contract.objects.create(
         number="PROTECTED",
         year=2026,
-        object="Objeto reservado",
+        object="Reserved object",
         supplier=supplier,
         unit=unit,
     )
@@ -36,11 +36,11 @@ def test_api_protected_deletion_returns_conflict_and_preserves_records(client, u
     response = client.delete(f"/api/v1/portfolio/suppliers/{supplier.pk}/")
     assert response.status_code == 409
     assert response.json()["error"]["status"] == 409
-    assert "Objeto reservado" not in response.content.decode()
+    assert "Reserved object" not in response.content.decode()
     assert Supplier.objects.filter(pk=supplier.pk).exists()
     assert Contract.objects.filter(pk=contract.pk).exists()
 
-    unused = Supplier.objects.create(legal_name="Fornecedor sem vínculos")
+    unused = Supplier.objects.create(legal_name="Supplier without links")
     assert client.delete(f"/api/v1/portfolio/suppliers/{unused.pk}/").status_code == 204
     assert not Supplier.objects.filter(pk=unused.pk).exists()
 
@@ -56,10 +56,10 @@ def test_api_requires_authentication(client):
 @pytest.mark.django_db
 def test_api_and_management_are_scoped_by_unit(client, unit, other_unit, user_factory):
     visible = Service.objects.create(
-        name="Serviço TIC", service_type=ServiceType.BUSINESS, description="Visível", unit=unit
+        name="TIC service", service_type=ServiceType.BUSINESS, description="Visible", unit=unit
     )
     hidden = Service.objects.create(
-        name="Serviço ADM", service_type=ServiceType.BUSINESS, description="Oculto", unit=other_unit
+        name="ADM service", service_type=ServiceType.BUSINESS, description="Hidden", unit=other_unit
     )
     reader = user_factory(role=Role.VIEWER, unit=unit)
     client.force_login(reader)
@@ -79,7 +79,7 @@ def test_read_only_role_cannot_create_service(client, unit, user_factory):
         {
             "name": "Indevido",
             "service_type": ServiceType.BUSINESS,
-            "description": "Não deve criar",
+            "description": "Must not create",
             "unit": str(unit.pk),
         },
     )
@@ -93,9 +93,9 @@ def test_architect_can_create_only_in_assigned_unit(client, unit, other_unit, us
     allowed = client.post(
         "/api/v1/portfolio/services/",
         {
-            "name": "Permitido",
+            "name": "Allowed",
             "service_type": ServiceType.BUSINESS,
-            "description": "Correto",
+            "description": "Correct",
             "unit": str(unit.pk),
             "criticality": "MEDIUM",
             "lifecycle": "ACTIVE",
@@ -106,7 +106,7 @@ def test_architect_can_create_only_in_assigned_unit(client, unit, other_unit, us
     forbidden = client.post(
         "/api/v1/portfolio/services/",
         {
-            "name": "Fora do escopo",
+            "name": "Out of scope",
             "service_type": ServiceType.BUSINESS,
             "description": "Errado",
             "unit": str(other_unit.pk),
@@ -123,36 +123,36 @@ def test_supplier_registry_is_common_but_contracts_and_topology_stay_in_scope(
     client, unit, other_unit, user_factory
 ):
     visible_supplier = Supplier.objects.create(
-        legal_name="Fornecedor TIC", tax_id="11222333000181", tax_country="BR"
+        legal_name="TIC supplier", tax_id="11222333000181", tax_country="BR"
     )
     hidden_supplier = Supplier.objects.create(
-        legal_name="Fornecedor ADM", tax_id="19131243000197", tax_country="BR"
+        legal_name="ADM supplier", tax_id="19131243000197", tax_country="BR"
     )
     Contract.objects.create(number="1", year=2026, object="TIC", supplier=visible_supplier, unit=unit)
     Contract.objects.create(number="2", year=2026, object="ADM", supplier=hidden_supplier, unit=other_unit)
     visible_service = Service.objects.create(
-        name="Serviço visível",
+        name="Visible service",
         service_type=ServiceType.BUSINESS,
-        description="Visível",
+        description="Visible",
         unit=unit,
     )
     hidden_service = Service.objects.create(
-        name="Dependência oculta",
+        name="Hidden dependency",
         service_type=ServiceType.TECHNICAL,
-        description="Oculta",
+        description="Hidden",
         unit=other_unit,
     )
     TopologyEdge.objects.create(
         source=visible_service.topology_node,
         target=hidden_service.topology_node,
         relation=RelationKind.DEPENDS_ON,
-        notes="Detalhes restritos da dependência oculta.",
+        notes="Restricted details of the hidden dependency.",
     )
     reader = user_factory(role=Role.VIEWER, unit=unit)
     client.force_login(reader)
 
     suppliers = client.get("/api/v1/portfolio/suppliers/").json()["results"]
-    assert {item["legal_name"] for item in suppliers} == {"Fornecedor TIC", "Fornecedor ADM"}
+    assert {item["legal_name"] for item in suppliers} == {"TIC supplier", "ADM supplier"}
     graph = client.get(f"/api/v1/management/topology/nodes/{visible_service.topology_node.pk}/graph/").json()
     graph_ids = {item["data"]["id"] for item in graph["nodes"]}
     assert str(visible_service.topology_node.pk) in graph_ids
@@ -164,7 +164,7 @@ def test_supplier_registry_is_common_but_contracts_and_topology_stay_in_scope(
     assert topology.status_code == 200
     topology_body = topology.content.decode()
     assert hidden_service.name not in topology_body
-    assert "Detalhes restritos" not in topology_body
+    assert "Restricted details" not in topology_body
     supplier_page = client.get(f"/manage/portfolio/suppliers/{hidden_supplier.pk}/")
     assert supplier_page.status_code == 200
     assert not supplier_page.context["contracts"].exists()
@@ -173,9 +173,9 @@ def test_supplier_registry_is_common_but_contracts_and_topology_stay_in_scope(
 @pytest.mark.django_db
 def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_factory):
     service = Service.objects.create(
-        name="Somente leitura",
+        name="Read only",
         service_type=ServiceType.BUSINESS,
-        description="Pertence a outra unidade",
+        description="Belongs to another unit",
         unit=other_unit,
     )
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
@@ -191,9 +191,9 @@ def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_f
     create_response = client.post(
         reverse("management:service-create"),
         {
-            "name": "Criação indevida",
+            "name": "Improper creation",
             "service_type": ServiceType.BUSINESS,
-            "description": "Não deve ser criada",
+            "description": "Must not be created",
             "unit": str(other_unit.pk),
             "criticality": "MEDIUM",
             "lifecycle": "ACTIVE",
@@ -205,14 +205,14 @@ def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_f
     assert delete_response.status_code == 405  # catalogue items retire instead of being deleted
     assert service.unit == other_unit
     assert create_response.status_code == 200
-    assert not Service.objects.filter(name="Criação indevida").exists()
+    assert not Service.objects.filter(name="Improper creation").exists()
 
 
 @pytest.mark.django_db
 def test_contract_record_and_inspection_capabilities_remain_separate(client, unit, user_factory):
     manager_role = AccessRole.objects.create(
         code="CONTRACT_RECORD_EDITOR",
-        name="Editor de contratos",
+        name="Contract editor",
     )
     manager_role.capabilities.add(
         Capability.objects.get(pk="contracts.records.read"),
@@ -220,7 +220,7 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
     )
     inspector_role = AccessRole.objects.create(
         code="CONTRACT_INSPECTION_EDITOR",
-        name="Fiscal de contratos",
+        name="Contract inspector",
     )
     inspector_role.capabilities.add(
         Capability.objects.get(pk="contracts.inspection.read"),
@@ -230,11 +230,11 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
     inspector = user_factory(role=None)
     RoleAssignment.objects.create(user=manager, role=manager_role, unit=unit)
     RoleAssignment.objects.create(user=inspector, role=inspector_role, unit=unit)
-    supplier = Supplier.objects.create(legal_name="Fornecedor segregado")
+    supplier = Supplier.objects.create(legal_name="Segregated supplier")
     contract = Contract.objects.create(
         number="71",
         year=2026,
-        object="Contrato com permissões segregadas",
+        object="Contract with segregated permissions",
         supplier=supplier,
         unit=unit,
     )
@@ -246,14 +246,14 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
     client.force_login(inspector)
     denied_contract_update = client.patch(
         f"/api/v1/portfolio/contracts/{contract.pk}/",
-        {"notes": "Alteração indevida pelo fiscal."},
+        {"notes": "Improper change by the inspector."},
         content_type="application/json",
     )
 
     client.force_login(manager)
     allowed_contract_update = client.patch(
         f"/api/v1/portfolio/contracts/{contract.pk}/",
-        {"notes": "Alteração autorizada pelo gestor."},
+        {"notes": "Change authorized by the manager."},
         content_type="application/json",
     )
     denied_instrument_delete = client.delete(f"/api/v1/portfolio/instruments/{instrument.pk}/")
@@ -277,9 +277,9 @@ def _unit_draft_governance(owner, unit):
     )
     body = GovernanceBody.objects.create(
         code="CGTIC-DRAFT",
-        name="Comitê restrito da unidade",
+        name="Unit-restricted committee",
         unit=unit,
-        mandate="Delibera apenas no escopo da unidade.",
+        mandate="Deliberates only within the unit scope.",
     )
     return instrument, body
 
@@ -318,8 +318,8 @@ def test_empty_custom_role_cannot_read_unit_draft_normatives(client, unit, user_
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     empty_role = AccessRole.objects.create(
         code="EMPTY_CUSTOM",
-        name="Papel sem capacidades",
-        description="Atribuição sem permissões de leitura de governança.",
+        name="Role without capabilities",
+        description="Assignment without governance read permissions.",
     )
     holder = user_factory(role=None)
     RoleAssignment.objects.create(user=holder, role=empty_role, unit=None)

@@ -166,7 +166,7 @@ def test_cycle_update_requires_authority_over_the_requested_scope(unit, other_un
         suffix="SCOPE",
     )
 
-    with pytest.raises(PermissionDenied, match="mover o planejamento"):
+    with pytest.raises(PermissionDenied, match="move planning to this scope"):
         ensure_cycle_update_scope(
             manager,
             cycle,
@@ -190,19 +190,19 @@ def test_planning_form_cancellations_return_to_the_contextual_phase(client, unit
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Método",
-        organizational_strategies="Estratégia",
-        work_plan="Plano de trabalho",
+        ict_mission="Enable institutional objectives through IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
         work_start=timezone.localdate(),
         work_end=timezone.localdate() + timedelta(days=30),
         created_by=manager,
     )
     campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
-        title="Campanha contextual",
-        instructions="Instruções",
+        title="Contextual campaign",
+        instructions="Instructions",
         starts_on=timezone.localdate(),
         ends_on=timezone.localdate() + timedelta(days=15),
         created_by=manager,
@@ -304,9 +304,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     revision = _revision(plan, foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
     linked_service = Service.objects.create(
-        name="Serviço vinculado ao objetivo",
+        name="Service linked to the objective",
         service_type="BUSINESS",
-        description="Serviço usado para validar a imutabilidade do vínculo.",
+        description="Service used to validate the immutability of the link.",
         unit=unit,
     )
     objective.services.add(linked_service)
@@ -326,10 +326,10 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         execution_scope=action.execution_scope,
         code="ACAO-RESTRITA",
         estimated_person_days=1,
-        monitoring_method="Monitoramento mensal reservado",
-        handover_requirements="Aceite operacional documentado",
-        title="Ação reservada",
-        description="Detalhes reservados da ação.",
+        monitoring_method="Restricted monthly monitoring",
+        handover_requirements="Documented operational acceptance",
+        title="Restricted action",
+        description="Restricted action details.",
         owner=manager,
         planned_start=revision.start_date,
         planned_end=revision.start_date + timedelta(days=90),
@@ -338,9 +338,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     restricted_action.needs.add(need)
     PlanningStrategicTheme.objects.create(
         plan_revision=revision,
-        code="SEGREDO",
-        title="Tema que não pode sair no portal",
-        description="CONTEUDO-RESTRITO-NAO-PUBLICAR",
+        code="SECRET",
+        title="Theme that must not reach the portal",
+        description="RESTRICTED-CONTENT-DO-NOT-PUBLISH",
         visibility=PlanningVisibility.RESTRICTED,
     )
 
@@ -349,8 +349,8 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     revision.refresh_from_db()
     assert revision.state == ICTPlanRevisionState.APPROVED
     assert len(revision.snapshot_sha256) == 64
-    assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" in str(revision.snapshot["restricted"])
-    assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(revision.snapshot["public"])
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" in str(revision.snapshot["restricted"])
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in str(revision.snapshot["public"])
     assert revision.snapshot["restricted"]["indicators"]
     assert revision.snapshot["public"]["indicators"] == []
     assert all(goal["indicators"] for goal in revision.snapshot["public"]["goals"])
@@ -360,7 +360,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     client.force_login(reader)
     api_revision = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
     assert api_revision.status_code == 200
-    assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(api_revision.json()["snapshot"])
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in str(api_revision.json()["snapshot"])
     for tab in (
         "overview",
         "preparation",
@@ -388,14 +388,14 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         if tab == "plan":
             assert reverse("management:objective-detail", args=[objective.objective_id]) in body
     client.logout()
-    with pytest.raises(ValidationError, match="imutáveis"):
-        revision.presentation = "Tentativa de adulteração"
+    with pytest.raises(ValidationError, match="immutable"):
+        revision.presentation = "Tampering attempt"
         revision.save()
-    with pytest.raises(ValidationError, match="imutáveis"):
+    with pytest.raises(ValidationError, match="immutable"):
         with transaction.atomic():
             objective.services.clear()
-    with pytest.raises(ValidationError, match="imutáveis"):
-        score_need(need, manager, {"VALOR": (0, "Tentativa tardia")})
+    with pytest.raises(ValidationError, match="immutable"):
+        score_need(need, manager, {"VALOR": (0, "Late attempt")})
 
     first_generation = generate_plan_artifacts(revision)
     second_generation = generate_plan_artifacts(revision)
@@ -413,7 +413,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     approve(publication, publisher)
     detail = client.get(reverse("public:planning-detail", args=[plan.slug]))
     assert detail.status_code == 200
-    assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in without_analysis_html(detail.content.decode())
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in without_analysis_html(detail.content.decode())
     assert (
         client.get(
             reverse("public:planning-detail", args=[plan.slug]),
@@ -429,7 +429,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         revision,
         manager,
         kind=PlanningArtifactKind.SIGNED_PUBLIC,
-        upload=_blank_pdf("plano-assinado.pdf"),
+        upload=_blank_pdf("signed-plan.pdf"),
     )
     assert signed_artifact.sha256 != public_artifact.sha256
     pinned_download = client.get(reverse("public:planning-download", args=[plan.slug]))
@@ -442,7 +442,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         action=action,
         status=PlanningActionStatus.ACTIVE,
         progress_percent=25,
-        narrative="Execução provisória em andamento.",
+        narrative="Provisional execution in progress.",
         evidence_url="https://evidencias.example.invalid/execucao",
         updated_by=manager,
     )
@@ -451,7 +451,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         action=restricted_action,
         status=PlanningActionStatus.ACTIVE,
         progress_percent=10,
-        narrative="ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR",
+        narrative="RESTRICTED-MONITORING-DO-NOT-SHOW",
         updated_by=manager,
     )
     manager.set_unusable_password()
@@ -463,8 +463,8 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
             "objective_version": str(objective.pk),
             "status": "ACTIVE",
             "progress_percent": 25,
-            "deviation_reason": "Entrega ainda não refletida na medição oficial.",
-            "narrative": "Objetivo acompanhado no período.",
+            "deviation_reason": "Delivery not yet reflected in the official measurement.",
+            "narrative": "Objective monitored in the period.",
             "evidence_url": "https://evidencias.example.invalid/objetivo",
         },
     )
@@ -477,10 +477,10 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         manager,
         commitment=indicator,
         actual_value=Decimal("99.7500"),
-        narrative="Disponibilidade apurada no período.",
+        narrative="Availability measured in the period.",
     )
     set_planning_indicator_measurement(
-        period, manager, commitment=kpi, actual_value=Decimal("80"), narrative="Redundância apurada."
+        period, manager, commitment=kpi, actual_value=Decimal("80"), narrative="Redundancy measured."
     )
     submit_monitoring_period(period, manager, approver)
     indicator_measurement.measurement.refresh_from_db()
@@ -490,15 +490,15 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         raw_domain="indicadores",
     )["tasks"]
     period.refresh_from_db()
-    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(period.snapshot["restricted"])
-    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(period.snapshot["internal"])
+    assert "RESTRICTED-MONITORING-DO-NOT-SHOW" in str(period.snapshot["restricted"])
+    assert "RESTRICTED-MONITORING-DO-NOT-SHOW" not in str(period.snapshot["internal"])
     client.force_login(reader)
     monitoring_api = client.get(f"/api/v1/management/planning/periods/{period.pk}/")
     assert monitoring_api.status_code == 200
-    assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(monitoring_api.json()["snapshot"])
+    assert "RESTRICTED-MONITORING-DO-NOT-SHOW" not in str(monitoring_api.json()["snapshot"])
     monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
     assert monitoring_page.status_code == 200
-    assert b"ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in monitoring_page.content
+    assert b"RESTRICTED-MONITORING-DO-NOT-SHOW" not in monitoring_page.content
     decide_monitoring_period(period, approver, **_decision("ATA-MONITORAMENTO"))
     indicator_measurement.measurement.refresh_from_db()
     assert indicator_measurement.measurement.state == "APPROVED"
@@ -508,10 +508,10 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert objective.objective.status == "ACTIVE"
     assert objective.objective.progress_percent == 25
     assert objective.objective.last_monitoring_period == period
-    with pytest.raises(ValidationError, match="não aceita atualizações"):
-        update.narrative = "Adulteração posterior"
+    with pytest.raises(ValidationError, match="does not accept updates"):
+        update.narrative = "Later tampering"
         update.save()
-    with pytest.raises(ValidationError, match="não aceita exclusões"):
+    with pytest.raises(ValidationError, match="does not accept deletions"):
         update.delete()
 
     remaining_periods = list(revision.monitoring_periods.order_by("period_start")[1:4])
@@ -523,7 +523,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
                 action=monitored_action,
                 status=PlanningActionStatus.ACTIVE,
                 progress_percent=progress,
-                narrative="Atualização completa do período.",
+                narrative="Complete update for the period.",
                 updated_by=manager,
             )
         PlanningObjectiveUpdate.objects.create(
@@ -531,8 +531,8 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
             objective_version=objective,
             status=status,
             progress_percent=progress,
-            narrative="Atualização cronológica do objetivo.",
-            deviation_reason="Entregas ainda não refletidas na medição oficial.",
+            narrative="Chronological update of the objective.",
+            deviation_reason="Deliveries not yet reflected in the official measurement.",
             updated_by=manager,
         )
         for commitment in (indicator, kpi):
@@ -541,7 +541,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
                 manager,
                 commitment=commitment,
                 actual_value=Decimal("99.8000"),
-                narrative="Atualização completa do indicador.",
+                narrative="Complete update of the indicator.",
             )
 
     later_period = remaining_periods[1]
@@ -662,7 +662,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     strategic_v1 = _revision(strategic_plan, foundation, manager)
     objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
 
-    with pytest.raises(ValidationError, match="deve estar aprovado"):
+    with pytest.raises(ValidationError, match="shall be approved"):
         _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
 
     submit_plan_revision(strategic_v1, manager, approver)
@@ -684,9 +684,9 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     duplicate_code_objective_version = ICTStrategicObjectiveVersion.objects.create(
         objective=duplicate_code_objective,
         plan_revision=strategic_v2,
-        title="Objetivo homônimo de outra unidade",
-        description="Comprova que o realinhamento usa a identidade do objetivo.",
-        target_description="Preservar o vínculo com o objetivo canônico correto.",
+        title="Same-code objective from another unit",
+        description="Proves that realignment uses the objective identity.",
+        target_description="Keep the link to the correct canonical objective.",
         start_date=strategic_v2.start_date,
         target_date=strategic_v2.end_date,
         owner=manager,
@@ -697,13 +697,13 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         institutional_objective_version=(
             objective_v2.institutional_alignments.get().institutional_objective_version
         ),
-        contribution="O objetivo homônimo mantém alinhamento institucional próprio.",
+        contribution="The same-code objective keeps its own institutional alignment.",
         visibility=PlanningVisibility.PUBLIC,
     )
     duplicate_code_indicator = PerformanceIndicator.objects.create(
         code=indicator_v2.indicator.code,
-        name="Indicador homônimo de outra unidade",
-        description="Comprova que o realinhamento usa a identidade canônica.",
+        name="Same-code indicator from another unit",
+        description="Proves that realignment uses the canonical identity.",
         unit=unit,
         owner=manager,
         objective=duplicate_code_objective,
@@ -713,7 +713,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("95"),
         periodicity=cycle.monitoring_cadence,
-        calculation_method="Cálculo do indicador homônimo.",
+        calculation_method="Calculation of the same-code indicator.",
     )
     duplicate_code_commitment = PlanningIndicatorCommitment.objects.create(
         plan_revision=strategic_v2,
@@ -735,8 +735,8 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     _tactical_content(tactical_v2, goal_v2, need, manager)
     tactical_indicator = PerformanceIndicator.objects.create(
         code="IND-TACT-LOCAL",
-        name="Indicador tático próprio do plano tático",
-        description="Indicador usado para validar a revisão anual do plano tático.",
+        name="Tactical indicator owned by the tactical plan",
+        description="Indicator used to validate the annual revision of the tactical plan.",
         unit=unit,
         owner=manager,
         objective=objective_v1.objective,
@@ -746,7 +746,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("85"),
         periodicity=cycle.monitoring_cadence,
-        calculation_method="Percentual de execução tática.",
+        calculation_method="Tactical execution percentage.",
     )
     tactical_commitment = PlanningIndicatorCommitment.objects.create(
         plan_revision=tactical_v2,
@@ -757,7 +757,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         target_date=tactical_v2.end_date,
         visibility=PlanningVisibility.PUBLIC,
     )
-    tactical_v2.presentation = "Planejamento tático revisado para o novo período."
+    tactical_v2.presentation = "Tactical planning revised for the new period."
     tactical_v2.save()
     submit_plan_revision(tactical_v2, manager, approver)
     tactical_v2.refresh_from_db()
@@ -802,7 +802,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         strategic_v3,
         manager,
         changed=True,
-        code="OBJ-NOVO",
+        code="OBJ-NEW",
     )
     tactical_v3 = _revision(
         tactical_plan,
@@ -823,7 +823,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
 
     tactical_v3.strategic_plan_revision = strategic_v3
     tactical_v3.save()
-    with pytest.raises(ValidationError, match="objetivo estratégico de TI inválido"):
+    with pytest.raises(ValidationError, match="invalid IT strategic objective"):
         submit_plan_revision(tactical_v3, manager, approver)
 
 
@@ -863,8 +863,8 @@ def test_annual_clone_preserves_tactical_commitment_under_strategic_objective(
     )
     tactical_indicator = PerformanceIndicator.objects.create(
         code="IND-TACT-CLONE",
-        name="Indicador tático clonado",
-        description="Indicador usado para validar a revisão anual do plano tático.",
+        name="Cloned tactical indicator",
+        description="Indicator used to validate the annual revision of the tactical plan.",
         unit=unit,
         owner=manager,
         objective=objective.objective,
@@ -874,7 +874,7 @@ def test_annual_clone_preserves_tactical_commitment_under_strategic_objective(
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("85"),
         periodicity=cycle.monitoring_cadence,
-        calculation_method="Percentual de execução tática.",
+        calculation_method="Tactical execution percentage.",
     )
     PlanningIndicatorCommitment.objects.create(
         plan_revision=tactical_revision,
@@ -934,7 +934,7 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
     ICTObjectiveAlignment.objects.create(
         ict_objective_version=objective,
         institutional_objective_version=source_objectives[1],
-        contribution="O OETIC também converte qualidade institucional em resultado mensurável.",
+        contribution="The IT strategic objective also turns institutional quality into a measurable result.",
         visibility=PlanningVisibility.PUBLIC,
         sort_order=20,
     )
@@ -949,11 +949,11 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
     external_revision = GuidingDocumentRevision.objects.create(
         document=external_document,
         revision=1,
-        title="Plano institucional externo ao ciclo",
-        summary="Fonte institucional não selecionada.",
+        title="Institutional plan outside the cycle",
+        summary="Institutional source not selected.",
         issuer="Senior management",
         reference="PEI-EXTERNO-MULTI-R1",
-        jurisdiction="Institucional",
+        jurisdiction="Institutional",
         approval_body=cycle.preparation_body,
         published_on=today,
         effective_from=today,
@@ -971,36 +971,36 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
     external_objective = InstitutionalObjectiveVersion.objects.create(
         objective=external_identity,
         document_revision=external_revision,
-        title="Resultado institucional externo",
-        description="Objetivo que não fundamenta este ciclo.",
-        expected_outcome="Resultado externo demonstrado.",
+        title="External institutional result",
+        description="Objective that does not ground this cycle.",
+        expected_outcome="External result demonstrated.",
     )
     submit_guiding_document_revision(external_revision, manager, approver)
     approve_guiding_document_revision(external_revision, approver)
 
-    with pytest.raises(ValidationError, match="documento selecionado para o ciclo|inventário consolidado"):
+    with pytest.raises(ValidationError, match="document selected for the cycle|consolidated inventory"):
         ICTObjectiveAlignment.objects.create(
             ict_objective_version=objective,
             institutional_objective_version=external_objective,
-            contribution="Contribuição externa indevida.",
+            contribution="Improper external contribution.",
         )
 
     unsubmitted_need = PlanningNeed.objects.create(
         campaign=need.campaign,
-        code="NEC-EXTERNA",
+        code="NEC-EXTERNAL",
         unit=unit,
         requester=manager,
         category=PlanningNeedCategory.SERVICE,
-        title="Necessidade com tentativa de vínculo externo",
-        description="Necessidade mantida em rascunho.",
-        justification="Validar o limite do contexto estratégico.",
-        expected_outcome="Vínculo externo rejeitado.",
+        title="Need with an external link attempt",
+        description="Need kept as a draft.",
+        justification="Validate the strategic context boundary.",
+        expected_outcome="External link rejected.",
     )
-    with pytest.raises(ValidationError, match="documento selecionado para o ciclo|inventário consolidado"):
+    with pytest.raises(ValidationError, match="document selected for the cycle|consolidated inventory"):
         PlanningNeedAlignment.objects.create(
             need=unsubmitted_need,
             institutional_objective_version=external_objective,
-            rationale="Justificativa externa indevida.",
+            rationale="Improper external justification.",
         )
 
     _tactical_content(revision, objective, need, manager)
@@ -1057,8 +1057,8 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
     current_revision = GuidingDocumentRevision.objects.create(
         document=current_document,
         revision=2,
-        title=f"{previous_institutional_revision.title} — revisão 2",
-        summary="Revisão da estratégia institucional.",
+        title=f"{previous_institutional_revision.title} — revision 2",
+        summary="Revision of the institutional strategy.",
         issuer=previous_institutional_revision.issuer,
         reference=f"{previous_institutional_revision.reference}-R2",
         jurisdiction=previous_institutional_revision.jurisdiction,
@@ -1077,7 +1077,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
         current_revision,
     )
     current_objective = current_revision.institutional_objective_versions.get()
-    current_objective.title = "Ampliar a continuidade e a qualidade institucional"
+    current_objective.title = "Expand institutional continuity and quality"
     current_objective.save()
     submit_guiding_document_revision(current_revision, manager, approver)
     approve_guiding_document_revision(current_revision, approver)
@@ -1104,7 +1104,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
         manager,
         predecessor=approved_plan_revision,
     )
-    with pytest.raises(ValidationError, match="Realinhamento estratégico pendente"):
+    with pytest.raises(ValidationError, match="Strategic realignment pending"):
         submit_plan_revision(stale_revision, manager, approver)
     stale_revision.delete()
 
@@ -1119,16 +1119,16 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
     revoke_guiding_document_revision(
         current_revision,
         manager,
-        reason="Revogação para validar o realinhamento com o aviso de revogação.",
+        reason="Revocation to validate the realignment with the revocation notice.",
     )
     revoked_realignment = Notification.objects.get(
         recipient=manager,
         dedup_key=f"planning-realignment:{cycle.pk}:{current_revision.pk}:revoked",
     )
     assert resolve(urlsplit(revoked_realignment.link).path).url_name == "planning-cycle-detail"
-    assert "revogad" in revoked_realignment.message.lower()
+    assert "revoked" in revoked_realignment.message.lower()
     realignment.refresh_from_db()
-    assert "aprovada" in realignment.message.lower()
+    assert "approved" in realignment.message.lower()
 
 
 @pytest.mark.django_db
@@ -1138,7 +1138,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
     approver = user_factory(superuser=True, username="monitoring.approver")
     contributor_role = AccessRole.objects.create(
         code="PLANNING_MONITOR_CONTRIB_TEST",
-        name="Contribuidor de acompanhamento",
+        name="Monitoring contributor",
     )
     _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
     contributor = user_factory(role=None, username="monitoring.contributor")
@@ -1179,7 +1179,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
         args=[period.pk, "action"],
     )
     assert update_url in without_analysis_html(detail.content.decode())
-    assert "Fechar período e submeter" not in without_analysis_html(detail.content.decode())
+    assert "Close period and submit" not in without_analysis_html(detail.content.decode())
 
     response = client.post(
         update_url,
@@ -1187,7 +1187,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
             "action": str(action.pk),
             "status": PlanningActionStatus.ACTIVE,
             "progress_percent": 20,
-            "narrative": "Atualização registrada pelo responsável.",
+            "narrative": "Update recorded by the owner.",
             "evidence_url": "",
         },
     )
@@ -1227,9 +1227,9 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(cl
         version = ICTStrategicObjectiveVersion.objects.create(
             objective=identity,
             plan_revision=revision,
-            title=f"Definição {number}",
-            description=f"Descrição {number}",
-            target_description=f"Resultado {number}",
+            title=f"Definition {number}",
+            description=f"Description {number}",
+            target_description=f"Result {number}",
             start_date=start + timedelta(days=offset),
             target_date=start + timedelta(days=offset + 29),
             owner=manager,
@@ -1263,30 +1263,30 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(cl
             start_date=start,
             end_date=_future_year(start, 3),
             next_review=start + timedelta(days=300),
-            presentation="Definição futura.",
-            introduction="Definição futura.",
+            presentation="Future definition.",
+            introduction="Future definition.",
             created_by=manager,
         ),
-        title="Definição futura",
-        description="Ainda não vigente.",
-        target_description="Resultado futuro.",
+        title="Future definition",
+        description="Not yet in force.",
+        target_description="Future result.",
         start_date=start + timedelta(days=100),
         target_date=start + timedelta(days=150),
         owner=manager,
     )
     process = ITProcess.objects.create(
-        code="PRC-CATALOGO-FUTURO",
-        name="Processo ligado a objetivo futuro",
-        description="Processo usado na resolução do catálogo.",
-        purpose="Validar objetivos ainda não vigentes.",
+        code="PRC-CATALOG-FUTURE",
+        name="Process linked to a future objective",
+        description="Process used in catalog resolution.",
+        purpose="Validate objectives not yet in force.",
         category=ReferenceValue.objects.get(
             kind=ReferenceValueKind.PROCESS_CATEGORY,
             code="OPERATION",
         ),
         unit=unit,
         owner=manager,
-        inputs="Entradas.",
-        outputs="Saídas.",
+        inputs="Inputs.",
+        outputs="Outputs.",
         next_review=start + timedelta(days=180),
     )
     future.processes.add(process)
@@ -1332,9 +1332,9 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(cl
     ICTStrategicObjectiveVersion.objects.create(
         objective=draft_identity,
         plan_revision=draft_revision,
-        title="Rascunho invisível",
-        description="Rascunho.",
-        target_description="Rascunho.",
+        title="Invisible draft",
+        description="Draft.",
+        target_description="Draft.",
         start_date=draft_revision.start_date,
         target_date=draft_revision.end_date,
         owner=manager,
@@ -1365,15 +1365,15 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
     approved_revision = _revision(plan, foundation, manager)
     existing_identity = ICTStrategicObjective.objects.create(
-        code="API-EXISTENTE",
+        code="API-EXISTING",
         unit=unit,
     )
     ICTStrategicObjectiveVersion.objects.create(
         objective=existing_identity,
         plan_revision=approved_revision,
-        title="Objetivo incorporável",
-        description="Definição aprovada na revisão anterior.",
-        target_description="Resultado aprovado.",
+        title="Reusable objective",
+        description="Definition approved in the previous revision.",
+        target_description="Approved result.",
         start_date=approved_revision.start_date,
         target_date=approved_revision.end_date,
         owner=manager,
@@ -1390,9 +1390,9 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
         {
             "objective": str(existing_identity.pk),
             "plan_revision": str(revision.pk),
-            "title": "Objetivo incorporado",
-            "description": "Definição formal incorporada.",
-            "target_description": "Resultado formal.",
+            "title": "Reused objective",
+            "description": "Formal definition reused.",
+            "target_description": "Formal result.",
             "start_date": revision.start_date.isoformat(),
             "target_date": revision.end_date.isoformat(),
             "owner": manager.pk,
@@ -1409,9 +1409,9 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
             "new_code": "API-OBJ-01",
             "new_unit": str(unit.pk),
             "plan_revision": str(revision.pk),
-            "title": "Objetivo criado pela API",
-            "description": "Definição versionada.",
-            "target_description": "Resultado esperado.",
+            "title": "Objective created through the API",
+            "description": "Versioned definition.",
+            "target_description": "Expected result.",
             "start_date": revision.start_date.isoformat(),
             "target_date": revision.end_date.isoformat(),
             "owner": manager.pk,
@@ -1423,13 +1423,13 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     assert version.objective.code == "API-OBJ-01"
     assert version.objective.unit == unit
     assert version.objective not in objective_catalog(manager)
-    version.objective.code = "API-ALTERADO"
-    with pytest.raises(ValidationError, match="imutáveis"):
+    version.objective.code = "API-CHANGED"
+    with pytest.raises(ValidationError, match="immutable"):
         version.objective.save()
 
     immutable = client.patch(
         f"{versions_url}{version.pk}/",
-        {"new_code": "API-ALTERADO"},
+        {"new_code": "API-CHANGED"},
         content_type="application/json",
     )
     assert immutable.status_code == 400
@@ -1478,14 +1478,14 @@ def test_overlapping_objective_versions_are_rechecked_at_submission_and_approval
     submit_plan_revision(second, manager, approver)
     _approve_plan(first, approver, **_decision("ATA-OVERLAP-1"))
 
-    with pytest.raises(ValidationError, match="vigência sobreposta"):
+    with pytest.raises(ValidationError, match="overlapping definition"):
         _approve_plan(second, approver, **_decision("ATA-OVERLAP-2"))
     second.refresh_from_db()
     assert second.state == ICTPlanRevisionState.APPRAISAL
     assert not second.decisions.exists()
 
     third = complete_revision("OVERLAP-3")
-    with pytest.raises(ValidationError, match="vigência sobreposta"):
+    with pytest.raises(ValidationError, match="overlapping definition"):
         submit_plan_revision(third, manager, approver)
     third.refresh_from_db()
     assert third.state == ICTPlanRevisionState.DRAFT
@@ -1516,7 +1516,7 @@ def test_roleless_user_cannot_view_institutional_planning(client, user_factory):
 def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
     manager_role = AccessRole.objects.create(
         code="PLANNING_OWNER_VALIDATION_TEST",
-        name="Gestor de planejamento para validação do responsável",
+        name="Planning manager for owner validation",
     )
     _grant_legacy_capability(manager_role, CapabilityCode.PLANNING_MANAGE)
     creator = user_factory(role=None, username="owner.validation.creator")
@@ -1529,13 +1529,13 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
     RoleAssignment.objects.create(user=approver, role=Role.GOVERNANCE_MANAGER, unit=None)
     body = GovernanceBody.objects.create(
         code="BODY-OWNER-VALIDATION",
-        name="Comitê para validação do responsável",
-        mandate="Deliberar.",
+        name="Committee for owner validation",
+        mandate="Deliberate.",
         chair=approver,
     )
     cycle = PlanningCycle.objects.create(
         code="OWNER-VALIDATION",
-        title="Validação do responsável",
+        title="Owner validation",
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.INSTITUTIONAL,
         template=PlanningTemplate.objects.get_or_create(
@@ -1548,7 +1548,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         created_by=creator,
     )
 
-    with pytest.raises(ValidationError, match="responsável deve possuir"):
+    with pytest.raises(ValidationError, match="must have planning permission"):
         initialize_cycle(cycle, creator)
     assert not cycle.team_memberships.exists()
 
@@ -1558,11 +1558,11 @@ def test_cycle_form_template_choices_list_active_plus_current_and_preselect_defa
     default_template = PlanningTemplate.objects.filter(is_default=True).first()
     if default_template is None:
         default_template = PlanningTemplate.objects.create(
-            code="TPL-DEFAULT", name="Modelo padrão", is_default=True
+            code="TPL-DEFAULT", name="Default template", is_default=True
         )
-    PlanningTemplate.objects.create(code="TPL-ACTIVE", name="Modelo ativo")
+    PlanningTemplate.objects.create(code="TPL-ACTIVE", name="Active template")
     inactive_template = PlanningTemplate.objects.create(
-        code="TPL-INACTIVE", name="Modelo inativo", active=False
+        code="TPL-INACTIVE", name="Inactive template", active=False
     )
 
     create_form = PlanningCycleForm()
@@ -1573,11 +1573,11 @@ def test_cycle_form_template_choices_list_active_plus_current_and_preselect_defa
 
     owner = user_factory(role=None, username="template.choices.owner")
     body = GovernanceBody.objects.create(
-        code="BODY-TEMPLATE-CHOICES", name="Comitê", mandate="Deliberar.", chair=None
+        code="BODY-TEMPLATE-CHOICES", name="Committee", mandate="Deliberate.", chair=None
     )
     cycle = PlanningCycle.objects.create(
         code="TEMPLATE-CHOICES",
-        title="Ciclo com modelo inativo",
+        title="Cycle with an inactive template",
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.INSTITUTIONAL,
         template=inactive_template,
@@ -1608,19 +1608,19 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(client, unit, user
         cycle=cycle,
         revision=1,
         state=PlanningFoundationState.DIAGNOSIS_DRAFT,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Método",
-        organizational_strategies="Estratégia",
-        work_plan="Plano de trabalho",
+        ict_mission="Enable institutional objectives through IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
         work_start=today,
         work_end=today + timedelta(days=30),
         created_by=manager,
     )
     campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
-        title="Campanha com validação de estado",
-        instructions="Contribua durante a coleta.",
+        title="Campaign with state validation",
+        instructions="Contribute during collection.",
         starts_on=today,
         ends_on=today + timedelta(days=10),
         state=PlanningNeedCampaignState.OPEN,
@@ -1632,10 +1632,10 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(client, unit, user
         unit=unit,
         requester=manager,
         category=PlanningNeedCategory.INFORMATION,
-        title="Necessidade pendente",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Pending need",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
     )
 
     close_need_campaign(campaign, manager)
@@ -1651,16 +1651,16 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(client, unit, user
             "code": "LATE",
             "unit": str(unit.pk),
             "category": PlanningNeedCategory.INFORMATION,
-            "title": "Necessidade tardia",
-            "description": "Descrição",
-            "justification": "Justificativa",
-            "expected_outcome": "Resultado",
+            "title": "Late need",
+            "description": "Description",
+            "justification": "Justification",
+            "expected_outcome": "Result",
             "alignment_rationale": "",
             "visibility": PlanningVisibility.INTERNAL,
         },
     )
     assert response.status_code == 200
-    assert "A campanha não está aberta" in without_analysis_html(response.content.decode())
+    assert "The campaign is not open." in without_analysis_html(response.content.decode())
     assert list(campaign.needs.values_list("code", flat=True)) == ["PENDING"]
 
 
@@ -1692,7 +1692,7 @@ def test_returned_inventory_campaign_reopens_within_window_and_refused_after_it(
         ends_on=timezone.localdate() - timedelta(days=1),
     )
     campaign.refresh_from_db()
-    with pytest.raises(ValidationError, match="período de coleta"):
+    with pytest.raises(ValidationError, match="collection period"):
         open_need_campaign(campaign, manager)
 
 
@@ -1721,7 +1721,7 @@ def test_retriage_of_accepted_need_works_while_inventory_returned(unit, user_fac
     assert need.manual_rank == 1
 
     retriaged = triage_need(
-        need, manager, outcome=PlanningNeedState.REJECTED, reason="Fora do escopo após a devolução"
+        need, manager, outcome=PlanningNeedState.REJECTED, reason="Out of scope after the return"
     )
     assert retriaged.state == PlanningNeedState.REJECTED
     assert retriaged.manual_rank is None
@@ -1753,10 +1753,10 @@ def test_retriage_refuses_to_unaccept_a_merge_target(unit, user_factory):
         requester=manager,
         code="NEC-002",
         category=need.category,
-        title="Necessidade duplicada",
-        description="Descrição duplicada.",
-        justification="Justificativa duplicada.",
-        expected_outcome="Resultado duplicado.",
+        title="Duplicate need",
+        description="Duplicate description.",
+        justification="Duplicate justification.",
+        expected_outcome="Duplicate result.",
         visibility=PlanningVisibility.PUBLIC,
     )
     PlanningNeed.objects.filter(pk=merged_source.pk).update(
@@ -1764,11 +1764,11 @@ def test_retriage_refuses_to_unaccept_a_merge_target(unit, user_factory):
     )
     merged_source.refresh_from_db()
     triage_need(
-        merged_source, manager, outcome=PlanningNeedState.MERGED, reason="Duplicidade", merged_into=need
+        merged_source, manager, outcome=PlanningNeedState.MERGED, reason="Duplicate", merged_into=need
     )
 
-    with pytest.raises(ValidationError, match="fundidas nela"):
-        triage_need(need, manager, outcome=PlanningNeedState.REJECTED, reason="Tentando desfazer aceite")
+    with pytest.raises(ValidationError, match="merged into it"):
+        triage_need(need, manager, outcome=PlanningNeedState.REJECTED, reason="Trying to undo acceptance")
     need.refresh_from_db()
     assert need.state == PlanningNeedState.ACCEPTED
 
@@ -1779,7 +1779,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     approver = user_factory(superuser=True, username="scope.approver")
     contributor_role = AccessRole.objects.create(
         code="PLANNING_CONTRIBUTOR_TEST",
-        name="Contribuidor de planejamento",
+        name="Planning contributor",
     )
     _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
     contributor = user_factory(role=None, username="scope.contributor")
@@ -1803,11 +1803,11 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Método",
-        organizational_strategies="Estratégia",
-        work_plan="Plano de trabalho",
+        ict_mission="Enable institutional objectives through IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
         work_start=timezone.localdate(),
         work_end=timezone.localdate() + timedelta(days=30),
         created_by=manager,
@@ -1815,42 +1815,42 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     preparation_reference = PlanningReferenceDocument.objects.create(
         foundation=foundation,
         code="REF",
-        title="Referência",
+        title="Reference",
         visibility=PlanningVisibility.RESTRICTED,
     )
     PlanningPrinciple.objects.create(
         foundation=foundation,
         code="PRI",
-        title="Princípio",
-        description="Descrição",
-        source="Fonte",
+        title="Principle",
+        description="Description",
+        source="Source",
     )
     _institutional_revision, institutional_objective_version = _institutional_context(
         foundation, manager, approver
     )
     submit_work_plan(foundation, manager, approver)
-    decide_work_plan(foundation, approver, **_decision("ATA-ESCOPO"))
-    with pytest.raises(ValidationError, match="preparação já foi aprovada"):
+    decide_work_plan(foundation, approver, **_decision("ATA-SCOPE"))
+    with pytest.raises(ValidationError, match="preparation has already been approved"):
         preparation_reference.delete()
     campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
-        title="Campanha por unidade",
-        instructions="Contribuição autorizada.",
+        title="Campaign per unit",
+        instructions="Authorized contribution.",
         starts_on=timezone.localdate(),
         ends_on=timezone.localdate() + timedelta(days=10),
         created_by=manager,
     )
     open_need_campaign(campaign, manager)
     own_service = Service.objects.create(
-        name="Serviço da unidade autorizada",
+        name="Service of the authorized unit",
         service_type="BUSINESS",
-        description="Serviço visível ao contribuidor.",
+        description="Service visible to the contributor.",
         unit=unit,
     )
     outside_service = Service.objects.create(
-        name="Serviço de outra unidade",
+        name="Service of another unit",
         service_type="BUSINESS",
-        description="Serviço fora do escopo do contribuidor.",
+        description="Service outside the contributor scope.",
         unit=other_unit,
     )
 
@@ -1871,10 +1871,10 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
             "code": "CROSS-SCOPE",
             "unit": str(unit.pk),
             "category": PlanningNeedCategory.INFORMATION,
-            "title": "Vínculo fora do escopo",
-            "description": "Descrição",
-            "justification": "Justificativa",
-            "expected_outcome": "Resultado",
+            "title": "Out-of-scope link",
+            "description": "Description",
+            "justification": "Justification",
+            "expected_outcome": "Result",
             "visibility": PlanningVisibility.INTERNAL,
             "services": [str(outside_service.pk)],
         },
@@ -1889,15 +1889,15 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
         unit=unit,
         requester=contributor,
         category=PlanningNeedCategory.INFORMATION,
-        title="Necessidade da unidade",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Unit need",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
     )
     PlanningNeedAlignment.objects.create(
         need=need,
         institutional_objective_version=institutional_objective_version,
-        rationale="A necessidade da unidade contribui para o OEI selecionado.",
+        rationale="The unit need contributes to the selected institutional objective.",
     )
     submit_need(need, contributor)
     need.refresh_from_db()
@@ -1914,7 +1914,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     delete_need = client.delete(f"/api/v1/management/planning/needs/{need.pk}/")
     assert delete_need.status_code == 403
     assert PlanningNeed.objects.filter(pk=need.pk).exists()
-    with pytest.raises(ValidationError, match="histórico de decisão"):
+    with pytest.raises(ValidationError, match="history of decision"):
         need.delete()
 
 
@@ -1924,7 +1924,7 @@ def test_team_membership_cannot_be_moved_between_cycles(client, user_factory):
     approver = user_factory(superuser=True, username="immutable.approver")
     manager_role = AccessRole.objects.create(
         code="PLANNING_MANAGER_IMMUTABLE_TEST",
-        name="Gestor de planejamento para teste",
+        name="Test planning manager",
     )
     _grant_legacy_capability(manager_role, CapabilityCode.PLANNING_MANAGE)
     manager = user_factory(role=None, username="immutable.manager")
@@ -1974,11 +1974,11 @@ def test_automatic_ranking_skips_positions_reserved_manually(unit, user_factory)
         cycle=cycle,
         revision=1,
         state=PlanningFoundationState.DIAGNOSIS_DRAFT,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Método",
-        organizational_strategies="Estratégia",
-        work_plan="Plano de trabalho",
+        ict_mission="Enable institutional objectives through IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
         work_start=today,
         work_end=today + timedelta(days=30),
         created_by=manager,
@@ -1986,14 +1986,14 @@ def test_automatic_ranking_skips_positions_reserved_manually(unit, user_factory)
     criterion = PlanningPriorityCriterion.objects.create(
         foundation=foundation,
         code="VALOR",
-        name="Valor",
-        description="Valor institucional.",
+        name="Value",
+        description="Institutional value.",
         weight=Decimal("100.00"),
     )
     campaign = PlanningNeedCampaign.objects.create(
         foundation=foundation,
-        title="Campanha encerrada",
-        instructions="Priorizar necessidades.",
+        title="Closed campaign",
+        instructions="Prioritize needs.",
         starts_on=today,
         ends_on=today + timedelta(days=10),
         state="CLOSED",
@@ -2006,10 +2006,10 @@ def test_automatic_ranking_skips_positions_reserved_manually(unit, user_factory)
         unit=unit,
         requester=manager,
         category=PlanningNeedCategory.SERVICE,
-        title="Maior pontuação",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Highest score",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
         state=PlanningNeedState.ACCEPTED,
     )
     manual_need = PlanningNeed.objects.create(
@@ -2018,13 +2018,13 @@ def test_automatic_ranking_skips_positions_reserved_manually(unit, user_factory)
         unit=unit,
         requester=manager,
         category=PlanningNeedCategory.SERVICE,
-        title="Posição reservada",
-        description="Descrição",
-        justification="Justificativa",
-        expected_outcome="Resultado",
+        title="Reserved position",
+        description="Description",
+        justification="Justification",
+        expected_outcome="Result",
         state=PlanningNeedState.ACCEPTED,
         manual_rank=1,
-        rank_override_reason="Priorização deliberada.",
+        rank_override_reason="Deliberate prioritization.",
     )
     PlanningNeedScore.objects.create(
         need=automatic_need,
@@ -2067,20 +2067,20 @@ def test_legacy_plan_is_immutable_publishable_and_not_monitored(unit, user_facto
         start_date=start,
         end_date=_future_year(start, 3),
         next_review=start + timedelta(days=300),
-        presentation="Plano aprovado antes da adoção do GovTIC.",
-        introduction="Registro histórico sem estrutura retroativa.",
-        reference="ATA-HISTORICA",
+        presentation="Plan approved before adopting GovTIC.",
+        introduction="Historical record without retroactive structure.",
+        reference="ATA-HISTORICAL",
         decided_on=start,
-        opinion="Decisão histórica registrada.",
-        decision_evidence_url="https://atas.example.invalid/historica",
-        signed_upload=_blank_pdf("plano-historico.pdf"),
+        opinion="Historical decision recorded.",
+        decision_evidence_url="https://atas.example.invalid/historical",
+        signed_upload=_blank_pdf("historical-plan.pdf"),
         public=True,
     )
     assert revision.state == ICTPlanRevisionState.APPROVED
     assert not revision.monitoring_periods.exists()
     assert revision.artifacts.get().kind == PlanningArtifactKind.SIGNED_PUBLIC
-    with pytest.raises(ValidationError, match="imutáveis"):
-        revision.introduction = "Alteração indevida"
+    with pytest.raises(ValidationError, match="immutable"):
+        revision.introduction = "Improper change"
         revision.save()
 
 
@@ -2126,8 +2126,8 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
 
     wrong_cadence = PerformanceIndicator.objects.create(
         code="IND-WRONG-CADENCE",
-        name="Indicador com cadência incompatível",
-        description="Não pode ser vinculado ao ciclo.",
+        name="Indicator with incompatible cadence",
+        description="Cannot be linked to the cycle.",
         unit=None,
         owner=manager,
         objective=objective.objective,
@@ -2137,9 +2137,9 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("90"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Cálculo mensal.",
+        calculation_method="Monthly calculation.",
     )
-    with pytest.raises(ValidationError, match="periodicidade"):
+    with pytest.raises(ValidationError, match="periodicity of the indicator"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=revision,
             objective=objective,
@@ -2151,8 +2151,8 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
 
     wrong_level = PerformanceIndicator.objects.create(
         code="IND-WRONG-LEVEL",
-        name="Indicador operacional no plano estratégico",
-        description="Nível incompatível.",
+        name="Operational indicator in the strategic plan",
+        description="Incompatible level.",
         unit=None,
         owner=manager,
         objective=objective.objective,
@@ -2162,9 +2162,9 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("90"),
         periodicity=cycle.monitoring_cadence,
-        calculation_method="Cálculo.",
+        calculation_method="Calculation.",
     )
-    with pytest.raises(ValidationError, match="nível de gestão do indicador"):
+    with pytest.raises(ValidationError, match="indicator management level"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=revision,
             objective=objective,
@@ -2174,18 +2174,18 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
             target_date=revision.end_date,
         )
 
-    supplier = Supplier.objects.create(legal_name="Fornecedor do indicador restrito")
+    supplier = Supplier.objects.create(legal_name="Restricted indicator supplier")
     contract = Contract.objects.create(
         number="77",
         year=2026,
-        object="Serviço medido no planejamento",
+        object="Service measured in planning",
         supplier=supplier,
         unit=unit,
     )
     contract_indicator = PerformanceIndicator.objects.create(
         code="IND-CONTRACT-RESTRICTED",
-        name="Indicador contratual restrito",
-        description="Indicador usado para validar consumidores do acompanhamento.",
+        name="Restricted contract indicator",
+        description="Indicator used to validate monitoring consumers.",
         unit=unit,
         owner=manager,
         contract=contract,
@@ -2195,7 +2195,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("95"),
         periodicity=cycle.monitoring_cadence,
-        calculation_method="Cálculo contratual consolidado.",
+        calculation_method="Consolidated contract calculation.",
     )
     contract_commitment = PlanningIndicatorCommitment.objects.create(
         plan_revision=revision,
@@ -2209,10 +2209,10 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
 
     accepted_hash = commitment.definition_hash
     accepted_name = commitment.indicator.name
-    manager.first_name = "Gestora"
-    manager.last_name = "Renomeada"
+    manager.first_name = "Renamed"
+    manager.last_name = "Manager"
     manager.save(update_fields=["first_name", "last_name"])
-    commitment.indicator.name = "Nome alterado apenas em memória"
+    commitment.indicator.name = "Name changed only in memory"
     commitment.indicator.active = False
     commitment.indicator.save(update_fields=["active"])
     commitment.indicator.refresh_from_db()
@@ -2222,12 +2222,12 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert not commitment.definition_stale
 
     commitment.indicator.active = True
-    commitment.indicator.description = "Definição canônica revisada pelo gestor de indicadores."
+    commitment.indicator.description = "Canonical definition revised by the indicator manager."
     commitment.indicator.save()
     commitment.refresh_from_db()
     assert commitment.definition_stale
     assert commitment.definition_hash == accepted_hash
-    with pytest.raises(ValidationError, match="Aceite a definição atual"):
+    with pytest.raises(ValidationError, match="Accept the current definition"):
         submit_plan_revision(revision, manager, approver)
     sync_indicator_commitment(commitment, manager)
     commitment.refresh_from_db()
@@ -2286,7 +2286,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         manager,
         strategic=revision,
     )
-    with pytest.raises(ValidationError, match="objetivos estratégicos de TI da mesma revisão"):
+    with pytest.raises(ValidationError, match="IT strategic objectives of the same revision"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=tactical_revision,
             objective=objective,
@@ -2312,14 +2312,14 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         manager,
         commitment=commitment,
         existing_measurement=approved_measurement,
-        narrative="Medição central reutilizada.",
+        narrative="Central measurement reused.",
     )
     contract_link = set_planning_indicator_measurement(
         period,
         manager,
         commitment=contract_commitment,
         actual_value=Decimal("96"),
-        narrative="Medição contratual restrita.",
+        narrative="Restricted contract measurement.",
     )
     IndicatorMeasurement.objects.filter(pk=contract_link.measurement_id).update(
         state="APPROVED",
@@ -2336,27 +2336,27 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         contract=contract,
         reference_month=period.period_end.replace(day=1),
         prepared_by=manager,
-        summary="Fiscalização baseada no acompanhamento restrito.",
+        summary="Oversight based on restricted monitoring.",
         gross_amount=Decimal("1000"),
         recommendation=AcceptanceRecommendation.ACCEPT,
     )
     contract_review.measurements.add(contract_link.measurement)
-    with pytest.raises(ValidationError, match="fora do escopo visível"):
+    with pytest.raises(ValidationError, match="outside the visible scope"):
         submit_contract_review(contract_review, manager, contract_reviewer)
     submit_contract_review(contract_review, manager, approver)
-    with pytest.raises(ValidationError, match="fora do escopo visível"):
+    with pytest.raises(ValidationError, match="outside the visible scope"):
         reassign_contract_review(
             contract_review,
             manager,
             contract_reviewer,
-            reason="Redistribuição sem acesso ao conteúdo restrito.",
+            reason="Reassignment without access to restricted content.",
         )
-    with pytest.raises(ValidationError, match="permissão para reatribuir"):
+    with pytest.raises(ValidationError, match="permission to reassign"):
         reassign_contract_review(
             contract_review,
             restricted_blind_admin,
             backup_approver,
-            reason="Administrador sem acesso ao conteúdo restrito.",
+            reason="Administrator without access to restricted content.",
         )
     approve_contract_review(contract_review, approver)
     client.force_login(contract_reviewer)
@@ -2366,7 +2366,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     contract_page = client.get(institutional_url(reverse("management:contract-detail", args=[contract.pk])))
     assert contract_page.status_code == 200
     assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}
-    with pytest.raises(ValidationError, match="não está mais disponível"):
+    with pytest.raises(ValidationError, match="no longer available"):
         resource_payload(commitment.indicator)
     accepted_monitoring = monitoring_payload(period)
     commitment.indicator.code = "IND-CANONICAL-RENAMED"
@@ -2401,9 +2401,9 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         commitment=commitment,
         actual_value=Decimal("98.5000"),
         source_reference="RESTRICTED-PLANNING-SOURCE",
-        narrative="Medição provisória que será cancelada.",
+        narrative="Provisional measurement that will be cancelled.",
     )
-    with pytest.raises(ValidationError, match="originadas no planejamento"):
+    with pytest.raises(ValidationError, match="originated in the planning"):
         submit_individual_measurement(
             provisional_link.measurement,
             manager,
@@ -2471,7 +2471,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         target_date=second_revision.end_date,
         visibility=PlanningVisibility.PUBLIC,
     )
-    with pytest.raises(ValidationError, match="compromisso.*imutável"):
+    with pytest.raises(ValidationError, match="commitment.*unchangeable"):
         set_planning_indicator_measurement(
             provisional_period,
             manager,
@@ -2483,7 +2483,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     _approve_plan(second_revision, approver, **_decision("ATA-INDICATOR-RULES-2"))
     contributor_role = AccessRole.objects.create(
         code="PLAN_RESTRICTED_MEASURE_TEST",
-        name="Contribuidor sem acesso restrito",
+        name="Contributor without restricted access",
     )
     _grant_legacy_capability(contributor_role, CapabilityCode.PLANNING_CONTRIBUTE)
     RoleAssignment.objects.create(
@@ -2506,14 +2506,14 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         period_start=period.period_start,
         period_end=period.period_end,
     )
-    with pytest.raises(ValidationError, match="ampliar a visibilidade"):
+    with pytest.raises(ValidationError, match="increase the visibility"):
         set_planning_indicator_measurement(
             matching_period,
             manager,
             commitment=broadened_contract_commitment,
             existing_measurement=contract_link.measurement,
         )
-    with pytest.raises(PermissionDenied, match="fora do seu escopo"):
+    with pytest.raises(PermissionDenied, match="out of its scope"):
         set_planning_indicator_measurement(
             matching_period,
             outsider,
@@ -2532,10 +2532,10 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
 
 
 def test_safe_pdf_rejects_active_and_encrypted_content():
-    with pytest.raises(ValidationError, match="conteúdo ativo"):
-        inspect_safe_pdf(_blank_pdf(javascript=True), document_label="ata")
-    with pytest.raises(ValidationError, match="criptografado"):
-        inspect_safe_pdf(_blank_pdf(encrypted=True), document_label="ata")
+    with pytest.raises(ValidationError, match="active content"):
+        inspect_safe_pdf(_blank_pdf(javascript=True), document_label="minutes")
+    with pytest.raises(ValidationError, match="Encrypted PDFs"):
+        inspect_safe_pdf(_blank_pdf(encrypted=True), document_label="minutes")
 
 
 @pytest.mark.django_db
@@ -2551,18 +2551,18 @@ def test_objective_definition_requires_plan_revision(client, unit, user_factory)
     )
     foundation, _ = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED), foundation, manager)
-    identity = ICTStrategicObjective.objects.create(code="SEM-PLANO", unit=unit)
+    identity = ICTStrategicObjective.objects.create(code="NO-PLAN", unit=unit)
 
     definition = ICTStrategicObjectiveVersion(
         objective=identity,
-        title="Objetivo apócrifo",
-        description="Definição sem revisão de plano.",
-        target_description="Resultado sem plano.",
+        title="Apocryphal objective",
+        description="Definition without a plan revision.",
+        target_description="Result without a plan.",
         start_date=revision.start_date,
         target_date=revision.end_date,
         owner=manager,
     )
-    with pytest.raises(ValidationError, match="revisão de plano"):
+    with pytest.raises(ValidationError, match="plan review"):
         definition.save()
     with pytest.raises(IntegrityError):
         ICTStrategicObjectiveVersion.objects.bulk_create([definition])

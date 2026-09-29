@@ -21,8 +21,8 @@ function token(secret) {
 }
 
 test("a new LDAP login preserves sessions in other browsers", async ({ browser, baseURL }) => {
-  const first = await browser.newContext({ locale: "pt-BR", baseURL });
-  const second = await browser.newContext({ locale: "pt-BR", baseURL });
+  const first = await browser.newContext({ locale: "en-US", baseURL });
+  const second = await browser.newContext({ locale: "en-US", baseURL });
   try {
     const firstPage = await first.newPage();
     const secondPage = await second.newPage();
@@ -31,7 +31,7 @@ test("a new LDAP login preserves sessions in other browsers", async ({ browser, 
     await login(secondPage, "iris.leitora");
     await expectManagementHome(secondPage);
     await firstPage.goto("/manage/help/");
-    await expect(firstPage.getByRole("heading", { name: "Central de ajuda", exact: true })).toBeVisible();
+    await expect(firstPage.getByRole("heading", { name: "Help Center", exact: true })).toBeVisible();
   } finally {
     await first.close();
     await second.close();
@@ -46,7 +46,7 @@ test("local administrator logs in without LDAP and has global administration", a
   const response = await page.goto("/manage/settings/users/");
   expect(response.status()).toBe(200);
   await expect(
-    page.getByRole("heading", { name: "Usuários", exact: true }),
+    page.getByRole("heading", { name: "Users", exact: true }),
   ).toBeVisible();
   await expect(page.locator("main").getByText("admin.local · admin.local@govtic.local", { exact: true })).toBeVisible();
 });
@@ -65,11 +65,11 @@ test("emergency account enrolls real TOTP and requires it on subsequent login", 
   let activeSecret = cachedSecret;
   if (page.url().includes("/account/mfa/setup/")) {
     await expect(
-      page.getByRole("heading", { name: "Configurar autenticador" }),
+      page.getByRole("heading", { name: "Configure Authenticator" }),
     ).toBeVisible();
     activeSecret = (await page.locator("code").innerText()).replace(/\s+/g, "");
-    await page.getByLabel("Código de confirmação").fill(token(activeSecret));
-    await page.getByRole("button", { name: "Confirmar e continuar" }).click();
+    await page.getByLabel("Confirmation code").fill(token(activeSecret));
+    await page.getByRole("button", { name: "Confirm and continue" }).click();
     fs.mkdirSync(path.dirname(secretPath), { recursive: true });
     fs.writeFileSync(secretPath, `${activeSecret}\n`, { mode: 0o600 });
   }
@@ -89,25 +89,25 @@ test("emergency account enrolls real TOTP and requires it on subsequent login", 
 });
 
 const directoryPersonas = [
-  ["ana.admin", "/manage/settings/users/", "Usuários"],
+  ["ana.admin", "/manage/settings/users/", "Users"],
   [
     "bruno.governanca",
     "/manage/management/strategy/ict-objectives/",
-    "Objetivos estratégicos de TIC",
+    "Strategic ICT Goals",
   ],
   [
     "carla.conformidade",
     "/manage/management/compliance/programs/",
-    "Programas de conformidade",
+    "Compliance programs",
   ],
-  ["diego.arquiteto", "/manage/portfolio/services/", "Serviços"],
-  ["elena.contratos", "/manage/portfolio/contracts/", "Contratos"],
-  ["fabio.fiscal", "/manage/portfolio/contracts/performance-reviews/", "Revisões contratuais contratuais"],
-  ["gina.editorial", "/manage/operation/publications/prepare/", "Preparar conteúdo"],
-  ["hugo.auditor", "/manage/operation/audit/", "Trilha de auditoria"],
-  ["iris.leitora", "/manage/management/compliance/catalog/", "Catálogo SCF"],
-  ["joao.multifuncao", "/manage/tasks/", "Tarefas"],
-  ["katia.tic", "/manage/portfolio/services/", "Serviços"],
+  ["diego.arquiteto", "/manage/portfolio/services/", "Services"],
+  ["elena.contratos", "/manage/portfolio/contracts/", "Contracts"],
+  ["fabio.fiscal", "/manage/portfolio/contracts/performance-reviews/", "Contractual reviews"],
+  ["gina.editorial", "/manage/operation/publications/prepare/", "Prepare content"],
+  ["hugo.auditor", "/manage/operation/audit/", "Audit trail"],
+  ["iris.leitora", "/manage/management/compliance/catalog/", "SCF catalog"],
+  ["joao.multifuncao", "/manage/tasks/", "Tasks"],
+  ["katia.tic", "/manage/portfolio/services/", "Services"],
 ];
 
 for (const [username, target, heading] of directoryPersonas) {
@@ -141,7 +141,7 @@ test("TIC and ADM roles restrict mutations to assigned scope", async ({
 
   await login(page, "fabio.fiscal");
   await page.goto("/manage/portfolio/contracts/");
-  await expect(page.getByRole("link", { name: "Novo contrato" })).toHaveCount(
+  await expect(page.getByRole("link", { name: "New contract" })).toHaveCount(
     0,
   );
   const forbidden = await page.goto("/manage/portfolio/contracts/create/");

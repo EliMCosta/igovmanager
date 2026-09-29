@@ -6,8 +6,8 @@ test.beforeEach(async ({ page }) => {
   await page.setContent(`
     <section class="project-board-view" data-project-viewport="test:kanban">
     <div class="project-view-toolbar">
-    <label><input type="checkbox" data-board-compact>Compacto</label>
-    <button data-project-expand aria-label="Expandir" hidden><span data-action-label>Expandir</span></button>
+    <label><input type="checkbox" data-board-compact>Compact</label>
+    <button data-project-expand aria-label="Expand" hidden><span data-action-label>Expand</span></button>
     </div>
     <p class="project-board-announcement" data-board-announcement role="status"></p>
     <div class="project-board" data-project-board>
@@ -17,27 +17,27 @@ test.beforeEach(async ({ page }) => {
           <div class="project-column-cards">${index ? "" : ["a", "b"].map(id => `
             <article class="project-card" data-task="${id}">
               <div class="project-card-top"><span>Normal</span><span data-card-handle>⠿</span></div>
-              <h4><a href="#${id}">Tarefa ${id}</a></h4>
-              <p class="project-card-meta">Responsável</p>
-              <details class="project-card-actions"><summary>Ações da tarefa</summary>
+              <h4><a href="#${id}">Task ${id}</a></h4>
+              <p class="project-card-meta">Owner</p>
+              <details class="project-card-actions"><summary>Task actions</summary>
                 <form class="project-card-form" method="post" action="/move/${id}">
                   <input name="version" value="1" type="hidden"><input name="before" type="hidden">
-                  <select name="target_status"><option value="">Ordenar</option><option value="IN_PROGRESS">Iniciar</option><option value="WAITING" data-reason-required="true">Aguardar</option></select>
-                  <p data-action-help></p><div data-action-reason><label>Justificativa</label><input name="justification"></div>
-                  <button data-action-submit>Salvar</button>
+                  <select name="target_status"><option value="">Reorder</option><option value="IN_PROGRESS">Start</option><option value="WAITING" data-reason-required="true">Wait</option></select>
+                  <p data-action-help></p><div data-action-reason><label>Justification</label><input name="justification"></div>
+                  <button data-action-submit>Save</button>
                 </form>
               </details>
             </article>`).join("")}</div>
         </section>`).join("")}
     </div>
-    <dialog data-move-dialog><form method="dialog"><p data-move-description></p><textarea required></textarea><button value="confirm">Confirmar</button><button value="cancel" formnovalidate>Cancelar</button></form></dialog>
+    <dialog data-move-dialog><form method="dialog"><p data-move-description></p><textarea required></textarea><button value="confirm">Confirm</button><button value="cancel" formnovalidate>Cancel</button></form></dialog>
     </section>
   `);
   await page.addStyleTag({ path: "static/css/govtic.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.evaluate(() => {
     window.moves = [];
-    window.moveResponse = { status: 400, body: { error: "Dependência pendente de início." } };
+    window.moveResponse = { status: 400, body: { error: "Start dependency pending." } };
     window.fetch = async (url, options) => {
       window.moves.push(Object.fromEntries(options.body));
       if (window.moveNetworkError) throw new TypeError("Failed to fetch");
@@ -55,7 +55,7 @@ test.beforeEach(async ({ page }) => {
 test("execution is available without unauthorized reordering", async ({ page }) => {
   await page.locator('[data-task="a"] select[name="target_status"] option[value=""]').evaluate(option => {
     option.disabled = true;
-    option.textContent = "Selecione uma ação";
+    option.textContent = "Select an action";
   });
   await page.locator('[data-task="a"]').dragTo(page.locator('[data-task="b"]'));
   expect(await page.evaluate(() => window.moves)).toEqual([]);
@@ -65,7 +65,7 @@ test("execution is available without unauthorized reordering", async ({ page }) 
   expect((await page.evaluate(() => window.moves))[0].target_status).toBe("IN_PROGRESS");
 });
 
-for (const [name, source] of [["corpo", ".project-card-meta"], ["título", "h4 a"], ["alça", "[data-card-handle]"]]) {
+for (const [name, source] of [["body", ".project-card-meta"], ["title", "h4 a"], ["handle", "[data-card-handle]"]]) {
   test(`drag by ${name} to another column`, async ({ page }) => {
     await page.locator(`[data-task=a] ${source}`).dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
     await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "", target_status: "IN_PROGRESS", justification: "" }]);
@@ -78,9 +78,9 @@ test("reorder within a column and require justification when waiting", async ({ 
   await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "a", target_status: "" }]);
   await page.locator("[data-task=a] h4 a").dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.locator("dialog textarea").fill("Aguardando validação");
-  await page.getByRole("button", { name: "Confirmar", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.moves.at(-1))).toEqual({ version: "1", before: "", target_status: "WAITING", justification: "Aguardando validação" });
+  await page.locator("dialog textarea").fill("Awaiting validation");
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.moves.at(-1))).toEqual({ version: "1", before: "", target_status: "WAITING", justification: "Awaiting validation" });
 });
 
 for (const expanded of [false, true]) {
@@ -152,7 +152,7 @@ test("selecting justification text does not start dragging", async ({ page }) =>
   await page.locator("[data-task=a] summary").click();
   await page.locator("[data-task=a] select").selectOption("WAITING");
   const reason = page.locator("[data-task=a] input[name=justification]");
-  await reason.fill("Motivo da espera");
+  await reason.fill("Reason for waiting");
   await reason.dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(await page.evaluate(() => window.moves)).toEqual([]);
@@ -163,10 +163,10 @@ test("selecting justification text does not start dragging", async ({ page }) =>
 test("show the server denial without assuming the old workflow", async ({ page }) => {
   await page.locator('[data-task=a] option[value=WAITING]').evaluate(option => {
     option.disabled = true;
-    option.dataset.denial = "Transição desativada pelo gestor do projeto.";
+    option.dataset.denial = "Transition disabled by the project manager.";
   });
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
-  await expect(page.getByRole("status")).toHaveText("Transição desativada pelo gestor do projeto.");
+  await expect(page.getByRole("status")).toHaveText("Transition disabled by the project manager.");
   await expect(page.getByRole("status")).toHaveClass(/is-error/);
   await expect(page.getByRole("status")).toBeInViewport();
   expect(await page.evaluate(() => window.moves)).toEqual([]);
@@ -177,7 +177,7 @@ for (const status of [400, 403, 409]) {
     await page.evaluate(status => { window.moveResponse.status = status; }, status);
     const url = page.url();
     await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
-    await expect(page.getByRole("status")).toHaveText("Dependência pendente de início.");
+    await expect(page.getByRole("status")).toHaveText("Start dependency pending.");
     await expect(page.getByRole("status")).toBeVisible();
     await expect(page.getByRole("status")).toHaveClass(/is-error/);
     await expect(page.getByRole("status")).toHaveCSS("font-weight", "600");
@@ -205,7 +205,7 @@ test("prevent duplicate submissions and preserve the board on connection failure
   expect(await page.evaluate(() => window.moves.length)).toBe(1);
   await expect(page.locator("[data-project-board]")).toHaveAttribute("aria-busy", "true");
   await page.evaluate(() => window.releaseMove());
-  await expect(page.getByRole("status")).toHaveText("Dependência pendente de início.");
+  await expect(page.getByRole("status")).toHaveText("Start dependency pending.");
   await expect(page.getByRole("status")).toHaveClass(/is-error/);
   await card.locator("button").click();
   await expect(page.getByRole("status")).not.toHaveClass(/is-error/);
@@ -213,24 +213,24 @@ test("prevent duplicate submissions and preserve the board on connection failure
   await expect(page.getByRole("status")).toHaveClass(/is-error/);
   await page.evaluate(() => { window.moveNetworkError = true; });
   await card.locator("button").click();
-  await expect(page.getByRole("status")).toContainText("Falha de conexão");
+  await expect(page.getByRole("status")).toContainText("Connection failure");
   await expect(card).toBeVisible();
 });
 
 test("reload the filtered board after confirmed success", async ({ page }) => {
-  const destination = "https://kanban.test/kanban/?q=tarefa";
-  await page.route(destination, route => route.fulfill({ contentType: "text/html", body: "<h1>Quadro atualizado</h1>" }));
+  const destination = "https://kanban.test/kanban/?q=task";
+  await page.route(destination, route => route.fulfill({ contentType: "text/html", body: "<h1>Board updated</h1>" }));
   await page.evaluate(url => { window.moveResponse = { status: 200, body: { url } }; }, destination);
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
   await expect(page).toHaveURL(destination);
-  await expect(page.getByRole("heading", { name: "Quadro atualizado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Board updated" })).toBeVisible();
 });
 
 test("preserve the board when an expired session returns a login page", async ({ page }) => {
-  await page.evaluate(() => { window.fetch = async () => new Response("<h1>Entrar</h1>", { headers: { "Content-Type": "text/html" } }); });
+  await page.evaluate(() => { window.fetch = async () => new Response("<h1>Sign in</h1>", { headers: { "Content-Type": "text/html" } }); });
   const url = page.url();
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
-  await expect(page.getByRole("status")).toContainText("verifique sua sessão");
+  await expect(page.getByRole("status")).toContainText("check your session");
   expect(page.url()).toBe(url);
   await expect(page.locator("[data-status=TODO] [data-task=a]")).toBeVisible();
 });

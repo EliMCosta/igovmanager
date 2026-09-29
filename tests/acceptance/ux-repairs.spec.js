@@ -8,14 +8,14 @@ async function language(page, code) {
   await expect(page.locator('html')).toHaveAttribute('lang', code);
 }
 
-// The language choice is saved on bruno's profile; restore it so later specs keep Portuguese.
+// The language choice is saved on bruno's profile; restore it so later specs keep English.
 test.afterEach(async ({ page }) => {
   const preferences = page.locator('[data-preferences]');
   if (!(await preferences.count())) return;
   if ((await preferences.getAttribute('open')) === null) await preferences.locator('summary').click();
-  await page.locator('#language-select').selectOption('pt-br');
+  await page.locator('#language-select').selectOption('en');
   await page.locator('.language-selector button[type=submit]').click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-br');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
 test('Enter submits public search and login', async ({ page }) => {

@@ -66,7 +66,7 @@ def test_ldap_resync_preserves_assignment_used_by_open_task(settings, user_facto
     assignment.save()
     task = Task.objects.create(
         assignee=user,
-        title="Responsabilidade em execução",
+        title="Responsibility in progress",
         required_role=assignment.role,
         created_by=user,
         updated_by=user,
@@ -106,7 +106,7 @@ def test_ldap_required_role_removal_is_configuration_failure_and_rolls_back(sett
     assignment.save()
     Task.objects.create(
         assignee=user,
-        title="Tarefa aberta",
+        title="Open task",
         required_role=assignment.role,
         created_by=user,
         updated_by=user,
@@ -149,15 +149,15 @@ def test_totp_field_accepts_exactly_six_digits():
 
     assert field.clean("123456") == "123456"
     assert field.widget.attrs["pattern"] == "[0-9]{6}"
-    with pytest.raises(ValidationError, match="6 dígitos"):
+    with pytest.raises(ValidationError, match="6 digits"):
         field.clean("12345678")
-    with pytest.raises(ValidationError, match="6 dígitos"):
+    with pytest.raises(ValidationError, match="6 digits"):
         field.clean("abcdef")
 
 
 @pytest.mark.django_db
 def test_first_local_superuser_login_is_restricted_until_enrollment(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
     TotpEnrollmentAuthorization.objects.create(user=admin)
 
     response = client.post("/account/login/", _admin_credentials(admin))
@@ -170,7 +170,7 @@ def test_first_local_superuser_login_is_restricted_until_enrollment(client, user
 
     api_response = client.get("/api/v1/schema/")
     assert api_response.status_code == 403
-    assert api_response.json() == {"detail": "Configuração do MFA obrigatória."}
+    assert api_response.json() == {"detail": "MFA setup is required."}
     assert client.get("/account/health/").status_code == 200
 
     logout = client.post("/account/logout/")
@@ -180,7 +180,7 @@ def test_first_local_superuser_login_is_restricted_until_enrollment(client, user
 
 @pytest.mark.django_db
 def test_admin_login_also_redirects_first_access_to_enrollment(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
     TotpEnrollmentAuthorization.objects.create(user=admin)
 
     response = client.post(
@@ -195,7 +195,7 @@ def test_admin_login_also_redirects_first_access_to_enrollment(client, user_fact
 
 @pytest.mark.django_db
 def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
     secret = _start_enrollment(client, admin, next_url="/admin/")
     grouped_secret = " ".join(secret[index : index + 4] for index in range(0, len(secret), 4))
 
@@ -220,7 +220,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
         {"totp": _different_totp(secret)},
     )
     assert invalid.status_code == 200
-    assert b"C\xc3\xb3digo TOTP inv\xc3\xa1lido" in invalid.content
+    assert b"Invalid TOTP code" in invalid.content
     assert not TotpCredential.objects.filter(user=admin).exists()
 
     code = pyotp.TOTP(secret).now()
@@ -245,7 +245,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
 
 @pytest.mark.django_db
 def test_expired_or_concurrent_enrollment_never_overwrites_a_credential(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
     secret = _start_enrollment(client, admin)
 
     session = client.session
@@ -276,13 +276,15 @@ def test_expired_or_concurrent_enrollment_never_overwrites_a_credential(client, 
 
 @pytest.mark.django_db
 def test_configured_local_superuser_requires_totp_on_both_login_pages(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
     secret = pyotp.random_base32()
     TotpCredential.objects.create(user=admin, secret=secret, confirmed_at=timezone.now())
 
+    assert b'class="login-totp mb-3">' in client.get("/account/login/").content  # collapsed by default
     denied = client.post("/account/login/", _admin_credentials(admin))
     assert denied.status_code == 200
     assert not denied.wsgi_request.user.is_authenticated
+    assert b'class="login-totp mb-3" open>' in denied.content
 
     wrong = client.post(
         "/admin/login/?next=/admin/",
@@ -312,7 +314,7 @@ def test_configured_local_superuser_requires_totp_on_both_login_pages(client, us
 
 @pytest.mark.django_db
 def test_configured_superuser_session_without_totp_verification_must_login_again(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
     TotpCredential.objects.create(
         user=admin,
         secret=pyotp.random_base32(),
@@ -329,12 +331,12 @@ def test_configured_superuser_session_without_totp_verification_must_login_again
 
 @pytest.mark.django_db
 def test_existing_superuser_without_enrollment_authorization_fails_closed(client, user_factory):
-    admin = user_factory(superuser=True, username="contingencia")
+    admin = user_factory(superuser=True, username="contingency")
 
     response = client.post("/account/login/", _admin_credentials(admin))
 
     assert response.status_code == 200
-    assert b"redefini\xc3\xa7\xc3\xa3o administrativa expl\xc3\xadcita" in response.content
+    assert b"explicit administrative redefinition" in response.content
     assert not response.wsgi_request.user.is_authenticated
     assert not TotpCredential.objects.filter(user=admin).exists()
 
@@ -347,8 +349,8 @@ def test_existing_superuser_without_enrollment_authorization_fails_closed(client
 
 @pytest.mark.django_db
 def test_totp_verification_survives_switching_from_an_authenticated_user(client, user_factory):
-    current_user = user_factory(username="gestor")
-    admin = user_factory(superuser=True, username="contingencia")
+    current_user = user_factory(username="manager")
+    admin = user_factory(superuser=True, username="contingency")
     secret = pyotp.random_base32()
     TotpCredential.objects.create(user=admin, secret=secret, confirmed_at=timezone.now())
     client.force_login(current_user)
@@ -368,7 +370,7 @@ def test_totp_verification_survives_switching_from_an_authenticated_user(client,
 @pytest.mark.django_db
 @pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/manage/portfolio/contracts/"])
 def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory, next_url):
-    role_admin = user_factory(role=Role.ADMIN, username="gestor")
+    role_admin = user_factory(role=Role.ADMIN, username="manager")
     response = client.post(
         f"/account/login/?next={next_url}",
         {"username": role_admin.username, "password": PASSWORD, "next": next_url},
@@ -386,14 +388,14 @@ def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_
 
 @pytest.mark.django_db
 def test_bootstrap_preserves_mfa_unless_reset_is_explicit(monkeypatch):
-    monkeypatch.setenv("LOCAL_ADMIN_USERNAME", "contingencia")
+    monkeypatch.setenv("LOCAL_ADMIN_USERNAME", "contingency")
     monkeypatch.setenv("LOCAL_ADMIN_PASSWORD", PASSWORD)
     monkeypatch.delenv("LOCAL_ADMIN_TOTP_SECRET", raising=False)
     output = StringIO()
 
     call_command("bootstrap_admin", stdout=output)
 
-    admin = get_user_model().objects.get(username="contingencia")
+    admin = get_user_model().objects.get(username="contingency")
     assert admin.is_superuser and admin.is_staff and admin.check_password(PASSWORD)
     assert not TotpCredential.objects.filter(user=admin).exists()
     assert TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
@@ -414,7 +416,7 @@ def test_bootstrap_preserves_mfa_unless_reset_is_explicit(monkeypatch):
     reset_event = AuditEvent.objects.filter(action="MFA_TOTP_RESET").latest("id")
     assert reset_event.source == "SYSTEM"
     assert reset_event.metadata == {
-        "username": "contingencia",
+        "username": "contingency",
         "credential_existed": True,
     }
 
@@ -422,8 +424,8 @@ def test_bootstrap_preserves_mfa_unless_reset_is_explicit(monkeypatch):
 @pytest.mark.django_db
 def test_bootstrap_requires_explicit_reset_for_existing_account_without_mfa(monkeypatch):
     admin = get_user_model().objects.create_user(
-        username="contingencia",
-        password="senha-anterior-com-mais-de-14-caracteres",
+        username="contingency",
+        password="previous-password-longer-than-14-characters",
         is_staff=True,
         is_superuser=True,
     )
@@ -434,7 +436,7 @@ def test_bootstrap_requires_explicit_reset_for_existing_account_without_mfa(monk
         call_command("bootstrap_admin", stdout=StringIO())
 
     admin.refresh_from_db()
-    assert admin.check_password("senha-anterior-com-mais-de-14-caracteres")
+    assert admin.check_password("previous-password-longer-than-14-characters")
     assert not TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
     assert not AuditEvent.objects.filter(
         action="EMERGENCY_ADMIN_CONFIGURED",
@@ -449,21 +451,19 @@ def test_bootstrap_requires_explicit_reset_for_existing_account_without_mfa(monk
 
 @pytest.mark.django_db
 def test_failed_authentication_is_audited_without_password(client):
-    client.post("/account/login/", {"username": "desconhecido", "password": "segredo"})
+    client.post("/account/login/", {"username": "unknown", "password": "secret-value"})
     event = AuditEvent.objects.filter(action="AUTH_LOGIN_FAILED").latest("id")
-    assert event.metadata["username"] == "desconhecido"
-    assert "segredo" not in str(event.metadata)
+    assert event.metadata["username"] == "unknown"
+    assert "secret-value" not in str(event.metadata)
 
 
 @pytest.mark.django_db
 def test_invalid_ldap_unit_mapping_never_becomes_a_global_role(settings, user_factory):
     user = user_factory(role=None)
-    settings.LDAP_GROUP_ROLE_MAP = {
-        "govtic-arquitetos": {"role": Role.SERVICE_ARCHITECT, "unit": "INEXISTENTE"}
-    }
+    settings.LDAP_GROUP_ROLE_MAP = {"govtic-architects": {"role": Role.SERVICE_ARCHITECT, "unit": "MISSING"}}
 
-    with pytest.raises(ImproperlyConfigured, match="unidade 'INEXISTENTE' inexistente"):
-        LDAPBackend._sync_roles(user, ["govtic-arquitetos"])
+    with pytest.raises(ImproperlyConfigured, match="missing unit 'MISSING'"):
+        LDAPBackend._sync_roles(user, ["govtic-architects"])
 
     assert not RoleAssignment.objects.filter(user=user).exists()
 
@@ -472,12 +472,12 @@ def test_invalid_ldap_unit_mapping_never_becomes_a_global_role(settings, user_fa
 def test_ldap_conflicting_auditor_and_compliance_roles_are_rejected(settings, user_factory):
     user = user_factory(role=Role.SERVICE_ARCHITECT)
     settings.LDAP_GROUP_ROLE_MAP = {
-        "govtic-auditores": Role.AUDITOR,
-        "govtic-leitores": Role.VIEWER,
+        "govtic-auditors": Role.AUDITOR,
+        "govtic-readers": Role.VIEWER,
     }
 
-    with pytest.raises(ImproperlyConfigured, match="incompatíveis"):
-        LDAPBackend._sync_roles(user, ["govtic-auditores", "govtic-leitores"])
+    with pytest.raises(ImproperlyConfigured, match="incompatible"):
+        LDAPBackend._sync_roles(user, ["govtic-auditors", "govtic-readers"])
 
     assignments = list(RoleAssignment.objects.filter(user=user).values_list("role_id", "source"))
     assert assignments == [(Role.SERVICE_ARCHITECT, AssignmentSource.LOCAL)]

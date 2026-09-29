@@ -56,38 +56,38 @@ def test_dsr_does_not_enter_institutional_program(grc_case):
 
 def test_procedure_review_preserves_execution_and_segregation(grc_case):
     owner, reviewer, baseline, test, risk = grc_case
-    revision = draft_revision(test, owner, procedure="Novo procedimento")
+    revision = draft_revision(test, owner, procedure="New procedure")
     with pytest.raises(ValidationError):
         submit_revision(revision, owner, owner)
     submit_revision(revision, owner, reviewer)
     with pytest.raises(PermissionDenied):
         review_revision(revision, owner, approve=True)
     test.refresh_from_db()
-    assert test.approved_revision.procedure == "Inspecionar amostra"
+    assert test.approved_revision.procedure == "Inspect sample"
     a = failed_assessment(grc_case)
     review_revision(revision, reviewer, approve=True)
-    assert a.test_runs.get().test_snapshot["procedure"] == "Inspecionar amostra"
+    assert a.test_runs.get().test_snapshot["procedure"] == "Inspect sample"
 
 
 @pytest.mark.parametrize("returned", [False, True])
 def test_partial_procedure_edits_preserve_draft_content(grc_case, client, returned):
     owner, reviewer, _, test, _ = grc_case
-    revision = draft_revision(test, owner, procedure="Procedimento revisado")
+    revision = draft_revision(test, owner, procedure="Revised procedure")
     if returned:
         submit_revision(revision, owner, reviewer)
-        review_revision(revision, reviewer, approve=False, notes="Ajustar o nome")
+        review_revision(revision, reviewer, approve=False, notes="Adjust the name")
     client.force_login(owner)
     response = client.patch(
         reverse("compliance-test-detail", args=[test.pk]),
-        {"name": "Nome revisado"},
+        {"name": "Revised name"},
         content_type="application/json",
     )
     assert response.status_code == 200
     revision.refresh_from_db()
     test.refresh_from_db()
-    assert revision.name == "Nome revisado"
-    assert revision.procedure == "Procedimento revisado"
-    assert test.procedure == "Inspecionar amostra"
+    assert revision.name == "Revised name"
+    assert revision.procedure == "Revised procedure"
+    assert test.procedure == "Inspect sample"
 
 
 @pytest.mark.parametrize("channel", ["web", "api"])
@@ -96,12 +96,10 @@ def test_external_return_requires_date(grc_case, client, channel):
     referral = risks.send_treatment(
         risk, owner, authority="DIGER", reference="SEI-DATA", expected_on=timezone.localdate()
     )
-    with pytest.raises(ValidationError, match="data válida"):
-        risks.return_treatment(
-            referral, owner, outcome="RETURNED", decided_on=None, notes="Revisar tratamento"
-        )
+    with pytest.raises(ValidationError, match="valid date"):
+        risks.return_treatment(referral, owner, outcome="RETURNED", decided_on=None, notes="Review treatment")
     client.force_login(owner)
-    payload = {"outcome": "RETURNED", "notes": "Revisar tratamento"}
+    payload = {"outcome": "RETURNED", "notes": "Review treatment"}
     if channel == "web":
         response = client.post(
             reverse("management:risk-treatment", args=[risk.pk]),
@@ -136,17 +134,17 @@ def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, de
     for role in (Role.EDITOR, Role.AUDITOR):
         outsider = user_factory(role=role)
         with pytest.raises(PermissionDenied):
-            decide_disposition(finding, outsider, decision="KEEP", rationale="Sem autorização")
+            decide_disposition(finding, outsider, decision="KEEP", rationale="Without authorization")
     with pytest.raises(PermissionDenied):
-        decide_disposition(finding, owner, decision="REPLAN", rationale="Revisar planejamento")
+        decide_disposition(finding, owner, decision="REPLAN", rationale="Review planning")
     client.force_login(owner)
     url = reverse("compliance:finding-disposition", args=[finding.pk])
     form = client.get(url).context["form"]
     assert "REPLAN" not in dict(form.fields["decision"].choices)
     payload = {
         "decision": decision,
-        "rationale": "Análise do dono do controle",
-        "title": "Aplicar correção",
+        "rationale": "Control owner analysis",
+        "title": "Apply correction",
         "owner": owner.pk,
         "due_date": (timezone.localdate() + timedelta(days=5)).isoformat(),
     }
@@ -180,12 +178,12 @@ def test_external_decision_is_required_for_current_treatment(grc_case):
         risk, owner, authority="DIGER", reference="SEI-1", expected_on=today + timedelta(days=15)
     )
     with pytest.raises(ValidationError):
-        risks.return_treatment(ref, owner, outcome="APPROVED", decided_on=today, notes="Autorizado")
+        risks.return_treatment(ref, owner, outcome="APPROVED", decided_on=today, notes="Authorized")
     risks.return_treatment(
-        ref, owner, outcome="APPROVED", decided_on=today, notes="Autorizado", document=pdf_upload()
+        ref, owner, outcome="APPROVED", decided_on=today, notes="Authorized", document=pdf_upload()
     )
     risks.require_treatment(risk)
-    risk.treatment_plan = "Escopo alterado"
+    risk.treatment_plan = "Changed scope"
     risk.save()
     with pytest.raises(ValidationError):
         risks.require_treatment(risk)
@@ -202,8 +200,8 @@ def test_disabled_programs_block_replanning_without_changing_finding(grc_case, c
     client.force_login(manager)
     payload = {
         "decision": "REPLAN",
-        "rationale": "Revisar o controle",
-        "title": "Preparar revisão",
+        "rationale": "Review the control",
+        "title": "Prepare revision",
         "owner": manager.pk,
         "due_date": (timezone.localdate() + timedelta(days=5)).isoformat(),
     }
@@ -212,14 +210,14 @@ def test_disabled_programs_block_replanning_without_changing_finding(grc_case, c
         form = client.get(url).context["form"]
         assert "REPLAN" not in dict(form.fields["decision"].choices)
         response = client.post(url, payload)
-        assert "Este módulo foi desabilitado" in response.content.decode()
+        assert "This module has been disabled" in response.content.decode()
     else:
         response = client.post(
             reverse("finding-disposition-decide", args=[finding.pk]),
             payload,
             content_type="application/json",
         )
-        assert response.json() == {"detail": "Este módulo foi desabilitado pelo Administrador."}
+        assert response.json() == {"detail": "This module has been disabled by the Administrator."}
     assert response.status_code == 403
     finding.disposition.refresh_from_db()
     assert finding.disposition.decision == "PENDING"
@@ -234,8 +232,8 @@ def test_program_manager_can_replan_disposition(grc_case):
         finding,
         grc_case[0],
         decision="REPLAN",
-        rationale="Revisar o controle",
-        title="Preparar revisão",
+        rationale="Review the control",
+        title="Prepare revision",
         owner=grc_case[0],
         due_date=timezone.localdate() + timedelta(days=5),
     )
@@ -253,17 +251,17 @@ def test_report_csv_pdf_same_frozen_columns(grc_case, user_factory, tmp_path, se
     frozen = report.snapshot
     risk = grc_case[-1]
     risk.refresh_from_db()
-    risk.treatment_plan = "Mudança posterior"
+    risk.treatment_plan = "Later change"
     risk.save()
     report = reports.review_report(report, reviewer, approve=True)
     report = reports.generate_report(report)
     assert report.snapshot == frozen
-    assert report.csv_file.read().startswith(b"\xef\xbb\xbfPlano de mitiga")
+    assert report.csv_file.read().startswith(b"\xef\xbb\xbfMitigation plan")
     pdf = PdfReader(report.pdf_file.open("rb"))
     text = "".join(page.extract_text() for page in pdf.pages)
-    assert "Mudança posterior" not in text
-    assert "Plano de mitigação" in text
-    assert report.snapshot["headers"] == ["Plano de mitigação", "ID do risco", "Dono do risco"]
+    assert "Later change" not in text
+    assert "Mitigation plan" in text
+    assert report.snapshot["headers"] == ["Mitigation plan", "Risk ID", "Risk owner"]
 
 
 def test_report_requires_distinct_reviewer_and_known_columns(grc_case):
@@ -285,7 +283,7 @@ def test_historical_report_does_not_invent_fields(grc_case):
     )
     report.as_of = yesterday
     snapshot = reports.build_snapshot(report)
-    assert snapshot["rows"][0][0] == "Sem histórico suficiente"
+    assert snapshot["rows"][0][0] == "Not enough history"
 
 
 @pytest.mark.parametrize(
@@ -338,12 +336,12 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
     task = risks.add_treatment_task(
         risk,
         owner,
-        title="Mitigar",
-        description="Corrigir configuração",
+        title="Mitigate",
+        description="Fix configuration",
         assignee=owner,
         due_date=timezone.localdate() + timedelta(days=5),
     )
-    with pytest.raises(ValidationError, match="decisão externa"):
+    with pytest.raises(ValidationError, match="external decision"):
         transition_task(task=task, actor=owner, action="start")
     ref = risks.send_treatment(
         risk, owner, authority="DIGER", reference="123", expected_on=timezone.localdate()
@@ -353,7 +351,7 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
         owner,
         outcome="APPROVED",
         decided_on=timezone.localdate(),
-        notes="Autorizado",
+        notes="Authorized",
         document=pdf_upload(),
     )
     plan_execution(task=task)
@@ -361,9 +359,9 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
     task.refresh_from_db()
     assert task.status == "IN_PROGRESS"
     risks.require_treatment(risk)  # Progress does not invalidate the decision.
-    task.description = "Novo escopo"
+    task.description = "New scope"
     task.save()
-    with pytest.raises(ValidationError, match="decisão externa"):
+    with pytest.raises(ValidationError, match="external decision"):
         transition_task(task=task, actor=owner, action="done")
 
 
@@ -377,24 +375,24 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
     pending_task = risks.add_treatment_task(
         risk,
         owner,
-        title="Ajustar configuração",
-        description="Corrigir configuração",
+        title="Adjust configuration",
+        description="Fix configuration",
         assignee=owner,
         due_date=timezone.localdate() + timedelta(days=5),
     )
     cancelled_task = risks.add_treatment_task(
         risk,
         owner,
-        title="Ação descontinuada",
-        description="Não seguir mais este caminho",
+        title="Discontinued action",
+        description="Stop following this path",
         assignee=owner,
         due_date=timezone.localdate() + timedelta(days=5),
     )
-    transition_task(task=cancelled_task, actor=owner, action="cancel", justification="Ação substituída.")
+    transition_task(task=cancelled_task, actor=owner, action="cancel", justification="Action replaced.")
 
     risk.status = "CLOSED"
-    with pytest.raises(ValidationError, match="mitigação"):
-        record_risk_snapshot(risk, owner, rationale="Risco mitigado.")
+    with pytest.raises(ValidationError, match="mitigation"):
+        record_risk_snapshot(risk, owner, rationale="Risk mitigated.")
 
     plan_execution(task=pending_task)
     transition_task(task=pending_task, actor=owner, action="done")
@@ -402,7 +400,7 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
     closure = record_risk_snapshot(
         risk,
         owner,
-        rationale="Risco mitigado; ação cancelada não bloqueia o encerramento.",
+        rationale="Risk mitigated; a cancelled action does not block closure.",
     )
     assert closure.decision == RiskAssessmentDecision.CLOSURE
 
@@ -417,7 +415,7 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     a = failed_assessment(grc_case)
     risk.refresh_from_db()
     local_program = ComplianceProgram.objects.create(
-        code="LOCAL-GRC", name="Conformidade local", unit=other_unit
+        code="LOCAL-GRC", name="Local compliance", unit=other_unit
     )
     viewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
     from compliance.models import ExternalAuditEngagement, ExternalAuditReport
@@ -425,8 +423,8 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     engagement = ExternalAuditEngagement.objects.create(
         program=local_program,
         reference="LOCAL",
-        title="Auditoria local",
-        audit_firm="Auditoria",
+        title="Local audit",
+        audit_firm="Audit firm",
         scope="Local",
         starts_on=timezone.localdate(),
         registered_by=owner,
@@ -435,8 +433,8 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
         engagement=engagement,
         program=local_program,
         reference="REL",
-        title="Relatório",
-        issuer="Auditoria",
+        title="Report",
+        issuer="Audit firm",
         issued_on=timezone.localdate(),
         received_on=timezone.localdate(),
         response_due_date=timezone.localdate(),
@@ -450,8 +448,8 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     local = ComplianceFinding.objects.create(
         program=local_program,
         external_report=external,
-        title="Origem local",
-        description="Falha",
+        title="Local origin",
+        description="Failure",
         owner=viewer,
     )
     admissions = Notification.objects.filter(dedup_key__startswith=f"risk-institutional:{risk.pk}:").count()
@@ -469,13 +467,13 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
         owner,
         outcome="APPROVED",
         decided_on=timezone.localdate(),
-        notes="Orientação restrita",
+        notes="Restricted guidance",
         document=pdf_upload(),
     )
     client.force_login(viewer)
     assert client.get(reverse("management:risk-detail", args=[risk.pk])).status_code == 200
     page = client.get(reverse("management:risk-treatment", args=[risk.pk]))
-    assert "Orientação restrita" not in page.text
+    assert "Restricted guidance" not in page.text
     assert client.get(reverse("management:risk-referral-download", args=[ref.pk])).status_code == 403
     assert client.get(reverse("compliance:assessment-detail", args=[a.pk])).status_code == 404
     assert client.get(reverse("compliance:finding-detail", args=[a.findings.get().pk])).status_code == 404
@@ -511,21 +509,19 @@ def test_pdf_preserves_long_narratives(grc_case, layout):
     risk = grc_case[-1]
     risk.refresh_from_db()
     risk.treatment_plan = (
-        "\n".join(
-            f"Providência {i:03d}: conferir permissões e registrar evidências completas." for i in range(160)
-        )
+        "\n".join(f"Step {i:03d}: check permissions and record complete evidence." for i in range(160))
         + "\n" * 160
-        + " FIM-DO-PLANO"
+        + " END-OF-PLAN"
     )
-    risk.observations = "Observação integral final."
+    risk.observations = "Full final observation."
     risk.save()
     snapshot = reports.build_snapshot(report)
     pdf = PdfReader(BytesIO(reports.render_pdf(snapshot)))
     text = "".join(page.extract_text() for page in pdf.pages)
     assert len(pdf.pages) > 1
     compact = "".join(text.split())
-    assert "FIM-DO-PLANO" in compact
-    assert all(f"Providência{i:03d}:" in compact for i in range(160))
+    assert "END-OF-PLAN" in compact
+    assert all(f"Step{i:03d}:" in compact for i in range(160))
 
 
 def test_rta_and_disposition_end_to_end(grc_case, client, settings, tmp_path):
@@ -539,20 +535,20 @@ def test_rta_and_disposition_end_to_end(grc_case, client, settings, tmp_path):
         finding,
         grc_case[0],
         decision="CORRECT",
-        rationale="Corrigir execução",
+        rationale="Fix execution",
         owner=grc_case[0],
-        title="Aplicar correção",
+        title="Apply correction",
         due_date=timezone.localdate() + timedelta(days=5),
     )
     assert item.action.finding_id == finding.pk
     with pytest.raises(ValidationError):
-        decide_disposition(finding, grc_case[0], decision="KEEP", rationale="Não duplicar")
+        decide_disposition(finding, grc_case[0], decision="KEEP", rationale="Do not duplicate")
     rta = create_rta(a, grc_case[0])
     generate_report(rta)
     rta.refresh_from_db()
     assert rta.status == "READY"
     text = "".join(p.extract_text() for p in PdfReader(rta.file.open("rb")).pages)
-    assert "Resultado esperado" in text and "Falha comprovada" in text
+    assert "Expected result" in text and "Confirmed failure" in text
 
 
 def test_report_api_rejects_unknown_and_invalid_parameters(grc_case, client):
@@ -568,7 +564,7 @@ def test_report_api_rejects_unknown_and_invalid_parameters(grc_case, client):
         assert client.patch(endpoint, payload, content_type="application/json").status_code == 400
     profile = client.post(
         "/api/v1/management/grc-report-profiles/",
-        {"program": str(report.program_id), "name": "DIGER trimestral", "columns": reports.DEFAULT_COLUMNS},
+        {"program": str(report.program_id), "name": "DIGER quarterly", "columns": reports.DEFAULT_COLUMNS},
         content_type="application/json",
     )
     assert profile.status_code == 201, profile.content
@@ -589,11 +585,11 @@ def test_external_planning_decision_can_be_recorded_by_its_author(user_factory, 
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
-        ict_mission="Viabilizar os objetivos institucionais com TI.",
-        ict_vision="Ser referência em governo digital.",
-        methodology="Oficinas",
-        organizational_strategies="Estratégia",
-        work_plan="Plano de trabalho",
+        ict_mission="Enable the institutional objectives with IT.",
+        ict_vision="Be a reference in digital government.",
+        methodology="Workshops",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
         work_start=today,
         work_end=today + timedelta(days=30),
         created_by=owner,
@@ -601,9 +597,9 @@ def test_external_planning_decision_can_be_recorded_by_its_author(user_factory, 
     PlanningPrinciple.objects.create(
         foundation=foundation,
         code="VALOR",
-        title="Valor público",
-        description="Priorizar resultados",
-        source="Estratégia",
+        title="Public value",
+        description="Prioritize results",
+        source="Strategy",
     )
     _institutional_context(foundation, owner, reviewer)
     submit_work_plan(foundation, owner, owner)
@@ -611,10 +607,10 @@ def test_external_planning_decision_can_be_recorded_by_its_author(user_factory, 
         "outcome": "APPROVED",
         "reference": "DIGER-1",
         "decided_on": today,
-        "opinion": "Deliberação recebida externamente",
+        "opinion": "Deliberation received externally",
     }
     with pytest.raises(ValidationError, match="PDF"):
-        decide_work_plan(foundation, owner, evidence_url="https://example.org/decisao", **kwargs)
+        decide_work_plan(foundation, owner, evidence_url="https://example.org/decision", **kwargs)
     decide_work_plan(foundation, owner, upload=pdf_upload(), **kwargs)
     decision = foundation.decisions.get()
     assert decision.external and decision.submitted_by_id == decision.recorded_by_id == owner.pk
@@ -626,10 +622,10 @@ def test_new_assessments_require_approved_procedures_and_recurrence_does_not_cre
 
     owner, reviewer, baseline, test, _ = grc_case
     ControlTest.objects.filter(pk=test.pk).update(approved_revision=None)
-    with pytest.raises(ValidationError, match="aprovado"):
+    with pytest.raises(ValidationError, match="approved"):
         start_campaign(
             program=baseline.program,
-            name="Bloqueada",
+            name="Blocked",
             actor=owner,
             reviewer=reviewer,
             starts_on=timezone.localdate(),
@@ -653,8 +649,8 @@ def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(
     service = Service.objects.create(name="Portal", service_type="BUSINESS", description="Portal", unit=unit)
     indicator = PerformanceIndicator.objects.create(
         code="DISP-GRC",
-        name="Disponibilidade",
-        description="Disponibilidade mensal",
+        name="Availability",
+        description="Monthly availability",
         owner=owner,
         unit=unit,
         service=service,
@@ -664,7 +660,7 @@ def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(
         direction="AT_LEAST",
         target_value=99,
         periodicity="MONTHLY",
-        calculation_method="Horas disponíveis / total",
+        calculation_method="Available hours / total",
     )
     today = timezone.localdate()
     # A historical marker must not authorize new execution.
@@ -693,7 +689,7 @@ def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(
         columns=list(reports.PERFORMANCE_COLUMNS),
     )
     snapshot = reports.build_snapshot(report)
-    assert snapshot["rows"][0][0] == "Indicador"
+    assert snapshot["rows"][0][0] == "Indicator"
     assert snapshot["rows"][0][-1] == "98.0000"
     report = reports.submit_report(report, owner, reviewer)
     assert reports.review_report(report, reviewer, approve=True).state == "VALIDATED"
@@ -715,7 +711,7 @@ def test_report_profile_can_be_configured_and_paused(grc_case, client):
     response = client.post(
         url,
         {
-            "name": "DIGER anual",
+            "name": "DIGER annual",
             "kind": "RISKS",
             "cadence": "ANNUAL",
             "recipients": "DIGER",

@@ -42,13 +42,13 @@ def test_public_lists_offer_csv_and_json_open_data(client, unit, user_factory):
 
 def test_public_portal_shows_organization_and_accessibility_links(client):
     profile = GovernanceSettings.load()
-    profile.organization_name = "Secretaria de Exemplo"
-    profile.ombudsman_url = "https://ouvidoria.example.gov.br/"
+    profile.organization_name = "Example Department"
+    profile.ombudsman_url = "https://ombudsman.example.gov/"
     profile.save()
     home = client.get(reverse("public:home")).content.decode()
-    assert "Secretaria de Exemplo" in home
+    assert "Example Department" in home
     assert 'accesskey="1"' in home and 'id="footer"' in home
-    assert "https://ouvidoria.example.gov.br/" in home
+    assert "https://ombudsman.example.gov/" in home
     assert reverse("public:accessibility") in home
     assert client.get(reverse("public:accessibility")).status_code == 200
 

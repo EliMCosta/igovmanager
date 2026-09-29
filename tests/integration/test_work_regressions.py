@@ -89,7 +89,7 @@ def test_concurrent_pool_claim_has_one_winner(unit, user_factory):
     for member in members:
         grant_work_management(member, unit=unit)
     role = members[0].role_assignments.get(role_id="TEST_WORK_MANAGER").role
-    task = create_task(actor=admin, title="Disputa pelo pool", unit=unit, required_role=role)
+    task = create_task(actor=admin, title="Pool contention", unit=unit, required_role=role)
     configure_pool_policy(actor=admin, unit=unit, required_role=role, self_claim_enabled=True)
     barrier = Barrier(2)
 
@@ -140,7 +140,7 @@ def test_new_personal_task_form_uses_short_layout_without_a_project(client, user
         "due_date",
     }
     assert layout["sections"][0]["secondary"] is False
-    assert str(layout["sections"][1]["title"]) == "Requisitos de atribuição"
+    assert str(layout["sections"][1]["title"]) == "Assignment requirements"
     assert layout["sections"][1]["secondary"] is True
     assert layout["sections"][2]["secondary"] is True
     hidden_names = {field.name for field in form.hidden_fields()}
@@ -164,7 +164,7 @@ def test_task_edit_does_not_disclose_other_units_projects(client, unit, other_un
     grant_work_management(admin)
     grant_work_management(owner, unit=unit)
     project = make_project(admin, unit=other_unit)
-    task = create_task(actor=owner, assignee=owner, unit=unit, title="Tarefa pessoal")
+    task = create_task(actor=owner, assignee=owner, unit=unit, title="Personal task")
     client.force_login(owner)
     response = client.get(reverse("management:task-edit", args=[task.pk]))
     assert response.status_code == 200
@@ -182,7 +182,7 @@ def test_task_list_rejects_malformed_project_filter(client, user_factory):
 def test_attachment_rejects_malformed_comment_without_writes(client, user_factory, interface):
     owner = user_factory(role=Role.VIEWER)
     grant_work_management(owner)
-    task = create_task(actor=owner, assignee=owner, title="Anexo com comentário")
+    task = create_task(actor=owner, assignee=owner, title="Attachment with comment")
     client.force_login(owner)
     url = (
         f"/api/v1/tasks/{task.pk}/attachments/"
@@ -207,28 +207,28 @@ def test_task_api_lifecycle_checklist_comments_and_attachments(client, user_fact
     owner = user_factory(role=Role.ADMIN)
     grant_work_management(owner)
     client.force_login(owner)
-    response = client.post("/api/v1/tasks/", {"title": "Entrega", "assignee": owner.pk})
+    response = client.post("/api/v1/tasks/", {"title": "Delivery", "assignee": owner.pk})
     assert response.status_code == 201
     task = Task.objects.get(pk=response.json()["id"])
     url = f"/api/v1/tasks/{task.pk}/"
-    assert client.patch(url, {"description": "Detalhes"}, content_type="application/json").status_code == 200
+    assert client.patch(url, {"description": "Details"}, content_type="application/json").status_code == 200
     assert client.post(url + "follow/", {"enabled": True}).status_code == 204
-    comment = client.post(url + "comments/", {"body": "Evidência de execução"})
+    comment = client.post(url + "comments/", {"body": "Execution evidence"})
     assert comment.status_code == 201
     attachment = client.post(
         url + "attachments/",
         {
             "comment": comment.json()["id"],
-            "file": SimpleUploadedFile("evidence.txt", b"Resultado confirmado", content_type="text/plain"),
+            "file": SimpleUploadedFile("evidence.txt", b"Result confirmed", content_type="text/plain"),
         },
     )
     assert attachment.status_code == 201
     attachment_url = url + f"attachments/{attachment.json()['id']}/"
     download = client.get(attachment_url + "download/")
     assert download.status_code == 200
-    assert b"".join(download.streaming_content) == b"Resultado confirmado"
+    assert b"".join(download.streaming_content) == b"Result confirmed"
     assert download["Cache-Control"] == "private, no-store"
-    item = client.post(url + "checklist/", {"title": "Validar"})
+    item = client.post(url + "checklist/", {"title": "Validate"})
     assert item.status_code == 201
     assert client.post(url + "done/").status_code == 400
     task.refresh_from_db()
@@ -238,19 +238,19 @@ def test_task_api_lifecycle_checklist_comments_and_attachments(client, user_fact
     plan_execution(task=task)
     for action, payload in [
         ("start", {}),
-        ("wait", {"justification": "Aguardando"}),
+        ("wait", {"justification": "Waiting"}),
         ("start", {}),
-        ("block", {"justification": "Impedimento"}),
+        ("block", {"justification": "Impediment"}),
         ("start", {}),
     ]:
         assert client.post(url + action + "/", payload).status_code == 200
     assert client.post(url + f"checklist/{item.json()['id']}/toggle/").status_code == 200
     assert client.post(url + "done/").status_code == 200
     assert client.delete(attachment_url).status_code == 400
-    assert client.post(url + "reopen/", {"justification": "Nova conferência"}).status_code == 200
+    assert client.post(url + "reopen/", {"justification": "New review"}).status_code == 200
     assert client.delete(attachment_url).status_code == 204
     assert client.get(attachment_url + "download/").status_code == 404
-    assert client.post(url + "cancel/", {"justification": "Substituída"}).status_code == 200
+    assert client.post(url + "cancel/", {"justification": "Superseded"}).status_code == 200
     assert client.delete(url).status_code == 405
     task.refresh_from_db()
     assert task.status == TaskStatus.CANCELLED
@@ -275,7 +275,7 @@ def test_task_api_pool_handoff_rejects_invalid_and_duplicate_claims(client, unit
     assert client.post(url + "claim/").status_code == 409
     assert client.post(url + "return-to-pool/", {"justification": ""}).status_code == 400
     assert Task.objects.get(pk=task.pk).assignee == first
-    assert client.post(url + "return-to-pool/", {"justification": "Redistribuição"}).status_code == 200
+    assert client.post(url + "return-to-pool/", {"justification": "Reallocation"}).status_code == 200
     client.force_login(second)
     assert client.post(url + "claim/").status_code == 200
     client.force_login(admin)
@@ -295,8 +295,8 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
         "/api/v1/portfolio/projects/",
         {
             "code": "API-REVIEW",
-            "title": "Entrega",
-            "description": "Projeto via API",
+            "title": "Delivery",
+            "description": "Project via API",
             "manager": admin.pk,
             "planned_start": "2026-01-01",
             "planned_end": "2027-12-31",
@@ -307,11 +307,11 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     url = f"/api/v1/portfolio/projects/{project.pk}/"
     plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
-    task = create_task(actor=admin, title="Entrega", project=project, assignee=admin)
+    task = create_task(actor=admin, title="Delivery", project=project, assignee=admin)
     before = project.activities.count()
     assert client.post(url + "complete/").status_code == 400
     assert project.activities.count() == before
-    assert client.post(url + "pause/", {"justification": "Replanejamento"}).status_code == 200
+    assert client.post(url + "pause/", {"justification": "Replanning"}).status_code == 200
     assert client.post(f"/api/v1/tasks/{task.pk}/start/").status_code == 400
     plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
@@ -319,10 +319,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     assert client.post(url + "complete/").status_code == 200
     project.refresh_from_db()
     assert project.status == ProjectStatus.COMPLETED
-    assert (
-        client.post(f"/api/v1/tasks/{task.pk}/reopen/", {"justification": "Tentar novamente"}).status_code
-        == 400
-    )
+    assert client.post(f"/api/v1/tasks/{task.pk}/reopen/", {"justification": "Try again"}).status_code == 400
 
 
 def test_pool_policy_form_offers_only_units_the_manager_can_update(client, unit, other_unit, user_factory):
@@ -349,13 +346,13 @@ def test_assignee_must_read_tasks_in_the_unit_and_picker_lists_only_readers(unit
     grant_work_management(local, unit=unit)
     grant_work_management(foreign, unit=other_unit)
     with pytest.raises(ValidationError, match="assignee"):
-        create_task(actor=manager, title="Fora da unidade", unit=unit, assignee=foreign)
-    task = create_task(actor=manager, title="Na unidade", unit=unit, assignee=manager)
+        create_task(actor=manager, title="Outside the unit", unit=unit, assignee=foreign)
+    task = create_task(actor=manager, title="Inside the unit", unit=unit, assignee=manager)
     with pytest.raises(ValidationError, match="assignee"):
-        assign_task(actor=manager, task=task, assignee=foreign, reason="Redistribuição")
+        assign_task(actor=manager, task=task, assignee=foreign, reason="Reallocation")
     choices = set(TaskAssignmentForm(task=task).fields["assignee"].queryset)
     assert {manager, local} <= choices and foreign not in choices
-    assert assign_task(actor=manager, task=task, assignee=local, reason="Redistribuição").assignee == local
+    assert assign_task(actor=manager, task=task, assignee=local, reason="Reallocation").assignee == local
 
 
 def test_project_and_member_pickers_list_only_people_with_a_role(unit, other_unit, user_factory):
@@ -374,8 +371,8 @@ def test_project_and_member_pickers_list_only_people_with_a_role(unit, other_uni
     project = create_project(
         actor=manager,
         code="PICK",
-        title="Seletores",
-        description="Seletores",
+        title="Pickers",
+        description="Pickers",
         manager=manager,
         unit=unit,
         planned_start=today,

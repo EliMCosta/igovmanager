@@ -31,7 +31,7 @@ test("API discovery and resources use the same groups as the pages", async ({ pa
 test("restricted area follows the grouped hierarchy end to end", async ({ page }, testInfo) => {
   test.setTimeout(90000);
   await page.goto("/");
-  const menuToggle = page.getByRole("button", { name: "Abrir menu", exact: true });
+  const menuToggle = page.getByRole("button", { name: "Open Menu", exact: true });
   if (await menuToggle.isVisible()) await menuToggle.click();
   await expect(page.locator('a[href="/manage/"]')).toBeVisible();
   await login(page, "operator.local");
@@ -65,7 +65,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
   }
 
   await page.locator('[data-dialog-open="command-palette"]').click();
-  await page.locator("#command-palette-input").fill("Tarefas");
+  await page.locator("#command-palette-input").fill("Tasks");
   await page.locator('#command-palette-results [href="/manage/tasks/"]').click();
   await expect(page).toHaveURL(/\/manage\/tasks\/$/);
   await page.screenshot({ path: testInfo.outputPath("manage-hierarchy.png"), fullPage: true });

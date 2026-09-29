@@ -62,7 +62,7 @@ def test_new_project_auto_manual_default_and_missing_conversion_inputs(project_s
     project.save()
     task = create_task(actor=actor, project=project, title="Unscheduled", assignee=actor)
     assert task.scheduling_mode == "MANUAL" and task.start_date is None
-    with pytest.raises(ValidationError, match="duration|duração"):
+    with pytest.raises(ValidationError, match="duration"):
         update_task(actor=actor, task=task, scheduling_mode="AUTO")
 
 

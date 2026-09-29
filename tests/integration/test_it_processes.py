@@ -218,46 +218,46 @@ def test_process_model_hierarchy_review_slug_and_topology_node(unit, other_unit,
         ("OPERATION", "Operação"),
     }
 
-    parent = make_process(unit, owner, code="PRC-1", name="Operação de TIC")
-    child = make_process(unit, owner, code="PRC-2", name="Gestão de incidentes", parent=parent)
+    parent = make_process(unit, owner, code="PRC-1", name="ICT operations")
+    child = make_process(unit, owner, code="PRC-2", name="Incident management", parent=parent)
     original_slug = child.slug
-    child.name = "Gestão integrada de incidentes"
+    child.name = "Integrated incident management"
     child.save()
     child.refresh_from_db()
     assert child.slug == original_slug
     assert child.topology_node.kind == NodeKind.IT_PROCESS
-    assert child.topology_node.label == "PRC-2 — Gestão integrada de incidentes"
+    assert child.topology_node.label == "PRC-2 — Integrated incident management"
 
     invalid_parent = ITProcess(
         code="PRC-3",
-        name="Processo inválido",
-        description="Inválido.",
-        purpose="Validar a unidade.",
+        name="Invalid process",
+        description="Invalid.",
+        purpose="Validate the unit.",
         category=reference(ReferenceValueKind.PROCESS_CATEGORY, "GOVERNANCE"),
         unit=other_unit,
         owner=owner,
         parent=parent,
-        inputs="Entrada.",
-        outputs="Saída.",
+        inputs="Input.",
+        outputs="Output.",
         next_review=timezone.localdate() + timedelta(days=30),
     )
-    with pytest.raises(ValidationError, match="mesma unidade"):
+    with pytest.raises(ValidationError, match="same unit"):
         invalid_parent.full_clean()
 
     parent.parent = child
-    with pytest.raises(ValidationError, match="ciclos"):
+    with pytest.raises(ValidationError, match="cycles"):
         parent.full_clean()
 
     duplicate = ITProcess(
         code="prc-2",
-        name="Código repetido",
-        description="Duplicado.",
-        purpose="Validar a unicidade.",
+        name="Repeated code",
+        description="Duplicate.",
+        purpose="Validate uniqueness.",
         category=reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION"),
         unit=unit,
         owner=owner,
-        inputs="Entrada.",
-        outputs="Saída.",
+        inputs="Input.",
+        outputs="Output.",
         next_review=timezone.localdate() + timedelta(days=30),
     )
     with pytest.raises(ValidationError):
@@ -265,7 +265,7 @@ def test_process_model_hierarchy_review_slug_and_topology_node(unit, other_unit,
 
     child.last_review = timezone.localdate()
     child.next_review = timezone.localdate()
-    with pytest.raises(ValidationError, match="posterior"):
+    with pytest.raises(ValidationError, match="after the last"):
         child.full_clean()
 
     child.parent = parent
@@ -287,17 +287,17 @@ def test_process_service_edges_drive_topology_matrix_and_hierarchical_impact(
     user_factory,
 ):
     owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
-    parent = make_process(unit, owner, code="PRC-1", name="Operação de TIC")
-    child = make_process(unit, owner, code="PRC-2", name="Gestão de incidentes", parent=parent)
+    parent = make_process(unit, owner, code="PRC-1", name="ICT operations")
+    child = make_process(unit, owner, code="PRC-2", name="Incident management", parent=parent)
     business = Service.objects.create(
-        name="Atendimento digital",
+        name="Digital service desk",
         service_type=ServiceType.BUSINESS,
-        description="Serviço final.",
+        description="End service.",
         unit=unit,
     )
     component = ConfigurationItem.objects.create(
-        name="Balanceador",
-        description="Componente técnico.",
+        name="Load balancer",
+        description="Technical component.",
         unit=unit,
     )
 
@@ -337,23 +337,23 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
 ):
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     service = Service.objects.create(
-        name="Serviço compartilhado",
+        name="Shared service",
         service_type=ServiceType.TECHNICAL,
-        description="Mantido por outra unidade.",
+        description="Maintained by another unit.",
         unit=other_unit,
     )
     payload = {
         "code": "PRC-API",
-        "name": "Gestão de requisições",
-        "description": "Processo criado pela API.",
-        "purpose": "Atender requisições.",
+        "name": "Request management",
+        "description": "Process created through the API.",
+        "purpose": "Fulfil requests.",
         "category": str(reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION").pk),
         "unit": str(unit.pk),
         "owner": architect.pk,
         "criticality": Criticality.MEDIUM,
         "lifecycle": Lifecycle.ACTIVE,
-        "inputs": "Requisição.",
-        "outputs": "Atendimento.",
+        "inputs": "Request.",
+        "outputs": "Fulfilment.",
         "next_review": (timezone.localdate() + timedelta(days=90)).isoformat(),
         "services": [str(service.pk)],
     }
@@ -393,12 +393,12 @@ def test_process_api_rejects_unit_move_that_would_orphan_subprocesses(client, un
         role=Role.SERVICE_ARCHITECT,
         unit=other_unit,
     )
-    parent = make_process(unit, architect, code="PRC-PARENT", name="Macroprocesso")
+    parent = make_process(unit, architect, code="PRC-PARENT", name="Macroprocess")
     child = make_process(
         unit,
         architect,
         code="PRC-CHILD",
-        name="Subprocesso",
+        name="Subprocess",
         parent=parent,
     )
 
@@ -410,7 +410,7 @@ def test_process_api_rejects_unit_move_that_would_orphan_subprocesses(client, un
     )
 
     assert response.status_code == 400
-    assert "subprocessos" in str(response.json()).casefold()
+    assert "subprocesses" in str(response.json()).casefold()
     parent.refresh_from_db()
     child.refresh_from_db()
     assert parent.unit == unit
@@ -426,62 +426,62 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     content = without_analysis_html(response.content.decode())
     assert response.status_code == 200
     expected_navigation_order = (
-        ">Tarefas<",
-        '<span class="sidebar-label">Governança</span>',
-        ">Visão geral<",
-        ">Arquitetura Empresarial<",
-        '<span class="sidebar-label">Gestão</span>',
-        ">Gestão de serviços<",
-        ">Lançamentos<",
-        ">Indicadores e IMR<",
-        ">Mudanças<",
-        ">Continuidade<",
-        ">Topologia e impacto<",
-        '<span class="sidebar-label">Portfólio</span>',
-        ">Serviços<",
-        ">Produtos<",
-        ">Itens de configuração<",
-        ">Processos<",
+        ">Tasks<",
+        '<span class="sidebar-label">Governance</span>',
+        ">Overview<",
+        ">Enterprise architecture<",
+        '<span class="sidebar-label">Management</span>',
+        ">Service management<",
+        ">Releases<",
+        ">Indicators and IMR<",
+        ">Changes<",
+        ">Continuity<",
+        ">Topology and impact<",
+        '<span class="sidebar-label">Portfolio</span>',
+        ">Services<",
+        ">Products<",
+        ">Configuration Items<",
+        ">Processes<",
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
     # Destinations the architect cannot read stay out of the sidebar.
     for hidden in (
-        ">Documentos direcionadores<",
-        ">Decisões e supervisão<",
-        ">Organização<",
-        ">Estratégia de TI<",
-        ">Riscos<",
-        ">Contratos<",
-        '<span class="sidebar-label">Operação</span>',
+        ">Guiding documents<",
+        ">Decisions and supervision<",
+        ">Organization<",
+        ">IT strategy<",
+        ">Risks<",
+        ">Contracts<",
+        '<span class="sidebar-label">Operation</span>',
     ):
         assert hidden not in content
-    management_start = content.index('<span class="sidebar-label">Gestão</span>')
-    portfolio_start = content.index('<span class="sidebar-label">Portfólio</span>')
-    assert ">Topologia e impacto<" in content[management_start:portfolio_start]
-    assert ">Tarefas<" not in content[management_start:portfolio_start]
-    assert ">Tarefas<" in content[:management_start]
+    management_start = content.index('<span class="sidebar-label">Management</span>')
+    portfolio_start = content.index('<span class="sidebar-label">Portfolio</span>')
+    assert ">Topology and impact<" in content[management_start:portfolio_start]
+    assert ">Tasks<" not in content[management_start:portfolio_start]
+    assert ">Tasks<" in content[:management_start]
 
     service = Service.objects.create(
-        name="Central de serviços",
+        name="Service desk",
         service_type=ServiceType.TECHNICAL,
-        description="Suporte ao processo.",
+        description="Process support.",
         unit=unit,
     )
     response = client.post(
         reverse("management:process-create"),
         {
             "code": "PRC-WEB",
-            "name": "Gestão via interface",
-            "description": "Processo criado pela interface.",
-            "purpose": "Validar o fluxo web.",
+            "name": "Management through the interface",
+            "description": "Process created through the interface.",
+            "purpose": "Validate the web flow.",
             "category": str(reference(ReferenceValueKind.PROCESS_CATEGORY, "MANAGEMENT").pk),
             "unit": str(unit.pk),
             "owner": architect.pk,
             "criticality": Criticality.HIGH,
             "lifecycle": Lifecycle.ACTIVE,
-            "inputs": "Entrada.",
-            "outputs": "Saída.",
+            "inputs": "Input.",
+            "outputs": "Output.",
             "next_review": (timezone.localdate() + timedelta(days=120)).isoformat(),
             "services": [str(service.pk)],
         },
@@ -497,15 +497,15 @@ def test_indicator_and_continuity_accept_exactly_one_process_or_service(unit, us
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     process = make_process(unit, owner, rto_hours=4, rpo_hours=2)
     service = Service.objects.create(
-        name="Serviço técnico",
+        name="Technical service",
         service_type=ServiceType.TECHNICAL,
-        description="Serviço relacionado.",
+        description="Related service.",
         unit=unit,
     )
     indicator = PerformanceIndicator(
         code="KPI-PROC",
-        name="Tempo de atendimento",
-        description="Mede o processo.",
+        name="Service time",
+        description="Measures the process.",
         unit=unit,
         owner=owner,
         process=process,
@@ -515,24 +515,24 @@ def test_indicator_and_continuity_accept_exactly_one_process_or_service(unit, us
         direction=IndicatorDirection.AT_MOST,
         target_value=Decimal("4"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Média do período.",
+        calculation_method="Period average.",
     )
     indicator.full_clean()
     indicator.save()
     indicator.service = service
-    with pytest.raises(ValidationError, match="exatamente um"):
+    with pytest.raises(ValidationError, match="exactly one"):
         indicator.full_clean()
 
     plan = ContinuityPlan(
         code="PC-PROC",
-        title="Continuidade do processo",
+        title="Process continuity",
         process=process,
         unit=unit,
         owner=owner,
         strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
-        activation_criteria="Interrupção do processo.",
-        recovery_procedure="Restabelecer os serviços sustentadores.",
-        communication_plan="Acionar responsáveis.",
+        activation_criteria="Process interruption.",
+        recovery_procedure="Restore the supporting services.",
+        communication_plan="Notify the owners.",
         next_review=timezone.localdate() + timedelta(days=180),
     )
     plan.full_clean()
@@ -553,7 +553,7 @@ def test_indicator_and_continuity_accept_exactly_one_process_or_service(unit, us
     assert exercise.met_rpo is False
 
     plan.service = service
-    with pytest.raises(ValidationError, match="exatamente um"):
+    with pytest.raises(ValidationError, match="exactly one"):
         plan.full_clean()
 
 
@@ -565,24 +565,24 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
         unit,
         actor,
         code="PRC-MACRO",
-        name="Operação crítica",
+        name="Critical operation",
         criticality=Criticality.CRITICAL,
     )
     child = make_process(
         unit,
         actor,
         code="PRC-SUB",
-        name="Tratamento operacional",
+        name="Operational handling",
         parent=parent,
     )
     first_component = ConfigurationItem.objects.create(
-        name="Componente A",
-        description="Primeiro alvo.",
+        name="Component A",
+        description="First target.",
         unit=unit,
     )
     second_component = ConfigurationItem.objects.create(
-        name="Componente B",
-        description="Segundo alvo.",
+        name="Component B",
+        description="Second target.",
         unit=unit,
     )
     for component in (first_component, second_component):
@@ -593,8 +593,8 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
 
     first = ChangeAssessment.objects.create(
         external_reference="CHG-PROC-1",
-        title="Alterar componente A",
-        description="Mudança com impacto em processo.",
+        title="Change component A",
+        description="Change with process impact.",
         unit=unit,
         change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
         owner=actor,
@@ -608,14 +608,14 @@ def test_process_criticality_and_hierarchy_drive_change_impact_and_conflicts(uni
     first.refresh_from_db()
     assert first.impact_score == 5
     assert {item["label"] for item in first.impact_snapshot["processes"]} == {
-        "PRC-MACRO — Operação crítica",
-        "PRC-SUB — Tratamento operacional",
+        "PRC-MACRO — Critical operation",
+        "PRC-SUB — Operational handling",
     }
 
     second = ChangeAssessment.objects.create(
         external_reference="CHG-PROC-2",
-        title="Alterar componente B",
-        description="Mudança concorrente no mesmo processo.",
+        title="Change component B",
+        description="Concurrent change on the same process.",
         unit=unit,
         change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
         owner=actor,
@@ -636,18 +636,18 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     published_service = Service.objects.create(
-        name="Serviço publicado",
+        name="Published service",
         service_type=ServiceType.BUSINESS,
-        description="Visível no portal.",
+        description="Visible on the portal.",
         unit=unit,
     )
     internal_service = Service.objects.create(
-        name="Serviço interno reservado",
+        name="Restricted internal service",
         service_type=ServiceType.TECHNICAL,
-        description="Não publicado.",
+        description="Not published.",
         unit=unit,
     )
-    process = make_process(unit, owner, document_url="https://example.test/processo")
+    process = make_process(unit, owner, document_url="https://example.test/process")
     set_process_services(process, [published_service, internal_service])
 
     service_publication = prepare_draft(published_service, editor)
@@ -666,8 +666,8 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
     response = client.get(process_publication.get_absolute_url())
     content = without_analysis_html(response.content.decode())
     assert response.status_code == 200
-    assert "Serviço publicado" in content
-    assert "Serviço interno reservado" not in content
+    assert "Published service" in content
+    assert "Restricted internal service" not in content
     assert client.get(reverse("public:processes")).status_code == 200
     initial_etag = response["ETag"]
     assert "Last-Modified" not in response
@@ -679,14 +679,14 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
         == 304
     )
 
-    withdraw(service_publication, publisher, reason="Serviço retirado do catálogo público.")
+    withdraw(service_publication, publisher, reason="Service withdrawn from the public catalog.")
     response = client.get(
         process_publication.get_absolute_url(),
         HTTP_IF_NONE_MATCH=initial_etag,
     )
     assert response.status_code == 200
     assert response["ETag"] != initial_etag
-    assert "Serviço publicado" not in without_analysis_html(response.content.decode())
+    assert "Published service" not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -696,19 +696,19 @@ def test_process_detail_shows_governance_links(client, unit, user_factory):
     process = make_process(unit, owner)
     governance_objective(
         code="OBJ-1",
-        title="Melhorar a operação",
-        description="Objetivo relacionado.",
+        title="Improve operations",
+        description="Related objective.",
         unit=unit,
         owner=owner,
         start_date=timezone.localdate(),
         target_date=timezone.localdate() + timedelta(days=180),
-        target_description="Operação aprimorada.",
+        target_description="Improved operations.",
         processes=[process],
     )
     risk = GovernanceRisk.objects.create(
         code="RIS-1",
-        title="Interrupção do processo",
-        description="Risco relacionado.",
+        title="Process interruption",
+        description="Related risk.",
         category=reference(ReferenceValueKind.RISK_CATEGORY, "OPERATIONAL"),
         unit=unit,
         owner=owner,
@@ -717,7 +717,7 @@ def test_process_detail_shows_governance_links(client, unit, user_factory):
         residual_probability=2,
         residual_impact=3,
         response=RiskResponse.MITIGATE,
-        treatment_plan="Aprimorar controles.",
+        treatment_plan="Improve controls.",
         next_review=timezone.localdate() + timedelta(days=90),
     )
     risk.processes.add(process)
@@ -726,8 +726,8 @@ def test_process_detail_shows_governance_links(client, unit, user_factory):
     content = without_analysis_html(
         client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
     )
-    assert "Melhorar a operação" in content
-    assert "Interrupção do processo" in content
+    assert "Improve operations" in content
+    assert "Process interruption" in content
 
 
 @pytest.mark.django_db
@@ -735,22 +735,22 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     client, unit, other_unit, user_factory
 ):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    process = make_process(unit, owner, code="PRC-PRIVATE", name="Processo reservado TIC")
+    process = make_process(unit, owner, code="PRC-PRIVATE", name="Restricted TIC process")
     objective = governance_objective(
         code="OBJ-PRIVATE",
-        title="Objetivo reservado ADM",
-        description="Objetivo de outra unidade.",
+        title="Restricted ADM objective",
+        description="Objective of another unit.",
         unit=other_unit,
         owner=owner,
         start_date=timezone.localdate(),
         target_date=timezone.localdate() + timedelta(days=180),
-        target_description="Resultado reservado.",
+        target_description="Restricted result.",
         processes=[process],
     )
     risk = GovernanceRisk.objects.create(
         code="RIS-PRIVATE",
-        title="Risco reservado ADM",
-        description="Risco de outra unidade.",
+        title="Restricted ADM risk",
+        description="Risk of another unit.",
         category=reference(ReferenceValueKind.RISK_CATEGORY, "OPERATIONAL"),
         unit=other_unit,
         owner=user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit),
@@ -759,7 +759,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
         residual_probability=2,
         residual_impact=3,
         response=RiskResponse.MITIGATE,
-        treatment_plan="Tratamento reservado.",
+        treatment_plan="Restricted treatment.",
         next_review=timezone.localdate() + timedelta(days=90),
     )
     risk.processes.add(process)
@@ -770,9 +770,9 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     process_content = without_analysis_html(
         client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
     )
-    assert "Processo reservado TIC" in process_content
-    assert "Objetivo reservado ADM" not in process_content
-    assert "Risco reservado ADM" not in process_content
+    assert "Restricted TIC process" in process_content
+    assert "Restricted ADM objective" not in process_content
+    assert "Restricted ADM risk" not in process_content
 
     client.force_login(adm_reader)
     objective_content = without_analysis_html(
@@ -781,10 +781,10 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     risk_content = without_analysis_html(
         client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
     )
-    assert "Objetivo reservado ADM" in objective_content
-    assert "Risco reservado ADM" in risk_content
-    assert "Processo reservado TIC" not in objective_content
-    assert "Processo reservado TIC" not in risk_content
+    assert "Restricted ADM objective" in objective_content
+    assert "Restricted ADM risk" in risk_content
+    assert "Restricted TIC process" not in objective_content
+    assert "Restricted TIC process" not in risk_content
 
     objective_api = client.get(f"/api/v1/management/strategy/ict-objectives/{objective.pk}/")
     removed_objective_api = client.get(f"/api/v1/governance/objectives/{objective.pk}/")
@@ -870,12 +870,12 @@ def test_process_related_creation_context(client, unit, other_unit, user_factory
 @pytest.mark.django_db
 def test_managed_services_stay_out_of_impact_and_keep_hidden_links(client, unit, other_unit, user_factory):
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
-    process = make_process(unit, architect, code="PRC-CHG", name="Gestão de mudanças")
+    process = make_process(unit, architect, code="PRC-CHG", name="Change management")
     local, hidden = (
         Service.objects.create(
-            name=name, service_type=ServiceType.BUSINESS, description="Serviço gerido.", unit=service_unit
+            name=name, service_type=ServiceType.BUSINESS, description="Managed service.", unit=service_unit
         )
-        for name, service_unit in (("Protocolo", unit), ("Folha", other_unit))
+        for name, service_unit in (("Records office", unit), ("Payroll", other_unit))
     )
     process.managed_services.add(hidden)
     client.force_login(architect)
@@ -888,5 +888,5 @@ def test_managed_services_stay_out_of_impact_and_keep_hidden_links(client, unit,
     assert response.json()["managed_services"] == [str(local.pk)]
     assert set(process.managed_services.all()) == {local, hidden}
     assert not impacted_it_processes(local.topology_node).exists()
-    assert "Protocolo" in client.get(reverse("management:process-detail", args=[process.pk])).text
+    assert "Records office" in client.get(reverse("management:process-detail", args=[process.pk])).text
     assert "PRC-CHG" in client.get(reverse("management:service-detail", args=[local.pk])).text

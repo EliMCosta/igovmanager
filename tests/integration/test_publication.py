@@ -76,13 +76,11 @@ def test_postgresql_protects_published_metadata(contract, unit, user_factory, fi
 
 @pytest.fixture
 def contract(unit):
-    supplier = Supplier.objects.create(
-        legal_name="Empresa Pública", tax_id="11222333000181", tax_country="BR"
-    )
+    supplier = Supplier.objects.create(legal_name="Public Company", tax_id="11222333000181", tax_country="BR")
     contract = Contract.objects.create(
         number="42",
         year=2026,
-        object="Operação de infraestrutura",
+        object="Infrastructure operations",
         supplier=supplier,
         unit=unit,
         procurement_process="SEI-RESTRITO-123",
@@ -109,9 +107,9 @@ def test_publication_unit_ids_batches_resources_by_type(
     editor = user_factory(role=Role.EDITOR, unit=unit)
     services = [
         Service.objects.create(
-            name=f"Serviço publicado {index}",
+            name=f"Published service {index}",
             service_type=ServiceType.TECHNICAL,
-            description="Serviço técnico",
+            description="Technical service",
             unit=unit,
         )
         for index in range(2)
@@ -127,13 +125,13 @@ def test_publication_unit_ids_batches_resources_by_type(
 @pytest.mark.django_db
 def test_deactivated_global_role_does_not_expose_publication_drafts(user_factory):
     user = user_factory(role=None)
-    role = AccessRole.objects.create(code="DISABLED_GLOBAL", name="Papel global desativado")
+    role = AccessRole.objects.create(code="DISABLED_GLOBAL", name="Disabled global role")
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     publication = Publication.objects.create(
         resource_type=PublicationResource.SERVICE,
         slug="private-draft",
-        title="Rascunho restrito",
-        draft_payload={"internal": "conteúdo ainda não publicado"},
+        title="Restricted draft",
+        draft_payload={"internal": "content not yet published"},
         created_by=user,
         updated_by=user,
     )
@@ -149,7 +147,7 @@ def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, u
     editor = user_factory(role=Role.EDITOR, unit=unit)
     self_approval_role = AccessRole.objects.create(
         code="SELF_APPROVAL_FLOW_TEST",
-        name="Aprovador editorial para validar autoria distinta",
+        name="Editorial approver to validate distinct authorship",
     )
     self_approval_role.capabilities.add(
         *Capability.objects.filter(
@@ -236,13 +234,13 @@ def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
     original = client.get(url)
     assert original.status_code == 200
     assert b"SEI-RESTRITO" not in original.content
-    contract.object = "Objeto operacional alterado"
+    contract.object = "Changed operational object"
     contract.save()
     publication = prepare_draft(contract, editor)
     publication.refresh_from_db()
     assert publication.state == PublicationState.DRAFT
     still_public = client.get(url)
-    assert b"Objeto operacional alterado" not in still_public.content
+    assert b"Changed operational object" not in still_public.content
     assert still_public["Cache-Control"].startswith("public")
     client.force_login(editor)
     private = client.get(url)
@@ -254,7 +252,7 @@ def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
         reverse("management:publication-detail", args=[publication.pk])
     ).content.decode()
     assert withdrawal_url in management_page
-    response = client.post(withdrawal_url, {"reason": "Retirada preventiva urgente."})
+    response = client.post(withdrawal_url, {"reason": "Urgent preventive withdrawal."})
     assert response.status_code == 302
     publication.refresh_from_db()
     snapshot.refresh_from_db()
@@ -284,27 +282,27 @@ def test_institutional_page_uses_same_approval_flow(client, user_factory):
     editor = user_factory(role=Role.EDITOR)
     publisher = user_factory(role=Role.PUBLISHER)
     page = InstitutionalPage.objects.create(
-        title="Estrutura de governança",
-        slug="estrutura",
-        summary="Como as decisões são tomadas.",
-        body="Conteúdo institucional aprovado.",
+        title="Governance structure",
+        slug="structure",
+        summary="How decisions are made.",
+        body="Approved institutional content.",
     )
     publication = prepare_draft(page, editor)
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
-    response = client.get("/governance/estrutura/")
+    response = client.get("/governance/structure/")
     assert response.status_code == 200
-    assert "Conteúdo institucional aprovado" in response.content.decode()
+    assert "Approved institutional content" in response.content.decode()
 
 
 @pytest.mark.django_db
 def test_publication_workflow_forms_include_csrf_token(client, user_factory):
     editor = user_factory(role=Role.EDITOR)
     page = InstitutionalPage.objects.create(
-        title="Página com fluxo protegido",
-        slug="pagina-fluxo-protegido",
-        summary="Valida a proteção do formulário editorial.",
-        body="Conteúdo do formulário editorial.",
+        title="Page with protected flow",
+        slug="protected-flow-page",
+        summary="Validates the protection of the editorial form.",
+        body="Editorial form content.",
     )
     publication = prepare_draft(page, editor)
     client.force_login(editor)
@@ -339,7 +337,7 @@ def test_preparing_existing_resource_does_not_cancel_assigned_publication_review
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, publisher)
 
-    with pytest.raises(ValidationError, match="está em revisão"):
+    with pytest.raises(ValidationError, match="is under review"):
         prepare_draft(contract, other_editor)
 
     publication.refresh_from_db()
@@ -355,7 +353,7 @@ def test_scoped_editor_cannot_replace_another_editors_active_draft(contract, uni
     other_editor = user_factory(role=Role.EDITOR, unit=unit)
     publication = prepare_draft(contract, editor)
 
-    with pytest.raises(PermissionDenied, match="editor atual"):
+    with pytest.raises(PermissionDenied, match="current editor"):
         prepare_draft(contract, other_editor)
 
     publication.refresh_from_db()
@@ -367,21 +365,21 @@ def test_public_routes_and_titles_come_from_the_approved_snapshot(client, contra
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     publication = prepare_draft(contract, editor)
-    publication.title = "Título aprovado"
+    publication.title = "Approved title"
     publication.save(update_fields=["title", "updated_at"])
     submit_for_review(publication, editor, publisher)
     snapshot = approve(publication, publisher)
     approved_url = snapshot.get_absolute_url()
 
-    publication.title = "Título ainda não aprovado"
-    publication.slug = "rota-ainda-nao-aprovada"
+    publication.title = "Title not yet approved"
+    publication.slug = "route-not-yet-approved"
     publication.save(update_fields=["title", "slug", "updated_at"])
 
     approved = client.get(approved_url)
     assert approved.status_code == 200
-    assert "Título aprovado" in approved.content.decode()
-    assert "Título ainda não aprovado" not in approved.content.decode()
-    assert client.get("/contracts/rota-ainda-nao-aprovada/").status_code == 404
+    assert "Approved title" in approved.content.decode()
+    assert "Title not yet approved" not in approved.content.decode()
+    assert client.get("/contracts/route-not-yet-approved/").status_code == 404
 
 
 @pytest.mark.django_db
@@ -403,7 +401,7 @@ def test_withdrawal_advances_public_last_modified_validator(
         approve(publication, publisher)
     before = client.get(reverse("public:contracts"))["ETag"]
 
-    withdraw(publication, publisher, reason="Retirada imediata")
+    withdraw(publication, publisher, reason="Immediate withdrawal")
     after = client.get(reverse("public:contracts"))["ETag"]
 
     assert after != before
@@ -416,28 +414,28 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     review_source = Service.objects.create(
-        name="Serviço já em revisão",
+        name="Service already under review",
         service_type=ServiceType.BUSINESS,
-        description="Fonte editorial em revisão.",
+        description="Editorial source under review.",
         unit=unit,
     )
     available_source = Service.objects.create(
-        name="Serviço pronto para preparar",
+        name="Service ready to prepare",
         service_type=ServiceType.TECHNICAL,
-        description="Fonte editorial elegível.",
+        description="Eligible editorial source.",
         unit=unit,
     )
     Service.objects.create(
-        name="Serviço fora do escopo editorial",
+        name="Service outside the editorial scope",
         service_type=ServiceType.TECHNICAL,
-        description="Não deve aparecer.",
+        description="Must not appear.",
         unit=other_unit,
     )
     InstitutionalPage.objects.create(
-        title="Página institucional sem escopo global",
-        slug="pagina-fora-do-escopo-editorial",
-        summary="Não deve aparecer para editor de unidade.",
-        body="Conteúdo.",
+        title="Institutional page without global scope",
+        slug="page-outside-editorial-scope",
+        summary="Must not appear to a unit editor.",
+        body="Content.",
     )
     publication = prepare_draft(review_source, editor)
     submit_for_review(publication, editor, publisher)
@@ -448,10 +446,10 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
 
     assert response.status_code == 200
     body = response.content.decode()
-    assert "Serviço já em revisão" in body
-    assert "Serviço pronto para preparar" in body
-    assert "Serviço fora do escopo editorial" not in body
-    assert "Página institucional sem escopo global" not in body
+    assert "Service already under review" in body
+    assert "Service ready to prepare" in body
+    assert "Service outside the editorial scope" not in body
+    assert "Institutional page without global scope" not in body
     assert reverse("management:publication-detail", args=[publication.pk]) in body
     assert (
         reverse(
@@ -472,7 +470,7 @@ def test_publication_source_picker_lists_only_eligible_scoped_sources_and_protec
     filtered = client.get(
         picker_url,
         {
-            "q": "pronto para preparar",
+            "q": "ready to prepare",
             "type": PublicationResource.SERVICE,
             "unit": str(unit.pk),
         },
@@ -500,23 +498,23 @@ def test_only_current_editor_can_edit_returned_publication(
     administrator = user_factory(role=Role.ADMIN)
     publication = prepare_draft(contract, editor)
     submit_for_review(publication, editor, publisher)
-    return_for_revision(publication, publisher, reason="Ajustar o título editorial.")
+    return_for_revision(publication, publisher, reason="Adjust the editorial title.")
     detail_url = reverse("management:publication-detail", args=[publication.pk])
 
     client.force_login(other_editor)
-    rejected = client.post(detail_url, {"title": "Título tomado por outro editor"})
+    rejected = client.post(detail_url, {"title": "Title taken by another editor"})
 
     assert rejected.status_code == 403
     publication.refresh_from_db()
-    assert publication.title != "Título tomado por outro editor"
+    assert publication.title != "Title taken by another editor"
     assert publication.updated_by == editor
 
     client.force_login(administrator)
-    rejected_admin = client.post(detail_url, {"title": "Título corrigido pelo administrador"})
+    rejected_admin = client.post(detail_url, {"title": "Title corrected by the administrator"})
 
     assert rejected_admin.status_code in {403, 404}
     publication.refresh_from_db()
-    assert publication.title != "Título corrigido pelo administrador"
+    assert publication.title != "Title corrected by the administrator"
     assert publication.updated_by == editor
 
 
@@ -526,15 +524,15 @@ def test_indicator_publication_is_refused_on_management_side(unit, user_factory)
     measurement_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     editor = user_factory(role=Role.EDITOR, unit=unit)
     service = Service.objects.create(
-        name="Portal de serviços",
+        name="Services portal",
         service_type=ServiceType.BUSINESS,
-        description="Serviço público digital",
+        description="Digital public service",
         unit=unit,
     )
     indicator = PerformanceIndicator.objects.create(
         code="SAT-PORTAL",
-        name="Satisfação do portal",
-        description="Percentual de usuários satisfeitos.",
+        name="Portal satisfaction",
+        description="Percentage of satisfied users.",
         unit=unit,
         owner=owner,
         service=service,
@@ -547,7 +545,7 @@ def test_indicator_publication_is_refused_on_management_side(unit, user_factory)
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("90"),
         periodicity=IndicatorPeriodicity.MONTHLY,
-        calculation_method="Pesquisa amostral interna.",
+        calculation_method="Internal sample survey.",
     )
     plan_execution(indicator=indicator)
     measurement = IndicatorMeasurement.objects.create(
@@ -564,9 +562,9 @@ def test_indicator_publication_is_refused_on_management_side(unit, user_factory)
     # Publication is blocked on the management side even with an approved measurement;
     # the enum value is retained only so historical rows keep resolving.
     assert can_prepare_resource(editor, indicator) is False
-    with pytest.raises(ValidationError, match="não está mais disponível"):
+    with pytest.raises(ValidationError, match="no longer available"):
         resource_payload(indicator)
-    with pytest.raises(ValidationError, match="não está mais disponível"):
+    with pytest.raises(ValidationError, match="no longer available"):
         prepare_draft(indicator, editor)
     assert Publication.objects.filter(resource_type=PublicationResource.INDICATOR).count() == 0
 
@@ -577,8 +575,8 @@ def test_legacy_indicator_snapshot_is_not_public(client, user_factory):
     publication = Publication.objects.create(
         resource_type=PublicationResource.INDICATOR,
         resource_id=uuid4(),
-        slug="indicador-legado-sem-classificacao",
-        title="Indicador legado sem classificação",
+        slug="legacy-indicator-without-classification",
+        title="Legacy indicator without classification",
         state=PublicationState.PUBLISHED,
         draft_payload={},
         created_by=editor,
@@ -591,17 +589,17 @@ def test_legacy_indicator_snapshot_is_not_public(client, user_factory):
         title=publication.title,
         payload={
             "code": "LEGACY-KPI",
-            "name": "Indicador legado sem classificação",
-            "description": "Snapshot editorial anterior à classificação.",
-            "periodicity": "Mensal",
+            "name": "Legacy indicator without classification",
+            "description": "Editorial snapshot predating the classification.",
+            "periodicity": "Monthly",
             "unit_of_measure": "%",
-            "direction": "Quanto maior, melhor",
+            "direction": "Higher is better",
             "target": "90.0000",
             "last_measurement": {
                 "period_start": "2026-01-01",
                 "period_end": "2026-01-31",
                 "value": "91.0000",
-                "result": "Meta atendida",
+                "result": "Target met",
             },
         },
         approved_by=editor,
@@ -609,13 +607,13 @@ def test_legacy_indicator_snapshot_is_not_public(client, user_factory):
 
     unfiltered = client.get(reverse("public:indicators"))
     assert unfiltered.status_code == 404
-    assert "Indicador legado sem classificação" not in unfiltered.content.decode()
+    assert "Legacy indicator without classification" not in unfiltered.content.decode()
     filtered = client.get(
         reverse("public:indicators"),
         {"level": "STRATEGIC", "nature": "OUTCOME"},
     )
     assert filtered.status_code == 404
-    assert "Indicador legado sem classificação" not in filtered.content.decode()
+    assert "Legacy indicator without classification" not in filtered.content.decode()
     detail = client.get(
         reverse("public:indicator-detail", args=[publication.slug]),
         HTTP_IF_NONE_MATCH=f'"{publication.snapshots.get().checksum}"',
@@ -643,13 +641,13 @@ def test_indicator_publication_is_refused_for_every_unit(
         service = Service.objects.create(
             name=service_name,
             service_type=ServiceType.BUSINESS,
-            description="Serviço monitorado.",
+            description="Monitored service.",
             unit=target_unit,
         )
         indicator = PerformanceIndicator.objects.create(
             code="DISP-01",
-            name="Disponibilidade mensal",
-            description="Disponibilidade consolidada do serviço.",
+            name="Monthly availability",
+            description="Consolidated service availability.",
             unit=target_unit,
             owner=owner,
             service=service,
@@ -659,14 +657,14 @@ def test_indicator_publication_is_refused_for_every_unit(
             direction=IndicatorDirection.AT_LEAST,
             target_value=Decimal("99"),
             periodicity=IndicatorPeriodicity.MONTHLY,
-            calculation_method="Média das sondas de disponibilidade.",
+            calculation_method="Average of the availability probes.",
         )
         return indicator, editor
 
-    for target_unit, service_name in ((unit, "Portal corporativo"), (other_unit, "Portal administrativo")):
+    for target_unit, service_name in ((unit, "Corporate portal"), (other_unit, "Administrative portal")):
         indicator, editor = build_indicator(target_unit, service_name)
         assert can_prepare_resource(editor, indicator) is False
-        with pytest.raises(ValidationError, match="não está mais disponível"):
+        with pytest.raises(ValidationError, match="no longer available"):
             prepare_draft(indicator, editor)
 
 
@@ -678,20 +676,20 @@ def test_legacy_plan_indicators_are_hidden_and_its_pdf_is_blocked(client, user_f
     publication = Publication.objects.create(
         resource_type=PublicationResource.PLAN,
         resource_id=uuid4(),
-        slug="plano-com-indicadores-internos",
-        title="Plano",
+        slug="plan-with-internal-indicators",
+        title="Plan",
         state=PublicationState.PUBLISHED,
         draft_payload={},
         created_by=editor,
         updated_by=editor,
     )
-    content = {"indicators": [{"code": "IND-RESTRITO", "name": "Resultado interno"}]}
+    content = {"indicators": [{"code": "IND-RESTRITO", "name": "Internal result"}]}
     snapshot = PublishedSnapshot.objects.create(
         publication=publication,
         revision=1,
         slug=publication.slug,
         title=publication.title,
-        payload={"title": "Plano", "content": content},
+        payload={"title": "Plan", "content": content},
         approved_by=editor,
     )
     response = client.get(
@@ -700,7 +698,7 @@ def test_legacy_plan_indicators_are_hidden_and_its_pdf_is_blocked(client, user_f
     )
     assert response.status_code == 200
     assert "IND-RESTRITO" not in response.content.decode()
-    assert "Resultado interno" not in response.content.decode()
+    assert "Internal result" not in response.content.decode()
     monkeypatch.setattr(
         public_views,
         "get_object_or_404",
@@ -720,8 +718,8 @@ def test_public_planning_list_renders_plan_card_without_leaking_template_fragmen
     publication = Publication.objects.create(
         resource_type=PublicationResource.PLAN,
         resource_id=uuid4(),
-        slug="plano-publico-cartao",
-        title="Plano diretor",
+        slug="public-plan-card",
+        title="Master plan",
         state=PublicationState.PUBLISHED,
         draft_payload={},
         created_by=editor,
@@ -734,7 +732,7 @@ def test_public_planning_list_renders_plan_card_without_leaking_template_fragmen
         title=publication.title,
         payload={
             "code": "TACT-2026",
-            "title": "Plano diretor",
+            "title": "Master plan",
             "kind": "TACTICAL",
             "revision": 2,
             "start_date": "2026-01-01",
@@ -782,7 +780,7 @@ def test_guiding_document_approval_notifies_preparer_and_owner_of_outdated_publi
         owner=owner,
         visibility=GuidingDocumentVisibility.PUBLISHABLE,
     )
-    first = _draft_revision(document, release, control, author, title="Política publicada")
+    first = _draft_revision(document, release, control, author, title="Published policy")
     submit_guiding_document_revision(first, author, reviewer)
     approve_guiding_document_revision(first, reviewer)
 
@@ -792,7 +790,7 @@ def test_guiding_document_approval_notifies_preparer_and_owner_of_outdated_publi
     publication.refresh_from_db()
     assert publication.state == PublicationState.PUBLISHED
 
-    second = _draft_revision(document, release, control, author, number=2, title="Política revisada")
+    second = _draft_revision(document, release, control, author, number=2, title="Revised policy")
     submit_guiding_document_revision(second, author, reviewer)
     approve_guiding_document_revision(second, reviewer)
 
@@ -817,16 +815,14 @@ def test_home_contract_count_is_not_capped_by_aggregate_limit(client, unit, user
     from governance import public_views
 
     monkeypatch.setattr(public_views, "PUBLIC_AGGREGATE_MAX_ITEMS", 1)
-    supplier = Supplier.objects.create(
-        legal_name="Empresa Pública", tax_id="11222333000181", tax_country="BR"
-    )
+    supplier = Supplier.objects.create(legal_name="Public Company", tax_id="11222333000181", tax_country="BR")
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     for number in ("11", "12", "13"):
         contract = Contract.objects.create(
             number=number,
             year=2026,
-            object="Sustentação de serviços digitais",
+            object="Digital services support",
             supplier=supplier,
             unit=unit,
         )
@@ -872,7 +868,7 @@ def test_resource_list_paginates_full_unfiltered_count_beyond_cap(client, user_f
             resource_type=PublicationResource.SERVICE,
             resource_id=uuid4(),
             slug=f"servico-alcance-{index}",
-            title=f"Serviço {index}",
+            title=f"Service {index}",
             state=PublicationState.PUBLISHED,
             draft_payload={},
             created_by=editor,
@@ -883,7 +879,7 @@ def test_resource_list_paginates_full_unfiltered_count_beyond_cap(client, user_f
             revision=1,
             slug=publication.slug,
             title=publication.title,
-            payload={"name": f"Serviço {index}", "description": "Descrição", "service_type": "TECHNICAL"},
+            payload={"name": f"Service {index}", "description": "Description", "service_type": "TECHNICAL"},
             approved_by=editor,
         )
 
@@ -899,7 +895,7 @@ def test_resource_list_invalid_query_renders_list_template_with_message(client):
 
     assert response.status_code == 400
     body = response.content.decode()
-    assert "A pesquisa não pode exceder 100 caracteres." in body
+    assert "Search cannot exceed 100 characters." in body
     # The full list page (nav/search form/empty state) still renders, not a bare text response.
     assert "catalog-toolbar" in body
 
@@ -909,16 +905,16 @@ def test_public_pages_menu_lists_published_and_hides_withdrawn(client, user_fact
     editor = user_factory(role=Role.EDITOR)
     publisher = user_factory(role=Role.PUBLISHER)
     visible_page = InstitutionalPage.objects.create(
-        title="Página visível no rodapé",
-        slug="pagina-visivel-rodape",
-        summary="Resumo",
-        body="Conteúdo",
+        title="Page visible in the footer",
+        slug="footer-visible-page",
+        summary="Summary",
+        body="Content",
     )
     hidden_page = InstitutionalPage.objects.create(
-        title="Página retirada do rodapé",
-        slug="pagina-retirada-rodape",
-        summary="Resumo",
-        body="Conteúdo",
+        title="Page withdrawn from the footer",
+        slug="footer-withdrawn-page",
+        summary="Summary",
+        body="Content",
     )
     visible_publication = prepare_draft(visible_page, editor)
     submit_for_review(visible_publication, editor, publisher)
@@ -926,10 +922,10 @@ def test_public_pages_menu_lists_published_and_hides_withdrawn(client, user_fact
     hidden_publication = prepare_draft(hidden_page, editor)
     submit_for_review(hidden_publication, editor, publisher)
     approve(hidden_publication, publisher)
-    withdraw(hidden_publication, publisher, reason="Conteúdo desatualizado")
+    withdraw(hidden_publication, publisher, reason="Outdated content")
 
     response = client.get(reverse("public:home"))
 
     body = response.content.decode()
-    assert "Página visível no rodapé" in body
-    assert "Página retirada do rodapé" not in body
+    assert "Page visible in the footer" in body
+    assert "Page withdrawn from the footer" not in body

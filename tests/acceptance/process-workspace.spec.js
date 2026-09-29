@@ -8,7 +8,7 @@ for (const [language, createLabel, childLabel] of [
   ['es', 'Nuevo proceso', 'Añadir elemento secundario'],
 ]) {
   test(`process hierarchy and hub in ${language}`, async ({ browser, baseURL }, testInfo) => {
-    const context = await browser.newContext({ baseURL, locale: 'pt-BR' });
+    const context = await browser.newContext({ baseURL, locale: 'en-US' });
     const page = await context.newPage();
     let originalLanguage;
     try {

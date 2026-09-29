@@ -63,11 +63,11 @@ def test_spreadsheet_neutralizer_handles_unicode_controls_and_whitespace():
 
 
 def test_evidence_parser_rejects_active_pdf_and_external_office_relationships():
-    with pytest.raises(ValidationError, match="ações|conteúdo"):
+    with pytest.raises(ValidationError, match="actions|content"):
         inspect_evidence_file(
             SimpleUploadedFile("active.pdf", _pdf_with_javascript(), content_type="application/pdf")
         )
-    with pytest.raises(ValidationError, match="relacionamentos externos"):
+    with pytest.raises(ValidationError, match="external relationships"):
         inspect_evidence_file(
             SimpleUploadedFile(
                 "active.docx",
@@ -98,7 +98,7 @@ def test_restore_rejects_symlinks_before_replacing_existing_media(tmp_path):
 @pytest.mark.django_db
 def test_directory_subject_cannot_rebind_a_local_privileged_alias(user_factory):
     local_admin = user_factory(superuser=True, username="contingencia")
-    with pytest.raises(ImproperlyConfigured, match="conflita com uma conta local"):
+    with pytest.raises(ImproperlyConfigured, match="conflicts with a local account"):
         LDAPBackend._resolve_directory_user(
             {"uid": "contingencia"},
             provider="corporate",
@@ -179,7 +179,7 @@ def test_glpi_response_limit_stops_streaming_before_unbounded_buffering():
     with (
         patch("core.outbound.socket.getaddrinfo", return_value=public_answer),
         patch("integrations.glpi.httpx.Client", return_value=client),
-        pytest.raises(GLPIError, match="limite de tamanho"),
+        pytest.raises(GLPIError, match="size limit"),
     ):
         _bounded_request(
             "GET",
@@ -202,7 +202,7 @@ def test_legacy_pagination_rejects_repeated_full_pages(settings):
     client = LegacyGLPIClient(connection)
     repeated = [{"id": index} for index in range(200)]
     with patch.object(client, "_raw_list", return_value=repeated):
-        with pytest.raises(GLPIError, match="não avançou"):
+        with pytest.raises(GLPIError, match="did not advance"):
             client._all_raw("Computer")
 
 
@@ -213,7 +213,7 @@ def test_login_throttle_bounds_backend_and_audit_work(client, user_factory):
         client.post("/account/login/", {"username": user.username, "password": "wrong-password"})
     blocked = client.post("/account/login/", {"username": user.username, "password": "wrong-password"})
 
-    assert "Muitas tentativas" in blocked.content.decode()
+    assert "Many authentication attempts" in blocked.content.decode()
     assert AuthenticationThrottle.objects.filter(blocked_until__gt=timezone.now()).exists()
     assert AuditEvent.objects.filter(action="AUTH_LOGIN_FAILED", object_id=user.username).count() == 5
 
@@ -237,4 +237,4 @@ def test_accepted_totp_counter_cannot_be_replayed(client, user_factory):
     )
 
     assert replayed.status_code == 200
-    assert "Código TOTP inválido" in replayed.content.decode()
+    assert "Invalid TOTP code" in replayed.content.decode()

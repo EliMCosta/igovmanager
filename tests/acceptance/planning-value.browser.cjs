@@ -5,7 +5,7 @@ const fs = require('fs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const browser = await chromium.launch();
-  const context = await browser.newContext({viewport:{width:1440,height:1000},locale:'pt-BR'});
+  const context = await browser.newContext({viewport:{width:1440,height:1000},locale:'en-US'});
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -29,7 +29,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const accessibility = await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa']).analyze();
     expect(accessibility.violations.map(v => ({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
     await go(data.solution);
-    await expect(page.locator("main")).toContainText("Selecionado");
+    await expect(page.locator("main")).toContainText("Selected");
     await page.keyboard.press("Tab");
     await page.screenshot({path:"/artifacts/solution-desktop.png",fullPage:true});
     for (const width of [768,390]) {
@@ -39,15 +39,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.screenshot({path:`/artifacts/need-${width}.png`,fullPage:true});
     }
     await go(data.review);
-    await save({measurement:data.measurement,outcome:'MET',analysis:'A medição aprovada confirma a melhoria para os usuários.'});
+    await save({measurement:data.measurement,outcome:'MET',analysis:'The approved measurement confirms the improvement for users.'});
     await expect(page).toHaveURL(url => url.pathname === data.detail);
-    await expect(page.locator('main')).toContainText('A medição aprovada confirma a melhoria');
+    await expect(page.locator('main')).toContainText('The approved measurement confirms the improvement');
     await go(data.benefit);
     expect(await page.title()).not.toContain('<');
-    await page.getByRole('link',{name:'Avaliar benefício realizado',exact:true}).click();
-    await save({measurement:data.measurement,outcome:'MET',analysis:'Aceite operacional e benefício confirmados.'});
+    await page.getByRole('link',{name:'Review realized benefit',exact:true}).click();
+    await save({measurement:data.measurement,outcome:'MET',analysis:'Operational acceptance and benefit confirmed.'});
     await expect(page).toHaveURL(url => url.pathname === data.benefit);
-    await expect(page.locator('main')).toContainText('Aceite operacional e benefício confirmados.');
+    await expect(page.locator('main')).toContainText('Operational acceptance and benefit confirmed.');
     await page.screenshot({path:'/artifacts/benefit-mobile.png',fullPage:true});
     await go(data.list);
     await page.locator('#value-search').fill(data.title);

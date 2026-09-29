@@ -234,7 +234,7 @@ def _csv_content(snapshot: dict) -> bytes:
             ]
         )
     writer.writerow([])
-    writer.writerow(["ACHADOS"])
+    writer.writerow([gettext("Findings").upper()])
     writer.writerow(
         [
             gettext("Origin"),

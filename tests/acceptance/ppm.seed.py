@@ -98,7 +98,7 @@ def main():
             }
         )
     )
-    print("Fixture PPM criada em banco isolado.")
+    print("PPM fixture created in an isolated database.")
 
 
 if __name__ == "__main__":

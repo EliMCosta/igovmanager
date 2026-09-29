@@ -7,11 +7,11 @@ action_pages = _fixture_action_pages
 
 
 def test_action_templates_preserve_semantics(action_pages):
-    assert 'aria-label="Editar incompatibilidade entre Solicitante e Aprovador"' in action_pages["rules"]
-    assert ">Remover</button>" in action_pages["rules"]
-    assert 'aria-label="Abrir evidência externa: Relatório externo de auditoria"' in action_pages["evidence"]
+    assert 'aria-label="Edit incompatibility between Requester and Approver"' in action_pages["rules"]
+    assert ">Remove</button>" in action_pages["rules"]
+    assert 'aria-label="Open external evidence: External audit report"' in action_pages["evidence"]
     assert (
-        'aria-label="Marcar como lida: Contrato de infraestrutura próximo ao vencimento"'
+        'aria-label="Mark as read: Infrastructure contract nearing expiration"'
         in action_pages["notifications"]
     )
     assert "data-secondary-action" in action_pages["task"]

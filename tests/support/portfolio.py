@@ -7,7 +7,7 @@ from governance.models import (
 
 
 def grant(user, unit, *resources):
-    role = AccessRole.objects.create(code=f"PORT-{uuid4().hex[:20]}", name="Gestão de portfólio")
+    role = AccessRole.objects.create(code=f"PORT-{uuid4().hex[:20]}", name="Portfolio management")
     role.capabilities.set(
         Capability.objects.filter(
             code__in=[
@@ -22,10 +22,10 @@ def grant(user, unit, *resources):
 
 def product(unit, owner, **kwargs):
     return Product.objects.create(
-        name="Gestão de pessoas",
-        description="Sistema institucional",
-        purpose="Apoiar servidores",
-        expected_results="Reduzir o tempo de atendimento",
+        name="People management",
+        description="Institutional system",
+        purpose="Support staff",
+        expected_results="Reduce service time",
         owner=owner,
         unit=unit,
         **kwargs,

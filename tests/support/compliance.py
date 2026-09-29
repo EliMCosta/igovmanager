@@ -84,25 +84,25 @@ def synthetic_scf_csv(*, duplicate=False, bad_cadence=False) -> bytes:
                 "SCF Domain": "Governance",
                 "SCF Control": title,
                 "SCF #": code,
-                "Secure Controls Framework (SCF) Control Description": "Descrição\nmultilinha literal",
+                "Secure Controls Framework (SCF) Control Description": "Literal\nmultiline description",
                 "Conformity Validation Cadence": cadence,
                 "Evidence Request List (ERL) #": "ERL-01",
-                "SCF Control Question": "O controle está implementado?",
+                "SCF Control Question": "Is the control implemented?",
                 "Relative Control Weighting": "5",
                 "PPTDF Applicability": "People",
                 "NIST CSF Function Grouping": "Govern",
-                "Possible Solutions & Considerations - Micro-Small Business": "Solução micro",
-                "Possible Solutions & Considerations - Small Business": "Solução pequena",
-                "Possible Solutions & Considerations - Medium Business": "Solução média",
-                "Possible Solutions & Considerations - Large Business": "Solução grande",
-                "Possible Solutions & Considerations - Enterprise": "Solução enterprise",
+                "Possible Solutions & Considerations - Micro-Small Business": "Micro solution",
+                "Possible Solutions & Considerations - Small Business": "Small solution",
+                "Possible Solutions & Considerations - Medium Business": "Medium solution",
+                "Possible Solutions & Considerations - Large Business": "Large solution",
+                "Possible Solutions & Considerations - Enterprise": "Enterprise solution",
                 "SCRM Focus - Tier 1 Strategic": "x",
-                "SCR-CMM Level 0": "Inexistente",
-                "SCR-CMM Level 1": "Inicial",
-                "SCR-CMM Level 2": "Repetível",
-                "SCR-CMM Level 3": "Definido",
-                "SCR-CMM Level 4": "Medido",
-                "SCR-CMM Level 5": "Otimizado",
+                "SCR-CMM Level 0": "Nonexistent",
+                "SCR-CMM Level 1": "Initial",
+                "SCR-CMM Level 2": "Repeatable",
+                "SCR-CMM Level 3": "Defined",
+                "SCR-CMM Level 4": "Measured",
+                "SCR-CMM Level 5": "Optimized",
                 "SCF Community Derived": "SCF-C",
                 "SCF Profile Example": "P-01",
                 "ISO 27001\nInternational standard": "A.5.1\nA.5.2",
@@ -118,8 +118,8 @@ def synthetic_scf_csv(*, duplicate=False, bad_cadence=False) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(headers)
-    writer.writerow(row("GOV-01", "Governança", "" if bad_cadence else "Annual"))
-    writer.writerow(row("GOV-01" if duplicate else "GOV-01.1", "Subcontrole", "Quarterly"))
+    writer.writerow(row("GOV-01", "Governance", "" if bad_cadence else "Annual"))
+    writer.writerow(row("GOV-01" if duplicate else "GOV-01.1", "Subcontrol", "Quarterly"))
     return ("\ufeff" + output.getvalue()).encode()
 
 
@@ -138,19 +138,19 @@ def catalog_factory(user_factory):
             imported_by=importer,
             summary={},
         )
-        domain = SCFDomain.objects.create(release=release, code="GOV", name="Governança", sort_order=1)
+        domain = SCFDomain.objects.create(release=release, code="GOV", name="Governance", sort_order=1)
         control = SCFControl.objects.create(
             release=release,
             domain=domain,
             code=control_code,
             source_domain_name="Governance",
-            title="Governança",
-            description="Descrição",
+            title="Governance",
+            description="Description",
             cadence=ControlCadence.ANNUAL,
             source_cadence="Annual",
-            question="Está implementado?",
+            question="Is it implemented?",
             weight=5,
-            maturity_criteria={str(level): f"Nível {level}" for level in range(6)},
+            maturity_criteria={str(level): f"Level {level}" for level in range(6)},
             content_hash=f"{counter + 20:064x}",
         )
         erl = SCFEvidenceRequest.objects.create(release=release, code="ERL-01")
@@ -160,10 +160,10 @@ def catalog_factory(user_factory):
         source = SCFReferenceSource.objects.create(
             release=release,
             key=f"external-{counter}",
-            name="Lei de teste",
-            raw_header="Lei de teste",
+            name="Test law",
+            raw_header="Test law",
             kind=ReferenceSourceKind.EXTERNAL,
-            header_lines=["Lei de teste"],
+            header_lines=["Test law"],
             mapping_count=1,
         )
         reference = SCFReference.objects.create(source=source, reference="Art. 1")
@@ -196,10 +196,10 @@ def configured_baseline(program, release, control, actor, *, parent_revision=Non
 def complete_control_test(assessment, actor):
     test = ControlTest.objects.create(
         program_control=assessment.program_control,
-        name="Verificação do controle",
-        objective="Verificar implementação",
-        procedure="Inspecionar evidências",
-        expected_result="Controle implementado",
+        name="Control verification",
+        objective="Verify implementation",
+        procedure="Inspect evidence",
+        expected_result="Control implemented",
     )
     approve_test(test)
     assessment.test_runs.update(result="PASS")

@@ -45,7 +45,7 @@ def test_saving_changed_uuid_cannot_clone_or_overwrite_a_record(load, replacemen
     record = BackgroundJob.objects.only("id").get(pk=original_id) if load else original
     record.pk = {"new": uuid.uuid4(), "existing": other.pk, "clear": None}[replacement]
     record.job_type = "tampered"
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="unchangeable"):
         record.save()
     assert BackgroundJob.objects.count() == 2
     assert BackgroundJob.objects.get(pk=original_id).job_type == "original"
@@ -57,10 +57,10 @@ def test_saving_changed_uuid_cannot_clone_or_overwrite_a_record(load, replacemen
 def test_normal_edits_refresh_and_uuid_string_roundtrip_preserve_identity(unit):
     original = unit.pk
     unit.pk = str(original)
-    unit.name = "Novo nome"
+    unit.name = "New name"
     unit.save(update_fields=["name"])
     unit.refresh_from_db()
-    assert unit.pk == original and unit.name == "Novo nome"
+    assert unit.pk == original and unit.name == "New name"
     unit.delete()
     assert not OrganizationUnit.objects.filter(pk=original).exists()
 
@@ -76,7 +76,7 @@ def test_user_identifiers_are_immutable_even_after_bulk_creation(bulk):
     original = user.pk
     user.pk += 10000
     user.username = "tampered"
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="unchangeable"):
         user.save()
     assert model.objects.get(pk=original).username == "identity-user"
     assert not model.objects.filter(pk=user.pk).exists()
@@ -88,18 +88,18 @@ def test_bulk_created_domain_record_keeps_its_identifier():
     job.priority = 20
     job.save()
     job.pk = uuid.uuid4()
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="unchangeable"):
         job.save_base()
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("field", ["code", "id"])
 def test_access_roles_have_automatic_immutable_identifiers(field):
-    role = AccessRole.objects.create(code="IDENTITY", name="Papel")
+    role = AccessRole.objects.create(code="IDENTITY", name="Role")
     original_id = role.id
     assert isinstance(original_id, uuid.UUID)
     setattr(role, field, "CHANGED" if field == "code" else uuid.uuid4())
-    with pytest.raises(ValidationError, match="imutável"):
+    with pytest.raises(ValidationError, match="unchangeable"):
         role.save()
     assert AccessRole.objects.get(code="IDENTITY").id == original_id
 
@@ -126,9 +126,9 @@ def test_database_rejects_primary_key_mutation(unit, operation):
 
 @pytest.mark.django_db
 def test_database_rejects_duplicate_and_bulk_changed_access_identifiers():
-    role = AccessRole.objects.create(code="ID_FIRST", name="Primeiro")
+    role = AccessRole.objects.create(code="ID_FIRST", name="First")
     with pytest.raises(IntegrityError), transaction.atomic():
-        AccessRole.objects.bulk_create([AccessRole(code="ID_SECOND", name="Segundo", id=role.id)])
+        AccessRole.objects.bulk_create([AccessRole(code="ID_SECOND", name="Second", id=role.id)])
     role.id = uuid.uuid4()
     with pytest.raises(IntegrityError, match="immutable"), transaction.atomic():
         AccessRole.objects.bulk_update([role], ["id"])
@@ -165,16 +165,16 @@ def test_api_identifiers_are_read_only(serializer):
 @pytest.mark.django_db
 def test_api_generates_role_identifier_and_ignores_injected_replacements():
     supplied = uuid.uuid4()
-    serializer = AccessRoleSerializer(data={"code": "API_IDENTITY", "name": "Papel", "id": str(supplied)})
+    serializer = AccessRoleSerializer(data={"code": "API_IDENTITY", "name": "Role", "id": str(supplied)})
     assert serializer.is_valid(), serializer.errors
     role = serializer.save()
     original = role.id
     assert original != supplied
-    serializer = AccessRoleSerializer(role, data={"id": str(supplied), "name": "Editado"}, partial=True)
+    serializer = AccessRoleSerializer(role, data={"id": str(supplied), "name": "Edited"}, partial=True)
     assert serializer.is_valid(), serializer.errors
     serializer.save()
     role.refresh_from_db()
-    assert role.id == original and role.name == "Editado"
+    assert role.id == original and role.name == "Edited"
 
 
 @pytest.mark.django_db

@@ -25,8 +25,8 @@ def _plan_key_result(project, *, direction="AT_LEAST", actual_value="70"):
     revision = action.plan_revision
     indicator = m.PerformanceIndicator.objects.create(
         code="KR-ADOPTION",
-        name="Adoção do serviço digital",
-        description="Percentual de atendimentos digitais",
+        name="Digital service adoption",
+        description="Percentage of digital service requests",
         objective=action.strategic_objective.objective,
         owner=action.owner,
         management_level="STRATEGIC",
@@ -35,7 +35,7 @@ def _plan_key_result(project, *, direction="AT_LEAST", actual_value="70"):
         direction=direction,
         target_value=Decimal("90"),
         periodicity=revision.plan.cycle.monitoring_cadence,
-        calculation_method="Atendimentos digitais / total",
+        calculation_method="Digital service requests / total",
     )
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
     revision.refresh_from_db()
@@ -89,11 +89,14 @@ def test_plan_key_results_read_official_measurements(project_setup, user_factory
 
 def test_attested_objective_progress_explains_deviation():
     update = m.PlanningObjectiveUpdate(status="ACTIVE", progress_percent=80, computed_progress_percent=50)
-    with pytest.raises(ValidationError, match="calculados a partir dos resultados-chave"):
+    with pytest.raises(ValidationError, match="calculated from key results"):
         update.clean()
     update.progress_percent = 54
     update.clean()
-    update.progress_percent, update.deviation_reason = 80, "Entregas concluídas ainda sem medição no período."
+    update.progress_percent, update.deviation_reason = (
+        80,
+        "Completed deliveries not yet measured in the period.",
+    )
     update.clean()
 
 
@@ -227,7 +230,7 @@ def test_monitoring_rollup_rechecks_after_indicator_link_is_added(project_setup)
     m.PlanningIndicatorMeasurement.objects.create(
         period=period, commitment=commitment, measurement=measurement, updated_by=actor
     )
-    with pytest.raises(ValidationError, match="calculados a partir dos resultados-chave"):
+    with pytest.raises(ValidationError, match="calculated from key results"):
         planning.refresh_objective_progress(period)
 
     m.PlanningObjectiveUpdate.objects.filter(pk=update.pk).update(

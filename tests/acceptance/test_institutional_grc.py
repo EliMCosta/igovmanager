@@ -35,7 +35,7 @@ def test_grc_browser_journey(request, settings, tmp_path):
     case = request.getfixturevalue("grc_case")
     a = failed_assessment(case)
     owner, reviewer, _, test, risk = case
-    procedure_revision = draft_revision(test, owner, procedure="Procedimento aprimorado")
+    procedure_revision = draft_revision(test, owner, procedure="Improved procedure")
     report_reviewer = request.getfixturevalue("user_factory")(role=Role.GOVERNANCE_MANAGER)
     sessions = []
     for user in [owner, reviewer, report_reviewer]:

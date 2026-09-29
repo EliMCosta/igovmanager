@@ -16,9 +16,9 @@ from tests.support.jobs import grant_job_operation
 
 @pytest.mark.django_db
 def test_audit_chain_is_append_only_at_model_boundary():
-    unit = OrganizationUnit.objects.create(code="AUD", name="Auditoria")
+    unit = OrganizationUnit.objects.create(code="AUD", name="Audit")
     first = AuditEvent.objects.order_by("id").first()
-    unit.name = "Auditoria e Controle"
+    unit.name = "Audit and Control"
     unit.save()
     second = AuditEvent.objects.order_by("id").last()
     assert first is not None
@@ -40,12 +40,12 @@ def test_job_operator_can_retry_dead_job_and_action_is_audited(client, user_fact
         attempts=8,
         max_attempts=8,
         finished_at=timezone.now(),
-        last_error="falha",
+        last_error="failure",
     )
     client.force_login(admin)
     response = client.post(
         f"/manage/operation/queue/{job.pk}/retry/",
-        {"reason": "Falha transitória corrigida na origem."},
+        {"reason": "Transient failure fixed at the source."},
     )
     assert response.status_code == 302
     job.refresh_from_db()
@@ -53,4 +53,4 @@ def test_job_operator_can_retry_dead_job_and_action_is_audited(client, user_fact
     assert job.attempts == 0
     assert job.finished_at is None
     event = AuditEvent.objects.get(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk), actor=admin)
-    assert event.metadata["reason"] == "Falha transitória corrigida na origem."
+    assert event.metadata["reason"] == "Transient failure fixed at the source."

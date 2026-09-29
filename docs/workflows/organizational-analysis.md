@@ -1,51 +1,51 @@
-# Recorte organizacional de análise
+# Organizational analysis scope
 
-O seletor **Escopo de análise** restringe consultas, sem conceder nem retirar permissões sobre objetos. O padrão é **Todo o meu escopo**. Uma atribuição em determinada unidade continua permitindo leitura hierárquica conforme a política do recurso; escrita, aprovação e exportação mantêm suas regras específicas. Administração de configuração não equivale a acesso aos dados de negócio.
+The **Analysis scope** selector narrows queries without granting or removing permissions on objects. The default is **All units in my scope**. An assignment in a given unit still allows hierarchical reading according to the resource policy; writing, approval and export keep their own rules. Configuration administration does not imply access to business data.
 
-## Uso
+## Usage
 
-- Selecione uma unidade, escolha **Unidade e subordinadas** ou **Somente esta unidade** e pressione **Aplicar**. A raiz também pode ser selecionada. A busca aceita código e nome; **Incluir unidades inativas** permite consulta histórica.
-- Copie a URL para reproduzir uma consulta. Cada aba conserva seu recorte. Abrir um link não muda a preferência usada para iniciar novas consultas.
-- **No recorte** reúne resultados locais. **Contexto institucional** reúne conteúdo institucional autorizado, com contagem própria. Fornecedores oferecem acesso separado ao catálogo compartilhado. Percentuais continuam sendo calculados pelo domínio, sem somar percentuais entre unidades.
-- **Limpar filtros** conserva o recorte. A troca de recorte reinicia a paginação e retira seleções incompatíveis de unidade, projeto, contrato, programa e portfólio; busca e ordenação permanecem.
-- As listas mostram 30 linhas por página, com links para a primeira e a última página. Nas listas principais, clicar no cabeçalho de uma coluna ordena (e inverte) a lista; a ordenação acompanha os filtros e reinicia a paginação.
-- Formulários de melhoria de processos (BPM), PDCA, garantia do planejamento, gestão de serviços e importação de arquitetura usam o mesmo layout de campos das demais telas e confirmam cada gravação com uma mensagem; datas e horários aparecem no formato curto do idioma.
-- Detalhes autorizados abrem mesmo fora do recorte, com aviso. Os formulários preservam a autorização das referências e só sugerem a unidade escolhida quando ela é um destino permitido.
-- **Minhas** e **Acompanhando** mostram todas as responsabilidades autorizadas. O filtro **Unidade na visão pessoal** é independente. Lista, Kanban e contadores utilizam a mesma consulta da aba ativa.
-- Páginas de configuração e processamento global explicam que têm escopo próprio. Escopos inválidos retornam erro com recuperação explícita; nunca ampliam silenciosamente a consulta.
+- Select a unit, choose **Unit and subordinate units** or **This unit only** and press **Apply**. The root can also be selected. Search accepts code and name; **Include inactive units** allows historical queries.
+- Copy the URL to reproduce a query. Each tab keeps its own scope. Opening a link does not change the preference used to start new queries.
+- **In this scope** gathers local results. **Institutional context** gathers authorized institutional content, with its own count. Suppliers offer separate access to the shared catalog. Percentages are still computed by the domain, without adding percentages across units.
+- **Clear filters** keeps the scope. Changing the scope resets pagination and removes incompatible unit, project, contract, program and portfolio selections; search and ordering remain.
+- Lists show 30 rows per page, with links to the first and last page. In the main lists, clicking a column header sorts (and reverses) the list; ordering follows the filters and resets pagination.
+- Process improvement (BPM), PDCA, planning assurance, service management and architecture import forms use the same field layout as the other screens and confirm each save with a message; dates and times appear in the language's short format.
+- Authorized details open even outside the scope, with a notice. Forms preserve the authorization of references and only suggest the chosen unit when it is an allowed target.
+- **Mine** and **Following** show all authorized responsibilities. The **Unit in personal view** filter is independent. List, Kanban and counters use the same query as the active tab.
+- Configuration and global processing pages explain that they have their own scope. Invalid scopes return an error with explicit recovery; they never silently widen the query.
 
-## Contrato para desenvolvimento
+## Development contract
 
-`core/unit_scope.py` contém o contexto imutável `UnitScope`, a classificação das páginas e as políticas de particionamento. A ordem é **autorizar → aplicar análise na coleção → apresentar local/institucional**. Use `authorized_queryset` para referências, formulários e serviços de autorização; `scope_queryset` acrescenta a análise somente onde a política da requisição a habilita.
+`core/unit_scope.py` holds the immutable `UnitScope` context, the page classification and the partitioning policies. The order is **authorize → apply analysis to the collection → present local/institutional**. Use `authorized_queryset` for references, forms and authorization services; `scope_queryset` adds the analysis only where the request policy enables it.
 
-| Parâmetro | Valores e significado |
+| Parameter | Values and meaning |
 | --- | --- |
-| `scope_unit` | `all` ou UUID de unidade disponível ao usuário |
-| `scope_mode` | `subtree` (padrão) ou `own` |
-| `scope_content` | `local` (padrão) ou `institutional`, nas coleções com particionamento |
-| `personal_unit`, `personal_mode` | Filtro independente nas abas pessoais |
+| `scope_unit` | `all` or the UUID of a unit available to the user |
+| `scope_mode` | `subtree` (default) or `own` |
+| `scope_content` | `local` (default) or `institutional`, in partitioned collections |
+| `personal_unit`, `personal_mode` | Independent filter in the personal tabs |
 
-As coleções web sem parâmetros redirecionam para uma URL explícita, usando a preferência válida ou `all`. Somente o POST no endpoint de seleção atualiza essa preferência. A API aceita o filtro opcional nas coleções; sem parâmetros mantém a consulta autorizada anterior e não utiliza a sessão para escolher o recorte. Detalhes e operações não recebem restrições analíticas.
+Web collections without parameters redirect to an explicit URL, using the valid preference or `all`. Only the POST to the selection endpoint updates that preference. The API accepts the optional filter on collections; without parameters it keeps the previous authorized query and does not use the session to choose the scope. Details and operations receive no analytical restrictions.
 
-Links são produzidos no servidor com `scope_url` / `{% scope_link %}`; formulários GET usam `{% scope_fields %}`. Fragmentos HTMX e redirecionamentos preservam o contexto. Não há reescrita de links no navegador. O JavaScript apenas melhora a busca, simplifica o modo em folhas e alerta sobre formulários modificados. Sem JavaScript, aplicar um recorte em páginas de detalhe/formulário ou configuração abre outra aba, preservando os dados não salvos na aba original.
+Links are produced on the server with `scope_url` / `{% scope_link %}`; GET forms use `{% scope_fields %}`. HTMX fragments and redirects preserve the context. There is no link rewriting in the browser. JavaScript only improves search, simplifies the mode on leaf units and warns about modified forms. Without JavaScript, applying a scope on detail/form or configuration pages opens another tab, preserving unsaved data in the original tab.
 
-A classificação institucional é explícita: um campo `unit` vazio não basta. Programas de conformidade institucionais continuam exigindo a autorização global já existente. Planos multiunidade usam interseção e `DISTINCT`. Relacionamentos e derivados continuam sujeitos à autorização da origem e às restrições do domínio.
+Institutional classification is explicit: an empty `unit` field is not enough. Institutional compliance programs still require the existing global authorization. Multi-unit plans use intersection and `DISTINCT`. Relationships and derived records remain subject to the source authorization and domain restrictions.
 
-Exportações de contratos armazenam `analysis_scope` (unidade, modo, unidades resolvidas e abrangência), filtros e rótulo no JSON de parâmetros. O processamento reaplica a autorização atual de leitura e exportação; unidades criadas posteriormente não ampliam o conjunto solicitado. Exclusões por falta de permissão de exportar são informadas. Solicitações antigas com apenas `unit_id` continuam aceitas. PDF e propriedades do XLSX identificam o recorte; o JSON da solicitação conserva os metadados para todos os formatos.
+Contract exports store `analysis_scope` (unit, mode, resolved units and coverage), filters and label in the parameters JSON. Processing reapplies the current read and export authorization; units created afterwards do not widen the requested set. Exclusions due to missing export permission are reported. Older requests with only `unit_id` are still accepted. The PDF and XLSX properties identify the scope; the request JSON keeps the metadata for all formats.
 
-## Verificação
+## Verification
 
-- `tests/security/test_unit_scope.py`: os 22 casos existentes, com as expectativas deliberadamente substituídas atualizadas.
-- `tests/security/test_analysis_scope.py`: URLs independentes, modos, recuperação, detalhes, API, particionamento, responsabilidades pessoais e revogação antes de exportar.
-- `tests/acceptance/test_analysis_scope.py --run-browser`: Chromium, Firefox e WebKit; 390, 768 e 1440 px; português, inglês e espanhol; teclado, zoom de 200%, nomes longos e seleção sem JavaScript.
-- Evidências locais: `artifacts/tests/analysis-scope/`, incluindo capturas, log por motor e resultados do axe no seletor. Essas verificações não comprovam conformidade completa de acessibilidade nem substituem avaliação com leitor de tela real.
+- `tests/security/test_unit_scope.py`: the 22 existing cases, with the deliberately replaced expectations updated.
+- `tests/security/test_analysis_scope.py`: independent URLs, modes, recovery, details, API, partitioning, personal responsibilities and revocation before export.
+- `tests/acceptance/test_analysis_scope.py --run-browser`: Chromium, Firefox and WebKit; 390, 768 and 1440 px; English, Portuguese and Spanish; keyboard, 200% zoom, long names and selection without JavaScript.
+- Local evidence: `artifacts/tests/analysis-scope/`, including screenshots, per-engine logs and axe results for the selector. These checks do not prove full accessibility conformance nor replace an evaluation with a real screen reader.
 
-Nenhuma migração de dados, permissão nova ou alteração do organograma é necessária.
+No data migration, new permission or org chart change is required.
 
-### Evidência registrada em 27/09/2026
+### Evidence recorded on 2026-09-27
 
-`pytest tests/security tests/integration -n8`: **4.357 aprovados**, incluindo os 22 casos anteriores de escopo; 57 avisos do conjunto de testes. Execução com as configurações SQLite de teste. A suíte focalizada anterior também passou (2.251 casos).
+`pytest tests/security tests/integration -n8`: **4,357 passed**, including the 22 earlier scope cases; 57 warnings from the test suite. Run with the SQLite test settings. The earlier focused suite also passed (2,251 cases).
 
-Navegador: nove combinações de motor/largura, com três idiomas, teclado, zoom, histórico, duas abas e proteção de formulários. Os resultados do axe sobre o seletor não apontaram violações. Foram inspecionadas capturas em desktop, tablet, celular e com ampliação; a avaliação com leitor de tela real permanece pendente.
+Browser: nine engine/width combinations, with three languages, keyboard, zoom, history, two tabs and form protection. The axe results on the selector reported no violations. Desktop, tablet, phone and zoomed screenshots were inspected; evaluation with a real screen reader remains pending.
 
-Ruff, sintaxe dos scripts, compilação dos templates, `manage.py check`, `makemigrations --check --dry-run` e `git diff --check` passaram. Não há migração nova nem alterações preparadas no índice ou commit desta entrega.
+Ruff, script syntax, template compilation, `manage.py check`, `makemigrations --check --dry-run` and `git diff --check` passed. There is no new migration and no changes staged in the index or committed for this delivery.

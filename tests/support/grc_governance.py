@@ -31,7 +31,7 @@ def _catalog(user, suffix="1"):
     domain = SCFDomain.objects.create(
         release=release,
         code="GOV",
-        name="Governança",
+        name="Governance",
         sort_order=1,
     )
     control = SCFControl.objects.create(
@@ -39,28 +39,28 @@ def _catalog(user, suffix="1"):
         domain=domain,
         code="GOV-01",
         source_domain_name="Governance",
-        title="Governança de segurança e resiliência",
-        description="Definir responsabilidades.",
+        title="Security and resilience governance",
+        description="Define responsibilities.",
         cadence=ControlCadence.ANNUAL,
         source_cadence="Annual",
-        question="As responsabilidades estão definidas?",
+        question="Are responsibilities defined?",
         weight=5,
-        maturity_criteria={str(level): f"Nível {level}" for level in range(6)},
+        maturity_criteria={str(level): f"Level {level}" for level in range(6)},
         content_hash=suffix.rjust(64, "f"),
     )
     return release, control
 
 
-def _draft_revision(document, release, control, creator, *, number=1, title="Política GRC"):
-    url = f"https://example.gov/normativo/{number}"
+def _draft_revision(document, release, control, creator, *, number=1, title="GRC policy"):
+    url = f"https://example.gov/regulation/{number}"
     revision = GuidingDocumentRevision.objects.create(
         document=document,
         revision=number,
         title=title,
-        summary="Diretrizes de governança, riscos e conformidade.",
-        issuer="Autoridade pública",
+        summary="Governance, risk and compliance guidelines.",
+        issuer="Public authority",
         reference=f"POL-{number}",
-        jurisdiction="Brasil",
+        jurisdiction="National",
         published_on=timezone.localdate(),
         effective_from=timezone.localdate(),
         effective_to=timezone.localdate() + timedelta(days=365),

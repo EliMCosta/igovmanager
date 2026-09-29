@@ -87,33 +87,33 @@ def test_dispatch_builds_signed_request_with_pinned_ip_and_original_sni(release_
 
 def test_versions_are_immutable_and_unique(release_setup):
     v = ItemVersion.objects.get(pk=release_setup["new"].pk)
-    v.content["description"] = "Alterado"
-    with pytest.raises(ValidationError, match="imutável"):
+    v.content["description"] = "Changed"
+    with pytest.raises(ValidationError, match="immutable"):
         v.save()
     with pytest.raises(ValidationError):
         create_version(actor=release_setup["actor"], target=v.target, label="2.0.0")
-    with pytest.raises(ValidationError, match="imutáveis"):
+    with pytest.raises(ValidationError, match="immutable"):
         VersionDependency.objects.create(source=v, accepted_version=release_setup["service"])
 
 
 def test_approved_dependency_cannot_be_deleted(release_setup):
     dep = VersionDependency.objects.get(source=release_setup["service"])
-    with pytest.raises(ValidationError, match="imutáveis"):
+    with pytest.raises(ValidationError, match="immutable"):
         VersionDependency.objects.filter(pk=dep.pk).delete()
 
 
 def test_dependency_cycle_is_rejected_between_development_versions(release_setup):
     s = release_setup
     left = Service.objects.create(
-        name="Esquerda", description="Serviço técnico", unit=s["target"].unit, service_type="TECHNICAL"
+        name="Left", description="Technical service", unit=s["target"].unit, service_type="TECHNICAL"
     )
     right = Service.objects.create(
-        name="Direita", description="Serviço técnico", unit=s["target"].unit, service_type="TECHNICAL"
+        name="Right", description="Technical service", unit=s["target"].unit, service_type="TECHNICAL"
     )
     lv = create_version(actor=s["actor"], target=left, label="0.1.0-alpha.1")
     rv = create_version(actor=s["actor"], target=right, label="0.1.0-alpha.1")
     VersionDependency.objects.create(source=lv, accepted_version=rv)
-    with pytest.raises(ValidationError, match="ciclo"):
+    with pytest.raises(ValidationError, match="cycle"):
         VersionDependency.objects.create(source=rv, accepted_version=lv)
 
 
@@ -136,7 +136,7 @@ def test_release_read_permission_does_not_expose_executor_or_results(release_set
     client.force_login(actor)
     response = client.get(f"/manage/management/releases/records/stages/{s['stage'].pk}/")
     assert response.status_code == 200
-    assert "Sem acesso ao registro" in without_analysis_html(response.content.decode())
+    assert "No log access" in without_analysis_html(response.content.decode())
     assert "x" * 40 not in without_analysis_html(response.content.decode())
 
 
@@ -147,7 +147,7 @@ def test_full_release_separates_installed_from_available(release_setup):
     assert op.state == "RUNNING"
     callback(op)
     assert DeploymentState.objects.filter(installed=s["new"], available__isnull=True).exists()
-    accept_stage(actor=s["actor"], stage=s["stage"], notes="Critérios atendidos")
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Criteria met")
     assert DeploymentState.objects.filter(available=s["new"]).exists()
     s["release"].refresh_from_db()
     assert s["release"].state == "COMPLETED"
@@ -157,20 +157,20 @@ def test_reversing_completed_release_reopens_it_until_result(release_setup):
     from governance.services.releases import close_release
 
     s = release_setup
-    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventário")
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
     approve_release(actor=s["actor"], release=s["release"])
     callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
-    accept_stage(actor=s["actor"], stage=s["stage"], notes="Aceite")
-    operation = start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Reverter")
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Accepted")
+    operation = start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
     s["release"].refresh_from_db()
     assert s["release"].state == "RUNNING"
     assert s["release"].completed_at is None
-    with pytest.raises(ValidationError, match="resultados"):
-        close_release(actor=s["actor"], release=s["release"], notes="Encerrar")
+    with pytest.raises(ValidationError, match="results"):
+        close_release(actor=s["actor"], release=s["release"], notes="Close")
     callback(dispatch(operation))
     s["stage"].refresh_from_db()
     assert s["stage"].state == "ROLLED_BACK"
-    close_release(actor=s["actor"], release=s["release"], notes="Reversão confirmada e resultados aceitos")
+    close_release(actor=s["actor"], release=s["release"], notes="Rollback confirmed and results accepted")
     s["stage"].refresh_from_db()
     assert s["stage"].state == "ROLLED_BACK"
 
@@ -188,17 +188,17 @@ def test_cancelled_rollback_preserves_stage_and_can_retry(release_setup, stage_s
         failed=s["service"].target_key if stage_state == "FAILED" else None,
     )
     if stage_state in {"ACCEPTED", "FAILED_ROLLBACK"}:
-        accept_stage(actor=s["actor"], stage=s["stage"], notes="Aceite")
+        accept_stage(actor=s["actor"], stage=s["stage"], notes="Accepted")
     if stage_state == "FAILED_ROLLBACK":
         rollback = dispatch(
-            start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Reverter")
+            start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
         )
         callback(rollback, status="FAILED", failed=s["service"].target_key)
 
     s["stage"].refresh_from_db()
     previous_state = s["stage"].state
     before = list(DeploymentState.objects.order_by("pk").values())
-    rollback = start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Reverter")
+    rollback = start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
     s["executor"].enabled = False
     s["executor"].save()
     with (
@@ -219,7 +219,7 @@ def test_cancelled_rollback_preserves_stage_and_can_retry(release_setup, stage_s
     schedule_releases()
     assert s["stage"].executions.count() == count
     retry = dispatch(
-        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Tentar novamente")
+        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Try again")
     )
     callback(retry)
     s["stage"].refresh_from_db()
@@ -228,11 +228,11 @@ def test_cancelled_rollback_preserves_stage_and_can_retry(release_setup, stage_s
 
 def test_rollback_stages_in_reverse_order(release_setup):
     s = release_setup
-    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventário")
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
     later = ReleaseStage.objects.create(
         release=s["release"],
         position=2,
-        title="Segunda etapa",
+        title="Second stage",
         target=s["target"],
         executor=s["executor"],
         planned_start=s["stage"].planned_start,
@@ -243,13 +243,13 @@ def test_rollback_stages_in_reverse_order(release_setup):
     approve_release(actor=s["actor"], release=s["release"])
     for stage in (s["stage"], later):
         callback(dispatch(start_execution(actor=s["actor"], stage=stage)))
-        accept_stage(actor=s["actor"], stage=stage, notes="Aceite")
+        accept_stage(actor=s["actor"], stage=stage, notes="Accepted")
 
-    with pytest.raises(ValidationError, match="etapas posteriores"):
-        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Reverter")
+    with pytest.raises(ValidationError, match="later stages"):
+        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
     for stage in (later, s["stage"]):
         operation = dispatch(
-            start_execution(actor=s["actor"], stage=stage, action="ROLLBACK", notes="Reverter")
+            start_execution(actor=s["actor"], stage=stage, action="ROLLBACK", notes="Roll back")
         )
         assert operation.state == "RUNNING"
         callback(operation)
@@ -262,10 +262,10 @@ def test_rollback_stages_in_reverse_order(release_setup):
 @pytest.mark.parametrize("same_versions", [False, True])
 def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions):
     s = release_setup
-    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventário")
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
     approve_release(actor=s["actor"], release=s["release"])
     callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
-    accept_stage(actor=s["actor"], stage=s["stage"], notes="Aceite")
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Accepted")
     versions = [s["new"], s["service"]]
     if not same_versions:
         versions = [
@@ -277,19 +277,19 @@ def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions)
         ]
     later_release = Release.objects.create(
         code="R2",
-        title="Lançamento posterior",
+        title="Later release",
         unit=s["target"].unit,
         owner=s["actor"],
-        justification="Evolução",
-        acceptance_criteria="Teste aprovado",
-        communication="Avisar usuários",
-        deployment_plan="Implantar",
-        rollback_plan="Restaurar versão anterior",
+        justification="Improvement",
+        acceptance_criteria="Test approved",
+        communication="Notify users",
+        deployment_plan="Deploy",
+        rollback_plan="Restore previous version",
     )
     later = ReleaseStage.objects.create(
         release=later_release,
         position=1,
-        title="Etapa posterior",
+        title="Later stage",
         target=s["target"],
         executor=s["executor"],
         planned_start=s["stage"].planned_start,
@@ -301,10 +301,10 @@ def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions)
         )
     approve_release(actor=s["actor"], release=later_release)
     callback(dispatch(start_execution(actor=s["actor"], stage=later)))
-    accept_stage(actor=s["actor"], stage=later, notes="Aceite")
+    accept_stage(actor=s["actor"], stage=later, notes="Accepted")
 
-    with pytest.raises(ValidationError, match="implantação posterior"):
-        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Reverter")
+    with pytest.raises(ValidationError, match="subsequent deployment"):
+        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
     assert not s["stage"].executions.filter(action="ROLLBACK").exists()
     state = DeploymentState.objects.get(target_environment=s["target"], product=s["new"].product)
     assert state.installed_id == state.available_id == versions[0].pk
@@ -312,7 +312,7 @@ def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions)
     # Once the newer release is reverted, the older release can also be restored.
     for stage in (later, s["stage"]):
         operation = dispatch(
-            start_execution(actor=s["actor"], stage=stage, action="ROLLBACK", notes="Reverter")
+            start_execution(actor=s["actor"], stage=stage, action="ROLLBACK", notes="Roll back")
         )
         assert operation.state == "RUNNING"
         callback(operation)
@@ -325,7 +325,7 @@ def test_changed_executor_endpoint_invalidates_release_approval(release_setup):
     approve_release(actor=s["actor"], release=s["release"])
     s["executor"].endpoint = "https://executor.example/other"
     s["executor"].save()
-    with pytest.raises(ValidationError, match="planejamento mudou"):
+    with pytest.raises(ValidationError, match="Planning changed"):
         start_execution(actor=s["actor"], stage=s["stage"])
 
 
@@ -333,9 +333,9 @@ def test_cancel_and_retire_keep_records_and_reject_active_versions(release_setup
     from governance.services.releases import cancel_release, retire_version
 
     s = release_setup
-    with pytest.raises(ValidationError, match="lançamento aberto"):
+    with pytest.raises(ValidationError, match="open release"):
         retire_version(actor=s["actor"], version=s["new"])
-    cancel_release(actor=s["actor"], release=s["release"], notes="Substituído no planejamento")
+    cancel_release(actor=s["actor"], release=s["release"], notes="Replaced during planning")
     assert retire_version(actor=s["actor"], version=s["new"]).state == "RETIRED"
     assert Release.objects.filter(pk=s["release"].pk, state="CANCELLED").exists()
 
@@ -355,15 +355,15 @@ def test_native_document_revocation_blocks_availability(release_setup, client):
     revision = GuidingDocumentRevision.objects.create(
         document=document,
         revision=1,
-        title="Norma",
-        summary="Regras",
-        issuer="Órgão",
-        reference="NORMA-1",
+        title="Standard",
+        summary="Rules",
+        issuer="Agency",
+        reference="STD-1",
         catalog_release=catalog,
         source_kind="FILE",
-        file=ContentFile(b"Norma", name="norma.txt"),
+        file=ContentFile(b"Rules", name="standard.txt"),
         size=5,
-        source_sha256=hashlib.sha256(b"Norma").hexdigest(),
+        source_sha256=hashlib.sha256(b"Rules").hexdigest(),
         created_by=s["actor"],
         effective_from=timezone.localdate(),
         effective_to=timezone.localdate() + timedelta(days=30),
@@ -378,18 +378,18 @@ def test_native_document_revocation_blocks_availability(release_setup, client):
     for url in downloads:
         response = client.get(url)
         assert response.status_code == 200
-        assert b"".join(response.streaming_content) == b"Norma"
+        assert b"".join(response.streaming_content) == b"Rules"
     with revision.file.open("wb") as stored:
         stored.write(b"wrong")
     for url in downloads:
         response = client.get(url)
         assert response.status_code == 409 and b"wrong" not in response.content
     with revision.file.open("wb") as stored:
-        stored.write(b"Norma")
+        stored.write(b"Rules")
     version = create_version(
         actor=s["actor"], target=document, label=revision.semver, guiding_revision=revision
     )
-    with pytest.raises(ValidationError, match="aprovad"):
+    with pytest.raises(ValidationError, match="approved"):
         approve_version(actor=s["reviewer"], version=version)
     # Native review/segregation is covered in test_grc_governance; reuse its approved state here.
     GuidingDocumentRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
@@ -398,17 +398,15 @@ def test_native_document_revocation_blocks_availability(release_setup, client):
     StageItem.objects.create(stage=s["stage"], item=item)
     approve_release(actor=s["actor"], release=s["release"])
     callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
-    revoke_revision(revision, s["actor"], reason="Norma retirada")
-    with pytest.raises(ValidationError, match="vigência"):
-        accept_stage(actor=s["actor"], stage=s["stage"], notes="Aceitar")
+    revoke_revision(revision, s["actor"], reason="Standard withdrawn")
+    with pytest.raises(ValidationError, match="duration"):
+        accept_stage(actor=s["actor"], stage=s["stage"], notes="Accept")
     assert not DeploymentState.objects.filter(available=version).exists()
 
 
 def test_partial_failure_and_rollback_preserve_per_item_state(release_setup):
     s = release_setup
-    confirm_baseline(
-        actor=s["actor"], target=s["target"], version=s["old"], notes="Situação inicial observada"
-    )
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Initial state observed")
     approve_release(actor=s["actor"], release=s["release"])
     op = dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
     callback(op, "FAILED", failed=s["service"].target_key)
@@ -416,7 +414,7 @@ def test_partial_failure_and_rollback_preserve_per_item_state(release_setup):
     assert state.installed_id == s["new"].pk
     assert state.available_id == s["old"].pk
     reverse = dispatch(
-        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Falha do serviço")
+        start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Service failure")
     )
     callback(reverse)
     state.refresh_from_db()
@@ -439,7 +437,7 @@ def test_timeout_does_not_retry_or_assume_success(release_setup):
     op.refresh_from_db()
     assert op.state == "VERIFYING"
     assert not DeploymentState.objects.exists()
-    with pytest.raises(ValidationError, match="pendente"):
+    with pytest.raises(ValidationError, match="pending"):
         start_execution(actor=s["actor"], stage=s["stage"])
     callback(op)
     op.refresh_from_db()
@@ -453,7 +451,7 @@ def test_callback_dedup_and_late_events(release_setup):
     callback(op, sequence=2)
     assert callback(op, sequence=2)["duplicate"]
     assert callback(op, sequence=1)["ignored"]
-    with pytest.raises(ValidationError, match="novos resultados"):
+    with pytest.raises(ValidationError, match="new results"):
         callback(op, sequence=3)
 
 
@@ -464,21 +462,21 @@ def test_production_requires_change_and_prior_homologation(release_setup):
     s["stage"].save()
     report = readiness(s["stage"])
     assert not report["ready"]
-    assert any("mudança aprovada" in msg for msg in report["blockers"])
-    assert any("Homologação" in msg for msg in report["blockers"])
+    assert any("approved change" in msg for msg in report["blockers"])
+    assert any("Previous approval" in msg for msg in report["blockers"])
 
 
-def _conflicting_stage(s, code="R2", title="Etapa conflitante"):
+def _conflicting_stage(s, code="R2", title="Conflicting stage"):
     other_release = Release.objects.create(
         code=code,
-        title=f"Outra release {code}",
+        title=f"Other release {code}",
         unit=s["target"].unit,
         owner=s["actor"],
-        justification="Evolução",
-        acceptance_criteria="Teste aprovado",
-        communication="Avisar usuários",
-        deployment_plan="Implantar",
-        rollback_plan="Restaurar versão anterior",
+        justification="Improvement",
+        acceptance_criteria="Test approved",
+        communication="Notify users",
+        deployment_plan="Deploy",
+        rollback_plan="Restore previous version",
         state="DRAFT",
     )
     other_item = ReleaseItem.objects.create(release=other_release, version=s["new"])
@@ -507,14 +505,14 @@ def _conflicting_change(s, title="Service change"):
 
 def test_readiness_lists_every_conflicting_stage_and_change(release_setup):
     s = release_setup
-    other_stage_1 = _conflicting_stage(s, code="R2", title="Etapa conflitante 1")
-    other_stage_2 = _conflicting_stage(s, code="R3", title="Etapa conflitante 2")
-    change_1 = _conflicting_change(s, title="Mudança conflitante 1")
-    change_2 = _conflicting_change(s, title="Mudança conflitante 2")
+    other_stage_1 = _conflicting_stage(s, code="R2", title="Conflicting stage 1")
+    other_stage_2 = _conflicting_stage(s, code="R3", title="Conflicting stage 2")
+    change_1 = _conflicting_change(s, title="Conflicting change 1")
+    change_2 = _conflicting_change(s, title="Conflicting change 2")
 
     report = readiness(s["stage"])
-    stage_hits = [msg for msg in report["blockers"] if "outra etapa de release" in msg]
-    change_hits = [msg for msg in report["blockers"] if "uma mudança" in msg]
+    stage_hits = [msg for msg in report["blockers"] if "another release stage" in msg]
+    change_hits = [msg for msg in report["blockers"] if "with a change" in msg]
     assert len(stage_hits) == 2
     assert any(other_stage_1.title in msg for msg in stage_hits)
     assert any(other_stage_2.title in msg for msg in stage_hits)
@@ -531,20 +529,20 @@ def test_readiness_links_conflicts_only_for_readable_items(release_setup, user_f
     change = _conflicting_change(s)
 
     report = readiness(s["stage"], viewer=s["actor"])
-    stage_issue = next(msg for msg in report["blockers"] if "outra etapa de release" in msg)
-    change_issue = next(msg for msg in report["blockers"] if "uma mudança" in msg)
+    stage_issue = next(msg for msg in report["blockers"] if "another release stage" in msg)
+    change_issue = next(msg for msg in report["blockers"] if "with a change" in msg)
     assert stage_issue.url == reverse("management:release-record", args=["stages", other_stage.pk])
     assert change_issue.url == reverse("management:change-detail", args=[change.pk])
 
     outsider = user_factory(role=None)
     report = readiness(s["stage"], viewer=outsider)
-    stage_issue = next(msg for msg in report["blockers"] if "outra etapa de release" in msg)
-    change_issue = next(msg for msg in report["blockers"] if "uma mudança" in msg)
+    stage_issue = next(msg for msg in report["blockers"] if "another release stage" in msg)
+    change_issue = next(msg for msg in report["blockers"] if "with a change" in msg)
     assert stage_issue.url is None
     assert change_issue.url is None
 
     report = readiness(s["stage"])
-    stage_issue = next(msg for msg in report["blockers"] if "outra etapa de release" in msg)
+    stage_issue = next(msg for msg in report["blockers"] if "another release stage" in msg)
     assert stage_issue.url is None
 
 
@@ -579,7 +577,7 @@ def test_create_change_from_stage_prefills_links_the_stage_and_is_authorized(
     )[0]
     values = dict(
         title=s["stage"].title,
-        description="Mudança planejada a partir da etapa",
+        description="Change planned from the stage",
         unit=str(s["stage"].unit_id),
         owner=s["actor"].pk,
         requester=s["actor"].pk,
@@ -606,9 +604,9 @@ def test_replanning_clears_approval(release_setup):
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
     s["stage"].planned_end += timedelta(days=1)
-    with pytest.raises(ValidationError, match="Replaneje"):
+    with pytest.raises(ValidationError, match="Replan"):
         s["stage"].save()
-    result = replan_release(actor=s["actor"], release=s["release"], notes="Novo cronograma")
+    result = replan_release(actor=s["actor"], release=s["release"], notes="New schedule")
     assert result.state == "DRAFT"
     assert result.approved_at is None
 
@@ -616,7 +614,7 @@ def test_replanning_clears_approval(release_setup):
 def test_incompatible_dependency_blocks_release(release_setup):
     s = release_setup
     StageItem.objects.filter(stage=s["stage"], item__version=s["new"]).delete()
-    with pytest.raises(ValidationError, match="Dependência"):
+    with pytest.raises(ValidationError, match="Dependency"):
         approve_release(actor=s["actor"], release=s["release"])
 
 
@@ -662,7 +660,7 @@ def test_stage_form_reports_invalid_relationships(release_setup, client, field, 
         "release": str(s["release"].pk),
         "target": str(s["target"].pk),
         "executor": str(s["executor"].pk),
-        "title": "Nova etapa",
+        "title": "New stage",
         "position": 2,
         "planned_start": s["stage"].planned_start.isoformat(),
         "planned_end": s["stage"].planned_end.isoformat(),
@@ -693,11 +691,11 @@ def test_edit_release_through_ui(release_setup, client):
             "rollback_plan",
         )
     }
-    data.update(unit=str(release.unit_id), owner=release.owner_id, title="Título editado")
+    data.update(unit=str(release.unit_id), owner=release.owner_id, title="Edited title")
     response = client.post(reverse("management:release-edit", args=["releases", release.pk]), data)
     assert response.status_code == 302, response.content[:2000]
     release.refresh_from_db()
-    assert release.title == "Título editado"
+    assert release.title == "Edited title"
 
 
 @pytest.mark.parametrize(
@@ -733,8 +731,8 @@ def test_release_forms_report_invalid_relationships(release_setup, client, kind,
         project = create_project(
             actor=s["actor"],
             code="FORM",
-            title="Entregas",
-            description="Validar formulário",
+            title="Deliveries",
+            description="Validate form",
             manager=s["actor"],
             unit=s["target"].unit,
             planned_start=timezone.localdate(),
@@ -780,26 +778,26 @@ def test_release_relations_respect_module_availability(disabled, object_type):
     request.module_availability = ModuleAvailability(["releases"] if disabled else [])
     obj = SimpleNamespace(pk="record-id", _meta=SimpleNamespace(label_lower=object_type))
     stage = ReleaseStage(pk="00000000-0000-0000-0000-000000000001", planned_start=timezone.now())
-    stage.release = Release(code="LINK", title="Release vinculado")
-    stage.title = "Etapa vinculada"
+    stage.release = Release(code="LINK", title="Linked release")
+    stage.title = "Linked stage"
     with (
-        patch("work.release_services.project_release_rows", return_value=[{"title": "Etapa vinculada"}]),
+        patch("work.release_services.project_release_rows", return_value=[{"title": "Linked stage"}]),
         patch("governance.release_api.scoped") as scoped,
     ):
         scoped.return_value.filter.return_value.select_related.return_value = [stage]
         body = Template("{% load release_links %}{% release_relations obj %}").render(
             Context({"request": request, "obj": obj})
         )
-    assert ("Etapa vinculada" in body) is not disabled
+    assert ("Linked stage" in body) is not disabled
 
 
 def test_api_rejects_cross_scope_references(release_setup, other_unit, client):
     s = release_setup
     hidden = Product.objects.create(
-        name="Oculto",
-        description="Confidencial",
-        purpose="Interno",
-        expected_results="Resultado",
+        name="Hidden",
+        description="Confidential",
+        purpose="Internal",
+        expected_results="Result",
         unit=other_unit,
         owner=s["actor"],
     )
@@ -870,11 +868,9 @@ def test_two_production_audiences_keep_independent_versions(release_setup, clien
     general = DeploymentTarget.objects.create(
         unit=s["target"].unit, environment="PRODUCTION", audience=audience
     )
-    pilot = DeploymentTarget.objects.create(
-        unit=s["target"].unit, environment="PRODUCTION", audience="Piloto"
-    )
-    confirm_baseline(actor=s["actor"], target=general, version=s["old"], notes="Inventário geral")
-    confirm_baseline(actor=s["actor"], target=pilot, version=s["new"], notes="Inventário piloto")
+    pilot = DeploymentTarget.objects.create(unit=s["target"].unit, environment="PRODUCTION", audience="Pilot")
+    confirm_baseline(actor=s["actor"], target=general, version=s["old"], notes="General inventory")
+    confirm_baseline(actor=s["actor"], target=pilot, version=s["new"], notes="Pilot inventory")
     assert DeploymentState.objects.get(target_environment=general).installed_id == s["old"].pk
     assert DeploymentState.objects.get(target_environment=pilot).installed_id == s["new"].pk
     client.force_login(s["actor"])
@@ -882,7 +878,7 @@ def test_two_production_audiences_keep_independent_versions(release_setup, clien
     assert response.status_code == 200
     assert [row["available"] for row in response.json()["results"]] == [str(s["old"].pk)]
     response = client.get(
-        "/api/v1/management/deployment-states/?audience=Piloto", HTTP_ACCEPT_LANGUAGE=language
+        "/api/v1/management/deployment-states/?audience=Pilot", HTTP_ACCEPT_LANGUAGE=language
     )
     assert [row["available"] for row in response.json()["results"]] == [str(s["new"].pk)]
 
@@ -893,19 +889,19 @@ def test_catalog_changes_require_a_version_after_confirmation(release_setup):
     from governance.forms import ProductForm
 
     s = release_setup
-    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventário")
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
     product = Product.objects.get(pk=s["old"].product_id)
     product.description = "Bypass"
-    with pytest.raises(ValidationError, match="nova versão"):
+    with pytest.raises(ValidationError, match="new version"):
         product.save()
     product.refresh_from_db()
     product.criticality = "HIGH"
     product.save()
     values = model_to_dict(product)
-    values["description"] = "Alteração direta"
+    values["description"] = "Direct change"
     form = ProductForm(data=values, instance=product)
     assert not form.is_valid()
-    assert "nova versão" in str(form.errors)
+    assert "new version" in str(form.errors)
 
 
 def test_delivery_acceptance_and_date_changes_block_execution(release_setup):
@@ -917,8 +913,8 @@ def test_delivery_acceptance_and_date_changes_block_execution(release_setup):
     project = create_project(
         actor=s["actor"],
         code="P2",
-        title="Desenvolver X 2",
-        description="Evolução",
+        title="Develop X 2",
+        description="Improvement",
         manager=s["actor"],
         unit=s["target"].unit,
         planned_start=timezone.localdate(),
@@ -927,11 +923,11 @@ def test_delivery_acceptance_and_date_changes_block_execution(release_setup):
     task = project.tasks.get(structure_type="PACKAGE")
     contribution = VersionProject.objects.create(version=s["new"], project=project)
     delivery = ReleaseDelivery.objects.create(contribution=contribution, task=task)
-    assert any("aceite" in message for message in readiness(s["stage"])["blockers"])
+    assert any("acceptance" in message for message in readiness(s["stage"])["blockers"])
     task.status = "DONE"
     task.due_date = timezone.localdate()
     task.save()
-    accept_delivery(actor=s["actor"], delivery=delivery, notes="Evidência de homologação")
+    accept_delivery(actor=s["actor"], delivery=delivery, notes="Staging evidence")
     approve_release(actor=s["actor"], release=s["release"])
     type(task).objects.filter(pk=task.pk).update(due_date=timezone.localdate() + timedelta(days=3))
     with pytest.raises(ValidationError):
@@ -946,7 +942,7 @@ def test_release_milestones_roll_up_to_program_portfolio_and_gantt(release_setup
 
     s = release_setup
     values = dict(
-        title="Evolução",
+        title="Improvement",
         description="Digital services",
         unit=s["target"].unit,
         manager=s["actor"],
@@ -963,12 +959,12 @@ def test_release_milestones_roll_up_to_program_portfolio_and_gantt(release_setup
     program = save_group(
         actor=s["actor"],
         kind="program",
-        values={**values, "code": "PROG-REL", "objective": "Entregar novas versões"},
+        values={**values, "code": "PROG-REL", "objective": "Deliver new versions"},
     )
     portfolio = save_group(
         actor=s["actor"],
         kind="portfolio",
-        values={**values, "code": "PORT-REL", "objective": "Coordenar serviços"},
+        values={**values, "code": "PORT-REL", "objective": "Coordinate services"},
     )
     associate(actor=s["actor"], parent=program, child=project)
     associate(actor=s["actor"], parent=portfolio, child=program)
@@ -992,11 +988,11 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     settings.MEDIA_ROOT = tmp_path
     s = release_setup
     document = TechnicalDocument.objects.create(
-        code="MANUAL", title="Manual do serviço", unit=s["target"].unit, owner=s["actor"]
+        code="MANUAL", title="Service manual", unit=s["target"].unit, owner=s["actor"]
     )
     version = create_version(actor=s["actor"], target=document, label="2.0.0")
     version = upload_artifact(
-        actor=s["actor"], version=version, upload=SimpleUploadedFile("manual.txt", b"Manual da versao 2")
+        actor=s["actor"], version=version, upload=SimpleUploadedFile("manual.txt", b"Version 2 manual")
     )
     approve_version(actor=s["reviewer"], version=version)
     item = ReleaseItem.objects.create(release=s["release"], version=version)
@@ -1012,7 +1008,7 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
         HTTP_X_GOVTIC_SIGNATURE=signature(s["executor"].secret, url.encode(), stamp),
     )
     assert response.status_code == 200
-    assert b"".join(response.streaming_content) == b"Manual da versao 2"
+    assert b"".join(response.streaming_content) == b"Version 2 manual"
     assert response["Content-Disposition"].startswith("attachment")
     with version.file.open("wb") as stored:
         stored.write(b"corrupted")
@@ -1046,8 +1042,8 @@ def test_production_after_homologation_updates_catalog(release_setup, audience):
         kind=ReferenceValueKind.CHANGE_TYPE, code="RELEASE_TEST_NORMAL", label="Normal"
     )
     change = ChangeAssessment.objects.create(
-        title="Nova versão",
-        description="Implantação",
+        title="New version",
+        description="Deployment",
         unit=target.unit,
         owner=s["actor"],
         change_type=change_type,
@@ -1062,7 +1058,7 @@ def test_production_after_homologation_updates_catalog(release_setup, audience):
     production = ReleaseStage.objects.create(
         release=s["release"],
         position=2,
-        title="Produção",
+        title="Production",
         target=target,
         executor=s["executor"],
         change=change,
@@ -1080,10 +1076,10 @@ def test_production_after_homologation_updates_catalog(release_setup, audience):
     with patch("django.utils.timezone.now", return_value=stage.planned_start + timedelta(seconds=30)):
         op = dispatch(start_execution(actor=s["actor"], stage=stage))
         callback(op)
-        accept_stage(actor=s["actor"], stage=stage, notes="Homologação concluída")
+        accept_stage(actor=s["actor"], stage=stage, notes="Staging completed")
     op = dispatch(start_execution(actor=s["actor"], stage=production))
     callback(op)
-    accept_stage(actor=s["actor"], stage=production, notes="Aceite de produção")
+    accept_stage(actor=s["actor"], stage=production, notes="Production acceptance")
     assert (
         DeploymentState.objects.get(target_environment=target, product=s["new"].product).available_id
         == s["new"].pk
@@ -1102,7 +1098,7 @@ def test_postgresql_concurrent_dispatch_and_callback(release_setup):
     from django.db import close_old_connections, connection, connections
 
     if connection.vendor != "postgresql":
-        pytest.skip("Garantia de concorrência usa PostgreSQL")
+        pytest.skip("Concurrency guarantee requires PostgreSQL")
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
     barrier = Barrier(2)
@@ -1144,10 +1140,10 @@ def test_postgresql_freezes_version_content(release_setup):
     from django.db import IntegrityError, connection, transaction
 
     if connection.vendor != "postgresql":
-        pytest.skip("Proteção do banco de produção")
+        pytest.skip("Production database protection")
     s = release_setup
     with pytest.raises(IntegrityError), transaction.atomic():
-        ItemVersion.objects.filter(pk=s["new"].pk).update(content={"name": "Alterado"})
+        ItemVersion.objects.filter(pk=s["new"].pk).update(content={"name": "Changed"})
 
 
 @pytest.mark.locale("en")
@@ -1248,7 +1244,7 @@ def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_s
     stage.save(update_fields=["acceptance_owner"])
     deployer = user_factory()
 
-    event(release, deployer, "ACCEPTED", "Pronto para aceite", stage=stage)
+    event(release, deployer, "ACCEPTED", "Ready for acceptance", stage=stage)
 
     release_event = ReleaseEvent.objects.get(release=release, action="ACCEPTED")
     notifications = Notification.objects.filter(dedup_key__startswith=f"release-event:{release_event.pk}:")
@@ -1282,7 +1278,9 @@ def test_operator_resolves_stuck_deploy_execution(release_setup):
     op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
     assert op.state == "VERIFYING"
 
-    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Confirmado no destino")
+    resolve_execution(
+        actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Confirmed at destination"
+    )
 
     op.refresh_from_db()
     s["stage"].refresh_from_db()
@@ -1290,7 +1288,7 @@ def test_operator_resolves_stuck_deploy_execution(release_setup):
     assert s["stage"].state == "DEPLOYED"
     deployment = DeploymentState.objects.get(target_environment=s["target"], **s["new"].target_values())
     assert deployment.confirmed_by_id == s["actor"].pk
-    assert deployment.confirmation_notes == "Confirmado no destino"
+    assert deployment.confirmation_notes == "Confirmed at destination"
     assert ReleaseEvent.objects.filter(
         release=s["release"], stage=s["stage"], action="DEPLOYED", actor=s["actor"]
     ).exists()
@@ -1301,7 +1299,7 @@ def test_operator_resolves_stuck_deploy_execution_as_failed(release_setup):
     approve_release(actor=s["actor"], release=s["release"])
     op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
 
-    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Sem resposta do executor")
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="No response from executor")
 
     op.refresh_from_db()
     s["stage"].refresh_from_db()
@@ -1323,7 +1321,7 @@ def test_resolve_execution_rejects_stage_without_verifying_execution(release_set
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
     with pytest.raises(ValidationError):
-        resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Confirmado")
+        resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Confirmed")
 
 
 def test_resolve_execution_requires_dispatch_permission(release_setup, user_factory):
@@ -1332,7 +1330,7 @@ def test_resolve_execution_requires_dispatch_permission(release_setup, user_fact
     op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
     unprivileged = user_factory()
     with pytest.raises(PermissionDenied):
-        resolve_execution(actor=unprivileged, stage=s["stage"], status="SUCCEEDED", notes="Confirmado")
+        resolve_execution(actor=unprivileged, stage=s["stage"], status="SUCCEEDED", notes="Confirmed")
     op.refresh_from_db()
     assert op.state == "VERIFYING"
 
@@ -1353,9 +1351,7 @@ def test_operator_resolves_stuck_activation_and_failure_restores_previous_state(
     )
     assert activation.state == "VERIFYING"
 
-    resolve_execution(
-        actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Disponibilidade confirmada"
-    )
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Availability confirmed")
     activation.refresh_from_db()
     s["stage"].refresh_from_db()
     assert activation.state == "SUCCEEDED"
@@ -1369,7 +1365,7 @@ def test_operator_resolves_stuck_activation_and_failure_restores_previous_state(
     )
     assert deactivation.state == "VERIFYING"
 
-    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Falha na confirmação")
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Confirmation failed")
     deactivation.refresh_from_db()
     s["stage"].refresh_from_db()
     assert deactivation.state == "FAILED"
@@ -1378,14 +1374,14 @@ def test_operator_resolves_stuck_activation_and_failure_restores_previous_state(
     restore_event = ReleaseEvent.objects.filter(
         release=s["release"], stage=s["stage"], action="ACCEPTED", actor=s["actor"]
     ).latest("created_at")
-    assert "restaurado" in restore_event.notes
+    assert "restored" in restore_event.notes
 
 
 def test_late_executor_callback_rejected_after_operator_resolution(release_setup):
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
     op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
-    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Sem resposta do executor")
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="No response from executor")
     op.refresh_from_db()
     assert op.state == "FAILED"
 
@@ -1393,7 +1389,7 @@ def test_late_executor_callback_rejected_after_operator_resolution(release_setup
     # callback with a lower/equal sequence is silently ignored...
     assert callback(op, sequence=op.last_sequence)["ignored"]
     # ...but one with a higher sequence hits "operation does not accept new results" (409 at the view).
-    with pytest.raises(ValidationError, match="novos resultados"):
+    with pytest.raises(ValidationError, match="new results"):
         callback(op, sequence=op.last_sequence + 1)
 
 
@@ -1407,7 +1403,7 @@ def test_reassign_release_owner_notifies_and_records_transition(release_setup, u
         user=new_owner, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=s["target"].unit
     )
 
-    result = reassign_release_owner(s["release"], s["actor"], new_owner, reason="Titular saiu de licença")
+    result = reassign_release_owner(s["release"], s["actor"], new_owner, reason="Owner went on leave")
 
     assert result.owner_id == new_owner.pk
     assert Notification.objects.filter(
@@ -1425,6 +1421,6 @@ def test_reassign_release_owner_rejects_ineligible_assignee(release_setup, other
     approve_release(actor=s["actor"], release=s["release"])
     outsider = user_factory(role="GOVERNANCE_MANAGER", unit=other_unit)
     with pytest.raises(PermissionDenied):
-        reassign_release_owner(s["release"], s["actor"], outsider, reason="Tentativa fora do escopo")
+        reassign_release_owner(s["release"], s["actor"], outsider, reason="Out-of-scope attempt")
     s["release"].refresh_from_db()
     assert s["release"].owner_id == s["actor"].pk

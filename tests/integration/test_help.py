@@ -24,10 +24,10 @@ def test_help_is_available_to_all_authenticated_roles(client, user_factory, role
     response = client.get(reverse("management:help"))
     assert response.status_code == 200
     body = response.content.decode()
-    assert "Central de ajuda" in body
+    assert "Help Center" in body
     assert 'class="help-link active"' in body
     assert response.context["management_navigation"]["breadcrumbs"][-1] == {
-        "label": "Ajuda",
+        "label": "Help",
         "current": True,
     }
     assert_references_resolve(body)
@@ -70,6 +70,6 @@ def test_help_does_not_offer_restricted_shortcuts_without_capabilities(client, u
         "compliance:program-list",
     ):
         assert f'href="{reverse(route)}"' not in guide
-    assert "Integração GLPI e conflitos" in guide
-    assert "Programas de conformidade e linhas de base" in guide
+    assert "GLPI integration and conflicts" in guide
+    assert "Compliance programs and baselines" in guide
     assert client.post(reverse("management:help")).status_code == 405

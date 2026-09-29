@@ -20,16 +20,16 @@ planning_case = planning_cases.planning_case
 def commitment_case(planning_case, catalog_factory):
     manager, approver, _, _, _, revision, action = planning_case
     release, control, _ = catalog_factory()
-    program = ComplianceProgram.objects.create(code="PDCA", name="Programa do ciclo")
+    program = ComplianceProgram.objects.create(code="PDCA", name="Cycle program")
     baseline, item = configured_baseline(program, release, control, manager)
     commitment = m.PlanningManagementCommitment.objects.create(
         plan_revision=revision,
         action=action,
         baseline=baseline,
-        scope="Serviços de TI",
-        expected_result="Controles eficazes",
-        verification_method="Avaliações trimestrais com evidências",
-        resources="Equipe existente, sem custo adicional",
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
     )
     return manager, approver, revision, action, baseline, item, commitment
 
@@ -50,8 +50,8 @@ def _executive_metrics(response):
 def _dashboard_authorization(action, manager, *, decision="PENDING", days=5):
     authorization = m.PlanningExecutionAuthorization.objects.create(
         action=action,
-        justification="Acompanhar execução",
-        scope="Escopo do plano",
+        justification="Monitor execution",
+        scope="Plan scope",
         regularize_by=timezone.localdate() + timedelta(days=5),
         requested_by=manager,
     )

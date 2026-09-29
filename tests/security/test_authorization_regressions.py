@@ -32,9 +32,9 @@ def test_risk_policy_list_requires_governance_read_in_some_unit(client, unit, us
 
 def _dependency(unit, suffix):
     service = Service.objects.create(
-        name=f"Serviço {suffix}", service_type=ServiceType.BUSINESS, description="Final.", unit=unit
+        name=f"Service {suffix}", service_type=ServiceType.BUSINESS, description="Final.", unit=unit
     )
-    component = ConfigurationItem.objects.create(name=f"Componente {suffix}", description="Base.", unit=unit)
+    component = ConfigurationItem.objects.create(name=f"Component {suffix}", description="Base.", unit=unit)
     TopologyEdge.objects.create(
         source=service.topology_node, target=component.topology_node, relation=RelationKind.DEPENDS_ON
     )
@@ -42,8 +42,8 @@ def _dependency(unit, suffix):
 
 @pytest.mark.django_db
 def test_topology_export_only_includes_units_with_export_grant(client, unit, other_unit, user_factory):
-    _dependency(unit, "exportável")
-    _dependency(other_unit, "somente leitura")
+    _dependency(unit, "exportable")
+    _dependency(other_unit, "read-only")
     user = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     RoleAssignment.objects.create(user=user, role_id=Role.VIEWER, unit=other_unit)
     client.force_login(user)
@@ -51,8 +51,8 @@ def test_topology_export_only_includes_units_with_export_grant(client, unit, oth
     response = client.get(reverse("management:topology-matrix-export"))
 
     content = b"".join(response.streaming_content).decode("utf-8-sig")
-    assert "Componente exportável" in content
-    assert "Componente somente leitura" not in content
+    assert "Component exportable" in content
+    assert "Component read-only" not in content
 
 
 @pytest.mark.django_db
@@ -138,7 +138,7 @@ def test_service_management_api_update_requires_rights_in_the_current_unit(
         user=user, role=_custom_role("TEST_REVIEW", CapabilityCode.CHANGES_REVIEW), unit=other_unit
     )
     policy = ChangePolicy.objects.create(
-        title="Rotina",
+        title="Routine",
         unit=other_unit,
         owner=user,
         code="ROTINA",
@@ -149,8 +149,8 @@ def test_service_management_api_update_requires_rights_in_the_current_unit(
         max_duration_minutes=60,
         max_uses=1,
         preconditions="Backup",
-        test_plan="Teste",
-        rollback_plan="Restaurar",
+        test_plan="Test",
+        rollback_plan="Restore",
         review_due=timezone.localdate() + timedelta(days=20),
     )
     client.force_login(user)
