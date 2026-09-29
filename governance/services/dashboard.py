@@ -89,6 +89,7 @@ from governance.models import (
 )
 from governance.services.attention import (
     ATTENTION_HORIZON_DAYS,
+    RECENT_EXPIRY_DAYS,
     _dashboard_findings,
     _DashboardAccess,
     _finding_priority_details,
@@ -164,6 +165,29 @@ def _donut_style(segments: list[dict]) -> str:
     if current < 100:
         stops.append(f"{CHART_COLORS['neutral']} {current}% 100%")
     return "background: conic-gradient({value0})".format(value0=f"{', '.join(stops)}")
+
+
+def _donut_chart(
+    segments: list[dict], *, url: str, title: str, eyebrow: str, center: str, empty: str
+) -> dict:
+    return {
+        "title": title,
+        "eyebrow": eyebrow,
+        "center": center,
+        "empty": empty,
+        "total": sum(item["count"] for item in segments),
+        "segments": segments,
+        "style": _donut_style(segments),
+        "url": url,
+    }
+
+
+def _status_donut(counts, choices, tones: dict, *, route: str, parameter: str, **labels) -> dict:
+    """Donut of one record type by status; each slice opens the list filtered to it."""
+    segments = _segments([(value, label, counts.get(value, 0), tones[value]) for value, label in choices])
+    for segment in segments:
+        segment["url"] = _filtered_url(route, **{parameter: segment["key"]})
+    return _donut_chart(segments, url=_filtered_url(route, **{parameter: ""}), **labels)
 
 
 def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) -> list[dict]:
@@ -830,49 +854,62 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         assessment_candidates = []
         compliance_state = "restricted"
         rasci_gaps = None
+    # Contracts that expired recently get their own slice, even once closed or not renewed.
+    chart_counts = Counter(renewal_counts)
+    recently_expired = 0
+    for active, state, count in (
+        _with_contract_renewal_state(
+            contract_queryset.filter(
+                current_end_date__gte=today - timedelta(days=RECENT_EXPIRY_DAYS), current_end_date__lt=today
+            ),
+            today=today,
+            settings=renewal_settings,
+        )
+        .values("active", "_dashboard_renewal_state")
+        .annotate(total=Count("pk"))
+        .values_list("active", "_dashboard_renewal_state", "total")
+    ):
+        recently_expired += count
+        if active:
+            chart_counts[state] -= count
     renewal_segments = _segments(
         [
             (
                 RenewalState.ON_TRACK,
                 RenewalState.ON_TRACK.label,
-                renewal_counts[RenewalState.ON_TRACK],
+                chart_counts[RenewalState.ON_TRACK],
                 "success",
             ),
-            (
-                RenewalState.RENEWING,
-                RenewalState.RENEWING.label,
-                renewal_counts[RenewalState.RENEWING],
-                "info",
-            ),
-            (RenewalState.START, RenewalState.START.label, renewal_counts[RenewalState.START], "warning"),
-            (RenewalState.URGENT, RenewalState.URGENT.label, renewal_counts[RenewalState.URGENT], "danger"),
+            (RenewalState.RENEWING, RenewalState.RENEWING.label, chart_counts[RenewalState.RENEWING], "info"),
+            (RenewalState.START, RenewalState.START.label, chart_counts[RenewalState.START], "warning"),
+            (RenewalState.URGENT, RenewalState.URGENT.label, chart_counts[RenewalState.URGENT], "danger"),
+            ("EXPIRED_RECENT", gettext("Expired in the last 30 days"), recently_expired, "danger"),
             (
                 RenewalState.EXPIRED,
-                RenewalState.EXPIRED.label,
-                renewal_counts[RenewalState.EXPIRED],
+                gettext("Expired more than 30 days ago"),
+                chart_counts[RenewalState.EXPIRED],
                 "danger",
             ),
-            (
-                RenewalState.NO_DATE,
-                RenewalState.NO_DATE.label,
-                renewal_counts[RenewalState.NO_DATE],
-                "neutral",
-            ),
+            (RenewalState.NO_DATE, RenewalState.NO_DATE.label, chart_counts[RenewalState.NO_DATE], "neutral"),
             (
                 RenewalState.NO_RENEWAL,
                 RenewalState.NO_RENEWAL.label,
-                renewal_counts[RenewalState.NO_RENEWAL],
+                chart_counts[RenewalState.NO_RENEWAL],
                 "neutral",
             ),
         ]
     )
     for segment in renewal_segments:
-        segment["url"] = _filtered_url(
-            "management:contract-list",
-            focus="active",
-            status="",
-            state=segment["key"],
-        )
+        if segment["key"] == "EXPIRED_RECENT":
+            segment["url"] = _filtered_url("management:contract-list", status="", horizon="expired-recent")
+        else:
+            segment["url"] = _filtered_url(
+                "management:contract-list",
+                focus="renewals",
+                status="",
+                state=segment["key"],
+                horizon="expired-older" if segment["key"] == RenewalState.EXPIRED else None,
+            )
 
     planning_cycles = planning_cycles_for_units(
         user, access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES), selected_scope
@@ -1613,11 +1650,60 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                     "url": _filtered_url("management:risk-list", focus="open"),
                 },
                 "compliance": compliance_chart(posture, state=compliance_state),
-                "renewals": {
-                    "total": contract_metrics["total"],
-                    "segments": renewal_segments,
-                    "url": _filtered_url("management:contract-list", focus="active", status=""),
-                },
+                "renewals": _donut_chart(
+                    renewal_segments,
+                    url=_filtered_url("management:contract-list", focus="renewals", status=""),
+                    title=gettext("Situation of renewals"),
+                    eyebrow=gettext("Active and recently expired contracts"),
+                    center=gettext("contracts"),
+                    empty=gettext("No active contract in this scope."),
+                ),
+                **(
+                    {
+                        "contract_status": _status_donut(
+                            dict(contract_queryset.values_list("status").annotate(total=Count("pk"))),
+                            ContractStatus.choices,
+                            {
+                                ContractStatus.NORMAL: "success",
+                                ContractStatus.RENEWING: "info",
+                                ContractStatus.NEW_PROCUREMENT: "warning",
+                                ContractStatus.WILL_NOT_RENEW: "neutral",
+                                ContractStatus.CLOSED: "neutral",
+                                ContractStatus.SUSPENDED: "danger",
+                            },
+                            route="management:contract-list",
+                            parameter="status",
+                            title=gettext("Contracts by status"),
+                            eyebrow=gettext("Contract portfolio"),
+                            center=gettext("contracts"),
+                            empty=gettext("No contract in this scope."),
+                        )
+                    }
+                    if section == "portfolio"
+                    else {}
+                ),
+                **(
+                    {
+                        "decisions": _status_donut(
+                            dict(decision_queryset.values_list("status").annotate(total=Count("pk"))),
+                            DecisionStatus.choices,
+                            {
+                                DecisionStatus.OPEN: "warning",
+                                DecisionStatus.IN_PROGRESS: "info",
+                                DecisionStatus.IMPLEMENTED: "success",
+                                DecisionStatus.CANCELLED: "neutral",
+                            },
+                            route="management:decision-list",
+                            parameter="status",
+                            title=gettext("Decisions by status"),
+                            eyebrow=gettext("Governance decisions"),
+                            center=gettext("decisions"),
+                            empty=gettext("No decision in this scope."),
+                        )
+                    }
+                    if section == "governance"
+                    else {}
+                ),
             }.items()
             if "url" not in chart or readable(chart["url"])
         },
@@ -1644,6 +1730,7 @@ def _operation_overview(user, raw_unit):
     summaries = []
     priorities = []
     kpis = []
+    charts = {}
     if availability.route_enabled("management:publication-list") and can_read_navigation(
         user, "publications"
     ):
@@ -1663,6 +1750,23 @@ def _operation_overview(user, raw_unit):
                     for state, label in PublicationState.choices
                 ],
             }
+        )
+        charts["publications"] = _status_donut(
+            counts,
+            PublicationState.choices,
+            {
+                PublicationState.DRAFT: "neutral",
+                PublicationState.REVIEW: "warning",
+                PublicationState.RETURNED: "danger",
+                PublicationState.PUBLISHED: "success",
+                PublicationState.WITHDRAWN: "neutral",
+            },
+            route="management:publication-list",
+            parameter="state",
+            title=gettext("Publications by state"),
+            eyebrow=gettext("Publications"),
+            center=gettext("publications"),
+            empty=gettext("No publication in your scope."),
         )
         awaiting_review = counts.get(PublicationState.REVIEW, 0)
         kpis.append(
@@ -1726,6 +1830,23 @@ def _operation_overview(user, raw_unit):
                 ],
             }
         )
+        charts["jobs"] = _status_donut(
+            counts,
+            JobStatus.choices,
+            {
+                JobStatus.PENDING: "neutral",
+                JobStatus.RUNNING: "info",
+                JobStatus.RETRY: "warning",
+                JobStatus.SUCCEEDED: "success",
+                JobStatus.DEAD: "danger",
+            },
+            route="management:job-list",
+            parameter="status",
+            title=gettext("Processing queue by status"),
+            eyebrow=gettext("Processing queue · all units"),
+            center=gettext("jobs"),
+            empty=gettext("No job in the processing queue."),
+        )
         dead_jobs = counts.get(JobStatus.DEAD, 0)
         kpis.append(
             {
@@ -1751,7 +1872,7 @@ def _operation_overview(user, raw_unit):
             else gettext("All units in my scope"),
         },
         "kpis": kpis,
-        "charts": {},
+        "charts": charts,
         "priorities": priorities[:SCOPE_PRIORITY_LIMIT],
         "domain_overview": summaries,
         "planning_overview": [],

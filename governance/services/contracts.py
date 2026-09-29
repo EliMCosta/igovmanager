@@ -23,7 +23,7 @@ from governance.models import (
     RenewalState,
     Supplier,
 )
-from governance.services.attention import _with_contract_renewal_state
+from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
 from governance.services.review_support import notify, record_transition
 
 
@@ -187,6 +187,7 @@ def filter_contracts(queryset, actor, params, *, today=None):
         conflicts={
             "focus": {
                 "active": "",
+                "renewals": "",
                 "action-required": "",
                 "critical-action": "",
             }
@@ -195,9 +196,9 @@ def filter_contracts(queryset, actor, params, *, today=None):
     contract_status = status_tabs["status_filter_selected"]
     if state not in {"", *RenewalState.values}:
         state = ""
-    if horizon not in {"", "90", "180", "365"}:
+    if horizon not in {"", "90", "180", "365", "expired-recent", "expired-older"}:
         horizon = ""
-    if focus not in {"", "active", "action-required", "critical-action"}:
+    if focus not in {"", "active", "renewals", "action-required", "critical-action"}:
         focus = ""
     if query:
         queryset = queryset.filter(
@@ -223,9 +224,19 @@ def filter_contracts(queryset, actor, params, *, today=None):
             queryset,
             services=authorized_queryset(Service.objects.all(), actor),
         )
+    recent_start = today - timedelta(days=RECENT_EXPIRY_DAYS)
+    recently_expired = Q(current_end_date__gte=recent_start, current_end_date__lt=today)
+    if focus == "renewals":
+        queryset = queryset.filter(Q(active=True) | recently_expired)
+        if state:
+            queryset = queryset.filter(active=True).exclude(recently_expired)
     if state:
         queryset = queryset.filter(_dashboard_renewal_state=state)
-    if horizon:
+    if horizon == "expired-recent":
+        queryset = queryset.filter(current_end_date__gte=recent_start, current_end_date__lt=today)
+    elif horizon == "expired-older":
+        queryset = queryset.filter(current_end_date__lt=recent_start)
+    elif horizon:
         queryset = queryset.filter(
             current_end_date__gte=today,
             current_end_date__lte=today + timedelta(days=int(horizon)),

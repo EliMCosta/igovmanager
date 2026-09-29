@@ -21,6 +21,31 @@ async function expectOneCurrentPerNavigation(page, selector) {
   }
 }
 
+for (const width of [1440, 390]) {
+  test(`configuration-only administrator starts at Settings at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await login(page, "admin.local");
+    await expect(page).toHaveURL(url => url.pathname === "/manage/settings/");
+    await expect(page.getByRole("heading", { name: "Configurações", exact: true })).toBeVisible();
+    const sidebar = page.locator(".sidebar");
+    if (width < 768) await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+    const sections = sidebar.getByRole("navigation", { name: "Seções da gestão" });
+    await expect(sections.getByRole("link")).toHaveText(["Configurações", "Tarefas"]);
+    await expect(sections.locator('[aria-current="page"]')).toHaveText("Configurações");
+    await expect(sidebar.locator(".sidebar-section")).toHaveCount(0);
+    await expect(sidebar.locator(".sidebar-settings")).toHaveCount(0);
+    await expectNoDocumentOverflow(page);
+    await page.screenshot({
+      path: testInfo.outputPath("admin-settings.png"), fullPage: width >= 768, animations: "disabled",
+    });
+    await sections.getByRole("link", { name: "Tarefas", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
+    await page.goto("/manage/settings/users/");
+    if (width < 768) await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
+    await expect(sections.locator('[aria-current="location"]')).toHaveText("Configurações");
+  });
+}
+
 test("compliance connects first-line and second-line work lists", async ({
   page,
 }) => {

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
+from django.utils.translation import gettext
 
 from compliance.permissions import can_access_compliance
 
@@ -10,6 +12,7 @@ from .navigation import (
     command_palette_destinations,
     management_navigation_state,
     pinned_navigation,
+    settings_first_navigation,
     sidebar_navigation,
 )
 from .permissions import CapabilityGrants, action_capability_candidates, is_configuration_capability
@@ -104,7 +107,8 @@ def navigation_context(request):
         known_roles=current_roles,
         known_capabilities=capabilities,
     )
-    allows = CapabilityGrants(request.user, rows=assignment_rows).allows
+    grants = CapabilityGrants(request.user, rows=assignment_rows)
+    allows = grants.allows
     selected_unit = getattr(request, "management_unit_scope", None)
     management_navigation = management_navigation_state(
         request, compliance_access=compliance_access, allows=allows
@@ -133,6 +137,22 @@ def navigation_context(request):
         allows=allows,
         availability=availability,
     )
+    settings_first = show_settings_navigation and settings_first_navigation(request.user, grants=grants)
+    if settings_first:
+        sidebar_sections = []
+        sidebar_pinned.insert(
+            0,
+            {
+                "key": "settings",
+                "label": gettext("Settings"),
+                "url": reverse("management:settings-overview"),
+                "icon": "settings",
+                "active": management_navigation["section"] == "settings",
+                "aria_current": "page"
+                if management_navigation["item"] == "settings-overview"
+                else "location",
+            },
+        )
     return {
         "current_roles": current_roles,
         "global_roles": list(global_assigned_roles),
@@ -145,6 +165,7 @@ def navigation_context(request):
         "can_manage_users": access_configuration["users"],
         "can_view_access_catalog": access_configuration["catalog"],
         "show_settings_navigation": show_settings_navigation,
+        "settings_first_navigation": settings_first,
         "management_navigation": management_navigation,
         "show_compliance_navigation": compliance_access and availability.enabled("compliance"),
         "management_sidebar": sidebar_sections,
@@ -153,7 +174,7 @@ def navigation_context(request):
             request,
             command_palette_destinations(
                 sidebar_sections,
-                show_settings=show_settings_navigation,
+                show_settings=show_settings_navigation and not settings_first,
                 pinned=sidebar_pinned,
             ),
         ),

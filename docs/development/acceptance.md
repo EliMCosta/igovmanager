@@ -47,6 +47,10 @@ These values are public fixtures and must never protect real deployments or data
 
 Override GLPI tokens through `GLPI10_E2E_APP_TOKEN`/`GLPI10_E2E_USER_TOKEN` consistently in provisioning and tests.
 
+`admin.local` has only the global `ADMIN` role: it opens Settings and shows Settings before Tasks,
+without business navigation groups. Organization and units are maintained through Settings.
+Accounts with explicit business permissions retain their business navigation and Tasks landing page.
+
 ### Browser and official GLPI tests
 
 Chromium is the default with one worker and deterministic ordering. Failure traces, screenshots, videos, and HTML reports go to `artifacts/tests/acceptance/`.

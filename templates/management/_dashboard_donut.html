@@ -1,0 +1,21 @@
+{% load i18n govtic %}
+<section class="panel dashboard-chart-panel h-full" aria-labelledby="{{ chart_id }}-title">
+  <div class="panel-heading">
+    <div><span class="eyebrow text-primary">{{ chart.eyebrow }}</span><h2 id="{{ chart_id }}-title">{{ chart.title }}</h2></div>
+    {% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{% translate "View all" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
+  </div>
+  {% if chart.total %}
+    <div class="dashboard-indicator-visual">
+      <div class="dashboard-donut" style="{{ chart.style }}" role="group" aria-label="{{ chart.title }}: {{ chart.total }} {{ chart.center }}">
+        <span>{% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}"><strong>{{ chart.total }}</strong><small>{{ chart.center }}</small></a>{% endmodule_link %}</span>
+      </div>
+      <ul class="dashboard-legend dashboard-legend-compact">
+        {% for segment in chart.segments %}
+          <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <div class="empty-state dashboard-chart-empty">{% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{{ chart.empty }}</a>{% endmodule_link %}</div>
+  {% endif %}
+</section>

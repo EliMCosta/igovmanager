@@ -380,6 +380,10 @@ def _with_indicator_result(queryset, user, visible_cycle_unit_ids):
     )
 
 
+# Expired contracts stay on the renewal chart this long, even once closed.
+RECENT_EXPIRY_DAYS = 30
+
+
 def _with_contract_renewal_state(queryset, *, today: date, settings: GovernanceSettings):
     return queryset.annotate(
         _dashboard_renewal_state=Case(

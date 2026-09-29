@@ -113,6 +113,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
     page = _page(request, queryset)
     focus_labels = {
         "active": gettext("active contracts"),
+        "renewals": gettext("Active and recently expired contracts"),
         "action-required": gettext("active contracts requiring renewal action"),
         "critical-action": gettext("critical contracts requiring action"),
     }
@@ -120,6 +121,8 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         "90": gettext("Expires within 90 days"),
         "180": gettext("Expires within 180 days"),
         "365": gettext("Expires within 365 days"),
+        "expired-recent": gettext("Expired in the last 30 days"),
+        "expired-older": gettext("Expired more than 30 days ago"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:contract-list"),
@@ -158,6 +161,8 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                     ("90", gettext("Next 90 days")),
                     ("180", gettext("Next 180 days")),
                     ("365", gettext("Next 365 days")),
+                    ("expired-recent", gettext("Expired in the last 30 days")),
+                    ("expired-older", gettext("Expired more than 30 days ago")),
                 ],
                 empty_label=gettext("All expiry dates"),
             ),

@@ -20,28 +20,13 @@
 </section>
 
 {% endif %}
-{% if unit_breakdown %}
-<section class="panel dashboard-unit-breakdown mb-4" aria-labelledby="unit-breakdown-title">
-  <div class="panel-heading"><div><h2 id="unit-breakdown-title" tabindex="-1">{% translate "By unit" %}</h2></div></div>
-  <form method="post" action="{% scope_link %}{% url 'management:unit-scope-select' %}{% endscope_link %}">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.path }}#unit-breakdown-title">
-    <div data-scroll-region class="ui-table-scroll" aria-label="{% translate "By unit" %}">
-      <table class="ui-table align-middle">
-        <caption class="caption-top text-muted">{% translate "Rows include subordinate units; units without counts are hidden. Select a unit to analyze it." %}</caption>
-        <thead><tr><th scope="col">{% translate "Unit" %}</th>{% for label in unit_breakdown.columns %}<th scope="col" class="ui-cell-numeric">{{ label }}</th>{% endfor %}</tr></thead>
-        <tbody>
-          {% for row in unit_breakdown.rows %}
-            <tr><th scope="row">{% if row.unit %}<button class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}</th>{% for value in row.values %}<td class="ui-cell-numeric">{% if value %}<strong>{{ value|localized_number }}</strong>{% else %}0{% endif %}</td>{% endfor %}</tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </form>
-  {% for note in unit_breakdown.notes %}<p class="text-muted mb-0">{{ note }}</p>{% endfor %}
-</section>
+{% if donuts|length > 1 %}
+<h2 id="overview-charts-title" class="sr-only">{% translate "Charts" %}</h2>
+<div class="dashboard-overview-charts mb-4" role="group" aria-labelledby="overview-charts-title">
+  {% for chart_id, chart in donuts %}{% include "management/_dashboard_donut.html" %}{% endfor %}
+</div>
 {% endif %}
-<div class="{% if overview_section == 'management' and charts.risk_matrix %}dashboard-decision-grid {% endif %}mb-6">
+<div class="{% if overview_section == 'management' and charts.risk_matrix or donuts|length == 1 %}dashboard-decision-grid {% endif %}mb-6">
   <div>
     <section class="panel dashboard-priority-panel h-full" aria-labelledby="scope-priorities-title">
       <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }}</span></div>
@@ -62,18 +47,19 @@
     </section>
   </div>
   {% if overview_section == "management" and charts.risk_matrix %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
+  {% if donuts|length == 1 %}{% with chart_id=donuts.0.0 chart=donuts.0.1 %}{% include "management/_dashboard_donut.html" %}{% endwith %}{% endif %}
 </div>
 
 {% if domain_overview %}
 <section class="mb-4" aria-labelledby="domain-overview-title">
-  <div class="dashboard-section-heading"><div><h2 id="domain-overview-title">{% translate "Overview by domain" %}</h2></div></div>
+  <div class="dashboard-section-heading"><div><h2 id="domain-overview-title">{% translate "Summary by area" %}</h2></div></div>
 
 
 <div class="dashboard-domains">
     {% for domain in domain_overview %}
       <div class="domain-summary">
         <article class="panel dashboard-domain-card h-full" data-visual-domain="{{ domain.icon }}">
-          <div class="dashboard-domain-heading"><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ domain.icon }}"></use></svg></span><h3>{{ domain.title }}</h3></div>
+          {% if domain_overview|length > 1 %}<div class="dashboard-domain-heading"><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ domain.icon }}"></use></svg></span><h3>{{ domain.title }}</h3></div>{% endif %}
           <dl>
             {% for item in domain.items %}
               <div>
@@ -89,5 +75,26 @@
       </div>
     {% endfor %}
   </div>
+</section>
+{% endif %}
+{% if unit_breakdown %}
+<section class="panel dashboard-unit-breakdown mb-4" aria-labelledby="unit-breakdown-title">
+  <div class="panel-heading"><div><h2 id="unit-breakdown-title" tabindex="-1">{% translate "By unit" %}</h2></div></div>
+  <form method="post" action="{% scope_link %}{% url 'management:unit-scope-select' %}{% endscope_link %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}#unit-breakdown-title">
+    <div data-scroll-region class="ui-table-scroll" aria-label="{% translate "By unit" %}">
+      <table class="ui-table align-middle">
+        <caption class="caption-top text-muted">{% translate "Rows include subordinate units; units without counts are hidden. Select a unit to analyze it." %}</caption>
+        <thead><tr><th scope="col">{% translate "Unit" %}</th>{% for label in unit_breakdown.columns %}<th scope="col" class="ui-cell-numeric">{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in unit_breakdown.rows %}
+            <tr><th scope="row">{% if row.unit %}<button class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}</th>{% for value in row.values %}<td class="ui-cell-numeric">{% if value %}<strong>{{ value|localized_number }}</strong>{% else %}0{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+  {% for note in unit_breakdown.notes %}<p class="text-muted mb-0">{{ note }}</p>{% endfor %}
 </section>
 {% endif %}

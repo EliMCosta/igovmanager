@@ -33,10 +33,10 @@ async function login(page, username, { totp = "" } = {}) {
   await response.finished();
 }
 
-async function expectManagementHome(page) {
-  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
+async function expectManagementHome(page, { settings = false } = {}) {
+  await expect(page).toHaveURL(url => url.pathname === (settings ? "/manage/settings/" : "/manage/tasks/"));
   await expect(
-    page.getByRole("heading", { name: "Tarefas", exact: true }),
+    page.getByRole("heading", { name: settings ? "Configurações" : "Tarefas", exact: true }),
   ).toBeVisible();
 }
 

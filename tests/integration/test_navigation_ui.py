@@ -78,6 +78,94 @@ def _sidebar(body):
     return body[body.index('<aside class="sidebar"') : body.index("</aside>")]
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("superuser", [False, True])
+def test_configuration_only_home_prioritizes_settings(client, user_factory, superuser):
+    from urllib.parse import urlsplit
+
+    user = user_factory(role=Role.ADMIN, superuser=superuser)
+    client.force_login(user)
+    if superuser:
+        from django.utils import timezone
+
+        from core.mfa import MFA_VERIFIED_USER_SESSION_KEY
+        from core.models import TotpCredential
+
+        TotpCredential.objects.create(user=user, secret="JBSWY3DPEHPK3PXP", confirmed_at=timezone.now())
+        session = client.session
+        session[MFA_VERIFIED_USER_SESSION_KEY] = str(user.pk)
+        session.save()
+    response = client.get(reverse("management:index"), follow=True)
+    assert response.status_code == 200
+    assert urlsplit(response.redirect_chain[-1][0]).path == reverse("management:settings-overview")
+    assert response.context["settings_first_navigation"]
+    assert [item["key"] for item in response.context["management_pinned"]] == ["settings", "tasks"]
+    assert response.context["management_sidebar"] == []
+    sidebar = _sidebar(response.content.decode())
+    assert sidebar.index(reverse("management:settings-overview")) < sidebar.index(
+        reverse("management:task-list")
+    )
+    assert 'class="sidebar-settings' not in sidebar
+    assert reverse("management:governance-overview") not in sidebar
+    assert reverse("management:unit-list") in response.content.decode()
+    assert reverse("management:governance-profile-edit") in response.content.decode()
+    settings_entries = [
+        entry
+        for entry in response.context["command_palette_entries"]
+        if urlsplit(entry["url"]).path == reverse("management:settings-overview")
+    ]
+    assert len(settings_entries) == 1
+    for route in ("management:task-list", "management:user-list"):
+        page = client.get(reverse(route))
+        assert page.status_code == 200
+        pinned = page.context["management_pinned"]
+        assert pinned[0]["active"] is (route == "management:user-list")
+        assert pinned[1]["active"] is (route == "management:task-list")
+    assert 'aria-current="location"' in _sidebar(page.content.decode())
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("admin", [False, True])
+def test_business_roles_retain_tasks_home_and_navigation(client, user_factory, unit, admin):
+    from urllib.parse import urlsplit
+
+    user = user_factory(role=Role.ADMIN if admin else None)
+    RoleAssignment.objects.create(user=user, role_id=Role.PROJECT_MANAGER, unit=unit)
+    client.force_login(user)
+    response = client.get(reverse("management:index"), follow=True)
+    assert response.status_code == 200
+    assert urlsplit(response.redirect_chain[-1][0]).path == reverse("management:task-list")
+    assert not response.context["settings_first_navigation"]
+    assert [item["key"] for item in response.context["management_pinned"]] == ["tasks"]
+    sidebar = _sidebar(response.content.decode())
+    assert reverse("management:project-list") in sidebar
+    assert ('class="sidebar-settings' in sidebar) is admin
+
+
+@pytest.mark.django_db
+def test_settings_home_uses_active_effective_permissions(client, user_factory):
+    from urllib.parse import urlsplit
+
+    from core.models import ModuleConfiguration
+
+    user = user_factory(role=None)
+    client.force_login(user)
+    assert urlsplit(client.get(reverse("management:index")).url).path == reverse("management:task-list")
+    role = AccessRole.objects.create(code="SETTINGS_ONLY", name="Settings only")
+    role.capabilities.set(Capability.objects.filter(code="settings.units.read"))
+    assert role.capabilities.exists()
+    RoleAssignment.objects.create(user=user, role=role, unit=None)
+    retired = AccessRole.objects.create(code="RETIRED_BUSINESS", name="Retired", active=False)
+    retired.capabilities.set(Capability.objects.filter(code="portfolio.projects.read"))
+    assert retired.capabilities.exists()
+    RoleAssignment.objects.create(user=user, role=retired, unit=None)
+    ModuleConfiguration.objects.create(disabled_keys=["section-governance", "section-management"])
+    response = client.get(reverse("management:index"), follow=True)
+    assert response.status_code == 200
+    assert urlsplit(response.redirect_chain[-1][0]).path == reverse("management:settings-overview")
+    assert [item["key"] for item in response.context["management_pinned"]] == ["settings"]
+
+
 @pytest.mark.parametrize(
     ("route_name", "current"),
     [

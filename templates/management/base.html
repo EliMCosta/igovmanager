@@ -33,7 +33,7 @@
 
       <nav aria-label="{% translate "Management sections" %}">
         {% for item in management_pinned %}
-        <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ item.url }}{% endscope_link %}">
+        <a{% if item.active %} class="active" aria-current="{{ item.aria_current|default:'page' }}"{% endif %} href="{% scope_link %}{{ item.url }}{% endscope_link %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>
           <span>{{ item.label }}</span>
         </a>
@@ -54,7 +54,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        {% if show_settings_navigation %}
+        {% if show_settings_navigation and not settings_first_navigation %}
         <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}" aria-label="{% translate "Settings" %}"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-ui-tooltip title="{% translate "Settings" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
           <span>{% translate "Settings" %}</span>

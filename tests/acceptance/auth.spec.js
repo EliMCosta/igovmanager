@@ -42,7 +42,7 @@ test("local administrator logs in without LDAP and has global administration", a
   page,
 }) => {
   await login(page, "admin.local");
-  await expectManagementHome(page);
+  await expectManagementHome(page, { settings: true });
   const response = await page.goto("/manage/settings/users/");
   expect(response.status()).toBe(200);
   await expect(
@@ -79,13 +79,13 @@ test("emergency account enrolls real TOTP and requires it on subsequent login", 
       "The emergency account already has TOTP, but the Playwright state volume does not contain the key. Reset the acceptance environment volumes.",
     );
   }
-  await expectManagementHome(page);
+  await expectManagementHome(page, { settings: true });
   const usedToken = token(activeSecret);
   await page.context().clearCookies();
   // The credential prevents replay of the enrollment or previous login counter.
   await expect.poll(() => token(activeSecret), { timeout: 35000 }).not.toBe(usedToken);
   await login(page, "contingencia", { totp: token(activeSecret) });
-  await expectManagementHome(page);
+  await expectManagementHome(page, { settings: true });
 });
 
 const directoryPersonas = [
@@ -115,7 +115,7 @@ for (const [username, target, heading] of directoryPersonas) {
     page,
   }) => {
     await login(page, username);
-    await expectManagementHome(page);
+    await expectManagementHome(page, { settings: username === "ana.admin" });
     const response = await page.goto(target);
     expect(response.status()).toBe(200);
     await expect(

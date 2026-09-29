@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 16:35-0300\n"
+"POT-Creation-Date: 2026-09-29 19:12-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -4047,6 +4047,9 @@ msgstr[1] "%(count)s registros atualizados."
 msgid "Not updated: %(record)s — %(reason)s"
 msgstr "Não atualizado: %(record)s — %(reason)s"
 
+msgid "Settings"
+msgstr "Configurações"
+
 msgid "Main data"
 msgstr "Dados principais"
 
@@ -4312,9 +4315,6 @@ msgstr "Publicação"
 
 msgid "Operation"
 msgstr "Operação"
-
-msgid "Settings"
-msgstr "Configurações"
 
 msgid "Maintain enterprise architecture"
 msgstr "Manter arquitetura empresarial"
@@ -10327,6 +10327,12 @@ msgstr "vigência nos próximos 180 dias"
 msgid "Expires within 365 days"
 msgstr "vigência nos próximos 365 dias"
 
+msgid "Expired in the last 30 days"
+msgstr "Vencidos nos últimos 30 dias"
+
+msgid "Expired more than 30 days ago"
+msgstr "Vencidos há mais de 30 dias"
+
 msgid "Number, object or supplier"
 msgstr "Número, objeto ou fornecedor"
 
@@ -10698,21 +10704,32 @@ msgid "Pagination and dependent filters were reset for the new scope."
 msgstr ""
 "A paginação e os filtros dependentes foram redefinidos para o novo escopo."
 
-msgid "Guiding documents, architecture, decisions and governance priorities."
+msgid ""
+"How governance decisions are progressing, which guiding documents need "
+"review and what to address first."
 msgstr ""
-"Documentos direcionadores, arquitetura, decisões e prioridades de governança."
+"Andamento das decisões de governança, documentos direcionadores que precisam "
+"de revisão e o que tratar primeiro."
 
 msgid ""
-"IT strategy, tactical planning, risks, compliance and management priorities."
+"Progress of IT strategy and tactical plans, residual risk exposure, "
+"objectives and indicators in attention."
 msgstr ""
-"Estratégia de TI, planejamento tático, riscos, conformidade e prioridades de "
-"gestão."
+"Andamento da estratégia de TI e dos planos táticos, exposição ao risco "
+"residual, objetivos e indicadores em atenção."
 
-msgid "Projects, services, processes and contracts in your scope."
-msgstr "Projetos, serviços, processos e contratos no seu escopo."
+msgid ""
+"Contracts by status and renewal situation, critical services and projects, "
+"processes and suppliers that need action."
+msgstr ""
+"Contratos por status e situação de renovação, serviços e projetos críticos, "
+"processos e fornecedores que exigem ação."
 
-msgid "Publications and processing activity in your authorized scope."
-msgstr "Publicações e processamento no seu escopo autorizado."
+msgid ""
+"Publications by state and processing queue health in your authorized scope."
+msgstr ""
+"Publicações por situação e saúde da fila de processamento no seu escopo "
+"autorizado."
 
 msgid "Title or message"
 msgstr "Título ou mensagem"
@@ -16634,6 +16651,45 @@ msgstr "Nota média dos fornecedores"
 msgid "{value0} and subordinated units"
 msgstr "{value0} e unidades subordinadas"
 
+msgid "Situation of renewals"
+msgstr "Situação das renovações"
+
+msgid "Active and recently expired contracts"
+msgstr "Contratos ativos e vencidos recentemente"
+
+msgid "contracts"
+msgstr "contratos"
+
+msgid "No active contract in this scope."
+msgstr "Nenhum contrato ativo neste escopo."
+
+msgid "Contracts by status"
+msgstr "Contratos por status"
+
+msgid "Contract portfolio"
+msgstr "Portfólio contratual"
+
+msgid "No contract in this scope."
+msgstr "Nenhum contrato neste escopo."
+
+msgid "Decisions by status"
+msgstr "Decisões por status"
+
+msgid "decisions"
+msgstr "decisões"
+
+msgid "No decision in this scope."
+msgstr "Nenhuma decisão neste escopo."
+
+msgid "Publications by state"
+msgstr "Publicações por situação"
+
+msgid "publications"
+msgstr "publicações"
+
+msgid "No publication in your scope."
+msgstr "Nenhuma publicação no seu escopo."
+
 msgid "Publications awaiting review"
 msgstr "Publicações aguardando revisão"
 
@@ -16645,6 +16701,15 @@ msgstr[1] "de {value0} publicações"
 
 msgid "Processing queue · all units"
 msgstr "Fila de processamento · todas as unidades"
+
+msgid "Processing queue by status"
+msgstr "Fila de processamento por status"
+
+msgid "jobs"
+msgstr "trabalhos"
+
+msgid "No job in the processing queue."
+msgstr "Nenhum trabalho na fila de processamento."
 
 msgid "Jobs in error state"
 msgstr "Trabalhos com erro"
@@ -23812,28 +23877,6 @@ msgstr "Orçamento executado em %(year)s"
 msgid "Objectives and performance"
 msgstr "Objetivos e desempenho"
 
-msgid "Contract portfolio"
-msgstr "Portfólio contratual"
-
-msgid "Situation of renewals"
-msgstr "Situação das renovações"
-
-msgid "See contracts"
-msgstr "Ver contratos"
-
-#, python-format
-msgid "Distribution of %(value0)s active contracts by renewal status"
-msgstr "Distribuição de %(value0)s contratos ativos por situação de renovação"
-
-#, python-format
-msgid "View %(value0)s contract with status %(value1)s"
-msgid_plural "View %(value0)s contracts with status %(value1)s"
-msgstr[0] "Ver %(value0)s contrato em %(value1)s"
-msgstr[1] "Ver %(value0)s contratos em %(value1)s"
-
-msgid "No active contract in this scope."
-msgstr "Nenhum contrato ativo neste escopo."
-
 msgid "Residual exposure"
 msgstr "Exposição residual"
 
@@ -23872,15 +23915,8 @@ msgstr "Nenhum risco aberto neste escopo."
 msgid "Executive pulse"
 msgstr "Pulso executivo"
 
-msgid "By unit"
-msgstr "Por unidade"
-
-msgid ""
-"Rows include subordinate units; units without counts are hidden. Select a "
-"unit to analyze it."
-msgstr ""
-"As linhas incluem as unidades subordinadas; unidades sem contagens ficam "
-"ocultas. Selecione uma unidade para analisá-la."
+msgid "Charts"
+msgstr "Gráficos"
 
 msgid "Scope Priorities"
 msgstr "Prioridades do escopo"
@@ -23891,11 +23927,21 @@ msgstr "Registros prioritários"
 msgid "No critical priority identified in this scope."
 msgstr "Nenhuma prioridade crítica identificada neste escopo."
 
-msgid "Overview by domain"
-msgstr "Panorama por domínio"
+msgid "Summary by area"
+msgstr "Resumo por área"
 
 msgid "No data"
 msgstr "Sem dados"
+
+msgid "By unit"
+msgstr "Por unidade"
+
+msgid ""
+"Rows include subordinate units; units without counts are hidden. Select a "
+"unit to analyze it."
+msgstr ""
+"As linhas incluem as unidades subordinadas; unidades sem contagens ficam "
+"ocultas. Selecione uma unidade para analisá-la."
 
 msgid ""
 "Collection started after this execution began; its start and earlier steps "
@@ -24503,13 +24549,6 @@ msgstr "Textos do plano"
 
 msgid "Pending items for submission"
 msgstr "Pendências para submissão"
-
-msgid ""
-"Solve the pending items in the Strategy, Goals and actions and Resources and "
-"risks sections."
-msgstr ""
-"Resolva as pendências nas seções de Estratégia, Metas e ações e Recursos e "
-"riscos."
 
 msgid "Content ready for submission. Rules will be checked again on upload."
 msgstr ""
@@ -26855,6 +26894,9 @@ msgstr "Nenhuma revisão contratual corresponde aos filtros selecionados."
 
 msgid "Panel context"
 msgstr "Contexto do painel"
+
+msgid "Quick access"
+msgstr "Acesso rápido"
 
 msgid "Propose planning need"
 msgstr "Propor necessidade ao planejamento"
@@ -31066,10 +31108,6 @@ msgid "Where executions are waiting"
 msgstr "Onde as execuções estão aguardando"
 
 #, python-format
-#| msgid ""
-#| "Catalog %(version)s. Only activities whose events are validated against "
-#| "this diagram carry badges; the diagram documents the process and does not "
-#| "control it."
 msgid ""
 "Catalog %(version)s. Only activities whose events are validated against this "
 "diagram carry badges; the diagram documents the process and does not control "

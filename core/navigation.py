@@ -10,8 +10,21 @@ from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from core.models import CapabilityCode
-from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
+from core.models import CONFIGURATION_CAPABILITIES, CapabilityCode
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    CapabilityGrants,
+    has_action_capability,
+    is_configuration_capability,
+)
+
+
+def settings_first_navigation(user, *, grants=None) -> bool:
+    """Start configuration-only users at Settings, retaining mixed business roles."""
+    grants = grants if grants is not None else CapabilityGrants(user)
+    return any(
+        grants.allows(capability, "read", global_only=True) for capability in CONFIGURATION_CAPABILITIES
+    ) and not any(not is_configuration_capability(code) for code in grants.business)
 
 
 def current_management_link(link: str) -> str:

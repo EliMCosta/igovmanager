@@ -220,7 +220,6 @@ def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
     ("template_name", "chart_key", "module", "route"),
     [
         ("_dashboard_compliance_chart.html", "", "compliance-programs", "compliance:program-list"),
-        ("_dashboard_renewals.html", "renewals", "contracts-register", "management:contract-list"),
     ],
 )
 def test_dashboard_segments_remain_visible_when_destination_disabled(
@@ -243,6 +242,26 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
     assert 'style="--segment-size: 100%"' in body
     assert 'title="Ativo: 1"' in body
     assert ('class="dashboard-segment-link"' in body) is not disabled
+    assert (f'href="{url}"' in body) is not disabled
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_dashboard_donut_legend_links_follow_destination_module(disabled):
+    request = RequestFactory().get("/manage/portfolio/overview/")
+    request.module_availability = ModuleAvailability(["contracts-register"] if disabled else [])
+    url = reverse("management:contract-list")
+    chart = {
+        "title": "Situação das renovações",
+        "total": 1,
+        "style": "background: conic-gradient(red 0% 100%)",
+        "url": url,
+        "segments": [{"count": 1, "percent": 100, "tone": "success", "label": "Ativo", "url": url}],
+    }
+    body = render_to_string(
+        "management/_dashboard_donut.html", {"request": request, "chart": chart, "chart_id": "renewals"}
+    )
+    assert 'class="dashboard-donut" style="background: conic-gradient(red 0% 100%)"' in body
+    assert "Ativo" in body
     assert (f'href="{url}"' in body) is not disabled
 
 

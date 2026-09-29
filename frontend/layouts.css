@@ -2630,11 +2630,6 @@ dd {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.dashboard-renewal-bar {
-  height: 1.4rem;
-  margin-top: 2rem;
-}
-
 .dashboard-chart-empty,
 .dashboard-chart-restricted {
   min-height: 14rem;
@@ -2714,6 +2709,15 @@ dd {
 
 .dashboard-domain-card dl {
   margin: 0 0 1rem;
+}
+
+.dashboard-domain-card > dl:first-child > div:first-child {
+  border-top: 0;
+}
+
+.settings-card.dashboard-shortcut {
+  grid-template-rows: auto;
+  align-items: center;
 }
 
 .dashboard-domain-card dl > div {
@@ -4503,7 +4507,7 @@ a.panel:focus-visible {
 .dashboard-domain-card dt a { color: var(--gov-ink-soft); }
 .dashboard-domain-card dd span { font-size: .75rem; line-height: 1.4; }
 .dashboard-domain-link { color: var(--visual-accent); }
-.dashboard-summary-charts, .dashboard-planning-charts, .dashboard-decision-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
+.dashboard-summary-charts, .dashboard-overview-charts, .dashboard-decision-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
 .dashboard-decision-grid > * { min-width: 0; }
 .executive-metrics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 640px) { .executive-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -4543,8 +4547,8 @@ a.panel:focus-visible {
 .management-content .settings-card { grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem 1rem; padding: 1.25rem; box-shadow: none; }
 .management-content .settings-card-icon { color: var(--gov-primary); background: transparent; padding: .25rem; width: 2rem; height: 2rem; }
 @media (min-width: 1024px) {
-  .dashboard-planning-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dashboard-planning-charts .dashboard-indicator-visual { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 1.5rem; }
+  .dashboard-overview-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-overview-charts .dashboard-indicator-visual { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 1.5rem; }
 }
 @media (min-width: 1280px) {
   .dashboard-summary-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }

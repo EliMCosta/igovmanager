@@ -23,7 +23,7 @@ from core.models import (
     NotificationSeverity,
 )
 from core.module_access import current_availability
-from core.navigation import SECTIONS
+from core.navigation import SECTIONS, settings_first_navigation
 from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
 from governance.management_views.common import (
     _page,
@@ -84,6 +84,8 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_safe
 def index(request: HttpRequest) -> HttpResponse:
+    if settings_first_navigation(request.user):
+        return redirect("management:settings-overview")
     return redirect("management:task-list")
 
 
@@ -99,11 +101,30 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     context["overview_section"] = section
     context["overview_label"] = SECTIONS[section]
     context["overview_description"] = {
-        "governance": gettext("Guiding documents, architecture, decisions and governance priorities."),
-        "management": gettext("IT strategy, tactical planning, risks, compliance and management priorities."),
-        "portfolio": gettext("Projects, services, processes and contracts in your scope."),
-        "operation": gettext("Publications and processing activity in your authorized scope."),
+        "governance": gettext(
+            "How governance decisions are progressing, which guiding documents need review "
+            "and what to address first."
+        ),
+        "management": gettext(
+            "Progress of IT strategy and tactical plans, residual risk exposure, "
+            "objectives and indicators in attention."
+        ),
+        "portfolio": gettext(
+            "Contracts by status and renewal situation, critical services and projects, "
+            "processes and suppliers that need action."
+        ),
+        "operation": gettext("Publications by state and processing queue health in your authorized scope."),
     }[section]
+    # Donuts shown for this group, in reading order.
+    context["donuts"] = [
+        (key, context["charts"][key])
+        for key in {
+            "governance": ("decisions",),
+            "portfolio": ("contract_status", "renewals"),
+            "operation": ("publications", "jobs"),
+        }.get(section, ())
+        if key in context["charts"]
+    ]
     if (
         section == "management"
         and can_access_compliance(request.user)

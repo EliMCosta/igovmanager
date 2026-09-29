@@ -414,7 +414,8 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     response = client.get(reverse("management:management-overview"))
 
     assert response.context["charts"]["risk_matrix"]["total"] == 1
-    assert response.context["charts"]["renewals"]["total"] == 1
+    # The closed contract stays on the renewal chart while its expiry is recent.
+    assert response.context["charts"]["renewals"]["total"] == 2
     portfolio = client.get(reverse("management:portfolio-overview"))
     contract_kpi = _kpi(portfolio, "Contratos críticos exigindo ação")
     assert contract_kpi["value"] == 1
@@ -452,12 +453,12 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     )
     assert client.get(met_segment["url"]).context["filter_total"] == met_segment["count"] == 0
 
-    expired_segment = next(
-        item for item in response.context["charts"]["renewals"]["segments"] if item["key"] == "EXPIRED"
-    )
-    expired_contracts = client.get(expired_segment["url"])
-    assert expired_contracts.context["filter_total"] == expired_segment["count"] == 1
-    assert expired_contracts.context["filter_summary"] == Decimal("100.00")
+    renewal_segments = {item["key"]: item for item in response.context["charts"]["renewals"]["segments"]}
+    recent_contracts = client.get(renewal_segments["EXPIRED_RECENT"]["url"])
+    assert recent_contracts.context["filter_total"] == renewal_segments["EXPIRED_RECENT"]["count"] == 2
+    assert recent_contracts.context["filter_summary"] == Decimal("200.00")
+    older_contracts = client.get(renewal_segments["EXPIRED"]["url"])
+    assert older_contracts.context["filter_total"] == renewal_segments["EXPIRED"]["count"] == 0
 
 
 @pytest.mark.django_db
@@ -507,6 +508,13 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
         listing = client.get(segment["url"])
         assert listing.status_code == 200
         assert listing.context["filter_total"] == segment["count"]
+    statuses = response.context["charts"]["contract_status"]
+    assert statuses["total"] == len(contracts) + 1
+    assert {item["key"]: item["count"] for item in statuses["segments"]} == dict.fromkeys(ContractStatus, 1)
+    for segment in statuses["segments"]:
+        assert client.get(segment["url"]).context["filter_total"] == 1
+    assert "conic-gradient" in chart["style"]
+    assert response.content.decode().count('class="dashboard-donut"') == 2
 
 
 @pytest.mark.django_db
@@ -1716,6 +1724,11 @@ def test_governance_overview_shows_decision_kpi_with_filtered_link(client, unit,
     filtered = client.get(kpi["value_url"])
     assert filtered.status_code == 200
     assert {item.pk for item in filtered.context["page"]} == {overdue.pk}
+    decisions = response.context["charts"]["decisions"]
+    open_segment = next(item for item in decisions["segments"] if item["key"] == DecisionStatus.OPEN)
+    assert (decisions["total"], open_segment["count"]) == (2, 2)
+    assert client.get(open_segment["url"]).context["page"].paginator.count == 2
+    assert response.context["donuts"] == [("decisions", decisions)]
     # Governance overview query budget: existing decision/guiding-document aggregates plus one
     # extra count() for the guiding-document KPI detail (see governance/services/dashboard.py).
     assert len(queries) <= 60
@@ -1814,6 +1827,10 @@ def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_fa
     jobs_kpi = _kpi(response, "Trabalhos com erro")
     assert jobs_kpi["value"] == 1
     assert "status=DEAD" in jobs_kpi["value_url"]
+    assert [key for key, _ in response.context["donuts"]] == ["publications", "jobs"]
+    jobs = response.context["charts"]["jobs"]
+    assert next(item for item in jobs["segments"] if item["key"] == JobStatus.DEAD)["count"] == 1
+    assert response.content.decode().count('class="dashboard-donut"') == 2
 
 
 @pytest.mark.django_db
@@ -2081,3 +2098,41 @@ def test_breakdown_follows_the_read_subtree_and_skips_leaf_units(client, user_fa
         response = client.get(reverse(f"management:{section}-overview"))
         assert response.context["unit_breakdown"] is None
         assert "unit-breakdown-title" not in without_analysis_html(response.content.decode())
+
+
+@pytest.mark.django_db
+def test_renewal_chart_links_match_recent_expiry_partition(client, unit, other_unit, user_factory):
+    user = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Renewal partition")
+    today = timezone.localdate()
+    expected_ids = set()
+    for scope in (unit, other_unit):
+        for status in ContractStatus:
+            for days in (None, -31, -30, -1, 0, 100):
+                contract = Contract.objects.create(
+                    number=f"{scope.pk}-{status}-{days}",
+                    year=2026,
+                    object="Renewal boundary",
+                    supplier=supplier,
+                    unit=scope,
+                    status=status,
+                )
+                Contract.objects.filter(pk=contract.pk).update(
+                    current_end_date=today + timedelta(days=days) if days is not None else None
+                )
+                if scope == unit and (contract.active or days in (-30, -1)):
+                    expected_ids.add(contract.pk)
+    client.force_login(user)
+    response = client.get(reverse("management:portfolio-overview"))
+    chart = response.context["charts"]["renewals"]
+    listing = client.get(chart["url"])
+    assert listing.context["filter_total"] == chart["total"] == len(expected_ids)
+    assert set(listing.context["page"].paginator.object_list.values_list("pk", flat=True)) == expected_ids
+    seen = set()
+    for segment in chart["segments"]:
+        listing = client.get(segment["url"])
+        ids = set(listing.context["page"].paginator.object_list.values_list("pk", flat=True))
+        assert len(ids) == segment["count"]
+        assert not seen & ids
+        seen.update(ids)
+    assert seen == expected_ids
