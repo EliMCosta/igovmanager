@@ -164,6 +164,7 @@ from governance.services.planning import (
     plan_revision_defaults,
     plan_revision_source,
     register_legacy_plan,
+    save_monitoring_lessons,
     scoped_planning_cycles,
     score_need,
     set_planning_indicator_measurement,
@@ -2273,10 +2274,16 @@ def planning_monitoring_submit(request: HttpRequest, pk) -> HttpResponse:
         request.POST,
         queryset=get_user_model().objects.filter(is_active=True),
     )
+    lessons_learned = request.POST.get("lessons_learned")
     try:
         if not form.is_valid():
+            # There is no submission to freeze, but keep the typed draft.
+            if lessons_learned is not None:
+                save_monitoring_lessons(period, request.user, lessons_learned)
             raise ValidationError(_form_error_message(form))
-        submit_monitoring_period(period, request.user, form.cleaned_data["recorder"])
+        submit_monitoring_period(
+            period, request.user, form.cleaned_data["recorder"], lessons_learned=lessons_learned
+        )
         messages.success(request, gettext("Consolidated report sent to the committee."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
@@ -2387,7 +2394,7 @@ def planning_need_disposition(request, revision_pk, need_pk):
 
 @login_required
 def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) -> HttpResponse:
-    """XLSX of a plan revision's prioritized needs inventory or action plan."""
+    """XLSX of one of a plan revision's annexes: needs inventory, action, personnel, budget or risk plan."""
     from core.models import AuditEvent
     from governance.services import planning_spreadsheets as sheets
 
@@ -2395,6 +2402,8 @@ def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) 
         "inventory": sheets.inventory_workbook,
         "actions": sheets.action_plan_workbook,
         "personnel": sheets.personnel_plan_workbook,
+        "budget": sheets.budget_plan_workbook,
+        "risks": sheets.risk_plan_workbook,
     }
     if kind not in builders:
         raise Http404

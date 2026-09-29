@@ -9,7 +9,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 
 from core.models import AuditEvent
-from governance.models import PlanningNeed, PlanningNeedCampaign, PlanningPersonnelAction
+from governance.models import PlanningNeed, PlanningNeedCampaign, PlanningPersonnelAction, PlanningRisk
 from governance.services.planning_spreadsheets import import_draft_needs
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -22,7 +22,7 @@ def _sheet(response):
     return [list(row) for row in workbook.worksheets[0].iter_rows(values_only=True)]
 
 
-def test_inventory_action_and_personnel_plans_download_as_spreadsheets(client, planning_case):
+def test_plan_annexes_download_as_spreadsheets(client, planning_case):
     manager, _approver, _cycle, _foundation, need, revision, action = planning_case
     PlanningNeed.objects.filter(pk=need.pk).update(category="PERSONNEL")
     PlanningPersonnelAction.objects.get(plan_revision=revision, code="PES-001").needs.add(need)
@@ -40,7 +40,15 @@ def test_inventory_action_and_personnel_plans_download_as_spreadsheets(client, p
     assert row[0] == str(need) and row[-1] == float(action.estimated_cost)
     [row] = [row for row in _sheet(download("personnel"))[1:] if row[0] == "PES-001"]
     assert row[-1] == need.code
-    assert AuditEvent.objects.filter(action="EXPORT", object_id=str(revision.pk)).count() == 3
+    budget = revision.planningbudgetitems.get()
+    [row] = _sheet(download("budget"))[1:]
+    assert row[:3] == [budget.fiscal_year, action.code, budget.category]
+    assert row[4] == budget.expense_nature and row[5] and row[6] == float(budget.planned_amount)
+    risk = PlanningRisk.objects.filter(plan_revision=revision).first()
+    PlanningRisk.objects.filter(pk=risk.pk).update(trigger="Atraso do fornecedor", contingency="Plano B")
+    [row] = [row for row in _sheet(download("risks"))[1:] if row[0] == risk.code]
+    assert row[5] == risk.score and row[7:10] == ["Atraso do fornecedor", risk.treatment, "Plano B"]
+    assert AuditEvent.objects.filter(action="EXPORT", object_id=str(revision.pk)).count() == 5
     assert actions["Content-Disposition"].startswith("attachment; filename=")
     assert download("other").status_code == 404
 

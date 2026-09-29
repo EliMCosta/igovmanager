@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from core.models import AccessRole, Capability, RoleAssignment
 from governance import models as m
@@ -42,8 +43,11 @@ def test_economic_classes_require_an_expense_nature_prefix():
 def test_tactical_panels_classify_portfolio_spend_and_budget(planning_case, client):
     manager, _, cycle, _, _, revision, action = planning_case
     budget = revision.planningbudgetitems.get()
+    type(budget).objects.filter(pk=budget.pk).update(expense_nature="")
     blank = planning.plan_payload(revision)
     assert "initiative_type" not in blank["actions"][0] and "expense_nature" not in blank["budget"][0]
+    # Keys added later stay out while empty, so hashes of unchanged revisions still match.
+    assert not {"trigger", "contingency"} & set(blank["risks"][0])
 
     action.initiative_type = _reference("INITIATIVE_TYPE", "INFRASTRUCTURE_CLOUD")
     action.save()
@@ -415,3 +419,243 @@ def test_personnel_action_api_accepts_only_staff_needs(planning_case):
     assert accepted.is_valid(), accepted.errors
     accepted.save()
     assert list(staff.needs.all()) == [need]
+
+
+def test_budget_items_need_an_expense_nature_to_submit(planning_case):
+    *_, revision, _action = planning_case
+    budget = revision.planningbudgetitems.get()
+    label = f"{budget.action.code} ({budget.fiscal_year})"
+    assert not [issue for issue in planning.plan_content_issues(revision) if label in issue]
+    m.PlanningBudgetItem.objects.filter(pk=budget.pk).update(expense_nature="")
+    [issue] = [issue for issue in planning.plan_content_issues(revision) if label in issue]
+    assert issue.section == "resources"
+
+
+def test_final_monitoring_period_requires_lessons_learned(planning_case):
+    manager, approver, _cycle, _, _, revision, _action = planning_case
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-TACTICAL-FINAL"))
+    revision.refresh_from_db()
+    first, *_, final = revision.monitoring_periods.order_by("period_start")
+    assert final.is_final and not first.is_final
+    lessons = gettext("Record the lessons learned before closing the final period of the plan.")
+    with pytest.raises(ValidationError, match=lessons):
+        planning.submit_monitoring_period(final, manager, approver)
+    # With lessons learned, submission moves on to the ordinary completeness checks.
+    with pytest.raises(ValidationError) as error:
+        planning.submit_monitoring_period(final, manager, approver, lessons_learned="Envolver as áreas cedo.")
+    assert lessons not in str(error.value)
+    # The refused submission keeps the typed lessons for the next attempt.
+    final.refresh_from_db()
+    assert final.lessons_learned == "Envolver as áreas cedo."
+    payload = planning.monitoring_payload(final)
+    assert payload["final"] and payload["lessons_learned"] == "Envolver as áreas cedo."
+    assert "lessons_learned" not in planning.monitoring_payload(first)
+
+
+@pytest.fixture
+def submitted_final_period(planning_case):
+    manager, approver, _, _, _, revision, action = planning_case
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("FINAL-REPORT"))
+    period = revision.monitoring_periods.order_by("period_start").last()
+    for objective in m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision):
+        m.PlanningObjectiveUpdate.objects.create(
+            period=period,
+            objective_version=objective,
+            status="ACTIVE",
+            progress_percent=0,
+            narrative="Em andamento",
+            updated_by=manager,
+        )
+    m.PlanningActionUpdate.objects.create(
+        period=period,
+        action=action,
+        status="ACTIVE",
+        progress_percent=25,
+        narrative="Em andamento",
+        updated_by=manager,
+    )
+    for commitment in planning.due_indicator_commitments(period):
+        planning.set_planning_indicator_measurement(
+            period, manager, commitment=commitment, actual_value=99, narrative="Apuração"
+        )
+    return planning.submit_monitoring_period(
+        period, manager, approver, lessons_learned="Envolver as áreas cedo."
+    )
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+@pytest.mark.parametrize("outcome", ["APPROVED", "RETURNED"])
+def test_final_report_deliberation_preserves_submitted_snapshot(submitted_final_period, legacy, outcome):
+    period = submitted_final_period
+    if legacy:
+        # Reproduce the persisted report format before lessons learned were introduced.
+        for snapshot in period.snapshot.values():
+            snapshot.pop("final")
+            snapshot.pop("lessons_learned")
+        m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(
+            snapshot=period.snapshot,
+            content_hash=planning._hash(period.snapshot["restricted"]),
+            lessons_learned="",
+        )
+        period.refresh_from_db()
+    stored_snapshot, stored_hash = period.snapshot, period.content_hash
+    for restricted, key in ((True, "restricted"), (False, "internal")):
+        assert (
+            planning._json_ready(planning.monitoring_payload(period, restricted=restricted))
+            == stored_snapshot[key]
+        )
+    planning.decide_monitoring_period(
+        period, period.decision_recorder, **(_decision("FINAL-DECISION") | {"outcome": outcome})
+    )
+    period.refresh_from_db()
+    assert period.state == outcome
+    assert period.snapshot == stored_snapshot and period.content_hash == stored_hash
+    assert period.decisions.get().snapshot_hash == stored_hash
+    if legacy and outcome == "RETURNED":
+        with pytest.raises(
+            ValidationError,
+            match=gettext("Record the lessons learned before closing the final period of the plan."),
+        ):
+            planning.submit_monitoring_period(period, period.submitted_by, period.decision_recorder)
+        period = planning.submit_monitoring_period(
+            period, period.submitted_by, period.decision_recorder, lessons_learned="Lições da revisão."
+        )
+        assert period.snapshot["restricted"]["lessons_learned"] == "Lições da revisão."
+        assert period.snapshot["restricted"]["final"] is True
+
+
+@pytest.mark.parametrize("lessons", ["", "Texto alterado após a submissão."])
+def test_final_report_rejects_changed_lessons(submitted_final_period, lessons):
+    period = submitted_final_period
+    # Bypass model immutability to exercise the decision's live integrity check.
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(lessons_learned=lessons)
+    with pytest.raises(ValidationError, match=gettext("The report was changed after submission.")):
+        planning.decide_monitoring_period(period, period.decision_recorder, **_decision("TAMPERED-FINAL"))
+    period.refresh_from_db()
+    assert period.state == "REVIEW" and not period.decisions.exists()
+
+
+@pytest.fixture
+def returned_final_period(submitted_final_period):
+    period = submitted_final_period
+    return planning.decide_monitoring_period(
+        period, period.decision_recorder, **(_decision("RETURN-FINAL") | {"outcome": "RETURNED"})
+    )
+
+
+def _submit_final_report(period, client, entrypoint, lessons):
+    actor, recorder = period.submitted_by, period.decision_recorder
+    if entrypoint == "service":
+        return planning.submit_monitoring_period(period, actor, recorder, lessons_learned=lessons)
+    client.force_login(actor)
+    url = (
+        reverse("management:planning-monitoring-submit", args=[period.pk])
+        if entrypoint == "html"
+        else f"/api/v1/management/planning/periods/{period.pk}/submit/"
+    )
+    return client.post(url, {"recorder": recorder.pk, "lessons_learned": lessons})
+
+
+@pytest.mark.parametrize("entrypoint", ["service", "html", "api"])
+def test_refused_final_submission_keeps_lessons_and_rolls_back_measurements(
+    returned_final_period, client, monkeypatch, entrypoint
+):
+    period = returned_final_period
+    snapshot, content_hash = period.snapshot, period.content_hash
+    measurements = list(period.indicator_measurements.values_list("measurement_id", flat=True))
+    assert measurements
+    original_states = list(
+        m.IndicatorMeasurement.objects.filter(pk__in=measurements)
+        .order_by("pk")
+        .values_list("state", flat=True)
+    )
+
+    def reject_snapshot(*args, **kwargs):
+        # Fail after the submission has already moved the measurements into review.
+        assert set(
+            m.IndicatorMeasurement.objects.filter(pk__in=measurements).values_list("state", flat=True)
+        ) == {"REVIEW"}
+        raise ValidationError("Snapshot validation failed")
+
+    monkeypatch.setattr(planning, "monitoring_payload", reject_snapshot)
+    lessons = "Preservar as lições apesar da falha na submissão."
+    if entrypoint == "service":
+        with pytest.raises(ValidationError, match="Snapshot validation failed"):
+            _submit_final_report(period, client, entrypoint, lessons)
+    else:
+        response = _submit_final_report(period, client, entrypoint, lessons)
+        assert response.status_code == (302 if entrypoint == "html" else 400)
+    period.refresh_from_db()
+    assert period.lessons_learned == lessons and period.state == "RETURNED"
+    assert (period.snapshot, period.content_hash) == (snapshot, content_hash)
+    assert (
+        list(
+            m.IndicatorMeasurement.objects.filter(pk__in=measurements)
+            .order_by("pk")
+            .values_list("state", flat=True)
+        )
+        == original_states
+    )
+
+
+@pytest.mark.parametrize("recorder", ["", "invalid"])
+def test_final_submission_keeps_lessons_with_invalid_recorder(returned_final_period, client, recorder):
+    period = returned_final_period
+    client.force_login(period.submitted_by)
+    response = client.post(
+        reverse("management:planning-monitoring-submit", args=[period.pk]),
+        {"recorder": recorder, "lessons_learned": "Texto preservado com responsável inválido."},
+    )
+    assert response.status_code == 302
+    period.refresh_from_db()
+    assert period.state == "RETURNED"
+    assert period.lessons_learned == "Texto preservado com responsável inválido."
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("entrypoint", ["service", "html", "api"])
+def test_final_submission_locks_lessons_until_snapshot(
+    returned_final_period, client, monkeypatch, entrypoint
+):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import OperationalError, close_old_connections, transaction
+
+    period = returned_final_period
+    submit = planning._submit_monitoring_period
+    competing_edits = []
+
+    def competing_edit():
+        close_old_connections()
+        try:
+            with transaction.atomic():
+                # NOWAIT probes the real row lock without timing-dependent sleeps.
+                candidate = m.PlanningMonitoringPeriod.objects.select_for_update(nowait=True).get(
+                    pk=period.pk
+                )
+                planning.save_monitoring_lessons(candidate, period.submitted_by, "Texto da outra requisição.")
+            return "saved"
+        except OperationalError as exc:
+            assert exc.__cause__.sqlstate == "55P03"  # lock_not_available
+            return "blocked"
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def submit_after_competing_edit(*args, **kwargs):
+            competing_edits.append(pool.submit(competing_edit).result(timeout=10))
+            return submit(*args, **kwargs)
+
+        monkeypatch.setattr(planning, "_submit_monitoring_period", submit_after_competing_edit)
+        result = _submit_final_report(period, client, entrypoint, "Texto da requisição que submete.")
+    if entrypoint != "service":
+        assert result.status_code == (302 if entrypoint == "html" else 200)
+    assert competing_edits == ["blocked"]
+    period.refresh_from_db()
+    assert period.state == "REVIEW"
+    assert period.lessons_learned == "Texto da requisição que submete."
+    assert period.snapshot["restricted"]["lessons_learned"] == period.lessons_learned

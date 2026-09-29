@@ -625,6 +625,7 @@ def _tactical_content(revision, objective, need, manager):
         fiscal_year=revision.start_date.year,
         category="Infraestrutura",
         funding_source="Institutional budget",
+        expense_nature="3.3.90.40",
         planned_amount=Decimal("100000.00"),
         visibility=PlanningVisibility.PUBLIC,
     )

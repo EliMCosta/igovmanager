@@ -486,6 +486,10 @@ class PlanningRecorderInputSerializer(serializers.Serializer):
     recorder = serializers.IntegerField(min_value=1)
 
 
+class PlanningMonitoringSubmitInputSerializer(PlanningRecorderInputSerializer):
+    lessons_learned = serializers.CharField(required=False, allow_blank=True)
+
+
 class PlanningDecisionInputSerializer(serializers.Serializer):
     outcome = serializers.ChoiceField(choices=PlanningDecisionOutcome.choices)
     reference = serializers.CharField(max_length=100)
@@ -2231,13 +2235,14 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_period(self, request, pk=None):
-        input_serializer = PlanningRecorderInputSerializer(data=request.data)
+        input_serializer = PlanningMonitoringSubmitInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
         try:
             item = submit_monitoring_period(
                 self.get_object(),
                 request.user,
                 _planning_recorder(input_serializer.validated_data["recorder"]),
+                lessons_learned=input_serializer.validated_data.get("lessons_learned"),
             )
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)

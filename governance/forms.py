@@ -139,6 +139,8 @@ FIELD_LABELS = {
     "strategic_objective": gettext_lazy("Strategic ICT target"),
     "template_section": gettext_lazy("Model section"),
     "treatment": gettext_lazy("Risk treatment"),
+    "trigger": gettext_lazy("Risk trigger"),
+    "contingency": gettext_lazy("Contingency action"),
     "linked_indicators": gettext_lazy("Monitoring indicators (KPI)"),
     "indicator_commitments": gettext_lazy("Indicator targets"),
     "needs": gettext_lazy("Needs met"),
@@ -403,7 +405,9 @@ FIELD_DESCRIPTIONS = {
     "reason": gettext_lazy("Explain the reasons for the decision to guide your future review."),
     "strategic_objective": gettext_lazy("Select the IT strategic goal that guides this goal."),
     "template_section": gettext_lazy("Choose the section of the template to which this content belongs."),
-    "treatment": gettext_lazy("Describe the measures envisaged to address this risk."),
+    "treatment": gettext_lazy("Describe the preventive measures envisaged to address this risk."),
+    "trigger": gettext_lazy("Event or signal showing that the risk is occurring."),
+    "contingency": gettext_lazy("What will be done if the risk occurs."),
     "linked_indicators": gettext_lazy(
         "Operational indicators that track the action. Key results are chosen separately."
     ),

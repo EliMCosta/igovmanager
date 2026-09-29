@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 01:25-0300\n"
+"POT-Creation-Date: 2026-09-29 01:59-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -7565,6 +7565,12 @@ msgstr "Objetivo estratégico de TIC"
 msgid "Model section"
 msgstr "Sección modelo"
 
+msgid "Risk trigger"
+msgstr "Disparador del riesgo"
+
+msgid "Contingency action"
+msgstr "Acción de contingencia"
+
 msgid "Monitoring indicators (KPI)"
 msgstr "Indicadores de seguimiento (KPI)"
 
@@ -8114,8 +8120,14 @@ msgstr "Seleccione el objetivo estratégico de TI que guía este objetivo."
 msgid "Choose the section of the template to which this content belongs."
 msgstr "Elija la sección de la plantilla a la que pertenece este contenido."
 
-msgid "Describe the measures envisaged to address this risk."
-msgstr "Describir las medidas previstas para hacer frente a este riesgo."
+msgid "Describe the preventive measures envisaged to address this risk."
+msgstr "Describa las medidas preventivas previstas para hacer frente a este riesgo."
+
+msgid "Event or signal showing that the risk is occurring."
+msgstr "Evento o señal que indica que el riesgo se está materializando."
+
+msgid "What will be done if the risk occurs."
+msgstr "Lo que se hará si el riesgo se materializa."
 
 msgid ""
 "Operational indicators that track the action. Key results are chosen "
@@ -12992,6 +13004,9 @@ msgstr "Los artefactos de planificación no pueden eliminarse."
 
 msgid "In deliberation"
 msgstr "En deliberación"
+
+msgid "Lessons learned"
+msgstr "Lecciones aprendidas"
 
 msgid "Planning monitoring period"
 msgstr "Período de supervisión de la planificación"
@@ -18159,6 +18174,10 @@ msgid "Remove the declaration of absence of {value0} or conflicting items."
 msgstr ""
 "Eliminar la declaración de ausencia de {value0} o artículos conflictivos."
 
+#, python-brace-format
+msgid "Inform the expense nature of the budget items: {value0}."
+msgstr "Informe la naturaleza del gasto de las partidas presupuestarias: {value0}."
+
 msgid "critical success factors"
 msgstr "factores críticos del éxito"
 
@@ -18322,6 +18341,9 @@ msgstr "Sin cambios desde el último período aprobado."
 
 msgid "The period is not open for consolidation."
 msgstr "El período no está abierto para la consolidación."
+
+msgid "Record the lessons learned before closing the final period of the plan."
+msgstr "Registre las lecciones aprendidas antes de cerrar el período final del plan."
 
 #, python-brace-format
 msgid ""
@@ -18725,6 +18747,15 @@ msgstr "Unidad ejecutora"
 msgid "Estimated effort (person-days)"
 msgstr "Esfuerzo estimado (personas-día)"
 
+msgid "Economic class"
+msgstr "Clase económica"
+
+msgid "Probability"
+msgstr "Probabilidad"
+
+msgid "Risk level"
+msgstr "Nivel de riesgo"
+
 msgid "Needs inventory"
 msgstr "Inventario de necesidades"
 
@@ -18733,6 +18764,12 @@ msgstr "Plan de metas y acciones"
 
 msgid "Personnel plan"
 msgstr "Plan de gestión de personas"
+
+msgid "Budget plan"
+msgstr "Plan presupuestario"
+
+msgid "Risk plan"
+msgstr "Plan de riesgos"
 
 #, python-brace-format
 msgid "Import at most {value0} needs at a time."
@@ -22698,9 +22735,6 @@ msgstr "Saldo de personas-día"
 msgid "Annual budget"
 msgstr "Presupuesto anual"
 
-msgid "Economic class"
-msgstr "Clase económica"
-
 msgid "Planned budget by economic class"
 msgstr "Presupuesto previsto por clase económica"
 
@@ -22733,9 +22767,6 @@ msgstr "No hay acción del personal público en esta sección."
 
 msgid "No public critical factors in this section."
 msgstr "No hay factores críticos públicos en esta sección."
-
-msgid "Probability"
-msgstr "Probabilidad"
 
 msgid "No public risk in this section."
 msgstr "No hay riesgo público en esta sección."
@@ -23987,6 +24018,12 @@ msgstr "Plan de metas y acciones (XLSX)"
 
 msgid "Personnel plan (XLSX)"
 msgstr "Plan de gestión de personas (XLSX)"
+
+msgid "Budget plan (XLSX)"
+msgstr "Plan presupuestario (XLSX)"
+
+msgid "Risk plan (XLSX)"
+msgstr "Plan de riesgos (XLSX)"
 
 msgid "Destination of accepted needs"
 msgstr "Destino de las necesidades aceptadas"
@@ -27097,7 +27134,10 @@ msgid ""
 "In the Actions section, download the needs inventory, the goals and actions "
 "plan and the personnel plan as spreadsheets. Personnel actions can meet ICT "
 "staff needs."
-msgstr "En la sección Acciones, descargue el inventario de necesidades, el plan de metas y acciones y el plan de gestión de personas en hojas de cálculo. Las acciones de personal pueden atender necesidades de personal de TIC."
+msgstr ""
+"En la sección Acciones, descargue el inventario de necesidades, el plan de "
+"metas y acciones y el plan de gestión de personas en hojas de cálculo. Las "
+"acciones de personal pueden atender necesidades de personal de TIC."
 
 msgid ""
 "Review the pending items and submit the draft to the third deliberation. In "
@@ -29274,6 +29314,11 @@ msgstr "Ninguna observación completa"
 
 msgid "Closure and deliberation"
 msgstr "Clausura y deliberación"
+
+msgid ""
+"This period closes the plan validity: its report is the results report of "
+"the plan."
+msgstr "Este período cierra la vigencia del plan: su informe es el informe de resultados del plan."
 
 msgid "Awaiting deliberation by"
 msgstr "Pendiente de deliberación por"

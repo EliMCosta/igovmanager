@@ -1933,6 +1933,7 @@ def plan_payload(
                 "risk_register_justification": item.risk_register_justification,
                 "visibility": item.visibility,
             }
+            | _optional({}, trigger=item.trigger, contingency=item.contingency)
             for item in risks
         ],
         "resource_declarations": {
@@ -2058,6 +2059,10 @@ def monitoring_payload(
             for item in risk_updates.order_by("risk__code")
         ],
     }
+    # Keep the schema of submitted reports; older final snapshots lack these keys.
+    # Read live lessons for newer reports so changes still fail the integrity check.
+    if period.is_final and (not submitted or "final" in snapshot):
+        payload.update(final=True, lessons_learned=period.lessons_learned)
     # Only reports with staff updates carry the key, keeping earlier submitted hashes valid.
     personnel = [
         {
@@ -3442,6 +3447,21 @@ def plan_content_issues(
                         section="resources",
                     )
                 )
+        unclassified = sorted(
+            f"{item.action.code if item.action_id else item.category} ({item.fiscal_year})"
+            for item in PlanningBudgetItem.objects.filter(
+                plan_revision=revision, expense_nature=""
+            ).select_related("action")
+        )
+        if unclassified:
+            errors.append(
+                Issue(
+                    gettext("Inform the expense nature of the budget items: {value0}.").format(
+                        value0=", ".join(unclassified)
+                    ),
+                    section="resources",
+                )
+            )
         required = (
             (PlanningCriticalSuccessFactor, gettext("critical success factors")),
             (PlanningRisk, gettext("risk plan")),
@@ -4560,8 +4580,23 @@ def carry_over_action_updates(period: PlanningMonitoringPeriod, actor):
     return run_bulk(candidates, carry)
 
 
-@transaction.atomic
-def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) -> PlanningMonitoringPeriod:
+def submit_monitoring_period(
+    period: PlanningMonitoringPeriod, actor, recorder, *, lessons_learned: str | None = None
+) -> PlanningMonitoringPeriod:
+    # Keep the lessons' row lock until the report is frozen. The inner submission
+    # savepoint rolls back failed transitions while the outer transaction keeps
+    # the typed text; re-raise validation errors only after committing that text.
+    with transaction.atomic():
+        if lessons_learned is not None:
+            save_monitoring_lessons(period, actor, lessons_learned)
+        try:
+            return _submit_monitoring_period(period, actor, recorder)
+        except ValidationError as exc:
+            submission_error = exc
+    raise submission_error
+
+
+def _lock_open_monitoring_period(period: PlanningMonitoringPeriod, actor) -> PlanningMonitoringPeriod:
     period = (
         PlanningMonitoringPeriod.objects.select_for_update(of=("self",))
         .select_related("plan_revision__plan__cycle__final_body")
@@ -4574,6 +4609,26 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
     )
     if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
         raise ValidationError(gettext("The period is not open for consolidation."))
+    return period
+
+
+@transaction.atomic
+def save_monitoring_lessons(period: PlanningMonitoringPeriod, actor, lessons_learned: str) -> None:
+    period = _lock_open_monitoring_period(period, actor)
+    lessons_learned = lessons_learned.strip()
+    if period.lessons_learned != lessons_learned:
+        period.lessons_learned = lessons_learned
+        period.save()
+
+
+@transaction.atomic
+def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) -> PlanningMonitoringPeriod:
+    period = _lock_open_monitoring_period(period, actor)
+    # The final period closes the plan validity: its report is the plan's results report.
+    if period.is_final and not period.lessons_learned:
+        raise ValidationError(
+            gettext("Record the lessons learned before closing the final period of the plan.")
+        )
     pdca.validate_monitoring(period)
     missing_objectives = ICTStrategicObjectiveVersion.objects.filter(
         plan_revision=period.plan_revision
@@ -4640,6 +4695,7 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
     period.decision_recorder = recorder
     period.save(
         update_fields=[
+            "lessons_learned",
             "snapshot",
             "content_hash",
             "state",

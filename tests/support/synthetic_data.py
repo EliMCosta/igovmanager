@@ -1605,6 +1605,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         fiscal_year=(context.today.replace(day=1) - timedelta(days=1)).year,
         category="Infrastructure",
         funding_source="Institutional budget",
+        expense_nature="3.3.90.40",
         planned_amount=action.estimated_cost,
         visibility=PlanningVisibility.PUBLIC,
     )

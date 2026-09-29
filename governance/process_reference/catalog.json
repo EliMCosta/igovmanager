@@ -13670,6 +13670,8 @@
       ],
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13686,6 +13688,7 @@
         "Formal plan performance is monitored at ICT objective level. Approved plan definitions remain intact.",
         "Management improvements preserve the originating period and revision; later verification requires outcome evidence.",
         "New urgent execution authorizations require an explicit justified request and an authorized decision.",
+        "The period that ends with the plan is its results report: its submission requires the lessons learned.",
         "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence."
       ],
       "measures": [
@@ -13732,6 +13735,8 @@
       "element_id": "Activity_prepare",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13754,6 +13759,8 @@
       "element_id": "Activity_prepare",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13776,6 +13783,8 @@
       "element_id": "Activity_submit",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13798,6 +13807,8 @@
       "element_id": "Activity_submit",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13820,6 +13831,8 @@
       "element_id": "Activity_review",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13842,6 +13855,8 @@
       "element_id": "Activity_review",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13864,6 +13879,8 @@
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",
@@ -13886,6 +13903,8 @@
       "element_id": "Activity_freeze",
       "sources": [
         "governance/services/planning.py#submit_monitoring_period",
+        "governance/services/planning.py#_lock_open_monitoring_period",
+        "governance/services/planning.py#_submit_monitoring_period",
         "governance/services/planning.py#decide_monitoring_period",
         "governance/services/pdca.py#validate_monitoring",
         "governance/services/pdca.py#verify_improvement",

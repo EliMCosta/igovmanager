@@ -152,7 +152,7 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
         set_planning_indicator_measurement(
             period, manager, commitment=commitment, actual_value=99, narrative="Apuração"
         )
-    submit_monitoring_period(period, manager, approver)
+    submit_monitoring_period(period, manager, approver, lessons_learned="Registrar decisões cedo.")
     replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
     cycle.final_body.members.add(replacement)
     if assigner == "admin":

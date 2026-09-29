@@ -1,7 +1,7 @@
 """Spreadsheet exchange for ICT planning (plan annexes travel as spreadsheets).
 
-Exports: the prioritized needs inventory, the goals and actions plan and the personnel plan of
-one plan revision (the usual ICT plan annexes), limited to what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the
+Exports: the prioritized needs inventory, the goals and actions plan, and the personnel, budget
+and risk plans of one plan revision (the usual ICT plan annexes), limited to what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the
 need form would create them (same contributor, unit and campaign rules), all or nothing.
 """
 
@@ -17,15 +17,17 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date
 from core.models import CapabilityCode
-from core.permissions import has_action_capability
+from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
     PlanningAction,
+    PlanningBudgetItem,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCategory,
     PlanningNeedDispositionState,
     PlanningNeedState,
     PlanningPersonnelAction,
+    PlanningRisk,
 )
 from governance.services import planning as domain
 from governance.services.exports import _xlsx
@@ -74,6 +76,31 @@ PERSONNEL_HEADERS = (
     gettext_lazy("Time limit"),
     gettext_lazy("Owner"),
     gettext_lazy("Needs met"),
+)
+BUDGET_HEADERS = (
+    gettext_lazy("Fiscal year"),
+    gettext_lazy("Action"),
+    gettext_lazy("Category"),
+    gettext_lazy("Source of resources"),
+    gettext_lazy("Expense nature"),
+    gettext_lazy("Economic class"),
+    gettext_lazy("Estimated value"),
+    gettext_lazy("Notes"),
+)
+RISK_HEADERS = (
+    gettext_lazy("Code"),
+    gettext_lazy("Title"),
+    gettext_lazy("Action"),
+    gettext_lazy("Probability"),
+    gettext_lazy("Impact"),
+    gettext_lazy("Risk level"),
+    gettext_lazy("Risk response"),
+    gettext_lazy("Risk trigger"),
+    gettext_lazy("Risk treatment"),
+    gettext_lazy("Contingency action"),
+    gettext_lazy("Owner"),
+    gettext_lazy("Time limit"),
+    gettext_lazy("Related corporate risk"),
 )
 
 
@@ -260,6 +287,74 @@ def personnel_plan_workbook(revision, user) -> bytes:
         for item in items
     ]
     return _xlsx(rows, str(revision), headers=PERSONNEL_HEADERS, title=gettext("Personnel plan"))
+
+
+def _visible_action_codes(revision, user, cycle) -> dict:
+    actions = _visible(PlanningAction.objects.filter(plan_revision=revision), user, cycle)
+    return dict(actions.values_list("pk", "code"))
+
+
+def budget_plan_workbook(revision, user) -> bytes:
+    from governance.expense_nature import expenditure_classes
+    from governance.services.planning_tactical import _class_label
+
+    cycle = revision.plan.cycle
+    actions = _visible_action_codes(revision, user, cycle)
+    classes = expenditure_classes()
+    items = _visible(PlanningBudgetItem.objects.filter(plan_revision=revision), user, cycle)
+    rows = [
+        [
+            item.fiscal_year,
+            actions.get(item.action_id, ""),
+            item.category,
+            item.funding_source,
+            item.expense_nature,
+            _class_label(item.expense_nature, classes),
+            float(item.planned_amount),
+            item.notes,
+        ]
+        for item in items
+    ]
+    rows.sort(key=lambda row: (row[0], row[1], row[2]))
+    return _xlsx(rows, str(revision), headers=BUDGET_HEADERS, title=gettext("Budget plan"))
+
+
+def risk_plan_workbook(revision, user) -> bytes:
+    from governance.models import GovernanceRisk
+
+    cycle = revision.plan.cycle
+    actions = _visible_action_codes(revision, user, cycle)
+    items = list(
+        _visible(
+            PlanningRisk.objects.filter(plan_revision=revision).select_related("owner").order_by("code"),
+            user,
+            cycle,
+        )
+    )
+    corporate = dict(
+        scope_queryset(
+            GovernanceRisk.objects.filter(pk__in={item.linked_risk_id for item in items}), user
+        ).values_list("pk", "code")
+    )
+    rows = [
+        [
+            item.code,
+            item.title,
+            actions.get(item.action_id, ""),
+            item.probability,
+            item.impact,
+            item.score,
+            item.get_response_display(),
+            item.trigger,
+            item.treatment,
+            item.contingency,
+            _person(item.owner),
+            format_date(item.due_date),
+            corporate.get(item.linked_risk_id, ""),
+        ]
+        for item in items
+    ]
+    return _xlsx(rows, str(revision), headers=RISK_HEADERS, title=gettext("Risk plan"))
 
 
 def _person(user) -> str:

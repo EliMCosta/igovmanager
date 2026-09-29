@@ -4861,6 +4861,8 @@ class PlanningRisk(ICTPlanRevisionContent):
         max_length=16, choices=PlanningRiskResponse.choices, verbose_name=gettext_lazy("Risk response")
     )
     treatment = models.TextField(verbose_name=gettext_lazy("Risk treatment"))
+    trigger = models.TextField(blank=True, verbose_name=gettext_lazy("Risk trigger"))
+    contingency = models.TextField(blank=True, verbose_name=gettext_lazy("Contingency action"))
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -5212,6 +5214,7 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
         default=PlanningMonitoringState.OPEN,
         verbose_name=gettext_lazy("Status"),
     )
+    lessons_learned = models.TextField(blank=True, verbose_name=gettext_lazy("Lessons learned"))
     snapshot = models.JSONField(
         default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Snapshot")
     )
@@ -5246,6 +5249,11 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
                 name="uniq_planning_monitoring_period",
             )
         ]
+
+    @property
+    def is_final(self) -> bool:
+        """The period that closes the plan validity: its report is the plan's results report."""
+        return self.period_end == self.plan_revision.end_date
 
     @property
     def is_overdue(self) -> bool:
@@ -5291,6 +5299,7 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
                     "period_start",
                     "period_end",
                     "due_date",
+                    "lessons_learned",
                     "snapshot",
                     "content_hash",
                     "submitted_by_id",

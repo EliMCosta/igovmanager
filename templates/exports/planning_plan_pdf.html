@@ -155,7 +155,7 @@
   {% for item in snapshot.critical_success_factors %}<p><strong>{{ item.title }}</strong> — {{ item.description }}</p>{% empty %}<p class="omitted">{% translate "No public critical factors in this section." %}</p>{% endfor %}
   <h3>{% translate "Risks" %}</h3>
   <table><thead><tr><th>{% translate "Risk" %}</th><th>{% translate "Probability" %}</th><th>{% translate "Impact" %}</th><th>{% translate "Response" %}</th><th>{% translate "Treatment" %}</th></tr></thead><tbody>
-    {% for item in snapshot.risks %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.probability }}</td><td>{{ item.impact }}</td><td>{{ item.response }}</td><td>{{ item.treatment }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public risk in this section." %}</td></tr>{% endfor %}
+    {% for item in snapshot.risks %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.probability }}</td><td>{{ item.impact }}</td><td>{{ item.response }}</td><td>{{ item.treatment }}{% if item.trigger %}<br><small>{% translate "Risk trigger" %}: {{ item.trigger }}</small>{% endif %}{% if item.contingency %}<br><small>{% translate "Contingency action" %}: {{ item.contingency }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public risk in this section." %}</td></tr>{% endfor %}
   </tbody></table>
 
   {% for section in snapshot.sections %}<h2>{{ section.title }}</h2><p>{{ section.body|linebreaksbr }}</p>{% endfor %}
