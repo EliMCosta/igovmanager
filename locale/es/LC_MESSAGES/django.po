@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 01:08-0300\n"
+"POT-Creation-Date: 2026-09-29 01:12-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -15139,7 +15139,8 @@ msgid "Report an existing goal or exactly a new code."
 msgstr "Informe un objetivo existente o exactamente un nuevo código."
 
 msgid "Select accepted ICT staff needs from the foundation of this plan."
-msgstr "Seleccione necesidades aceptadas de personal de TIC de la base de este plan."
+msgstr ""
+"Seleccione necesidades aceptadas de personal de TIC de la base de este plan."
 
 msgid "Use the lifecycle action to change the stage."
 msgstr "Use la acción de ciclo de vida para cambiar la etapa."
@@ -18117,7 +18118,9 @@ msgstr ""
 msgid ""
 "The personnel action {value0} must only meet accepted ICT staff needs of "
 "this plan."
-msgstr "La acción de personal {value0} solo puede atender necesidades aceptadas de personal de TIC de este plan."
+msgstr ""
+"La acción de personal {value0} solo puede atender necesidades aceptadas de "
+"personal de TIC de este plan."
 
 #, python-brace-format
 msgid "Define the destination of the need {value0}: include or postpone."
@@ -18704,8 +18707,14 @@ msgstr "Posición"
 msgid "State"
 msgstr "Estado"
 
-msgid "Covered by an action"
-msgstr "Atendida por una acción"
+msgid "Covered by the plan"
+msgstr "Atendida por el plan"
+
+msgid "Aligned institutional objectives"
+msgstr "Objetivos institucionales alineados"
+
+msgid "Reason for postponing"
+msgstr "Justificación del aplazamiento"
 
 msgid "Goal"
 msgstr "Meta"
@@ -18716,14 +18725,14 @@ msgstr "Unidad ejecutora"
 msgid "Estimated effort (person-days)"
 msgstr "Esfuerzo estimado (personas-día)"
 
-msgid "Needs"
-msgstr "Necesidades"
-
 msgid "Needs inventory"
 msgstr "Inventario de necesidades"
 
-msgid "Action plan"
-msgstr "Plan de acción"
+msgid "Goals and actions plan"
+msgstr "Plan de metas y acciones"
+
+msgid "Personnel plan"
+msgstr "Plan de gestión de personas"
 
 #, python-brace-format
 msgid "Import at most {value0} needs at a time."
@@ -18906,6 +18915,9 @@ msgstr "Seleccione cómo se concluyó el lote."
 msgid "Only a lot under supplier selection can end without an award."
 msgstr ""
 "Solo un lote en selección del proveedor puede terminar sin adjudicación."
+
+msgid "Needs"
+msgstr "Necesidades"
 
 msgid "History and publication"
 msgstr "Historia y publicación"
@@ -23970,8 +23982,11 @@ msgstr "Vincular los indicadores del catálogo a los objetivos."
 msgid "Needs inventory (XLSX)"
 msgstr "Inventario de necesidades (XLSX)"
 
-msgid "Action plan (XLSX)"
-msgstr "Plan de acción (XLSX)"
+msgid "Goals and actions plan (XLSX)"
+msgstr "Plan de metas y acciones (XLSX)"
+
+msgid "Personnel plan (XLSX)"
+msgstr "Plan de gestión de personas (XLSX)"
 
 msgid "Destination of accepted needs"
 msgstr "Destino de las necesidades aceptadas"
@@ -31283,6 +31298,9 @@ msgstr "Evaluación aprobada"
 
 msgid "Quality"
 msgstr "Calidad"
+
+msgid "Action plan"
+msgstr "Plan de acción"
 
 msgid "Measured evidence for the period"
 msgstr "Evidencia medida en el periodo"

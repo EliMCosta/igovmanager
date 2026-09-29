@@ -291,7 +291,8 @@ def related_items(item, field, user, cycle):
     names = {f.name for f in queryset.model._meta.fields}
     if "visibility" in names:
         queryset = visible(queryset, user, cycle)
-    if "unit" in names:
+    # Needs belong to the cycle: its visibility rule governs them, as in the needs tab.
+    if "unit" in names and queryset.model is not m.PlanningNeed:
         queryset = scope_queryset(queryset, user)
     return queryset
 

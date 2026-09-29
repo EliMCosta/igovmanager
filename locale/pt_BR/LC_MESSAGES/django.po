@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 01:08-0300\n"
+"POT-Creation-Date: 2026-09-29 01:12-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -17884,7 +17884,9 @@ msgstr ""
 msgid ""
 "The personnel action {value0} must only meet accepted ICT staff needs of "
 "this plan."
-msgstr "A ação de pessoal {value0} só pode atender necessidades aceitas de pessoal de TIC deste plano."
+msgstr ""
+"A ação de pessoal {value0} só pode atender necessidades aceitas de pessoal "
+"de TIC deste plano."
 
 #, python-brace-format
 msgid "Define the destination of the need {value0}: include or postpone."
@@ -18453,8 +18455,14 @@ msgstr "Posição"
 msgid "State"
 msgstr "Estado"
 
-msgid "Covered by an action"
-msgstr "Atendida por uma ação"
+msgid "Covered by the plan"
+msgstr "Atendida pelo plano"
+
+msgid "Aligned institutional objectives"
+msgstr "Objetivos institucionais alinhados"
+
+msgid "Reason for postponing"
+msgstr "Justificativa do adiamento"
 
 msgid "Goal"
 msgstr "Meta"
@@ -18465,14 +18473,14 @@ msgstr "Unidade executora"
 msgid "Estimated effort (person-days)"
 msgstr "Esforço estimado (pessoas-dia)"
 
-msgid "Needs"
-msgstr "Necessidades"
-
 msgid "Needs inventory"
 msgstr "Inventário de necessidades"
 
-msgid "Action plan"
-msgstr "Plano de ação"
+msgid "Goals and actions plan"
+msgstr "Plano de Metas e Ações"
+
+msgid "Personnel plan"
+msgstr "Plano de Gestão de Pessoas"
 
 #, python-brace-format
 msgid "Import at most {value0} needs at a time."
@@ -18653,6 +18661,9 @@ msgstr "Selecione como o lote foi concluído."
 msgid "Only a lot under supplier selection can end without an award."
 msgstr ""
 "Somente um lote em seleção do fornecedor pode terminar sem adjudicação."
+
+msgid "Needs"
+msgstr "Necessidades"
 
 msgid "History and publication"
 msgstr "Histórico e publicação"
@@ -23684,8 +23695,11 @@ msgstr "Vincule indicadores do catálogo aos objetivos."
 msgid "Needs inventory (XLSX)"
 msgstr "Inventário de necessidades (XLSX)"
 
-msgid "Action plan (XLSX)"
-msgstr "Plano de ação (XLSX)"
+msgid "Goals and actions plan (XLSX)"
+msgstr "Plano de Metas e Ações (XLSX)"
+
+msgid "Personnel plan (XLSX)"
+msgstr "Plano de Gestão de Pessoas (XLSX)"
 
 msgid "Destination of accepted needs"
 msgstr "Destinação das necessidades aceitas"
@@ -30974,6 +30988,9 @@ msgstr "Aprovar avaliação"
 
 msgid "Quality"
 msgstr "Qualidade"
+
+msgid "Action plan"
+msgstr "Plano de ação"
 
 msgid "Measured evidence for the period"
 msgstr "Evidências medidas no período"

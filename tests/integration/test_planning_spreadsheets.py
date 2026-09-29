@@ -9,7 +9,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 
 from core.models import AuditEvent
-from governance.models import PlanningNeed, PlanningNeedCampaign
+from governance.models import PlanningNeed, PlanningNeedCampaign, PlanningPersonnelAction
 from governance.services.planning_spreadsheets import import_draft_needs
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -22,33 +22,27 @@ def _sheet(response):
     return [list(row) for row in workbook.worksheets[0].iter_rows(values_only=True)]
 
 
-def test_inventory_and_action_plan_download_as_spreadsheets(client, planning_case):
+def test_inventory_action_and_personnel_plans_download_as_spreadsheets(client, planning_case):
     manager, _approver, _cycle, _foundation, need, revision, action = planning_case
+    PlanningNeed.objects.filter(pk=need.pk).update(category="PERSONNEL")
+    PlanningPersonnelAction.objects.get(plan_revision=revision, code="PES-001").needs.add(need)
     client.force_login(manager)
-    inventory = client.get(
-        reverse("management:planning-revision-spreadsheet", args=[revision.pk, "inventory"])
-    )
-    assert inventory.status_code == 200
-    rows = _sheet(inventory)
-    assert need.code in [row[1] for row in rows[1:]]
-    actions = client.get(reverse("management:planning-revision-spreadsheet", args=[revision.pk, "actions"]))
-    rows = _sheet(actions)
-    [row] = [row for row in rows[1:] if row[0] == action.code]
-    # The needs column shows what the plan tab shows this user under the action.
-    from governance.services.planning_workspace import related_items
 
-    shown = sorted(
-        related_items(action, "needs", manager, revision.plan.cycle).values_list("code", flat=True)
-    )
-    assert (row[-1] or "") == ", ".join(shown)
-    assert AuditEvent.objects.filter(action="EXPORT", object_id=str(revision.pk)).count() == 2
+    def download(kind):
+        return client.get(reverse("management:planning-revision-spreadsheet", args=[revision.pk, kind]))
+
+    [row] = [row for row in _sheet(download("inventory"))[1:] if row[1] == need.code]
+    objective = str(need.institutional_alignments.first().institutional_objective_version)
+    assert objective in row[-2] and row[-1] is None
+    actions = download("actions")
+    # One row per need met by the action (SISP goals and actions plan), with the estimated cost.
+    [row] = [row for row in _sheet(actions)[1:] if row[3] == action.code]
+    assert row[0] == str(need) and row[-1] == float(action.estimated_cost)
+    [row] = [row for row in _sheet(download("personnel"))[1:] if row[0] == "PES-001"]
+    assert row[-1] == need.code
+    assert AuditEvent.objects.filter(action="EXPORT", object_id=str(revision.pk)).count() == 3
     assert actions["Content-Disposition"].startswith("attachment; filename=")
-    assert (
-        client.get(
-            reverse("management:planning-revision-spreadsheet", args=[revision.pk, "other"])
-        ).status_code
-        == 404
-    )
+    assert download("other").status_code == 404
 
 
 def _open_campaign(need):

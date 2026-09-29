@@ -1,7 +1,7 @@
 """Spreadsheet exchange for ICT planning (plan annexes travel as spreadsheets).
 
-Exports: the prioritized needs inventory and the action plan of one plan revision, limited to
-what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the
+Exports: the prioritized needs inventory, the goals and actions plan and the personnel plan of
+one plan revision (the SISP PDTIC annexes), limited to what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the
 need form would create them (same contributor, unit and campaign rules), all or nothing.
 """
 
@@ -18,7 +18,15 @@ from django.utils.translation import gettext, gettext_lazy
 from core.localization import format_date
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
-from governance.models import PlanningAction, PlanningNeed, PlanningNeedCategory, PlanningNeedState
+from governance.models import (
+    PlanningAction,
+    PlanningNeed,
+    PlanningNeedAlignment,
+    PlanningNeedCategory,
+    PlanningNeedDispositionState,
+    PlanningNeedState,
+    PlanningPersonnelAction,
+)
 from governance.services import planning as domain
 from governance.services.exports import _xlsx
 
@@ -36,19 +44,36 @@ INVENTORY_HEADERS = (
     gettext_lazy("State"),
     gettext_lazy("Score"),
     gettext_lazy("Decision"),
-    gettext_lazy("Covered by an action"),
+    gettext_lazy("Covered by the plan"),
+    gettext_lazy("Aligned institutional objectives"),
+    gettext_lazy("Reason for postponing"),
 )
+# SISP "Plano de Metas e Ações": one row per need met by an action.
 ACTION_HEADERS = (
-    gettext_lazy("Code"),
-    gettext_lazy("Title"),
+    gettext_lazy("Need"),
     gettext_lazy("Operational objective"),
     gettext_lazy("Goal"),
+    gettext_lazy("Action"),
+    gettext_lazy("Title"),
     gettext_lazy("Owner"),
     gettext_lazy("Execution unit"),
     gettext_lazy("Planned Start"),
     gettext_lazy("Planned End"),
     gettext_lazy("Estimated effort (person-days)"),
-    gettext_lazy("Needs"),
+    gettext_lazy("Estimated cost"),
+)
+PERSONNEL_HEADERS = (
+    gettext_lazy("Code"),
+    gettext_lazy("Title"),
+    gettext_lazy("Kind of personnel action"),
+    gettext_lazy("Training track"),
+    gettext_lazy("Unit"),
+    gettext_lazy("Need for training or personnel"),
+    gettext_lazy("Planned response"),
+    gettext_lazy("Estimated number of people"),
+    gettext_lazy("Time limit"),
+    gettext_lazy("Owner"),
+    gettext_lazy("Needs met"),
 )
 
 
@@ -90,10 +115,20 @@ def inventory_workbook(revision, user) -> bytes:
         if campaign
         else []
     )
+    objectives = {}
+    for alignment in _visible(
+        PlanningNeedAlignment.objects.filter(need__in=needs).select_related(
+            "institutional_objective_version__objective"
+        ),
+        user,
+        cycle,
+    ):
+        objectives.setdefault(alignment.need_id, []).append(str(alignment.institutional_objective_version))
     rows = []
     ranked = domain.need_disposition_rows(revision, needs)
     for row in ranked:
         need = row["need"]
+        decision = row["decision"]
         rows.append(
             [
                 row["rank"] if row["rank"] is not None else "",
@@ -103,8 +138,12 @@ def inventory_workbook(revision, user) -> bytes:
                 need.get_category_display(),
                 need.get_state_display(),
                 float(row["score"]),
-                row["decision"].get_state_display() if row["decision"] else "",
+                decision.get_state_display() if decision else "",
                 gettext("Yes") if row["covered"] else gettext("No"),
+                "; ".join(objectives.get(need.pk, [])),
+                decision.reason
+                if decision and decision.state == PlanningNeedDispositionState.DEFERRED
+                else "",
             ]
         )
     # Unsent drafts are outside the inventory; other triaged needs follow the accepted ones.
@@ -121,6 +160,8 @@ def inventory_workbook(revision, user) -> bytes:
                 need.get_state_display(),
                 "",
                 "",
+                "",
+                "; ".join(objectives.get(need.pk, [])),
                 "",
             ]
         )
@@ -164,31 +205,65 @@ def action_plan_workbook(revision, user) -> bytes:
             cycle,
         )
     )
-    need_codes = {
-        action.pk: sorted(related_items(action, "needs", user, cycle).values_list("code", flat=True))
-        for action in actions
-    }
     visible_goals = set(
         _visible(PlanningGoal.objects.filter(plan_revision=revision), user, cycle).values_list(
             "pk", flat=True
         )
     )
-    rows = [
-        [
-            action.code,
-            action.title,
+    rows = []
+    for action in actions:
+        details = [
             action.operational_objective.code if action.operational_objective_id else "",
             action.goal.code if action.goal_id in visible_goals else "",
-            (action.owner.get_full_name() or action.owner.get_username()) if action.owner_id else "",
+            action.code,
+            action.title,
+            _person(action.owner),
             action.execution_unit.code if action.execution_unit_id else "",
             format_date(action.planned_start),
             format_date(action.planned_end),
             float(action.estimated_person_days) if action.estimated_person_days is not None else "",
-            ", ".join(need_codes[action.pk]),
+            float(action.estimated_cost),
         ]
-        for action in actions
+        # An action without a visible need still gets its row, with the need left blank.
+        needs = [str(need) for need in related_items(action, "needs", user, cycle).order_by("code")] or [""]
+        rows.extend([need, *details] for need in needs)
+    return _xlsx(rows, str(revision), headers=ACTION_HEADERS, title=gettext("Goals and actions plan"))
+
+
+def personnel_plan_workbook(revision, user) -> bytes:
+    from governance.services.planning_workspace import related_items
+
+    cycle = revision.plan.cycle
+    items = _visible(
+        PlanningPersonnelAction.objects.filter(plan_revision=revision)
+        .select_related("owner", "training_track", "unit")
+        .order_by("code"),
+        user,
+        cycle,
+    )
+    rows = [
+        [
+            item.code,
+            item.title,
+            item.get_kind_display(),
+            item.training_track.display_label if item.training_track_id else "",
+            item.unit.code if item.unit_id else "",
+            item.competency_gap,
+            item.planned_response,
+            item.estimated_people,
+            format_date(item.due_date),
+            _person(item.owner),
+            ", ".join(
+                related_items(item, "needs", user, cycle).order_by("code").values_list("code", flat=True)
+            ),
+        ]
+        for item in items
     ]
-    return _xlsx(rows, str(revision), headers=ACTION_HEADERS, title=gettext("Action plan"))
+    return _xlsx(rows, str(revision), headers=PERSONNEL_HEADERS, title=gettext("Personnel plan"))
+
+
+def _person(user) -> str:
+    return (user.get_full_name() or user.get_username()) if user else ""
 
 
 def _import_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:

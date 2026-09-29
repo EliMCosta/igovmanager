@@ -2391,7 +2391,11 @@ def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) 
     from core.models import AuditEvent
     from governance.services import planning_spreadsheets as sheets
 
-    builders = {"inventory": sheets.inventory_workbook, "actions": sheets.action_plan_workbook}
+    builders = {
+        "inventory": sheets.inventory_workbook,
+        "actions": sheets.action_plan_workbook,
+        "personnel": sheets.personnel_plan_workbook,
+    }
     if kind not in builders:
         raise Http404
     revision = get_object_or_404(
