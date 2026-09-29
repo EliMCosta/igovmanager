@@ -4369,6 +4369,22 @@ class PlanningActionStatus(models.TextChoices):
 
 
 class PlanningAction(ICTPlanRevisionContent):
+    objective = models.ForeignKey(
+        ICTStrategicObjectiveVersion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="direct_actions",
+        verbose_name=gettext_lazy("IT strategic objective"),
+    )
+    tactical_objective = models.ForeignKey(
+        PlanningTacticalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="actions",
+        verbose_name=gettext_lazy("Tactical objective"),
+    )
     strategic_action = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
@@ -4513,6 +4529,11 @@ class PlanningAction(ICTPlanRevisionContent):
         verbose_name = gettext_lazy("Planning action")
         verbose_name_plural = gettext_lazy("Planning actions")
         constraints = [
+            models.CheckConstraint(
+                condition=_single_parent("objective", "tactical_objective", "operational_objective"),
+                name="planning_action_single_objective",
+                violation_error_message=gettext_lazy("Link exactly one objective."),
+            ),
             models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_action_code"),
             models.CheckConstraint(
                 condition=models.Q(estimated_cost__gte=0), name="planning_action_estimated_cost_nonnegative"
@@ -4520,6 +4541,9 @@ class PlanningAction(ICTPlanRevisionContent):
         ]
 
     def clean(self) -> None:
+        from governance.services.action_alignment import validate_action_alignment
+
+        validate_action_alignment(self)
         _validate_reference(
             self.initiative_type if self.initiative_type_id else None,
             ReferenceValueKind.INITIATIVE_TYPE,
@@ -4553,31 +4577,6 @@ class PlanningAction(ICTPlanRevisionContent):
                 raise ValidationError(
                     {"visibility": gettext("The action shall preserve the visibility of the Annex.")}
                 )
-        if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
-            raise ValidationError({"goal": gettext("The goal must belong to the same revision.")})
-        if self.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
-            if self.operational_objective_id:
-                raise ValidationError(
-                    {
-                        "operational_objective": gettext(
-                            "Macro actions of the IT strategic plan have no operational objective."
-                        )
-                    }
-                )
-            if not self.goal_id or not self.goal.strategic_objective_id:
-                raise ValidationError({"goal": gettext("Select a strategic goal of this revision.")})
-        elif not self.operational_objective_id:
-            raise ValidationError(
-                {"operational_objective": gettext("Select the operational objective of the action.")}
-            )
-        elif self.operational_objective.plan_revision_id != self.plan_revision_id:
-            raise ValidationError(
-                {"operational_objective": gettext("The objective must belong to the same revision.")}
-            )
-        elif self.goal_id and self.goal.operational_objective_id != self.operational_objective_id:
-            raise ValidationError(
-                {"goal": gettext("The goal must belong to the operational objective of the action.")}
-            )
         if self.planned_end and self.planned_start and self.planned_end < self.planned_start:
             raise ValidationError({"planned_end": gettext("The end cannot precede the beginning.")})
         if self.planned_start and self.planned_start < self.plan_revision.start_date:
@@ -4595,6 +4594,12 @@ class PlanningAction(ICTPlanRevisionContent):
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # Keep legacy clients that supplied only a strategic goal compatible.
+        if (
+            not any((self.objective_id, self.tactical_objective_id, self.operational_objective_id))
+            and self.goal_id
+        ):
+            self.objective_id = self.goal.strategic_objective_id
         self.code = self.code.strip().upper()
         self.full_clean(
             exclude=[
@@ -4610,6 +4615,10 @@ class PlanningAction(ICTPlanRevisionContent):
 
     @property
     def strategic_objective(self):
+        if self.objective_id:
+            return self.objective
+        if self.tactical_objective_id:
+            return self.tactical_objective.strategic_objective
         if self.operational_objective_id:
             return self.operational_objective.tactical_objective.strategic_objective
         return self.goal.strategic_objective if self.goal_id else None

@@ -27,3 +27,12 @@ def work_deadline_alerts(payload: dict) -> dict:
     if not current_availability().enabled("tasks"):
         return {"skipped": "tasks disabled"}
     return emit_deadline_alerts()
+
+
+@job_handler("work.routines")
+def recurring_work(payload: dict) -> dict:
+    if not current_availability().enabled("tasks"):
+        return {"skipped": "tasks disabled"}
+    from .routines import generate_all
+
+    return generate_all(payload.get("routine_id"))

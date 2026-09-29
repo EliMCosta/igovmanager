@@ -2,6 +2,7 @@
 {% load i18n govtic static %}
 {% block title %}{{ task.title }}{% endblock %}
 {% block content %}
+{% if planning_context %}<aside class="panel mb-4"><h2>{% translate "Planning authorization" %}</h2>{% for row in planning_context %}<p>{{ row.action.code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}</p>{% endfor %}</aside>{% endif %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">

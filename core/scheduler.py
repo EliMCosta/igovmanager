@@ -27,7 +27,11 @@ def schedule_periodic_jobs() -> int:
         # Release scheduling must not block the other daily jobs.
         logger.exception("Release scheduling failed.")
     today = timezone.localdate().isoformat()
-    created = 0
+    # UTC offsets are multiples of 15 minutes, so each local midnight is picked up within one slot.
+    _, was_created = BackgroundJob.enqueue(
+        "work.routines", unique_key=f"work-routines:{int(timezone.now().timestamp() // 900)}", priority=44
+    )
+    created = int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "service_management.reviews", unique_key=f"service-management-reviews:{today}", priority=44
     )

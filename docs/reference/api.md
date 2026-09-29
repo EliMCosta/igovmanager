@@ -91,3 +91,7 @@ A autorização é aplicada antes do filtro. A ausência desses parâmetros mant
 autorizado anterior, independentemente da preferência web. Detalhes e mutações permanecem
 independentes do recorte. Parâmetros inválidos retornam HTTP 400.
 Veja o [contrato de análise organizacional](../workflows/organizational-analysis.md).
+
+## Recurring work and action execution
+
+See [Flexible execution](../workflows/flexible-execution.md) for endpoints, authorization, calendar semantics, job metrics, failure recovery and migration safeguards.

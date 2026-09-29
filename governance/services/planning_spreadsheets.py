@@ -53,7 +53,7 @@ INVENTORY_HEADERS = (
 # Goals and actions plan: one row per need met by an action.
 ACTION_HEADERS = (
     gettext_lazy("Need"),
-    gettext_lazy("Operational objective"),
+    gettext_lazy("Objective"),
     gettext_lazy("Goal"),
     gettext_lazy("Action"),
     gettext_lazy("Title"),
@@ -63,6 +63,7 @@ ACTION_HEADERS = (
     gettext_lazy("Planned End"),
     gettext_lazy("Estimated effort (person-days)"),
     gettext_lazy("Estimated cost"),
+    gettext_lazy("Alignment level"),
 )
 PERSONNEL_HEADERS = (
     gettext_lazy("Code"),
@@ -216,15 +217,13 @@ def action_plan_workbook(revision, user) -> bytes:
     operational = _visible(
         PlanningOperationalObjective.objects.filter(tactical_objective__in=tactical), user, cycle
     )
-    goals = _visible(
-        PlanningGoal.objects.filter(plan_revision=revision, strategic_objective__in=objectives), user, cycle
-    )
     actions = list(
         _visible(
             PlanningAction.objects.filter(plan_revision=revision)
             .filter(
                 Q(operational_objective__in=operational)
-                | Q(operational_objective__isnull=True, goal__in=goals)
+                | Q(objective__in=objectives)
+                | Q(tactical_objective__in=tactical)
             )
             .select_related("goal", "operational_objective", "owner", "execution_unit")
             .order_by("code"),
@@ -233,14 +232,18 @@ def action_plan_workbook(revision, user) -> bytes:
         )
     )
     visible_goals = set(
-        _visible(PlanningGoal.objects.filter(plan_revision=revision), user, cycle).values_list(
-            "pk", flat=True
-        )
+        _visible(
+            PlanningGoal.objects.filter(
+                plan_revision_id__in=[revision.pk, revision.strategic_plan_revision_id]
+            ),
+            user,
+            cycle,
+        ).values_list("pk", flat=True)
     )
     rows = []
     for action in actions:
         details = [
-            action.operational_objective.code if action.operational_objective_id else "",
+            (action.operational_objective or action.tactical_objective or action.objective).code,
             action.goal.code if action.goal_id in visible_goals else "",
             action.code,
             action.title,
@@ -250,6 +253,11 @@ def action_plan_workbook(revision, user) -> bytes:
             format_date(action.planned_end),
             float(action.estimated_person_days) if action.estimated_person_days is not None else "",
             float(action.estimated_cost),
+            gettext("Strategic")
+            if action.objective_id
+            else gettext("Tactical")
+            if action.tactical_objective_id
+            else gettext("Operational"),
         ]
         # An action without a visible need still gets its row, with the need left blank.
         needs = [str(need) for need in related_items(action, "needs", user, cycle).order_by("code")] or [""]

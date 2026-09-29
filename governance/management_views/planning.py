@@ -811,7 +811,9 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         capabilities = capabilities.exclude(visibility=PlanningVisibility.RESTRICTED)
     querysets = {
         "theme": PlanningStrategicTheme.objects.filter(plan_revision=parent),
-        "objective": ICTStrategicObjectiveVersion.objects.filter(plan_revision=parent),
+        "objective": ICTStrategicObjectiveVersion.objects.filter(
+            plan_revision=strategic_revision if isinstance(form.instance, PlanningAction) else parent
+        ),
         "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(
             plan_revision=strategic_revision
             if isinstance(form.instance, PlanningTacticalObjective)
@@ -838,7 +840,17 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         for field in ("programs", "program"):
             if field in form.fields:
                 form.fields[field].queryset = ppm_visible(request.user, "program")
+    if isinstance(form.instance, PlanningAction):
+        querysets["goal"] = PlanningGoal.objects.filter(plan_revision__in=[parent, strategic_revision])
+        if "goal" in form.fields:
+            form.fields["goal"].queryset = querysets["goal"]
+    if not can_view_cycle(request.user, parent.plan.cycle, restricted=True):
+        for field in ("objective", "tactical_objective", "operational_objective", "goal", "strategic_action"):
+            if field in form.fields:
+                form.fields[field].queryset = form.fields[field].queryset.exclude(visibility="RESTRICTED")
     _fit_hierarchy_fields(form, parent.plan.kind)
+    if hasattr(form, "configure_alignment"):
+        form.configure_alignment()
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     if "governance_risks" in form.fields:
@@ -881,18 +893,14 @@ def _fit_hierarchy_fields(form, plan_kind: str) -> None:
             for name in (strategic, "ambition"):
                 fields.pop(name, None)
     elif isinstance(instance, PlanningAction):
-        strategic = plan_kind == "STRATEGIC"
-        for name in ("operational_objective", "strategic_action") if strategic else ():
-            fields.pop(name, None)
+        if plan_kind == "STRATEGIC":
+            for name in ("tactical_objective", "operational_objective", "strategic_action"):
+                fields.pop(name, None)
         if plan_kind == "CONSOLIDATED":
             fields.pop("strategic_action", None)
-        if "operational_objective" in fields:
-            fields["operational_objective"].required = True
-        if "goal" in fields:
-            fields["goal"].required = strategic
-            fields["goal"].queryset = fields["goal"].queryset.filter(
-                **{"strategic_objective__isnull" if strategic else "operational_objective__isnull": False}
-            )
+        for name in ("objective", "tactical_objective", "operational_objective", "goal"):
+            if name in fields:
+                fields[name].required = False
 
 
 def _limit_catalog_links(form, request) -> None:
@@ -940,7 +948,11 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         if pk is None:
             raise Http404
         exclude.extend(["improvement", "description"])
-    if model is ICTStrategicObjectiveVersion:
+    if model is PlanningAction:
+        from governance.action_forms import PlanningActionForm
+
+        form_class = PlanningActionForm
+    elif model is ICTStrategicObjectiveVersion:
         form_class = ICTStrategicObjectiveVersionForm
     elif model is PlanningGuidingDocument:
         form_class = PlanningGuidingDocumentForm
@@ -2161,7 +2173,9 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         )
         if target:
             evidence = execution_evidence(request.user, target)
-            computed = linked_project_progress(evidence)
+            from work.execution import has_nonproject_execution
+
+            computed = None if has_nonproject_execution(target) else linked_project_progress(evidence)
             if computed is not None:
                 form.initial["progress_percent"] = computed
                 form.fields["progress_percent"].help_text = gettext(

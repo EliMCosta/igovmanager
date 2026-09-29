@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
+from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -203,6 +204,32 @@ class SecurityHeadersMiddleware:
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         return response
+
+
+class ValidationErrorMiddleware:
+    """Model guards may reject a save deep inside a form submission; show the reason, not a 500."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        return self.get_response(request)
+
+    def process_exception(self, request: HttpRequest, exception: Exception) -> HttpResponse | None:
+        if (
+            not isinstance(exception, ValidationError)
+            or request.method != "POST"
+            or request.path.startswith("/api/")
+        ):
+            return None
+        messages.error(request, " ".join(exception.messages))
+        # The submitted URL may accept only POST; return to the page that hosted the form.
+        target = request.META.get("HTTP_REFERER", "").strip()
+        if not target or not url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            target = reverse("management:index")
+        return redirect(target)
 
 
 class OrganizationLocaleMiddleware:

@@ -141,7 +141,7 @@ def test_plan_kinds_constrain_the_hierarchy(unit, user_factory):
     action, _, _ = _tactical_content(tactical, objective, need, manager)
     # The macro action stays the optional authorization link of the tactical action.
     assert action.strategic_action.plan_revision == strategic
-    with pytest.raises(ValidationError, match="Selecione o objetivo operacional da ação"):
+    with pytest.raises(ValidationError, match="exatamente um objetivo"):
         m.PlanningAction.objects.create(
             plan_revision=tactical,
             goal=action.goal,
@@ -307,7 +307,7 @@ def test_workspace_builds_the_tactical_hierarchy_only_in_tactical_plans(client, 
         client.get(create("indicator", tactical)).context["form"].fields
     )
     form = client.get(create("action", tactical), {"operational_objective": operational.pk}).context["form"]
-    assert form.fields["operational_objective"].required
+    assert not form.fields["operational_objective"].required
     assert str(form["operational_objective"].value()) == str(operational.pk)
     assert str(form["owner"].value()) == str(manager.pk)  # Suggested from the operational objective.
     response = client.post(

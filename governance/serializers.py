@@ -321,6 +321,60 @@ class PlanningNeedSerializer(ImmutableParentSerializerMixin, serializers.ModelSe
 class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("plan_revision",)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        for name in ("objective", "tactical_objective"):
+            target = getattr(instance, name)
+            if target and (
+                not request
+                or not can_view_cycle(
+                    request.user,
+                    target.plan_revision.plan.cycle,
+                    restricted=target.visibility == "RESTRICTED",
+                )
+            ):
+                data[name] = None
+        return data
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        # Legacy clients re-align a strategic action by sending only its goal.
+        alignment = ("objective", "tactical_objective", "operational_objective")
+        instance = self.instance
+        if (
+            attrs.get("goal")
+            and instance is not None
+            and not any(name in attrs for name in alignment)
+            and not (instance.tactical_objective_id or instance.operational_objective_id)
+        ):
+            attrs["objective"] = attrs["goal"].strategic_objective
+        return attrs
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            from governance.services.planning import can_view_cycle, scoped_planning_cycles
+
+            cycles = scoped_planning_cycles(request.user)
+            restricted = [
+                cycle.pk for cycle in cycles if can_view_cycle(request.user, cycle, restricted=True)
+            ]
+            for name in (
+                "objective",
+                "tactical_objective",
+                "operational_objective",
+                "goal",
+                "strategic_action",
+            ):
+                fields[name].queryset = (
+                    fields[name]
+                    .queryset.filter(plan_revision__plan__cycle__in=cycles)
+                    .filter(~Q(visibility="RESTRICTED") | Q(plan_revision__plan__cycle_id__in=restricted))
+                )
+        return fields
+
     class Meta:
         model = PlanningAction
         fields = "__all__"

@@ -797,6 +797,7 @@ def test_rows_show_finish_and_cost_variance_and_stale_reports(ppm):
         actor=actor,
         project=project,
         title="Late activity",
+        scheduling_mode="MANUAL",
         assignee=actor,
         due_date=late,
         start_date=project.planned_start,

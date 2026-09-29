@@ -335,7 +335,6 @@ class TaskBatch:
     """What TaskSerializer would query for each row, loaded once for a list page."""
 
     def __init__(self, user, tasks):
-
         from .permissions import task_queryset_for_user
         from .workspace_facts import WorkspaceFacts
 
@@ -419,6 +418,10 @@ class TaskSerializer(serializers.ModelSerializer):
 
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     priority_label = serializers.CharField(source="get_priority_display", read_only=True)
+    occurrence_date = serializers.DateField(
+        source="routine_occurrence.nominal_date", read_only=True, default=None
+    )
+    routine_occurrence = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True, default=None)
     origin_label = serializers.CharField(source="get_origin_display", read_only=True)
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     requirement = serializers.SerializerMethodField()
@@ -452,6 +455,8 @@ class TaskSerializer(serializers.ModelSerializer):
             "kind_label",
             "origin",
             "origin_label",
+            "routine_occurrence",
+            "occurrence_date",
             "domain",
             "start_date",
             "due_date",

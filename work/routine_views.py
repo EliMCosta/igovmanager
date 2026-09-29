@@ -1,0 +1,227 @@
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from core.localization import organization_settings
+from core.models import CapabilityCode
+from core.permissions import has_action_capability, scope_queryset
+from governance.forms import StyledModelForm
+
+from . import routines
+from .models import Routine, RoutineSchedule
+from .permissions import task_queryset_for_user
+
+
+class RoutineForm(StyledModelForm):
+    class Meta:
+        model = Routine
+        fields = [
+            "title",
+            "description",
+            "unit",
+            "owner",
+            "assignee",
+            "required_role",
+            "required_capability",
+            "priority",
+            "estimated_hours",
+            "time_zone",
+            "services",
+            "processes",
+        ]
+
+    def __init__(self, *args, actor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if actor is None:
+            return
+        self.fields["unit"].queryset = scope_queryset(
+            self.fields["unit"].queryset.filter(active=True),
+            actor,
+            field="pk",
+            capability=CapabilityCode.TASKS_MANAGE,
+        )
+        for name in ("services", "processes"):
+            self.fields[name].queryset = scope_queryset(self.fields[name].queryset, actor)
+        for name in ("owner", "assignee"):
+            self.fields[name].queryset = self.fields[name].queryset.filter(is_active=True)
+        if self.instance.pk and self.instance.state != "DRAFT":
+            self.fields["unit"].disabled = True
+            self.fields["time_zone"].disabled = True
+
+
+class ScheduleForm(StyledModelForm):
+    weekdays = forms.TypedMultipleChoiceField(
+        label=gettext_lazy("Weekdays"),
+        required=False,
+        coerce=int,
+        choices=list(
+            enumerate(
+                [
+                    gettext_lazy("Monday"),
+                    gettext_lazy("Tuesday"),
+                    gettext_lazy("Wednesday"),
+                    gettext_lazy("Thursday"),
+                    gettext_lazy("Friday"),
+                    gettext_lazy("Saturday"),
+                    gettext_lazy("Sunday"),
+                ]
+            )
+        ),
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = RoutineSchedule
+        fields = [
+            "effective_from",
+            "start_date",
+            "end_date",
+            "frequency",
+            "interval",
+            "weekdays",
+            "due_after_days",
+        ]
+        widgets = {
+            key: forms.DateInput(attrs={"type": "date"})
+            for key in ("effective_from", "start_date", "end_date")
+        }
+
+
+@login_required
+def routine_list(request):
+    rows = routines.visible_routines(request.user)
+    if request.GET.get("q"):
+        rows = rows.filter(title__icontains=request.GET["q"])
+    states = Routine._meta.get_field("state").choices
+    selected_state = request.GET.get("state", "")
+    if selected_state in dict(states):
+        rows = rows.filter(state=selected_state)
+    return render(
+        request,
+        "management/routine_list.html",
+        {
+            "page_obj": Paginator(rows, 30).get_page(request.GET.get("page")),
+            "states": states,
+            "selected_state": selected_state,
+            "can_create": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
+        },
+    )
+
+
+@login_required
+def routine_edit(request, pk=None):
+    routine = get_object_or_404(routines.visible_routines(request.user), pk=pk) if pk else None
+    if not routine and not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
+        raise PermissionDenied
+    if routine:
+        routines.require(request.user, routine)
+    initial = {"owner": request.user.pk, "time_zone": organization_settings().time_zone}
+    form = RoutineForm(
+        request.POST or None, actor=request.user, instance=routine, initial=initial if not routine else None
+    )
+    today = timezone.localdate()
+    schedule = (
+        ScheduleForm(
+            request.POST or None,
+            prefix="schedule",
+            initial={
+                "start_date": today,
+                "effective_from": today,
+                "frequency": "WEEKLY",
+                "weekdays": [today.weekday()],
+                "interval": 1,
+                "due_after_days": 0,
+            },
+        )
+        if not routine
+        else None
+    )
+    if request.method == "POST" and form.is_valid() and (schedule is None or schedule.is_valid()):
+        try:
+            item = routines.save_routine(
+                request.user,
+                form.cleaned_data,
+                routine=routine,
+                schedule_values=schedule.cleaned_data if schedule else None,
+            )
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            return redirect("management:routine-detail", pk=item.pk)
+    return render(
+        request,
+        "management/routine_form.html",
+        {
+            "form": form,
+            "schedule_form": schedule,
+            "title": _("Edit routine") if routine else _("New routine"),
+            "cancel_url": reverse("management:routine-detail", args=[pk])
+            if pk
+            else reverse("management:routine-list"),
+        },
+    )
+
+
+@login_required
+def routine_detail(request, pk):
+    routine = get_object_or_404(routines.visible_routines(request.user), pk=pk)
+    if request.method == "POST":
+        try:
+            routines.change_state(
+                request.user, routine, request.POST.get("operation"), reason=request.POST.get("reason", "")
+            )
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            messages.success(request, _("Routine updated."))
+        return redirect("management:routine-detail", pk=pk)
+    tasks = (
+        task_queryset_for_user(request.user)
+        .filter(routine_occurrence__routine=routine)
+        .order_by("-routine_occurrence__nominal_date")
+    )
+    return render(
+        request,
+        "management/routine_detail.html",
+        {
+            "routine": routine,
+            "preview": routines.preview(routine),
+            "page_obj": Paginator(tasks, 30).get_page(request.GET.get("page")),
+            "can_edit": has_action_capability(
+                request.user, CapabilityCode.TASKS_MANAGE, "update", unit_id=str(routine.unit_id)
+            ),
+            "can_execute": has_action_capability(
+                request.user, CapabilityCode.TASKS_MANAGE, "execute", unit_id=str(routine.unit_id)
+            ),
+        },
+    )
+
+
+@login_required
+def routine_schedule(request, pk):
+    routine = get_object_or_404(routines.visible_routines(request.user), pk=pk)
+    routines.require(request.user, routine)
+    form = ScheduleForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            routines.save_routine(request.user, {}, routine=routine, schedule_values=form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            return redirect("management:routine-detail", pk=pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": _("New schedule version"),
+            "cancel_url": reverse("management:routine-detail", args=[pk]),
+        },
+    )

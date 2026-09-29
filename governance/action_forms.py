@@ -1,0 +1,92 @@
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from governance.forms import StyledModelForm
+from governance.models import PlanningAction
+
+
+class GoalSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if hasattr(value, "instance"):
+            goal = value.instance
+            field = (
+                "strategic_objective"
+                if goal.strategic_objective_id
+                else "tactical_objective"
+                if goal.tactical_objective_id
+                else "operational_objective"
+            )
+            level = {
+                "strategic_objective": "STRATEGIC",
+                "tactical_objective": "TACTICAL",
+                "operational_objective": "OPERATIONAL",
+            }[field]
+            option["attrs"]["data-objective"] = f"{level}:{getattr(goal, f'{field}_id')}"
+        return option
+
+
+class PlanningActionForm(StyledModelForm):
+    alignment_level = forms.ChoiceField(
+        label=_("Alignment level"),
+        required=False,
+        choices=[
+            ("STRATEGIC", _("Strategic")),
+            ("TACTICAL", _("Tactical")),
+            ("OPERATIONAL", _("Operational")),
+        ],
+    )
+    alignment_objective = forms.ChoiceField(label=_("Objective"), required=False)
+
+    class Meta:
+        model = PlanningAction
+        exclude = ["plan_revision", "predecessor_action"]
+
+    class Media:
+        js = ["js/action-alignment.js"]
+
+    def configure_alignment(self):
+        levels = (
+            ("STRATEGIC", "objective"),
+            ("TACTICAL", "tactical_objective"),
+            ("OPERATIONAL", "operational_objective"),
+        )
+        options = [("", "---------")]
+        allowed = []
+        for level, name in levels:
+            if name not in self.fields:
+                continue
+            field = self.fields[name]
+            field.required = False
+            field.widget = forms.HiddenInput()
+            allowed.append(level)
+            options.extend((f"{level}:{obj.pk}", str(obj)) for obj in field.queryset)
+            pk = getattr(self.instance, f"{name}_id") or self.initial.get(name)
+            if pk:
+                self.initial["alignment_level"] = level
+                self.initial["alignment_objective"] = f"{level}:{pk}"
+        self.fields["alignment_level"].choices = [
+            (key, title) for key, title in self.fields["alignment_level"].choices if key in allowed
+        ]
+        self.fields["alignment_objective"].choices = options
+        self.fields["goal"].widget = GoalSelect(attrs=self.fields["goal"].widget.attrs)
+        self.fields["goal"].widget.choices = self.fields["goal"].choices
+        self.fields["goal"].label = _("Goal (optional)")
+        self.order_fields(["code", "title", "alignment_level", "alignment_objective", "goal"])
+
+    def clean(self):
+        data = super().clean()
+        selected = data.get("alignment_objective")
+        if selected:
+            level, pk = selected.split(":", 1)
+            if data.get("alignment_level") != level:
+                self.add_error("alignment_objective", _("Select an objective at the chosen level."))
+                return data
+            for key, name in (
+                ("STRATEGIC", "objective"),
+                ("TACTICAL", "tactical_objective"),
+                ("OPERATIONAL", "operational_objective"),
+            ):
+                if name in self.fields:
+                    data[name] = self.fields[name].queryset.get(pk=pk) if level == key else None
+        return data

@@ -768,7 +768,7 @@ def ensure_inventory_entry(need):
 
 def execution_evidence(actor, action):
     from work.models import ProjectCost, TaskTimeEntry
-    from work.permissions import can_view_project_detail
+    from work.permissions import can_view_project_detail, task_queryset_for_user
     from work.planning import project_references
 
     projects = list(project_references(action, actor))
@@ -782,7 +782,9 @@ def execution_evidence(actor, action):
             .values_list("project_id", "total")
         )
         hours = dict(
-            TaskTimeEntry.objects.filter(task__project_id__in=detailed)
+            TaskTimeEntry.objects.filter(
+                task__project_id__in=detailed, task__in=task_queryset_for_user(actor)
+            )
             .values("task__project_id")
             .annotate(total=Sum("hours"))
             .values_list("task__project_id", "total")

@@ -36,6 +36,10 @@ def action_for_user(user, pk, *, edit=False):
 
 
 def eligible_projects(action, user):
+    from work.catalog_links import module_enabled
+
+    if not module_enabled("projects"):
+        return Project.objects.none()
     projects = project_queryset_for_user(user)
     if action.plan_revision.plan.cycle.scope != "INSTITUTIONAL":
         projects = projects.filter(unit__in=action.plan_revision.plan.cycle.covered_units.all())
@@ -86,6 +90,10 @@ def create_linked_project(*, actor, action, **values):
 
 
 def project_references(action, user):
+    from work.catalog_links import module_enabled
+
+    if not module_enabled("projects"):
+        return Project.objects.none()
     return Project.objects.filter(
         planning_action_links__action=action, pk__in=project_queryset_for_user(user).values("pk")
     )
@@ -131,7 +139,9 @@ def aligned_objective_ids(project):
     actions = _current_action_links(project).values("action")
     return set(
         ICTObjectiveAlignment.objects.filter(
-            Q(ict_objective_version__tactical_objectives__operational_objectives__actions__in=actions)
+            Q(ict_objective_version__direct_actions__in=actions)
+            | Q(ict_objective_version__tactical_objectives__actions__in=actions)
+            | Q(ict_objective_version__tactical_objectives__operational_objectives__actions__in=actions)
             | Q(ict_objective_version__goals__actions__in=actions)
         ).values_list("institutional_objective_version__objective_id", flat=True)
     )

@@ -196,6 +196,13 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
                 priority=10,
             )
             if not created and job.status == JobStatus.DEAD:
+                from governance.services.execution_authority import require_source_execution
+
+                try:
+                    require_source_execution(job)
+                except ValidationError as exc:
+                    messages.error(request, " ".join(exc.messages))
+                    return redirect("management:scf-import-detail", pk=batch.pk)
                 job.status = JobStatus.RETRY
                 job.attempts = 0
                 job.run_at = timezone.now()

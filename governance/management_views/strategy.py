@@ -465,9 +465,13 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
-        item = form.save()
-        messages.success(request, gettext("It's a registered decision."))
-        return redirect("management:decision-detail", pk=item.pk)
+        try:
+            item = form.save()
+        except DjangoValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, gettext("It's a registered decision."))
+            return redirect("management:decision-detail", pk=item.pk)
     return render(
         request,
         "management/form.html",

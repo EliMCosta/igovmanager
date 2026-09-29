@@ -72,6 +72,7 @@ class TaskStatus(models.TextChoices):
 
 
 class TaskOrigin(models.TextChoices):
+    RECURRING = "RECURRING", gettext_lazy("Recurring")
     MANUAL = "MANUAL", gettext_lazy("Manual")
     MODULE = "MODULE", gettext_lazy("Module")
     OPERATION = "OPERATION", gettext_lazy("Operation")
@@ -541,6 +542,7 @@ class ProjectMember(TimeStampedUUIDModel):
 
 
 class Task(TimeStampedUUIDModel):
+    planning_started_at = models.DateTimeField(null=True, blank=True, editable=False)
     parent = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
@@ -803,6 +805,16 @@ class Task(TimeStampedUUIDModel):
         return True
 
     def clean(self, *, dependencies=None) -> None:
+        if (
+            self.pk
+            and (self.project_id or self.structure_type != "ACTIVITY")
+            and self.planning_action_links.exists()
+        ):
+            raise ValidationError(
+                gettext("Regularize the action links before changing the activity structure.")
+            )
+        if self.project_id and hasattr(self, "routine_occurrence"):
+            raise ValidationError(gettext("A routine occurrence cannot belong to a project."))
         from .project_services import validate_structure
 
         validate_structure(self, dependencies=dependencies)
@@ -1295,3 +1307,13 @@ def with_schedule_rollups(queryset):
         _leaf_done_estimated=count(estimated.filter(status=TaskStatus.DONE)),
         _leaf_done_hours=hours(estimated.filter(status=TaskStatus.DONE)),
     )
+
+
+from .routine_models import (  # noqa: E402, F401
+    PlanningActionRoutineLink,
+    PlanningActionTaskLink,
+    Routine,
+    RoutineOccurrence,
+    RoutinePause,
+    RoutineSchedule,
+)

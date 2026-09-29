@@ -812,9 +812,12 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY").values_list("pk", flat=True)
         ),
     )
+    from work.execution import task_planning_context
+
     checklist_items = list(task.checklist.all())
     context = {
         "task": task,
+        "planning_context": task_planning_context(request.user, task),
         "task_structure_label": structure_label,
         "checklist_done": sum(item.completed for item in checklist_items),
         "checklist_total": len(checklist_items),
@@ -1435,8 +1438,39 @@ def planning_action_projects(request, pk):
             widget=forms.Select(attrs={"class": "ui-select"}),
         )
 
-    form = LinkForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    from core.module_access import current_availability
+    from work.execution import eligible_targets, execution_summary, link_execution, linked_targets
+
+    class ExecutionForm(forms.Form):
+        target = forms.ModelChoiceField(queryset=None, widget=forms.Select(attrs={"class": "ui-select"}))
+
+    kind = request.POST.get("kind", "projects")
+    form = LinkForm(request.POST if request.method == "POST" and kind == "projects" else None)
+    execution_forms = {}
+    for execution_kind, label in (("tasks", gettext("Activity")), ("routines", gettext("Routine"))):
+        item_form = ExecutionForm(
+            request.POST if request.method == "POST" and kind == execution_kind else None
+        )
+        targets = linked_targets if request.POST.get("operation") == "remove" else eligible_targets
+        item_form.fields["target"].queryset = targets(request.user, action, execution_kind)
+        item_form.fields["target"].label = label
+        item_form.fields["target"].widget.attrs["id"] = f"id_{execution_kind}_target"
+        execution_forms[execution_kind] = item_form
+    if request.method == "POST" and kind in execution_forms and execution_forms[kind].is_valid():
+        try:
+            link_execution(
+                actor=request.user,
+                action=action,
+                target=execution_forms[kind].cleaned_data["target"],
+                kind=kind,
+                remove=request.POST.get("operation") == "remove",
+            )
+        except ValidationError as exc:
+            execution_forms[kind].add_error(None, _validation_text(exc))
+        else:
+            messages.success(request, gettext("Execution links updated."))
+            return redirect("management:planning-action-projects", pk=action.pk)
+    if request.method == "POST" and kind == "projects" and form.is_valid():
         try:
             link_project(
                 actor=request.user,
@@ -1456,6 +1490,15 @@ def planning_action_projects(request, pk):
         CapabilityCode.PROJECTS_MANAGE,
         "create",
     )
+    execution = execution_summary(request.user, action)
+    for item in execution["tasks"]:
+        item["status_label"] = TaskStatus(item["status"]).label
+    predecessor_execution = None
+    if action.predecessor_action_id:
+        try:
+            predecessor_execution = execution_summary(request.user, action.predecessor_action)
+        except (PermissionDenied, Http404):
+            pass
     return render(
         request,
         "management/planning_action_projects.html",
@@ -1463,6 +1506,14 @@ def planning_action_projects(request, pk):
             "action": action,
             "projects": project_references(action, request.user),
             "predecessor_projects": predecessors,
+            "execution": execution,
+            "execution_activities": [item for item in execution["tasks"] if item["kind"] == "EXECUTION"],
+            "execution_context": [item for item in execution["tasks"] if item["kind"] == "CONTEXT"],
+            "show_projects": current_availability().enabled("projects"),
+            "show_tasks": current_availability().enabled("tasks"),
+            "task_form": execution_forms["tasks"],
+            "routine_form": execution_forms["routines"],
+            "predecessor_execution": predecessor_execution,
             "form": form,
             "editable": editable,
             "can_create": editable

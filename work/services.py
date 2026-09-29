@@ -1117,6 +1117,9 @@ def _require_task_executor(actor, task: Task) -> None:
 
 
 def _require_task_planning(task: Task) -> None:
+    from .execution import require_task_start
+
+    require_task_start(task)
     if not task.project_id or task.project.legacy_unplanned:
         return
     from .project_services import execution_not_started
@@ -1266,6 +1269,7 @@ def prepare_task_transition(
         task.closed_at = timezone.now()
         task.status_note = justification
     elif action == "reopen":
+        task.planning_started_at = None
         if not can_manage_task(actor, task):
             raise PermissionDenied(gettext("You can't reopen this task."))
         if task.source_managed:
@@ -1780,6 +1784,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     )
     responsibility_changed = current_responsibility != previous_responsibility
     if was_terminal or responsibility_changed:
+        task.planning_started_at = None
         from .project_services import guard_execution_reset
 
         guard_execution_reset(task)
@@ -1793,6 +1798,9 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     task.updated_by = actor
     task.full_clean()
     task.save()
+    from .execution import task_link_kind
+
+    task.planning_action_links.update(kind=task_link_kind(task))
     if was_terminal:
         _task_activity(task, actor, "SOURCE_REOPENED", gettext("Liability reopened at source."))
         return task, "reopened"

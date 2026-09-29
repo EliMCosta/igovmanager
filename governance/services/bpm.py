@@ -411,6 +411,9 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
 @transaction.atomic
 def save_revision(actor, revision, *, xml, version, title=None):
     cycle = locked(actor, revision.cycle)
+    from governance.services.execution_authority import require_source_execution
+
+    require_source_execution(cycle)
     revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
     if cycle.state not in {"ANALYZE", "DESIGN"} or revision.state != "DRAFT":
         raise ValidationError(_("Only draft models in analysis or design can be edited."))
@@ -962,6 +965,9 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
 @transaction.atomic
 def update_analysis(actor, cycle, *, version, values):
     cycle = locked(actor, cycle, version=version)
+    from governance.services.execution_authority import require_source_execution
+
+    require_source_execution(cycle)
     if cycle.state not in {"ANALYZE", "DESIGN"}:
         raise ValidationError(_("Return to design before changing the agreed scope."))
     values = dict(values)

@@ -37,6 +37,12 @@ class SourceTaskSpec:
 class SourceAdapter(Protocol):
     source_type: str
 
+    def planning_identity(self, task) -> tuple[str, str, str]: ...
+
+    def planning_policy(self, task) -> str: ...
+
+    def planning_started(self, task) -> bool: ...
+
     def can_view(self, *, user, task) -> bool: ...
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None: ...
@@ -53,6 +59,14 @@ def register_adapter(adapter: SourceAdapter) -> SourceAdapter:
         raise ImproperlyConfigured(
             gettext("There is already a task adaptor for {value0}.").format(value0=f"{source_type}")
         )
+    from governance.services.execution_authority import source_identity, source_policy, source_started
+
+    if not hasattr(adapter, "planning_identity"):
+        adapter.planning_identity = source_identity
+    if not hasattr(adapter, "planning_policy"):
+        adapter.planning_policy = source_policy
+    if not hasattr(adapter, "planning_started"):
+        adapter.planning_started = source_started
     _REGISTRY[source_type] = adapter
     return adapter
 

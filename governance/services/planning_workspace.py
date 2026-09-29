@@ -369,6 +369,11 @@ def objective_tree(objective, revision, indicators, user, cycle):
             action.ui_projects = project_references(action, user)
         return rows
 
+    # Tactical plans list every action aligned to the strategic objective directly.
+    direct = {} if revision.plan.kind == "TACTICAL" else {"goal__isnull": True}
+    objective.ui_actions = actions(
+        m.PlanningAction.objects.filter(plan_revision=revision, objective=objective, **direct)
+    )
     objective.ui_key_results = [item for item in indicators if item.objective_id == objective.pk]
     objective.ui_goals = list(
         visible(
@@ -376,7 +381,7 @@ def objective_tree(objective, revision, indicators, user, cycle):
         )
     )
     for goal in objective.ui_goals:
-        goal.ui_actions = actions(goal.actions.all())
+        goal.ui_actions = actions(goal.actions.filter(plan_revision=revision))
     objective.ui_tactical_objectives = list(
         visible(
             m.PlanningTacticalObjective.objects.filter(plan_revision=revision, strategic_objective=objective),
@@ -386,6 +391,7 @@ def objective_tree(objective, revision, indicators, user, cycle):
     )
     programs = ppm_visible(user, "program")
     for tactical in objective.ui_tactical_objectives:
+        tactical.ui_actions = actions(tactical.actions.all())
         tactical.ui_indicators = [item for item in indicators if item.tactical_objective_id == tactical.pk]
         tactical.ui_progress = _average_progress(tactical.ui_indicators)
         tactical.ui_goals = list(visible(tactical.goals.all(), user, cycle))
@@ -512,6 +518,7 @@ def _spend_level(request):
 def workspace(request, cycle):
     user = request.user
     from governance.services import planning_tactical
+    from governance.services.action_alignment import coverage_warnings
     from governance.services.planning_value import plan_solution_choices, resource_position
 
     can_manage = managers(user, cycle)
@@ -986,6 +993,7 @@ def workspace(request, cycle):
         ),
         "groups": groups,
         "issues": issues,
+        "coverage_warnings": coverage_warnings(revision, user) if revision else [],
         "objectives": objectives,
         "indicators": indicators,
         "disposition_rows": disposition_rows,

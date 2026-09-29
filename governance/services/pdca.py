@@ -194,8 +194,12 @@ def approved_revision(revision, on_date):
 
 
 def action_definition(action):
+    from governance.services.action_alignment import alignment_payload
+
+    # Execution links are not part of the commitment: linking work must not void an authorization.
     return json_ready(
         {
+            **alignment_payload(action),
             "action_id": action.pk,
             "revision_id": action.plan_revision_id,
             "title": action.title,

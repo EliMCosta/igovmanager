@@ -569,6 +569,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:supplier-evaluation-list",
         "management:supplier-list",
         "management:task-list",
+        "management:routine-list",
         "management:topology-inventory-list",
         "management:unit-list",
         "management:user-list",
@@ -629,6 +630,15 @@ for _service_route in (
     )
 _route("management", "unit-scope-select", "index")
 _route("management", "global-search", "index")
+for _routine_route in (
+    "routine-list",
+    "routine-create",
+    "routine-detail",
+    "routine-edit",
+    "routine-schedule",
+):
+    _route("management", _routine_route, "tasks", gettext_lazy("Routines"))
+
 _route("management", "task-list", "tasks")
 _route("management", "task-create", "tasks", gettext_lazy("New Task"))
 _route("management", "task-detail", "tasks", gettext_lazy("Task"), label_source="task.title")

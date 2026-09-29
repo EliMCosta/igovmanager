@@ -9,7 +9,7 @@
 | IT strategic plan | `ICTPlanKind.STRATEGIC`: the multi-year plan whose IT strategic objectives derive from institutional objectives and carry the key results (generated plan codes use `-STRAT`). |
 | IT tactical plan | `ICTPlanKind.TACTICAL`: tactical and operational objectives, their goals and actions, and the needs executed under an approved IT strategic plan revision in separate-plan cycles, one per managerial unit (`ICTPlan.unit`, required) with no overlapping validity for the same unit in a cycle (generated codes use `-TACT-<unit>`). Its strategic revision dependency and validity are validated during the planning lifecycle. |
 | Tactical objective | `PlanningTacticalObjective`: breaks an IT strategic objective of the linked strategic revision down in an IT tactical (or consolidated) plan; holds KPIs/KRIs, tactical goals, and programs (`programs`, M2M to `work.Program`). |
-| Operational objective | `PlanningOperationalObjective`: breaks a tactical objective down; holds operational KPIs, goals, and the plan actions that projects execute, optionally under one of the tactical objective's programs. |
+| Operational objective | `PlanningOperationalObjective`: breaks a tactical objective down; holds operational KPIs, goals, and optionally aligned plan actions, optionally under one of the tactical objective's programs. |
 | Planning cycle | Stable planning identity, scope, formal team, and foundation/plan revision history. |
 | Foundation | Versioned preparation, diagnosis, and needs inventory shared by a cycle's plans. |
 | Demand | `PlanningDemand`: a unit's problem or opportunity in the continuing demand inventory, independent of any cycle. Triage routes it to operation, an improvement, an existing initiative, or plan investment; adopting it into an open campaign creates an ICT need that keeps a link to it (`PlanningNeed.inventory_item`). |
@@ -116,3 +116,7 @@ EOF
 ```
 
 See [Frontend and localization](../development/frontend.md) for the `rename_messages` workflow that acts on candidates found this way.
+
+| Plan action | A plan commitment aligned to exactly one strategic, tactical or operational objective; executed by projects, standalone activities, routines, or a combination. Goal is optional. |
+| Routine | Independent recurring work with a fixed, versioned calendar and explicit activation; can also execute plan actions. |
+| Routine occurrence | One immutable nominal date and schedule version, linked to one ordinary task. Completion does not move the calendar. |

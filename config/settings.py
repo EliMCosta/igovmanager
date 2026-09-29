@@ -99,6 +99,7 @@ MIDDLEWARE = [
     "core.middleware.ModuleAvailabilityMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.SecurityHeadersMiddleware",
+    "core.middleware.ValidationErrorMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -277,6 +278,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
+        "PlanningExecutionLinkOperationEnum": ["link", "remove"],
         "AcquisitionLimitStateEnum": "governance.acquisition_models.LimitState.choices",
         "AcquisitionOperationStatusEnum": "governance.acquisition_models.ACQUISITION_OPERATION_STATUSES",
         "AcquisitionNatureEnum": "governance.acquisition_models.AcquisitionNature.choices",

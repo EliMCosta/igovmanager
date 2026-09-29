@@ -358,6 +358,13 @@ def _contract_unit(mapping: ExternalMapping, external: dict) -> OrganizationUnit
 
 @transaction.atomic
 def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = None):
+    from governance.services.execution_authority import external_observation
+
+    with external_observation():
+        return _apply_observed_external(mapping, external, raw)
+
+
+def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict | None = None):
     item = _mapping_local(mapping)
     if mapping.entity_type == ExternalEntityType.CI:
         defaults = {
@@ -764,6 +771,9 @@ def push_unmapped(
 
 @transaction.atomic
 def reconcile_mapping(mapping: ExternalMapping, choice: str, client: BaseGLPIClient) -> ExternalMapping:
+    from governance.services.execution_authority import require_source_execution
+
+    require_source_execution(mapping)
     mapping = (
         ExternalMapping.objects.select_for_update(of=("self",))
         .select_related("connection")

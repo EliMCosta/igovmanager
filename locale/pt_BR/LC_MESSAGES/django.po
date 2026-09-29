@@ -35190,3 +35190,277 @@ msgstr "Movimentação indisponível para esta situação."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
+
+msgid "% · time limit"
+msgstr "% · prazo"
+
+msgid "A routine occurrence cannot belong to a project."
+msgstr "Uma ocorrência de rotina não pode pertencer a um projeto."
+
+msgid "Action execution"
+msgstr "Execução da ação"
+
+msgid "Activate routine"
+msgstr "Ativar rotina"
+
+msgid "Activities"
+msgstr "Atividades"
+
+msgid "Add the schedule after the last version's effective date."
+msgstr "Adicione a programação após a vigência da última versão."
+
+msgid "Alignment level"
+msgstr "Nível de alinhamento"
+
+msgid "Approvals, authorizations and follow-up responsibilities do not represent execution."
+msgstr "Aprovações, autorizações e responsabilidades de acompanhamento não representam execução."
+
+msgid "Calendar preview"
+msgstr "Prévia do calendário"
+
+msgid "Cancel the task; preserve the occurrence."
+msgstr "Cancele a tarefa e preserve a ocorrência."
+
+msgid "Close routine"
+msgstr "Encerrar rotina"
+
+msgid "Closed routines are read-only."
+msgstr "Rotinas encerradas permitem apenas consulta."
+
+msgid "Confirm each link to reuse. Reusing a routine preserves its calendar."
+msgstr "Confirme cada vínculo a reaproveitar. Reaproveitar uma rotina preserva seu calendário."
+
+msgid "Context references"
+msgstr "Referências de contexto"
+
+msgid "Coverage warnings"
+msgstr "Avisos de cobertura"
+
+msgid "Daily"
+msgstr "Diária"
+
+msgid "Days to complete"
+msgstr "Dias para execução"
+
+msgid "Define a schedule before activation."
+msgstr "Defina uma programação antes de ativar."
+
+msgid "Edit routine"
+msgstr "Editar rotina"
+
+msgid "Effective from"
+msgstr "Vigente a partir de"
+
+msgid "Execution from the previous action"
+msgstr "Execução da ação anterior"
+
+msgid "Execution requires a current plan or urgent authorization. Contact the planning manager."
+msgstr "A execução exige plano vigente ou autorização de urgência. Contate a gestão do planejamento."
+
+msgid "Expected"
+msgstr "Previstas"
+
+msgid "Explain the closure."
+msgstr "Justifique o encerramento."
+
+msgid "Explain the pause."
+msgstr "Justifique a pausa."
+
+msgid "Friday"
+msgstr "Sexta-feira"
+
+msgid "Generated"
+msgstr "Geradas"
+
+msgid "Generation failed. Review permissions and the processing log."
+msgstr "Falha na geração. Revise as permissões e o registro de processamento."
+
+msgid "Goal (optional)"
+msgstr "Meta opcional"
+
+msgid "Initial schedule"
+msgstr "Programação inicial"
+
+msgid "Interval"
+msgstr "Intervalo"
+
+msgid "Invalid execution type."
+msgstr "Tipo de execução inválido."
+
+msgid "Invalid routine transition."
+msgstr "Transição de rotina inválida."
+
+msgid "Link a standalone activity; project tasks and occurrences contribute through their parent."
+msgstr "Vincule uma atividade avulsa; tarefas de projeto e ocorrências contribuem por seu projeto ou rotina."
+
+msgid "Link activity"
+msgstr "Vincular atividade"
+
+msgid "Link routine"
+msgstr "Vincular rotina"
+
+msgid "List at least one aligned action."
+msgstr "Cadastre ao menos uma ação alinhada."
+
+msgid "Monday"
+msgstr "Segunda-feira"
+
+msgid "New routine"
+msgstr "Nova rotina"
+
+msgid "New schedule version"
+msgstr "Nova versão da programação"
+
+msgid "No future occurrence in the current schedule."
+msgstr "Nenhuma ocorrência futura na programação atual."
+
+msgid "No linked activity visible."
+msgstr "Nenhuma atividade vinculada visível."
+
+msgid "No linked routine visible."
+msgstr "Nenhuma rotina vinculada visível."
+
+msgid "No occurrences visible."
+msgstr "Nenhuma ocorrência visível."
+
+msgid "No routines visible in this scope."
+msgstr "Nenhuma rotina visível neste escopo."
+
+#, python-format
+msgid "Objective %(code)s has no execution action."
+msgstr "O objetivo %(code)s não tem ação de execução."
+
+msgid "Occurrence counts cover the action period up to today and the tasks you can access."
+msgstr "As contagens abrangem o período da ação até hoje e as tarefas às quais você tem acesso."
+
+msgid "Occurrence identity cannot be changed."
+msgstr "A identidade da ocorrência não pode ser alterada."
+
+msgid "Occurrences"
+msgstr "Ocorrências"
+
+msgid "Occurrences awaiting generation"
+msgstr "Ocorrências aguardando geração"
+
+msgid "Pause routine"
+msgstr "Pausar rotina"
+
+msgid "Preserve schedule history; create a future version."
+msgstr "Preserve o histórico da programação; crie uma versão futura."
+
+msgid "Preserve the unit and time zone of an activated routine."
+msgstr "Preserve a unidade e o fuso de uma rotina já ativada."
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Recurring"
+msgstr "Recorrente"
+
+msgid "Recurring work with a fixed calendar and traceable occurrences."
+msgstr "Trabalho recorrente com calendário fixo e ocorrências rastreáveis."
+
+msgid "Regularize the action links before changing the activity structure."
+msgstr "Regularize os vínculos com ações antes de alterar a estrutura da atividade."
+
+msgid "Resume routine"
+msgstr "Retomar rotina"
+
+msgid "Review the calendar preview before activating the routine."
+msgstr "Revise a prévia do calendário antes de ativar a rotina."
+
+msgid "Routine"
+msgstr "Rotina"
+
+msgid "Routine updated."
+msgstr "Rotina atualizada."
+
+msgid "Routines"
+msgstr "Rotinas"
+
+msgid "Saturday"
+msgstr "Sábado"
+
+msgid "Schedule changes must take effect on a future date."
+msgstr "Alterações da programação devem valer a partir de uma data futura."
+
+msgid "Schedule history"
+msgstr "Histórico da programação"
+
+msgid "Schedule history cannot be deleted."
+msgstr "O histórico da programação não pode ser excluído."
+
+msgid "Select an active assignee."
+msgstr "Selecione um executor ativo."
+
+msgid "Select an objective at the chosen level."
+msgstr "Selecione um objetivo do nível escolhido."
+
+msgid "Select an objective from the authorizing plan revision."
+msgstr "Selecione um objetivo da revisão autorizadora do plano."
+
+msgid "Select at least one weekday."
+msgstr "Selecione ao menos um dia da semana."
+
+msgid "Select one executor, role or capability."
+msgstr "Selecione um executor, papel ou permissão."
+
+msgid "Select valid weekdays."
+msgstr "Selecione dias da semana válidos."
+
+msgid "Sunday"
+msgstr "Domingo"
+
+msgid "The execution item is outside the authorized scope."
+msgstr "O item de execução está fora do escopo autorizado."
+
+msgid "The goal must belong to the selected objective and revision."
+msgstr "A meta deve pertencer ao objetivo e à revisão selecionados."
+
+msgid "The macro action must support the same strategic objective."
+msgstr "A macroação deve apoiar o mesmo objetivo estratégico."
+
+msgid "Thursday"
+msgstr "Quinta-feira"
+
+msgid "Tuesday"
+msgstr "Terça-feira"
+
+msgid "Wednesday"
+msgstr "Quarta-feira"
+
+msgid "Weekdays"
+msgstr "Dias da semana"
+
+msgid "Weekly"
+msgstr "Semanal"
+
+msgid "Work status is evidence. Official action progress and indicator results remain separate."
+msgstr "A situação do trabalho é uma evidência. O progresso oficial da ação e os resultados dos indicadores são acompanhados separadamente."
+
+msgid "Yearly"
+msgstr "Anual"
+
+msgid "You cannot manage routines in this unit."
+msgstr "Você não pode gerenciar rotinas nesta unidade."
+
+msgid "— Action execution"
+msgstr "— Execução da ação"
+
+msgid "Shared execution effort (hours)"
+msgstr "Esforço da execução compartilhada (horas)"
+
+msgid "Visible tasks counted once"
+msgstr "Tarefas visíveis contadas uma única vez"
+
+msgid "Last successful generation"
+msgstr "Última geração bem-sucedida"
+
+msgid "Planning authorization"
+msgstr "Autorização de planejamento"
+
+msgid "Review planning coverage"
+msgstr "Revisar cobertura do planejamento"
+
+msgid "No context references visible."
+msgstr "Nenhuma referência de contexto visível."

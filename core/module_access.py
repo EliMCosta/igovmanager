@@ -100,7 +100,6 @@ HTML_EXTRA_REQUIREMENTS = {
     ("management", "project-task-create"): ("tasks",),
     ("management", "planning-action-project-create"): ("projects",),
     ("management", "release-project-create"): ("projects",),
-    ("management", "planning-action-projects"): ("projects",),
     ("management", "planning-portfolio"): ("ppm",),
     ("management", "planning-indicator-commitment-sync"): ("indicators",),
     ("management", "planning-copy-controls"): ("compliance-programs",),

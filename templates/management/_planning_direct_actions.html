@@ -1,0 +1,5 @@
+{% load i18n %}
+<div class="ms-4 mt-2">
+  {% if editable %}{% module_link 'management:planning-content-create' hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:planning-content-create' 'action' revision.pk %}?{{ param }}={{ node.pk }}&amp;{{ planning_context_query }}">{% translate "Add Action" %}</a>{% endmodule_link %}{% endif %}
+  <ul>{% for action in node.ui_actions %}<li>{{ action.code }} — {{ action.title }} · {% module_link 'management:planning-action-projects' hide %}<a href="{% url 'management:planning-action-projects' action.pk %}">{% translate "Action execution" %}</a>{% endmodule_link %}</li>{% endfor %}</ul>
+</div>

@@ -1,0 +1,389 @@
+# ruff: noqa: F811
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.http import Http404
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Role
+from governance import models as m
+from governance.services.planning import create_plan_revision, submit_plan_revision
+from tests.support.compliance_assessment_tests import assessment_setup as assessment_setup
+from tests.support.compliance_assessment_tests import catalog_factory as catalog_factory
+from tests.support.planning import (
+    _approve_plan,
+    _approved_foundation,
+    _cycle,
+    _decision,
+    _revision,
+    _strategic_content,
+    _tactical_content,
+    _tactical_plan,
+)
+from tests.support.project_workspace import project_setup as project_setup
+from tests.support.work import grant_work_management
+from work.execution import execution_summary, link_execution
+from work.models import PlanningActionProjectLink, PlanningActionTaskLink, Task
+from work.services import create_task, transition_task
+
+pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
+
+
+@pytest.mark.parametrize("level", ["STRATEGIC", "TACTICAL", "OPERATIONAL"])
+def test_approve_direct_alignment_without_artificial_objectives(unit, user_factory, level):
+    manager, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, suffix=level)
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind="STRATEGIC"), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("STRATEGIC"))
+    strategic.refresh_from_db()
+    revision = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
+    action, _, _ = _tactical_content(revision, objective, need, manager)
+    if level != "OPERATIONAL":
+        operational = action.operational_objective
+        tactical = operational.tactical_objective
+        action.goal = None
+        action.operational_objective = None
+        if level == "STRATEGIC":
+            action.objective = objective
+        else:
+            action.tactical_objective = tactical
+        action.save()
+        operational.goals.all().delete()
+        operational.indicator_commitments.all().delete()
+        operational.delete()
+        if level == "STRATEGIC":
+            tactical.delete()
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("TACTICAL"))
+    revision.refresh_from_db()
+    assert revision.state == "APPROVED"
+    assert action.strategic_objective == objective
+    if level == "STRATEGIC":
+        assert not m.PlanningTacticalObjective.objects.filter(plan_revision=revision).exists()
+    copied = create_plan_revision(revision.plan, manager)
+    copy = copied.planningactions.get(code=action.code)
+    assert copy.strategic_objective == objective
+    assert copy.predecessor_action_id == action.pk
+
+
+@pytest.fixture
+def linked_task(project_setup, unit):
+    actor, project = project_setup
+    action = PlanningActionProjectLink.objects.get(project=project).action
+    planner = action.owner
+    grant_work_management(planner)
+    task = create_task(
+        actor=actor,
+        title="Standalone",
+        assignee=actor,
+        unit=unit,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    link_execution(actor=planner, action=action, target=task, kind="tasks")
+    return actor, planner, action, task, project
+
+
+def test_start_direct_done_and_reopen_revalidate(linked_task):
+    actor, planner, action, task, project = linked_task
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    for command in ("start", "done"):
+        with pytest.raises(ValidationError, match="current plan"):
+            transition_task(actor=actor, task=task, action=command)
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="APPROVED")
+    task = transition_task(actor=actor, task=task, action="start")
+    assert task.planning_started_at
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    task = transition_task(actor=actor, task=task, action="done")
+    task = transition_task(actor=actor, task=task, action="reopen", justification="New cycle")
+    assert task.planning_started_at is None
+    with pytest.raises(ValidationError, match="current plan"):
+        transition_task(actor=actor, task=task, action="done")
+
+
+def test_link_does_not_grant_access_or_allow_project_conversion(
+    linked_task, user_factory, other_unit, client
+):
+    actor, planner, action, task, project = linked_task
+    outsider = user_factory(role=Role.PROJECT_MANAGER, unit=other_unit)
+    with pytest.raises((PermissionDenied, Http404)):
+        link_execution(actor=outsider, action=action, target=task, kind="tasks")
+    task.project = project
+    with pytest.raises(ValidationError, match="planning|Planning|links"):
+        task.full_clean()
+    task.refresh_from_db()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        PlanningActionTaskLink.objects.bulk_create(
+            [PlanningActionTaskLink(action=action, task=task, created_by=planner)]
+        )
+    assert execution_summary(planner, action)["tasks"][0]["id"] == str(task.pk)
+    client.force_login(planner)
+    response = client.get(reverse("management:planning-action-projects", args=[action.pk]))
+    assert response.status_code == 200
+    assert b"Standalone" in response.content
+
+
+def test_principal_objective_database_guard(linked_task):
+    _actor, _planner, action, _task, _project = linked_task
+    with pytest.raises(IntegrityError), transaction.atomic():
+        m.PlanningAction.objects.filter(pk=action.pk).update(objective=action.strategic_objective)
+
+
+def test_source_obligation_gate_and_observed_external_fact(linked_task, unit, user_factory):
+    from governance.services.execution_authority import external_observation
+    from work.adapters import SourceTaskSpec
+    from work.services import upsert_source_task
+
+    actor, planner, action, _task, _project = linked_task
+    from core.models import RoleAssignment
+
+    RoleAssignment.objects.create(user=planner, role=Role.CONTRACT_MANAGER)
+    supplier = m.Supplier.objects.create(
+        legal_name="Source supplier", tax_id="11222333000181", tax_country="BR"
+    )
+    contract = m.Contract.objects.create(
+        number="1", year=2026, object="Services", supplier=supplier, unit=unit
+    )
+    obligation = m.ContractObligation.objects.create(
+        contract=contract, owner=planner, title="Source obligation", description="Review service"
+    )
+    task, _ = upsert_source_task(
+        SourceTaskSpec(
+            source_type="governance",
+            source_object_id=str(obligation.pk),
+            responsibility_key="obligation-execution-test",
+            title="Source task",
+            unit_id=str(unit.pk),
+            assignee_id=planner.pk,
+            snapshot={"model_label": "governance.contractobligation", "domain_key": "obrigacoes"},
+        )
+    )
+    link_execution(actor=planner, action=action, target=task, kind="tasks")
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    obligation.status = "COMPLIANT"
+    obligation.evidence_url = "https://example.org/evidence"
+    with pytest.raises(ValidationError, match="current plan"):
+        obligation.save()
+    obligation.refresh_from_db()
+    assert obligation.status == "PENDING"
+    task.refresh_from_db()
+    assert task.planning_started_at is None
+    obligation.status = "COMPLIANT"
+    obligation.evidence_url = "https://example.org/evidence"
+    with external_observation():
+        obligation.save()
+    task.refresh_from_db()
+    assert task.planning_started_at is not None
+    from core.models import AuditEvent
+
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_EXTERNAL_EXECUTION_WITHOUT_PLANNING", object_id=str(task.pk)
+    ).exists()
+
+
+def test_context_task_never_blocks_formal_decision(linked_task):
+    actor, planner, action, task, project = linked_task
+    link_execution(actor=planner, action=action, target=task, kind="tasks", remove=True)
+    task.kind = "REVIEW"
+    task.save()
+    link_execution(actor=planner, action=action, target=task, kind="tasks")
+    assert task.planning_action_links.get().kind == "CONTEXT"
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    assert transition_task(actor=actor, task=task, action="start").status == "IN_PROGRESS"
+
+
+def test_effort_deduplicates_shared_work_and_hides_unreadable_targets(linked_task, user_factory, other_unit):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+    from work.execution import consolidated_effort
+    from work.models import TaskTimeEntry
+
+    actor, planner, action, task, project = linked_task
+    TaskTimeEntry.objects.create(task=task, user=actor, spent_on=timezone.localdate(), hours=2)
+    totals = consolidated_effort(planner, [action, action])
+    assert totals["logged_hours"] == 2
+    role = AccessRole.objects.create(code="PLANNING_ONLY", name="Planning only")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE))
+    )
+    reader = user_factory(role=role)
+    RoleAssignment.objects.create(user=reader, role=Role.PROJECT_MANAGER, unit=other_unit)
+    summary = execution_summary(reader, action)
+    assert summary["tasks"] == []
+    assert summary["routines"] == []
+    assert summary["effort"] == {"task_count": 0, "logged_hours": 0}
+
+
+def test_recurring_task_uses_routine_authority_and_cannot_link_directly(linked_task, unit):
+    from work import routines
+
+    actor, planner, action, _task, _project = linked_task
+    today = timezone.localdate()
+    routine = routines.save_routine(
+        planner,
+        {"title": "Controlled routine", "unit": unit, "owner": planner, "assignee": actor},
+        schedule_values={"start_date": today, "effective_from": today, "frequency": "DAILY"},
+    )
+    routine = routines.change_state(planner, routine, "activate")
+    routines.generate(routine.pk)
+    occurrence = routine.occurrences.get()
+    link_execution(actor=planner, action=action, target=routine, kind="routines")
+    with pytest.raises(PermissionDenied):
+        link_execution(actor=planner, action=action, target=occurrence.task, kind="tasks")
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    with pytest.raises(ValidationError, match="current plan"):
+        transition_task(actor=actor, task=occurrence.task, action="done")
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="APPROVED")
+    completed = transition_task(actor=actor, task=occurrence.task, action="done")
+    assert completed.status == "DONE"
+    action.refresh_from_db()
+    assert action.baseline_progress_percent == 0
+
+
+def test_direct_alignment_rejects_wrong_goal_and_hides_restricted_reference(linked_task, client):
+    from governance.services.action_alignment import alignment_payload
+
+    actor, planner, action, task, project = linked_task
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    objective = action.strategic_objective
+    action.objective = objective
+    action.operational_objective = None
+    with pytest.raises(ValidationError, match="goal"):
+        action.save()
+    action.goal = None
+    action.save()
+    m.ICTStrategicObjectiveVersion.objects.filter(pk=objective.pk).update(visibility="RESTRICTED")
+    action.refresh_from_db()
+    assert alignment_payload(action, restricted=False)["alignment"]["objective"] == ""
+    assert alignment_payload(action, public=True)["alignment"]["objective"] == ""
+    assert alignment_payload(action)["alignment"]["objective"] == objective.code
+
+
+def test_compliance_child_evidence_cannot_bypass_source_gate(linked_task, assessment_setup):
+    from compliance.models import ControlAssessment, TestExecution
+    from work.adapters import SourceTaskSpec
+    from work.services import upsert_source_task
+
+    assessment, _manager, _reviewer = assessment_setup
+    actor, planner, action, _task, _project = linked_task
+    ControlAssessment.objects.filter(pk=assessment.pk).update(actual_maturity=None, result="")
+    assessment.refresh_from_db()
+    task, _ = upsert_source_task(
+        SourceTaskSpec(
+            source_type="compliance",
+            source_object_id=str(assessment.pk),
+            responsibility_key="assessment-executor-test",
+            title="Evaluate control",
+            unit_id=None,
+            assignee_id=assessment.executor_id,
+            snapshot={"model_label": "compliance.controlassessment", "domain_key": "conformidade"},
+        )
+    )
+    # This test exercises the source gate; the planner also has explicit source access.
+    from core.models import RoleAssignment
+
+    RoleAssignment.objects.create(user=planner, role=Role.COMPLIANCE_MANAGER)
+    link_execution(actor=planner, action=action, target=task, kind="tasks")
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+    with pytest.raises(ValidationError, match="current plan"):
+        TestExecution.objects.create(assessment=assessment, result="PASS", notes="Observed evidence")
+    assert not assessment.test_runs.exists()
+    task.refresh_from_db()
+    assert task.planning_started_at is None
+
+
+def test_linking_keeps_authorization_and_unlink_survives_scope_change(linked_task):
+    from governance.services.pdca import action_definition
+
+    actor, planner, action, task, project = linked_task
+    definition = action_definition(action)
+    link_execution(actor=planner, action=action, target=task, kind="tasks", remove=True)
+    assert action_definition(action) == definition
+    link_execution(actor=planner, action=action, target=task, kind="tasks")
+    # The task left the cycle scope (unit moved, module toggled): it stays listed and removable.
+    with patch("work.execution.eligible_targets", return_value=Task.objects.none()):
+        assert str(task.pk) in {row["id"] for row in execution_summary(planner, action)["tasks"]}
+        link_execution(actor=planner, action=action, target=task, kind="tasks", remove=True)
+    assert not PlanningActionTaskLink.objects.filter(action=action, task=task).exists()
+
+
+def test_legacy_goal_patch_realigns_and_strategic_goal_lists_own_actions(unit, user_factory):
+    from governance.serializers import PlanningActionSerializer
+    from governance.services.planning_workspace import objective_tree
+
+    manager, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, suffix="LEGACY")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind="STRATEGIC"), foundation, manager)
+    first, _ = _strategic_content(strategic, manager)
+    second, _ = _strategic_content(strategic, manager, code="OBJ-002")
+    macro = strategic.planningactions.get(code="MACRO-OBJ-001")
+    assert macro.objective == first
+    serializer = PlanningActionSerializer(macro, data={"goal": second.goals.get().pk}, partial=True)
+    assert serializer.is_valid(), serializer.errors
+    assert serializer.save().objective == second
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("STRATEGIC"))
+    strategic.refresh_from_db()
+    revision = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
+    action, _, _ = _tactical_content(revision, first, need, manager)
+    action.operational_objective, action.objective, action.goal = None, second, second.goals.get()
+    action.save()
+    objective_tree(second, strategic, [], manager, cycle)
+    listed = {a.pk for goal in second.ui_goals for a in goal.ui_actions}
+    assert macro.pk in listed and action.pk not in listed
+
+
+@pytest.mark.parametrize(("path", "moved"), [("retarget", False), ("retarget", True), ("clone", False)])
+def test_direct_action_goal_follows_new_strategy_by_objective_and_code(unit, user_factory, path, moved):
+    from governance.services.action_alignment import validate_action_alignment
+    from governance.services.planning import _retarget_dependent_tactical
+
+    manager, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, suffix="GOALMAP")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan, tactical_plan = cycle.plans.get(kind="STRATEGIC"), _tactical_plan(cycle)
+    v1 = _revision(strategic_plan, foundation, manager)
+    objective_v1, _ = _strategic_content(v1, manager)
+    m.ICTPlanRevision.objects.filter(pk=v1.pk).update(state="APPROVED")
+    v1.refresh_from_db()
+    tactical = _revision(tactical_plan, foundation, manager, strategic=v1)
+    action, _, _ = _tactical_content(tactical, objective_v1, need, manager)
+    action.operational_objective, action.objective, action.goal = None, objective_v1, objective_v1.goals.get()
+    action.save()
+    if path == "clone":
+        m.ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
+        tactical_plan.current_revision = tactical
+        tactical_plan.save()
+    v2 = _revision(strategic_plan, foundation, manager, predecessor=v1)
+    objective_v2, _ = _strategic_content(v2, manager)
+    if moved:
+        # The goal code now sits under another objective: it has no correspondence.
+        other, _ = _strategic_content(v2, manager, code="OBJ-002")
+        m.PlanningGoal.objects.filter(plan_revision=v2, code="MACRO-OBJ-001").update(strategic_objective=other)
+    m.ICTPlanRevision.objects.filter(pk=v1.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=v2.pk).update(state="APPROVED")
+    v2.refresh_from_db()
+    strategic_plan.current_revision = v2
+    strategic_plan.save()
+
+    if path == "retarget":
+        _retarget_dependent_tactical(v2, manager)
+        tactical.refresh_from_db()
+        action.refresh_from_db()
+        if moved:
+            assert tactical.strategic_plan_revision_id == v1.pk
+            assert action.goal.plan_revision_id == v1.pk
+            return
+    else:
+        revised = create_plan_revision(tactical_plan, manager, strategic_plan_revision=v2)
+        action = revised.planningactions.get(code=action.code)
+    assert action.objective == objective_v2
+    assert action.goal == objective_v2.goals.get()
+    validate_action_alignment(action)

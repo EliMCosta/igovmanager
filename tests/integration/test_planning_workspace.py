@@ -280,7 +280,7 @@ def test_workspace_six_tabs_and_every_content_group_is_reachable(client, plannin
         )
         assert result.status_code == 200
         if section == "actions":
-            assert "Projetos e execução" in result.content.decode()
+            assert "Execução da ação" in result.content.decode()
     response = client.get(
         reverse("management:planning-content-create", args=["action", revision.pk]), {"goal": action.goal_id}
     )
@@ -846,9 +846,13 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
     create_url = reverse("management:planning-content-create", args=["action", revision.pk])
     form = client.get(create_url).context["form"]
     assert not form["goal"].value()  # Optional since actions hang from operational objectives.
-    # The only operational objective is suggested, with its owner.
-    assert str(form["operational_objective"].value()) == str(action.operational_objective_id)
-    assert str(form["owner"].value()) == str(action.operational_objective.owner_id)
+    # Alignment is explicit; every authorized level remains available.
+    assert not form["operational_objective"].value()
+    assert {value for value, _label in form.fields["alignment_level"].choices} == {
+        "STRATEGIC",
+        "TACTICAL",
+        "OPERATIONAL",
+    }
     for invalid in ["not-a-uuid", "00000000-0000-0000-0000-000000000001"]:
         form = client.get(create_url, {"goal": invalid}).context["form"]
         assert not form["goal"].value()
@@ -858,7 +862,7 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
     ).context["form"]
     assert form["title"].value() == "Preservar"
     assert not form["owner"].value()
-    assert "operational_objective" in form.errors
+    assert "__all__" in form.errors
     edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
     form = client.get(edit, {"goal": "00000000-0000-0000-0000-000000000001"}).context["form"]
     assert str(form["goal"].value()) == str(action.goal_id)

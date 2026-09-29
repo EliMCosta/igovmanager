@@ -220,7 +220,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Task.objects.none()
-        queryset = task_queryset_for_user(self.request.user)
+        queryset = task_queryset_for_user(self.request.user).select_related("routine_occurrence")
         if self.action == "list":
             queryset = apply_active_unit_scope(queryset.filter(structure_type="ACTIVITY"), self.request.user)
         return queryset.prefetch_related(

@@ -153,7 +153,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await section('Metas e ações');
       await link('Adicionar metas');await pick('strategic_objective',{index:1});
       await save({code:'MACRO-META',title:'Sustentar disponibilidade',description:'Capacidade institucional',target_description:'Disponibilidade mantida',target_date:data.end,owner:data.manager,visibility:'PUBLIC'});
-      await link('Adicionar ações');await pick('goal',{index:1});
+      await link('Adicionar ações');await pick('alignment_level','STRATEGIC');await pick('alignment_objective',{index:1});await pick('goal',{index:1});
       await pick('needs',{index:0});
       await save({execution_unit:data.unit,code:'MACRO',title:'Continuidade dos serviços',description:'Sustentar capacidade',owner:data.manager,planned_start:data.today,planned_end:data.end,monitoring_method:'Revisão trimestral pelo responsável com medições aprovadas.',preliminary_analysis:'Avaliar recursos existentes antes de investir.',visibility:'PUBLIC'});
       await section('Recursos e riscos');await link('Adicionar orçamento');
@@ -170,7 +170,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await link('Adicionar objetivos operacionais');await pick('tactical_objective',{index:1});
     await save({code:'OO-BROWSER',title:'Eliminar pontos únicos de falha',description:'Resultado operacional do período',owner:data.manager,visibility:'PUBLIC'});
     await link('Adicionar ações');
-    await pick('operational_objective',{index:1});
+    await pick('alignment_level','OPERATIONAL');await pick('alignment_objective',{index:1});
     await pick('needs',{index:0});
     if(data.mode === 'SEPARATE') await pick('strategic_action',{index:1});
     await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Implantar redundância',description:'Avaliar a redundância existente e acompanhar sua suficiência antes de investir.',owner:data.manager,planned_start:data.today,planned_end:data.end,estimated_person_days:'2',monitoring_method:'Responsável avalia disponibilidade trimestralmente com medições aprovadas.',handover_requirements:'Aceite do responsável, suporte e documentação de operação.',visibility:'PUBLIC'});
@@ -208,7 +208,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await link('Adicionar fatores críticos de sucesso');await save({title:'Apoio da gestão',description:'Decisões tempestivas',visibility:'PUBLIC'});
     await section('Revisar e submeter');await expect(page.locator('body')).toContainText('Conteúdo pronto para submissão');
     await submit('#recorder-plan','Submeter minuta');await decide();await decide();
-    await area('Plano');await section('Metas e ações');await page.locator('#group-action summary').first().click();await link('Projetos e execução');await link('Criar projeto a partir da ação');await save({code:data.code+'-PROJ'});
+    await area('Plano');await section('Metas e ações');await page.locator('#group-action summary').first().click();await link('Execução da ação');await link('Criar projeto a partir da ação');await save({code:data.code+'-PROJ'});
     await expect(page.getByRole('heading',{name:'Vínculos com o planejamento de TIC'})).toBeVisible();
     await page.getByRole('link',{name:'ACAO-BROWSER — Implantar redundância',exact:true}).click();
     await area('Acompanhamento');await page.locator('a.version-row').first().click();
@@ -230,7 +230,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       }
       else {await pick('status',{index:1});await save({progress_percent:'40',narrative:'Execução confirmada pela equipe'});}
     }
-    await go(periodUrl);await submit('#recorder-monitoring','Fechar período e submeter');await decide();
+    await go(periodUrl);if(await page.locator('#lessons-learned').count()) await page.locator('#lessons-learned').fill('Validar resultados e capacidade operacional antes de renovar o plano.');await submit('#recorder-monitoring','Fechar período e submeter');await decide();
     await expect(page.locator('body')).toContainText('resultados aprovados');
     await link('Voltar ao plano');await area('Plano');await section('Recursos e riscos');
     for(const name of ['Sustentação versus projetos','Capacitação por trilha','Execução orçamentária','Orçamento previsto por categoria econômica']) await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();

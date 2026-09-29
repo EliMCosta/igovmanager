@@ -32,12 +32,17 @@ from governance.management_views import (
     supplier_evaluations,
     topology,
 )
-from work import board_views, ppm_views, project_views, scrum_views
+from work import board_views, ppm_views, project_views, routine_views, scrum_views
 from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
+    path("tasks/routines/", routine_views.routine_list, name="routine-list"),
+    path("tasks/routines/create/", routine_views.routine_edit, name="routine-create"),
+    path("tasks/routines/<uuid:pk>/", routine_views.routine_detail, name="routine-detail"),
+    path("tasks/routines/<uuid:pk>/edit/", routine_views.routine_edit, name="routine-edit"),
+    path("tasks/routines/<uuid:pk>/schedule/", routine_views.routine_schedule, name="routine-schedule"),
     path("management/planning/", planning.planning_tactical_list, name="planning-tactical-list"),
     path(
         "management/strategy/plans/<uuid:plan_pk>/",

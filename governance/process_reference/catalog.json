@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "verified_against": "38b7f7c with the planning hierarchy review dated 2026-09-28",
+  "version": "1.3.0",
+  "verified_against": "Flexible planning and recurring execution review dated 2026-09-29",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -760,7 +760,8 @@
       ],
       "rules": [
         "Governance management authority is required. IMPLEMENTED or CANCELLED decisions close normal UI editing.",
-        "ICT objective linkage is optional. Pending supervision is calculated from current records."
+        "ICT objective linkage is optional. Pending supervision is calculated from current records.",
+        "Formal decisions remain authoritative in this module. The first implementation of an execution responsibility linked to a plan checks planning coverage; approval and follow-up tasks remain context."
       ],
       "measures": [
         {
@@ -7527,7 +7528,8 @@
         "Approved release scope is protected; changes require the provided replanning path.",
         "Baseline, dependencies, delivery fingerprint and execution authority are checked before action. Acceptance records actual evidence.",
         "Cancellation and version retirement use explicit governed actions; diagrams do not deploy software themselves.",
-        "All accepted required stages complete the release automatically when no operation is pending. Explicit closure also accepts confirmed failed or rolled-back outcomes; COMPLETED does not imply every deployment succeeded."
+        "All accepted required stages complete the release automatically when no operation is pending. Explicit closure also accepts confirmed failed or rolled-back outcomes; COMPLETED does not imply every deployment succeeded.",
+        "Before the first start or direct execution, linked standalone source responsibilities also check planning coverage. Formal acceptance and decisions remain within release governance."
       ],
       "measures": [
         {
@@ -16753,7 +16755,8 @@
       "rules": [
         "States include PENDING/RETRY, RUNNING, SUCCEEDED and DEAD. Backoff currently ranges from 30 seconds to one hour.",
         "Authorized operators inspect failures and use permitted retry actions after addressing the cause.",
-        "A succeeded transport job does not replace a required domain approval."
+        "A succeeded transport job does not replace a required domain approval.",
+        "Retrying linked execution responsibilities requires current planning coverage or urgent authority. Formal approval/import-confirmation responsibilities remain context and do not create circular planning prerequisites."
       ],
       "measures": [
         {
@@ -17134,7 +17137,8 @@
         "Existing conflicts remain until explicit reconciliation. Configuration items and supported item links apply the external version.",
         "Supplier/contract synchronization compares local and external baselines. Bidirectional mode can push unmapped local objects.",
         "Operational projections preserve GLPI as the execution source. Referring a problem or request to an existing local change is a separate authorized action.",
-        "With an operational unit and authorized operational owner configured, Ticket, Problem and Change payloads create or update OperationalRecord projections. Rules may create improvements and eligible records may supply service observations; they do not automatically create ChangeAssessment approvals."
+        "With an operational unit and authorized operational owner configured, Ticket, Problem and Change payloads create or update OperationalRecord projections. Rules may create improvements and eligible records may supply service observations; they do not automatically create ChangeAssessment approvals.",
+        "A new explicitly requested reconciliation linked to a planning action checks current execution authority. Already observed external events are imported faithfully; missing coverage is audited without rejecting the fact."
       ],
       "measures": [
         {

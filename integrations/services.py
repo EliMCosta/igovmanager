@@ -9,7 +9,7 @@ from core.admission import AdmissionLimited
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, BackgroundJob
 from integrations.glpi import client_for, close_client
-from integrations.models import GLPIConnection, SyncDirection, SyncState
+from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
 
 
 def test_connection(connection, *, actor) -> None:
@@ -65,7 +65,12 @@ def check_sync_admission(connection):
     return None
 
 
+@transaction.atomic
 def request_mapping_reconciliation(mapping, *, choice):
+    from governance.services.execution_authority import require_source_execution
+
+    mapping = ExternalMapping.objects.select_for_update().get(pk=mapping.pk)
+    require_source_execution(mapping)
     if mapping.state != SyncState.CONFLICT or choice not in {"local", "external"}:
         raise ValidationError(
             gettext("Report local or external for a conflict mapping."), code="invalid_choice"

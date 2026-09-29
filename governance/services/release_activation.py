@@ -71,6 +71,9 @@ def start_activation(*, actor, stage, action, notes):
     stage = ReleaseStage.objects.select_for_update().get(pk=stage.pk)
     if stage.state != ("DEPLOYED" if action == "ACTIVATE" else "ACCEPTED") or not notes.strip():
         raise ValidationError(_("Select a confirmed stage and record the operation reason."))
+    from governance.services.execution_authority import require_source_execution
+
+    require_source_execution(stage.release)
     validate_activation(stage, actor, action)
     if ReleaseExecution.objects.filter(
         stage__target=stage.target, state__in=["QUEUED", "RUNNING", "VERIFYING"]

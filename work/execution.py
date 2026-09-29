@@ -1,0 +1,228 @@
+"""Planning links and execution gates shared by work and source modules."""
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from governance.models import PlanningAction
+from governance.services.review_support import record_transition
+
+from .models import PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
+from .permissions import task_queryset_for_user
+from .planning import action_for_user
+from .routines import occurrence_summary, visible_routines
+
+
+def eligible_targets(actor, action, kind):
+    from core.module_access import current_availability
+
+    if not current_availability().enabled("tasks"):
+        return (Task if kind == "tasks" else Routine).objects.none()
+    if kind == "tasks":
+        rows = task_queryset_for_user(actor).filter(
+            project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True
+        )
+    else:
+        rows = visible_routines(actor)
+    cycle = action.plan_revision.plan.cycle
+    if cycle.scope != "INSTITUTIONAL":
+        rows = rows.filter(unit__in=cycle.covered_units.all())
+    return rows
+
+
+def linked_targets(actor, action, kind):
+    """Linked items stay listed and removable after they leave the cycle scope."""
+    rows = task_queryset_for_user(actor) if kind == "tasks" else visible_routines(actor)
+    return rows.filter(planning_action_links__action=action).distinct()
+
+
+def task_link_kind(task):
+    if task.kind not in {"EXECUTE", "ALERT"}:
+        return "CONTEXT"
+    if task.source_managed:
+        from governance.services.execution_authority import source_policy
+
+        return "EXECUTION" if source_policy(task) == "EXECUTION" else "CONTEXT"
+    return "EXECUTION"
+
+
+@transaction.atomic
+def link_execution(*, actor, action, target, kind, remove=False):
+    if kind not in {"tasks", "routines"}:
+        raise ValidationError(_("Invalid execution type."))
+    PlanningAction.objects.select_for_update().get(pk=action.pk)
+    action = action_for_user(actor, action.pk, edit=True)
+    model, field, link_model = (
+        (Task, "task", PlanningActionTaskLink)
+        if kind == "tasks"
+        else (Routine, "routine", PlanningActionRoutineLink)
+    )
+    target = model.objects.select_for_update().get(pk=target.pk)
+    allowed = linked_targets if remove else eligible_targets
+    if not allowed(actor, action, kind).filter(pk=target.pk).exists():
+        raise PermissionDenied(_("The execution item is outside the authorized scope."))
+    values = {"action": action, field: target}
+    if remove:
+        count, _unused = link_model.objects.filter(**values).delete()
+        changed = bool(count)
+    else:
+        defaults = {"created_by": actor}
+        if kind == "tasks":
+            defaults["kind"] = task_link_kind(target)
+        _link, changed = link_model.objects.get_or_create(**values, defaults=defaults)
+    if changed:
+        metadata = {"type": kind, "target": str(target.pk)}
+        record_transition(
+            action, actor, "EXECUTION_UNLINKED" if remove else "EXECUTION_LINKED", metadata=metadata
+        )
+        record_transition(
+            target,
+            actor,
+            "PLANNING_UNLINKED" if remove else "PLANNING_LINKED",
+            metadata={"action": str(action.pk)},
+        )
+    return target
+
+
+def task_actions(task):
+    return PlanningAction.objects.filter(
+        Q(task_links__task=task, task_links__kind="EXECUTION")
+        | Q(routine_links__routine__occurrences__task=task)
+    ).distinct()
+
+
+def require_task_start(task):
+    """Mark the first authorized start; source callbacks call this before their mutation."""
+    if task.planning_started_at:
+        return
+    if task.source_managed:
+        from .adapters import get_adapter
+
+        adapter = get_adapter(task.source_type)
+        if adapter and (adapter.planning_policy(task) != "EXECUTION" or adapter.planning_started(task)):
+            return
+    from .project_services import execution_not_started
+
+    if not execution_not_started(task):
+        return
+    actions = task_actions(task)
+    if actions.exists():
+        from governance.services.pdca import require_actions
+
+        try:
+            require_actions(actions)
+        except ValidationError as exc:
+            raise ValidationError(
+                _("Execution requires a current plan or urgent authorization. Contact the planning manager.")
+            ) from exc
+        task.planning_started_at = timezone.now()
+
+
+def execution_summary(actor, action, *, start=None, end=None):
+    from .planning import project_references
+
+    action = action_for_user(actor, action.pk)
+    tasks = linked_targets(actor, action, "tasks")
+    routines = linked_targets(actor, action, "routines")
+    kinds = dict(
+        PlanningActionTaskLink.objects.filter(action=action, task__in=tasks).values_list("task_id", "kind")
+    )
+    start, end = start or action.planned_start, end or min(timezone.localdate(), action.planned_end)
+    return {
+        "effort": consolidated_effort(actor, [action], start=start, end=end),
+        "projects": [
+            {
+                "id": str(p.pk),
+                "code": p.code,
+                "title": p.title,
+                "status": p.status,
+                "progress_percent": p.progress_percent,
+            }
+            for p in project_references(action, actor)
+        ],
+        "tasks": [
+            {
+                "id": str(t.pk),
+                "title": t.title,
+                "status": t.status,
+                "due_date": t.due_date,
+                "origin": t.origin,
+                "kind": kinds[t.pk],
+            }
+            for t in tasks
+        ],
+        "routines": [
+            {
+                "id": str(r.pk),
+                "title": r.title,
+                "state": r.state,
+                "occurrences": occurrence_summary(actor, r, start, end),
+            }
+            for r in routines
+        ],
+    }
+
+
+def has_nonproject_execution(action):
+    return action.task_links.filter(kind="EXECUTION").exists() or action.routine_links.exists()
+
+
+def consolidated_effort(actor, actions, *, start=None, end=None):
+    """Each visible task/time entry contributes once, even when actions share execution."""
+    from django.db.models import Sum
+
+    from .models import TaskTimeEntry
+    from .permissions import can_view_project_detail
+    from .planning import project_references
+
+    action_ids, project_ids = [], set()
+    for action in actions:
+        action = action_for_user(actor, action.pk)
+        action_ids.append(action.pk)
+        project_ids.update(
+            p.pk for p in project_references(action, actor) if can_view_project_detail(actor, p)
+        )
+    task_ids = (
+        task_queryset_for_user(actor)
+        .filter(structure_type="ACTIVITY")
+        .filter(
+            Q(project_id__in=project_ids)
+            | Q(planning_action_links__action_id__in=action_ids, planning_action_links__kind="EXECUTION")
+            | Q(routine_occurrence__routine__planning_action_links__action_id__in=action_ids)
+        )
+        .values("pk")
+        .distinct()
+    )
+    entries = TaskTimeEntry.objects.filter(task_id__in=task_ids)
+    if start:
+        entries = entries.filter(spent_on__gte=start)
+    if end:
+        entries = entries.filter(spent_on__lte=end)
+    return {
+        "task_count": task_ids.count(),
+        "logged_hours": entries.aggregate(total=Sum("hours"))["total"] or 0,
+    }
+
+
+def task_planning_context(actor, task):
+    from django.http import Http404
+    from django.urls import reverse
+
+    from governance.services.pdca import action_authorized
+
+    rows = []
+    for action in task_actions(task):
+        try:
+            visible = action_for_user(actor, action.pk)
+        except (PermissionDenied, Http404):
+            continue
+        rows.append(
+            {
+                "action": visible,
+                "authorized": action_authorized(action),
+                "url": reverse("management:planning-pdca", args=[action.plan_revision_id]),
+            }
+        )
+    return rows

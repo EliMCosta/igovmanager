@@ -284,6 +284,13 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
         return redirect("management:job-detail", pk=pk)
     with transaction.atomic():
         job = get_object_or_404(BackgroundJob.objects.select_for_update(), pk=pk, status=JobStatus.DEAD)
+        from governance.services.execution_authority import require_source_execution
+
+        try:
+            require_source_execution(job)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect("management:job-detail", pk=pk)
         job.status = JobStatus.RETRY
         job.attempts = 0
         job.run_at = timezone.now()

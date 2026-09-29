@@ -28,3 +28,7 @@ systemctl --user list-timers 'govtic-*'
 ```
 
 Backups are scheduled by the enterprise backup platform through `govtic-operation@backup.service` (see [backup and recovery](backup-recovery.md#enterprise-backup-requirements)). Timers use the host timezone: daily audit at 05:00, isolated restore on day 1 at 06:00, and monitoring every minute. Calendar timers are persistent. All maintenance shares `~/.local/state/govtic/maintenance.lock`; do not operate the same host through independent accounts. Overlaps fail explicitly and must be rescheduled. Monitor exit codes and `journalctl --user -u 'govtic-operation@*'`.
+
+## Recurring work and action execution
+
+See [Flexible execution](../workflows/flexible-execution.md) for endpoints, authorization, calendar semantics, job metrics, failure recovery and migration safeguards.

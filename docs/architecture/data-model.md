@@ -83,7 +83,14 @@ erDiagram
     ICTStrategicObjectiveVersion ||--o{ PlanningTacticalObjective : breaks_down
     PlanningTacticalObjective }o--o{ Program : groups
     PlanningTacticalObjective ||--o{ PlanningOperationalObjective : breaks_down
-    PlanningOperationalObjective ||--o{ PlanningAction : executes
+    PlanningOperationalObjective |o--o{ PlanningAction : aligns
+    ICTStrategicObjectiveVersion |o--o{ PlanningAction : aligns
+    PlanningTacticalObjective |o--o{ PlanningAction : aligns
+    PlanningAction }o--o{ Task : standalone_execution
+    PlanningAction }o--o{ Routine : recurring_execution
+    Routine ||--o{ RoutineSchedule : versions
+    Routine ||--o{ RoutineOccurrence : emits
+    RoutineOccurrence ||--|| Task : materializes
     PlanningGoal |o--o{ PlanningAction : optionally_targets
     PlanningAction }o--o{ PlanningNeed : addresses
     PlanningPersonnelAction }o--o{ PlanningNeed : addresses

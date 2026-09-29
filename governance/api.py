@@ -320,6 +320,11 @@ from governance.services.topology import (
     impacted_it_processes,
     scoped_topology_nodes,
 )
+from work.execution_serializers import (
+    ActionExecutionSerializer,
+    ExecutionRoutineSerializer,
+    ExecutionTaskSerializer,
+)
 from work.serializers import ProjectSerializer
 
 
@@ -1770,6 +1775,62 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
     ).prefetch_related("needs", "services", "processes", "contracts")
     serializer_class = PlanningActionSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def _execution_links(self, request, kind):
+        from work.execution import eligible_targets, execution_summary, link_execution, linked_targets
+        from work.planning import action_for_user
+
+        item = action_for_user(request.user, self.get_object().pk)
+        if request.method == "POST":
+            name = "task" if kind == "tasks" else "routine"
+            operation = serializers.ChoiceField(choices=["link", "remove"]).run_validation(
+                request.data.get("operation", "link")
+            )
+            targets = linked_targets if operation == "remove" else eligible_targets
+            field = serializers.PrimaryKeyRelatedField(queryset=targets(request.user, item, kind))
+            target = field.run_validation(request.data.get(name))
+            try:
+                link_execution(
+                    actor=request.user, action=item, target=target, kind=kind, remove=operation == "remove"
+                )
+            except DjangoValidationError as exc:
+                _raise_planning_validation(exc)
+        return response.Response(execution_summary(request.user, item)[kind])
+
+    @extend_schema(
+        request=inline_serializer(
+            name="PlanningTaskLinkCommand",
+            fields={
+                "task": serializers.UUIDField(),
+                "operation": serializers.ChoiceField(choices=["link", "remove"], default="link"),
+            },
+        ),
+        responses=ExecutionTaskSerializer(many=True),
+    )
+    @decorators.action(detail=True, methods=["get", "post"])
+    def tasks(self, request, pk=None):
+        return self._execution_links(request, "tasks")
+
+    @extend_schema(
+        request=inline_serializer(
+            name="PlanningRoutineLinkCommand",
+            fields={
+                "routine": serializers.UUIDField(),
+                "operation": serializers.ChoiceField(choices=["link", "remove"], default="link"),
+            },
+        ),
+        responses=ExecutionRoutineSerializer(many=True),
+    )
+    @decorators.action(detail=True, methods=["get", "post"])
+    def routines(self, request, pk=None):
+        return self._execution_links(request, "routines")
+
+    @extend_schema(responses=ActionExecutionSerializer)
+    @decorators.action(detail=True, methods=["get"])
+    def execution(self, request, pk=None):
+        from work.execution import execution_summary
+
+        return response.Response(execution_summary(request.user, self.get_object()))
 
     def get_queryset(self):
         queryset = self.queryset.filter(

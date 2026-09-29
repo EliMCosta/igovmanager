@@ -910,6 +910,9 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
         raise ValidationError(gettext("Invalid execution action."))
     if stage.executions.filter(state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists():
         raise ValidationError(gettext("The stage already has pending execution."))
+    from governance.services.execution_authority import require_source_execution
+
+    require_source_execution(stage.release)
     versions = stage_versions(stage)
     for version in versions:
         require_version(actor, version)

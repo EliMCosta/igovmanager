@@ -186,6 +186,7 @@ def test_concurrent_campaign_cancellation_prevents_assessment_approval(catalog_f
     complete_control_test(assessment, executor)
     assessment.result = ConformityResult.NONCONFORMING
     assessment.actual_maturity = 0
+    assessment.justification = "Deficiência registrada para testar a deliberação concorrente."
     assessment.save()
     submit_assessment(assessment, executor)
     backend_pid = Queue()
@@ -1355,6 +1356,45 @@ def test_apply_baseline_defaults_skips_execution_mode_on_inherited_central_contr
     accountable = inherited_item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE)
     assert accountable.count() == 1
     assert accountable.get().user_id == new_owner.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("referrer", ["detail", "", "https://untrusted.example/"])
+@pytest.mark.locale("en")
+def test_baseline_add_validation_error_returns_to_readable_page(
+    client, catalog_factory, user_factory, referrer
+):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="VALIDATION-RETURN", name="Validation return")
+    baseline, item = configured_baseline(program, release, control, owner)
+    values = {
+        field.attname: getattr(control, field.attname)
+        for field in control._meta.concrete_fields
+        if field.name not in {"id", "created_at", "updated_at"}
+    }
+    values.update(code="GOV-02", content_hash="f" * 64)
+    second_control = SCFControl.objects.create(**values)
+    owner.is_active = False
+    owner.save(update_fields=["is_active"])
+    client.force_login(manager)
+    expected = (
+        reverse("compliance:baseline-detail", args=[baseline.pk]) + "?q=GOV"
+        if referrer == "detail"
+        else reverse("management:index")
+    )
+    response = client.post(
+        reverse("compliance:baseline-add-direct", args=[baseline.pk]),
+        {"control": str(second_control.pk), "rationale": "Additional control"},
+        HTTP_REFERER=expected if referrer == "detail" else referrer,
+        follow=True,
+    )
+    assert response.status_code == 200
+    assert without_analysis(response.redirect_chain[0][0]) == expected
+    assert b"The operational manager shall be active." in response.content
+    assert not baseline.direct_controls.filter(control=second_control).exists()
+    assert baseline.controls.get().pk == item.pk
 
 
 @pytest.mark.django_db

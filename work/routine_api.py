@@ -1,0 +1,207 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.translation import gettext as _
+from drf_spectacular.utils import extend_schema
+from rest_framework import permissions, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from core.models import CapabilityCode
+from core.permissions import scope_queryset
+
+from . import routines
+from .execution_serializers import RoutinePreviewSerializer
+from .models import Routine, RoutineSchedule
+from .serializers import TaskSerializer
+
+
+class ScheduleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RoutineSchedule
+        fields = [
+            "effective_from",
+            "start_date",
+            "end_date",
+            "frequency",
+            "interval",
+            "weekdays",
+            "due_after_days",
+        ]
+
+    def validate(self, data):
+        schedule = RoutineSchedule(**data)
+        try:
+            # PATCH creates a whole new immutable version, never a partial calendar.
+            schedule.full_clean(
+                exclude=["routine", "created_by"], validate_unique=False, validate_constraints=False
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        return data
+
+
+class RoutineSerializer(serializers.ModelSerializer):
+    schedule = ScheduleSerializer(write_only=True, required=False)
+    schedules = ScheduleSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Routine
+        fields = [
+            "id",
+            "title",
+            "description",
+            "unit",
+            "owner",
+            "assignee",
+            "required_role",
+            "required_capability",
+            "priority",
+            "estimated_hours",
+            "time_zone",
+            "state",
+            "services",
+            "processes",
+            "schedule",
+            "schedules",
+            "activated_at",
+            "closed_on",
+            "processed_through",
+            "last_success_at",
+            "last_error",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "state",
+            "activated_at",
+            "closed_on",
+            "processed_through",
+            "last_success_at",
+            "last_error",
+            "created_at",
+        ]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request is None or not request.user.is_authenticated:
+            return fields
+        actor = request.user
+        fields["unit"].queryset = scope_queryset(
+            fields["unit"].queryset.filter(active=True),
+            actor,
+            field="pk",
+            capability=CapabilityCode.TASKS_MANAGE,
+        )
+        for name in ("services", "processes"):
+            field = fields[name].child_relation
+            field.queryset = scope_queryset(field.queryset, actor)
+        for name in ("owner", "assignee"):
+            fields[name].queryset = fields[name].queryset.filter(is_active=True)
+        return fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            for name in ("services", "processes"):
+                data[name] = [
+                    str(pk)
+                    for pk in scope_queryset(getattr(instance, name).all(), request.user).values_list(
+                        "pk", flat=True
+                    )
+                ]
+        return data
+
+    def validate(self, data):
+        if self.instance is None and "schedule" not in data:
+            raise serializers.ValidationError({"schedule": _("Define a schedule before activation.")})
+        return data
+
+    def _save(self, data, routine=None):
+        schedule = data.pop("schedule", None)
+        try:
+            return routines.save_routine(
+                self.context["request"].user, data, routine=routine, schedule_values=schedule
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+
+    def create(self, validated_data):
+        return self._save(validated_data)
+
+    def update(self, instance, validated_data):
+        return self._save(validated_data, instance)
+
+
+class RoutineCommandSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class RoutineViewSet(viewsets.ModelViewSet):
+    queryset = Routine.objects.all()
+    serializer_class = RoutineSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Routine.objects.none()
+        return routines.visible_routines(self.request.user).prefetch_related(
+            "schedules", "services", "processes"
+        )
+
+    @extend_schema(responses=RoutinePreviewSerializer)
+    @action(detail=True, methods=["get"])
+    def preview(self, request, pk=None):
+        return Response(routines.preview(self.get_object()))
+
+    @extend_schema(responses=TaskSerializer(many=True))
+    @action(detail=True, methods=["get"])
+    def occurrences(self, request, pk=None):
+        from .permissions import task_queryset_for_user
+
+        tasks = (
+            task_queryset_for_user(request.user)
+            .filter(routine_occurrence__routine=self.get_object())
+            .order_by("routine_occurrence__nominal_date")
+        )
+        page = self.paginate_queryset(tasks)
+        data = TaskSerializer(
+            page if page is not None else tasks, many=True, context={"request": request}
+        ).data
+        return self.get_paginated_response(data) if page is not None else Response(data)
+
+    def command(self, request, operation):
+        payload = RoutineCommandSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        try:
+            routine = routines.change_state(
+                request.user, self.get_object(), operation, **payload.validated_data
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return Response(self.get_serializer(routine).data)
+
+    @extend_schema(request=RoutineCommandSerializer)
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        return self.command(request, "activate")
+
+    @extend_schema(request=RoutineCommandSerializer)
+    @action(detail=True, methods=["post"])
+    def pause(self, request, pk=None):
+        return self.command(request, "pause")
+
+    @extend_schema(request=RoutineCommandSerializer)
+    @action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        return self.command(request, "resume")
+
+    @extend_schema(request=RoutineCommandSerializer)
+    @action(detail=True, methods=["post"])
+    def close(self, request, pk=None):
+        return self.command(request, "close")
