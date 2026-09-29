@@ -35,7 +35,7 @@ def test_inventory_action_and_personnel_plans_download_as_spreadsheets(client, p
     objective = str(need.institutional_alignments.first().institutional_objective_version)
     assert objective in row[-2] and row[-1] is None
     actions = download("actions")
-    # One row per need met by the action (SISP goals and actions plan), with the estimated cost.
+    # One row per need met by the action (goals and actions plan), with the estimated cost.
     [row] = [row for row in _sheet(actions)[1:] if row[3] == action.code]
     assert row[0] == str(need) and row[-1] == float(action.estimated_cost)
     [row] = [row for row in _sheet(download("personnel"))[1:] if row[0] == "PES-001"]

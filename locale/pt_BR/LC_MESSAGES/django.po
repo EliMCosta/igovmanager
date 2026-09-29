@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 01:13-0300\n"
+"POT-Creation-Date: 2026-09-29 01:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -18477,10 +18477,10 @@ msgid "Needs inventory"
 msgstr "Inventário de necessidades"
 
 msgid "Goals and actions plan"
-msgstr "Plano de Metas e Ações"
+msgstr "Plano de metas e ações"
 
 msgid "Personnel plan"
-msgstr "Plano de Gestão de Pessoas"
+msgstr "Plano de gestão de pessoas"
 
 #, python-brace-format
 msgid "Import at most {value0} needs at a time."
@@ -23696,10 +23696,10 @@ msgid "Needs inventory (XLSX)"
 msgstr "Inventário de necessidades (XLSX)"
 
 msgid "Goals and actions plan (XLSX)"
-msgstr "Plano de Metas e Ações (XLSX)"
+msgstr "Plano de metas e ações (XLSX)"
 
 msgid "Personnel plan (XLSX)"
-msgstr "Plano de Gestão de Pessoas (XLSX)"
+msgstr "Plano de gestão de pessoas (XLSX)"
 
 msgid "Destination of accepted needs"
 msgstr "Destinação das necessidades aceitas"
@@ -26795,9 +26795,9 @@ msgstr ""
 
 msgid ""
 "In the Actions section, download the needs inventory, the goals and actions "
-"plan and the personnel plan as spreadsheets, following the SISP PDTIC "
-"annexes. Personnel actions can meet ICT staff needs."
-msgstr "Na seção Ações, baixe o inventário de necessidades, o Plano de Metas e Ações e o Plano de Gestão de Pessoas em planilhas, conforme os anexos do PDTIC do SISP. Ações de pessoal podem atender necessidades de pessoal de TIC."
+"plan and the personnel plan as spreadsheets. Personnel actions can meet ICT "
+"staff needs."
+msgstr "Na seção Ações, baixe o inventário de necessidades, o plano de metas e ações e o plano de gestão de pessoas em planilhas. Ações de pessoal podem atender necessidades de pessoal de TIC."
 
 msgid ""
 "Review the pending items and submit the draft to the third deliberation. In "

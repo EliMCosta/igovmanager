@@ -1,7 +1,7 @@
 """Spreadsheet exchange for ICT planning (plan annexes travel as spreadsheets).
 
 Exports: the prioritized needs inventory, the goals and actions plan and the personnel plan of
-one plan revision (the SISP PDTIC annexes), limited to what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the
+one plan revision (the usual ICT plan annexes), limited to what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the
 need form would create them (same contributor, unit and campaign rules), all or nothing.
 """
 
@@ -48,7 +48,7 @@ INVENTORY_HEADERS = (
     gettext_lazy("Aligned institutional objectives"),
     gettext_lazy("Reason for postponing"),
 )
-# SISP "Plano de Metas e Ações": one row per need met by an action.
+# Goals and actions plan: one row per need met by an action.
 ACTION_HEADERS = (
     gettext_lazy("Need"),
     gettext_lazy("Operational objective"),
