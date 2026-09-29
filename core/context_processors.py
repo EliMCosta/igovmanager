@@ -116,6 +116,7 @@ def navigation_context(request):
             for capability in (
                 CapabilityCode.SETTINGS_UNITS_MANAGE,
                 CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+                CapabilityCode.SETTINGS_FLOWS_MANAGE,
                 CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
                 CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
             )

@@ -120,3 +120,8 @@ See [Frontend and localization](../development/frontend.md) for the `rename_mess
 | Plan action | A plan commitment aligned to exactly one strategic, tactical or operational objective; executed by projects, standalone activities, routines, or a combination. Goal is optional. |
 | Routine | Independent recurring work with a fixed, versioned calendar and explicit activation; can also execute plan actions. |
 | Routine occurrence | One immutable nominal date and schedule version, linked to one ordinary task. Completion does not move the calendar. |
+| Flow type | A kind of record that can run configurable flows (`work.flow_types`), such as procurement or contract renewal. Registered in code by the module that owns the record. |
+| Flow template | `FlowTemplate`: the steps of a flow type, with durations in working days, predecessors, responsibility and safety margin; configured in Settings. One active default per type. |
+| Flow run | `FlowRun`: one execution of a template for one record, with a frozen copy of the steps (`FlowRunStep`), one task per step, a baseline, and a projected end compared with the target date (on track, at risk, late). |
+| Latest start | Target date minus the template's critical path and safety margin, in working days of the institutional calendar: the last day to start a flow and still finish on time. |
+| Institutional calendar | `CalendarDay`: non-working (or exceptional working) days used by every flow; project calendars are separate. |

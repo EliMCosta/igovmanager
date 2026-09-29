@@ -1,0 +1,13 @@
+{% extends "management/base.html" %}{% load i18n %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header-main"><h1>{{ title }}</h1><p>{% translate "Each step becomes a task when a flow starts. Durations are working days of the institutional calendar." %}</p></div><div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{{ cancel_url }}">{% translate "Back" %}</a></div></header>
+<form method="post" class="panel" novalidate data-track-unsaved>{% csrf_token %}
+{% include "management/_form_fields.html" with form=form %}
+<hr><h2 class="text-base">{% translate "Steps" %}</h2>
+<p class="text-sm text-muted">{% translate "Choose one of assignee, role or capability per step; the unit defaults to the unit of the record. Codes identify steps in dependencies and in the duration history — keep them stable. Empty extra rows are ignored; save to get more rows." %}</p>
+{{ formset.management_form }}{% if formset.non_form_errors %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
+{% for step_form in formset %}<fieldset class="border rounded p-4 mb-4"><legend>{% if step_form.instance.created_at %}{{ step_form.instance.position }}. {{ step_form.instance.title }}{% else %}{% translate "New step" %}{% endif %}</legend>{% include "management/_form_fields.html" with form=step_form %}</fieldset>{% endfor %}
+<div class="form-actions-sticky"><button class="ui-button ui-button-primary">{% translate "Save" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span></div>
+</form>
+{% endblock %}

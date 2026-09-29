@@ -298,6 +298,9 @@ def close_contract(*, actor, contract: Contract, reason: str) -> Contract:
         "CLOSE",
         metadata={"from": previous, "previous_phase": previous_phase, "reason": reason},
     )
+    from work.flows import cancel_for_subject
+
+    cancel_for_subject("contract-renewal", contract.pk, actor=actor, reason=reason)
     return contract
 
 

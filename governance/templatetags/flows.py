@@ -1,0 +1,59 @@
+from django import template
+from django.db.models import Case, IntegerField, Value, When
+
+from core.permissions import has_action_capability
+from work import flows
+from work.flow_models import FlowRun, FlowRunState, FlowTemplate
+from work.flow_types import get_flow_type
+from work.models import TERMINAL_TASK_STATUSES
+from work.project_services import WorkCalendar
+
+register = template.Library()
+
+
+@register.inclusion_tag("management/_flow_run_panel.html", takes_context=True)
+def flow_panel(context, flow_type_code, subject):
+    """Current (or latest) flow of a record, with the start action and its latest start date."""
+    flow_type = get_flow_type(flow_type_code)
+    user = context["request"].user
+    run = (
+        FlowRun.objects.filter(flow_type=flow_type_code, subject_id=str(subject.pk))
+        .select_related("template")
+        .order_by(
+            Case(
+                When(state=FlowRunState.RUNNING, then=Value(0)), default=Value(1), output_field=IntegerField()
+            ),
+            "-started_on",
+        )
+        .first()
+    )
+    running = run is not None and run.state == FlowRunState.RUNNING
+    steps, done = [], 0
+    if run is not None:
+        steps = list(run.steps.select_related("task").order_by("projected_start", "position"))
+        done = sum(step.task.status in TERMINAL_TASK_STATUSES for step in steps)
+    templates = FlowTemplate.objects.filter(flow_type=flow_type_code, active=True)
+    can_start = bool(
+        not running
+        and flow_type.is_open(subject)
+        and templates.exists()
+        and has_action_capability(
+            user, flow_type.operate_capability, "update", unit_id=str(flow_type.unit_id(subject) or "")
+        )
+    )
+    deadline = None
+    default = flows.default_template(flow_type_code)
+    if not running and default is not None and flow_type.is_open(subject):
+        deadline = flows.start_deadline(flow_type, default, subject, WorkCalendar.institutional())
+    return {
+        "flow_type": flow_type,
+        "subject": subject,
+        "run": run,
+        "running": running,
+        "done": done,
+        "total": len(steps),
+        "next_steps": [step for step in steps if step.task.status not in TERMINAL_TASK_STATUSES][:3],
+        "can_start": can_start,
+        "deadline": deadline,
+        "today": flows.timezone.localdate(),
+    }

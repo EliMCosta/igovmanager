@@ -375,6 +375,9 @@ ITEMS = {
     "reference-values": NavigationItem(
         "reference-values", gettext_lazy("Auxiliary lists"), "management:reference-value-list", "settings"
     ),
+    "settings-flows": NavigationItem(
+        "settings-flows", gettext_lazy("Configurable flows"), "management:flow-template-list", "settings"
+    ),
 }
 
 
@@ -450,6 +453,7 @@ READ_RULES = {
         _CODE.COMPLIANCE_ASSURANCE_READ,
         action="export",
     ),
+    "settings-flows": _read(_CODE.SETTINGS_FLOWS_MANAGE, action="update", global_only=True),
     "jobs": _read(_CODE.JOBS_VIEW, global_only=True),
     "audit": _read(_CODE.AUDIT_VIEW, global_only=True),
 }
@@ -570,6 +574,8 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:supplier-list",
         "management:task-list",
         "management:routine-list",
+        "management:flow-run-list",
+        "management:flow-template-list",
         "management:topology-inventory-list",
         "management:unit-list",
         "management:user-list",
@@ -630,6 +636,10 @@ for _service_route in (
     )
 _route("management", "unit-scope-select", "index")
 _route("management", "global-search", "index")
+_route("management", "flow-run-list", "tasks", gettext_lazy("Flows"))
+_route("management", "flow-run-detail", "tasks", gettext_lazy("Flow"), label_source="run.subject_label")
+_route("management", "flow-run-start", "tasks", gettext_lazy("Start flow"))
+_route("management", "flow-run-cancel", "tasks")
 for _routine_route in (
     "routine-list",
     "routine-create",
@@ -1476,6 +1486,18 @@ _routes(
         "integration-reconcile",
     ),
 )
+_route("management", "flow-template-list", "settings-flows")
+_route("management", "flow-template-create", "settings-flows", gettext_lazy("New flow template"))
+_route(
+    "management",
+    "flow-template-detail",
+    "settings-flows",
+    gettext_lazy("Flow template"),
+    label_source="template.name",
+)
+_route("management", "flow-template-edit", "settings-flows", gettext_lazy("Edit flow template"))
+_route("management", "flow-template-duplicate", "settings-flows")
+_route("management", "flow-calendar", "settings-flows", gettext_lazy("Institutional calendar"))
 _route("management", "reference-value-list", "reference-values")
 for _route_name, _label in (
     ("reference-value-create", gettext_lazy("New selection value")),

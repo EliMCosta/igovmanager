@@ -766,6 +766,11 @@ class Task(TimeStampedUUIDModel):
         return self.status in TERMINAL_TASK_STATUSES
 
     @property
+    def completion_managed_by_source(self) -> bool:
+        # Flow steps are executed here; their source observes completion to reproject the run.
+        return self.source_managed and self.source_type != "work.flowrun"
+
+    @property
     def unassigned_label(self):
         return (
             gettext("Task pool")
@@ -1309,6 +1314,13 @@ def with_schedule_rollups(queryset):
     )
 
 
+from .flow_models import (  # noqa: E402, F401
+    CalendarDay,
+    FlowRun,
+    FlowRunStep,
+    FlowTemplate,
+    FlowTemplateStep,
+)
 from .routine_models import (  # noqa: E402, F401
     PlanningActionRoutineLink,
     PlanningActionTaskLink,

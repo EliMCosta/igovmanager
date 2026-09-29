@@ -397,3 +397,12 @@ def update_project_hierarchy(sender, instance, raw=False, **kwargs):
         rollup(instance.project)
         if instance.structure_type == "PACKAGE":
             instance.refresh_from_db()
+
+
+@receiver(post_save, sender=Task)
+def reproject_flow(sender, instance, created=False, raw=False, **kwargs):
+    # Creation happens inside start_run, which already planned the dates.
+    if not raw and not created and instance.source_type == "work.flowrun":
+        from .flows import schedule_reprojection
+
+        schedule_reprojection(instance)

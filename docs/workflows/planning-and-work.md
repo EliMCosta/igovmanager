@@ -135,3 +135,7 @@ Sources: [planning execution](../../governance/services/pdca.py), [task transiti
 ## Flexible execution and routines
 
 See [Flexible planning execution and recurring work](flexible-execution.md) for direct alignment at any objective level, standalone activities, routines, authorization and recovery.
+
+## Configurable flows
+
+See [Configurable flows](configurable-flows.md) for step templates (such as procurement and contract renewal) that create dated tasks, project the end of the flow and alert on late starts.

@@ -265,6 +265,7 @@ class CapabilityCode(models.TextChoices):
         "settings.reference-data.manage",
         gettext_lazy("Manage auxiliary lists"),
     )
+    SETTINGS_FLOWS_MANAGE = "settings.flows.manage", gettext_lazy("Manage configurable flows")
     SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", gettext_lazy("See Integrations")
     SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", gettext_lazy("Manage Integrations")
     SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", gettext_lazy("View permissions catalog")
@@ -496,6 +497,10 @@ CAPABILITY_METADATA = {
         CapabilityCategory.SETTINGS,
         gettext_lazy("Maintain values used in selection fields."),
     ),
+    CapabilityCode.SETTINGS_FLOWS_MANAGE: (
+        CapabilityCategory.SETTINGS,
+        gettext_lazy("Maintain flow templates, their steps and the institutional calendar."),
+    ),
     CapabilityCode.SETTINGS_INTEGRATIONS_VIEW: (
         CapabilityCategory.SETTINGS,
         gettext_lazy("Consult connections, synchronizations and conflicts."),
@@ -540,6 +545,7 @@ CONFIGURATION_CAPABILITIES = frozenset(
         CapabilityCode.SETTINGS_USERS_MANAGE,
         CapabilityCode.SETTINGS_UNITS_MANAGE,
         CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+        CapabilityCode.SETTINGS_FLOWS_MANAGE,
         CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
         CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
     }

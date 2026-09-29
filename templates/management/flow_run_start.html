@@ -1,0 +1,6 @@
+{% extends "management/base.html" %}{% load i18n %}
+{% block title %}{% translate "Start flow" %}{% endblock %}
+{% block content %}
+<header class="page-header"><div class="page-header-main"><h1>{% translate "Start flow" %}</h1><p>{{ flow_type.label }} · <a href="{{ subject_url }}">{{ subject }}</a></p></div><div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{{ subject_url }}">{% translate "Back" %}</a></div></header>
+<form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<p class="text-sm text-muted">{% translate "Every step of the template becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish." %}</p><button class="ui-button ui-button-primary">{% translate "Start flow" %}</button></form>
+{% endblock %}

@@ -1239,7 +1239,7 @@ def prepare_task_transition(
         task.status_note = justification
     elif action == "done":
         _require_task_executor(actor, task)
-        if task.source_managed:
+        if task.completion_managed_by_source:
             raise ValidationError(gettext("Complete this task in the source module."))
         if task.project_id and task.status == TaskStatus.TODO and task.project.status != ProjectStatus.ACTIVE:
             raise ValidationError(gettext("Activate the project before performing the task."))
@@ -1700,7 +1700,7 @@ def configure_pool_policy(
 def _source_defaults(spec: SourceTaskSpec) -> dict:
     from core.audit import json_value
 
-    return {
+    defaults = {
         "title": spec.title[:240],
         "description": spec.description,
         "unit_id": spec.unit_id,
@@ -1718,6 +1718,9 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
         "source_managed": True,
         "source_snapshot": json_value(spec.snapshot),
     }
+    if spec.start_date is not None:
+        defaults["start_date"] = spec.start_date
+    return defaults
 
 
 def _same_source_value(field: str, current, value) -> bool:

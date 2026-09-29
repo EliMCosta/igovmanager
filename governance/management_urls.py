@@ -32,12 +32,20 @@ from governance.management_views import (
     supplier_evaluations,
     topology,
 )
-from work import board_views, ppm_views, project_views, routine_views, scrum_views
+from work import board_views, flow_views, ppm_views, project_views, routine_views, scrum_views
 from work import views as work_views
 
 app_name = "management"
 
 urlpatterns = [
+    path("tasks/flows/", flow_views.flow_run_list, name="flow-run-list"),
+    path("tasks/flows/<uuid:pk>/", flow_views.flow_run_detail, name="flow-run-detail"),
+    path("tasks/flows/<uuid:pk>/cancel/", flow_views.flow_run_cancel, name="flow-run-cancel"),
+    path(
+        "tasks/flows/start/<slug:flow_type>/<str:subject_id>/",
+        flow_views.flow_run_start,
+        name="flow-run-start",
+    ),
     path("tasks/routines/", routine_views.routine_list, name="routine-list"),
     path("tasks/routines/create/", routine_views.routine_edit, name="routine-create"),
     path("tasks/routines/<uuid:pk>/", routine_views.routine_detail, name="routine-detail"),
@@ -1216,6 +1224,16 @@ urlpatterns = [
         "settings/assignments/<uuid:pk>/remove/",
         settings.role_assignment_delete,
         name="role-assignment-delete",
+    ),
+    path("settings/flows/", flow_views.flow_template_list, name="flow-template-list"),
+    path("settings/flows/create/", flow_views.flow_template_edit, name="flow-template-create"),
+    path("settings/flows/calendar/", flow_views.flow_calendar, name="flow-calendar"),
+    path("settings/flows/<uuid:pk>/", flow_views.flow_template_detail, name="flow-template-detail"),
+    path("settings/flows/<uuid:pk>/edit/", flow_views.flow_template_edit, name="flow-template-edit"),
+    path(
+        "settings/flows/<uuid:pk>/duplicate/",
+        flow_views.flow_template_duplicate,
+        name="flow-template-duplicate",
     ),
     path("settings/lists/", settings.reference_value_list, name="reference-value-list"),
     path("settings/lists/create/", settings.reference_value_edit, name="reference-value-create"),

@@ -272,15 +272,24 @@ class _RollupRow(SimpleNamespace):
 
 
 class WorkCalendar:
-    def __init__(self, project):
-        self.exceptions = {
-            exception.date: exception.working for exception in project.calendar_exceptions.all()
-        }
+    def __init__(self, project=None, *, exceptions=None):
+        if exceptions is None:
+            exceptions = {
+                exception.date: exception.working for exception in project.calendar_exceptions.all()
+            }
+        self.exceptions = exceptions
         # Sorted dates with a running sum of each exception's deviation from the weekday rule.
         self._dates = sorted(self.exceptions)
         self._deviation = [0]
         for day in self._dates:
             self._deviation.append(self._deviation[-1] + int(self.exceptions[day]) - int(day.weekday() < 5))
+
+    @classmethod
+    def institutional(cls):
+        """Weekdays adjusted by the institutional calendar; used by flows, not by projects."""
+        from .flow_models import CalendarDay
+
+        return cls(exceptions=dict(CalendarDay.objects.values_list("date", "working")))
 
     def working(self, day):
         return self.exceptions.get(day, day.weekday() < 5)

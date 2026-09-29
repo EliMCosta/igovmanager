@@ -1,0 +1,148 @@
+"""Governance records that run configurable flows (see work.flow_types)."""
+
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext_lazy
+
+from core.models import CapabilityCode
+from core.permissions import scope_queryset
+from work.flow_types import register_flow_type
+
+
+class ProcurementFlow:
+    code = "procurement"
+    label = gettext_lazy("Procurement")
+    operate_capability = CapabilityCode.PLANNING_MANAGE
+
+    @property
+    def model(self):
+        from governance.models import PlanningProcurement
+
+        return PlanningProcurement
+
+    def target_date(self, subject):
+        contract = subject.demand.source_contract
+        return contract.current_end_date if contract else None
+
+    def unit_id(self, subject):
+        return str(subject.demand.unit_id)
+
+    def url(self, subject):
+        return reverse("management:planning-value-detail", args=["procurements", subject.pk])
+
+    def can_view(self, *, user, subject):
+        from governance.services.planning_value import visible
+
+        return visible(user, self.model).filter(pk=subject.pk).exists()
+
+    def is_open(self, subject):
+        # Steps after the award (e.g. follow-up) keep running once the procurement is contracted.
+        return subject.state != "CANCELLED"
+
+    def on_start(self, run, *, actor):
+        return None
+
+    def on_cancel(self, run, *, actor):
+        return None
+
+    def on_complete(self, run, *, actor):
+        return None
+
+    def recipients(self, subject):
+        return {subject.demand.owner}
+
+    def pending_start(self, until):
+        return None
+
+
+class ContractRenewalFlow:
+    code = "contract-renewal"
+    label = gettext_lazy("Contract renewal")
+    operate_capability = CapabilityCode.CONTRACTS_MANAGE
+
+    @property
+    def model(self):
+        from governance.models import Contract
+
+        return Contract
+
+    def target_date(self, subject):
+        return subject.current_end_date
+
+    def unit_id(self, subject):
+        return str(subject.unit_id)
+
+    def url(self, subject):
+        return reverse("management:contract-detail", args=[subject.pk])
+
+    def can_view(self, *, user, subject):
+        return scope_queryset(self.model.objects.filter(pk=subject.pk), user).exists()
+
+    def is_open(self, subject):
+        from governance.models import ContractStatus
+
+        return subject.active and subject.status not in {ContractStatus.CLOSED, ContractStatus.WILL_NOT_RENEW}
+
+    def on_start(self, run, *, actor):
+        # The existing renewal state reads this date: the contract shows as "Renewal" from now on.
+        contract = self.model.objects.get(pk=run.subject_id)
+        if contract.renewal_started_at is None:
+            contract.renewal_started_at = run.started_on
+            contract.save(update_fields=["renewal_started_at", "updated_at"])
+
+    def on_cancel(self, run, *, actor):
+        self._clear_renewal_start(run)
+
+    def on_complete(self, run, *, actor):
+        # The renewal is done: the contract leaves the "Renewal" state and start alerts see it again.
+        self._clear_renewal_start(run)
+
+    def _clear_renewal_start(self, run):
+        # Only clear the date this run set; an earlier manual date stays.
+        contract = self.model.objects.filter(pk=run.subject_id, renewal_started_at=run.started_on).first()
+        if contract is not None:
+            contract.renewal_started_at = None
+            contract.save(update_fields=["renewal_started_at", "updated_at"])
+
+    def recipients(self, subject):
+        from governance.models import ContractAssignmentRole
+
+        return {
+            assignment.user
+            for assignment in subject.assignments.filter(
+                active=True,
+                user__isnull=False,
+                role__in=[
+                    ContractAssignmentRole.MANAGER,
+                    ContractAssignmentRole.INSPECTOR,
+                    ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
+                ],
+            ).select_related("user")
+        }
+
+    def pending_start(self, until):
+        from governance.models import ContractStatus
+
+        return (
+            self.model.objects.filter(
+                active=True,
+                renewal_started_at__isnull=True,
+                current_end_date__gte=timezone.localdate(),
+                current_end_date__lte=until,
+            )
+            .exclude(
+                status__in=[
+                    ContractStatus.CLOSED,
+                    ContractStatus.WILL_NOT_RENEW,
+                    ContractStatus.NEW_PROCUREMENT,
+                    ContractStatus.RENEWING,
+                ]
+            )
+            .select_related("supplier")
+            .order_by("current_end_date", "pk")
+        )
+
+
+def register():
+    register_flow_type(ProcurementFlow())
+    register_flow_type(ContractRenewalFlow())

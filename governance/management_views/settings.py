@@ -58,6 +58,7 @@ from governance.models import (
     ReferenceValueKind,
 )
 from integrations.models import GLPIConnection
+from work.flow_models import FlowTemplate
 
 
 def _require_config_action(request, capability: str, action: str) -> None:
@@ -125,6 +126,7 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
         CapabilityCode.SETTINGS_USERS_MANAGE,
         CapabilityCode.SETTINGS_UNITS_MANAGE,
         CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE,
+        CapabilityCode.SETTINGS_FLOWS_MANAGE,
         CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
         CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
     )
@@ -157,6 +159,10 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
             or has_action_capability(
                 request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "read", unit_id=""
             ),
+            "can_manage_flows": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id=""
+            ),
+            "flow_template_count": FlowTemplate.objects.filter(active=True).count(),
             "can_view_reference_data": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "read", unit_id=""
             ),

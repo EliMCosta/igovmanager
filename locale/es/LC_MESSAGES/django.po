@@ -35808,3 +35808,355 @@ msgstr "Revisar cobertura de planificación"
 
 msgid "No context references visible."
 msgstr "No hay referencias de contexto visibles."
+
+msgid "Configurable flows"
+msgstr "Flujos configurables"
+
+msgid "Manage configurable flows"
+msgstr "Gestionar flujos configurables"
+
+msgid "Maintain flow templates, their steps and the institutional calendar."
+msgstr "Mantener plantillas de flujo, sus pasos y el calendario institucional."
+
+msgid "Flows"
+msgstr "Flujos"
+
+msgid "Flow"
+msgstr "Flujo"
+
+msgid "Start flow"
+msgstr "Iniciar flujo"
+
+msgid "New flow template"
+msgstr "Nueva plantilla de flujo"
+
+msgid "Flow template"
+msgstr "Plantilla de flujo"
+
+msgid "Edit flow template"
+msgstr "Editar plantilla de flujo"
+
+msgid "Institutional calendar"
+msgstr "Calendario institucional"
+
+msgid "Contract renewal"
+msgstr "Renovación contractual"
+
+msgid "Procurement cancelled."
+msgstr "Adquisición cancelada."
+
+#, python-format
+msgid "%(label)s flow"
+msgstr "Flujo de %(label)s"
+
+msgid "Open flow"
+msgstr "Abrir flujo"
+
+msgid "Projected end"
+msgstr "Fin proyectado"
+
+#, python-format
+msgid "%(done)s of %(total)s steps closed"
+msgstr "%(done)s de %(total)s pasos cerrados"
+
+msgid "until"
+msgstr "hasta"
+
+msgid "Last flow"
+msgstr "Último flujo"
+
+msgid "Latest start to finish before the target date"
+msgstr "Fecha límite de inicio para terminar antes de la fecha objetivo"
+
+msgid "No flow started."
+msgstr "Ningún flujo iniciado."
+
+msgid "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project."
+msgstr "Feriados y demás días no laborables (o días laborables excepcionales) usados por todos los flujos. Los calendarios de proyecto se mantienen por proyecto."
+
+msgid "Templates"
+msgstr "Plantillas"
+
+msgid "Add day"
+msgstr "Agregar día"
+
+msgid "No calendar exceptions: flows count Monday to Friday."
+msgstr "Sin excepciones en el calendario: los flujos cuentan de lunes a viernes."
+
+msgid "Started on"
+msgstr "Iniciado el"
+
+msgid "Open record"
+msgstr "Abrir registro"
+
+msgid "Completed on"
+msgstr "Completado el"
+
+msgid "Planned end"
+msgstr "Fin previsto"
+
+msgid "Slack (working days)"
+msgstr "Holgura (días hábiles)"
+
+msgid "Projected / actual"
+msgstr "Proyectado / real"
+
+msgid "Delay (working days)"
+msgstr "Retraso (días hábiles)"
+
+msgid "Cancel flow"
+msgstr "Cancelar flujo"
+
+msgid "Cancel flow and its open tasks"
+msgstr "Cancelar el flujo y sus tareas abiertas"
+
+msgid "Configurable flows in progress, projected from the actual progress of their steps."
+msgstr "Flujos configurables en curso, proyectados a partir del avance real de sus pasos."
+
+msgid "Flows that should already have started"
+msgstr "Flujos que ya deberían haber comenzado"
+
+msgid "Latest start"
+msgstr "Fecha límite de inicio"
+
+msgid "Flow type"
+msgstr "Tipo de flujo"
+
+msgid "No flows in this view."
+msgstr "Ningún flujo en esta vista."
+
+msgid "Every step of the template becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish."
+msgstr "Cada paso de la plantilla se convierte ahora en una tarea, con fechas previstas; los pasos siguientes se reprograman a medida que terminan los anteriores."
+
+#, python-format
+msgid "%(count)s working day on the critical path"
+msgid_plural "%(count)s working days on the critical path"
+msgstr[0] "%(count)s día hábil en la ruta crítica"
+msgstr[1] "%(count)s días hábiles en la ruta crítica"
+
+msgid "Safety margin"
+msgstr "Margen de seguridad"
+
+msgid "Default"
+msgstr "Predeterminada"
+
+#, python-format
+msgid "%(count)s running flow keeps the steps it started with."
+msgid_plural "%(count)s running flows keep the steps they started with."
+msgstr[0] "%(count)s flujo en curso mantiene los pasos con los que comenzó."
+msgstr[1] "%(count)s flujos en curso mantienen los pasos con los que comenzaron."
+
+msgid "Simulation for a flow started today, using the institutional calendar. History shows the actual working days of finished flows of this type."
+msgstr "Simulación de un flujo iniciado hoy, con el calendario institucional. El historial muestra los días hábiles reales de los flujos terminados de este tipo."
+
+msgid "Estimate"
+msgstr "Estimación"
+
+msgid "History (median · P80)"
+msgstr "Historial (mediana · P80)"
+
+msgid "Simulated period"
+msgstr "Período simulado"
+
+msgid "Unit of the record"
+msgstr "Unidad del registro"
+
+msgid "No steps."
+msgstr "Ningún paso."
+
+msgid "Each step becomes a task when a flow starts. Durations are working days of the institutional calendar."
+msgstr "Cada paso se convierte en una tarea cuando comienza un flujo. Las duraciones son días hábiles del calendario institucional."
+
+msgid "Choose one of assignee, role or capability per step; the unit defaults to the unit of the record. Codes identify steps in dependencies and in the duration history — keep them stable. Empty extra rows are ignored; save to get more rows."
+msgstr "Elija un responsable, rol o capacidad por paso; la unidad predeterminada es la del registro. Los códigos identifican los pasos en las dependencias y en el historial de duraciones: manténgalos estables. Las filas adicionales vacías se ignoran; guarde para obtener más filas."
+
+msgid "New step"
+msgstr "Nuevo paso"
+
+msgid "Templates of steps, durations and responsibilities. Starting a flow creates every step as a task and projects its end."
+msgstr "Plantillas de pasos, duraciones y responsabilidades. Iniciar un flujo crea cada paso como tarea y proyecta su fin."
+
+msgid "New template"
+msgstr "Nueva plantilla"
+
+msgid "Critical path (working days)"
+msgstr "Ruta crítica (días hábiles)"
+
+msgid "No flow templates yet. Create one per flow type and mark it as the default."
+msgstr "Aún no hay plantillas de flujo. Cree una por tipo de flujo y márquela como predeterminada."
+
+msgid "Define the steps, durations and people of each flow and the institutional calendar."
+msgstr "Defina los pasos, las duraciones y las personas de cada flujo y el calendario institucional."
+
+msgid "active template"
+msgid_plural "active templates"
+msgstr[0] "plantilla activa"
+msgstr[1] "plantillas activas"
+
+msgid "Step codes separated by commas. Blank: previous step. \"-\": starts with the flow."
+msgstr "Códigos de los pasos separados por comas. En blanco: paso anterior. \"-\": comienza con el flujo."
+
+msgid "The date the flow must be finished by; the projection is compared with it."
+msgstr "Fecha en la que el flujo debe haber terminado; la proyección se compara con ella."
+
+msgid "Institutional calendar day"
+msgstr "Día del calendario institucional"
+
+msgid "Safety margin (working days)"
+msgstr "Margen de seguridad (días hábiles)"
+
+msgid "Slack below this margin marks a run at risk and anticipates the latest start."
+msgstr "Una holgura inferior a este margen marca la ejecución en riesgo y adelanta la fecha límite de inicio."
+
+msgid "Default for the flow type"
+msgstr "Predeterminada para el tipo de flujo"
+
+msgid "Flow templates"
+msgstr "Plantillas de flujo"
+
+msgid "Select a registered flow type."
+msgstr "Seleccione un tipo de flujo registrado."
+
+msgid "An inactive template cannot be the default."
+msgstr "Una plantilla inactiva no puede ser la predeterminada."
+
+msgid "Use letters, digits, dot, dash or _."
+msgstr "Use letras, dígitos, punto, guion o _."
+
+msgid "Stable identifier; keeps historical durations comparable."
+msgstr "Identificador estable; mantiene comparables las duraciones históricas."
+
+msgid "Empty: the unit of the record the flow runs for."
+msgstr "En blanco: la unidad del registro para el que se ejecuta el flujo."
+
+msgid "Estimated duration (working days)"
+msgstr "Duración estimada (días hábiles)"
+
+msgid "Predecessors"
+msgstr "Predecesores"
+
+msgid "Flow step"
+msgstr "Paso del flujo"
+
+msgid "Flow steps"
+msgstr "Pasos del flujo"
+
+msgid "Select one assignee, role or capability."
+msgstr "Seleccione un responsable, rol o capacidad."
+
+msgid "Flow run"
+msgstr "Ejecución de flujo"
+
+msgid "Flow runs"
+msgstr "Ejecuciones de flujo"
+
+msgid "Planned start"
+msgstr "Inicio previsto"
+
+msgid "Projected start"
+msgstr "Inicio proyectado"
+
+msgid "Flow run step"
+msgstr "Paso de la ejecución de flujo"
+
+msgid "Flow run steps"
+msgstr "Pasos de la ejecución de flujo"
+
+msgid "Flow template saved."
+msgstr "Plantilla de flujo guardada."
+
+msgid "Template duplicated as inactive; review it before activating."
+msgstr "Plantilla duplicada como inactiva; revísela antes de activarla."
+
+msgid "Calendar day removed."
+msgstr "Día del calendario eliminado."
+
+msgid "Calendar day saved."
+msgstr "Día del calendario guardado."
+
+msgid "Flow started and its tasks created."
+msgstr "Flujo iniciado y sus tareas creadas."
+
+msgid "Flow cancelled; its open tasks were cancelled."
+msgstr "Flujo cancelado; sus tareas abiertas fueron canceladas."
+
+msgid "This flow is no longer running."
+msgstr "Este flujo ya no está en ejecución."
+
+msgid "Every step was cancelled."
+msgstr "Todos los pasos fueron cancelados."
+
+#, python-brace-format
+msgid "Step code {code} is repeated."
+msgstr "El código de paso {code} está repetido."
+
+msgid "A flow needs at least one step."
+msgstr "Un flujo necesita al menos un paso."
+
+#, python-brace-format
+msgid "Step {code} depends on unknown step {predecessor}."
+msgstr "El paso {code} depende del paso desconocido {predecessor}."
+
+#, python-brace-format
+msgid "Step {code} cannot depend on itself."
+msgstr "El paso {code} no puede depender de sí mismo."
+
+#, python-brace-format
+msgid "The steps {codes} form a dependency cycle."
+msgstr "Los pasos {codes} forman un ciclo de dependencia."
+
+#, python-brace-format
+msgid "{name} (copy)"
+msgstr "{name} (copia)"
+
+msgid "You cannot operate flows for this record."
+msgstr "No puede operar flujos de este registro."
+
+msgid "Unknown flow type."
+msgstr "Tipo de flujo desconocido."
+
+msgid "This record no longer accepts a flow."
+msgstr "Este registro ya no admite un flujo."
+
+msgid "A flow is already running for this record."
+msgstr "Ya hay un flujo en curso para este registro."
+
+msgid "Select an active template of this flow type."
+msgstr "Seleccione una plantilla activa de este tipo de flujo."
+
+#, python-brace-format
+msgid "Flow late: {value0}"
+msgstr "Flujo atrasado: {value0}"
+
+#, python-brace-format
+msgid "Flow at risk: {value0}"
+msgstr "Flujo en riesgo: {value0}"
+
+#, python-brace-format
+msgid "Projected end {value0}; target {value1}."
+msgstr "Fin proyectado {value0}; objetivo {value1}."
+
+msgid "Explain why the flow is cancelled."
+msgstr "Explique por qué se cancela el flujo."
+
+msgid "Reprojection failed. It will be retried by the daily job."
+msgstr "La reproyección falló. La rutina diaria la volverá a intentar."
+
+msgid "The record was closed."
+msgstr "El registro fue cerrado."
+
+msgid "Reprojection failed. Review the processing log."
+msgstr "La reproyección falló. Revise el registro de procesamiento."
+
+#, python-brace-format
+msgid "Start the flow for {value0}: deadline passed"
+msgstr "Inicie el flujo de {value0}: fecha límite vencida"
+
+#, python-brace-format
+msgid "Start the flow for {value0} by {value1}"
+msgstr "Inicie el flujo de {value0} antes del {value1}"
+
+#, python-brace-format
+msgid "{value0} working days of steps and {value1} of margin before {value2}."
+msgstr "{value0} días hábiles de pasos y {value1} de margen antes del {value2}."
+

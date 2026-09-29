@@ -1,0 +1,96 @@
+# Configurable flows
+
+A configurable flow is a sequence of dated steps that a record goes through, such as procurement or contract renewal. Each organization defines its own steps. Starting a flow creates every step as an ordinary task, and the flow is then reprojected from the real progress of those tasks. Flows are execution tracking. They do not change the state of the record they run for.
+
+```mermaid
+flowchart LR
+  T[Flow template<br/>steps, durations, predecessors] -->|start| R[Flow run<br/>frozen copy of the steps]
+  R --> K[One task per step]
+  K -->|closed / started| P[Reprojection]
+  P --> S{Projected end vs target}
+  S --> ON[On track]
+  S --> AR[At risk: slack below margin]
+  S --> L[Late: after target]
+```
+
+## Settings
+
+Administrators with **Manage configurable flows** (`settings.flows.manage`) maintain the flows under **Settings → Configurable flows**. The capability is granted to the Administrator role.
+
+- **Template.** Set the flow type, a name, a safety margin in working days, whether the template is active, and whether it is the default for its type. Only one active default is allowed per type. A template can optionally be linked to an IT process. Duplicate a template to build a variant; the copy starts inactive.
+- **Steps.** Each step has:
+  - an order and a stable code (the order number when left blank);
+  - a title;
+  - a duration in working days;
+  - exactly one of assignee, role or capability;
+  - an optional unit (by default, the unit of the record);
+  - predecessors: comma-separated codes. When left blank, the step depends on the previous step. Enter `-` for a step that starts with the flow.
+
+  Parallel branches are allowed. Cycles, unknown codes and self-dependencies are rejected.
+- **Detail.** The detail page shows:
+  - the critical path in working days;
+  - a simulation of the flow started today;
+  - for each step code, the median and 80th percentile of the actual working days taken by completed flows. Use these to calibrate the estimates.
+- **Institutional calendar.** Holidays and exceptional working days used by every flow. Monday to Friday are the default working days. Project calendars are separate.
+
+Editing a template never changes running flows: each run keeps its own copy of the steps.
+
+## Operation
+
+The record page shows the flow panel. For contracts this is the renewal flow; for procurements it is the procurement flow. **Start flow** requires the flow type's operate capability (`contracts.records.manage` or `governance.planning.manage`) in the record's unit. The target date defaults to the record's date: the contract's current end date, or for a procurement, the end date of the contract it replaces.
+
+When a flow starts:
+
+1. Every step becomes a task. The task gets the planned start and due dates, its assignee, role or capability, and a link to the run.
+2. The planned dates of each step become the step's baseline.
+3. For contract renewal, the contract's renewal start date is set, which moves its renewal state to "Renewing".
+
+Only one flow can run per record at a time.
+
+The assigned person finishes each step from its task page, with the usual permission and checklist checks. Completing the last open step completes the flow. Cancellation remains controlled by the flow.
+
+**Projection** runs when a flow task is saved (once, after the transaction commits) and again daily. It follows these rules:
+
+- A closed task keeps its actual dates. A cancelled task counts as a step that was skipped.
+- A started task ends no earlier than today.
+- A step that has not started begins on the working day after its latest predecessor ends, and never before today.
+
+The run is **late** when the projected end is after the target date. It is **at risk** when the slack before the target is below the safety margin. The run owner and the record's responsible people are notified when the status gets worse. A run completes when all its tasks are closed.
+
+**Latest start.** For types that report records needing a flow (contract renewal), the latest start is the target date minus the critical path minus the safety margin, in working days. Responsible people are alerted 30, 7 and 0 days before the latest start, and again after it has passed. Overdue starts are listed under **Tasks → Flows**, which also lists the runs visible to the user.
+
+A flow is cancelled, together with its open tasks, in these cases:
+
+- the operator cancels it and gives a reason;
+- the procurement is cancelled or the contract is closed;
+- the daily job finds that the record no longer accepts a flow.
+
+## Registering a new flow type
+
+A module adds a flow by registering an object that implements `work.flow_types.FlowType`. The engine, settings, tasks, projection and alerts need no change. See `governance/flow_types.py` for the two built-in types.
+
+```python
+from work.flow_types import register_flow_type
+
+class ChangeRequestFlow:
+    code = "change-request"                  # stable; stored on templates and runs
+    label = gettext_lazy("Change request")
+    operate_capability = CapabilityCode.CHANGES_MANAGE  # who starts or cancels, by unit
+
+    @property
+    def model(self): ...                     # the subject model
+    def target_date(self, subject): ...      # default target, or None
+    def unit_id(self, subject): ...          # scope for permissions and default step unit
+    def url(self, subject): ...              # the subject page
+    def can_view(self, *, user, subject): ...
+    def is_open(self, subject): ...          # False: the running flow is cancelled
+    def on_start(self, run, *, actor): ...   # optional side effect
+    def recipients(self, subject): ...       # users notified besides the run owner
+    def pending_start(self, until): ...      # subjects due by `until` with no run, or None
+
+register_flow_type(ChangeRequestFlow())      # in the app's ready()
+```
+
+To show the panel on the subject page, add `{% load flows %}{% flow_panel "change-request" subject %}`. Cancel the flow in the service that closes the subject: `work.flows.cancel_for_subject(code, subject.pk, actor=..., reason=...)`. The daily job also reconciles through `is_open`.
+
+Sources: [engine](../../work/flows.py), [models](../../work/flow_models.py), [registry](../../work/flow_types.py), [built-in types](../../governance/flow_types.py).

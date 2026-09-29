@@ -253,3 +253,27 @@ def _register_grc_adapters():
 
 
 _register_grc_adapters()
+
+
+class FlowStepAdapter:
+    """Steps of a configurable flow: operational work, visible to whoever may execute it."""
+
+    source_type = "work.flowrun"
+
+    def planning_policy(self, task) -> str:
+        return "CONTEXT"
+
+    def can_view(self, *, user, task) -> bool:
+        return True
+
+    def visibility_q(self, *, user, grants):
+        from django.db.models import Q
+
+        return Q(), Q(pk__in=[])
+
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
+        # The run froze the template's responsibility; local reassignment is allowed.
+        return None
+
+
+register_adapter(FlowStepAdapter())

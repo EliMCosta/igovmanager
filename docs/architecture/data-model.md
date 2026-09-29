@@ -177,6 +177,21 @@ Derived tasks use source_type, source_object_id, unique source_key, and source_s
 
 Sources: [work models](../../work/models.py), [reconciliation](../../work/reconciliation.py), [planning links](../../work/planning.py).
 
+### Configurable flows
+
+```mermaid
+erDiagram
+    FlowTemplate ||--o{ FlowTemplateStep : defines
+    FlowTemplateStep }o--o{ FlowTemplateStep : precedes
+    FlowTemplate ||--o{ FlowRun : instantiates
+    FlowRun ||--o{ FlowRunStep : copies
+    FlowRunStep ||--|| Task : tracks
+```
+
+FlowTemplate stores a registered flow type code, a safety margin, an active flag, and the default flag (at most one active default per type). Its steps have unique codes and positions within the template, a duration of at least one working day, exactly one of assignee, required role, or required capability, and predecessor steps (validated as acyclic). A FlowRun references its subject logically through `flow_type` and `subject_id`; at most one RUNNING run exists per subject. FlowRunStep freezes the step definition at start (predecessors as codes), links the generated task (source type `work.flowrun`), and keeps baseline and projected dates. CalendarDay holds institutional calendar exceptions.
+
+Sources: [flow models](../../work/flow_models.py), [flow engine](../../work/flows.py).
+
 ## Publication, integration, and operations
 
 ```mermaid

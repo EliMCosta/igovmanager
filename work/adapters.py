@@ -24,6 +24,8 @@ class SourceTaskSpec:
     domain: str = ""
     source_url: str = ""
     due_date: date | None = None
+    # Left out of the managed fields when None, so existing sources keep user-set starts.
+    start_date: date | None = None
     priority: str = "NORMAL"
     kind: str = "EXECUTE"
     origin: str = "MODULE"

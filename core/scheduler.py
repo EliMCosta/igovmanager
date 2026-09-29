@@ -36,6 +36,8 @@ def schedule_periodic_jobs() -> int:
         "service_management.reviews", unique_key=f"service-management-reviews:{today}", priority=44
     )
     created += int(was_created)
+    _, was_created = BackgroundJob.enqueue("work.flows", unique_key=f"work-flows:{today}", priority=41)
+    created += int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "contract.renewal_alerts",
         unique_key=f"contract-renewal-alerts:{today}",

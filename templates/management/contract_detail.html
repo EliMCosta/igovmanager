@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n govtic %}
+{% load i18n govtic flows %}
 {% block title %}{% translate "Contract" %} {{ contract.display_number }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -72,6 +72,7 @@
 {% if procurement_lots %}<section class="panel mt-4"><h2>{% translate "Procurement lots" %}</h2><p>{% translate "This contract comprises the lots awarded to it." %}</p>{% for lot in procurement_lots %}<p><a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a> · {{ lot.awarded_on|default_if_none:'' }}</p>{% endfor %}</section>{% endif %}
 {% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link 'management:acquisition-items' hide %}<section class="panel mt-4"><h2>{% translate "Acquisition items" %}</h2><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?contract={{ contract.pk }}{% endscope_link %}">{% translate "View classified goods and services" %}</a></section>{% endmodule_link %}{% endif %}
 <section class="panel mt-4"><h2>{% translate "Risks" %}</h2>{% for item in contract.risks.all %}<div class="person-row">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span></div>{% empty %}<p>{% translate "No tied risk." %}</p>{% endfor %}</section>
+{% flow_panel "contract-renewal" contract %}
 {% include "management/_planning_relations.html" with planning_object=contract %}
 {% endblock %}
 

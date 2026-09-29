@@ -221,6 +221,10 @@ def save_record(actor, instance, values):
         for lot in instance.lots.filter(state="OPEN"):
             lot.state = "CANCELLED"
             lot.save()
+        if previous_state != "CANCELLED":
+            from work.flows import cancel_for_subject
+
+            cancel_for_subject("procurement", instance.pk, actor=actor, reason=_("Procurement cancelled."))
     # After the relations, so consolidated needs are part of the authorization check.
     if isinstance(instance, m.PlanningProcurement) and instance.state in {"SELECTION", "CONTRACTED"}:
         planning_assurance.require_procurement(instance)

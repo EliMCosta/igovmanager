@@ -92,6 +92,17 @@
         </div>
       </a>
       {% endif %}
+      {% if can_manage_flows %}
+      <a class="settings-card" href="{% scope_link %}{% url 'management:flow-template-list' %}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#processes"></use></svg></span>
+        <h3>{% translate "Configurable flows" %}</h3>
+        <p>{% translate "Define the steps, durations and people of each flow and the institutional calendar." %}</p>
+        <div class="settings-card-footer">
+          <span><strong>{{ flow_template_count }}</strong> {% blocktranslate count count=flow_template_count %}active template{% plural %}active templates{% endblocktranslate %}</span>
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
+        </div>
+      </a>
+      {% endif %}
       {% if can_view_reference_data %}
       <a class="settings-card" href="{% scope_link %}{% url 'management:reference-value-list' %}{% endscope_link %}">
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg></span>

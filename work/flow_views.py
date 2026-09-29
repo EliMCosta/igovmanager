@@ -1,0 +1,314 @@
+from datetime import timedelta
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Prefetch
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
+
+from core.models import CapabilityCode
+from governance.management_views.common import global_capabilities_required
+
+from . import flows
+from .flow_forms import CalendarDayForm, FlowTemplateForm, StartFlowForm, StepFormSet
+from .flow_models import CalendarDay, FlowRun, FlowRunState, FlowTemplate, FlowTemplateStep, ScheduleStatus
+from .flow_types import flow_types, get_flow_type
+from .project_services import WorkCalendar
+
+settings_required = global_capabilities_required(CapabilityCode.SETTINGS_FLOWS_MANAGE, action="update")
+
+
+# --- settings ----------------------------------------------------------------------------------
+
+
+@settings_required
+def flow_template_list(request):
+    templates = FlowTemplate.objects.prefetch_related("steps__predecessors").order_by("flow_type", "name")
+    selected = {"flow_type": request.GET.get("flow_type", ""), "active": request.GET.get("active", "")}
+    if selected["flow_type"] in flow_types():
+        templates = templates.filter(flow_type=selected["flow_type"])
+    if selected["active"] in {"0", "1"}:
+        templates = templates.filter(active=selected["active"] == "1")
+    rows = []
+    for template in templates:
+        definitions = flows.template_definitions(template)
+        rows.append(
+            {"template": template, "days": flows.longest_path_days(definitions) if definitions else 0}
+        )
+    return render(
+        request,
+        "management/flow_template_list.html",
+        {
+            "rows": rows,
+            "has_types": bool(flow_types()),
+            "holidays": CalendarDay.objects.count(),
+            "selected": selected,
+            "types": [(code, item.label) for code, item in sorted(flow_types().items())],
+        },
+    )
+
+
+@settings_required
+def flow_template_detail(request, pk):
+    template = get_object_or_404(
+        FlowTemplate.objects.prefetch_related(
+            Prefetch(
+                "steps",
+                queryset=FlowTemplateStep.objects.select_related(
+                    "unit", "required_role", "required_capability", "assignee"
+                ).prefetch_related("predecessors"),
+            )
+        ),
+        pk=pk,
+    )
+    steps = list(template.steps.all())
+    definitions = flows.template_definitions(template)
+    calendar = WorkCalendar.institutional()
+    today = timezone.localdate()
+    dates = flows.plan(definitions, start=today, today=today, calendar=calendar) if definitions else {}
+    stats = flows.step_statistics(template)
+    return render(
+        request,
+        "management/flow_template_detail.html",
+        {
+            "template": template,
+            "steps": [
+                {
+                    "step": step,
+                    "predecessors": sorted(p.code for p in step.predecessors.all()),
+                    "dates": dates.get(step.code),
+                    "stats": stats.get(step.code),
+                }
+                for step in steps
+            ],
+            "days": flows.longest_path_days(definitions) if definitions else 0,
+            "runs": template.runs.filter(state=FlowRunState.RUNNING).count(),
+        },
+    )
+
+
+@settings_required
+def flow_template_edit(request, pk=None):
+    template = get_object_or_404(FlowTemplate, pk=pk) if pk else FlowTemplate()
+    form = FlowTemplateForm(request.POST or None, instance=template)
+    formset = StepFormSet(request.POST or None, instance=template, prefix="steps")
+    if request.method == "POST" and form.is_valid() and formset.is_valid():
+        rows, deleted = [], []
+        for step_form in formset.forms:
+            if step_form in formset.deleted_forms:
+                deleted.append(step_form.instance)
+            elif not step_form.instance._state.adding or step_form.has_changed():
+                rows.append(
+                    {
+                        "instance": step_form.save(commit=False),
+                        "predecessors": step_form.cleaned_data.get("predecessors", ""),
+                    }
+                )
+        try:
+            with transaction.atomic():
+                saved = flows.save_template(form.save(commit=False), rows, deleted=deleted)
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, _("Flow template saved."))
+            return redirect("management:flow-template-detail", pk=saved.pk)
+    return render(
+        request,
+        "management/flow_template_form.html",
+        {
+            "form": form,
+            "formset": formset,
+            "title": _("Edit flow template") if pk else _("New flow template"),
+            "cancel_url": reverse("management:flow-template-detail", args=[pk])
+            if pk
+            else reverse("management:flow-template-list"),
+        },
+    )
+
+
+@settings_required
+@require_POST
+def flow_template_duplicate(request, pk):
+    copy = flows.duplicate_template(get_object_or_404(FlowTemplate, pk=pk))
+    messages.success(request, _("Template duplicated as inactive; review it before activating."))
+    return redirect("management:flow-template-edit", pk=copy.pk)
+
+
+@settings_required
+def flow_calendar(request):
+    form = CalendarDayForm(request.POST or None if request.POST.get("operation") == "add" else None)
+    if request.method == "POST":
+        if request.POST.get("operation") == "remove":
+            get_object_or_404(CalendarDay, pk=request.POST.get("day")).delete()
+            messages.success(request, _("Calendar day removed."))
+            return redirect("management:flow-calendar")
+        if form.is_valid():
+            form.save()
+            messages.success(request, _("Calendar day saved."))
+            return redirect("management:flow-calendar")
+    year = request.GET.get("year", "")
+    days = CalendarDay.objects.all()
+    if year.isdigit():
+        days = days.filter(date__year=int(year))
+    return render(
+        request,
+        "management/flow_calendar.html",
+        {"form": form, "page_obj": Paginator(days, 60).get_page(request.GET.get("page")), "year": year},
+    )
+
+
+# --- operation ---------------------------------------------------------------------------------
+
+
+def _subject(flow_type_code, subject_id):
+    flow_type = get_flow_type(flow_type_code)
+    if flow_type is None:
+        raise Http404
+    subject = flow_type.model.objects.filter(pk=subject_id).first()
+    if subject is None:
+        raise Http404
+    return flow_type, subject
+
+
+def _require_view(user, run, flow_type, subject):
+    if run.owner_id == user.pk or flows.visible_runs(user).filter(pk=run.pk).exists():
+        return
+    if subject is None or not flow_type.can_view(user=user, subject=subject):
+        raise PermissionDenied
+
+
+@login_required
+def flow_run_start(request, flow_type, subject_id):
+    flow_type, subject = _subject(flow_type, subject_id)
+    flows.require_operate(request.user, flow_type, subject)
+    running = flows.running_run(flow_type.code, subject.pk)
+    if running:
+        return redirect("management:flow-run-detail", pk=running.pk)
+    default = flows.default_template(flow_type.code)
+    form = StartFlowForm(
+        request.POST or None,
+        flow_type_code=flow_type.code,
+        initial={"template": default, "target_date": flow_type.target_date(subject)},
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            run = flows.start_run(
+                actor=request.user,
+                flow_type_code=flow_type.code,
+                subject=subject,
+                template=form.cleaned_data["template"],
+                target_date=form.cleaned_data["target_date"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, _("Flow started and its tasks created."))
+            return redirect("management:flow-run-detail", pk=run.pk)
+    return render(
+        request,
+        "management/flow_run_start.html",
+        {"form": form, "flow_type": flow_type, "subject": subject, "subject_url": flow_type.url(subject)},
+    )
+
+
+@login_required
+def flow_run_detail(request, pk):
+    run = get_object_or_404(FlowRun.objects.select_related("template", "owner", "unit"), pk=pk)
+    flow_type = run.flow
+    subject = flow_type.model.objects.filter(pk=run.subject_id).first() if flow_type else None
+    _require_view(request.user, run, flow_type, subject)
+    steps = list(
+        run.steps.select_related("task", "task__unit", "task__assignee", "task__required_role").order_by(
+            "position"
+        )
+    )
+    calendar = WorkCalendar.institutional()
+    rows = []
+    for step in steps:
+        rows.append(
+            {
+                "step": step,
+                "deviation": calendar.duration(step.baseline_end, step.projected_end) - 1
+                if step.projected_end > step.baseline_end
+                else 0,
+                "overdue": step.task.status not in flows.TERMINAL_TASK_STATUSES
+                and step.projected_end < timezone.localdate(),
+            }
+        )
+    can_operate = bool(
+        subject and run.state == FlowRunState.RUNNING and flows.can_operate(request.user, flow_type, subject)
+    )
+    return render(
+        request,
+        "management/flow_run_detail.html",
+        {
+            "run": run,
+            "rows": rows,
+            "subject": subject,
+            "subject_url": flow_type.url(subject) if subject else "",
+            "can_operate": can_operate,
+            "slack": _slack(run, calendar),
+        },
+    )
+
+
+def _slack(run, calendar):
+    end = run.completed_on or run.projected_end
+    if not end or not run.target_date:
+        return None
+    # Working days after the earlier date up to the later one, as in flows.schedule_status.
+    day = timedelta(days=1)
+    if end > run.target_date:
+        return -calendar.duration(run.target_date + day, end)
+    return calendar.duration(end + day, run.target_date)
+
+
+@login_required
+@require_POST
+def flow_run_cancel(request, pk):
+    run = get_object_or_404(FlowRun, pk=pk)
+    try:
+        cancelled = flows.request_cancel(request.user, run, request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        if cancelled:
+            messages.success(request, _("Flow cancelled; its open tasks were cancelled."))
+        else:
+            messages.info(request, _("This flow is no longer running."))
+    return redirect("management:flow-run-detail", pk=pk)
+
+
+@login_required
+def flow_run_list(request):
+    runs = flows.visible_runs(request.user).select_related("template", "unit").order_by("projected_end", "pk")
+    selected = {
+        "flow_type": request.GET.get("flow_type", ""),
+        "state": request.GET.get("state", FlowRunState.RUNNING),
+        "schedule": request.GET.get("schedule", ""),
+    }
+    if selected["flow_type"] in flow_types():
+        runs = runs.filter(flow_type=selected["flow_type"])
+    if selected["state"] in FlowRunState.values:
+        runs = runs.filter(state=selected["state"])
+    if selected["schedule"] in ScheduleStatus.values:
+        runs = runs.filter(schedule_status=selected["schedule"])
+    return render(
+        request,
+        "management/flow_run_list.html",
+        {
+            "page_obj": Paginator(runs, 30).get_page(request.GET.get("page")),
+            "selected": selected,
+            "types": [(code, item.label) for code, item in sorted(flow_types().items())],
+            "states": FlowRunState.choices,
+            "schedules": ScheduleStatus.choices,
+            "overdue_starts": flows.overdue_starts(request.user, limit=20),
+        },
+    )
