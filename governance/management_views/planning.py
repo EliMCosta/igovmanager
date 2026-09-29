@@ -113,6 +113,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCampaignState,
+    PlanningNeedCategory,
     PlanningNeedDisposition,
     PlanningNeedState,
     PlanningObjectiveUpdate,
@@ -801,6 +802,8 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         campaign__foundation=parent.foundation,
         state=PlanningNeedState.ACCEPTED,
     )
+    if isinstance(form.instance, PlanningPersonnelAction):
+        needs = needs.filter(category=PlanningNeedCategory.PERSONNEL)
     capabilities = PlanningCapabilityAssessment.objects.filter(foundation=parent.foundation)
     if not can_view_cycle(request.user, parent.plan.cycle, restricted=True):
         needs = needs.exclude(visibility=PlanningVisibility.RESTRICTED)

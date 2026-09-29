@@ -392,3 +392,26 @@ def test_capability_assessment_api_links_stay_within_the_reader_scope(
         data=data | {"governance_risks": [str(create_risk(unit, manager).pk)]}, context=context
     )
     assert inside.is_valid(), inside.errors
+
+
+def test_personnel_action_api_accepts_only_staff_needs(planning_case):
+    from types import SimpleNamespace
+
+    from governance.serializers import PlanningPersonnelActionSerializer
+
+    manager, _, _, _, need, revision, _ = planning_case
+    staff = m.PlanningPersonnelAction.objects.get(plan_revision=revision, code="PES-001")
+    context = {"request": SimpleNamespace(user=manager)}
+
+    def serializer():
+        return PlanningPersonnelActionSerializer(
+            staff, data={"needs": [str(need.pk)]}, partial=True, context=context
+        )
+
+    rejected = serializer()
+    assert not rejected.is_valid() and "needs" in rejected.errors
+    m.PlanningNeed.objects.filter(pk=need.pk).update(category="PERSONNEL")
+    accepted = serializer()
+    assert accepted.is_valid(), accepted.errors
+    accepted.save()
+    assert list(staff.needs.all()) == [need]

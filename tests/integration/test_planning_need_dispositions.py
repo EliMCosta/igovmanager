@@ -1,8 +1,10 @@
 import pytest
 from django.urls import reverse
 
-from governance.models import PlanningNeed, PlanningNeedDisposition
+from governance.models import PlanningNeed, PlanningNeedDisposition, PlanningPersonnelAction
 from governance.services.planning import defer_needs_below_rank, need_disposition_rows, plan_content_issues
+from governance.services.planning_value import lock_plan_demands
+from tests.support.planning_value import demand
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
@@ -47,3 +49,21 @@ def test_needs_below_the_cut_off_rank_are_postponed(client, planning_case):
     client.force_login(manager)
     url = reverse("management:planning-need-defer-below", args=[revision.pk])
     assert client.post(url, {"rank": "x", "reason": "Cut"}).status_code == 302
+
+
+def test_personnel_action_covers_only_accepted_staff_needs(planning_case):
+    manager, _approver, _cycle, _foundation, need, revision, action = planning_case
+    action.needs.remove(need)
+    PlanningNeedDisposition.objects.filter(plan_revision=revision, need=need).delete()
+    PlanningNeed.objects.filter(pk=need.pk).update(category="PERSONNEL")
+    staff = PlanningPersonnelAction.objects.get(plan_revision=revision, code="PES-001")
+    staff.needs.add(need)
+    assert not _destination_issues(revision, need)
+    [row] = [row for row in need_disposition_rows(revision, [need]) if row["need"] == need]
+    assert row["covered"]
+    item = demand(manager, need.unit)
+    PlanningNeed.objects.filter(pk=need.pk).update(inventory_item=item)
+    assert lock_plan_demands(revision) == [item]
+
+    PlanningNeed.objects.filter(pk=need.pk).update(category="SERVICE")
+    assert any(staff.code in issue for issue in plan_content_issues(revision))

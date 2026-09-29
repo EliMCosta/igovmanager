@@ -79,6 +79,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningNeedCampaignState,
+    PlanningNeedCategory,
     PlanningNeedDisposition,
     PlanningNeedDispositionState,
     PlanningNeedScore,
@@ -177,7 +178,7 @@ def _visible(queryset, *, public: bool, restricted: bool = True):
 def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> list[dict]:
     decided = _visible(
         PlanningNeedDisposition.objects.filter(plan_revision=revision).exclude(
-            state=PlanningNeedDispositionState.PENDING, need__in=_covered_needs(revision)
+            state=PlanningNeedDispositionState.PENDING, need__in=covered_needs(revision)
         ),
         public=public,
         restricted=restricted,
@@ -193,9 +194,7 @@ def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> li
     ]
     # A need an action covers is included even without an explicit decision.
     implicit = _visible(
-        PlanningNeed.objects.filter(
-            pk__in=_covered_needs(revision), state=PlanningNeedState.ACCEPTED
-        ).exclude(
+        PlanningNeed.objects.filter(pk__in=covered_needs(revision), state=PlanningNeedState.ACCEPTED).exclude(
             pk__in=PlanningNeedDisposition.objects.filter(plan_revision=revision)
             .exclude(state=PlanningNeedDispositionState.PENDING)
             .values("need_id")
@@ -215,10 +214,11 @@ def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> li
     return rows
 
 
-def _covered_needs(revision):
-    return PlanningAction.needs.through.objects.filter(planningaction__plan_revision=revision).values(
-        "planningneed_id"
-    )
+def covered_needs(revision):
+    """Needs met by a plan action or a personnel action of the revision."""
+    return PlanningNeed.objects.filter(
+        Q(planning_actions__plan_revision=revision) | Q(planning_personnel_actions__plan_revision=revision)
+    ).values("pk")
 
 
 def _narrative(
@@ -1890,6 +1890,11 @@ def plan_payload(
                 if item.capability_id
                 and _content_is_visible(item.capability.visibility, public=public, restricted=restricted)
                 else "",
+                needs=list(
+                    _visible(item.needs.order_by("code"), public=public, restricted=restricted).values_list(
+                        "code", flat=True
+                    )
+                ),
             )
             for item in personnel
         ],
@@ -3346,6 +3351,22 @@ def plan_content_issues(
                             "The {value0} action needs to cover a need with a common organizational goal with its IT strategic goal."
                         ).format(value0=f"{action.code}"),
                         section="actions",
+                    )
+                )
+        for personnel_action in PlanningPersonnelAction.objects.filter(plan_revision=revision):
+            linked = personnel_action.needs.all()
+            covered_need_ids.update(linked.values_list("pk", flat=True))
+            if linked.exclude(
+                campaign__foundation=revision.foundation,
+                state=PlanningNeedState.ACCEPTED,
+                category=PlanningNeedCategory.PERSONNEL,
+            ).exists():
+                errors.append(
+                    Issue(
+                        gettext(
+                            "The personnel action {value0} must only meet accepted ICT staff needs of this plan."
+                        ).format(value0=f"{personnel_action.code}"),
+                        section="resources",
                     )
                 )
         accepted_need_ids = set(
@@ -5143,7 +5164,12 @@ def _clone_plan_contents(
         capability_id = item.capability_id
         if capability_id and target.foundation_id != source.foundation_id:
             capability_id = capabilities.get((item.capability.title, item.capability.category))
-        _clone_row(item, plan_revision_id=target.pk, capability_id=capability_id)
+        personnel_action = _clone_row(item, plan_revision_id=target.pk, capability_id=capability_id)
+        personnel_action.needs.set(
+            need_by_key[(str(need.unit_id), need.code)]
+            for need in item.needs.all()
+            if (str(need.unit_id), need.code) in need_by_key
+        )
     for item in PlanningBudgetItem.objects.filter(plan_revision=source):
         _clone_row(
             item,
@@ -5738,11 +5764,7 @@ def register_legacy_plan(
 def need_disposition_rows(revision, needs) -> list[dict]:
     """Accepted needs in priority order with their decision and whether an action covers them."""
     dispositions = {d.need_id: d for d in PlanningNeedDisposition.objects.filter(plan_revision=revision)}
-    covered = set(
-        PlanningAction.needs.through.objects.filter(planningaction__plan_revision=revision).values_list(
-            "planningneed_id", flat=True
-        )
-    )
+    covered = {row["pk"] for row in covered_needs(revision)}
     scored = [(need, need.weighted_score) for need in needs if need.state == PlanningNeedState.ACCEPTED]
     scored.sort(
         key=lambda pair: (

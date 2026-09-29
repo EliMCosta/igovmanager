@@ -4710,6 +4710,12 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
         verbose_name=gettext_lazy("Diagnosed capability"),
         help_text=gettext_lazy("Capability gap from the diagnosis that this action addresses."),
     )
+    needs = models.ManyToManyField(
+        PlanningNeed,
+        blank=True,
+        related_name="planning_personnel_actions",
+        verbose_name=gettext_lazy("Needs met"),
+    )
 
     class Meta(ICTPlanRevisionContent.Meta):
         verbose_name = gettext_lazy("Planning personnel action")

@@ -357,6 +357,24 @@ def test_content_need_choices_hide_restricted_needs(planning_case, user_factory,
 
 
 @pytest.mark.django_db
+def test_personnel_action_need_choices_are_staff_needs(planning_case, rf):
+    from django.forms import modelform_factory
+
+    from governance.management_views.planning import _limit_planning_content_form
+    from governance.models import PlanningPersonnelAction
+
+    manager, _, _, _, need, revision, _ = planning_case
+    request = rf.get("/")
+    request.user = manager
+    form = modelform_factory(PlanningPersonnelAction, fields=["needs"])()
+    _limit_planning_content_form(form, revision, "plan_revision", request)
+    choices = form.fields["needs"].queryset
+    assert not choices.filter(pk=need.pk).exists()
+    PlanningNeed.objects.filter(pk=need.pk).update(category="PERSONNEL")
+    assert choices.filter(pk=need.pk).exists()
+
+
+@pytest.mark.django_db
 def test_restricted_need_task_requires_restricted_planning_access(planning_case, user_factory, unit):
     from work.models import Task
     from work.permissions import can_view_task, task_queryset_for_user
@@ -460,6 +478,21 @@ def test_in_cycle_plan_revision_carries_project_links(planning_case):
     next_revision = create_plan_revision(revision.plan, manager)
     next_action = PlanningAction.objects.get(plan_revision=next_revision, predecessor_action=action)
     assert PlanningActionProjectLink.objects.filter(action=next_action, project=project).exists()
+
+
+@pytest.mark.django_db
+def test_plan_revision_carries_personnel_action_needs(planning_case):
+    from governance.services.planning import create_plan_revision, plan_payload
+
+    manager, approver, _, _, need, revision, _ = planning_case
+    PlanningNeed.objects.filter(pk=need.pk).update(category="PERSONNEL")
+    PlanningPersonnelAction.objects.get(plan_revision=revision, code="PES-001").needs.add(need)
+    assert plan_payload(revision)["personnel"][0]["needs"] == [need.code]
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-STAFF"))
+    next_revision = create_plan_revision(revision.plan, manager)
+    staff = PlanningPersonnelAction.objects.get(plan_revision=next_revision, code="PES-001")
+    assert list(staff.needs.all()) == [need]
 
 
 @pytest.mark.django_db

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 00:53-0300\n"
+"POT-Creation-Date: 2026-09-29 01:08-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -15138,6 +15138,9 @@ msgstr "El código y el alcance de la identidad son inmutables."
 msgid "Report an existing goal or exactly a new code."
 msgstr "Informe un objetivo existente o exactamente un nuevo código."
 
+msgid "Select accepted ICT staff needs from the foundation of this plan."
+msgstr "Seleccione necesidades aceptadas de personal de TIC de la base de este plan."
+
 msgid "Use the lifecycle action to change the stage."
 msgstr "Use la acción de ciclo de vida para cambiar la etapa."
 
@@ -18109,6 +18112,12 @@ msgid ""
 msgstr ""
 "La acción de {value0} debe cubrir una necesidad con un objetivo organizativo "
 "común con su objetivo estratégico de TI."
+
+#, python-brace-format
+msgid ""
+"The personnel action {value0} must only meet accepted ICT staff needs of "
+"this plan."
+msgstr "La acción de personal {value0} solo puede atender necesidades aceptadas de personal de TIC de este plan."
 
 #, python-brace-format
 msgid "Define the destination of the need {value0}: include or postpone."

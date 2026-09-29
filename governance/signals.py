@@ -32,6 +32,7 @@ from governance.models import (
     PlanningGoal,
     PlanningNeed,
     PlanningNeedState,
+    PlanningPersonnelAction,
     PlanningTacticalObjective,
     Product,
     Service,
@@ -262,6 +263,7 @@ for planning_sender in (
     PlanningAction.contracts.through,
     PlanningAction.governance_risks.through,
     PlanningAction.linked_indicators.through,
+    PlanningPersonnelAction.needs.through,
 ):
     m2m_changed.connect(
         _protect_plan_content_mapping,

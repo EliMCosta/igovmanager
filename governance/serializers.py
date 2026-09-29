@@ -75,7 +75,9 @@ from governance.models import (
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
+    PlanningNeedCategory,
     PlanningNeedDisposition,
+    PlanningNeedState,
     PlanningObjectiveUpdate,
     PlanningOperationalObjective,
     PlanningPersonnelAction,
@@ -683,13 +685,24 @@ class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
         attrs = super().validate(attrs)
         instance = self.instance or PlanningPersonnelAction()
         for key, value in attrs.items():
-            setattr(instance, key, value)
+            if key != "needs":
+                setattr(instance, key, value)
         try:
             instance.clean()  # scope and diagnosis checks; save() skips them so clones keep their rows
         except DjangoValidationError as exc:
             raise serializers.ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
+        foundation_id = instance.plan_revision.foundation_id
+        if any(
+            need.campaign.foundation_id != foundation_id
+            or need.state != PlanningNeedState.ACCEPTED
+            or need.category != PlanningNeedCategory.PERSONNEL
+            for need in attrs.get("needs", ())
+        ):
+            raise serializers.ValidationError(
+                {"needs": gettext("Select accepted ICT staff needs from the foundation of this plan.")}
+            )
         return attrs
 
     class Meta(PlanningStrategicThemeSerializer.Meta):

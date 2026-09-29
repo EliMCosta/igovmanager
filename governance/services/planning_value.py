@@ -618,7 +618,7 @@ def lock_plan_demands(revision):
     return list(
         m.PlanningDemand.objects.select_for_update()
         .filter(
-            pk__in=m.PlanningNeed.objects.filter(planning_actions__plan_revision=revision).values(
+            pk__in=m.PlanningNeed.objects.filter(pk__in=planning.covered_needs(revision)).values(
                 "inventory_item_id"
             )
         )
@@ -901,7 +901,9 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
         raise ValidationError(_("Select an active contract."))
     contract.supplier.ensure_can_contract()
     if str(contract.unit_id) not in award_unit_ids(procurement):
-        raise ValidationError(_("Select a contract of the procurement's demand units or the units below them."))
+        raise ValidationError(
+            _("Select a contract of the procurement's demand units or the units below them.")
+        )
     planning_assurance.require_procurement(procurement)
     lot.state, lot.contract, lot.awarded_on = "AWARDED", contract, awarded_on or timezone.localdate()
     lot.save()
