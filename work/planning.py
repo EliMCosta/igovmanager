@@ -147,6 +147,8 @@ def portfolio_plan_for_user(actor, pk):
 
 
 def portfolio_unit_id(plan):
+    if plan.unit_id:
+        return plan.unit_id
     if plan.cycle.scope == "INSTITUTIONAL":
         return None
     units = list(plan.cycle.covered_units.values_list("pk", flat=True)[:2])

@@ -22,7 +22,7 @@
 </head>
 <body>
   <h1>{{ snapshot.plan.title }}</h1>
-  <p class="meta">{{ snapshot.plan.code }} {% translate "· review" %} {{ snapshot.plan.revision }} ·
+  <p class="meta">{{ snapshot.plan.code }}{% if snapshot.plan.unit %} · {{ snapshot.plan.unit }}{% endif %} {% translate "· review" %} {{ snapshot.plan.revision }} ·
     {{ snapshot.plan.start_date|localized_date }} {% translate "to" %} {{ snapshot.plan.end_date|localized_date }}</p>
   <p class="meta">{% if public_version %}{% translate "Public version" %}{% else %}{% translate "Full internal version" %}{% endif %} {% translate "· approved by" %} {{ approved_by }} {% translate "ed" %} {{ approved_at|date:"SHORT_DATETIME_FORMAT" }}</p>
 

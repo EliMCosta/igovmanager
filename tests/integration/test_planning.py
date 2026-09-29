@@ -151,6 +151,7 @@ from tests.support.planning import _institutional_context as _institutional_cont
 from tests.support.planning import _revision as _revision
 from tests.support.planning import _strategic_content as _strategic_content
 from tests.support.planning import _tactical_content as _tactical_content
+from tests.support.planning import _tactical_plan as _tactical_plan
 
 
 @pytest.mark.django_db
@@ -634,7 +635,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     )
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
-    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    tactical_plan = _tactical_plan(cycle)
     strategic_v1 = _revision(strategic_plan, foundation, manager)
     objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
 
@@ -825,7 +826,7 @@ def test_annual_clone_preserves_tactical_commitment_to_strategic_objective(
     _approve_plan(strategic_revision, approver, **_decision("ATA-STRAT-CLONE"))
     strategic_revision.refresh_from_db()
 
-    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    tactical_plan = _tactical_plan(cycle)
     tactical_revision = _revision(
         tactical_plan,
         foundation,
@@ -2258,7 +2259,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     commitment.indicator.direction = IndicatorDirection.AT_MOST
     commitment.indicator.save(update_fields=["direction"])
 
-    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    tactical_plan = _tactical_plan(cycle)
     tactical_revision = _revision(
         tactical_plan,
         foundation,
@@ -2567,7 +2568,7 @@ def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="RETARGET")
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
-    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    tactical_plan = _tactical_plan(cycle)
     strategic_v1 = _revision(strategic_plan, foundation, manager)
     objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
     submit_plan_revision(strategic_v1, manager, approver)

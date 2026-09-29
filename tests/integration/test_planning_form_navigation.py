@@ -9,7 +9,7 @@ from core.models import ModuleConfiguration, Role, RoleAssignment
 from governance.models import ICTPlanRevision, PlanningCycle, PlanningTemplate
 from governance.services.planning import configure_plan_organization
 from tests.support.client import without_analysis
-from tests.support.planning import _approved_foundation, _cycle, _revision
+from tests.support.planning import _approved_foundation, _cycle, _revision, _tactical_plan
 
 pytestmark = pytest.mark.django_db
 
@@ -40,7 +40,7 @@ def payload(form):
 
 
 @pytest.mark.parametrize("perspective", ["", "strategy", "tactical", "unknown"])
-def test_new_cycle_stays_in_the_entry_area(client, navigation_case, perspective):
+def test_new_cycle_stays_in_the_entry_area(client, navigation_case, unit, perspective):
     _, _, cycle = navigation_case
     area = "tactical" if perspective == "tactical" else "strategy"
     list_url = reverse(
@@ -55,10 +55,11 @@ def test_new_cycle_stays_in_the_entry_area(client, navigation_case, perspective)
     assert invalid.context["form"].errors
     assert invalid.context["cancel_url"] == list_url
     data = payload(client.get(reverse("management:planning-cycle-edit", args=[cycle.pk])).context["form"])
-    saved = client.post(url, data | {"code": "NEW-NAV", "title": "New cycle"})
+    selected = {"scope": "SELECTED_UNITS", "covered_units": [unit.pk]}
+    saved = client.post(url, data | selected | {"code": "NEW-NAV", "title": "New cycle"})
     assert saved.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-NAV")
-    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
+    assert set(created.plans.values_list("kind", "unit")) == {("STRATEGIC", None), ("TACTICAL", unit.pk)}
     plan = created.plans.get(kind="TACTICAL" if area == "tactical" else "STRATEGIC")
     assert urlsplit(without_analysis(saved.url)).path == reverse(
         f"management:planning-{area}-detail", args=[plan.pk]
@@ -84,7 +85,7 @@ def test_form_save_cancel_and_errors_keep_selected_plan(
     manager, _, cycle = navigation_case
     if kind == "CONSOLIDATED":
         cycle = configure_plan_organization(cycle, manager, "CONSOLIDATED")
-    plan = cycle.plans.get(kind=kind)
+    plan = _tactical_plan(cycle) if kind == "TACTICAL" else cycle.plans.get(kind=kind)
     url = form_url(cycle, target, plan=plan.pk, perspective=requested, q="retained", year="2026")
     page = client.get(url)
     assert page.status_code == 200
@@ -208,7 +209,7 @@ def test_switching_plan_organization_returns_to_the_replacement_plan(client, nav
     manager, _, cycle = navigation_case
     if mode == "CONSOLIDATED":
         cycle = configure_plan_organization(cycle, manager, mode)
-    plan = cycle.plans.get(kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED")
+    plan = _tactical_plan(cycle) if mode == "SEPARATE" else cycle.plans.get(kind="CONSOLIDATED")
     url = form_url(cycle, "cycle", plan=plan.pk, perspective="tactical")
     page = client.get(url)
     new_mode = "SEPARATE" if mode == "CONSOLIDATED" else "CONSOLIDATED"
@@ -216,6 +217,7 @@ def test_switching_plan_organization_returns_to_the_replacement_plan(client, nav
     assert saved.status_code == 302
     opened = client.get(saved.url)
     assert opened.status_code == 200
-    assert opened.context["perspective"] == "tactical"
+    # An organization-wide cycle starts without tactical plans, so the strategy plan replaces it.
+    assert opened.context["perspective"] == ("strategy" if new_mode == "SEPARATE" else "tactical")
     assert opened.context["focused_plan"].pk != plan.pk
-    assert opened.context["focused_plan"].kind == ("TACTICAL" if new_mode == "SEPARATE" else "CONSOLIDATED")
+    assert opened.context["focused_plan"].kind == ("STRATEGIC" if new_mode == "SEPARATE" else "CONSOLIDATED")

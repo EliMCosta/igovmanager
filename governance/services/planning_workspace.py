@@ -440,7 +440,7 @@ def workspace(request, cycle):
     from governance.services.planning_value import plan_solution_choices, resource_position
 
     can_manage = managers(user, cycle)
-    plans = list(cycle.plans.select_related("current_revision"))
+    plans = list(cycle.plans.select_related("current_revision", "unit"))
     from work.ppm_services import visible as visible_management_records
 
     portfolios = {

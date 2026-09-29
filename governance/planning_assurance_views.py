@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core.models import CapabilityCode
+from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import CapabilityGrants
 from governance import models as m
 from governance.forms import StyledModelForm
@@ -333,6 +333,15 @@ def tactical(request, pk):
         body = forms.ModelChoiceField(
             label=_("Final approving authority"), queryset=service.related(request.user, m.GovernanceBody)
         )
+        # The cycle manager already holds planning rights over the whole cycle scope.
+        unit = forms.ModelChoiceField(
+            label=_("Unit"),
+            queryset=(
+                cycle.covered_units
+                if cycle.scope == m.PlanningScope.SELECTED_UNITS
+                else OrganizationUnit.objects
+            ).filter(active=True),
+        )
 
     form = TacticalForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -348,7 +357,7 @@ def tactical(request, pk):
         "management/form.html",
         {
             "form": form,
-            "title": _("Additional tactical plan"),
+            "title": _("New IT tactical plan"),
             "cancel_url": reverse("management:planning-tactical-list"),
         },
     )

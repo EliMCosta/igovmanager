@@ -14,6 +14,8 @@ ICT objectives derive from selected institutional objective revisions and descri
 
 New institutional revisions preserve approved plans but flag updates and block new submissions based on superseded sources. Annual revision remaps stable objective identities to current sources. Public PDFs contain only PUBLIC items and visible omission markers.
 
+In separate-plan cycles each managerial unit has its own IT tactical plan; revisions of plans of the same unit cannot overlap in validity (superseded revisions excepted), while different units may share a period. Cycles with selected units start with one tactical plan per covered unit; organization-wide cycles add them per unit from the cycle panel ("New IT tactical plan"). Consolidated cycles keep a single plan without a unit.
+
 Tactical plan content is classified with managed selection lists:
 - Actions have an initiative type, such as infrastructure and cloud, security and compliance, identity and access, or integration and automation. The Actions tab groups cost and person-days by type.
 - Budget items and acquisition items take a structured expense nature (C.G.MM.EE[.SS]). The economic class (CAPEX, OPEX, or finer classes an administrator adds) is derived from the longest matching prefix and is never stored.

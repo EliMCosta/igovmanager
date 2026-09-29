@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 21:32-0300\n"
+"POT-Creation-Date: 2026-09-28 21:58-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -12424,6 +12424,18 @@ msgstr "Plan de trabajo"
 msgid "IT plans"
 msgstr "Planes informáticos"
 
+msgid "Only IT tactical plans belong to a unit."
+msgstr "Solo los planes tácticos de TI pertenecen a una unidad."
+
+msgid "Select the unit of the IT tactical plan."
+msgstr "Seleccione la unidad del plan táctico de TI."
+
+msgid "Select an active unit."
+msgstr "Seleccione una unidad activa."
+
+msgid "Select a unit covered by the cycle."
+msgstr "Seleccione una unidad abarcada por el ciclo."
+
 msgid "A consolidated cycle only accepts the consolidated plan."
 msgstr "Un ciclo consolidado sólo acepta el plan consolidado."
 
@@ -12500,6 +12512,9 @@ msgstr ""
 
 msgid "Link an approved review of the IT strategic plan."
 msgstr "Vincular un examen aprobado del plan estratégico de TI."
+
+msgid "Another IT tactical plan of this unit already covers this period."
+msgstr "Otro plan táctico de TI de esta unidad ya cubre este período."
 
 msgid "The IT strategic plan must belong to the same cycle."
 msgstr "El plan estratégico de TI debe pertenecer al mismo ciclo."
@@ -14176,8 +14191,8 @@ msgstr "Código del plan"
 msgid "Tactical plan created."
 msgstr "Plan táctico creado."
 
-msgid "Additional tactical plan"
-msgstr "Plan Táctico adicional"
+msgid "New IT tactical plan"
+msgstr "Nuevo plan táctico de TI"
 
 msgid "Public value and expected outcome"
 msgstr "Valor público y resultado esperado"

@@ -846,28 +846,29 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
 
 
 def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
-    expected = (
-        ((ICTPlanKind.STRATEGIC, "STRAT"), (ICTPlanKind.TACTICAL, "TACT"))
-        if cycle.mode == PlanningMode.SEPARATE
-        else ((ICTPlanKind.CONSOLIDATED, "STRAT-TACT"),)
-    )
-    for kind, suffix in expected:
-        if ICTPlan.objects.filter(cycle=cycle, kind=kind).exists():
-            continue
-        ICTPlan.objects.get_or_create(
-            cycle=cycle,
-            kind=kind,
-            defaults={
-                "code": f"{cycle.code}-{suffix}",
-                "title": (
-                    f"{cycle.title} — {ICTPlanKind(kind).label}"
-                    if kind != ICTPlanKind.CONSOLIDATED
-                    else cycle.title
-                ),
-            },
-        )
-    unexpected = ICTPlan.objects.filter(cycle=cycle).exclude(kind__in=[item[0] for item in expected])
-    if unexpected.exists():
+    if cycle.mode == PlanningMode.SEPARATE:
+        allowed = {ICTPlanKind.STRATEGIC, ICTPlanKind.TACTICAL}
+        expected = [(ICTPlanKind.STRATEGIC, "STRAT", None, f"{cycle.title} — {ICTPlanKind.STRATEGIC.label}")]
+        # One tactical plan per covered unit; organization-wide cycles add them per unit later.
+        if cycle.scope == PlanningScope.SELECTED_UNITS:
+            expected += [
+                (
+                    ICTPlanKind.TACTICAL,
+                    f"TACT-{unit.code}",
+                    unit,
+                    f"{cycle.title} — {ICTPlanKind.TACTICAL.label} — {unit.name}",
+                )
+                for unit in cycle.covered_units.filter(active=True)
+            ]
+    else:
+        allowed = {ICTPlanKind.CONSOLIDATED}
+        expected = [(ICTPlanKind.CONSOLIDATED, "STRAT-TACT", None, cycle.title)]
+    for kind, suffix, unit, title in expected:
+        if not ICTPlan.objects.filter(cycle=cycle, kind=kind, unit=unit).exists():
+            ICTPlan.objects.create(
+                cycle=cycle, kind=kind, unit=unit, code=f"{cycle.code}-{suffix}"[:60], title=title[:255]
+            )
+    if ICTPlan.objects.filter(cycle=cycle).exclude(kind__in=allowed).exists():
         raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
 
 
@@ -1618,6 +1619,7 @@ def plan_payload(
             "revision_id": str(revision.pk),
             "code": revision.plan.code,
             "title": revision.plan.title,
+            "unit": revision.plan.unit.name if revision.plan.unit_id else None,
             "kind": revision.plan.kind,
             "revision": revision.revision,
             "semver": revision.semver,
@@ -5327,9 +5329,10 @@ def next_tactical_defaults(plan):
         raise ValidationError(gettext("Select an approved tactical plan to create the next period."))
     start = plan.current_revision.end_date + timedelta(days=1)
     end = planning_period_end(start, 12)
+    unit = plan.unit
     return {
-        "code": f"{plan.cycle.code}-TACT-{start.year}",
-        "title": f"{plan.cycle.title} — {start.year}",
+        "code": f"{plan.cycle.code}-TACT{f'-{unit.code}' if unit else ''}-{start.year}"[:60],
+        "title": f"{plan.cycle.title}{f' — {unit.name}' if unit else ''} — {start.year}"[:255],
         "start_date": start,
         "end_date": end,
         "next_review": min(
@@ -5359,7 +5362,9 @@ def create_next_tactical_plan(plan, actor, *, code, title, start_date=None, end_
         raise ValidationError(
             {"start_date": gettext("The next tactical period must start after this plan ends.")}
         )
-    target = create_tactical_plan(actor, cycle, code, title, plan.approval_body or cycle.final_body)
+    target = create_tactical_plan(
+        actor, cycle, code, title, plan.approval_body or cycle.final_body, plan.unit
+    )
     revision = create_plan_revision(
         target,
         actor,
@@ -5650,6 +5655,7 @@ def register_legacy_plan(
             "revision_id": str(revision.pk),
             "code": plan.code,
             "title": plan.title,
+            "unit": plan.unit.name if plan.unit_id else None,
             "kind": plan.kind,
             "revision": revision.revision,
             "semver": revision.semver,

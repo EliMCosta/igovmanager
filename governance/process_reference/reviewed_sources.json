@@ -270,7 +270,7 @@
     "governance/services/planning.py#submit_plan_revision": "a8cd3e0bd0d0fa6f02cfa0435e594edf8e78dd48330b801d7602feb32c0c15b5",
     "governance/services/planning.py#decide_plan_revision": "202e1d86a564c86f352349d8fcd6b97a50ed1ae7f782575a410c1e6023733632",
     "governance/services/planning.py#create_plan_revision": "50abf2d64203d8c09bfb0d74858f795e558800282c87d8c86ccd08ce10dac1e0",
-    "governance/services/planning.py#create_next_tactical_plan": "a4899ce7ae9d79b07376f401937d9e9e0695bdb0467d8016a1b29b8f9a9affc1",
+    "governance/services/planning.py#create_next_tactical_plan": "7607a64a301f35e506cdb9d8228846dfe3221708e64a12997da726412a59e96d",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
     "governance/services/planning.py#_approval_reuse_decisions": "c992e86c7930affd9ba17c5313edc5811f754ba981bd287a2ea281c882e2bdf0",
     "governance/services/planning.py#_carry_plan_approval": "7f8678b7c8c3cdb09165b93822467aa19a7ca734a69fa4fdadde1ee7e64d7eee"
@@ -284,7 +284,7 @@
     "governance/services/planning.py#submit_plan_revision": "a8cd3e0bd0d0fa6f02cfa0435e594edf8e78dd48330b801d7602feb32c0c15b5",
     "governance/services/planning.py#decide_plan_revision": "202e1d86a564c86f352349d8fcd6b97a50ed1ae7f782575a410c1e6023733632",
     "governance/services/planning.py#create_plan_revision": "50abf2d64203d8c09bfb0d74858f795e558800282c87d8c86ccd08ce10dac1e0",
-    "governance/services/planning.py#create_next_tactical_plan": "a4899ce7ae9d79b07376f401937d9e9e0695bdb0467d8016a1b29b8f9a9affc1",
+    "governance/services/planning.py#create_next_tactical_plan": "7607a64a301f35e506cdb9d8228846dfe3221708e64a12997da726412a59e96d",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
     "governance/services/planning.py#_approval_reuse_decisions": "c992e86c7930affd9ba17c5313edc5811f754ba981bd287a2ea281c882e2bdf0",
     "governance/services/planning.py#_carry_plan_approval": "7f8678b7c8c3cdb09165b93822467aa19a7ca734a69fa4fdadde1ee7e64d7eee"

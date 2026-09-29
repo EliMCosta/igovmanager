@@ -3071,6 +3071,15 @@ class ICTPlan(TimeStampedUUIDModel):
         PlanningCycle, on_delete=models.PROTECT, related_name="plans", verbose_name=gettext_lazy("Cycle")
     )
     kind = models.CharField(max_length=16, choices=ICTPlanKind.choices, verbose_name=gettext_lazy("List"))
+    # Required on tactical plans (enforced in clean()); strategic and consolidated plans have none.
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="tactical_plans",
+        verbose_name=gettext_lazy("Unit"),
+    )
     code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=255, verbose_name=gettext_lazy("Title"))
     slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
@@ -3094,10 +3103,28 @@ class ICTPlan(TimeStampedUUIDModel):
                 name="uniq_cycle_plan_kind",
             ),
             models.UniqueConstraint(fields=["cycle", "code"], name="uniq_cycle_plan_code"),
+            models.CheckConstraint(
+                condition=models.Q(kind=ICTPlanKind.TACTICAL) | models.Q(unit__isnull=True),
+                name="ict_plan_unit_only_tactical",
+            ),
         ]
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
+        if self.kind != ICTPlanKind.TACTICAL and self.unit_id:
+            raise ValidationError({"unit": gettext("Only IT tactical plans belong to a unit.")})
+        if self.kind == ICTPlanKind.TACTICAL:
+            if not self.unit_id:
+                raise ValidationError({"unit": gettext("Select the unit of the IT tactical plan.")})
+            # Checked only when the unit is set, so later unit changes do not block existing plans.
+            if self._state.adding or not type(self).objects.filter(pk=self.pk, unit_id=self.unit_id).exists():
+                if not self.unit.active:
+                    raise ValidationError({"unit": gettext("Select an active unit.")})
+                if (
+                    self.cycle.scope == PlanningScope.SELECTED_UNITS
+                    and not self.cycle.covered_units.filter(pk=self.unit_id).exists()
+                ):
+                    raise ValidationError({"unit": gettext("Select a unit covered by the cycle.")})
         if self.cycle.mode == PlanningMode.CONSOLIDATED and self.kind != ICTPlanKind.CONSOLIDATED:
             raise ValidationError(
                 {"kind": gettext("A consolidated cycle only accepts the consolidated plan.")}
@@ -3369,6 +3396,21 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             if not self.strategic_plan_revision_id:
                 raise ValidationError(
                     {"strategic_plan_revision": gettext("Link an approved review of the IT strategic plan.")}
+                )
+            if (
+                ICTPlanRevision.objects.filter(
+                    plan__cycle_id=self.plan.cycle_id,
+                    plan__kind=ICTPlanKind.TACTICAL,
+                    plan__unit_id=self.plan.unit_id,
+                    start_date__lte=self.end_date,
+                    end_date__gte=self.start_date,
+                )
+                .exclude(plan_id=self.plan_id)
+                .exclude(state=ICTPlanRevisionState.SUPERSEDED)
+                .exists()
+            ):
+                raise ValidationError(
+                    {"end_date": gettext("Another IT tactical plan of this unit already covers this period.")}
                 )
         if self.strategic_plan_revision_id:
             strategic = self.strategic_plan_revision

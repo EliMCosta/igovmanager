@@ -7,7 +7,7 @@
 | ICT / TIC | Information and communication technology; TIC is retained in institutional terminology and Portuguese translations. |
 | PEI | Institutional strategic plan ("organizational plan" in the interface), represented through guiding documents and versioned institutional objectives. |
 | IT strategic plan | `ICTPlanKind.STRATEGIC`: the multi-year plan whose IT strategic objectives derive from institutional objectives and carry the key results (generated plan codes use `-STRAT`). |
-| IT tactical plan | `ICTPlanKind.TACTICAL`: goals, actions, and needs executed under an approved IT strategic plan revision in separate-plan cycles (generated codes use `-TACT`). Its strategic revision dependency and validity are validated during the planning lifecycle. |
+| IT tactical plan | `ICTPlanKind.TACTICAL`: goals, actions, and needs executed under an approved IT strategic plan revision in separate-plan cycles, one per managerial unit (`ICTPlan.unit`, required) with no overlapping validity for the same unit in a cycle (generated codes use `-TACT-<unit>`). Its strategic revision dependency and validity are validated during the planning lifecycle. |
 | Planning cycle | Stable planning identity, scope, formal team, and foundation/plan revision history. |
 | Foundation | Versioned preparation, diagnosis, and needs inventory shared by a cycle's plans. |
 | Consolidated plan | A strategic/tactical plan kind supported alongside cycles with separate IT strategic and tactical plans in the current model. |

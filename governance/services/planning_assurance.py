@@ -222,7 +222,7 @@ def configure_authority(actor, plan, body):
 
 
 @transaction.atomic
-def create_tactical_plan(actor, cycle, code, title, body):
+def create_tactical_plan(actor, cycle, code, title, body, unit):
     arch.lock()
     cycle = m.PlanningCycle.objects.select_for_update().get(pk=cycle.pk)
     planning.ensure_cycle_manager(actor, cycle, action="create")
@@ -230,7 +230,7 @@ def create_tactical_plan(actor, cycle, code, title, body):
         raise ValidationError(
             _("Additional tactical plans require a separate planning cycle and an accessible authority.")
         )
-    plan = m.ICTPlan(cycle=cycle, kind="TACTICAL", code=code, title=title, approval_body=body)
+    plan = m.ICTPlan(cycle=cycle, kind="TACTICAL", unit=unit, code=code, title=title, approval_body=body)
     plan.full_clean()
     plan.save()
     record_transition(plan, actor, "TACTICAL_PLAN_CREATE")

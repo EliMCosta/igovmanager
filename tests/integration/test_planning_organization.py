@@ -49,7 +49,8 @@ def test_creation_uses_separate_documents_without_modality(client, organization_
     assert result.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-CYCLE")
     assert created.mode == "SEPARATE"
-    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
+    # Organization-wide cycles add their tactical plans per unit later.
+    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC"}
 
 
 def test_settings_switch_empty_plans_and_preserve_separate_on_unrelated_edit(client, organization_case):
@@ -64,7 +65,7 @@ def test_settings_switch_empty_plans_and_preserve_separate_on_unrelated_edit(cli
     cycle.refresh_from_db()
     assert cycle.mode == "SEPARATE"
     plan_ids = set(cycle.plans.values_list("pk", flat=True))
-    assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
+    assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC"}
     result = client.post(url, _payload(cycle) | {"title": "Título atualizado"})
     assert result.status_code == 302
     cycle.refresh_from_db()
@@ -125,7 +126,7 @@ def test_api_configuration_is_atomic_and_preserves_existing_contract(organizatio
     url = reverse("planningcycle-detail", args=[cycle.pk])
     result = api.patch(url, {"mode": "SEPARATE"}, format="json")
     assert result.status_code == 200, result.data
-    assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
+    assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC"}
     plan_ids = set(cycle.plans.values_list("pk", flat=True))
     result = api.patch(url, {"mode": "CONSOLIDATED", "scope": "SELECTED_UNITS"}, format="json")
     assert result.status_code == 400
@@ -143,14 +144,20 @@ def test_api_creation_defaults_to_separate_documents(organization_case):
     assert result.status_code == 201, result.data
     created = PlanningCycle.objects.get(code="API-NEW")
     assert created.mode == "SEPARATE"
-    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
+    # Organization-wide cycles add their tactical plans per unit later.
+    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC"}
 
 
 @pytest.mark.parametrize("language", ["pt-br", "en", "es"])
-def test_plan_codes_do_not_depend_on_interface_language(organization_case, language):
+def test_plan_codes_do_not_depend_on_interface_language(organization_case, unit, language):
     from django.utils.translation import override
 
     manager, approver, _ = organization_case
     with override(language):
-        cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, suffix=language.upper())
-    assert set(cycle.plans.values_list("code", flat=True)) == {f"{cycle.code}-STRAT", f"{cycle.code}-TACT"}
+        cycle = _cycle(
+            mode="SEPARATE", manager=manager, approver=approver, unit=unit, suffix=language.upper()
+        )
+    assert set(cycle.plans.values_list("code", flat=True)) == {
+        f"{cycle.code}-STRAT",
+        f"{cycle.code}-TACT-{unit.code}",
+    }

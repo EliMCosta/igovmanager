@@ -278,7 +278,7 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             display_end=Subquery(latest.values("end_date")[:1]),
         )
         .prefetch_related("revisions")
-        .select_related("cycle", "current_revision")
+        .select_related("cycle", "current_revision", "unit")
         .order_by("-cycle__active", "cycle__code", "code")
     )
     query = request.GET.get("q", "").strip()
@@ -317,7 +317,9 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
         ).distinct()
     page = _page(request, plans)
     related = list(
-        ICTPlan.objects.filter(cycle_id__in={p.cycle_id for p in page}).select_related("current_revision")
+        ICTPlan.objects.filter(cycle_id__in={p.cycle_id for p in page}).select_related(
+            "current_revision", "unit"
+        )
     )
     for plan in page:
         plan.display_revision = max(plan.revisions.all(), key=lambda r: r.revision, default=None)
@@ -446,9 +448,18 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 item.mode != previous_mode and (request.GET.get("plan") or request.GET.get("revision"))
             ):
                 kind = "TACTICAL" if request.planning_perspective == "tactical" else "STRATEGIC"
-                plan = item.plans.get(kind=kind if item.mode == "SEPARATE" else "CONSOLIDATED")
+                plans = item.plans.order_by("code")
+                # Organization-wide cycles start without tactical plans; fall back to the strategy.
+                plan = (
+                    plans.filter(kind=kind).first() or plans.get(kind="STRATEGIC")
+                    if item.mode == "SEPARATE"
+                    else plans.get(kind="CONSOLIDATED")
+                )
                 return_url = cycle_url(
-                    item, plan=plan, perspective=request.planning_perspective, filters=request.GET
+                    item,
+                    plan=plan,
+                    perspective=request.planning_perspective if plan.kind == "CONSOLIDATED" else None,
+                    filters=request.GET,
                 )
             return redirect(return_url)
         except ValidationError as exc:

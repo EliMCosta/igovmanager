@@ -173,6 +173,31 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
     return cycle
 
 
+def _tactical_plan(cycle: PlanningCycle, unit=None):
+    """The cycle's IT tactical plan for ``unit``, created through the service when absent."""
+    from core.models import OrganizationUnit
+    from governance.services.planning_assurance import create_tactical_plan
+
+    plans = cycle.plans.filter(kind=ICTPlanKind.TACTICAL).order_by("code")
+    plan = plans.filter(unit=unit).first() if unit else plans.first()
+    if plan:
+        return plan
+    unit = unit or (
+        cycle.covered_units.order_by("code").first()
+        or OrganizationUnit.objects.get_or_create(
+            code=f"UT-{cycle.code}"[:32], defaults={"name": f"Unidade tática {cycle.code}"}
+        )[0]
+    )
+    return create_tactical_plan(
+        cycle.owner,
+        cycle,
+        f"{cycle.code}-TACT-{unit.code}",
+        f"{cycle.title} — {unit.name}",
+        cycle.final_body,
+        unit,
+    )
+
+
 def _institutional_context(
     foundation,
     manager,

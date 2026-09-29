@@ -2903,6 +2903,7 @@
       ],
       "rules": [
         "The checkout supports consolidated and separate planning modes. Apply only the gates required by the selected mode.",
+        "Separate cycles keep one IT tactical plan per managerial unit; plans of the same unit cannot overlap in validity. Cycles with selected units start with one tactical plan per covered unit; organization-wide cycles add them per unit. Consolidated cycles keep a single plan without a unit.",
         "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence.",
         "Annual revision clones governed content; preparation, diagnosis, strategic and tactical edits invalidate their dependent gates. Execution updates do not create plan revisions.",
         "Historical plans preserve metadata, decisions and safe artifacts without retroactively fabricating structured monitoring.",

@@ -11,7 +11,7 @@ from django.urls import reverse
 from core.models import AccessRole, Capability, RoleAssignment, UserIdentity
 from tests.support import institutional_grc, scrum
 from tests.support.paths import REPO_ROOT
-from tests.support.planning import _approved_foundation, _cycle, _revision
+from tests.support.planning import _approved_foundation, _cycle, _revision, _tactical_plan
 from tests.support.project_workspace import project_setup as project_setup
 
 catalog_factory = institutional_grc.catalog_factory
@@ -49,7 +49,7 @@ def test_navigation_context_in_all_browsers(
     forms = []
     for selected_cycle, plan, perspective, revision in (
         (cycle, cycle.plans.get(kind="STRATEGIC"), "strategy", None),
-        (cycle, cycle.plans.get(kind="TACTICAL"), "tactical", None),
+        (cycle, _tactical_plan(cycle), "tactical", None),
         (consolidated, consolidated.plans.get(), "strategy", historical),
         (consolidated, consolidated.plans.get(), "tactical", historical),
     ):

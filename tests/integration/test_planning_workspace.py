@@ -52,6 +52,7 @@ from tests.support.planning import _decision as _decision
 from tests.support.planning import _revision as _revision
 from tests.support.planning import _strategic_content as _strategic_content
 from tests.support.planning import _tactical_content as _tactical_content
+from tests.support.planning import _tactical_plan as _tactical_plan
 from tests.support.planning_workspace import _grant_planning_portfolio as _grant_planning_portfolio
 from tests.support.planning_workspace import _grant_work_management as _grant_work_management
 from tests.support.planning_workspace import add_team_member
@@ -998,7 +999,7 @@ def test_portfolio_binds_tactical_not_strategic_and_validates_scope(client, plan
     manager, approver, _, _, _, revision, _ = planning_case
     _grant_planning_portfolio(manager)
     cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, unit=unit, suffix="PORTFOLIO")
-    tactical_plan = cycle.plans.get(kind="TACTICAL")
+    tactical_plan = _tactical_plan(cycle)
     strategic_plan = cycle.plans.get(kind="STRATEGIC")
     values = dict(
         title=tactical_plan.title,
@@ -1033,7 +1034,7 @@ def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
     _grant_planning_portfolio(manager)
     if mode == "SEPARATE":
         cycle = _cycle(mode=mode, manager=manager, approver=approver, suffix="PORTFOLIO-LINK")
-    plan = cycle.plans.get(kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED")
+    plan = _tactical_plan(cycle) if mode == "SEPARATE" else cycle.plans.get(kind="CONSOLIDATED")
     portfolio = save_group(
         actor=manager,
         kind="portfolio",
@@ -1044,6 +1045,7 @@ def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
             manager=manager,
             planned_start=revision.start_date,
             planned_end=revision.end_date,
+            unit=plan.unit,
         ),
         planning_plan=plan,
     )

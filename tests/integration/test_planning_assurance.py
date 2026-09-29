@@ -8,6 +8,7 @@ from governance.services import planning_assurance as assurance
 from governance.services import planning_value as value
 from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.planning import _decision as _decision
+from tests.support.planning import _tactical_plan as _tactical_plan
 from tests.support.planning_value import demand as demand
 from tests.support.planning_value import investment, lot, prepared, procurement
 from tests.support.planning_value import option as option
@@ -395,7 +396,7 @@ def test_routine_and_improvement_referrals_are_idempotent(planning_case):
         assert bool(second.triage_improvement_id) == (disposition == "IMPROVEMENT")
 
 
-def test_tactical_plans_share_the_strategic_annual_authorization(unit, user_factory):
+def test_tactical_plans_share_the_strategic_annual_authorization(unit, other_unit, user_factory):
     from tests.support.planning import (
         _approve_plan,
         _approved_foundation,
@@ -406,16 +407,17 @@ def test_tactical_plans_share_the_strategic_annual_authorization(unit, user_fact
     )
 
     actor, approver = user_factory(superuser=True), user_factory(superuser=True)
-    cycle = _cycle(mode="SEPARATE", manager=actor, approver=approver, unit=unit, suffix="SHARED")
+    cycle = _cycle(mode="SEPARATE", manager=actor, approver=approver, suffix="SHARED")
     foundation, need = _approved_foundation(cycle, actor, approver, unit)
     strategic = _revision(cycle.plans.get(kind="STRATEGIC"), foundation, actor)
     objective, indicator = _strategic_content(strategic, actor)
     planning.submit_plan_revision(strategic, actor, approver)
     _approve_plan(strategic, approver, **_decision("STRATEGIC"))
     strategic.refresh_from_db()
-    first = _revision(cycle.plans.get(kind="TACTICAL"), foundation, actor, strategic=strategic)
+    # Each unit's tactical plan may cover the same period.
+    first = _revision(_tactical_plan(cycle, unit), foundation, actor, strategic=strategic)
     second_plan = assurance.create_tactical_plan(
-        actor, cycle, "SECOND", "Second tactical plan", cycle.final_body
+        actor, cycle, "SECOND", "Second tactical plan", cycle.final_body, other_unit
     )
     second = _revision(second_plan, foundation, actor, strategic=strategic)
     for revision in (first, second):
@@ -485,4 +487,6 @@ def test_handover_page_uses_shared_fields_and_confirms_the_save(planning_case, c
     )
     response = client.post(url, values)
     assert response.status_code == 302, response.context["form"].errors
-    assert [str(message) for message in get_messages(response.wsgi_request)] == ["Passagem para operação salva."]
+    assert [str(message) for message in get_messages(response.wsgi_request)] == [
+        "Passagem para operação salva."
+    ]
