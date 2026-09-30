@@ -217,13 +217,66 @@ test("prevent duplicate submissions and preserve the board on connection failure
   await expect(card).toBeVisible();
 });
 
-test("reload the filtered board after confirmed success", async ({ page }) => {
-  const destination = "https://kanban.test/kanban/?q=task";
-  await page.route(destination, route => route.fulfill({ contentType: "text/html", body: "<h1>Board updated</h1>" }));
-  await page.evaluate(url => { window.moveResponse = { status: 200, body: { url } }; }, destination);
+test("move the card instantly and refresh the board in place after success", async ({ page }) => {
+  const destination = "/kanban/?q=task";
+  await page.evaluate(url => {
+    window.holdMove = true;
+    window.moveResponse = { status: 200, body: { url } };
+    const board = document.querySelector("[data-project-board]").cloneNode(true);
+    board.dataset.version = "2";
+    board.querySelector("[data-status=IN_PROGRESS] .project-column-cards").prepend(board.querySelector("[data-task=a]"));
+    const html = `<div id="flash-messages"><div class="ui-alert ui-alert-warning">Dependency warning</div></div>${board.outerHTML}`;
+    const post = window.fetch;
+    window.fetch = (target, options = {}) => options.method ? post(target, options) : Promise.resolve(new Response(html, { headers: { "Content-Type": "text/html" } }));
+    window.toasts = [];
+    window.govticToast = (message, tone) => window.toasts.push([message, tone]);
+    history.replaceState = (state, title, target) => { window.replaced = target; };
+  }, destination);
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
-  await expect(page).toHaveURL(destination);
-  await expect(page.getByRole("heading", { name: "Board updated" })).toBeVisible();
+  await expect(page.locator("[data-status=IN_PROGRESS] [data-task=a]")).toBeVisible();
+  await page.evaluate(() => window.releaseMove());
+  await expect(page.locator("[data-project-board]")).toHaveAttribute("data-version", "2");
+  await expect(page.locator("[data-status=IN_PROGRESS] [data-task=a]")).toHaveCount(1);
+  expect(await page.evaluate(() => window.toasts)).toEqual([["Dependency warning", "info"]]);
+  expect(await page.evaluate(() => window.replaced)).toBe(destination);
+});
+
+test("dependency popovers keep hover, focus and click behavior after repeated board refreshes", async ({ page }) => {
+  await page.evaluate(() => {
+    let version = 1;
+    const board = document.querySelector("[data-project-board]").cloneNode(true);
+    board.querySelector('[data-task="a"] h4').insertAdjacentHTML("afterend", `
+      <button type="button" data-dependency-trigger popovertarget="dependency-a">Pending dependency</button>
+      <div id="dependency-a" class="project-dependency-popover" popover>Predecessor must finish first</div>`);
+    window.fetch = async (url, options = {}) => {
+      if (options.method) return new Response(JSON.stringify({ url: "/kanban/" }), { headers: { "Content-Type": "application/json" } });
+      board.dataset.version = String(++version);
+      return new Response(board.outerHTML, { headers: { "Content-Type": "text/html" } });
+    };
+    history.replaceState = () => {};
+  });
+  for (const version of ["2", "3"]) {
+    const card = page.locator('[data-task="a"]');
+    await card.locator("summary").click();
+    await card.locator('[name="target_status"]').selectOption("IN_PROGRESS");
+    await card.locator("[data-action-submit]").click();
+    await expect(page.locator("[data-project-board]")).toHaveAttribute("data-version", version);
+    const trigger = card.locator("[data-dependency-trigger]");
+    const popup = page.locator("#dependency-a");
+    await trigger.hover();
+    await expect(popup).toBeVisible();
+    const triggerBounds = await trigger.boundingBox();
+    expect((await popup.boundingBox()).y).toBeCloseTo(triggerBounds.y + triggerBounds.height + 6, 0);
+    await page.mouse.move(0, 0);
+    await expect(popup).toBeHidden();
+    await trigger.focus();
+    await expect(popup).toBeVisible();
+    await trigger.click();
+    await expect(popup).toBeVisible();
+    await page.mouse.move(0, 0);
+    await page.locator("[data-board-compact]").focus();
+    await expect(popup).toBeHidden();
+  }
 });
 
 test("preserve the board when an expired session returns a login page", async ({ page }) => {

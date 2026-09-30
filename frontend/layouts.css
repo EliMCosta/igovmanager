@@ -4783,3 +4783,112 @@ a.panel:focus-visible {
   .analysis-selector > summary { max-width: none; }
   .analysis-selector-panel { inset-inline: 0; width: 100%; }
 }
+
+/* Task list: compact indicators and data controls. */
+.task-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: .75rem;
+}
+
+.task-metrics .metric-card.compact {
+  min-height: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+  padding: .5rem .875rem;
+  box-shadow: none;
+}
+
+.task-metrics .metric-card.compact > span {
+  font-size: var(--gov-text-sm);
+}
+
+.task-metrics .metric-card.compact > strong {
+  font-size: 1.25rem;
+}
+
+.task-toolbar {
+  padding: 0;
+}
+
+.task-toolbar :is(.ui-input, .ui-select, .ui-button),
+.task-toolbar .filter-toggle,
+.task-bulk-bar :is(.ui-input, .ui-select, .ui-button) {
+  min-height: 2rem;
+  padding-block: .25rem;
+}
+
+.task-toolbar > .ui-tabs {
+  margin-inline-start: auto;
+  border-bottom: 0;
+}
+
+.task-view-switch {
+  gap: .125rem;
+  padding: .125rem;
+  border-radius: var(--gov-radius-sm);
+  background: var(--gov-bg);
+}
+
+.task-view-switch .ui-tab {
+  min-height: 1.75rem;
+  padding: .125rem .75rem;
+  border: 0;
+  border-radius: calc(var(--gov-radius-sm) - 2px);
+  font-size: var(--gov-text-sm);
+}
+
+.task-view-switch .ui-tab.active {
+  background: var(--gov-surface);
+  box-shadow: var(--gov-shadow-sm);
+}
+
+.record-progress {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-progress > span {
+  min-width: 2.75rem;
+  font-size: var(--gov-text-sm);
+}
+
+.record-progress > .ui-progress {
+  flex: 1;
+  max-width: 8rem;
+}
+
+/* Bulk actions appear above the table only while rows are selected. */
+.task-list-panel:not(:has([data-bulk-item]:checked)) > .task-bulk-bar {
+  display: none;
+}
+
+.task-bulk-bar {
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .375rem .5rem .375rem .875rem;
+  margin: 0 0 .5rem;
+}
+
+.task-bulk-bar .task-bulk-count {
+  flex: 0 0 auto;
+  margin-inline-end: auto;
+}
+
+.task-bulk-bar :is(.ui-select, .ui-input) {
+  flex: 0 1 13rem;
+  width: auto;
+  min-width: 10rem;
+  font-size: .8125rem;
+}
+
+.task-bulk-bar .ui-input {
+  flex-basis: 18rem;
+}
+
+.task-bulk-bar .ui-button {
+  padding-inline: .875rem;
+}

@@ -2,7 +2,6 @@
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
 <section data-work-board="tasks" aria-label="{% translate "Task Kanban" %}">
-<p>{% translate "Drag a card to change your situation or use Task Actions. Cards sorted by priority and deadline." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
 <button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Refresh board" %}</button>
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Situation Tasks" %}">

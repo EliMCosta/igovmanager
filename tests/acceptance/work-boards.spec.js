@@ -46,9 +46,12 @@ async function setup(page, kind = "tasks") {
 }
 
 for (const source of ["h3 a", "p"]) {
-  test(`tasks: dragging by ${source} waits for persistence and displays errors`, async ({ page }) => {
+  test(`tasks: dragging by ${source} moves instantly and reverts on errors`, async ({ page }) => {
     await setup(page);
+    await page.evaluate(() => { window.hold = true; });
     await page.locator(`[data-work-card="a"] ${source}`).dragTo(page.locator('[data-work-column="IN_PROGRESS"]'));
+    await expect(page.locator('[data-work-column="IN_PROGRESS"] [data-work-card="a"]')).toHaveCount(1);
+    await page.evaluate(() => window.release());
     await expect.poll(() => page.evaluate(() => window.moves.length)).toBe(1);
     expect((await page.evaluate(() => window.moves))[0]).toMatchObject({ action: "start", version: "v1" });
     await expect(page.locator('[data-work-column="TODO"] [data-work-card="a"]')).toHaveCount(1);

@@ -77,12 +77,14 @@
 .project-card-form .ui-label { font-size: .875rem; margin-bottom: .25rem; }
 .project-column-empty { text-align: center; color: var(--gov-muted); border: 1px dashed var(--gov-border-strong); border-radius: var(--gov-radius-sm); padding: 1.5rem .6rem; margin-top: .2rem; }
 .project-column-empty > span { font-size: 1.6rem; color: var(--project-color); }
+.project-column-cards:has(> .project-card) > .project-column-empty { display: none; }
 .project-column-empty p { font-size: .875rem; margin: .35rem 0; }
 .project-column-empty small { font-size: .875rem; }
 .project-board.is-compact .project-card { padding: .6rem .75rem; }
 .project-board.is-compact .project-card-parent, .project-board.is-compact .project-assignee > span:last-child { display: none; }
 .project-board.is-compact .project-card-top, .project-board.is-compact .project-card :is(h3, h4) { margin-bottom: .4rem; }
-.project-card.is-dragging { opacity: .55; box-shadow: var(--gov-elevation-3); }
+.project-card.is-dragging { opacity: .4; transform: none; transition: none; }
+.project-card[data-kanban-drag-preview] { border-color: var(--project-color); box-shadow: var(--gov-elevation-3); cursor: grabbing; }
 .project-board-announcement { flex-shrink: 0; min-height: 1lh; margin: 0 0 .5rem; color: var(--gov-ink-soft); font-size: .875rem; }
 .project-board-announcement:empty { visibility: hidden; }
 [data-board-announcement].is-error, [data-work-announcement].is-error { color: var(--gov-danger); font-weight: 600; }
@@ -226,6 +228,7 @@
 #project-gantt .gantt .gantt-dependency-target { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; pointer-events: stroke; }
 #project-gantt .gantt .gantt-dependency-target:focus { stroke: color-mix(in srgb, var(--gov-primary) 55%, transparent); outline: none; }
 .gantt-drag-preview { fill: color-mix(in srgb, var(--gov-primary) 25%, transparent); stroke: var(--gov-primary); stroke-width: 2; pointer-events: none; }
+.gantt-drag-preview.gantt-link-preview { fill: none; stroke-dasharray: 5 4; stroke-linecap: round; opacity: .6; }
 @media (max-width: 700px) { .gantt-editor-dialog form { grid-template-columns: 1fr; } }
 
 .gantt-typed-line { stroke: var(--gov-muted); stroke-width: 1.4; pointer-events: none; }
@@ -362,3 +365,10 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
   .gantt-columns-list .project-gantt-row:is(:hover, :focus-within) .project-gantt-locate { opacity: 1; }
 }
 .gantt-columns-menu :is(summary, input, button):focus-visible { outline: 2px solid var(--gov-primary); outline-offset: 2px; }
+
+/* Task list board: the refreshable work board fills the viewport under the toolbar. */
+.task-board-view > [data-work-board] { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+.task-board-view > [data-work-board] > :not(.project-board) { flex-shrink: 0; }
+.task-board-view .project-board { flex: 1; min-height: 0; }
+.task-board-view .project-column:not(.is-collapsed) { height: 100%; min-height: 0; }
+.task-board-view [data-work-announcement]:empty { display: none; }

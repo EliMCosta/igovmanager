@@ -50,9 +50,9 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.keyboard.press("Enter");
   await independent.locator("select[name=target_status]").selectOption("IN_PROGRESS");
   await independent.locator("[data-action-submit]").focus();
-  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+  await page.keyboard.press("Enter");
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
-  await page.waitForLoadState("load");
+  await expect(page.getByRole("status")).toHaveText("Move applied.");
   const handle = page.locator(`[data-task="${fixture.c}"] [data-card-handle]`);
   await handle.dragTo(page.locator("[data-status=BLOCKED] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -61,11 +61,9 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
   await handle.dragTo(page.locator("[data-status=WAITING] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
   await page.getByLabel("Reason for moving").fill("Blocker found during acceptance testing");
-  await Promise.all([
-    page.waitForEvent("load"),
-    page.getByRole("button", { name: "Confirm move" }).click(),
-  ]);
+  await page.getByRole("button", { name: "Confirm move" }).click();
   await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Move applied.");
   await page.goto(`${projectURL}/schedule/`);
   await page.getByLabel(/^Task\b/).selectOption(fixture.a);
   const start = new Date(`${fixture.start}T12:00:00Z`);

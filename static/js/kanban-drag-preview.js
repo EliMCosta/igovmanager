@@ -32,20 +32,10 @@
     x = event.clientX;
     y = event.clientY;
     preview = card.cloneNode(true);
-    // Freeze the rendered appearance, including compact density and inherited
-    // status colors, before moving the preview outside the scrolling board.
-    const originals = [card, ...card.querySelectorAll("*")];
-    const copies = [preview, ...preview.querySelectorAll("*")];
-    originals.forEach((original, index) => {
-      const copy = copies[index];
-      const styles = getComputedStyle(original);
-      for (const property of styles) copy.style.setProperty(property, styles.getPropertyValue(property));
-      copy.removeAttribute("id");
-      copy.removeAttribute("name");
-      copy.removeAttribute("data-task");
-      copy.removeAttribute("data-work-card");
-      copy.removeAttribute("draggable");
-      copy.style.pointerEvents = "none";
+    // Render the clone beside the card so board, density and status styles
+    // still match without copying computed styles (a visible hitch on start).
+    [preview, ...preview.querySelectorAll("*")].forEach(copy => {
+      for (const name of ["id", "name", "data-task", "data-work-card", "draggable"]) copy.removeAttribute(name);
     });
     preview.classList.remove("is-dragging");
     preview.dataset.kanbanDragPreview = "";
@@ -55,10 +45,10 @@
       position: "fixed", left: "0", top: "0", margin: "0",
       width: `${bounds.width}px`, height: `${bounds.height}px`,
       boxSizing: "border-box", opacity: "1", zIndex: "2147483647",
-      transition: "none", animation: "none", willChange: "transform",
+      transition: "none", animation: "none", willChange: "transform", pointerEvents: "none",
     });
     paint();
-    document.body.append(preview);
+    card.after(preview);
     event.dataTransfer.setDragImage(emptyImage, 0, 0);
   });
   const move = event => {

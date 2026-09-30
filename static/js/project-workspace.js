@@ -1,7 +1,9 @@
 (() => {
   "use strict";
-  document.querySelectorAll("[data-dependency-trigger]").forEach(trigger => {
+  const dependencyPositions = new WeakMap();
+  const initializeDependencyPopover = trigger => {
     const popup = document.getElementById(trigger.getAttribute("popovertarget"));
+    if (!popup || dependencyPositions.has(popup)) return;
     let closeTimer;
     const position = () => {
       const rect = trigger.getBoundingClientRect();
@@ -11,6 +13,7 @@
       popup.style.left = `${left}px`;
       popup.style.top = `${top}px`;
     };
+    dependencyPositions.set(popup, position);
     const show = () => {
       clearTimeout(closeTimer);
       popup.showPopover();
@@ -32,10 +35,14 @@
     popup.addEventListener("toggle", () => {
       if (popup.matches(":popover-open")) position();
     });
-    const reposition = () => { if (popup.matches(":popover-open")) position(); };
-    window.addEventListener("resize", reposition);
-    document.addEventListener("scroll", reposition, true);
-  });
+  };
+  // Shared listeners avoid retaining cards removed by a board refresh.
+  const repositionDependencies = () => {
+    document.querySelectorAll(".project-dependency-popover:popover-open").forEach(popup => dependencyPositions.get(popup)?.());
+  };
+  window.addEventListener("resize", repositionDependencies);
+  document.addEventListener("scroll", repositionDependencies, true);
+  document.querySelectorAll("[data-dependency-trigger]").forEach(initializeDependencyPopover);
   document.querySelectorAll("[data-project-viewport]").forEach(viewport => {
     const expand = viewport.querySelector("[data-project-expand]");
     if (!expand) return;
@@ -396,6 +403,46 @@
   let dragged = null;
   let dropHandled = false;
   let pendingForm = null;
+  // Cards move as soon as they are dropped; the server confirms in the background.
+  let pendingMove = null;
+  const moveCard = (card, container, next) => {
+    const from = card.closest("[data-status]");
+    const to = container.closest("[data-status]");
+    container.insertBefore(card, next);
+    if (from === to) return;
+    for (const [column, delta] of [[from, -1], [to, 1]]) {
+      const count = column.querySelector(".project-column-count");
+      if (count) count.textContent = Number(count.textContent) + delta;
+    }
+  };
+  const revertMove = () => {
+    if (pendingMove) moveCard(pendingMove.card, pendingMove.parent, pendingMove.next);
+    pendingMove = null;
+  };
+  const tones = { danger: "error", success: "success" };
+  async function refreshBoard(url) {
+    const response = await fetch(url, { headers: { Accept: "text/html" } }).catch(() => null);
+    const doc = response?.ok && !response.redirected ? new DOMParser().parseFromString(await response.text(), "text/html") : null;
+    const nextBoard = doc?.querySelector("[data-project-board]");
+    if (!nextBoard) { window.location.assign(url); return; }
+    const scroll = [board.scrollLeft, ...[...board.querySelectorAll(".project-column-cards")].map(cards => cards.scrollTop)];
+    board.replaceChildren(...nextBoard.childNodes);
+    board.dataset.version = nextBoard.dataset.version;
+    board.scrollLeft = scroll[0];
+    board.querySelectorAll(".project-column-cards").forEach((cards, index) => { cards.scrollTop = scroll[index + 1] || 0; });
+    board.querySelectorAll("[data-task]").forEach(initializeCard);
+    board.querySelectorAll(".project-card-form").forEach(initializeForm);
+    for (const selector of [".project-summary", ".project-schedule-summary"]) {
+      const current = document.querySelector(selector);
+      const updated = doc.querySelector(selector);
+      if (current && updated) current.replaceWith(updated);
+    }
+    doc.querySelectorAll("#flash-messages .ui-alert").forEach(alert => {
+      const tone = [...alert.classList].find(name => name.startsWith("ui-alert-") && name !== "ui-alert-dismissible")?.slice(9);
+      window.govticToast?.(alert.textContent.trim(), tones[tone] || "info");
+    });
+    history.replaceState(null, "", url);
+  }
   const reasonDialog = document.querySelector("[data-move-dialog]");
   const updateAction = form => {
     const option = form.elements.target_status.selectedOptions[0];
@@ -435,6 +482,7 @@
       form.elements.justification.value = reason;
       form.requestSubmit();
     } else if (form) {
+      revertMove();
       form.elements.target_status.value = "";
       form.elements.before.value = "";
       updateAction(form);
@@ -465,8 +513,11 @@
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || gettext("Could not apply move."));
         if (typeof result.url !== "string" || !result.url) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
-        window.location.assign(result.url);
+        pendingMove = null;
+        await refreshBoard(result.url);
+        announce(gettext("Move applied."));
       } catch (error) {
+        revertMove();
         announce(error instanceof TypeError
           ? gettext("Connection failure. Unable to confirm the move. Refresh the board before trying again.")
           : error.message, true);
@@ -477,6 +528,7 @@
     }
   });
   const initializeCard = card => {
+    card.querySelectorAll("[data-dependency-trigger]").forEach(initializeDependencyPopover);
     if (!card.querySelector("[data-card-handle]")) return;
     card.draggable = true;
     card.querySelectorAll("h4 a").forEach(link => { link.draggable = false; });
@@ -554,10 +606,13 @@
     if (!dragged || !column) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    clearDropHints();
-    column.classList.add("is-drag-over");
     const { card, after } = dropPosition(event);
-    if (card) card.classList.add(after ? "is-drop-after" : "is-drop-before");
+    const hint = after ? "is-drop-after" : "is-drop-before";
+    if (!column.classList.contains("is-drag-over") || board.querySelector(".is-drop-before, .is-drop-after") !== (card || null) || (card && !card.classList.contains(hint))) {
+      clearDropHints();
+      column.classList.add("is-drag-over");
+      if (card) card.classList.add(hint);
+    }
     const bounds = board.getBoundingClientRect();
     if (event.clientX > bounds.right - 48) board.scrollLeft += 18;
     else if (event.clientX < bounds.left + 48) board.scrollLeft -= 18;
@@ -586,7 +641,14 @@
     form.elements.target_status.value = action;
     form.elements.justification.value = "";
     updateAction(form);
-    form.elements.before.value = dropPosition(event).before;
+    const position = dropPosition(event);
+    form.elements.before.value = position.before;
+    const card = dragged;
+    // Firefox may skip dragend once the source node moves, so settle it here.
+    card.classList.remove("is-dragging");
+    dragged = null;
+    pendingMove = { card, parent: card.parentElement, next: card.nextElementSibling };
+    moveCard(card, column.querySelector(".project-column-cards"), position.after ? null : position.card);
     if (option.dataset.reasonRequired === "true") requestReason(form);
     else form.requestSubmit();
   });

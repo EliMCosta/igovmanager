@@ -240,12 +240,15 @@ test("drag bars and connectors, remove links, and undo", async ({ page }) => {
   await connector.scrollIntoViewIfNeeded(); box = await connector.boundingBox();
   const target = await page.locator('.bar-wrapper[data-id="second"] [data-port="S"]').boundingBox();
   await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down();
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 }); await page.mouse.up();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 5 });
+  await expect(page.locator(".gantt-link-preview")).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator(".gantt-link-preview")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.locator(".gantt-dependency-target").focus(); await page.keyboard.press("Delete");
-  await page.getByLabel("Justification of the change/removal").fill("Unnecessary link");
-  await page.getByRole("button", { name: "Remove link from draft" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(0);
+  await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 pending changes");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.locator(".gantt-dependency-target")).toHaveCount(1);
   expect(errors).toEqual([]);

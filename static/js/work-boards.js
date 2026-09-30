@@ -17,6 +17,17 @@
       node.classList.remove("is-dragging", "is-drag-over", "is-drop-before");
     });
   };
+  // Cards move as soon as they are dropped; the server confirms in the background.
+  const moveCard = (card, container, next) => {
+    const from = card.closest("[data-work-column]");
+    const to = container.closest("[data-work-column]");
+    container.insertBefore(card, next);
+    if (from === to) return;
+    for (const [column, delta] of [[from, -1], [to, 1]]) {
+      const count = column.querySelector(".project-column-count");
+      if (count) count.textContent = Number(count.textContent) + delta;
+    }
+  };
   const collapsedKey = () => `work-board-collapsed:${root.dataset.workBoard}`;
   const readCollapsed = () => {
     try { return new Set(JSON.parse(localStorage.getItem(collapsedKey()) || "[]")); }
@@ -52,7 +63,7 @@
     root.querySelector(".project-board").scrollLeft = scroll;
     root.querySelectorAll("[data-work-column]").forEach(column => { column.querySelector(".project-column-cards").scrollTop = positions.get(column.dataset.workColumn) || 0; });
   }
-  async function save(form, data) {
+  async function save(form, data, revert) {
     setBusy(true);
     announce(gettext("Saving move..."));
     try {
@@ -67,9 +78,10 @@
         await refresh();
         root.tabIndex = -1;
         root.focus({ preventScroll: true });
-      }
+      } else revert?.();
       announce(result.message || gettext("Could not move card."), !response.ok);
     } catch (error) {
+      revert?.();
       announce(error.message || gettext("Connection failure. Refresh the board before trying again."), true);
       root.querySelector("[data-work-refresh]").hidden = false;
     } finally {
@@ -149,10 +161,13 @@
       const column = event.target.closest("[data-work-column]");
       if (!dragged || busy || !column) return;
       event.preventDefault();
-      clearDrag();
-      column.classList.add("is-drag-over");
       const reference = event.target.closest("[data-work-card]");
-      if (root.dataset.workBoard === "scrum" && reference && reference !== dragged) reference.classList.add("is-drop-before");
+      const hint = root.dataset.workBoard === "scrum" && reference !== dragged ? reference : null;
+      if (!column.classList.contains("is-drag-over") || root.querySelector(".is-drop-before") !== hint) {
+        root.querySelectorAll(".is-drag-over, .is-drop-before").forEach(node => node.classList.remove("is-drag-over", "is-drop-before"));
+        column.classList.add("is-drag-over");
+        hint?.classList.add("is-drop-before");
+      }
       const board = root.querySelector(".project-board");
       const bounds = board.getBoundingClientRect();
       if (event.clientX > bounds.right - 48) board.scrollLeft += 18;
@@ -167,6 +182,9 @@
       clearDrag();
       const form = card.querySelector("[data-work-form]");
       const data = new FormData(form);
+      const reference = event.target.closest("[data-work-card]");
+      const origin = [card.parentElement, card.nextElementSibling];
+      const revert = () => moveCard(card, ...origin);
       if (root.dataset.workBoard === "tasks") {
         const select = form.elements.target_status || form.elements.namedItem("action");
         const action = form.elements.target_status ? column.dataset.workColumn : actions[column.dataset.workColumn];
@@ -175,23 +193,26 @@
           announce(option?.dataset.denial || gettext("Movement unavailable for this situation."), true); return;
         }
         data.set(select.name, action);
+        card.classList.remove("is-dragging");
+        moveCard(card, column.querySelector(".project-column-cards"), reference);
         if (form.elements.target_status ? option.dataset.reasonRequired === "true" : reasons.has(action)) {
           setBusy(true);
           const reason = await justification();
           setBusy(false);
-          if (reason === null) return;
+          if (reason === null) { revert(); return; }
           data.set("justification", reason);
         }
       } else {
         if (![...form.elements.destination.options].some(option => option.value === column.dataset.workColumn)) {
           announce(gettext("Reopen the delivery before transferring it to another sprint."), true); return;
         }
-        const reference = event.target.closest("[data-work-card]");
         if (reference === card) return;
         data.set("destination", column.dataset.workColumn);
         data.set("before", reference ? reference.dataset.workCard : "");
+        card.classList.remove("is-dragging");
+        moveCard(card, column.querySelector(".project-column-cards"), reference);
       }
-      await save(form, data);
+      await save(form, data, revert);
     });
     root.addEventListener("dragend", () => { dragged = null; clearDrag(); });
   }

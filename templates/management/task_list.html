@@ -9,25 +9,21 @@
   <div class="page-header-actions">
     {% module_link "management:routine-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:routine-list' %}">{% translate "Routines" %}</a>{% endmodule_link %}
     <a class="ui-button ui-button-secondary" href="{% url 'management:flow-run-list' %}">{% translate "Flows" %}</a>
+    {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-list' %}{% endscope_link %}">{% translate "Task pool policies" %}</a>{% endmodule_link %}{% endif %}
     {% if can_export %}{% translate "Export tasks" as export_label %}{% include "management/_export_menu.html" with resource="TASKS" label=export_label %}{% endif %}
     {% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-create' %}{% endscope_link %}">{% translate "New Task" %}</a>{% endmodule_link %}
-    {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-list' %}{% endscope_link %}">{% translate "Task pool policies" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<div class="grid grid-cols-12 gap-4 mb-4" aria-label="{% translate "Task Indicators" %}" data-work-metrics>
-  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Open tasks available to you" %}</span><strong>{{ counters.open }}</strong></article></div>
-  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Overdue" %}</span><strong>{{ counters.overdue }}</strong></article></div>
-  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Blocked" %}</span><strong>{{ counters.blocked }}</strong></article></div>
+<div class="task-metrics mb-4" aria-label="{% translate "Task Indicators" %}" data-work-metrics>
+  <article class="metric-card compact"><span>{% translate "Open tasks available to you" %}</span><strong>{{ counters.open }}</strong></article>
+  <article class="metric-card compact"><span>{% translate "Overdue" %}</span><strong>{{ counters.overdue }}</strong></article>
+  <article class="metric-card compact"><span>{% translate "Blocked" %}</span><strong>{{ counters.blocked }}</strong></article>
 </div>
 
-<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Task view" %}">
-<a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a>
-<a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban" %}</a>
-</nav>
-<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate "Task inboxes" %}">
+<nav data-context-tabs class="ui-tabs ui-tabs-line mb-3" aria-label="{% translate "Task inboxes" %}">
   <a class="ui-tab{% if selected_tab == 'mine' %} active{% endif %}"{% if selected_tab == 'mine' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='mine' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}{% endscope_link %}">{% translate "Mine" %}</a>
   <a class="ui-tab{% if selected_tab == 'pools' %} active{% endif %}"{% if selected_tab == 'pools' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='pools' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}{% endscope_link %}">{% translate "Task pools" %}</a>
   <a class="ui-tab{% if selected_tab == 'following' %} active{% endif %}"{% if selected_tab == 'following' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='following' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}{% endscope_link %}">{% translate "Following" %}</a>
@@ -35,7 +31,9 @@
   <a class="ui-tab{% if selected_tab == 'operation' %} active{% endif %}"{% if selected_tab == 'operation' %} aria-current="page"{% endif %} href="{% scope_link %}{% querystring tab='operation' page=None page_todo=None page_in_progress=None page_waiting=None page_blocked=None page_done=None page_cancelled=None %}{% endscope_link %}">{% translate "Operation" %}</a>
 </nav>
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter tasks" %}">{% scope_fields %}
+
+
+<form method="get" class="filter-toolbar task-toolbar mb-3" aria-label="{% translate "Filter tasks" %}">{% scope_fields %}
   <input type="hidden" name="view" value="{% if board_view %}kanban{% else %}list{% endif %}">
   <input type="hidden" name="tab" value="{{ selected_tab }}">
   {% if selected_assignee %}<input type="hidden" name="assignee" value="{{ selected_assignee.pk }}">{% endif %}
@@ -60,6 +58,10 @@
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}?tab={{ selected_tab }}&view={% if board_view %}kanban{% else %}list{% endif %}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}
+<nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate "Task view" %}">
+<a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a>
+<a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban" %}</a>
+</nav>
 </form>
 {% if query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}
 <ul class="filter-chips" aria-label="{% translate "Active filters" %}">
@@ -76,22 +78,25 @@
 {% endif %}
 
 {% if board_view %}
+<div class="project-board-view task-board-view" data-project-viewport="tasks:kanban">
+<div class="project-view-toolbar"><p class="mb-0">{% translate "Drag a card to change your situation or use Task Actions. Cards sorted by priority and deadline." %}</p><div class="project-timeline-controls"><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand board" %}" aria-label="{% translate "Expand board" %}">{% include "_action_icon.html" with name="expand" label=_("Expand board") %}</button><span class="sr-only" data-project-expand-message role="status"></span></div></div>
 {% include "management/_task_board.html" %}
+</div>
 {% else %}
+<section class="panel task-list-panel">
 {% if bulk_actions %}{% module_link "management:task-bulk" hide %}
-<form id="task-bulk-form" method="post" action="{% scope_link %}{% url 'management:task-bulk' %}{% endscope_link %}" class="filter-toolbar mb-4" aria-label="{% translate "Bulk actions on the selected tasks" %}" data-bulk-form>
+<form id="task-bulk-form" method="post" action="{% scope_link %}{% url 'management:task-bulk' %}{% endscope_link %}" class="ui-bulk-bar task-bulk-bar" aria-label="{% translate "Bulk actions on the selected tasks" %}" data-bulk-form>
   {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-  <span class="text-sm text-muted" data-bulk-count aria-live="polite">{% translate "Select tasks in the table to act on several at once." %}</span>
+  <span class="task-bulk-count" data-bulk-count aria-live="polite">{% translate "Select tasks in the table to act on several at once." %}</span>
   <label class="sr-only" for="task-bulk-action">{% translate "Bulk action" %}</label>
   <select class="ui-select" id="task-bulk-action" name="action" required><option value="">{% translate "Bulk action" %}</option>{% for value, label in bulk_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
   <label class="sr-only" for="task-bulk-assignee">{% translate "Owner (for Assign to)" %}</label>
   <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for Assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
   <label class="sr-only" for="task-bulk-reason">{% translate "Reason (required to assign or cancel)" %}</label>
   <input class="ui-input" id="task-bulk-reason" name="justification" maxlength="500" placeholder="{% translate "Reason (required to assign or cancel)" %}">
-  <button class="ui-button ui-button-secondary" type="submit">{% translate "Apply to selected" %}</button>
+  <button class="ui-button ui-button-primary" type="submit">{% translate "Apply to selected" %}</button>
 </form>
 {% endmodule_link %}{% endif %}
-<section class="panel">
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="management-task-list-heading">
       <thead><tr>{% if bulk_actions %}<th scope="col"><input class="ui-choice" type="checkbox" form="task-bulk-form" data-bulk-select-all aria-label="{% translate "Select all tasks on this page" %}"></th>{% endif %}<th>{% translate "Task" %}</th><th>{% translate "Project" %}</th><th>{% translate "Assignee or requirement" %}</th>{% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Due date") "ui-cell-numeric" %}</tr></thead>
@@ -115,6 +120,6 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}{% if board_view %}<script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script>{% elif bulk_actions %}<script src="{% static 'js/bulk-select.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if board_view %}<script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script><script src="{% static 'js/project-workspace.js' %}" defer></script>{% elif bulk_actions %}<script src="{% static 'js/bulk-select.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

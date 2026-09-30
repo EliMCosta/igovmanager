@@ -30,7 +30,12 @@
   const initialVisibleIds = new Set(visibleIds);
   let collapsed = new Set();
   let previewChanges = [], previewTransitions = {}, nextRef = 0;
-  const operations = () => history.flat();
+  const draftLink = ref => String(ref).startsWith("link:");
+  // Links created and removed in the same draft cancel out, so they never reach the server.
+  const operations = () => {
+    const ops = history.flat(), dropped = new Set(ops.filter(op => op.type === "remove_dependency" && draftLink(op.ref)).map(op => op.ref));
+    return ops.filter(op => !dropped.has(op.ref));
+  };
   const defaultDay = () => {
     const today = key(new Date()), day = today < base.start ? base.start : today > base.end ? base.end : today;
     const next = snap(day); return next <= base.end ? next : snap(day, -1);
@@ -407,7 +412,7 @@
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     const commit = deleting => {
       if (busy) return;
-      if (dep && !reason.value.trim()) { error.textContent = gettext("Please state the justification."); return; }
+      if (dep && !(deleting && draftLink(dep.id)) && !reason.value.trim()) { error.textContent = gettext("Please state the justification."); return; }
       if (!deleting && (!successor.value || predecessor.value === successor.value)) { error.textContent = gettext("Select two different tasks."); return; }
       const op = deleting ? { type: "remove_dependency", ref: dep.id, justification: reason.value } : {
         type: "dependency", ref: dep?.id || `link:${++nextRef}`, predecessor: predecessor.value, successor: successor.value, dependency_type: dependencyType.value, lag: Number(lag.value), justification: reason.value,
@@ -604,6 +609,16 @@
     if (!pointer) return;
     pointer = null; linking = null; host.querySelector(".gantt-drag-preview")?.remove(); say(gettext("Interaction cancelled."));
   }
+  function linkPreview(event) {
+    const origin = [...host.querySelectorAll(".bar-wrapper")].find(element => element.dataset.id === pointer.id)?.querySelector(`[data-port="${pointer.port}"]`);
+    if (!origin) return;
+    const x1 = Number(origin.getAttribute("cx")), y1 = Number(origin.getAttribute("cy"));
+    const x2 = x1 + event.clientX - pointer.clientX, y2 = y1 + event.clientY - pointer.clientY;
+    const angle = Math.atan2(y2 - y1, x2 - x1), head = [-0.5, 0.5].map(turn => `L ${x2 - 8 * Math.cos(angle + turn)} ${y2 - 8 * Math.sin(angle + turn)} M ${x2} ${y2} `).join("");
+    let preview = host.querySelector(".gantt-drag-preview");
+    if (!preview) { preview = svg("path", { class: "gantt-drag-preview gantt-link-preview", fill: "none" }); chart.$svg.append(preview); }
+    preview.setAttribute("d", `M ${x1} ${y1} L ${x2} ${y2} ${head}`);
+  }
   function bindPointer() {
     host.addEventListener("pointerdown", event => {
       if (busy || event.button !== 0) return;
@@ -629,7 +644,8 @@
       if (gesture === "link") { linking = task.id; say(gettext("Drag to the start or end node of the successor. Escape cancels.")); }
     }, true);
     window.addEventListener("pointermove", event => {
-      if (!pointer || busy || pointer.gesture === "link") return;
+      if (!pointer || busy) return;
+      if (pointer.gesture === "link") { linkPreview(event); return; }
       const task = current(pointer.id), dx = event.clientX - pointer.clientX;
       if (Math.abs(dx) < 3) return;
       const direction = dx >= 0 ? 1 : -1;
@@ -712,7 +728,11 @@
       if (selectedLink) dependencyPanel(null, selectedLink);
       else if (linking && selected && linking !== selected) { const from = linking; linking = null; dependencyPanel(from, null, selected); }
       else if (selected) taskPanel(selected);
-    } else if (event.key === "Delete" && selectedLink) { event.preventDefault(); dependencyPanel(null, selectedLink, null, true); }
+    } else if (event.key === "Delete" && selectedLink) {
+      event.preventDefault();
+      if (draftLink(selectedLink)) { const ref = selectedLink; selectedLink = null; push([{ type: "remove_dependency", ref, justification: "" }]); }
+      else dependencyPanel(null, selectedLink, null, true);
+    }
     else if (event.key.toLowerCase() === "n") { event.preventDefault(); taskPanel(); }
     else if (event.key.toLowerCase() === "l" && selected && !isGroup(current(selected))) { event.preventDefault(); linking = selected; say(gettext("Select the successor with ↑ / ↓ and press Enter. Escape cancels.")); }
   }

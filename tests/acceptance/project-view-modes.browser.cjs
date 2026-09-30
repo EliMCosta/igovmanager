@@ -60,17 +60,16 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(viewport).toHaveAttribute('data-project-view-mode', 'normal');
     await page.getByRole('button', { name: 'Expand board', exact: true }).click();
     const card = page.locator(`[data-task="${data.task}"]`);
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: 'load' }),
-      card.locator('.project-card-meta').dragTo(page.locator('[data-status="IN_PROGRESS"] .project-column-cards')),
-    ]);
+    await card.locator('.project-card-meta').dragTo(page.locator('[data-status="IN_PROGRESS"] .project-column-cards'));
     await expect(page.locator(`[data-status="IN_PROGRESS"] [data-task="${data.task}"]`)).toBeVisible();
+    await expect(page.locator('[data-board-announcement]')).toHaveText('Move applied.');
     await expect(viewport).toHaveAttribute('data-project-view-mode', 'workspace');
     await expect(page.locator('[data-project-board]')).not.toHaveAttribute('aria-busy', 'true');
     await card.locator('.project-card-meta').dragTo(page.locator('[data-status="WAITING"] .project-column-cards'), { targetPosition: { x: 24, y: 24 } });
     await page.getByLabel('Reason for moving').fill('Waiting for workspace validation');
     await page.getByRole('button', { name: 'Confirm move', exact: true }).click();
     await expect(page.locator(`[data-status="WAITING"] [data-task="${data.task}"]`)).toBeVisible();
+    await expect(page.locator('[data-board-announcement]')).toHaveText('Move applied.');
     await expect(viewport).toHaveAttribute('data-project-view-mode', 'workspace');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: path.join(data.artifacts, 'kanban-workspace-mobile.png') });
