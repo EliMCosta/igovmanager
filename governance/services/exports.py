@@ -32,7 +32,7 @@ HEADERS = [
     gettext_lazy("Phase"),
     gettext_lazy("End date"),
     gettext_lazy("Current value"),
-    gettext_lazy("Renewal"),
+    gettext_lazy("Term and renewal"),
     gettext_lazy("Managers"),
     gettext_lazy("Reviewers"),
     gettext_lazy("Procedures"),

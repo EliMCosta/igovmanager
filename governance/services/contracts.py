@@ -61,10 +61,9 @@ def contract_renewal_state(contract, settings=None, today=None) -> str:
         return RenewalState.NO_DATE
     if contract.current_end_date < today:
         return RenewalState.EXPIRED
-    if (
-        contract.status in {ContractStatus.RENEWING, ContractStatus.NEW_PROCUREMENT}
-        or contract.renewal_started_at
-    ):
+    if contract.status == ContractStatus.NEW_PROCUREMENT:
+        return RenewalState.NEW_PROCUREMENT
+    if contract.status == ContractStatus.RENEWING or contract.renewal_started_at:
         return RenewalState.RENEWING
     days = (contract.current_end_date - today).days
     if days <= settings.urgent_renewal_days:

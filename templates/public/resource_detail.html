@@ -48,7 +48,7 @@
       <div><dt>{% translate "Duration" %}</dt><dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd></div>
       <div><dt>{% translate "Current value" %}</dt><dd>{{ snapshot.payload.current_value|money }}</dd></div>
       <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>
-      <div><dt>{% translate "Renewal" %}</dt><dd>{{ snapshot.payload.renewal_state|snapshot_label:"RenewalState" }}</dd></div>
+      <div><dt>{% translate "Term and renewal" %}</dt><dd>{{ snapshot.payload.renewal_state|snapshot_label:"RenewalState" }}</dd></div>
     </dl>
   {% endif %}
   </div>

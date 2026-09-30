@@ -360,6 +360,20 @@ def test_snapshot_labels_and_custom_reference_values_are_preserved():
     assert field.display_label == "My custom unit"
 
 
+@pytest.mark.parametrize("original", ["On track", "En plazo", "Em dia", "ON_TRACK"])
+@pytest.mark.parametrize("language", ["en", "es", "pt-br"])
+def test_historical_renewal_labels_use_current_wording(original, language):
+    from governance.models import RenewalState
+    from governance.snapshot_choices import snapshot_choice_code, snapshot_choice_label
+
+    with organization_locale(language=language):
+        assert snapshot_choice_code(original, "RenewalState") == RenewalState.ON_TRACK
+        assert snapshot_choice_label(original, "RenewalState") == RenewalState.ON_TRACK.label
+        assert snapshot_choice_code(str(RenewalState.NEW_PROCUREMENT.label), "RenewalState") == (
+            RenewalState.NEW_PROCUREMENT
+        )
+
+
 def test_money_scale_does_not_invalidate_historical_approval():
     from governance.services.pdca import same_action_definition
 

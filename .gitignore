@@ -21,3 +21,4 @@ locale/**/*.mo
 /performance-results/
 
 /artifacts/
+deploy/testbed/testbed.env

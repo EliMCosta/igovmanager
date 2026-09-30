@@ -26,6 +26,8 @@ HISTORICAL_CHOICE_CODES = {
         "Suspenso": "SUSPENDED",
     },
     "RenewalState": {
+        "On track": "ON_TRACK",
+        "En plazo": "ON_TRACK",
         "Em dia": "ON_TRACK",
         "Iniciar renovação": "START",
         "Renovação urgente": "URGENT",

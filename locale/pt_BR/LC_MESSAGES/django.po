@@ -37637,3 +37637,13 @@ msgstr "Movimentação indisponível para esta situação."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
+
+msgid "Term and renewal"
+msgstr "Prazo e renovação"
+
+msgid "Outside renewal window"
+msgstr "Fora da janela de renovação"
+
+msgctxt "contract renewal state"
+msgid "New procurement"
+msgstr "Nova contratação"

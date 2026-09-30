@@ -6,6 +6,7 @@ GovTIC is an open ICT governance platform for organizations, built with Django a
 
 - [Local development](docs/development/setup.md): complete PostgreSQL setup, administrator enrollment, and worker startup.
 - [Acceptance environment](docs/development/acceptance.md): disposable LDAP, GLPI, mail, storage, and browser fixtures.
+- [Tester stack](docs/development/testbed.md): lightweight single-VM Podman stack with HTTPS for 1–5 manual testers.
 - [Production operations](docs/operations/README.md): deployment, observability, backup, recovery, and upgrades.
 - [Technical documentation](docs/README.md): architecture, workflows, development, and integration references.
 

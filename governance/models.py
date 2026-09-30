@@ -16,7 +16,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
 from core.localization import format_date
@@ -875,10 +875,11 @@ class ContractPhase(models.TextChoices):
 
 
 class RenewalState(models.TextChoices):
-    ON_TRACK = "ON_TRACK", gettext_lazy("On track")
+    ON_TRACK = "ON_TRACK", gettext_lazy("Outside renewal window")
     START = "START", gettext_lazy("Start renewal")
     URGENT = "URGENT", gettext_lazy("Urgent renewal")
     RENEWING = "RENEWING", gettext_lazy("Renewal")
+    NEW_PROCUREMENT = "NEW_PROCUREMENT", pgettext_lazy("contract renewal state", "New procurement")
     EXPIRED = "EXPIRED", gettext_lazy("Expired")
     NO_DATE = "NO_DATE", gettext_lazy("No date")
     NO_RENEWAL = "NO_RENEWAL", gettext_lazy("No renewal")

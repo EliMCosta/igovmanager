@@ -2118,6 +2118,14 @@ def test_renewal_chart_links_match_recent_expiry_partition(client, unit, other_u
     client.force_login(user)
     response = client.get(reverse("management:portfolio-overview"))
     chart = response.context["charts"]["renewals"]
+    segments = {item["key"]: item for item in chart["segments"]}
+    for state in ("RENEWING", "NEW_PROCUREMENT"):
+        segment = segments[state]
+        assert segment["count"] == 2
+        state_listing = client.get(segment["url"])
+        assert set(state_listing.context["page"].paginator.object_list.values_list("status", flat=True)) == {
+            state
+        }
     listing = client.get(chart["url"])
     assert listing.context["filter_total"] == chart["total"] == len(expected_ids)
     assert set(listing.context["page"].paginator.object_list.values_list("pk", flat=True)) == expected_ids

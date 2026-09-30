@@ -103,25 +103,39 @@ def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("days", "status", "expected"),
+    ("days", "status", "started", "expected"),
     [
-        (-1, ContractStatus.NORMAL, RenewalState.EXPIRED),
-        (30, ContractStatus.NORMAL, RenewalState.URGENT),
-        (150, ContractStatus.NORMAL, RenewalState.START),
-        (300, ContractStatus.NORMAL, RenewalState.ON_TRACK),
-        (30, ContractStatus.RENEWING, RenewalState.RENEWING),
-        (30, ContractStatus.NEW_PROCUREMENT, RenewalState.RENEWING),
-        (30, ContractStatus.WILL_NOT_RENEW, RenewalState.NO_RENEWAL),
+        (-1, ContractStatus.NORMAL, False, RenewalState.EXPIRED),
+        (30, ContractStatus.NORMAL, False, RenewalState.URGENT),
+        (150, ContractStatus.NORMAL, False, RenewalState.START),
+        (300, ContractStatus.NORMAL, False, RenewalState.ON_TRACK),
+        (30, ContractStatus.RENEWING, False, RenewalState.RENEWING),
+        (30, ContractStatus.NORMAL, True, RenewalState.RENEWING),
+        (30, ContractStatus.NEW_PROCUREMENT, False, RenewalState.NEW_PROCUREMENT),
+        (300, ContractStatus.NEW_PROCUREMENT, False, RenewalState.NEW_PROCUREMENT),
+        (30, ContractStatus.NEW_PROCUREMENT, True, RenewalState.NEW_PROCUREMENT),
+        (-1, ContractStatus.NEW_PROCUREMENT, True, RenewalState.EXPIRED),
+        (None, ContractStatus.NEW_PROCUREMENT, True, RenewalState.NO_DATE),
+        (30, ContractStatus.WILL_NOT_RENEW, True, RenewalState.NO_RENEWAL),
+        (30, ContractStatus.CLOSED, True, RenewalState.NO_RENEWAL),
     ],
 )
-def test_renewal_rules(contract, days, status, expected):
+def test_renewal_rules(contract, days, status, started, expected):
+    from governance.services.attention import _with_contract_renewal_state
+
     GovernanceSettings.objects.update_or_create(
         singleton=1, defaults={"start_renewal_days": 180, "urgent_renewal_days": 120}
     )
-    contract.current_end_date = timezone.localdate() + timedelta(days=days)
+    today = timezone.localdate()
+    contract.current_end_date = today + timedelta(days=days) if days is not None else None
     contract.status = status
-    contract.save(update_fields=["current_end_date", "status", "updated_at"])
+    contract.renewal_started_at = today if started else None
+    contract.save(update_fields=["current_end_date", "status", "renewal_started_at", "updated_at"])
     assert contract.renewal_state == expected
+    annotated = _with_contract_renewal_state(
+        Contract.objects.filter(pk=contract.pk), today=today, settings=GovernanceSettings.load()
+    ).get()
+    assert annotated._dashboard_renewal_state == expected
 
 
 @pytest.mark.django_db
@@ -144,19 +158,44 @@ def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
 
 
 @pytest.mark.django_db
-def test_dashboard_annotation_treats_new_procurement_as_renewing(contract):
-    from governance.services.attention import _with_contract_renewal_state
+@pytest.mark.locale("pt-br")
+@pytest.mark.parametrize(
+    ("status", "state", "label"),
+    [
+        (ContractStatus.NORMAL, RenewalState.ON_TRACK, "Fora da janela de renovação"),
+        (ContractStatus.RENEWING, RenewalState.RENEWING, "Em renovação"),
+        (ContractStatus.NEW_PROCUREMENT, RenewalState.NEW_PROCUREMENT, "Nova contratação"),
+    ],
+)
+def test_contract_term_state_in_list_detail_and_export(client, contract, user_factory, status, state, label):
+    import csv
+    import io
 
+    from core.localization import organization_locale
+    from governance.models import ExportRequest
+    from governance.services.exports import generate_export
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    contract.status = status
     contract.current_end_date = timezone.localdate() + timedelta(days=300)
-    contract.status = ContractStatus.NEW_PROCUREMENT
     contract.save(update_fields=["current_end_date", "status", "updated_at"])
-    settings = GovernanceSettings.load()
-
-    annotated = _with_contract_renewal_state(
-        Contract.objects.filter(pk=contract.pk), today=timezone.localdate(), settings=settings
-    ).get()
-
-    assert annotated._dashboard_renewal_state == RenewalState.RENEWING
+    client.force_login(actor)
+    response = client.get(reverse("management:contract-list"), {"status": "", "state": state})
+    assert response.status_code == 200
+    assert list(response.context["page"].object_list) == [contract]
+    assert "<th>Prazo e renovação</th>" in response.content.decode()
+    assert f">{label}</span>" in response.content.decode()
+    assert "<th>Em renovação</th>" not in response.content.decode()
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert detail.status_code == 200
+    assert "<span>Prazo e renovação</span>" in detail.content.decode()
+    assert f">{label}</strong>" in detail.content.decode()
+    with organization_locale(language="pt-br"):
+        export = ExportRequest.objects.create(requested_by=actor, format="CSV")
+    generate_export(export)
+    rows = list(csv.reader(io.StringIO(bytes(export.content).decode("utf-8-sig")), delimiter=";"))
+    assert rows[0][10] == "Prazo e renovação"
+    assert rows[1][10] == label
 
 
 @pytest.mark.django_db

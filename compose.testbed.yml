@@ -1,0 +1,156 @@
+# Lightweight stack for 1-5 manual testers on a single VM. Start it with deploy/testbed/up.sh.
+# Only Postgres, the application (web + worker), nginx and Caddy (HTTPS); no LDAP, GLPI, S3 or mail.
+name: govtic-testbed
+
+x-app-environment: &app_environment
+  ACCEPTANCE_MODE: "true"
+  DJANGO_SETTINGS_MODULE: tests.settings.testbed
+  DJANGO_DEBUG: "true"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run deploy/testbed/up.sh}
+  CREDENTIAL_ENCRYPTION_KEYS: ${CREDENTIAL_ENCRYPTION_KEYS:?Run deploy/testbed/up.sh}
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web,${TESTBED_HOST:?Run deploy/testbed/up.sh}
+  DJANGO_CSRF_TRUSTED_ORIGINS: https://${TESTBED_HOST},https://${TESTBED_HOST}:${TESTBED_HTTPS_PORT:-443}
+  # Caddy redirects HTTP to HTTPS; container health checks call web over plain HTTP.
+  DJANGO_SECURE_SSL_REDIRECT: "false"
+  AUTH_TRUSTED_PROXY_CIDRS: 10.0.0.0/8
+  GOVTIC_PUBLIC_URL: https://${TESTBED_HOST}
+  POSTGRES_HOST: postgres
+  POSTGRES_DB: govtic
+  POSTGRES_USER: govtic
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run deploy/testbed/up.sh}
+  TZ: ${TZ:-America/Sao_Paulo}
+  EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+  TESTBED_PASSWORD: ${TESTBED_PASSWORD:?Run deploy/testbed/up.sh}
+  TESTBED_PASSWORDS: ${TESTBED_PASSWORDS:?Run deploy/testbed/up.sh}
+  TESTBED_TESTERS: ${TESTBED_TESTERS:-5}
+  TESTBED_CONTRACTS_PATH: /fixtures/contracts.csv
+  # Imports run within this budget; single-vCPU VMs need more than the 10 s default.
+  IMPORT_MAX_SECONDS: "120"
+  GUNICORN_WORKERS: "2"
+  GUNICORN_THREADS: "4"
+  GUNICORN_TIMEOUT: "120"
+
+services:
+  postgres:
+    mem_limit: 512m
+    image: docker.io/library/postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
+    environment:
+      POSTGRES_DB: govtic
+      POSTGRES_USER: govtic
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run deploy/testbed/up.sh}
+    volumes:
+      - testbed_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U govtic -d govtic"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # One-shot: migrate, seed and collect static; web and worker wait for its marker.
+  init:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    image: localhost/govtic-testbed:local
+    build: .
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        rm -f staticfiles/.acceptance-initialized staticfiles/.acceptance-failed
+        if python manage.py migrate --noinput && python manage.py load_testbed_data && python manage.py collectreleaseassets; then
+          touch staticfiles/.acceptance-initialized
+        else
+          touch staticfiles/.acceptance-failed
+          exit 1
+        fi
+    environment: *app_environment
+    volumes:
+      - ./tests:/app/tests:ro,z
+      - testbed_static_data:/app/staticfiles
+      - ${TESTBED_CONTRACTS_CSV:-./refs/PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v3.csv}:/fixtures/contracts.csv:ro,z
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    image: localhost/govtic-testbed:local
+    command: ["./deploy/acceptance/start-web.sh"]
+    environment: *app_environment
+    volumes:
+      - ./tests:/app/tests:ro,z
+      - testbed_static_data:/app/staticfiles
+      - testbed_media:/app/private-media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.web_health", "/account/health/"]
+      interval: 10s
+      timeout: 3s
+      retries: 60
+    restart: unless-stopped
+
+  worker:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    image: localhost/govtic-testbed:local
+    command: ["./deploy/acceptance/start-worker.sh"]
+    environment: *app_environment
+    volumes:
+      - ./tests:/app/tests:ro,z
+      - testbed_static_data:/app/staticfiles:ro
+      - testbed_media:/app/private-media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  proxy:
+    mem_limit: 128m
+    image: docker.io/library/nginx:1.30.4-alpine@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
+    # Reachable only by Caddy, which runs on the host network.
+    ports:
+      - "127.0.0.1:${TESTBED_PROXY_PORT:-8080}:8080"
+    volumes:
+      - ./deploy/acceptance/nginx.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - ./deploy/testbed/nginx-real-ip.conf:/etc/nginx/conf.d/real-ip.conf:ro,z
+      - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,z
+      - testbed_static_data:/app/staticfiles:ro
+      - testbed_nginx_cache:/var/cache/nginx/govtic
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    mem_limit: 128m
+    image: docker.io/library/caddy:2.11.4-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    # Host network: rootless port forwarding would hide the testers' IPs, and the login
+    # throttle and nginx rate limits would then lock out every tester at once.
+    network_mode: host
+    environment:
+      TESTBED_HOST: ${TESTBED_HOST:?Run deploy/testbed/up.sh}
+      TESTBED_HTTP_PORT: ${TESTBED_HTTP_PORT:-80}
+      TESTBED_HTTPS_PORT: ${TESTBED_HTTPS_PORT:-443}
+      TESTBED_PROXY_PORT: ${TESTBED_PROXY_PORT:-8080}
+    volumes:
+      - ./deploy/testbed/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - testbed_caddy_data:/data
+      - testbed_caddy_config:/config
+    depends_on:
+      - proxy
+    restart: unless-stopped
+
+volumes:
+  testbed_caddy_data:
+  testbed_caddy_config:
+  testbed_postgres_data:
+  testbed_static_data:
+  testbed_media:
+  testbed_nginx_cache:

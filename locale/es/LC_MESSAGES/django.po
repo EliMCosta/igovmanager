@@ -38005,3 +38005,13 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
+
+msgid "Term and renewal"
+msgstr "Plazo y renovación"
+
+msgid "Outside renewal window"
+msgstr "Fuera del período de renovación"
+
+msgctxt "contract renewal state"
+msgid "New procurement"
+msgstr "Nueva contratación"

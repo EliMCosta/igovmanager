@@ -149,7 +149,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             ),
             choice_filter(
                 "state",
-                gettext("Renewal situation"),
+                gettext("Term and renewal"),
                 state,
                 RenewalState.choices,
                 empty_label=gettext("All situations"),

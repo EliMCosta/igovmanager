@@ -881,6 +881,12 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 "success",
             ),
             (RenewalState.RENEWING, RenewalState.RENEWING.label, chart_counts[RenewalState.RENEWING], "info"),
+            (
+                RenewalState.NEW_PROCUREMENT,
+                RenewalState.NEW_PROCUREMENT.label,
+                chart_counts[RenewalState.NEW_PROCUREMENT],
+                "info",
+            ),
             (RenewalState.START, RenewalState.START.label, chart_counts[RenewalState.START], "warning"),
             (RenewalState.URGENT, RenewalState.URGENT.label, chart_counts[RenewalState.URGENT], "danger"),
             ("EXPIRED_RECENT", gettext("Expired in the last 30 days"), recently_expired, "danger"),

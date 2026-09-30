@@ -1,0 +1,10 @@
+# HTTPS entry point of the tester stack. A public name (e.g. 203-0-113-10.sslip.io) gets a
+# Let's Encrypt certificate; localhost and private IPs get Caddy's internal CA.
+{
+	http_port {$TESTBED_HTTP_PORT}
+	https_port {$TESTBED_HTTPS_PORT}
+}
+
+{$TESTBED_HOST} {
+	reverse_proxy 127.0.0.1:{$TESTBED_PROXY_PORT}
+}
