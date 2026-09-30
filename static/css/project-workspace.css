@@ -97,7 +97,16 @@
 .project-timeline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .project-timeline-controls label { font-size: .875rem; margin-left: .6rem; }
 .project-timeline-controls select { width: auto; }
-.project-gantt-layout { display: grid; grid-template-columns: minmax(15rem, 32%) minmax(0, 1fr); }
+.project-gantt-layout { display: grid; grid-template-columns: var(--gantt-list-width, minmax(15rem, 32%)) minmax(0, 1fr); }
+/* Zero-width splitter track between the list and the chart; its hit area overhangs both. */
+.project-gantt-layout:has(> .gantt-list-resizer) { grid-template-columns: var(--gantt-list-width, minmax(15rem, 32%)) 0 minmax(0, 1fr); }
+.project-gantt-layout > .project-gantt-list { grid-column: 1; grid-row: 1; }
+.project-gantt-layout > #project-gantt { grid-column: -2; grid-row: 1; }
+.gantt-list-resizer { grid-column: 2; grid-row: 1; position: relative; z-index: 3; }
+.gantt-list-resizer::before { content: ""; position: absolute; inset: 0 -4px; cursor: col-resize; touch-action: none; }
+.gantt-list-resizer::after { content: ""; position: absolute; inset: 0 -1px; background: transparent; transition: background-color .15s; pointer-events: none; }
+.gantt-list-resizer:hover::after, .gantt-list-resizing .gantt-list-resizer::after { inset: 0 -2px; background: var(--gov-primary); }
+.gantt-list-resizing, .gantt-list-resizing * { cursor: col-resize !important; user-select: none; }
 .project-gantt-list { border-right: 1px solid var(--gov-border); max-height: 480px; overflow: auto; scrollbar-width: thin; padding-bottom: 14px; }
 .project-gantt-list-heading { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 1rem; background: var(--gov-bg); font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); color: var(--gov-muted); border-bottom: 1px solid var(--gov-border); position: sticky; top: 0; z-index: 2; }
 .project-gantt-row { box-sizing: border-box; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 .65rem 0 calc(.85rem + min(var(--task-depth), 5) * .8rem); gap: .4rem; border-bottom: 1px solid var(--gov-bg); }
@@ -115,14 +124,14 @@
 .project-gantt-kind-work_package::before { border: solid var(--gov-violet); border-width: 3px 2px 0; }
 .project-gantt-row-copy small { display: block; font-size: var(--gov-text-xs); color: var(--gov-muted); padding-left: 1rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .project-gantt-locate { border: 0; background: transparent; color: var(--gov-muted); font-size: var(--gov-text-sm); flex-shrink: 0; border-radius: var(--gov-radius-sm); padding: .15rem .2rem; }
-.project-gantt-row .project-hierarchy-toggle { height: 40px; padding-block: 0; }
+.project-gantt-row .project-hierarchy-toggle { flex-basis: 1.5rem; width: 1.5rem; height: 1.5rem; padding: 0; border-color: transparent; background: transparent; color: var(--gov-muted); line-height: 1; }
 .project-gantt-locate:hover { background: var(--project-soft); color: var(--project-ink); }
 .project-gantt-row.is-selected { background: var(--project-soft); box-shadow: inset 3px 0 var(--project-color); }
 #project-gantt { min-width: 0; --g-header-background: var(--gov-bg); --g-border-color: var(--gov-border); --g-row-border-color: var(--gov-border); --g-today-highlight: var(--gov-danger-solid); --g-arrow-color: var(--gov-muted); --g-text-dark: var(--gov-ink); --g-weekend-highlight-color: var(--gov-bg); }
 #project-gantt .gantt-container { border-radius: 0; }
 #project-gantt .gantt .bar-wrapper { --g-bar-color: var(--project-color); --g-progress-color: color-mix(in srgb, var(--project-color) 78%, #142641); }
 #project-gantt .gantt .bar-wrapper .bar { stroke: var(--project-color); stroke-width: 1.2; outline: none; }
-#project-gantt .gantt .bar-label { font-family: inherit; font-size: 14px; font-weight: 550; font-style: normal; fill: var(--gov-on-solid); }
+#project-gantt .gantt .bar-label { font-family: inherit; font-size: 13px; font-weight: 550; font-style: normal; fill: var(--gov-on-solid); }
 #project-gantt .gantt .bar-label.big:not(.project-delivery-label) { transform: translateX(var(--gantt-label-offset, 20px)); }
 #project-gantt .gantt .bar-label.big { fill: var(--gov-ink); }
 #project-gantt .gantt .project-group .bar { stroke-width: 2; stroke-dasharray: 4 2; }
@@ -149,7 +158,8 @@
   .project-summary { gap: .6rem 1rem; }
   .project-summary small { flex-basis: 100%; margin-left: 0; }
   .project-column { flex-basis: 17rem; }
-  .project-gantt-layout { grid-template-columns: minmax(8rem, 40%) minmax(0, 1fr); }
+  .project-gantt-layout { grid-template-columns: var(--gantt-list-width, minmax(8rem, 40%)) minmax(0, 1fr); }
+  .project-gantt-layout:has(> .gantt-list-resizer) { grid-template-columns: var(--gantt-list-width, minmax(8rem, 40%)) 0 minmax(0, 1fr); }
   .project-gantt-list-heading { padding: 0 .6rem; }
   .project-gantt-list-heading > span:last-child { display: none; }
   .project-gantt-row { padding-left: .5rem; padding-right: .3rem; }
@@ -372,3 +382,32 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .task-board-view .project-board { flex: 1; min-height: 0; }
 .task-board-view .project-column:not(.is-collapsed) { height: 100%; min-height: 0; }
 .task-board-view [data-work-announcement]:empty { display: none; }
+
+/* Gantt readability: quiet grid, labels that stay legible, and an explicit editing strip. */
+#project-gantt { --gantt-weekend-color: color-mix(in srgb, var(--gov-bg-strong) 45%, var(--gov-surface)); }
+#project-gantt .gantt .grid-row:nth-child(even) { fill: var(--gov-surface); }
+#project-gantt .gantt-container .date-range-highlight { background: color-mix(in srgb, var(--project-color) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-color) 45%, transparent); border-radius: var(--gov-radius-sm); }
+#project-gantt .gantt .project-package-shadow { fill-opacity: .05; stroke: none; }
+#project-gantt .gantt .bar-label.big { paint-order: stroke; stroke: var(--gov-surface); stroke-width: 4px; stroke-linejoin: round; }
+.gantt-is-editing .project-timeline-controls { row-gap: .5rem; }
+.gantt-is-editing .gantt-editor-toolbar { order: 10; flex: 1 0 100%; gap: .4rem .5rem; margin-top: .1rem; padding: .4rem .5rem; border: 1px solid color-mix(in srgb, var(--gov-primary) 30%, transparent); border-inline-start: 3px solid var(--gov-primary); border-radius: var(--gov-radius-sm); background: var(--gov-surface); }
+.gantt-is-editing .gantt-editor-toolbar [data-gantt-edit-actions]:not([hidden]) { display: contents; }
+.gantt-is-editing .gantt-edit-tools { order: 1; }
+.gantt-is-editing [data-gantt-edit-actions] > .ui-button { order: 2; }
+.gantt-is-editing [data-gantt-editor-message] { order: 3; flex: 1 1 14rem; min-width: 0; color: var(--gov-muted); font-size: var(--gov-text-sm); }
+.gantt-is-editing .gantt-edit-submit { order: 4; margin-inline-start: auto; }
+.gantt-is-editing .project-gantt-layout { box-shadow: inset 0 2px 0 var(--gov-primary); }
+/* Frappe measures the sticky month label to choose it; padding that changes its width makes the choice oscillate while scrolling. */
+#project-gantt .gantt-container .current-upper { padding-left: 0 !important; }
+.project-column.is-over-wip { outline: 2px solid var(--gov-danger); outline-offset: -2px; }
+.project-wip-alert { color: var(--gov-danger); font-size: .75rem; font-weight: 600; }
+.sprint-burndown svg { width: 100%; max-width: 40rem; height: auto; }
+.sprint-burndown-axis { stroke: var(--gov-border); stroke-width: 1; }
+.sprint-burndown-label { fill: var(--gov-muted, currentColor); font-size: 12px; }
+.sprint-burndown-ideal { fill: none; stroke: var(--gov-muted, currentColor); stroke-width: 2; stroke-dasharray: 6 4; }
+.sprint-burndown-actual { fill: none; stroke: var(--gov-primary); stroke-width: 2; }
+.sprint-burndown-point { fill: var(--gov-primary); stroke: var(--gov-surface); stroke-width: 2; }
+.sprint-burndown-key { display: inline-flex; gap: .5rem; align-items: center; margin-left: .75rem; font-size: .875rem; }
+.sprint-burndown-actual-key, .sprint-burndown-ideal-key { display: inline-block; width: 1.25rem; border-top: 2px solid var(--gov-primary); }
+.sprint-burndown-ideal-key { border-top: 2px dashed var(--gov-muted, currentColor); }
+.resource-load td.is-overallocated { background: color-mix(in srgb, var(--gov-danger) 12%, transparent); }

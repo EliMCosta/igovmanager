@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
@@ -19,7 +20,9 @@ class BacklogSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=240, required=False)
     description = serializers.CharField(required=False, allow_blank=True)
     acceptance_criteria = serializers.CharField(required=False, allow_blank=True)
+    story_points = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=1000)
     state = serializers.CharField(read_only=True)
+    completed_at = serializers.DateTimeField(read_only=True, allow_null=True)
     position = serializers.IntegerField(read_only=True)
 
 
@@ -35,6 +38,7 @@ class SprintSerializer(serializers.ModelSerializer):
             "state",
             "closed_at",
             "cancellation_reason",
+            "capacity_points",
         ]
         read_only_fields = ["id", "state", "closed_at", "cancellation_reason"]
 
@@ -101,15 +105,18 @@ class SprintEntrySerializer(serializers.Serializer):
 
 class SprintDataSerializer(SprintSerializer):
     items = SprintEntrySerializer(many=True)
+    committed_points = serializers.IntegerField(read_only=True)
+    completed_points = serializers.IntegerField(read_only=True)
 
     class Meta(SprintSerializer.Meta):
-        fields = [*SprintSerializer.Meta.fields, "items"]
+        fields = [*SprintSerializer.Meta.fields, "items", "committed_points", "completed_points"]
 
 
 class ScrumDataSerializer(serializers.Serializer):
     scrum_enabled = serializers.BooleanField()
     backlog = BacklogDataSerializer(many=True)
     sprints = SprintDataSerializer(many=True)
+    average_velocity = serializers.FloatField(allow_null=True)
 
 
 class ProjectScrumMixin:
@@ -144,6 +151,8 @@ class ProjectScrumMixin:
         if request.method == "GET":
             project = self.get_object()
             require_detail(request.user, project)
+            if not project.scrum_visible:
+                raise Http404
             obj = get_object_or_404(
                 BacklogItem if kind == "backlog" else Sprint, project=project, pk=record_pk
             )

@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from datetime import date, timedelta
 from functools import cache
 from hashlib import sha256
+from math import ceil
 from types import SimpleNamespace
 
 from django.core import signing
@@ -32,9 +33,11 @@ from .models import (
     ProjectStakeholder,
     ProjectStatus,
     ScheduleBaseline,
+    SchedulingMode,
     Task,
     TaskActivity,
     TaskDependency,
+    TaskFieldDefinition,
     TaskStatus,
     TaskStructure,
 )
@@ -238,8 +241,19 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
         raise ValidationError(gettext("Dependencies cannot involve parent tasks."))
     if successor.source_managed:
         raise ValidationError(gettext("External tasks may only be predecessors."))
-    if not all((predecessor.start_date, predecessor.due_date, successor.start_date, successor.due_date)):
-        raise ValidationError(gettext("Both tasks need full dates."))
+    if TaskStatus.CANCELLED in (predecessor.status, successor.status):
+        raise ValidationError(gettext("Dependencies cannot involve cancelled tasks."))
+    # An open automatic task with a working duration gets its dates from the scheduling engine.
+    if not all(
+        (task.start_date and task.due_date)
+        or (
+            task.scheduling_mode == SchedulingMode.AUTO
+            and task.status == TaskStatus.TODO
+            and task.working_duration is not None
+        )
+        for task in (predecessor, successor)
+    ):
+        raise ValidationError(gettext("Both tasks need full dates or an automatic working duration."))
     if dependencies is None:
         # Walk forward from the successor one level per query instead of loading every edge.
         edges = TaskDependency.objects.exclude(pk=dependency.pk)
@@ -337,6 +351,18 @@ class WorkCalendar:
             + self._deviation[bisect_right(self._dates, end)]
             - self._deviation[bisect_left(self._dates, start)]
         )
+
+
+# The only activity types execution_start/execution_not_started read.
+EXECUTION_EVENT_TYPES = (
+    "STATUS_CHANGED",
+    "CREATED",
+    "RETURNED_TO_POOL",
+    "SOURCE_CREATED",
+    "SOURCE_CLOSED",
+    "SOURCE_REOPENED",
+    "SOURCE_REASSIGNED",
+)
 
 
 def execution_start(task):
@@ -627,9 +653,9 @@ def schedule_tasks(projects, queryset=None):
         # would build a queryset per task and send every task id as a parameter.
         task._prefetched_objects_cache = {"activities": []}
         tasks[str(task.pk)] = task
-    events = TaskActivity.objects.filter(task__project__in=projects).only(
-        "task_id", "event_type", "metadata", "created_at"
-    )
+    events = TaskActivity.objects.filter(
+        task__project__in=projects, event_type__in=EXECUTION_EVENT_TYPES
+    ).only("task_id", "event_type", "metadata", "created_at")
     for event in events:
         if task := tasks.get(str(event.task_id)):
             task._prefetched_objects_cache["activities"].append(event)
@@ -752,8 +778,11 @@ def connected_projects(project):
     return list(Project.objects.filter(pk__in=connected_project_ids({project.pk})).order_by("pk"))
 
 
-def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=None):
-    """Pure forward scheduling: manual dates are anchors, automatic dates are ASAP."""
+def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=None, status_date=None):
+    """Pure forward scheduling: manual dates are anchors, automatic dates are ASAP.
+
+    With a status date, started automatic tasks keep their start but finish their remaining
+    work (duration x (100 - percent complete)) on or after it, like MS Project's "update project"."""
     dependencies = list(dependencies)
     project_dates = project_dates or {}
     calendars = {p.pk: WorkCalendar(p) for p in projects}
@@ -770,6 +799,23 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
     constraints = {key: t.earliest_start for key, t in tasks.items()}
     durations = {key: t.working_duration for key, t in tasks.items()}
     warnings, conflicts = [], []
+    if status_date:
+        for key, t in tasks.items():
+            if (
+                t.status in {TaskStatus.IN_PROGRESS, TaskStatus.WAITING, TaskStatus.BLOCKED}
+                and t.structure_type == TaskStructure.ACTIVITY
+                and t.scheduling_mode == SchedulingMode.AUTO
+                and not t.source_managed
+                and key not in grouped
+                and t.start_date
+                and t.due_date
+            ):
+                cal = calendars[t.project_id]
+                total = durations[key] or cal.duration(t.start_date, t.due_date)
+                remaining = max(1, ceil(total * (100 - t.percent_complete) / 100))
+                finish = cal.add(cal.next_working(max(status_date, t.start_date)), remaining - 1)
+                if finish > t.due_date:
+                    dates[key] = t.start_date, finish
     for key, change in changes.items():
         if key not in tasks or key in fixed:
             raise ValidationError(gettext("Only uninitiated, locally managed leaf tasks can be rescheduled."))
@@ -889,7 +935,8 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
             if task.project_id != item.pk or key in grouped:
                 continue
             start, end = dates[key]
-            if start and start < limits["start"]:
+            # Terminal tasks can no longer be rescheduled; their history must not block the project dates.
+            if start and start < limits["start"] and not task.is_terminal:
                 conflicts.append(gettext("Scheduled start cannot precede the project start."))
             if end and end > limits["end"]:
                 warnings.append(
@@ -1096,13 +1143,17 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
         task = transition_task(
             actor=actor, task=task, action=action, target_status=target_status, justification=justification
         )
-    elif not has_action_capability(
-        actor,
-        CapabilityCode.TASKS_MANAGE,
-        "update",
-        unit_id=str(task.unit_id or ""),
-    ) or (task.assignee_id != actor.pk and not can_manage_task(actor, task)):
-        raise PermissionDenied(gettext("You can't order this card."))
+    else:
+        from .services import require_open_project
+
+        require_open_project(task.project)
+        if not has_action_capability(
+            actor,
+            CapabilityCode.TASKS_MANAGE,
+            "update",
+            unit_id=str(task.unit_id or ""),
+        ) or (task.assignee_id != actor.pk and not can_manage_task(actor, task)):
+            raise PermissionDenied(gettext("You can't order this card."))
     siblings = list(
         Task.objects.select_for_update()
         .filter(project=task.project, status=task.status)
@@ -1126,10 +1177,25 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
         task.project,
         actor,
         "BOARD_MOVED",
-        gettext("Busy card."),
+        gettext("Card moved."),
         {"task": str(task.pk), "status": task.status},
     )
+    warnings = getattr(task, "transition_warnings", [])
     task.refresh_from_db()
+    limit = (task.project.kanban_wip_limits or {}).get(task.status)
+    if limit and (action or target_status):
+        cards = (
+            Task.objects.filter(project=task.project, status=task.status, children__isnull=True)
+            .exclude(structure_type=TaskStructure.PACKAGE)
+            .count()
+        )
+        if cards > limit:
+            warnings = [
+                *warnings,
+                gettext("The %(column)s column holds %(count)s cards, over its WIP limit of %(limit)s.")
+                % {"column": task.get_status_display(), "count": cards, "limit": limit},
+            ]
+    task.transition_warnings = warnings
     return task
 
 
@@ -1140,8 +1206,10 @@ RESOURCE_MODELS = {
     "costs": ProjectCost,
     "risks": ProjectRisk,
     "changes": ProjectChange,
+    "fields": TaskFieldDefinition,
 }
 RESOURCE_FIELDS = {
+    "fields": ["key", "label", "field_type", "options", "required", "active"],
     "calendar": ["date", "working", "label"],
     "charter": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
     "stakeholders": ["name", "role", "expectations"],
@@ -1236,13 +1304,19 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
                 value = model_field.remote_field.model.objects.get(pk=value.pk)
             setattr(obj, field, value)
     obj.project = project
-    if instance and project_is_baselined(project):
+    if project_is_baselined(project):
         # After activation the scope and cost baseline change only through an approved change request.
-        locked = {ProjectCharter: "scope", ProjectCost: "estimated"}.get(model)
-        if locked and getattr(model.objects.get(pk=obj.pk), locked) != getattr(obj, locked):
-            raise ValidationError(
-                {locked: gettext("The project is active: request a change to alter its baseline.")}
-            )
+        baseline = {ProjectCharter: ("scope",), ProjectCost: ("estimated", "delivery_id")}.get(model, ())
+        stored = model.objects.get(pk=obj.pk) if instance and baseline else None
+        for locked in baseline:
+            if stored and getattr(stored, locked) != getattr(obj, locked):
+                raise ValidationError(
+                    {
+                        locked.removesuffix("_id"): gettext(
+                            "The project is active: request a change to alter its baseline."
+                        )
+                    }
+                )
     if not instance and any(f.name == "created_by" for f in model._meta.fields):
         obj.created_by = actor
     delivery = getattr(obj, "delivery", None)
@@ -1278,7 +1352,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
                 key=f"work:change:{obj.pk}:requested:{decider.pk}",
                 title=gettext_lazy("Change request to decide"),
                 message=f"{project.code} · {obj.title}",
-                link=reverse("management:project-workspace", args=[project.pk, "changes"]),
+                link=reverse("management:project-records", args=[project.pk, "changes"]),
             )
     record(
         project,
@@ -1414,7 +1488,7 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         key=f"work:change:{change.pk}:decided",
         title=gettext_lazy("Request for a decided change."),
         message=f"{change.title}: {change.get_state_display()}",
-        link=reverse("management:project-workspace", args=[change.project_id, "changes"]),
+        link=reverse("management:project-records", args=[change.project_id, "changes"]),
     )
     return change
 

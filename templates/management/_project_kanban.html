@@ -6,9 +6,9 @@
 </div>
 <p class="project-board-announcement" role="status" aria-live="polite" data-board-announcement></p>
 <div class="project-board" data-project-board data-version="{{ board_version }}" tabindex="0" role="region" aria-label="{% translate "Kanban board" %}" aria-describedby="board-help">
-{% for status,label,cards in columns %}
-  <section class="project-column project-status-{{ status|lower }}" data-status="{{ status }}" data-next-task="{{ cards.next_task }}" aria-label="{{ label }}">
-    <header class="project-column-heading"><h3><span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3><span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}</span></header>
+{% for status,label,cards,wip_limit in columns %}
+  <section class="project-column project-status-{{ status|lower }}{% if wip_limit and cards.paginator.count > wip_limit %} is-over-wip{% endif %}" data-status="{{ status }}"{% if wip_limit %} data-wip-limit="{{ wip_limit }}"{% endif %} data-next-task="{{ cards.next_task }}" aria-label="{{ label }}">
+    <header class="project-column-heading"><h3><span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3><span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}{% if wip_limit %} / {{ wip_limit }}{% endif %}</span>{% if wip_limit and cards.paginator.count > wip_limit %}<span class="project-wip-alert">{% blocktranslate with limit=wip_limit %}Over WIP limit ({{ limit }}){% endblocktranslate %}</span>{% endif %}</header>
     <div class="project-column-cards" tabindex="0" role="region" aria-label="{% blocktranslate with value0=label %}Tasks: {{ value0 }}{% endblocktranslate %}">
     {% for row in cards %}
       <article class="project-card{% if row.overdue %} is-overdue{% endif %}" data-task="{{ row.id }}">

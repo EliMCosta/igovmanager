@@ -314,6 +314,16 @@ urlpatterns = [
         name="project-baseline-create",
     ),
     path(
+        "portfolio/projects/<uuid:pk>/msproject/export/",
+        project_views.msproject_export,
+        name="project-msproject-export",
+    ),
+    path(
+        "portfolio/projects/<uuid:pk>/msproject/import/",
+        project_views.msproject_import,
+        name="project-msproject-import",
+    ),
+    path(
         "portfolio/projects/<uuid:pk>/kanban/<uuid:task_pk>/",
         project_views.card_move,
         name="project-card-move",
@@ -433,6 +443,8 @@ urlpatterns = [
     path("tasks/<uuid:pk>/kanban/move/", board_views.task_move, name="task-board-move"),
     path("tasks/create/", work_views.task_create, name="task-create"),
     path("tasks/bulk/", work_views.task_bulk, name="task-bulk"),
+    path("tasks/filters/", work_views.task_filter_save, name="task-filter-save"),
+    path("tasks/filters/<uuid:pk>/delete/", work_views.task_filter_delete, name="task-filter-delete"),
     path("tasks/<uuid:pk>/", work_views.task_detail, name="task-detail"),
     path("tasks/<uuid:pk>/edit/", work_views.task_edit, name="task-edit"),
     path(

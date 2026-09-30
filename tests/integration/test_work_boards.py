@@ -78,7 +78,7 @@ def test_task_columns_hide_old_terminal_cards_with_view_all_link(project_setup, 
     old = task_for(actor, project, "Done long ago")
     transition_task(actor=actor, task=recent, action="done")
     transition_task(actor=actor, task=old, action="done")
-    Task.objects.filter(pk=old.pk).update(updated_at=timezone.now() - timedelta(days=20))
+    Task.objects.filter(pk=old.pk).update(closed_at=timezone.now() - timedelta(days=20))
     client.force_login(actor)
     url = reverse("management:task-list")
     response = client.get(url, {"view": "kanban"})

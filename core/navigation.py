@@ -673,6 +673,8 @@ _routes(
     (
         "task-transition",
         "task-bulk",
+        "task-filter-save",
+        "task-filter-delete",
         "task-board-move",
         "task-claim",
         "task-assign",
@@ -715,6 +717,8 @@ _routes(
         "project-dependency-create",
         "project-dependency-edit",
         "project-baseline-create",
+        "project-msproject-export",
+        "project-msproject-import",
         "project-card-move",
     ),
 )

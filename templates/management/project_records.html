@@ -4,7 +4,7 @@
 {% block content %}
 {% if kind == 'calendar' %}<div class="workspace-compact-header">{% endif %}
 {% include "management/_project_heading.html" %}
-{% include "management/_project_tabs.html" %}
+{% if not change_records_only %}{% include "management/_project_tabs.html" %}{% endif %}
 {% if kind == 'calendar' %}</div>
 <h2 class="sr-only">{{ title }}</h2>
 <div class="workspace-toolbar">{% include "management/_project_view_selector.html" %}
@@ -15,7 +15,7 @@
   <div class="page-header-main"><span class="page-header-eyebrow">{{ project.code }}</span><h2>{{ title }}</h2></div>
   <div class="page-header-actions">{% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}{% endscope_link %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>{% endif %}
-{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if not change_records_only %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endif %}
 
 {% if kind == 'costs' %}<p>{% translate "Register costs only when there are. Values are linked directly to the delivery or to the selected work package." %}</p>{% if delivery %}<p><strong>{{ delivery.title }}</strong> · {% module_link "management:project-records" %}<a href="{% scope_link %}{% url 'management:project-records' project.pk kind %}{% endscope_link %}">{% translate "See all project costs" %}</a>{% endmodule_link %}</p>{% endif %}{% endif %}
 {% for obj,values in records %}<article class="panel mb-4"><dl class="grid grid-cols-12">{% for label,value in values %}<dt class="col-span-12 md:col-span-3">{{ label|capfirst }}</dt><dd class="col-span-12 md:col-span-9 preline">{{ value|default_if_none:'—' }}</dd>{% endfor %}</dl>

@@ -100,3 +100,23 @@ for (const width of [390, 1280]) test(`column tracks align at ${width}px and sur
   await expect(cells.nth(1)).toHaveText('Sep 15, 2026');
   await page.screenshot({path:test.info().outputPath(`gantt-columns-${width}.png`)});
 });
+
+test('list splitter resizes by drag and keyboard, persists, and survives draft render', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await setup(page);
+  const list = page.locator('[data-gantt-list]'), splitter = page.getByRole('separator', {name: 'Resize schedule item list'});
+  const width = async () => (await list.boundingBox()).width;
+  const initial = await width(), handle = await splitter.boundingBox();
+  await page.mouse.move(handle.x, handle.y + 20); await page.mouse.down();
+  await page.mouse.move(handle.x + 100, handle.y + 20, {steps: 4}); await page.mouse.up();
+  expect(await width()).toBeCloseTo(initial + 100, 0);
+  await splitter.focus(); await page.keyboard.press('ArrowLeft');
+  const resized = await width();
+  expect(resized).toBeCloseTo(initial + 84, 0);
+  await page.evaluate(() => document.querySelector('.project-timeline').ganttColumns.render(document.querySelector('[data-gantt-list]'), JSON.parse(document.getElementById('project-gantt-data').textContent)));
+  await expect(page.locator('.project-gantt-layout > .gantt-list-resizer')).toHaveCount(1);
+  await setup(page);
+  expect(await width()).toBe(resized);
+  const reset = await splitter.boundingBox(); await page.mouse.dblclick(reset.x, reset.y + 20);
+  expect(await width()).toBe(initial);
+});

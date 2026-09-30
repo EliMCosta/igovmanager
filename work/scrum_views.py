@@ -15,7 +15,39 @@ from .project_services import ProjectConflict
 from .project_views import project_for_request
 from .scrum_api import ScrumActionSerializer
 from .scrum_forms import BacklogForm, SprintForm
-from .scrum_services import require_delivery_access, save_scrum, scrum_action
+from .scrum_services import require_delivery_access, save_scrum, scrum_action, sprint_report, velocity
+
+
+def burndown_chart(report, width=560, height=200, pad=28):
+    """SVG polyline points for the ideal and actual burndown (one axis: story points)."""
+    days = report["burndown"]
+    if len(days) < 2 or not report["committed"]:
+        return None
+    top = report["committed"]
+
+    def x(index):
+        return round(pad + index * (width - 2 * pad) / (len(days) - 1), 1)
+
+    def y(value):
+        return round(height - pad - value * (height - 2 * pad) / top, 1)
+
+    return {
+        "width": width,
+        "height": height,
+        "baseline": height - pad,
+        "top": pad,
+        "left": pad,
+        "right": width - pad,
+        "ideal": " ".join(f"{x(i)},{y(day['ideal'])}" for i, day in enumerate(days)),
+        "actual": " ".join(
+            f"{x(i)},{y(day['remaining'])}" for i, day in enumerate(days) if day["remaining"] is not None
+        ),
+        "points": [
+            {"x": x(i), "y": y(day["remaining"]), **day}
+            for i, day in enumerate(days)
+            if day["remaining"] is not None
+        ],
+    }
 
 
 def context_for(request, project, tab):
@@ -43,7 +75,7 @@ def workspace(request, project, tab):
     ]
     for item in items:
         item.allocation = next((e for e in item.sprint_entries.all() if e.allocated), None)
-    context.update(items=items, sprints=project.sprints.all())
+    context.update(items=items, sprints=project.sprints.all(), velocity=velocity(project, request.user))
     context["board_view"] = tab == "backlog" and request.GET.get("view") == "kanban"
     if context["board_view"]:
         visible = items
@@ -105,6 +137,8 @@ def edit(request, pk, kind, record_pk=None):
 @login_required
 def detail(request, pk, kind, record_pk):
     project = project_for_request(request, pk)
+    if not project.scrum_visible:
+        raise Http404
     context = context_for(request, project, kind)
     if kind == "sprints":
         obj = get_object_or_404(Sprint, project=project, pk=record_pk)
@@ -131,6 +165,8 @@ def detail(request, pk, kind, record_pk):
             ],
             done_count=sum(e.item.state == "DONE" for e in entries if e.allocated),
             pending_count=sum(e.item.state != "DONE" for e in entries if e.allocated),
+            report=(report := sprint_report(obj, request.user)),
+            burndown=burndown_chart(report),
         )
     elif kind == "backlog":
         obj = get_object_or_404(BacklogItem, project=project, pk=record_pk)

@@ -21,6 +21,7 @@ from tests.support.project_workspace import project_setup as _fixture_project_se
 from tests.support.project_workspace import task_for as task_for
 from work.models import (
     CalendarException,
+    Project,
     ProjectMember,
     Task,
     TaskDependency,
@@ -714,7 +715,7 @@ def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, 
     message = "The card changed" if stale else "This transition is disabled"
     if as_json:
         assert response.status_code == (409 if stale else 400)
-        assert message in response.json()["error"]
+        assert message in response.json()["message"]
         assert not list(get_messages(response.wsgi_request))
     else:
         assert response.status_code == 302
@@ -829,7 +830,7 @@ def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, 
         assert response.status_code == 403
         assert (
             "Only the current person responsible or the project manager can perform this action."
-            in response.json()["error"]
+            in response.json()["message"]
         )
     else:
         assert response.status_code == 200
@@ -1691,3 +1692,149 @@ def test_approver_without_schedule_access_gets_a_message_not_a_403(project_setup
     assert [m.level_tag for m in get_messages(response.wsgi_request)] == ["error"]
     change.refresh_from_db()
     assert change.state == "PENDING"
+
+
+def _api_delete(client, url, body):
+    response = client.delete(url, body, content_type="application/json")
+    if response.status_code == 409:
+        token = response.json()["error"]["detail"]["token"]
+        response = client.delete(url, {**body, "preview_token": token}, content_type="application/json")
+    return response
+
+
+def test_cost_api_hides_costs_of_restricted_deliveries(project_setup, client, user_factory):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, CapabilityCode
+
+    actor, project = project_setup
+    package = task_for(actor, project, "Budgeted package", structure_type="PACKAGE")
+    cost = save_resource(
+        actor=actor,
+        project=project,
+        kind="costs",
+        values={"delivery": package, "description": "Licenses", "estimated": Decimal("0"), "actual": 0},
+    )
+    role = AccessRole.objects.create(code="TEST_PROJECT_READER", name="Project reader")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PROJECTS_MANAGE))
+    )
+    viewer = user_factory(role=role)
+    ProjectMember.objects.create(project=project, user=viewer, added_by=actor)
+    url = f"/api/v1/portfolio/projects/{project.pk}/costs/"
+    client.force_login(actor)
+    assert [row["id"] for row in client.get(url).json()] == [str(cost.pk)]
+    client.force_login(viewer)
+    response = client.get(url)
+    assert response.status_code == 200, response.content
+    assert response.json() == []
+    assert (
+        client.patch(f"{url}{cost.pk}/", {"description": "Leak"}, content_type="application/json").status_code
+        == 404
+    )
+
+
+def test_dependency_delete_uses_stored_endpoints_and_rejects_non_object_bodies(project_setup, client):
+    actor, project = project_setup
+    first = task_for(actor, project, "First")
+    other = task_for(actor, project, "Other")
+    successor = task_for(actor, project, "Successor")
+    dependency = save_dependency(actor=actor, predecessor=first, successor=successor)
+    url = f"/api/v1/portfolio/projects/{project.pk}/dependencies/{dependency.pk}/"
+    client.force_login(actor)
+    assert client.delete(url, [], content_type="application/json").status_code == 400
+    calendar = CalendarException.objects.create(project=project, date=project.planned_start, working=False)
+    calendar_url = f"/api/v1/portfolio/projects/{project.pk}/calendar/{calendar.pk}/"
+    assert client.delete(calendar_url, ["justification"], content_type="application/json").status_code == 400
+    response = _api_delete(client, url, {"predecessor": str(other.pk), "lag": 7, "justification": "Unlink"})
+    assert response.status_code == 204, response.content
+    assert not TaskDependency.objects.filter(pk=dependency.pk).exists()
+    metadata = project.activities.filter(event_type="DEPENDENCY_CHANGED").latest("created_at").metadata
+    assert (metadata["predecessor"], metadata["lag"]) == (str(first.pk), 0)
+
+
+def test_dependency_api_hides_whether_foreign_tasks_exist(project_setup, client, user_factory):
+    actor, project = project_setup
+    other = create_project(
+        actor=actor,
+        code="FOREIGN",
+        title="Foreign",
+        description="Foreign",
+        manager=user_factory(),
+        planned_start=project.planned_start,
+        planned_end=project.planned_end,
+    )
+    ProjectMember.objects.create(project=other, user=actor, added_by=actor)
+    foreign = task_for(actor, other, "Foreign successor")
+    predecessor = task_for(actor, project, "Predecessor")
+    url = f"/api/v1/portfolio/projects/{project.pk}/dependencies/"
+    client.force_login(actor)
+    errors = [
+        client.post(
+            url,
+            {"predecessor": str(predecessor.pk), "successor": str(pk), "justification": "Link"},
+            content_type="application/json",
+        )
+        for pk in (foreign.pk, predecessor.project.pk)
+    ]
+    assert [response.status_code for response in errors] == [400, 400]
+    assert all("successor" in response.json()["error"]["detail"] for response in errors)
+
+
+def test_active_cost_baseline_locks_delivery_and_cancelled_tasks_reject_new_links(project_setup):
+    actor, project = project_setup
+    first, second = [task_for(actor, project, title, structure_type="PACKAGE") for title in ("P1", "P2")]
+    values = {"delivery": first, "description": "Service", "estimated": Decimal(100), "actual": Decimal(0)}
+    cost = save_resource(actor=actor, project=project, kind="costs", values=values)
+    with pytest.raises(ValidationError) as error:
+        save_resource(actor=actor, project=project, kind="costs", instance=cost, values={"delivery": second})
+    assert "delivery" in error.value.message_dict
+    a, b = task_for(actor, project, "A"), task_for(actor, project, "B")
+    transition_task(actor=actor, task=a, action="cancel", justification="Cancelled")
+    with pytest.raises(ValidationError, match="cancelled tasks"):
+        save_dependency(actor=actor, predecessor=a, successor=b)
+
+
+def test_closed_project_rejects_card_reorder_and_terminal_tasks_do_not_pin_its_start(project_setup):
+    actor, project = project_setup
+    early = task_for(actor, project, "Early", start_date=project.planned_start)
+    Task.objects.filter(pk=early.pk).update(scheduling_mode="MANUAL")
+    later = {
+        str(project.pk): {"start": project.planned_start + timedelta(days=7), "end": project.planned_end}
+    }
+
+    def start_conflicts():
+        from work.project_services import calculate_schedule, schedule_dependencies, schedule_tasks
+
+        _, conflicts, _ = calculate_schedule(
+            projects=[project],
+            tasks=schedule_tasks([project]),
+            dependencies=schedule_dependencies([project]),
+            changes={},
+            project_dates=later,
+        )
+        return [conflict for conflict in conflicts if "precede the project start" in conflict]
+
+    assert start_conflicts()
+    early = transition_task(actor=actor, task=early, action="cancel", justification="Dropped")
+    assert not start_conflicts()
+    project = transition_project(actor=actor, project=project, target_status="COMPLETED")
+    early.refresh_from_db()
+    with pytest.raises(ValidationError, match="Closed projects"):
+        move_card(actor=actor, task=early, version=early.updated_at.isoformat())
+
+
+def test_wip_limit_warns_on_moves_over_the_limit(project_setup):
+    actor, project = project_setup
+    Project.objects.filter(pk=project.pk).update(kanban_enabled=True, kanban_wip_limits={"IN_PROGRESS": 1})
+    first, second = task_for(actor, project, "First"), task_for(actor, project, "Second")
+    moved = move_card(
+        actor=actor, task=first, version=first.updated_at.isoformat(), target_status="IN_PROGRESS"
+    )
+    assert not moved.transition_warnings
+    moved = move_card(
+        actor=actor, task=second, version=second.updated_at.isoformat(), target_status="IN_PROGRESS"
+    )
+    assert "over its WIP limit of 1" in " ".join(moved.transition_warnings)
+    project.kanban_wip_limits = {"DONE": 3}
+    with pytest.raises(ValidationError):
+        project.clean()

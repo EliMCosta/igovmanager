@@ -1,8 +1,11 @@
 """Shared Scrum rules for HTML and API, serialized with project/task mutations."""
 
+from datetime import datetime, timedelta
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
@@ -145,7 +148,7 @@ def save_scrum(*, actor, project, kind, values, pk=None):
     project = editable_project(actor, project)
     model, fields = {
         "backlog": (BacklogItem, ("title", "description", "acceptance_criteria")),
-        "sprints": (Sprint, ("title", "goal", "start_date", "end_date")),
+        "sprints": (Sprint, ("title", "goal", "start_date", "end_date", "capacity_points")),
     }[kind]
     obj = (
         get_object_or_404(model.objects.select_for_update(), project=project, pk=pk)
@@ -187,6 +190,8 @@ def save_scrum(*, actor, project, kind, values, pk=None):
             )
         if not pk:
             obj.position = next_position(project.backlog_items.all())
+        if "story_points" in values:
+            obj.story_points = values["story_points"]
     else:
         for field in fields:
             if field in values:
@@ -212,6 +217,8 @@ def snapshot(entry, outcome):
         "acceptance_criteria": entry.item.acceptance_criteria,
         "state": entry.item.state,
         "outcome": outcome,
+        "points": entry.item.story_points,
+        "completed_at": entry.item.completed_at.isoformat() if entry.item.completed_at else None,
         "recorded_at": timezone.now().isoformat(),
     }
     entry.save(update_fields=["allocated", "result", "updated_at"])
@@ -245,6 +252,7 @@ def scrum_action(
     before=None,
     version=None,
     destination_parent=None,
+    audit=True,
 ):
     project = editable_project(actor, project)
     item = (
@@ -293,20 +301,27 @@ def scrum_action(
             if item.state == "PENDING":
                 raise ValidationError(gettext("The item is already pending."))
             item.state = "PENDING"
+            item.completed_at = None
         else:
             if item.state != "PENDING":
                 raise ValidationError(gettext("The action requires a pending item."))
             if operation == "complete":
-                if item.tasks.exclude(status__in=["DONE", "CANCELLED"]).exists():
+                parents = dict(Task.objects.filter(project_id=project.pk).values_list("pk", "parent_id"))
+                open_work = Task.objects.filter(
+                    pk__in=descendant_ids(parents, item.delivery_id),
+                    structure_type__in=["ACTIVITY", "MILESTONE"],
+                ).exclude(status__in=["DONE", "CANCELLED"])
+                if open_work.exists():
                     raise ValidationError(
                         gettext("Complete or cancel open tasks before completing the item.")
                     )
                 item.state = "DONE"
+                item.completed_at = timezone.now()
             else:
                 if item.sprint_entries.filter(allocated=True).exists():
                     raise ValidationError(gettext("Remove the Sprint item before you file it."))
                 item.state = "ARCHIVED"
-        item.save(update_fields=["state", "updated_at"])
+        item.save(update_fields=["state", "completed_at", "updated_at"])
     elif operation == "order_backlog":
         reorder(project.backlog_items.all(), item, direction)
     elif operation in {"link_task", "unlink_task"}:
@@ -390,6 +405,8 @@ def scrum_action(
         sprint.save()
     else:
         raise ValidationError(gettext("Invalid Scrum action."))
+    if not audit:  # a board move records its own single event
+        return
     record(
         project,
         actor,
@@ -420,6 +437,8 @@ def scrum_action(
 
 def scrum_data(project, actor):
     require_detail(actor, project)
+    if not project.scrum_visible:
+        raise Http404
     return {
         "scrum_enabled": project.scrum_enabled,
         "backlog": [
@@ -431,6 +450,8 @@ def scrum_data(project, actor):
                 "description": item.description,
                 "acceptance_criteria": item.acceptance_criteria,
                 "state": item.state,
+                "story_points": item.story_points,
+                "completed_at": item.completed_at,
                 "position": item.position,
                 "tasks": [
                     {"id": str(t.pk), "title": t.title, "status": t.status}
@@ -451,6 +472,9 @@ def scrum_data(project, actor):
                 "state": s.state,
                 "closed_at": s.closed_at,
                 "cancellation_reason": s.cancellation_reason,
+                "capacity_points": s.capacity_points,
+                "committed_points": (report := sprint_report(s, actor))["committed"],
+                "completed_points": report["completed"],
                 "items": [
                     {
                         "item": str(e.item_id),
@@ -464,6 +488,7 @@ def scrum_data(project, actor):
             }
             for s in project.sprints.prefetch_related("items__item__delivery")
         ],
+        "average_velocity": velocity(project, actor)["average"],
     }
 
 
@@ -496,9 +521,18 @@ def move_scrum_card(*, actor, project, item, source, destination, before, versio
         raise ValidationError(gettext("Select a pending item."))
     if source != destination:
         if allocation:
-            scrum_action(actor=actor, project=project, operation="remove", item=item.pk, sprint=source)
+            scrum_action(
+                actor=actor, project=project, operation="remove", item=item.pk, sprint=source, audit=False
+            )
         if target:
-            scrum_action(actor=actor, project=project, operation="allocate", item=item.pk, sprint=destination)
+            scrum_action(
+                actor=actor,
+                project=project,
+                operation="allocate",
+                item=item.pk,
+                sprint=destination,
+                audit=False,
+            )
     if target:
         rows = list(target.items.filter(allocated=True).select_related("item__delivery"))
         moving = next(row for row in rows if row.item_id == item.pk)
@@ -540,3 +574,74 @@ def move_scrum_card(*, actor, project, item, source, destination, before, versio
             "before": str(before) if before else None,
         },
     )
+
+
+def _sprint_entries(sprint, actor):
+    """(points, completed date or None) of the committed items a sprint report counts.
+
+    Open sprints count their current allocation; finished ones their snapshots, except
+    items removed before the end."""
+    rows = []
+    for entry in sprint.items.select_related("item__delivery"):
+        if not can_view_task(actor, entry.item.delivery):
+            continue
+        if sprint.state in {"PLANNED", "ACTIVE"}:
+            if entry.allocated:
+                completed = entry.item.completed_at if entry.item.state == "DONE" else None
+                rows.append(
+                    (
+                        entry.item.story_points or 0,
+                        timezone.localtime(completed).date() if completed else None,
+                    )
+                )
+        elif entry.result.get("outcome") in {"DONE", "RETURNED"}:
+            completed = entry.result.get("completed_at") if entry.result["outcome"] == "DONE" else None
+            rows.append(
+                (
+                    entry.result.get("points") or 0,
+                    timezone.localtime(datetime.fromisoformat(completed)).date() if completed else None,
+                )
+            )
+    return rows
+
+
+def sprint_report(sprint, actor):
+    """Committed and completed story points, and the daily burndown against the ideal line."""
+    rows = _sprint_entries(sprint, actor)
+    committed = sum(points for points, _ in rows)
+    days = (sprint.end_date - sprint.start_date).days
+    last = sprint.end_date if sprint.state != "ACTIVE" else min(sprint.end_date, timezone.localdate())
+    burndown = []
+    if sprint.state != "PLANNED":
+        for offset in range(days + 1):
+            day = sprint.start_date + timedelta(days=offset)
+            burndown.append(
+                {
+                    "date": day,
+                    "ideal": round(committed * (1 - offset / days), 1) if days else 0,
+                    # Only days already lived have an actual value.
+                    "remaining": committed - sum(points for points, done in rows if done and done <= day)
+                    if day <= last
+                    else None,
+                }
+            )
+    return {
+        "committed": committed,
+        "completed": sum(points for points, done in rows if done),
+        "capacity": sprint.capacity_points,
+        "unestimated": sum(not points for points, _ in rows),
+        "burndown": burndown,
+    }
+
+
+def velocity(project, actor, *, limit=6):
+    """Committed and completed points of the latest closed sprints, oldest first."""
+    sprints = list(project.sprints.filter(state="CLOSED").order_by("-end_date")[:limit])[::-1]
+    history = []
+    for sprint in sprints:
+        report = sprint_report(sprint, actor)
+        history.append({"sprint": sprint, "committed": report["committed"], "completed": report["completed"]})
+    return {
+        "sprints": history,
+        "average": round(sum(row["completed"] for row in history) / len(history), 1) if history else None,
+    }

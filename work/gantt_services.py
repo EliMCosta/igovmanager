@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.models import AccessRole, Capability, CapabilityCode
@@ -27,19 +28,20 @@ from .project_services import (
     calculate_rollup,
     calculate_schedule,
     connected_projects,
+    defer_rollup,
+    deferred_rollup,
     fingerprint,
     lock_graph,
     record,
     require_detail,
     require_manager,
-    rollup,
     save_dependency,
     schedule_snapshot,
     validate_dependency,
     validate_draft_task,
     validate_executed_dependency,
 )
-from .scheduling import FIELDS, applying_schedule, normalize_task
+from .scheduling import FIELDS, annotate_float, applying_schedule, normalize_task
 from .services import (
     assign_task,
     create_task,
@@ -133,6 +135,7 @@ def capabilities(actor, task, grouped, *, facts=None):
 
 
 def editor_data(*, actor, project, facts=None):
+    from .custom_fields import definitions
     from .project_configuration import require_project_view
     from .workspace_facts import WorkspaceFacts
 
@@ -143,10 +146,12 @@ def editor_data(*, actor, project, facts=None):
     tasks = facts.tasks
     dependencies = {str(dep.pk): dep for dep in facts.dependencies}
     data = workspace_data(project, actor, include_capabilities=True, facts=facts)
+    annotate_float(project, data["tasks"], data["dependencies"])
     for row in data["tasks"]:
         task = tasks[row["id"]]
         row["required_role"] = str(task.required_role_id) if task.required_role_id else None
         row["required_capability"] = str(task.required_capability_id) if task.required_capability_id else None
+        row["custom_values"] = task.custom_values
     # Editing the connected graph requires the same access as the schedule editor.
     allowed = (
         all(can_manage_project(actor, item) for item in projects)
@@ -178,9 +183,21 @@ def editor_data(*, actor, project, facts=None):
             "default_scheduling_mode": project.default_scheduling_mode,
             "start": project.planned_start.isoformat(),
             "end": project.planned_end.isoformat(),
+            # The server's day, so the editor and the scheduling engine agree on "today".
+            "today": timezone.localdate().isoformat(),
             "users": [],
             "roles": [],
             "capabilities": [],
+            "custom_fields": [
+                {
+                    "key": item.key,
+                    "label": item.label,
+                    "type": item.field_type,
+                    "options": item.option_list,
+                    "required": item.required,
+                }
+                for item in definitions(project)
+            ],
         }
     )
     if allowed:
@@ -227,6 +244,7 @@ def _task_values(task):
         "required_role": task.required_role_id,
         "required_capability": task.required_capability_id,
         "acceptance_criteria": task.acceptance_criteria,
+        "custom_values": task.custom_values,
         "assignee_name": (task.assignee.get_full_name() or task.assignee.username)
         if task.assignee
         else task.unassigned_label,
@@ -266,6 +284,8 @@ def _check_dependency(dep, dependencies, grouped):
 
 @transaction.atomic
 def _preview(*, actor, project, version, operations):
+    from .custom_fields import clean_custom_values
+
     projects, tasks, dependencies = _load(actor, project)
     for item in projects:
         require_manager(actor, item)
@@ -330,6 +350,7 @@ def _preview(*, actor, project, version, operations):
                     required_role=_related(AccessRole, op.get("required_role")),
                     required_capability=_related(Capability, op.get("required_capability")),
                     acceptance_criteria=op.get("acceptance_criteria", ""),
+                    custom_values=clean_custom_values(project, op.get("custom_values")),
                     created_by=actor,
                     updated_by=actor,
                 )
@@ -443,6 +464,10 @@ def _preview(*, actor, project, version, operations):
                     if not capabilities(actor, task, grouped)["edit"]:
                         raise ValidationError(gettext("This task does not allow editing data."))
                     task.title = op["title"]
+                    if "custom_values" in op:
+                        task.custom_values = clean_custom_values(
+                            task.project, op["custom_values"], current=task.custom_values
+                        )
                     validate_draft_task(task, dependencies.values())
                 elif kind == "assign":
                     if not can_reassign_task(actor, task) and not (
@@ -487,6 +512,8 @@ def _preview(*, actor, project, version, operations):
                     tasks=ids,
                     dependencies=dependencies.values(),
                     changes=changes,
+                    # An explicit recalculation also moves the remaining work of started tasks.
+                    status_date=timezone.localdate() if kind == "recalculate" else None,
                 )
                 warnings.extend(schedule_warnings)
                 if conflicts:
@@ -728,20 +755,24 @@ def _apply_gantt(*, actor, project, token):
                     justification=reason,
                 )
                 ids[ref] = str(instance.pk)
-        if step["inputs"]:
-            task = task_for(ref)
-            for name, value in step["inputs"].items():
-                setattr(task, name, value)
-            task.save()
-        for change in step["schedule"]:
-            task = task_for(change["id"])
-            task.start_date, task.due_date = (
-                date.fromisoformat(change["start"]) if change["start"] else None,
-                date.fromisoformat(change["end"]) if change["end"] else None,
-            )
-            task.updated_by = actor
-            task.full_clean()
-            task.save()
+        # One rollup per project on exit instead of one per saved task.
+        with deferred_rollup():
+            for item in projects:
+                defer_rollup(item)
+            if step["inputs"]:
+                task = task_for(ref)
+                for name, value in step["inputs"].items():
+                    setattr(task, name, value)
+                task.save()
+            for change in step["schedule"]:
+                task = task_for(change["id"])
+                task.start_date, task.due_date = (
+                    date.fromisoformat(change["start"]) if change["start"] else None,
+                    date.fromisoformat(change["end"]) if change["end"] else None,
+                )
+                task.updated_by = actor
+                task.full_clean()
+                task.save()
         if kind in {
             "create",
             "recalculate",
@@ -753,8 +784,6 @@ def _apply_gantt(*, actor, project, token):
             "remove_calendar",
         }:
             Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
-        for item in projects:
-            rollup(item)
     committed_changes = deepcopy(changes)
     for change in committed_changes:
         change["id"] = ids.get(change["id"], change["id"])

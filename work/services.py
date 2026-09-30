@@ -229,6 +229,7 @@ def _project_configuration_snapshot(project):
         "approach",
         "gantt_enabled",
         "kanban_enabled",
+        "kanban_wip_limits",
         "scrum_enabled",
     )
     return {
@@ -405,6 +406,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "institutional_objective",
         "approach",
         "scrum_enabled",
+        "kanban_wip_limits",
     }
     if "product_manager" in changes:
         raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
@@ -641,7 +643,7 @@ def transition_project(
                 key=f"work:change:{change.pk}:decided",
                 title=gettext_lazy("Request for a decided change."),
                 message=f"{change.title}: {change.get_state_display()}",
-                link=reverse("management:project-workspace", args=[project.pk, "changes"]),
+                link=reverse("management:project-records", args=[project.pk, "changes"]),
             )
     _project_activity(
         project,
@@ -675,12 +677,14 @@ def _activation_baseline(actor, project) -> None:
 
 
 @transaction.atomic
-def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
+def add_project_member(*, actor, project: Project, user, unit, allocation_percent=100) -> ProjectMember:
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="assign"):
         raise PermissionDenied(gettext("You cannot manage the team of this project."))
     require_open_project(project)
-    member = ProjectMember(project=project, user=user, unit=unit, added_by=actor)
+    member = ProjectMember(
+        project=project, user=user, unit=unit, added_by=actor, allocation_percent=allocation_percent
+    )
     member.full_clean()
     try:
         member.save()
@@ -765,6 +769,8 @@ def create_task(
     deadline=None,
     preview_token=None,
     estimated_hours=None,
+    percent_complete=0,
+    custom_values=None,
 ) -> Task:
     from .project_services import lock_graph
 
@@ -791,6 +797,7 @@ def create_task(
         start_date=start_date,
         due_date=due_date,
         estimated_hours=estimated_hours,
+        percent_complete=percent_complete,
         assignee=assignee,
         required_role=required_role,
         required_capability=required_capability,
@@ -835,6 +842,9 @@ def create_task(
 
             task.start_date = date.fromisoformat(calculated[0]["start"])
             task.due_date = date.fromisoformat(calculated[0]["end"])
+    from .custom_fields import clean_custom_values
+
+    task.custom_values = clean_custom_values(project, custom_values)
     _require_assignable(task)
     task.full_clean()
     task.save()
@@ -897,7 +907,15 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         "position",
         "acceptance_criteria",
         "estimated_hours",
+        "percent_complete",
+        "custom_values",
     }
+    if "custom_values" in changes:
+        from .custom_fields import clean_custom_values
+
+        changes["custom_values"] = clean_custom_values(
+            changes.get("project", task.project), changes["custom_values"], current=task.custom_values
+        )
     actual_changes = {
         field: value
         for field, value in changes.items()

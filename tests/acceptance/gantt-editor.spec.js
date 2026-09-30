@@ -142,7 +142,7 @@ for (const scale of ["Day", "Week", "Month"]) {
     await select(page, "first");
     const row = await page.locator('[data-gantt-row="first"]').boundingBox();
     const bar = await page.locator('.bar-wrapper[data-id="first"] .bar').boundingBox();
-    expect(row.height).toBe(48); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "14");
+    expect(row.height).toBe(48); await expect(page.locator('.bar-wrapper[data-id="first"] .bar')).toHaveAttribute("height", "20");
     expect(Math.abs(row.y + row.height / 2 - bar.y - bar.height / 2)).toBeLessThan(2);
     await page.keyboard.press("Alt+ArrowRight");
     await expect(page.locator("[data-gantt-selection]")).toContainText("2026-09-10 → 2026-09-15");
@@ -551,7 +551,7 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
 });
 
 test("status-only edits preserve an unassigned task and its existing weekend dates", async ({ page }) => {
-  await setup(page, {tasks: [{id: "first", title: "Queued task", type: "ACTIVITY", parent: null,
+  await setup(page, {custom_fields: [{key:"added_later", label:"Required later", type:"TEXT", options:[], required:true}], tasks: [{id: "first", title: "Queued task", type: "ACTIVITY", parent: null,
     start: "2026-09-12", end: "2026-09-13", status: "TODO", assignee: null, dependencies: [], scheduling_mode:"MANUAL", working_duration:null, earliest_start:null, deadline:null,
     capabilities: {manage: true, execute: true, assign: true, transitions: [{target_status: "WAITING", label: "Waiting", allowed: true, reason_required: false}]}}]});
   await select(page, "first");
@@ -604,4 +604,39 @@ test("Agile Gantt creates an unassigned task without a parent", async ({ page })
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(operations).toHaveLength(1);
   expect(operations[0]).toMatchObject({type: "create", parent: null, assignee: null, scheduling_mode: "MANUAL"});
+});
+
+test("custom fields are required on creation and survive draft edits and review", async ({ page }) => {
+  await setup(page, { custom_fields: [
+    {key: "severity", label: "Severity", type: "CHOICE", options: ["Low", "High"], required: true},
+    {key: "points", label: "Points", type: "NUMBER", options: [], required: false},
+    {key: "day", label: "Target day", type: "DATE", options: [], required: false},
+    {key: "tags", label: "Labels", type: "LABELS", options: [], required: false},
+  ] });
+  await page.locator("[data-gantt-new]").click();
+  await page.getByLabel("Title", {exact:true}).fill("Custom task");
+  await page.getByRole("combobox", {name:"Parent item", exact:true}).selectOption("stage");
+  await page.getByRole("button", {name:"Add to draft", exact:true}).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("combobox", {name:"Severity", exact:true})).toBeFocused();
+  await page.getByRole("combobox", {name:"Severity", exact:true}).selectOption("High");
+  await page.getByLabel("Points", {exact:true}).fill("2.5");
+  await page.getByLabel("Target day", {exact:true}).fill("2026-09-30");
+  await page.getByLabel("Labels", {exact:true}).fill("ui,api");
+  await page.getByRole("button", {name:"Add to draft", exact:true}).click();
+  await select(page, "new:1");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", {name:"Severity", exact:true})).toHaveValue("High");
+  await expect(page.getByLabel("Points", {exact:true})).toHaveValue("2.5");
+  await page.getByRole("combobox", {name:"Severity", exact:true}).selectOption("Low");
+  await page.getByRole("button", {name:"Add to draft", exact:true}).click();
+  let operations;
+  await page.route("**/gantt/simulate/", async route => {
+    operations = route.request().postDataJSON().operations;
+    await route.fulfill({json: {changes: [{kind:"task", id:"new:1", title:"Custom task", before:null, after:{title:"Custom task", custom_values:operations.at(-1).custom_values}}], conflicts:[], token:"review"}});
+  });
+  await page.getByRole("button", {name:"Review and apply", exact:true}).click();
+  await expect(page.getByRole("dialog")).toContainText("Severity: Low");
+  expect(operations[0].custom_values).toEqual({severity:"High", points:"2.5", day:"2026-09-30", tags:"ui,api"});
+  expect(operations[1]).toMatchObject({type:"update", ref:"new:1", custom_values:{severity:"Low"}});
 });

@@ -15,7 +15,7 @@ from core.permissions import (
 )
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
-from .models import Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy
+from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy, TaskStatus
 from .permissions import project_objective_queryset, project_queryset_for_user, task_queryset_for_user
 
 
@@ -78,6 +78,7 @@ class ProjectForm(StyledModelForm):
                 "approach",
                 "gantt_enabled",
                 "kanban_enabled",
+                *(f"wip_{status}" for status in WIP_STATUSES),
                 "scrum_enabled",
                 "default_scheduling_mode",
             ),
@@ -148,6 +149,17 @@ class ProjectForm(StyledModelForm):
 
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        labels = dict(TaskStatus.choices)
+        for status in WIP_STATUSES:
+            self.fields[f"wip_{status}"] = forms.IntegerField(
+                label=gettext("WIP limit: %(column)s") % {"column": labels[status]},
+                min_value=1,
+                max_value=999,
+                required=False,
+                initial=(self.instance.kanban_wip_limits or {}).get(status),
+                widget=forms.NumberInput(attrs={"class": "ui-input"}),
+                help_text=gettext("Optional. The Kanban column is highlighted when it holds more cards."),
+            )
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
         if not self.instance._state.adding and self.instance.status in {
             ProjectStatus.ACTIVE,
@@ -200,6 +212,8 @@ class ProjectForm(StyledModelForm):
             # View customization belongs in Settings after the project exists.
             self.fields.pop("gantt_enabled")
             self.fields.pop("kanban_enabled")
+            for status in WIP_STATUSES:
+                self.fields.pop(f"wip_{status}")
         self.actor = actor
         configure_catalog_field(self, actor)
         self.catalog_item_fields = {name: self.fields.pop(name) for name in ("products", "services")}
@@ -213,6 +227,9 @@ class ProjectForm(StyledModelForm):
 
     def clean(self):
         values = super().clean()
+        if f"wip_{WIP_STATUSES[0]}" in self.fields:
+            limits = {status: values.pop(f"wip_{status}", None) for status in WIP_STATUSES}
+            values["kanban_wip_limits"] = {status: limit for status, limit in limits.items() if limit}
         if values.get("approach"):
             from .project_configuration import approach_defaults
 
@@ -267,7 +284,7 @@ class ProjectForm(StyledModelForm):
 class ProjectMemberForm(StyledModelForm):
     class Meta:
         model = ProjectMember
-        fields = ["user", "unit"]
+        fields = ["user", "unit", "allocation_percent"]
         labels = {"user": gettext_lazy("Contributor"), "unit": gettext_lazy("Unit represented")}
 
     def __init__(self, *args, **kwargs):
@@ -278,6 +295,10 @@ class ProjectMemberForm(StyledModelForm):
         self.fields["user"].queryset = eligible_users()
         self.fields["user"].widget.attrs["data-searchable"] = "true"
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        self.fields["allocation_percent"].required = False
+
+    def clean_allocation_percent(self):
+        return self.cleaned_data.get("allocation_percent") or 100
 
 
 class TaskForm(StyledModelForm):
@@ -299,6 +320,7 @@ class TaskForm(StyledModelForm):
                 "earliest_start",
                 "deadline",
                 "estimated_hours",
+                "percent_complete",
             ),
         },
         {
@@ -334,6 +356,7 @@ class TaskForm(StyledModelForm):
             "earliest_start",
             "deadline",
             "estimated_hours",
+            "percent_complete",
             "assignee",
             "required_role",
             "required_capability",
@@ -384,6 +407,10 @@ class TaskForm(StyledModelForm):
             "deadline": forms.DateInput(attrs={"type": "date"}),
         }
 
+    def clean_percent_complete(self):
+        value = self.cleaned_data.get("percent_complete")
+        return self.instance.percent_complete if value is None else value
+
     def __init__(self, *args, actor=None, project=None, **kwargs):
         self.actor = actor
         super().__init__(*args, **kwargs)
@@ -404,6 +431,13 @@ class TaskForm(StyledModelForm):
         if current_project and self.instance._state.adding:
             self.fields["scheduling_mode"].initial = current_project.default_scheduling_mode
         self.fields["scheduling_mode"].required = False
+        # Only started, open work reports progress (Task.save bounds it by status).
+        self.fields["percent_complete"].required = False
+        self.fields["percent_complete"].disabled = self.instance._state.adding or self.instance.status in {
+            "TODO",
+            "DONE",
+            "CANCELLED",
+        }
         self.fields["parent"].queryset = (
             task_queryset_for_user(actor)
             .filter(project=current_project, source_managed=False)
@@ -483,6 +517,7 @@ class TaskForm(StyledModelForm):
                         "earliest_start",
                         "deadline",
                         "estimated_hours",
+                        "percent_complete",
                     ),
                     "secondary": True,
                     "open": any(
@@ -540,9 +575,44 @@ class TaskForm(StyledModelForm):
                 self.fields[name].widget = forms.HiddenInput()
             for name in ("kind", "structure_type"):
                 self.fields[name].required = False
+        self._add_custom_fields(current_project)
+
+    def _add_custom_fields(self, project):
+        """One form field per active custom field of the task's project (cf_<key>)."""
+        from .custom_fields import definitions
+
+        stored = self.instance.custom_values or {}
+        self.custom_field_names = []
+        for definition in definitions(project):
+            options = {"label": definition.label, "required": definition.required}
+            value = stored.get(definition.key)
+            if definition.field_type == "NUMBER":
+                field = forms.DecimalField(widget=forms.NumberInput(attrs={"class": "ui-input"}), **options)
+            elif definition.field_type == "DATE":
+                field = forms.DateField(
+                    widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}), **options
+                )
+            elif definition.field_type == "CHOICE":
+                field = forms.ChoiceField(
+                    choices=[("", "—"), *((option, option) for option in definition.option_list)],
+                    widget=forms.Select(attrs={"class": "ui-select"}),
+                    **options,
+                )
+            else:
+                field = forms.CharField(widget=forms.TextInput(attrs={"class": "ui-input"}), **options)
+                if definition.field_type == "LABELS":
+                    field.help_text = gettext("Separate labels with commas.")
+                    value = ", ".join(value or [])
+            field.initial = value
+            name = f"cf_{definition.key}"
+            self.fields[name] = field
+            self.custom_field_names.append(name)
 
     def clean(self):
         cleaned = super().clean()
+        custom = {name.removeprefix("cf_"): cleaned.pop(name, None) for name in self.custom_field_names}
+        if self.custom_field_names:
+            cleaned["custom_values"] = custom
         project = cleaned.get("project")
         if not cleaned.get("scheduling_mode"):
             cleaned["scheduling_mode"] = (

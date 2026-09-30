@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import parsers, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
@@ -223,6 +223,17 @@ class TaskViewSet(viewsets.ModelViewSet):
         queryset = task_queryset_for_user(self.request.user).select_related("routine_occurrence")
         if self.action == "list":
             queryset = apply_active_unit_scope(queryset.filter(structure_type="ACTIVITY"), self.request.user)
+            text = self.request.query_params.get("query", "").strip()
+            if text:
+                from .task_query import compile_query
+
+                try:
+                    condition, order, _ = compile_query(text, self.request.user)
+                except DjangoValidationError as exc:
+                    raise ValidationError({"query": exc.messages}) from exc
+                queryset = queryset.filter(condition)
+                if order:
+                    queryset = queryset.order_by(*order, "pk")
         return queryset.prefetch_related(
             "checklist__completed_by",
             "followers__user",
@@ -230,6 +241,15 @@ class TaskViewSet(viewsets.ModelViewSet):
             "attachments",
         )
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "query",
+                str,
+                description="Task query, e.g. status = IN_PROGRESS AND due < today+7 ORDER BY due. See work.task_query.",
+            )
+        ]
+    )
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
         if page is None:

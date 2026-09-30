@@ -12,7 +12,7 @@ from tests.support.planning_helpers import save_reviewed_dependency as save_depe
 from tests.support.project_workspace import make_project_setup as make_project_setup
 from tests.support.project_workspace import task_for as task_for
 from work.gantt_services import apply_gantt
-from work.models import TaskActivity, TaskDependency
+from work.models import Task, TaskActivity, TaskDependency
 from work.project_services import (
     WorkCalendar,
     calculate_schedule,
@@ -391,3 +391,50 @@ def test_finish_dependency_does_not_prevent_reset_before_successor_finishes(proj
     assert first.status == "TODO"
     with pytest.raises(ValidationError, match="Pending dependency"):
         transition_task(actor=actor, task=second, action="done")
+
+
+def test_undated_automatic_task_with_duration_can_be_linked(project_setup):
+    from work.project_services import validate_dependency
+
+    actor, project = project_setup
+    predecessor = task_for(actor, project, "Dated")
+    successor = task_for(
+        actor, project, "Undated", start_date=None, due_date=None, scheduling_mode="AUTO", working_duration=2
+    )
+    successor.start_date = successor.due_date = None  # not yet placed by the engine
+    validate_dependency(TaskDependency(predecessor=predecessor, successor=successor))
+    successor.working_duration = None
+    with pytest.raises(ValidationError, match="full dates"):
+        validate_dependency(TaskDependency(predecessor=predecessor, successor=successor))
+
+
+def test_status_date_moves_the_remaining_work_of_started_tasks(project_setup):
+    actor, project = project_setup
+    monday = timezone.localdate() - timedelta(days=timezone.localdate().weekday() + 14)
+    started = task_for(actor, project, "Started", scheduling_mode="AUTO", working_duration=5)
+    following = task_for(actor, project, "Following", scheduling_mode="AUTO", working_duration=1)
+    transition_task(actor=actor, task=started, action="start")
+    Task.objects.filter(pk=started.pk).update(
+        start_date=monday, due_date=monday + timedelta(days=4), percent_complete=40
+    )
+    Task.objects.filter(pk=following.pk).update(
+        start_date=monday + timedelta(days=7), due_date=monday + timedelta(days=7)
+    )
+    tasks = {str(t.pk): t for t in Task.objects.filter(pk__in=[started.pk, following.pk])}
+    link = TaskDependency(predecessor=tasks[str(started.pk)], successor=tasks[str(following.pk)])
+    status_date = monday + timedelta(days=14)
+
+    def schedule(**kwargs):
+        proposed, conflicts, _ = calculate_schedule(
+            projects=[project], tasks=tasks, dependencies=[link], changes={}, **kwargs
+        )
+        assert not conflicts
+        return {change["id"]: (change["start"], change["end"]) for change in proposed}
+
+    assert str(started.pk) not in schedule()
+    # 60% of five working days is three, finishing Wednesday of the status week.
+    wednesday, thursday = (status_date + timedelta(days=n) for n in (2, 3))
+    assert schedule(status_date=status_date) == {
+        str(started.pk): (monday.isoformat(), wednesday.isoformat()),
+        str(following.pk): (thursday.isoformat(), thursday.isoformat()),
+    }

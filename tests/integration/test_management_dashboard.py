@@ -843,7 +843,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         no_date.pk,
     }
     assert filtered.context["active_filter"] == "critical contracts requiring action"
-    assert '<option value="critical-action" selected>Critics That Require Action</option>' in (
+    assert '<option value="critical-action" selected>Critical contracts requiring action</option>' in (
         without_analysis_html(filtered.content.decode())
     )
 

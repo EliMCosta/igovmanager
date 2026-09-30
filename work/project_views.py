@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -20,6 +20,7 @@ from core.module_access import availability_for_request
 from core.permissions import has_action_capability
 from core.unit_scope import active_unit_scope
 
+from .evm import earned_value
 from .gantt_services import editor_data
 from .models import (
     ProjectChange,
@@ -28,7 +29,14 @@ from .models import (
     TaskStatus,
     WorkPriority,
 )
-from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
+from .permissions import (
+    can_manage_project,
+    can_view_project_changes,
+    can_view_project_detail,
+    can_view_tasks,
+    project_queryset_for_user,
+    task_queryset_for_user,
+)
 from .project_configuration import portfolio_rows, project_product_managers, project_team
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
 from .project_queries import (
@@ -55,21 +63,27 @@ from .project_services import (
     save_resource,
     simulate_schedule,
 )
-from .scheduling import critical_task_ids
+from .resources import resource_load
+from .scheduling import annotate_float
 
 RESOURCE_LABELS = {
     "calendar": gettext_lazy("Project calendar"),
-    "charter": gettext_lazy("Term of opening and closing"),
+    "charter": gettext_lazy("Opening and closing term"),
     "stakeholders": gettext_lazy("Parties concerned"),
+    "fields": gettext_lazy("Custom task fields"),
     "costs": gettext_lazy("Costs per delivery or work package"),
     "risks": gettext_lazy("Project risks"),
     "changes": gettext_lazy("Requests for change"),
 }
 
 
-def project_for_request(request, pk):
-    project = get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=pk)
-    require_detail(request.user, project)
+def project_for_request(request, pk, *, change_records=False):
+    project = get_object_or_404(project_queryset_for_user(request.user, detail=not change_records), pk=pk)
+    if change_records:
+        if not can_view_project_changes(request.user, project):
+            raise Http404
+    else:
+        require_detail(request.user, project)
     return project
 
 
@@ -81,6 +95,9 @@ def workspace_url(project, tab=None):
 
 @login_required
 def workspace(request, pk, tab):
+    if tab == "changes":
+        # Keep already-delivered notification links usable; the target enforces access.
+        return redirect("management:project-records", pk=pk, kind="changes")
     if tab not in {
         "work",
         "kanban",
@@ -120,13 +137,11 @@ def workspace(request, pk, tab):
     rows = data["tasks"]
     # On the whole schedule, before filters hide links of the chain. A unit scope already
     # dropped part of the chain, so no highlight is better than a wrong one.
-    critical = (
-        critical_task_ids(project, rows, data["dependencies"])
-        if tab == "gantt" and unit_scope is None
-        else set()
-    )
-    for row in rows:
-        row["critical"] = row["id"] in critical
+    if tab == "gantt" and unit_scope is None:
+        annotate_float(project, rows, data["dependencies"])
+    else:
+        for row in rows:
+            row["total_float"], row["critical"] = None, False
     by_id = {row["id"]: row for row in rows}
     for row in rows:
         ancestors = []
@@ -216,6 +231,9 @@ def workspace(request, pk, tab):
             "group": row["group"],
             "overdue": row["overdue"],
             "critical": row["critical"],
+            "total_float": row["total_float"],
+            "deadline": row.get("deadline"),
+            "percent_complete": row.get("percent_complete"),
             "blocked_by_dependency": row["blocked_by_dependency"],
             "blocked_start": row["blocked_start"],
             "blocked_finish": row["blocked_finish"],
@@ -231,6 +249,7 @@ def workspace(request, pk, tab):
         "portfolio_rows": portfolio_rows(project, request.user) if tab == "team" else [],
         "product_managers": project_product_managers(project, request.user) if tab == "team" else [],
         "team_members": project_team(project, request.user) if tab == "team" else [],
+        "resource_load": resource_load(project, request.user) if tab == "team" else None,
         "can_manage": can_manage_project(request.user, project),
         "can_assign_members": can_manage_project(request.user, project, action="assign"),
         "can_create_task": project.status not in {"COMPLETED", "CANCELLED"}
@@ -294,7 +313,7 @@ def workspace(request, pk, tab):
         if tab == "kanban"
         else "",
         "columns": [
-            (value, label, column_pages[value])
+            (value, label, column_pages[value], (project.kanban_wip_limits or {}).get(value))
             for value, label in (TaskStatus.choices if tab == "kanban" else [])
             if value != TaskStatus.CANCELLED or request.GET.get("cancelled") == "1"
         ],
@@ -310,9 +329,10 @@ def workspace(request, pk, tab):
         "resources": [
             (kind, label)
             for kind, label in RESOURCE_LABELS.items()
-            if kind in {"charter", "stakeholders", "costs", "risks", "changes"}
+            if kind in {"charter", "stakeholders", "costs", "risks", "changes", "fields"}
         ],
-        "cost_totals": cost_totals(project) if tab == "management" else {},
+        "cost_totals": cost_totals(project, request.user) if tab == "management" else {},
+        "earned_value": earned_value(project, request.user, data["tasks"]) if tab == "management" else None,
     }
     if tab == "kanban":
         detailed = {row["id"]: row for row in rows}
@@ -328,7 +348,7 @@ def workspace(request, pk, tab):
             )
     baseline_id = request.GET.get("baseline")
     # Historical snapshots can include task titles that are now restricted.
-    if tab == "gantt" and all(can_view_task(request.user, t) for t in project.tasks.all()):
+    if tab == "gantt" and can_view_tasks(request.user, project.tasks.all()):
         baselines = project.schedule_baselines.filter(
             pk__in=[
                 item.pk for item in project.schedule_baselines.all() if baseline_visible(request.user, item)
@@ -391,7 +411,7 @@ def cost_delivery(request, project):
 def resource_list(request, pk, kind):
     if kind not in RESOURCE_MODELS:
         raise Http404
-    project = project_for_request(request, pk)
+    project = project_for_request(request, pk, change_records=kind == "changes")
     delivery = cost_delivery(request, project) if kind == "costs" else None
     queryset = resource_queryset(kind, project)
     if kind == "costs":
@@ -400,6 +420,10 @@ def resource_list(request, pk, kind):
         )
         if delivery:
             queryset = queryset.filter(delivery=delivery)
+    elif kind == "risks":
+        queryset = queryset.select_related("project__manager", "institutional_risk")
+    elif kind == "changes":
+        queryset = queryset.select_related("cost")
     records = list(queryset)
     from .project_services import RESOURCE_FIELDS
 
@@ -430,6 +454,7 @@ def resource_list(request, pk, kind):
         {
             "project": project,
             "kind": kind,
+            "change_records_only": not can_view_project_detail(request.user, project),
             "title": RESOURCE_LABELS[kind],
             "records": rows,
             "delivery": delivery,
@@ -455,7 +480,10 @@ def resource_edit(request, pk, kind, record_pk=None):
             raise PermissionDenied
     elif not can_manage_project(request.user, project):
         raise PermissionDenied
-    instance = get_object_or_404(resource_queryset(kind, project), pk=record_pk) if record_pk else None
+    queryset = resource_queryset(kind, project)
+    if kind == "costs":
+        queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user))
+    instance = get_object_or_404(queryset, pk=record_pk) if record_pk else None
     form = record_form(
         kind,
         actor=request.user,
@@ -518,7 +546,7 @@ def schedule_edit(request, pk):
             error = "; ".join(exc.messages)
             code = 409 if isinstance(exc, ProjectConflict) else 400
         else:
-            messages.success(request, gettext("Time frame up."))
+            messages.success(request, gettext("Schedule updated."))
             return redirect(workspace_url(project, "gantt"))
     elif request.method == "POST" and form.is_valid():
         values = form.cleaned_data
@@ -602,7 +630,7 @@ def dependency_edit(request, pk, dependency_pk=None):
         request,
         "management/form.html",
         {
-            "title": gettext_lazy("Dependence"),
+            "title": gettext_lazy("Dependency"),
             "form": form,
             "cancel_url": workspace_url(project, "gantt"),
         },
@@ -634,6 +662,66 @@ def baseline_create(request, pk):
 
 
 @login_required
+def msproject_export(request, pk):
+    from django.utils.http import content_disposition_header
+
+    from .msproject import export_project
+
+    project = project_for_request(request, pk)
+    response = HttpResponse(
+        export_project(actor=request.user, project=project), content_type="application/xml"
+    )
+    response["Content-Disposition"] = content_disposition_header(True, f"{project.code}.xml")
+    return response
+
+
+@login_required
+def msproject_import(request, pk):
+    from .msproject import import_project
+    from .project_forms import MSProjectImportForm
+
+    project = project_for_request(request, pk)
+    if not can_manage_project(request.user, project):
+        raise PermissionDenied
+    form = MSProjectImportForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            result = import_project(
+                actor=request.user, project=project, content=form.cleaned_data["file"].read()
+            )
+        except ValidationError as exc:
+            from .views import _add_form_error
+
+            _add_form_error(form, exc)
+        else:
+            messages.success(
+                request,
+                gettext(
+                    "%(tasks)s tasks and %(dependencies)s dependencies imported. Recalculate the schedule to apply them."
+                )
+                % result,
+            )
+            if result["progress_ignored"]:
+                messages.warning(
+                    request,
+                    gettext(
+                        "Progress reported in the file was not imported for %(count)s tasks; update it as work starts."
+                    )
+                    % {"count": len(result["progress_ignored"])},
+                )
+            return redirect(workspace_url(project, "gantt"))
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": gettext_lazy("Import Microsoft Project schedule"),
+            "form": form,
+            "cancel_url": workspace_url(project, "gantt"),
+        },
+    )
+
+
+@login_required
 @require_POST
 def card_move(request, pk, task_pk):
     project = project_for_request(request, pk)
@@ -656,12 +744,12 @@ def card_move(request, pk, task_pk):
             messages.warning(request, warning)
     except PermissionDenied as exc:
         if json_response:
-            return JsonResponse({"error": str(exc)}, status=403)
+            return JsonResponse({"message": str(exc)}, status=403)
         messages.error(request, str(exc))
     except ValidationError as exc:
         if json_response:
             return JsonResponse(
-                {"error": "; ".join(exc.messages)},
+                {"message": "; ".join(exc.messages)},
                 status=409 if isinstance(exc, ProjectConflict) else 400,
             )
         messages.error(request, "; ".join(exc.messages))
@@ -675,7 +763,7 @@ def card_move(request, pk, task_pk):
 @login_required
 @require_POST
 def record_action(request, pk, kind, record_pk):
-    project = project_for_request(request, pk)
+    project = project_for_request(request, pk, change_records=kind == "changes")
     try:
         if kind == "calendar":
             obj = get_object_or_404(resource_queryset(kind, project), pk=record_pk)

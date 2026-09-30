@@ -109,6 +109,7 @@ def status_tabs_context(
     clear_url: str,
     default: str = "ACTIVE",
     conflicts: dict[str, dict[str, str]] | None = None,
+    all_label: str | None = None,
 ) -> dict:
     """Build canonical status tabs while preserving unrelated query filters."""
     choices = [(str(value), str(label)) for value, label in choices]
@@ -118,7 +119,7 @@ def status_tabs_context(
     selected = None if invalid else raw_value
 
     ordered = sorted(choices, key=lambda choice: choice[0] != default)
-    ordered.append(("", gettext("All")))
+    ordered.append(("", all_label or gettext("All")))
     tabs = []
     for value, label in ordered:
         query = params.copy()

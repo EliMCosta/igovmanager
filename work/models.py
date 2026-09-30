@@ -71,6 +71,10 @@ class TaskStatus(models.TextChoices):
     CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
+# Open Kanban columns that accept a work-in-progress limit.
+WIP_STATUSES = ("TODO", "IN_PROGRESS", "WAITING", "BLOCKED")
+
+
 class TaskOrigin(models.TextChoices):
     RECURRING = "RECURRING", gettext_lazy("Recurring")
     MANUAL = "MANUAL", gettext_lazy("Manual")
@@ -99,8 +103,13 @@ _STATUS_RANK_ORDER = (
 )
 
 
+def completion(status, percent) -> float:
+    """A leaf's completed fraction: done is whole, otherwise its reported percent."""
+    return 1.0 if status == TaskStatus.DONE else (percent or 0) / 100
+
+
 def leaf_done_share(total, done, estimated=0, hours=0, done_estimated=0, done_hours=0):
-    """Done leaves in leaf units. Once any leaf has a positive estimate, leaves weigh their
+    """Done leaves in leaf units (done counts may be fractional: partly complete leaves). Once any leaf has a positive estimate, leaves weigh their
     estimated hours (unestimated or zero-hour ones weigh the average estimate, so open work
     always counts); otherwise each leaf weighs one."""
     if not estimated or not hours:
@@ -111,17 +120,16 @@ def leaf_done_share(total, done, estimated=0, hours=0, done_estimated=0, done_ho
 
 
 def leaves_done_share(leaves):
-    """leaf_done_share for (status, estimated_hours) pairs of leaf tasks."""
-    leaves = list(leaves)
-    estimated = [(status, hours) for status, hours in leaves if hours]
-    done = [hours for status, hours in estimated if status == TaskStatus.DONE]
+    """leaf_done_share for (status, estimated_hours, percent_complete) triples of leaf tasks."""
+    leaves = [(completion(status, percent), float(hours or 0)) for status, hours, percent in leaves]
+    estimated = [(share, hours) for share, hours in leaves if hours]
     return leaf_done_share(
         len(leaves),
-        sum(status == TaskStatus.DONE for status, _ in leaves),
+        sum(share for share, _ in leaves),
         len(estimated),
         sum(hours for _, hours in estimated),
-        len(done),
-        sum(done),
+        sum(share for share, _ in estimated),
+        sum(share * hours for share, hours in estimated),
     )
 
 
@@ -194,6 +202,8 @@ def _create_main_delivery(project: Project) -> None:
 class Project(TimeStampedUUIDModel):
     gantt_enabled = models.BooleanField(gettext_lazy("Enable Gantt view"), default=True)
     kanban_enabled = models.BooleanField(gettext_lazy("Enable Kanban view"), default=False)
+    # Soft work-in-progress limits per open Kanban column, e.g. {"IN_PROGRESS": 5}.
+    kanban_wip_limits = models.JSONField(gettext_lazy("Kanban WIP limits"), default=dict, blank=True)
 
     def __init__(self, *args, **kwargs):
         # Database hydration supplies positional field values. Only new, keyword
@@ -302,9 +312,21 @@ class Project(TimeStampedUUIDModel):
 
     @property
     def forecast_finish(self):
+        """Latest due date of any task that isn't cancelled; open work already overdue can't
+        finish before today (the same rule as the portfolio metrics)."""
+        today = timezone.localdate()
         if "_forecast_finish" in self.__dict__:  # with_schedule_rollups
-            return self._forecast_finish
-        return self.tasks.exclude(status="CANCELLED").aggregate(value=models.Max("due_date"))["value"]
+            finish, overdue = self._forecast_finish, self._leaf_overdue
+        else:
+            finish = self.tasks.exclude(status="CANCELLED").aggregate(value=models.Max("due_date"))["value"]
+            overdue = (
+                self.tasks.filter(
+                    structure_type=TaskStructure.ACTIVITY, children__isnull=True, due_date__lt=today
+                )
+                .exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
+                .exists()
+            )
+        return max(finish, today) if finish and overdue else finish
 
     @property
     def forecast_variance(self):
@@ -360,6 +382,14 @@ class Project(TimeStampedUUIDModel):
         from .scrum_services import validate_project_scrum
 
         validate_project_scrum(self)
+        limits = self.kanban_wip_limits or {}
+        if not isinstance(limits, dict) or any(
+            status not in WIP_STATUSES or not isinstance(limit, int) or isinstance(limit, bool) or limit < 1
+            for status, limit in limits.items()
+        ):
+            raise ValidationError(
+                {"kanban_wip_limits": gettext("WIP limits need a positive number for open columns.")}
+            )
         if not self._state.adding and not self.is_agile:
             previous_approach = (
                 type(self).objects.filter(pk=self.pk).values_list("approach", flat=True).first()
@@ -443,9 +473,12 @@ class Project(TimeStampedUUIDModel):
             leaves = list(
                 self.tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True)
                 .exclude(status=TaskStatus.CANCELLED)
-                .only("status", "estimated_hours")
+                .only("status", "estimated_hours", "percent_complete")
             )
-            total, done = len(leaves), leaves_done_share((t.status, t.estimated_hours) for t in leaves)
+            total, done = (
+                len(leaves),
+                leaves_done_share((t.status, t.estimated_hours, t.percent_complete) for t in leaves),
+            )
         if not total:
             return 100 if self.status == ProjectStatus.COMPLETED else 0
         return round(done * 100 / total)
@@ -477,7 +510,13 @@ class Project(TimeStampedUUIDModel):
                 and task.status != TaskStatus.CANCELLED
             ]
             progress = (
-                round(sum(task.status == TaskStatus.DONE for task in leaves) * 100 / len(leaves))
+                round(
+                    leaves_done_share(
+                        (task.status, task.estimated_hours, task.percent_complete) for task in leaves
+                    )
+                    * 100
+                    / len(leaves)
+                )
                 if leaves
                 else 0
             )
@@ -509,6 +548,12 @@ class ProjectMember(TimeStampedUUIDModel):
         on_delete=models.PROTECT,
         related_name="added_work_project_memberships",
         verbose_name=gettext_lazy("Added by"),
+    )
+    allocation_percent = models.PositiveSmallIntegerField(
+        gettext_lazy("Allocation (%)"),
+        default=100,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text=gettext_lazy("Share of the person's working day available to this project."),
     )
 
     class Meta:
@@ -569,7 +614,18 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         validators=[MinValueValidator(Decimal("0"))],
-        help_text=gettext_lazy("Optional. Logged time is compared with it and rolls up to the project."),
+        help_text=gettext_lazy(
+            "Optional. Weighs the task in project progress; logged time is compared with it."
+        ),
+    )
+    custom_values = models.JSONField(gettext_lazy("Custom fields"), default=dict, blank=True)
+    percent_complete = models.PositiveSmallIntegerField(
+        gettext_lazy("Percent complete"),
+        default=0,
+        validators=[MaxValueValidator(100)],
+        help_text=gettext_lazy(
+            "Reported progress of started work. Completed tasks count as 100% and tasks to do as 0%."
+        ),
     )
     project = models.ForeignKey(
         Project,
@@ -848,6 +904,13 @@ class Task(TimeStampedUUIDModel):
             )
         if self.start_date and self.due_date and self.due_date < self.start_date:
             raise ValidationError({"due_date": gettext("The time limit shall not precede the initial date.")})
+        if self.custom_values:
+            from .custom_fields import clean_custom_values
+
+            # Types and keys only: required fields are enforced where values are edited.
+            self.custom_values = clean_custom_values(
+                self.project, self.custom_values, current=self.custom_values, enforce_required=False
+            )
         if self.project_id:
             allowed_units = {
                 self.project.unit_id,
@@ -888,6 +951,16 @@ class Task(TimeStampedUUIDModel):
         lock_graph()
         resolve_parent(self)
         validate_hierarchy(self)
+        # The workflow status bounds reported progress: done is complete, to do has not started.
+        self.percent_complete = (
+            100
+            if self.status == TaskStatus.DONE
+            else 0
+            if self.status == TaskStatus.TODO
+            else min(self.percent_complete or 0, 99)
+        )
+        if kwargs.get("update_fields") is not None and "status" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "percent_complete"}
         if not (self.assignee_id or self.required_role_id or self.required_capability_id) and not (
             self.project_id and self.project.is_agile
         ):
@@ -1271,8 +1344,11 @@ from .project_models import (  # noqa: E402, F401
     ProjectCost,
     ProjectRisk,
     ProjectStakeholder,
+    SavedTaskFilter,
     ScheduleBaseline,
     TaskDependency,
+    TaskFieldDefinition,
+    TaskFieldType,
 )
 from .release_models import (  # noqa: E402, F401
     ProjectReleaseLink,
@@ -1303,16 +1379,36 @@ def with_schedule_rollups(queryset):
             output_field=models.DecimalField(),
         )
 
+    # Completed fraction of each leaf (completion()): done is whole, otherwise the reported percent.
+    share = models.ExpressionWrapper(
+        models.Case(
+            models.When(status=TaskStatus.DONE, then=models.Value(100)),
+            default=models.F("percent_complete"),
+            output_field=models.FloatField(),
+        )
+        / models.Value(100.0),
+        output_field=models.FloatField(),
+    )
+
+    def done(rows, weight=None):
+        value = share * models.F("estimated_hours") if weight else share
+        return Coalesce(
+            Subquery(rows.annotate(n=Sum(value, output_field=models.FloatField())).values("n")),
+            0.0,
+            output_field=models.FloatField(),
+        )
+
     return queryset.annotate(
         _forecast_finish=Subquery(
             tasks.exclude(status="CANCELLED").annotate(value=Max("due_date")).values("value")
         ),
         _leaf_total=count(leaves),
-        _leaf_done=count(leaves.filter(status=TaskStatus.DONE)),
+        _leaf_overdue=count(leaves.exclude(status=TaskStatus.DONE).filter(due_date__lt=timezone.localdate())),
+        _leaf_done=done(leaves),
         _leaf_estimated=count(estimated),
         _leaf_hours=hours(estimated),
-        _leaf_done_estimated=count(estimated.filter(status=TaskStatus.DONE)),
-        _leaf_done_hours=hours(estimated.filter(status=TaskStatus.DONE)),
+        _leaf_done_estimated=done(estimated),
+        _leaf_done_hours=done(estimated, weight=True),
     )
 
 

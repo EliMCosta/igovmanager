@@ -211,7 +211,8 @@ def review_mutation(
         )
 
     request_key = fingerprint(serialized(request_values or {}))
-    digest = fingerprint({"changes": changes, "warnings": warnings})
+    # Only state-derived values: warnings depend on today's date and translated text on the language.
+    digest = fingerprint([{k: v for k, v in change.items() if k != "reason"} for change in changes])
     payload = {
         "actor": actor.pk,
         "project": str(project.pk),
@@ -226,6 +227,7 @@ def review_mutation(
         "conflicts": [],
         "token": signing.dumps(payload, salt="work.schedule.mutation", compress=True),
     }
+    parents = {str(t.parent_id) for t in tasks.values() if t.parent_id}
     if preview_token:
         try:
             accepted = signing.loads(preview_token, salt="work.schedule.mutation", max_age=3600)
@@ -238,7 +240,7 @@ def review_mutation(
     elif force or any(
         (not candidate or c["id"] != str(candidate.pk))
         and tasks[c["id"]].structure_type != "PACKAGE"
-        and not any(str(t.parent_id) == c["id"] for t in tasks.values())
+        and c["id"] not in parents
         for c in changes
     ):
         raise SchedulePreviewRequired(preview)
@@ -292,9 +294,13 @@ def mark_schedule_dirty(task):
     )
 
 
-def critical_task_ids(project, rows, dependencies) -> set[str]:
-    """Open leaf tasks with no float: a backward pass from the latest planned finish over
-    in-project dependencies, inverting dependency_bound on the project calendar."""
+def schedule_float(project, rows, dependencies, external=()) -> dict[str, int]:
+    """Total float in working days of open, dated leaf tasks (negative when behind).
+
+    A backward pass inverting dependency_bound on the project calendar. Late finishes start
+    at the approved target when the forecast exceeds it (else the latest planned end), are
+    capped by task deadlines and by the external dependencies to dated successors in other
+    projects, which keep their current dates. Tasks caught in a dependency cycle, which the engine rejects, get no value."""
     from .project_services import WorkCalendar
 
     calendar = WorkCalendar(project)
@@ -304,21 +310,33 @@ def critical_task_ids(project, rows, dependencies) -> set[str]:
         if row["start"] and row["end"] and not row["group"] and row["status"] != "CANCELLED"
     }
     if not tasks:
-        return set()
+        return {}
+    deadlines = {row["id"]: row.get("deadline") for row in rows if row["id"] in tasks}
     successors = {}
     for dep in dependencies:
         if not dep["external"] and dep["predecessor"] in tasks and dep["successor"] in tasks:
             successors.setdefault(dep["predecessor"], []).append(dep)
-    # The last working day on or before the latest planned end: a task may end on a holiday.
-    finish = calendar.add(max(end for _, end in tasks.values()) + timedelta(days=1), -1)
+    outgoing = {}
+    for dep in external:
+        outgoing.setdefault(str(dep.predecessor_id), []).append(dep)
+
+    def last_working(day):
+        return calendar.add(day + timedelta(days=1), -1)
+
+    # The last working day on or before the finish: a task may end on a holiday.
+    finish = last_working(min(max(end for _, end in tasks.values()), project.planned_end))
     late_start, late_finish = {}, {}
 
     def span(task_id):
         start, end = tasks[task_id]
         return max(calendar.duration(start, end), 1) - 1
 
-    # Successors before predecessors (Kahn on the reversed graph); tasks caught in a
-    # dependency cycle, which the engine rejects, are never reached and stay unflagged.
+    def latest_origin(task_id, dependency_type, lag, successor_start, successor_end):
+        event = successor_start if dependency_type[1] == "S" else successor_end
+        origin = calendar.add(event, -(lag + (dependency_type == "FS")))
+        return calendar.add(origin, span(task_id)) if dependency_type[0] == "S" else origin
+
+    # Successors before predecessors (Kahn on the reversed graph).
     pending = {task_id: len(successors.get(task_id, [])) for task_id in tasks}
     predecessors = {}
     for items in successors.values():
@@ -328,23 +346,56 @@ def critical_task_ids(project, rows, dependencies) -> set[str]:
     while ready:
         task_id = ready.pop()
         latest = finish
+        if deadlines[task_id]:
+            latest = min(latest, last_working(date.fromisoformat(str(deadlines[task_id]))))
         for dep in successors.get(task_id, []):
             successor = dep["successor"]
-            event = late_start[successor] if dep["dependency_type"][1] == "S" else late_finish[successor]
-            origin = calendar.add(event, -(dep["lag"] + (dep["dependency_type"] == "FS")))
-            if dep["dependency_type"][0] == "S":
-                origin = calendar.add(origin, span(task_id))
-            latest = min(latest, origin)
+            latest = min(
+                latest,
+                latest_origin(
+                    task_id, dep["dependency_type"], dep["lag"], late_start[successor], late_finish[successor]
+                ),
+            )
+        for dep in outgoing.get(task_id, []):
+            latest = min(
+                latest,
+                latest_origin(
+                    task_id, dep.dependency_type, dep.lag, dep.successor.start_date, dep.successor.due_date
+                ),
+            )
         late_finish[task_id] = latest
         late_start[task_id] = calendar.add(latest, -span(task_id))
         for predecessor in predecessors.get(task_id, []):
             pending[predecessor] -= 1
             if not pending[predecessor]:
                 ready.append(predecessor)
+
+    def working_days(early, late):
+        early = calendar.next_working(early)
+        if late >= early:
+            return calendar.duration(early, late) - 1
+        return -(calendar.duration(late, early) - 1)
+
     return {
-        row["id"]
+        row["id"]: working_days(tasks[row["id"]][0], late_start[row["id"]])
         for row in rows
-        if row["id"] in late_start
-        and row["status"] != "DONE"
-        and late_start[row["id"]] <= calendar.next_working(tasks[row["id"]][0])
+        if row["id"] in late_start and row["status"] != "DONE"
     }
+
+
+def annotate_float(project, rows, dependencies):
+    """Set total_float and critical (no float left) on workspace rows."""
+    external = (
+        TaskDependency.objects.filter(
+            predecessor__project=project,
+            successor__start_date__isnull=False,
+            successor__due_date__isnull=False,
+        )
+        .exclude(successor__project=project)
+        .exclude(successor__status="CANCELLED")
+        .select_related("successor")
+    )
+    floats = schedule_float(project, rows, dependencies, external)
+    for row in rows:
+        row["total_float"] = floats.get(row["id"])
+        row["critical"] = row["total_float"] is not None and row["total_float"] <= 0

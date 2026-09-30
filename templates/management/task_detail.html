@@ -2,6 +2,7 @@
 {% load i18n govtic static %}
 {% block title %}{{ task.title }}{% endblock %}
 {% block content %}
+{% if planning_link_required %}<div class="ui-alert ui-alert-warning mb-4" role="status"><strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}</div>{% endif %}
 {% if planning_context %}<aside class="panel mb-4"><h2>{% translate "Planning authorization" %}</h2>{% for row in planning_context %}<p>{{ row.action.code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}</p>{% endfor %}</aside>{% endif %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
@@ -62,6 +63,7 @@
   <div class="detail-layout-main">
     <section class="panel"><div class="panel-heading"><h2>{% translate "Description" %}</h2></div><p class="mb-0 preline detail-prose">{{ task.description|default:_("No description.") }}</p>{% if task.status_note %}<div class="ui-alert ui-alert-warning mt-4 mb-0"><strong>{% translate "Current remark:" %}</strong> {{ task.status_note }}</div>{% endif %}</section>
 
+    {% if custom_fields %}<section class="panel" aria-labelledby="task-custom-fields-title"><h2 id="task-custom-fields-title">{% translate "Custom fields" %}</h2><dl class="detail-grid">{% for label, value in custom_fields %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></section>{% endif %}
     {% if task.estimated_hours != None or logged_hours or can_log_time %}<section class="panel" aria-labelledby="task-effort-title">
       <div class="panel-heading"><h2 id="task-effort-title">{% translate "Effort" %}</h2><span class="ui-badge ui-tone-secondary">{% blocktranslate with logged=logged_hours|default:0 %}{{ logged }} h logged{% endblocktranslate %}{% if task.estimated_hours != None %} · {% blocktranslate with estimate=task.estimated_hours %}{{ estimate }} h estimated{% endblocktranslate %}{% endif %}</span></div>
       {% if time_entries %}<ul class="ui-list ui-list-flush mb-4">{% for entry in time_entries %}<li class="ui-list-item text-sm">{{ entry.spent_on|date:"SHORT_DATE_FORMAT" }} · {{ entry.user.get_full_name|default:entry.user.username }} · <strong>{{ entry.hours }} h</strong>{% if entry.note %} — {{ entry.note }}{% endif %}</li>{% endfor %}</ul>{% endif %}

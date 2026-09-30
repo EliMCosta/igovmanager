@@ -37,7 +37,7 @@
     return ops.filter(op => !dropped.has(op.ref));
   };
   const defaultDay = () => {
-    const today = key(new Date()), day = today < base.start ? base.start : today > base.end ? base.end : today;
+    const today = base.today || key(new Date()), day = today < base.start ? base.start : today > base.end ? base.end : today;
     const next = snap(day); return next <= base.end ? next : snap(day, -1);
   };
   const say = text => { message.textContent = text; };
@@ -76,9 +76,12 @@
           parent: op.parent || null, status: "TODO", assignee: op.assignee, progress: 0, priority: "NORMAL",
           capabilities: clone(base.new_task_capabilities), required_role: op.required_role, required_capability: op.required_capability,
           scheduling_mode: op.scheduling_mode || base.default_scheduling_mode || "AUTO", working_duration:op.working_duration ?? null, earliest_start:op.earliest_start || null, deadline:op.deadline || null,
-          acceptance_criteria: op.acceptance_criteria || "", source_managed: false };
+          acceptance_criteria: op.acceptance_criteria || "", custom_values: clone(op.custom_values || {}), source_managed: false };
         tasks.push(task); taskIndex.set(task.id, task); visibleIds.add(task.id);
-      } else if (op.type === "update") task.title = op.title;
+      } else if (op.type === "update") {
+        task.title = op.title;
+        if (op.custom_values) task.custom_values = clone(op.custom_values);
+      }
       else if (op.type === "scheduling") Object.assign(task, op);
       else if (op.type === "dates") { task.start = op.start; task.end = op.end; visibleIds.add(task.id); }
       else if (op.type === "assign") { task.assignee = op.assignee; if (op.assignee === null) task.status = "TODO"; }
@@ -91,19 +94,31 @@
     for (const task of tasks) if (previewTransitions[task.id]) task.capabilities.transitions = previewTransitions[task.id];
     for (const change of previewChanges) if (change.kind === "task" && current(change.id)) Object.assign(current(change.id), change.after);
     indexTasks();
+    // Mirrors project_queries._rollup_rows and models.leaf_done_share so edit mode shows the server's progress.
+    const totals = ["leaf_total", "leaf_done", "leaf_estimated", "leaf_hours", "leaf_done_estimated", "leaf_done_hours"];
+    const doneShare = task => {
+      if (!task.leaf_estimated || !task.leaf_hours) return task.leaf_done;
+      const average = task.leaf_hours / task.leaf_estimated;
+      const doneWeight = task.leaf_done_hours + (task.leaf_done - task.leaf_done_estimated) * average;
+      return task.leaf_total * doneWeight / (task.leaf_hours + (task.leaf_total - task.leaf_estimated) * average);
+    };
     const roll = task => {
       const children = childrenIndex.get(task.id) || [];
       for (const child of children) roll(child);
       if (!children.length && task.type !== "PACKAGE") {
-        task.leaf_total = task.type === "ACTIVITY" && task.status !== "CANCELLED" ? 1 : 0;
-        task.leaf_done = task.leaf_total && task.status === "DONE" ? 1 : 0;
+        // models.completion: done is whole, other statuses count their reported percent (to do is 0).
+        const leaf = task.type === "ACTIVITY" && task.status !== "CANCELLED" ? 1 : 0;
+        const done = leaf * (task.status === "DONE" ? 1 : task.status === "TODO" ? 0 : Math.min(task.percent_complete || 0, 99) / 100);
+        const hours = leaf && task.estimated_hours ? Number(task.estimated_hours) : 0, estimated = hours ? 1 : 0;
+        Object.assign(task, { leaf_total: leaf, leaf_done: done, leaf_estimated: estimated, leaf_hours: hours, leaf_done_estimated: estimated * done, leaf_done_hours: hours * done });
         return;
       }
       const live = children.filter(child => child.status !== "CANCELLED");
-      task.leaf_total = live.reduce((total, child) => total + child.leaf_total, 0);
-      task.leaf_done = live.reduce((total, child) => total + child.leaf_done, 0);
+      for (const name of totals) task[name] = live.reduce((total, child) => total + child[name], 0);
       task.start = live.map(child => child.start).filter(Boolean).sort()[0] || null;
       task.end = live.map(child => child.end).filter(Boolean).sort().at(-1) || null;
+      // A childless package keeps a terminal status, as on the server.
+      if (!children.length && ["DONE", "CANCELLED"].includes(task.status)) return;
       task.status = children.length && !live.length ? "CANCELLED" : live.length && live.every(child => child.status === "DONE") ? "DONE" : live.some(child => child.status !== "TODO") ? "IN_PROGRESS" : "TODO";
     };
     tasks.filter(task => !current(task.parent)).forEach(roll);
@@ -112,7 +127,7 @@
       task.status_label = labels[task.status];
       task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
       task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work Package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
-      task.progress = task.leaf_total ? Math.round(task.leaf_done * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
+      task.progress = task.leaf_total ? Math.round(doneShare(task) * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
     }
     const ordered = [];
     const visit = task => { ordered.push(task); (childrenIndex.get(task.id) || []).forEach(visit); };
@@ -191,7 +206,7 @@
       if (isGroup(task)) {
         const toggle = button(collapsed.has(task.id) ? "+" : "−", () => { if (collapsed.has(task.id)) collapsed.delete(task.id); else collapsed.add(task.id); draw(); });
         toggle.className = "project-hierarchy-toggle";
-        toggle.setAttribute("aria-label", `${collapsed.has(task.id) ? "Expandir" : "Recolher"} ${task.title}`);
+        toggle.setAttribute("aria-label", interpolate(collapsed.has(task.id) ? gettext("Expand %(value0)s") : gettext("Collapse %(value0)s"), {value0: task.title}, true));
         toggle.setAttribute("aria-expanded", String(!collapsed.has(task.id)));
         row.append(toggle);
       } else row.append(node("span", "", { class: "project-hierarchy-spacer" }));
@@ -216,7 +231,7 @@
     host.replaceChildren(); chart = null;
     if (!rows.length) {
       host.append(node("p", gettext("No item programmed in this selection. Use New task or select an item without programming."), { class: "p-3" }));
-      list.style.height = "120px";
+      list.style.height = "120px"; list.style.paddingBottom = "";
       if (selected) choose(selected, false, false, true);
       return;
     }
@@ -232,11 +247,11 @@
       dependencies: predecessors.get(task.id) || [],
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
-      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 14, padding: 34,
+      view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 20, padding: 28,
       upper_header_height: 36, lower_header_height: 30, container_height: Math.min(480, 76 + rows.length * 48 + 18),
       infinite_padding: false, scroll_to: rows.map(task => task.start).sort()[0], auto_move_label: false,
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
-      is_weekend: day => !working(key(day)), holidays: { "var(--gov-bg-strong)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
+      is_weekend: day => !working(key(day)), holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
     });
     root.ganttZoom?.apply(chart);
     for (const wrapper of host.querySelectorAll(".bar-wrapper")) {
@@ -270,8 +285,8 @@
     window.GanttGroups.render(host, rows);
     window.GanttDependencies.render(chart, dependencies, id => current(id)?.title || id);
     list.style.height = `${chart.$container.clientHeight}px`;
-    chart.$container.addEventListener("scroll", () => { if (list.scrollTop !== chart.$container.scrollTop) list.scrollTop = chart.$container.scrollTop; }, { passive: true });
-    if (previous) { chart.$container.scrollLeft = previous.left; chart.$container.scrollTop = previous.top; list.scrollTop = previous.top; }
+    if (previous) { chart.$container.scrollLeft = previous.left; chart.$container.scrollTop = previous.top; }
+    window.GanttGroups.syncRows(list, chart.$container);
     if (selected && current(selected)) { if (!selectedIds.size) selectedIds.add(selected); choose(selected, false, false, true); }
   }
 
@@ -327,7 +342,7 @@
     const end = field(form, gettext("End"), "end", task?.end || initialDay || start.value); end.required = true;
     for (const input of [start, end]) { input.min = base.start;  }
     const mode = field(form, gettext("Scheduling mode"), "scheduling_mode", task?.scheduling_mode || base.default_scheduling_mode || "AUTO", [{id:"MANUAL",label:gettext("Manual")},{id:"AUTO",label:gettext("Automatic")}]);
-    const duration = field(form, gettext("Duration (working days)"), "working_duration", task?.working_duration ?? ""); duration.min = 0;
+    const duration = field(form, gettext("Duration (working days)"), "working_duration", task?.working_duration ?? ""); duration.min = task?.type === "MILESTONE" ? 0 : 1;
     const earliest = field(form, gettext("Start no earlier than"), "earliest_start", task?.earliest_start || "");
     const deadline = field(form, gettext("Deadline"), "deadline", task?.deadline || "");
     form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"small text-muted"}));
@@ -337,6 +352,8 @@
     let type, parent, role, capability, criteria, action;
     if (!task) {
       type = field(form, gettext("Type"), "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: gettext("Task") }, { id: "MILESTONE", label: gettext("Milestone") }]);
+      // Only milestones may last zero working days (scheduling.normalize_task).
+      type.addEventListener("change", () => { duration.min = type.value === "MILESTONE" ? 0 : 1; });
       const parents = base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status));
       const deliveries = parents.filter(item => item.structure_role === "DELIVERY");
       parent = field(form, gettext("Parent item"), "parent", base.approach !== "SCRUM" && deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: gettext("Select") }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
@@ -364,12 +381,36 @@
       content.append(button(gettext("Dependencies"), () => dependencyPanel(id)));
       if (!canDates(task)) form.append(node("p", task.capabilities.reason || gettext("Dates unavailable for this task.")));
     }
+    const customFields = (base.custom_fields || []).map(definition => {
+      const stored = task?.custom_values?.[definition.key];
+      const value = Array.isArray(stored) ? stored.join(", ") : stored ?? "";
+      const choices = definition.type === "CHOICE" ? [{ id: "", label: "—" }, ...definition.options.map(option => ({ id: option, label: option }))] : null;
+      const input = field(form, definition.label, `cf_${definition.key}`, value, choices);
+      if (definition.type === "NUMBER") { input.type = "number"; input.step = "any"; }
+      if (definition.type === "DATE") input.type = "date";
+      if (definition.type === "TEXT") input.maxLength = 500;
+      if (definition.type === "LABELS") input.placeholder = gettext("Separate labels with commas.");
+      // Existing tasks may predate a required field. Status-only edits keep their values unchanged.
+      input.required = !task && definition.required;
+      input.disabled = !!task && !canEdit(task);
+      return { definition, input, initial: input.value };
+    });
+    const updateCustomRequirements = () => {
+      const changed = customFields.some(({ input, initial }) => !input.disabled && input.value !== initial);
+      for (const { definition, input } of customFields) input.required = definition.required && (!task || changed);
+    };
+    for (const { input } of customFields) {
+      input.addEventListener("input", updateCustomRequirements);
+      input.addEventListener("change", updateCustomRequirements);
+    }
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     form.append(node("button", gettext("Add to draft"), { type: "submit", class: "ui-button ui-button-primary" }), button(gettext("Close"), closePanel));
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (busy) return;
       const batch = [];
+      const customChanged = customFields.some(({ input, initial }) => !input.disabled && input.value !== initial);
+      const customValues = Object.fromEntries(customFields.map(({ definition, input }) => [definition.key, input.value]));
       if (!task || (canDates(task) && (start.value !== task.start || end.value !== task.end))) {
         if (start.value > end.value) { error.textContent = gettext("Report ordered dates on business days."); return; }
       }
@@ -379,9 +420,9 @@
         selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
         batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,
-          required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value, scheduling_mode: mode.value, ...(duration.value === "" ? {} : {working_duration:Number(duration.value)}), ...(earliest.value ? {earliest_start:earliest.value} : {}), deadline:deadline.value || null });
+          required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value, ...(customFields.length ? {custom_values:customValues} : {}), scheduling_mode: mode.value, ...(duration.value === "" ? {} : {working_duration:Number(duration.value)}), ...(earliest.value ? {earliest_start:earliest.value} : {}), deadline:deadline.value || null });
       } else {
-        if (!title.disabled && title.value !== task.title) batch.push({ type: "update", ref: id, title: title.value });
+        if (!title.disabled && (title.value !== task.title || customChanged)) batch.push({ type: "update", ref: id, title: title.value, ...(customChanged ? {custom_values:customValues} : {}) });
         if (!start.disabled && (start.value !== task.start || end.value !== task.end)) batch.push({ type: "dates", ref: id, start: start.value, end: end.value });
         const scheduling = {scheduling_mode:mode.value, working_duration:duration.value === "" ? null : Number(duration.value), earliest_start:earliest.value || null, deadline:deadline.value || null};
         const edited = Object.fromEntries(Object.entries(scheduling).filter(([key,value]) => value !== (task[key] ?? null)));
@@ -473,10 +514,10 @@
       reviewToken = result.token;
       previewChanges = result.changes; previewTransitions = result.transitions || {}; derive(); draw();
       const content = panel(gettext("Review Gantt changes"));
+      for (const warning of result.warnings || []) content.append(node("p", warning, {class:"ui-alert ui-alert-warning"}));
       if (result.conflicts.length) {
         for (const conflict of result.conflicts) content.append(node("p", conflict, { role: "alert", class: "project-text-overdue" }));
       } else {
-        for (const warning of result.warnings || []) content.append(node("p", warning, {class:"ui-alert ui-alert-warning"}));
         content.append(node("p", interpolate(gettext("%(value0)s affected items. Includes indirect changes and items outside the current filters."), {value0: result.changes.length}, true)));
         const table = node("table", null, { class: "table" });
         const head = node("tr", null); for (const title of [gettext("Item"), gettext("Before"), gettext("After")]) head.append(node("th", title));
@@ -490,7 +531,11 @@
           const scheduling = [{MANUAL: gettext("Manual"), AUTO: gettext("Automatic")}[value.scheduling_mode] || value.scheduling_mode, value.working_duration != null && `${value.working_duration} ${gettext("working days")}`, value.earliest_start && `${gettext("Start no earlier than")}: ${value.earliest_start}`, value.deadline && `${gettext("Deadline")}: ${value.deadline}`].filter(Boolean).join(" · ");
           const parent = value.parent ? current(value.parent)?.title || base.tasks.find(task => task.id === value.parent)?.title : null;
           const requirement = base.roles.find(item => item.id === value.required_role)?.label || base.capabilities.find(item => item.id === value.required_capability)?.label;
-          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("Task pool") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true)].filter(Boolean).join(" · ");
+          const custom = (base.custom_fields || []).map(definition => {
+            const stored = value.custom_values?.[definition.key];
+            return stored == null || stored === "" ? null : `${definition.label}: ${Array.isArray(stored) ? stored.join(", ") : stored}`;
+          }).filter(Boolean).join(" · ");
+          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("Task pool") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true), custom].filter(Boolean).join(" · ");
         };
         for (const change of result.changes) {
           const row = node("tr", null);
@@ -511,7 +556,6 @@
         content.append(apply);
       }
       const back = button(gettext("Back to draft"), closePanel); content.append(back);
-      for (const warning of result.warnings || []) content.append(node("p", warning));
       say(result.conflicts.length ? gettext("Correct the conflicts to apply.") : gettext("Review ready. Check the impacts before applying."));
     } catch (error) {
       say(error.message);
@@ -703,7 +747,7 @@
   }
 
   function shortcuts(event) {
-    if (!active || busy || event.target.closest("input, select, textarea, [contenteditable='true']")) return;
+    if (!active || busy || event.target.closest("input, select, textarea, [contenteditable='true'], [role='separator']")) return;
     if (dialog?.open) { if (event.key === "Escape") { event.preventDefault(); closePanel(); } return; }
     const command = event.ctrlKey || event.metaKey;
     if (command && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); return; }
@@ -769,7 +813,6 @@
     scale.addEventListener("change", () => { endConnection(false); draw(); });
     startButton.addEventListener("click", () => chart?.set_scroll_position(visibleTasks().map(task => task.start).sort()[0]));
     todayButton.addEventListener("click", () => chart?.scroll_current());
-    list.addEventListener("scroll", () => { if (chart && chart.$container.scrollTop !== list.scrollTop) chart.$container.scrollTop = list.scrollTop; }, { passive: true });
     bindPointer(); controls(); host.focus(); say(gettext("Active editing · Ctrl + click: multiple selection."));
   }
   $("[data-gantt-edit]").addEventListener("click", startEditing);

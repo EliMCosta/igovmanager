@@ -9,6 +9,7 @@ from .models import (
     TaskDependency,
     TaskStatus,
     TaskStructure,
+    completion,
     leaf_done_share,
     leaves_done_share,
 )
@@ -33,7 +34,11 @@ def _outcomes(project, rows):
     ]
     return {
         "execution": round(
-            leaves_done_share((row["status"], row["estimated_hours"]) for row in leaves) * 100 / len(leaves)
+            leaves_done_share(
+                (row["status"], row["estimated_hours"], row["percent_complete"]) for row in leaves
+            )
+            * 100
+            / len(leaves)
         )
         if leaves
         else (100 if project.status == "COMPLETED" else 0),
@@ -82,7 +87,7 @@ def _rollup_rows(rows, grouped_ids, children):
                 row[key] = sum(child[key] for child in leaves)
         else:
             leaf = int(row["type"] == "ACTIVITY" and row["status"] != "CANCELLED")
-            done = int(leaf and row["status"] == "DONE")
+            done = leaf * completion(row["status"], row["percent_complete"])
             estimated = int(bool(leaf and row["estimated_hours"]))
             row.update(
                 leaf_total=leaf,
@@ -90,7 +95,7 @@ def _rollup_rows(rows, grouped_ids, children):
                 leaf_estimated=estimated,
                 leaf_hours=row["estimated_hours"] if estimated else 0.0,
                 leaf_done_estimated=estimated * done,
-                leaf_done_hours=row["estimated_hours"] if estimated and done else 0.0,
+                leaf_done_hours=row["estimated_hours"] * done if estimated else 0.0,
             )
         row["progress"] = (
             round(leaf_done_share(*(row[key] for key in LEAF_TOTALS)) * 100 / row["leaf_total"])
@@ -142,6 +147,7 @@ def _summary_rows(projects, actor, *, unit_scope=None):
             "board_position",
             "updated_at",
             "estimated_hours",
+            "percent_complete",
         )
     )
     visible_ids = {task["pk"] for task in tasks}
@@ -182,6 +188,7 @@ def _summary_rows(projects, actor, *, unit_scope=None):
                 "priority": task["priority"],
                 "board_position": task["board_position"],
                 "estimated_hours": float(task["estimated_hours"]) if task["estimated_hours"] else None,
+                "percent_complete": task["percent_complete"],
                 "version": task["updated_at"].isoformat(),
             }
         )
@@ -316,8 +323,10 @@ def workspace_data(project, actor, *, unit_scope=None, include_capabilities=Fals
     }
 
 
-def cost_totals(project):
-    values = project.costs.aggregate(estimated=Sum("estimated"), actual=Sum("actual"))
+def cost_totals(project, actor):
+    values = project.costs.filter(delivery__in=task_queryset_for_user(actor)).aggregate(
+        estimated=Sum("estimated"), actual=Sum("actual")
+    )
     return {key: value or Decimal(0) for key, value in values.items()}
 
 
@@ -402,6 +411,7 @@ def _task_row(
         "pending_dependencies": pending_dependencies.get(task.pk, []),
         "acceptance_criteria": task.acceptance_criteria,
         "estimated_hours": float(task.estimated_hours) if task.estimated_hours else None,
+        "percent_complete": task.percent_complete,
     }
     if include_capabilities:
         row["capabilities"] = task_capabilities

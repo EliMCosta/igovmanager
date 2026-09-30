@@ -253,6 +253,21 @@ def consolidated_effort(actor, actions, *, start=None, end=None):
     }
 
 
+def planning_link_required(task):
+    """Manual activities that `require_task_start` would refuse for lack of a plan action."""
+    from governance.services.pdca import planning_enforced
+
+    return (
+        not task.planning_started_at
+        and not task.source_managed
+        and not task.project_id
+        and task.kind in {"EXECUTE", "ALERT"}
+        and not task.is_terminal
+        and planning_enforced()
+        and not task_actions(task).exists()
+    )
+
+
 def task_planning_context(actor, task):
     from django.http import Http404
     from django.urls import reverse

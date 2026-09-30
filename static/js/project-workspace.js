@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const dependencyPositions = new WeakMap();
+  const ROW_HEIGHT = 48; // Gantt bar_height 20 + padding 28.
   const initializeDependencyPopover = trigger => {
     const popup = document.getElementById(trigger.getAttribute("popovertarget"));
     if (!popup || dependencyPositions.has(popup)) return;
@@ -182,7 +183,7 @@
     toggles.forEach(button => {
       const expanded = !collapsed.has(button.dataset.hierarchyToggle);
       button.setAttribute("aria-expanded", String(expanded));
-      button.setAttribute("aria-label", `${expanded ? "Recolher" : "Expandir"} ${button.dataset.title}`);
+      button.setAttribute("aria-label", interpolate(expanded ? gettext("Collapse %(value0)s") : gettext("Expand %(value0)s"), {value0: button.dataset.title}, true));
       button.firstElementChild.textContent = expanded ? "−" : "+";
     });
     document.dispatchEvent(new CustomEvent("project-hierarchy-change"));
@@ -247,13 +248,13 @@
       pageRows = rowWindow.slice(tasks);
       const chart = new window.Gantt(host, pageRows.map(task => ({ ...task, dependencies: task.dependencies.filter(id => pageRows.some(row => row.id === id)) })), {
         view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
-        bar_height: 14, padding: 34, upper_header_height: 36, lower_header_height: 30,
-        container_height: Math.min(480, 76 + tasks.length * 48 + 18),
+        bar_height: 20, padding: 28, upper_header_height: 36, lower_header_height: 30,
+        container_height: Math.min(480, 76 + tasks.length * ROW_HEIGHT + 18),
         infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
         today_button: false, auto_move_label: false,
         is_weekend: day => workingExceptions.has(dateKey(day)) ? !workingExceptions.get(dateKey(day)) : [0, 6].includes(day.getDay()),
         readonly_dates: true, readonly_progress: true, move_dependencies: false,
-        holidays: { "var(--gov-bg-strong)": "weekend", "var(--gov-danger-soft)": exceptions.filter(item => !item.working).map(item => ({ date: item.date, name: escapeLabel(item.label) })) },
+        holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(item => !item.working).map(item => ({ date: item.date, name: escapeLabel(item.label) })) },
         popup: false,
       });
       const decorateBars = () => {
@@ -287,6 +288,8 @@
         window.GanttGroups.render(host, pageRows.map(task => byId.get(task.id)));
         if (editorData) window.GanttDependencies.render(chart, JSON.parse(editorData.textContent).dependencies, id => rawTasks.find(task => task.id === id)?.name || id);
         list.style.height = `${chart.$container.clientHeight}px`;
+        // Both panes use the same header and row heights, including after zooming.
+        window.GanttGroups.syncRows(list, chart.$container);
         if (selectedId) selectTask(selectedId);
       };
       const zoom = document.createElement("div");
@@ -342,7 +345,7 @@
           selectedId = ancestors.get(selectedId).find(id => visibleIds.has(id)) || null;
         }
         const left = chart.$container.scrollLeft;
-        chart.options.container_height = Math.min(480, 76 + visibleTasks.length * 31 + 18);
+        chart.options.container_height = Math.min(480, 76 + visibleTasks.length * ROW_HEIGHT + 18);
         chart.$container.scrollLeft = 0;
         chart.refresh(visibleTasks);
         updateList();
@@ -362,9 +365,6 @@
           selectTask(bar.dataset.id);
         }
       });
-      // Both panes use the same header and row heights, including after zooming.
-      list.addEventListener("scroll", () => { chart.$container.scrollTop = list.scrollTop; }, { passive: true });
-      chart.$container.addEventListener("scroll", () => { list.scrollTop = chart.$container.scrollTop; }, { passive: true });
       list.addEventListener("click", event => {
         const button = event.target.closest("[data-gantt-locate]");
         if (!button) return;
@@ -511,7 +511,7 @@
           throw new Error(gettext("Unable to confirm the move. Refresh the board and check your session before trying again."));
         }
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || gettext("Could not apply move."));
+        if (!response.ok) throw new Error(result.message || gettext("Could not apply move."));
         if (typeof result.url !== "string" || !result.url) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
         pendingMove = null;
         await refreshBoard(result.url);

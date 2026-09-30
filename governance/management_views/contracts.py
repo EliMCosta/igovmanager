@@ -140,9 +140,9 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
-                    ("active", gettext("Assets")),
-                    ("action-required", gettext("Assets requiring action")),
-                    ("critical-action", gettext("Critics That Require Action")),
+                    ("active", gettext("Active contracts")),
+                    ("action-required", gettext("Contracts requiring action")),
+                    ("critical-action", gettext("Critical contracts requiring action")),
                 ],
                 empty_label=gettext("Full History"),
             ),

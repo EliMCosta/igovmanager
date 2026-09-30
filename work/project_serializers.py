@@ -4,6 +4,13 @@ from .models import Task, TaskDependency
 from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS
 
 
+def visible_tasks(serializer, **filters):
+    """Tasks the requester may reference, so hidden and foreign tasks both read as "does not exist"."""
+    from .permissions import task_queryset_for_user
+
+    return task_queryset_for_user(serializer.context["request"].user, Task.objects.filter(**filters))
+
+
 class ProjectRecordSerializer(serializers.ModelSerializer):
     preview_token = serializers.CharField(required=False, write_only=True)
 
@@ -74,6 +81,15 @@ class DependencySerializer(serializers.ModelSerializer):
 
     justification = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
+    def get_fields(self):
+        fields = super().get_fields()
+        # Only writes look tasks up; skip the permission query when just rendering.
+        if hasattr(self, "initial_data") and "request" in self.context:
+            # Predecessors may live in connected projects; the successor stays in this one.
+            fields["predecessor"].queryset = visible_tasks(self)
+            fields["successor"].queryset = visible_tasks(self, project=self.context["project"])
+        return fields
+
     class Meta:
         model = TaskDependency
         fields = [
@@ -124,6 +140,12 @@ class MoveCardSerializer(serializers.Serializer):
     )
     justification = serializers.CharField(required=False, allow_blank=True, default="")
     before = serializers.UUIDField(required=False, allow_null=True)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if "request" in self.context:
+            fields["task"].queryset = visible_tasks(self, project=self.context["project"])
+        return fields
 
 
 class DatesSerializer(serializers.Serializer):

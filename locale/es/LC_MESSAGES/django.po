@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 19:12-0300\n"
+"POT-Creation-Date: 2026-09-30 00:35-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -2801,6 +2801,9 @@ msgstr "hereditario central"
 
 msgid "Own"
 msgstr "Own"
+
+msgid "Findings"
+msgstr "Hallazgos"
 
 msgid "Risk recording"
 msgstr "Registro de riesgos"
@@ -7939,9 +7942,6 @@ msgstr "Tipo de ejercicio"
 msgid "Change reference"
 msgstr "Referencia del cambio"
 
-msgid "Findings"
-msgstr "Hallazgos"
-
 msgid "Fiscal year"
 msgstr "Ejercicio fiscal"
 
@@ -10462,6 +10462,9 @@ msgstr "Revisor del plan modificado."
 
 msgid "active contracts"
 msgstr "contratos activos"
+
+msgid "Active and recently expired contracts"
+msgstr "Contratos activos y vencidos recientemente"
 
 msgid "active contracts requiring renewal action"
 msgstr "contratos activos que requieren acción de renovación"
@@ -16871,9 +16874,6 @@ msgstr "{value0} unidades subordinadas"
 
 msgid "Situation of renewals"
 msgstr "Situación de las renovaciónes"
-
-msgid "Active and recently expired contracts"
-msgstr "Contratos activos y vencidos recientemente"
 
 msgid "contracts"
 msgstr "contratos"
@@ -24240,6 +24240,59 @@ msgstr ""
 "Las filas incluyen las unidades subordinadas; las unidades sin recuentos se "
 "ocultan. Seleccione una unidad para analizarla."
 
+# | msgid "Target value"
+msgid "Earned value"
+msgstr "Valor ganado"
+
+# | msgid "Task status updated."
+#, python-format
+msgid "Status date %(day)s."
+msgstr "Fecha de estado %(day)s."
+
+#, python-format
+msgid "Planned value follows the baseline “%(title)s”."
+msgstr "El valor planificado sigue la línea base “%(title)s”."
+
+# | msgid "A baseline was already adopted. Start from the current baseline."
+msgid "No baseline registered: planned value follows the current schedule."
+msgstr ""
+"Sin línea base registrada: el valor planificado sigue el cronograma actual."
+
+msgid "Budget at completion (BAC)"
+msgstr "Presupuesto hasta la conclusión (BAC)"
+
+# | msgid "Planning and value"
+msgid "Planned value (PV)"
+msgstr "Valor planificado (PV)"
+
+# | msgid "Expand %(value0)s"
+msgid "Earned value (EV)"
+msgstr "Valor ganado (EV)"
+
+# | msgid "Actual start"
+msgid "Actual cost (AC)"
+msgstr "Costo real (AC)"
+
+msgid "Schedule variance (EV − PV)"
+msgstr "Variación del cronograma (EV − PV)"
+
+msgid "Cost variance (EV − AC)"
+msgstr "Variación del costo (EV − AC)"
+
+# | msgid "Schedule base line"
+msgid "Schedule performance index (SPI)"
+msgstr "Índice de desempeño del cronograma (SPI)"
+
+# | msgid "Contract performance review"
+msgid "Cost performance index (CPI)"
+msgstr "Índice de desempeño del costo (CPI)"
+
+msgid "Estimate at completion (EAC = BAC ÷ CPI)"
+msgstr "Estimación a la conclusión (EAC = BAC ÷ CPI)"
+
+msgid "Variance at completion (BAC − EAC)"
+msgstr "Variación a la conclusión (BAC − EAC)"
+
 msgid ""
 "Collection started after this execution began; its start and earlier steps "
 "are unknown."
@@ -25446,6 +25499,14 @@ msgstr "Añadir dependencia"
 msgid "Register Baseline"
 msgstr "Base de referencia"
 
+# | msgid "Portfolio → Projects"
+msgid "Import from MS Project"
+msgstr "Importar desde MS Project"
+
+# | msgid "Portfolio → Projects"
+msgid "Export to MS Project"
+msgstr "Exportar a MS Project"
+
 msgid "Expand Gantt"
 msgstr "Ampliar Gantt"
 
@@ -25523,7 +25584,7 @@ msgstr "Contraer todo"
 
 #, python-format
 msgid "Collapse %(value0)s"
-msgstr "Colapso %(value0)s"
+msgstr "Contraer %(value0)s"
 
 msgid "Task board"
 msgstr "Tablero de tareas"
@@ -25548,6 +25609,10 @@ msgid "%(value0)s item"
 msgid_plural "%(value0)s items"
 msgstr[0] "%(value0)s artículo"
 msgstr[1] "%(value0)s artículos"
+
+#, python-format
+msgid "Over WIP limit (%(limit)s)"
+msgstr "Por encima del límite WIP (%(limit)s)"
 
 #, python-format
 msgid "Tasks: %(value0)s"
@@ -25784,6 +25849,11 @@ msgstr "Persona"
 msgid "Unit represented"
 msgstr "Dependencia representada"
 
+# | msgid "Add Allocation"
+#, python-format
+msgid "Allocation (%%)"
+msgstr "Asignación (%%)"
+
 msgid "Remove this person from the project team?"
 msgstr "¿Retirar a esta persona del equipo del proyecto?"
 
@@ -25834,6 +25904,34 @@ msgstr "Echa un vistazo a PDF público de esta publicación"
 
 msgid "Coordinated releases"
 msgstr "lanzamientos coordinados"
+
+# | msgid "Topology and impact"
+msgid "Workload and capacity"
+msgstr "Carga de trabajo y capacidad"
+
+msgid ""
+"Planned hours per week: this project / all projects. Remaining estimated "
+"work spreads over the task's working days; tasks without an estimate count a "
+"full working day. A week is flagged when all projects exceed the person's "
+"working hours or this project exceeds their allocation."
+msgstr ""
+"Horas planificadas por semana: este proyecto / todos los proyectos. El "
+"trabajo estimado restante se reparte entre los días hábiles de la tarea; las "
+"tareas sin estimación cuentan una jornada completa. La semana se destaca "
+"cuando todos los proyectos superan las horas de trabajo de la persona o este "
+"proyecto supera su asignación."
+
+#, python-format
+msgid "Allocated %(allocated)s h of %(capacity)s h"
+msgstr "Asignadas %(allocated)s h de %(capacity)s h"
+
+# | msgid "Allocated"
+msgid "Overallocated"
+msgstr "Sobreasignado"
+
+# | msgid "Planning team members"
+msgid "No team members."
+msgstr "No hay integrantes en el equipo."
 
 msgid "Schedule preview"
 msgstr "Vista previa del cronograma"
@@ -25894,6 +25992,51 @@ msgstr "Mover la entrega"
 msgid "No delivery."
 msgstr "No hay entrega."
 
+# | msgid "Sprint items"
+msgid "Sprint points"
+msgstr "Puntos del Sprint"
+
+#, python-format
+msgid "%(completed)s of %(committed)s committed story points completed"
+msgstr "%(completed)s de %(committed)s story points comprometidos completados"
+
+#, python-format
+msgid "Capacity: %(capacity)s points"
+msgstr "Capacidad: %(capacity)s puntos"
+
+# | msgid "Commitment / action"
+msgid "Commitment exceeds capacity"
+msgstr "El compromiso supera la capacidad"
+
+# | msgid "%(counter)s without estimate"
+# | msgid_plural "%(counter)s without estimate"
+#, python-format
+msgid "%(count)s item without estimate"
+msgid_plural "%(count)s items without estimate"
+msgstr[0] "%(count)s ítem sin estimación"
+msgstr[1] "%(count)s ítems sin estimación"
+
+msgid "Burndown: remaining story points per day"
+msgstr "Burndown: story points restantes por día"
+
+# | msgid "Remaining budget"
+msgid "Remaining"
+msgstr "Restante"
+
+msgid "Ideal"
+msgstr "Ideal"
+
+msgid "Burndown chart; the table below lists the values."
+msgstr "Gráfico de burndown; la tabla siguiente lista los valores."
+
+#, python-format
+msgid "%(remaining)s points remaining"
+msgstr "%(remaining)s puntos restantes"
+
+# | msgid "Current value"
+msgid "Burndown values"
+msgstr "Valores del burndown"
+
 #, python-format
 msgid ""
 "The selected %(parameter)s is invalid. Choose one of the available statuses."
@@ -25906,13 +26049,6 @@ msgstr "Filtrar por estado"
 
 msgid "Task Kanban"
 msgstr "Kanban de tareas"
-
-msgid ""
-"Drag a card to change your situation or use Task Actions. Cards sorted by "
-"priority and deadline."
-msgstr ""
-"Arrastre una tarjeta para cambiar su situación o utilice Acciones de tareas. "
-"Tarjetas clasificadas por prioridad y plazo."
 
 msgid "Situation Tasks"
 msgstr "Tareas sobre la situación"
@@ -27193,8 +27329,6 @@ msgstr "Todas las unidades"
 msgid "All contracts"
 msgstr "Todos los contratos"
 
-msgid "== sync, corrected by elderman =="
-msgstr "== Sync, corregido por elderman =="
 
 msgid "No contractual revision matches the selected filters."
 msgstr "Ninguna revisión contractual coincide con los filtros seleccionados."
@@ -31612,14 +31746,14 @@ msgstr "Código, título o descripción"
 msgid "Executive report health"
 msgstr "Evaluación del informe ejecutivo"
 
+msgid "Table"
+msgstr "Tabla"
+
 msgid "Automatic signals"
 msgstr "Señales automáticos"
 
 msgid "In attention or delayed"
 msgstr "En atención o demora"
-
-msgid "Table"
-msgstr "Tabla"
 
 msgid ""
 "Expand items to inspect deliveries and milestones. Open a project to edit "
@@ -31747,6 +31881,14 @@ msgstr ""
 msgid "· Implementation:"
 msgstr "· Implementación:"
 
+# | msgid "%(count)s pending item"
+# | msgid_plural "%(count)s pending items"
+#, python-format
+msgid "%(count)s point"
+msgid_plural "%(count)s points"
+msgstr[0] "%(count)s punto"
+msgstr[1] "%(count)s puntos"
+
 msgid "· Available for Sprint"
 msgstr "· Disponible para Sprint"
 
@@ -31779,6 +31921,24 @@ msgid ""
 msgstr ""
 "No hay partida de Backlog. Registre demandas sin necesidad de establecer "
 "tareas, responsables o plazos."
+
+msgid "Velocity"
+msgstr "Velocidad"
+
+#, python-format
+msgid "Average of %(average)s story points completed per closed Sprint."
+msgstr "Promedio de %(average)s story points completados por Sprint cerrado."
+
+msgid "Sprint"
+msgstr "Sprint"
+
+# | msgid "Committed"
+msgid "Committed points"
+msgstr "Puntos comprometidos"
+
+# | msgid "Completed on"
+msgid "Completed points"
+msgstr "Puntos completados"
 
 msgid "Edit Sprint"
 msgstr "Editar Sprint"
@@ -31893,9 +32053,6 @@ msgstr "Incapaz de actuar"
 
 msgid "Backlog"
 msgstr "Backlog"
-
-msgid "Sprint"
-msgstr "Sprint"
 
 msgid ""
 "Configure project resources and link the products, services, versions and "
@@ -33002,6 +33159,10 @@ msgstr "Dejar de seguir"
 msgid "Current remark:"
 msgstr "Observación actual:"
 
+# | msgid "custom roles"
+msgid "Custom fields"
+msgstr "Campos personalizados"
+
 msgid "Effort"
 msgstr "Esfuerzo"
 
@@ -33083,9 +33244,6 @@ msgstr "Indicadores de tareas"
 msgid "Open tasks available to you"
 msgstr "Tareas abiertas disponibles para usted"
 
-msgid "Task view"
-msgstr "Vista de tareas"
-
 msgid "Task inboxes"
 msgstr "Bandejas de tareas"
 
@@ -33097,6 +33255,28 @@ msgstr "Bolsas de tareas"
 
 msgid "Managed by me"
 msgstr "Bajo mi gestión"
+
+# | msgid "Invalid year"
+#, python-format
+msgid "Invalid query: %(error)s"
+msgstr "Consulta no válida: %(error)s"
+
+# | msgid "Active filters"
+msgid "Saved filters"
+msgstr "Filtros guardados"
+
+# | msgid "Remove filter %(label)s"
+#, python-format
+msgid "Remove filter %(name)s"
+msgstr "Eliminar filtro %(name)s"
+
+# | msgid "Filename"
+msgid "Filter name"
+msgstr "Nombre del filtro"
+
+# | msgid "Save Title"
+msgid "Save filter"
+msgstr "Guardar filtro"
 
 msgid "Filter tasks"
 msgstr "Funciones de filtro"
@@ -33114,8 +33294,34 @@ msgstr "Hasta 14 días"
 msgid "Up to 7 days"
 msgstr "Hasta 7 días"
 
+msgid "Query"
+msgstr "Consulta"
+
+msgid ""
+"Fields: status, priority, type, kind, assignee (me), project, title, "
+"description, domain, start, due, deadline, created, updated, closed, "
+"percent, estimate, cf.<key>. Operators: = != > >= < <= ~ (contains), IN (…), "
+"NOT IN (…), IS [NOT] EMPTY; combine with AND, OR, NOT and parentheses; dates "
+"accept today±N; end with ORDER BY field [ASC|DESC]."
+msgstr ""
+"Campos: status, priority, type, kind, assignee (me), project, title, "
+"description, domain, start, due, deadline, created, updated, closed, "
+"percent, estimate, cf.<clave>. Operadores: = != > >= < <= ~ (contiene), IN "
+"(…), NOT IN (…), IS [NOT] EMPTY; combine con AND, OR, NOT y paréntesis; las "
+"fechas aceptan today±N; termine con ORDER BY campo [ASC|DESC]."
+
+msgid "Task view"
+msgstr "Vista de tareas"
+
 msgid "Assignee"
 msgstr "Responsable asignado"
+
+msgid ""
+"Drag a card to change your situation or use Task Actions. Cards sorted by "
+"priority and deadline."
+msgstr ""
+"Arrastre una tarjeta para cambiar su situación o utilice Acciones de tareas. "
+"Tarjetas clasificadas por prioridad y plazo."
 
 msgid "Bulk actions on the selected tasks"
 msgstr "Acciones en lote sobre las tareas seleccionadas"
@@ -33846,6 +34052,9 @@ msgstr "El usuario incoherente LDAP {value0} debe haber sido rechazado."
 msgid "GLPI 10 API not ready: {value0}"
 msgstr "GLPI 10 API no está lista: {value0}"
 
+msgid "Record updated."
+msgstr "Registro actualizado."
+
 msgid "A task adapter needs to declare source_type."
 msgstr "Un adaptador de tarea necesita declarar source_type."
 
@@ -33919,6 +34128,37 @@ msgstr "Un lanzamiento con entregas del proyecto no se puede desvincular."
 msgid "Remove the item's version contributions before unlinking the item."
 msgstr ""
 "Quite las contribuciones a las versiones del elemento antes de desvincularlo."
+
+#, python-format
+msgid "%(field)s is too long."
+msgstr "%(field)s es demasiado largo."
+
+#, python-format
+msgid "%(field)s must be a number."
+msgstr "%(field)s debe ser un número."
+
+# | msgid "The validity must be a future date."
+#, python-format
+msgid "%(field)s must be a date."
+msgstr "%(field)s debe ser una fecha."
+
+# | msgid "Select only allowed values for %(field)s."
+#, python-format
+msgid "Select a valid option for %(field)s."
+msgstr "Seleccione una opción válida para %(field)s."
+
+# | msgid "Packages and milestones require a project."
+msgid "Custom fields require a project."
+msgstr "Los campos personalizados requieren un proyecto."
+
+#, python-format
+msgid "Unknown custom fields: %(fields)s."
+msgstr "Campos personalizados desconocidos: %(fields)s."
+
+# | msgid "A unit is required."
+#, python-format
+msgid "%(field)s is required."
+msgstr "%(field)s es obligatorio."
 
 msgid "Invalid execution type."
 msgstr "Tipo de ejecución no válido."
@@ -34176,6 +34416,13 @@ msgstr ""
 "Kanban y programación manual. Se conservan las tareas existentes y las "
 "reglas de flujo. Backlog y Sprints son opcionales en Ágil."
 
+#, python-format
+msgid "WIP limit: %(column)s"
+msgstr "Límite WIP: %(column)s"
+
+msgid "Optional. The Kanban column is highlighted when it holds more cards."
+msgstr "Opcional. La columna del Kanban se destaca cuando tiene más tarjetas."
+
 msgid "Active project: request a change to move this date."
 msgstr "Proyecto activo: solicite un cambio para mover esta fecha."
 
@@ -34276,6 +34523,9 @@ msgstr ""
 
 msgid "Additional details"
 msgstr "Detalles adicionales"
+
+msgid "Separate labels with commas."
+msgstr "Separe las etiquetas con comas."
 
 msgid "Select a parent task in the project."
 msgstr "Seleccione una tarea agrupadora del proyecto."
@@ -34533,6 +34783,9 @@ msgstr "Habilitar vista Gantt"
 msgid "Enable Kanban view"
 msgstr "Habilitar vista Kanban"
 
+msgid "Kanban WIP limits"
+msgstr "Límites WIP del Kanban"
+
 msgid "Enable Scrum resources"
 msgstr "Habilitar los recursos de escrúpulos"
 
@@ -34541,6 +34794,9 @@ msgstr "Función del principal"
 
 msgid "The main organizational objective supported by the project."
 msgstr "Objetivo organizativo principal atendido por el proyecto."
+
+msgid "WIP limits need a positive number for open columns."
+msgstr "Los límites WIP requieren un número positivo para columnas abiertas."
 
 msgid "Select Scrum Master or Technical Leader for Agile."
 msgstr "Seleccione Scrum Master o Líder Técnico para Agile."
@@ -34570,6 +34826,13 @@ msgstr "Los proyectos no se pueden eliminar; finalice el ciclo de vida."
 
 msgid "Added by"
 msgstr "Añadido por"
+
+# | msgid "Add Allocation"
+msgid "Allocation (%)"
+msgstr "Asignación (%)"
+
+msgid "Share of the person's working day available to this project."
+msgstr "Parte de la jornada de la persona disponible para este proyecto."
 
 msgid "Project member"
 msgstr "Miembro del proyecto"
@@ -34601,9 +34864,23 @@ msgstr "Posición de la Junta"
 msgid "Estimated effort (hours)"
 msgstr "Esfuerzo estimado (horas)"
 
-msgid "Optional. Logged time is compared with it and rolls up to the project."
+msgid ""
+"Optional. Weighs the task in project progress; logged time is compared with "
+"it."
 msgstr ""
-"Opcional. Las horas registradas se comparan con ella y se suman al proyecto."
+"Opcional. Pondera la tarea en el progreso del proyecto; el tiempo registrado "
+"se compara con él."
+
+# | msgid "Search complete."
+msgid "Percent complete"
+msgstr "Porcentaje completado"
+
+msgid ""
+"Reported progress of started work. Completed tasks count as 100% and tasks "
+"to do as 0%."
+msgstr ""
+"Progreso informado del trabajo iniciado. Las tareas completadas cuentan como "
+"100% y las pendientes como 0%."
 
 msgid "Duration (working days)"
 msgstr "Duración (días laborables)"
@@ -34791,6 +35068,52 @@ msgstr "Enlace del proyecto de acción de planificación"
 
 msgid "Planning action project links"
 msgstr "Enlaces del proyecto de acción de planificación"
+
+# | msgid "The CSV exceeds the 2 MB limit."
+msgid "The file exceeds the 5 MB import limit."
+msgstr "El archivo supera el límite de importación de 5 MB."
+
+msgid "The file is not a valid Microsoft Project XML schedule."
+msgstr "El archivo no es un cronograma XML válido de Microsoft Project."
+
+#, python-format
+msgid "Task %(task)s has invalid values."
+msgstr "La tarea %(task)s tiene valores no válidos."
+
+# | msgid "The evidence file exceeds the limit of 20 MiB."
+#, python-format
+msgid "The file exceeds the limit of %(count)s tasks."
+msgstr "El archivo supera el límite de %(count)s tareas."
+
+msgid "You can't create this task."
+msgstr "No puedes crear esta tarea."
+
+msgid "Tasks cannot be created in a closed project."
+msgstr "No se pueden crear tareas en un proyecto cerrado."
+
+# | msgid "The file has no need to import."
+msgid "The file has no tasks to import."
+msgstr "El archivo no tiene tareas para importar."
+
+# | msgid "Simulate schedule"
+msgid "Imported schedule"
+msgstr "Cronograma importado"
+
+#, python-format
+msgid "Task %(task)s: %(error)s"
+msgstr "Tarea %(task)s: %(error)s"
+
+#, python-format
+msgid "Task %(task)s depends on a task missing from the file."
+msgstr "La tarea %(task)s depende de una tarea ausente del archivo."
+
+#, python-format
+msgid "Dependency of %(task)s: %(error)s"
+msgstr "Dependencia de %(task)s: %(error)s"
+
+# | msgid "Project schedule"
+msgid "Microsoft Project schedule imported."
+msgstr "Cronograma de Microsoft Project importado."
 
 msgid "The action is restricted."
 msgstr "La acción está restringida."
@@ -35075,9 +35398,6 @@ msgstr "Asociado con el Plan Táctico de TI"
 msgid "Select a record."
 msgstr "Seleccione un registro."
 
-msgid "Record updated."
-msgstr "Registro actualizado."
-
 msgid "Registration changed; update the page."
 msgstr "El registro cambió; actualizar la página."
 
@@ -35092,9 +35412,6 @@ msgstr "El sucesor debe pertenecer al proyecto."
 
 msgid "The successor must remain in this project."
 msgstr "El sucesor debe permanecer en este proyecto."
-
-msgid "Invalid justification."
-msgstr "Una justificación inválida."
 
 msgid "This view is disabled in project Settings."
 msgstr "Esta vista está deshabilitada en la Configuración del proyecto."
@@ -35162,6 +35479,18 @@ msgstr "final"
 #, python-brace-format
 msgid "{code}: new {label} (optional)"
 msgstr "{code}: nuevo {label} (opcional)"
+
+msgid "Microsoft Project XML file"
+msgstr "Archivo XML de Microsoft Project"
+
+msgid ""
+"Save the schedule in MS Project as XML (up to 5 MB). Structure, dates, "
+"durations, deadlines and dependencies are appended to this project; progress "
+"is not imported."
+msgstr ""
+"Guarde el cronograma en MS Project como XML (hasta 5 MB). La estructura, "
+"fechas, duraciones, plazos y dependencias se añaden a este proyecto; el "
+"progreso no se importa."
 
 msgid "Calendar exceptions"
 msgstr "Excepciones del calendario"
@@ -35301,6 +35630,61 @@ msgstr "Cambio de proyecto"
 msgid "Project changes"
 msgstr "Cambios en los proyectos"
 
+msgid "Text"
+msgstr "Texto"
+
+msgid "Choice"
+msgstr "Opción"
+
+# | msgid "Label"
+msgid "Labels"
+msgstr "Etiquetas"
+
+msgid ""
+"Lowercase identifier used in the API and in queries (cf.key); cannot change."
+msgstr ""
+"Identificador en minúsculas usado en la API y en las consultas (cf.clave); "
+"no puede cambiar."
+
+# | msgid "Operations"
+msgid "Options"
+msgstr "Opciones"
+
+msgid "Choice fields: one option per line."
+msgstr "Campos de opción: una opción por línea."
+
+# | msgid "Invalid filter values."
+msgid "Inactive fields keep stored values."
+msgstr "Los campos inactivos conservan los valores almacenados."
+
+msgid "Custom task field"
+msgstr "Campo personalizado de tarea"
+
+msgid "Custom task fields"
+msgstr "Campos personalizados de tarea"
+
+# | msgid "Use letters, digits, dot, dash or _."
+msgid "Use lowercase letters, digits and underscores."
+msgstr "Use letras minúsculas, dígitos y guiones bajos."
+
+# | msgid ""
+# | "The type and scope of the document cannot change after creating a "
+# | "revision."
+msgid "The key and type of a field cannot change; create another field."
+msgstr "La clave y el tipo de un campo no pueden cambiar; cree otro campo."
+
+# | msgid "A flow needs at least one step."
+msgid "Choice fields need at least one option."
+msgstr "Los campos de opción necesitan al menos una opción."
+
+# | msgid "Send a file."
+msgid "Saved task filter"
+msgstr "Filtro de tareas guardado"
+
+# | msgid "Save task workflow"
+msgid "Saved task filters"
+msgstr "Filtros de tareas guardados"
+
 msgid "Restricted task"
 msgstr "Tareas restringidas"
 
@@ -35339,8 +35723,14 @@ msgstr "Las dependencias no pueden involucrar tareas agrupadoras."
 msgid "External tasks may only be predecessors."
 msgstr "Las tareas externas sólo pueden ser predecesores."
 
-msgid "Both tasks need full dates."
-msgstr "Ambas tareas necesitan fechas completas."
+msgid "Dependencies cannot involve cancelled tasks."
+msgstr "Las dependencias no pueden incluir tareas canceladas."
+
+# | msgid "Both tasks need full dates."
+msgid "Both tasks need full dates or an automatic working duration."
+msgstr ""
+"Ambas tareas necesitan fechas completas o una duración automática en días "
+"hábiles."
 
 msgid "Schedule exceeds the supported calendar range."
 msgstr "El cronograma supera el rango de calendario admitido."
@@ -35488,8 +35878,15 @@ msgstr "No puedes pedir esta tarjeta."
 msgid "Invalid destination position."
 msgstr "Posición de destino inválida."
 
-msgid "Busy card."
-msgstr "Tarjeta ocupada."
+msgid "Card moved."
+msgstr "Tarjeta movida."
+
+#, python-format
+msgid ""
+"The %(column)s column holds %(count)s cards, over its WIP limit of %(limit)s."
+msgstr ""
+"La columna %(column)s tiene %(count)s tarjetas, por encima de su límite WIP "
+"de %(limit)s."
 
 msgid "Only project members can request changes."
 msgstr "Solo los miembros del proyecto pueden solicitar cambios."
@@ -35540,8 +35937,8 @@ msgstr "Log eliminado del proyecto."
 msgid "Project calendar"
 msgstr "Calendario del proyecto"
 
-msgid "Term of opening and closing"
-msgstr "Mandato de apertura y cierre"
+msgid "Opening and closing term"
+msgstr "Acta de apertura y cierre"
 
 msgid "Parties concerned"
 msgstr "Partes interesadas"
@@ -35568,11 +35965,34 @@ msgstr ""
 "Registrarse aquí riesgos de ejecución de proyectos. Los riesgos de productos "
 "y servicios deben estar registrados en MANAGEMENT."
 
-msgid "Time frame up."
-msgstr "Tiempo enmarcado."
+msgid "Schedule updated."
+msgstr "Cronograma actualizado."
+
+msgid "Dependency"
+msgstr "Dependencia"
 
 msgid "Register schedule baseline"
 msgstr "Calendario de referencia del registro"
+
+#, python-format
+msgid ""
+"%(tasks)s tasks and %(dependencies)s dependencies imported. Recalculate the "
+"schedule to apply them."
+msgstr ""
+"%(tasks)s tareas y %(dependencies)s dependencias importadas. Recalcule el "
+"cronograma para aplicarlas."
+
+#, python-format
+msgid ""
+"Progress reported in the file was not imported for %(count)s tasks; update "
+"it as work starts."
+msgstr ""
+"El progreso informado en el archivo no se importó para %(count)s tareas; "
+"actualícelo cuando empiece el trabajo."
+
+# | msgid "Project schedule"
+msgid "Import Microsoft Project schedule"
+msgstr "Importar cronograma de Microsoft Project"
 
 msgid "Invalid decision."
 msgstr "Decisión inválida."
@@ -35827,6 +36247,15 @@ msgstr "Campo obligatorio para el movimiento."
 msgid "Existing delivery"
 msgstr "Entrega existente"
 
+# | msgid "points"
+msgid "Story points"
+msgstr "Story points"
+
+msgid "Relative size estimate; drives sprint capacity, burndown and velocity."
+msgstr ""
+"Estimación de tamaño relativo; alimenta la capacidad del Sprint, el burndown "
+"y la velocidad."
+
 msgid "Backlog item"
 msgstr "Tema del programa de trabajo"
 
@@ -35835,6 +36264,13 @@ msgstr "Temas pendientes"
 
 msgid "Backlog requires delivery of the same project."
 msgstr "Backlog requiere la entrega del mismo proyecto."
+
+# | msgid "Capacity metrics"
+msgid "Capacity (story points)"
+msgstr "Capacidad (story points)"
+
+msgid "Optional. How many story points the team expects to complete."
+msgstr "Opcional. Cuántos story points espera completar el equipo."
 
 msgid "Sprint should be within the project period."
 msgstr "Sprint debe estar dentro del período del proyecto."
@@ -36181,12 +36617,6 @@ msgstr "Se han eliminado {value0} del equipo."
 
 msgid "The person responsible cannot access tasks in this unit."
 msgstr "El responsable no tiene acceso a las tareas de esta unidad."
-
-msgid "Tasks cannot be created in a closed project."
-msgstr "No se pueden crear tareas en un proyecto cerrado."
-
-msgid "You can't create this task."
-msgstr "No puedes crear esta tarea."
 
 msgid "Task created."
 msgstr "Tarea creada."
@@ -36566,6 +36996,47 @@ msgstr "La persona seleccionada ya es responsable de este elemento."
 msgid "Change the responsible person in the source record."
 msgstr "Cambie el responsable en el registro de origen."
 
+#, python-format
+msgid "Unexpected text at position %(position)s."
+msgstr "Texto inesperado en la posición %(position)s."
+
+msgid "The query is too long."
+msgstr "La consulta es demasiado larga."
+
+msgid "The query ends unexpectedly."
+msgstr "La consulta termina de forma inesperada."
+
+#, python-format
+msgid "Expected %(expected)s near “%(found)s”."
+msgstr "Se esperaba %(expected)s cerca de “%(found)s”."
+
+#, python-format
+msgid "Unexpected “%(found)s”."
+msgstr "“%(found)s” inesperado."
+
+#, python-format
+msgid "Unknown field “%(field)s”. Use %(fields)s or cf.<key>."
+msgstr "Campo desconocido “%(field)s”. Use %(fields)s o cf.<clave>."
+
+#, python-format
+msgid "“%(value)s” is not a date (YYYY-MM-DD or today±N)."
+msgstr "“%(value)s” no es una fecha (AAAA-MM-DD o today±N)."
+
+#, python-format
+msgid "“%(value)s” is not a number."
+msgstr "“%(value)s” no es un número."
+
+#, python-format
+msgid "Expected a field near “%(found)s”."
+msgstr "Se esperaba un campo cerca de “%(found)s”."
+
+msgid "Use NOT IN, or != for a single value."
+msgstr "Use NOT IN, o != para un único valor."
+
+#, python-format
+msgid "Expected an operator after %(field)s."
+msgstr "Se esperaba un operador después de %(field)s."
+
 msgid ""
 "Invalid task workflow: provide every transition and all four boolean "
 "restrictions."
@@ -36719,6 +37190,15 @@ msgstr ""
 msgid "Create and bind project"
 msgstr "Crear y vincular proyecto"
 
+# | msgid "Register saved."
+msgid "Filter saved."
+msgstr "Filtro guardado."
+
+# | msgid "Content removed."
+# | msgid "Item removed."
+msgid "Filter removed."
+msgstr "Filtro eliminado."
+
 #, python-format
 msgid "Unregistered Action Icon: %(value0)s"
 msgstr "Icono de acción no registrado: %(value0)s"
@@ -36787,11 +37267,21 @@ msgstr "Fecha de fin planificada"
 msgid "Responsible person"
 msgstr "Responsable"
 
+# | msgid "Critical path (working days)"
+msgid "Total float (working days)"
+msgstr "Holgura total (días hábiles)"
+
 msgid "Reset columns"
 msgstr "Restablecer columnas"
 
 msgid "Schedule item"
 msgstr "Elemento del cronograma"
+
+msgid "Resize schedule item list"
+msgstr "Redimensionar la lista de elementos del cronograma"
+
+msgid "Drag to resize · double-click to reset"
+msgstr "Arrastre para redimensionar · doble clic para restablecer"
 
 #, python-format
 msgid "%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"
@@ -36838,6 +37328,10 @@ msgstr "Esta tarea no permite la reprogramación."
 
 msgid "0 selected · Ctrl + click to select"
 msgstr "0 seleccionado · Ctrl + clic para seleccionar"
+
+#, python-format
+msgid "Expand %(value0)s"
+msgstr "Expandir %(value0)s"
 
 #, python-format
 msgid "Locate %(value0)s"
@@ -36988,9 +37482,6 @@ msgstr "Parent: %(parent)s"
 #, python-format
 msgid "Acceptance: %(criteria)s"
 msgstr "Aceptación: %(criteria)s"
-
-msgid "Dependency"
-msgstr "Dependencia"
 
 msgid " (indirect impact)"
 msgstr "(incidencia indirecta)"
@@ -37272,6 +37763,10 @@ msgstr "No podía aplicar movimiento."
 msgid "Invalid response. Refresh the board to check the move."
 msgstr "Respuesta inválida. Actualice el marco para comprobar la unidad."
 
+# | msgid "Move cancelled."
+msgid "Move applied."
+msgstr "Movimiento aplicado."
+
 msgid ""
 "Connection failure. Unable to confirm the move. Refresh the board before "
 "trying again."
@@ -37345,3 +37840,76 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
+
+msgid "Options already used by tasks cannot be removed; deactivate the field instead."
+msgstr "No se pueden eliminar opciones utilizadas por tareas; desactive el campo."
+
+msgid "Only tasks you can view are included in the workload totals."
+msgstr "Los totales de carga de trabajo solo incluyen tareas que puede ver."
+
+msgid "Contracts requiring action"
+msgstr "Contratos que requieren acción"
+
+msgctxt "project status tab"
+msgid "Planned"
+msgstr "Planificados"
+
+msgctxt "project status tab"
+msgid "Active"
+msgstr "Activos"
+
+msgctxt "project status tab"
+msgid "Paused"
+msgstr "Pausados"
+
+msgctxt "project status tab"
+msgid "Completed"
+msgstr "Completados"
+
+msgctxt "project status tab"
+msgid "Cancelled"
+msgstr "Cancelados"
+
+msgctxt "project status tab"
+msgid "All"
+msgstr "Todos"
+
+msgctxt "contract status tab"
+msgid "Active"
+msgstr "Activos"
+
+msgctxt "contract status tab"
+msgid "Renewal"
+msgstr "En renovación"
+
+msgctxt "contract status tab"
+msgid "New procurement"
+msgstr "Nuevas adquisiciones"
+
+msgctxt "contract status tab"
+msgid "Will not renew"
+msgstr "No se renovarán"
+
+msgctxt "contract status tab"
+msgid "Closed"
+msgstr "Cerrados"
+
+msgctxt "contract status tab"
+msgid "Suspended"
+msgstr "Suspendidos"
+
+msgctxt "contract status tab"
+msgid "All"
+msgstr "Todos"
+
+msgid "Plan action required to start"
+msgstr "Acción del plan necesaria para iniciar"
+
+msgid "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then."
+msgstr "Esta actividad no está vinculada a una acción del plan autorizada. La gestión de la planificación puede vincularla en los vínculos de ejecución de la acción del plan; hasta entonces, el inicio permanece bloqueado."
+
+msgid "Open planning"
+msgstr "Abrir planificación"
+
+msgid "Starting it requires a link to an authorized plan action, made from the action's execution links."
+msgstr "Para iniciarla, se requiere un vínculo con una acción del plan autorizada, realizado en los vínculos de ejecución de la acción."

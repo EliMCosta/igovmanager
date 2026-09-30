@@ -79,6 +79,7 @@ class _SummaryTask:
     due_date: date | None
     closed_at: datetime | None
     estimated_hours: Decimal | None
+    percent_complete: int
 
     @property
     def is_terminal(self):
@@ -237,6 +238,7 @@ class ManagementData:
                 "due_date",
                 "closed_at",
                 "estimated_hours",
+                "percent_complete",
             )
         ):
             task = _SummaryTask(*values)
@@ -262,8 +264,8 @@ class ManagementData:
         for pk in project_ids:
             project = self.objects["project"][pk]
             tasks = self.tasks[pk]
-            health = project.health_from_tasks(tasks, today=today)
             calculate_rollup(tasks)
+            health = project.health_from_tasks(tasks, today=today)
             parents = {task.parent_id for task in tasks}
             leaves = [
                 t
@@ -287,7 +289,9 @@ class ManagementData:
                 "deliveries_done": sum(t.status == "DONE" for t in deliveries),
                 "tasks_total": len(leaves),
                 "tasks_done": sum(t.status == "DONE" for t in leaves),
-                "tasks_progress": leaves_done_share((t.status, t.estimated_hours) for t in leaves),
+                "tasks_progress": leaves_done_share(
+                    (t.status, t.estimated_hours, t.percent_complete) for t in leaves
+                ),
                 "overdue": health == "OVERDUE",
                 "automatic_health": health,
                 # Days the latest open task finishes after the planned end (negative: ahead).
@@ -548,7 +552,7 @@ class ManagementData:
                         if children[item.pk]:
                             pending.extend(children[item.pk])
                         elif item.structure_type == "ACTIVITY":
-                            leaves.append((item.status, item.estimated_hours))
+                            leaves.append((item.status, item.estimated_hours, item.percent_complete))
                     output.append(
                         {
                             "key": f"{project_key}/{task.pk}",

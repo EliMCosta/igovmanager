@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib import messages
@@ -15,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext
+from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext, pgettext_lazy
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
@@ -156,13 +157,24 @@ def _task_for_user(user, pk) -> Task:
     return task
 
 
+# Tab labels agree with the plural "projects" noun in gendered languages.
+PROJECT_STATUS_TABS = [
+    (ProjectStatus.PLANNED, pgettext_lazy("project status tab", "Planned")),
+    (ProjectStatus.ACTIVE, pgettext_lazy("project status tab", "Active")),
+    (ProjectStatus.PAUSED, pgettext_lazy("project status tab", "Paused")),
+    (ProjectStatus.COMPLETED, pgettext_lazy("project status tab", "Completed")),
+    (ProjectStatus.CANCELLED, pgettext_lazy("project status tab", "Cancelled")),
+]
+
+
 @navigation_read_required("projects")
 def project_list(request: HttpRequest) -> HttpResponse:
     status_tabs = status_tabs_context(
         request.GET,
         parameter="status",
-        choices=ProjectStatus.choices,
+        choices=PROJECT_STATUS_TABS,
         clear_url=reverse("management:project-list"),
+        all_label=pgettext("project status tab", "All"),
     )
     selected_status = status_tabs["status_filter_selected"]
     ppm_visible = can_view_ppm(request.user)
@@ -299,7 +311,10 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 for task in task_facts
                 if task.structure_type == "ACTIVITY" and task.pk not in parents and task.status != "CANCELLED"
             ]
-            total, done = len(leaves), leaves_done_share((t.status, t.estimated_hours) for t in leaves)
+            total, done = (
+                len(leaves),
+                leaves_done_share((t.status, t.estimated_hours, t.percent_complete) for t in leaves),
+            )
         project.list_progress = (
             round(done * 100 / total) if total else (100 if project.status == "COMPLETED" else 0)
         )
@@ -592,11 +607,27 @@ def task_list(request: HttpRequest) -> HttpResponse:
     )
     if query:
         tasks = tasks.filter(Q(title__icontains=query) | Q(description__icontains=query))
+    from .task_query import compile_query
+
+    advanced_query, query_error, query_order, query_fields = (
+        request.GET.get("query", "").strip(),
+        "",
+        [],
+        set(),
+    )
+    if advanced_query:
+        try:
+            condition, query_order, query_fields = compile_query(advanced_query, request.user)
+            tasks = tasks.filter(condition)
+        except ValidationError as exc:
+            query_error = " ".join(exc.messages)
+            tasks = tasks.none()
     if status in TaskStatus.values:
         tasks = tasks.filter(status=status)
     else:
         status = ""
-        if not board_view:
+        # A query that names the status decides it; otherwise the list shows open work.
+        if not board_view and "status" not in query_fields:
             tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
     if priority in WorkPriority.values:
         tasks = tasks.filter(priority=priority)
@@ -661,6 +692,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
     tasks = apply_sort(
         tasks.annotate(priority_rank=priority_rank(), status_rank=status_rank()), request, TASK_SORT_FIELDS
     )
+    if query_order:
+        tasks = tasks.order_by(*query_order, "pk")
     accessible = accessible.distinct()
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
     context = {
@@ -669,6 +702,9 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "personal_scope": personal_scope,
         "personal_units": available_management_units(request.user) if personal_scope else [],
         "query": query,
+        "advanced_query": advanced_query,
+        "query_error": query_error,
+        "saved_filters": request.user.saved_task_filters.all(),
         "selected_status": status,
         "selected_priority": priority,
         "selected_project": project_id,
@@ -716,6 +752,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
+    from governance.services.pdca import planning_enforced
+
     project = None
     if project_pk:
         project = get_object_or_404(Project, pk=project_pk)
@@ -780,6 +818,14 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
                 else gettext("Register a delivery, a work package, a task or a milestone.")
                 if project
                 else gettext("The task may be personal, distributed or intended for a task pool.")
+                + (
+                    " "
+                    + gettext(
+                        "Starting it requires a link to an authorized plan action, made from the action's execution links."
+                    )
+                    if planning_enforced()
+                    else ""
+                )
             ),
             "cancel_url": cancel_url,
         },
@@ -812,12 +858,13 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY").values_list("pk", flat=True)
         ),
     )
-    from work.execution import task_planning_context
+    from work.execution import planning_link_required, task_planning_context
 
     checklist_items = list(task.checklist.all())
     context = {
         "task": task,
         "planning_context": task_planning_context(request.user, task),
+        "planning_link_required": planning_link_required(task),
         "task_structure_label": structure_label,
         "checklist_done": sum(item.completed for item in checklist_items),
         "checklist_total": len(checklist_items),
@@ -833,6 +880,11 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "checklist_form": ChecklistItemForm(),
         "time_entries": list(task.time_entries.select_related("user")[:20]),
         "logged_hours": task.time_entries.aggregate(total=Sum("hours"))["total"],
+        "custom_fields": [
+            (item.label, ", ".join(value) if isinstance(value, list) else value)
+            for item in (task.project.task_fields.all() if task.project_id else [])
+            if (value := task.custom_values.get(item.key)) not in (None, "", [])
+        ],
         "can_log_time": can_log_time(request.user, task),
         "time_entry_form": TimeEntryForm(initial={"spent_on": timezone.localdate()}),
         "comment_form": CommentForm(),
@@ -950,6 +1002,8 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
             for key, value in form.cleaned_data.items()
             if key not in {"assignee", "required_role", "required_capability"} and key in form.changed_data
         }
+        if any(name in form.changed_data for name in form.custom_field_names):
+            data["custom_values"] = form.cleaned_data["custom_values"]
         try:
             task = update_task(
                 actor=request.user, task=task, preview_token=request.POST.get("preview_token"), **data
@@ -1622,3 +1676,33 @@ def planning_action_project_create(request, pk):
             "navigation_cycle": cycle,
         },
     )
+
+
+@login_required
+@require_POST
+def task_filter_save(request: HttpRequest) -> HttpResponse:
+    from .models import SavedTaskFilter
+
+    name, query = request.POST.get("name", "").strip()[:120], request.POST.get("query", "").strip()
+    saved = SavedTaskFilter.objects.filter(owner=request.user, name=name).first() or SavedTaskFilter(
+        owner=request.user, name=name
+    )
+    saved.query = query
+    try:
+        saved.full_clean()
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        saved.save()
+        messages.success(request, gettext("Filter saved."))
+    return redirect(f"{reverse('management:task-list')}?{urlencode({'query': query})}")
+
+
+@login_required
+@require_POST
+def task_filter_delete(request: HttpRequest, pk) -> HttpResponse:
+    from .models import SavedTaskFilter
+
+    get_object_or_404(SavedTaskFilter, pk=pk, owner=request.user).delete()
+    messages.success(request, gettext("Filter removed."))
+    return redirect("management:task-list")

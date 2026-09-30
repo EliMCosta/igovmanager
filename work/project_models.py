@@ -312,3 +312,109 @@ class ProjectChange(TimeStampedUUIDModel):
     class Meta:
         verbose_name = gettext_lazy("Project change")
         verbose_name_plural = gettext_lazy("Project changes")
+
+
+class TaskFieldType(models.TextChoices):
+    TEXT = "TEXT", gettext_lazy("Text")
+    NUMBER = "NUMBER", gettext_lazy("Number")
+    DATE = "DATE", gettext_lazy("Date")
+    CHOICE = "CHOICE", gettext_lazy("Choice")
+    LABELS = "LABELS", gettext_lazy("Labels")
+
+
+class TaskFieldDefinition(TimeStampedUUIDModel):
+    """A project-specific task field; values live in Task.custom_values under ``key``."""
+
+    project = models.ForeignKey(
+        "work.Project",
+        on_delete=models.PROTECT,
+        related_name="task_fields",
+        verbose_name=gettext_lazy("Project"),
+    )
+    key = models.SlugField(
+        gettext_lazy("Key"),
+        max_length=40,
+        help_text=gettext_lazy(
+            "Lowercase identifier used in the API and in queries (cf.key); cannot change."
+        ),
+    )
+    label = models.CharField(gettext_lazy("Label"), max_length=120)
+    field_type = models.CharField(
+        gettext_lazy("Type"), max_length=8, choices=TaskFieldType.choices, default=TaskFieldType.TEXT
+    )
+    options = models.TextField(
+        gettext_lazy("Options"), blank=True, help_text=gettext_lazy("Choice fields: one option per line.")
+    )
+    required = models.BooleanField(gettext_lazy("Required"), default=False)
+    active = models.BooleanField(
+        gettext_lazy("Active"), default=True, help_text=gettext_lazy("Inactive fields keep stored values.")
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Custom task field")
+        verbose_name_plural = gettext_lazy("Custom task fields")
+        ordering = ["label", "pk"]
+        constraints = [models.UniqueConstraint(fields=["project", "key"], name="work_task_field_key")]
+
+    @property
+    def option_list(self):
+        return [line.strip() for line in self.options.splitlines() if line.strip()]
+
+    def clean(self):
+        import re
+
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", self.key or ""):
+            raise ValidationError({"key": gettext("Use lowercase letters, digits and underscores.")})
+        if self.pk:
+            stored = TaskFieldDefinition.objects.filter(pk=self.pk).values_list("key", "field_type").first()
+            if stored and stored != (self.key, self.field_type):
+                raise ValidationError(
+                    gettext("The key and type of a field cannot change; create another field.")
+                )
+        if self.field_type == TaskFieldType.CHOICE and not self.option_list:
+            raise ValidationError({"options": gettext("Choice fields need at least one option.")})
+        if self.field_type == TaskFieldType.CHOICE and self.project_id:
+            from django.db.models.fields.json import KeyTextTransform
+            from django.db.models.functions import Cast
+
+            used = self.project.tasks.annotate(
+                _field_value=Cast(KeyTextTransform(self.key, "custom_values"), models.TextField())
+            )
+            if used.filter(_field_value__isnull=False).exclude(_field_value__in=self.option_list).exists():
+                raise ValidationError(
+                    {
+                        "options": gettext(
+                            "Options already used by tasks cannot be removed; deactivate the field instead."
+                        )
+                    }
+                )
+
+    def __str__(self):
+        return self.label
+
+
+class SavedTaskFilter(TimeStampedUUIDModel):
+    """A named task query (work.task_query) kept by its owner."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_task_filters",
+        verbose_name=gettext_lazy("Owner"),
+    )
+    name = models.CharField(gettext_lazy("Name"), max_length=120)
+    query = models.TextField(gettext_lazy("Query"), max_length=1000)
+
+    class Meta:
+        verbose_name = gettext_lazy("Saved task filter")
+        verbose_name_plural = gettext_lazy("Saved task filters")
+        ordering = ["name", "pk"]
+        constraints = [models.UniqueConstraint(fields=["owner", "name"], name="work_saved_filter_name")]
+
+    def clean(self):
+        from .task_query import compile_query
+
+        compile_query(self.query, self.owner)
+
+    def __str__(self):
+        return self.name

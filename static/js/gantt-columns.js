@@ -9,7 +9,24 @@
     ["status", gettext("Status"), "9rem"],
     ["type", gettext("Type"), "10rem"],
     ["progress", gettext("Progress"), "5rem"],
+    ["duration", gettext("Duration (working days)"), "7rem"],
+    ["deadline", gettext("Deadline"), "9rem"],
+    ["float", gettext("Total float (working days)"), "7rem"],
   ];
+  const dateText = value => value ? format.format(new Date(`${value}T12:00:00`)) : "—";
+  // Working days between planned start and end, on the project calendar (Python's WorkCalendar).
+  const calendarSource = document.getElementById("project-calendar-data");
+  const exceptions = new Map(calendarSource ? JSON.parse(calendarSource.textContent).map(day => [day.date, day.working]) : []);
+  const workingDays = task => {
+    if (!task.start || !task.end) return null;
+    if (task.type === "MILESTONE") return 0;
+    let count = 0;
+    for (let day = new Date(`${task.start}T12:00:00`), end = new Date(`${task.end}T12:00:00`); day <= end; day.setDate(day.getDate() + 1)) {
+      const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+      if (exceptions.has(key) ? exceptions.get(key) : ![0, 6].includes(day.getDay())) count++;
+    }
+    return count;
+  };
   const storageKey = `gantt-columns:v1:${root.dataset.ganttColumnsUser}:${root.dataset.ganttColumnsProject}`;
   let selected = new Set(["progress"]);
   try {
@@ -76,19 +93,56 @@
         else description.textContent = [!selected.has("type") && meta.type, task.overdue && gettext("Late"), root.classList.contains("gantt-is-editing") && task.status_label, !selected.has("assignee") && task.assignee_name].filter(Boolean).join(" · ");
       }
       for (const [id] of columns) {
-        const value = id === "start" || id === "end" ? (task[id] ? format.format(new Date(`${task[id]}T12:00:00`)) : "—") : id === "assignee" ? task.assignee_name : id === "status" ? task.status_label : id === "type" ? meta.type : `${task.progress}%`;
-        const cell = element("span", value || "—", "gantt-column-cell"); cell.dataset.ganttColumnCell = id; cell.title = cell.textContent;
+        const value = id === "start" || id === "end" ? dateText(task[id]) : id === "deadline" ? dateText(task.deadline) : id === "duration" ? workingDays(task) : id === "float" ? task.total_float : id === "assignee" ? task.assignee_name : id === "status" ? task.status_label : id === "type" ? meta.type : `${task.progress}%`;
+        const cell = element("span", value == null || value === "" ? "—" : String(value), "gantt-column-cell"); cell.dataset.ganttColumnCell = id; cell.title = cell.textContent;
         row.append(cell);
       }
       meta.locate.textContent = "→";
     }
   }
+  // The list/chart splitter lives in the layout, which the editor repopulates on every draw.
+  const widthKey = `gantt-list-width:v1:${root.dataset.ganttColumnsUser}`;
+  const layout = root.querySelector(".project-gantt-layout");
+  const resizer = element("div", null, "gantt-list-resizer");
+  Object.entries({ role: "separator", "aria-orientation": "vertical", tabindex: "0", "aria-label": gettext("Resize schedule item list"), title: gettext("Drag to resize · double-click to reset") })
+    .forEach(([key, value]) => resizer.setAttribute(key, value));
+  const setWidth = (width, save = false) => {
+    if (width == null) layout.style.removeProperty("--gantt-list-width");
+    else {
+      width = Math.round(Math.max(160, Math.min(width, layout.clientWidth - 240)));
+      layout.style.setProperty("--gantt-list-width", `${width}px`);
+    }
+    resizer.setAttribute("aria-valuenow", String(Math.round(100 * (root.querySelector("[data-gantt-list]")?.offsetWidth || 0) / (layout.clientWidth || 1))));
+    if (save) try { width == null ? localStorage.removeItem(widthKey) : localStorage.setItem(widthKey, String(width)); } catch { /* Optional preference storage. */ }
+  };
+  resizer.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    event.preventDefault(); resizer.setPointerCapture(event.pointerId); root.classList.add("gantt-list-resizing");
+    const left = layout.getBoundingClientRect().left;
+    const move = moveEvent => setWidth(moveEvent.clientX - left);
+    resizer.addEventListener("pointermove", move);
+    resizer.addEventListener("lostpointercapture", () => {
+      resizer.removeEventListener("pointermove", move); root.classList.remove("gantt-list-resizing");
+      setWidth(root.querySelector("[data-gantt-list]").offsetWidth, true);
+    }, { once: true });
+  });
+  resizer.addEventListener("keydown", event => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
+    if (!step) return;
+    event.preventDefault(); setWidth(root.querySelector("[data-gantt-list]").offsetWidth + step * (event.shiftKey ? 4 : 1), true);
+  });
+  resizer.addEventListener("dblclick", () => setWidth(null, true));
+  // Re-clamp when the layout narrows (window resize, leaving expanded mode) so the chart keeps its minimum width.
+  if (layout) new ResizeObserver(() => { const width = parseFloat(layout.style.getPropertyValue("--gantt-list-width")); if (width && width > layout.clientWidth - 240) setWidth(width); }).observe(layout);
+  const attachResizer = list => { if (layout && list && resizer.parentElement !== layout) layout.append(resizer); };
+  try { const saved = Number(localStorage.getItem(widthKey)); if (layout && saved) setWidth(saved); } catch { /* Optional preference storage. */ }
   let currentTasks = JSON.parse(document.getElementById("project-gantt-data").textContent);
-  root.ganttColumns = { render(list, tasks) { currentTasks = tasks; render(list, tasks); } };
+  root.ganttColumns = { render(list, tasks) { currentTasks = tasks; render(list, tasks); attachResizer(list); } };
   function update() {
     for (const [id, input] of inputs) input.checked = selected.has(id);
     try { localStorage.setItem(storageKey, JSON.stringify(definitions.filter(([id]) => selected.has(id)).map(([id]) => id))); } catch { /* Optional preference storage. */ }
     render(root.querySelector("[data-gantt-list]"), currentTasks);
   }
   render(root.querySelector("[data-gantt-list]"), currentTasks);
+  attachResizer(root.querySelector("[data-gantt-list]"));
 })();

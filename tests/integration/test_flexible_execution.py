@@ -419,3 +419,17 @@ def test_direct_action_goal_follows_new_strategy_by_objective_and_code(unit, use
     assert action.objective == objective_v2
     assert action.goal == objective_v2.goals.get()
     validate_action_alignment(action)
+
+
+def test_unlinked_manual_task_explains_planning_requirement(project_setup, unit, client):
+    actor, project = project_setup
+    action = PlanningActionProjectLink.objects.get(project=project).action
+    task = create_task(actor=actor, title="Unlinked", assignee=actor, unit=unit)
+    client.force_login(actor)
+    url = reverse("management:task-detail", args=[task.pk])
+    assert b"Plan action required to start" in client.get(url).content
+    with pytest.raises(ValidationError, match="authorized plan action"):
+        transition_task(actor=actor, task=task, action="start")
+    grant_work_management(action.owner)
+    link_execution(actor=action.owner, action=action, target=task, kind="tasks")
+    assert b"Plan action required to start" not in client.get(url).content

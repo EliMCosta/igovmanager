@@ -2,14 +2,15 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema
+from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .gantt_serializers import GanttEditorSerializer, GanttResultSerializer, GanttSimulationSerializer
 from .gantt_services import apply_gantt, editor_data, simulate_gantt
-from .models import ProjectChange, TaskDependency
-from .permissions import can_view_task
+from .models import ProjectChange, Task, TaskDependency
+from .permissions import can_view_project_changes, can_view_tasks, task_queryset_for_user
 from .project_queries import outcomes, workspace_data
 from .project_serializers import (
     RECORD_SERIALIZERS,
@@ -46,6 +47,21 @@ from .project_services import (
 class Conflict(APIException):
     status_code = 409
     default_detail = gettext_lazy("Registration changed; update the page.")
+
+
+class EarnedValueSerializer(serializers.Serializer):
+    status_date = serializers.DateField()
+    baseline = serializers.UUIDField(allow_null=True)
+    budget = serializers.DecimalField(max_digits=24, decimal_places=2)
+    planned_value = serializers.DecimalField(max_digits=24, decimal_places=2)
+    earned_value = serializers.DecimalField(max_digits=24, decimal_places=2)
+    actual_cost = serializers.DecimalField(max_digits=24, decimal_places=2)
+    schedule_variance = serializers.DecimalField(max_digits=24, decimal_places=2)
+    cost_variance = serializers.DecimalField(max_digits=24, decimal_places=2)
+    spi = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
+    cpi = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
+    estimate_at_completion = serializers.DecimalField(max_digits=24, decimal_places=2, allow_null=True)
+    variance_at_completion = serializers.DecimalField(max_digits=24, decimal_places=2, allow_null=True)
 
 
 def run(function, **kwargs):
@@ -103,11 +119,24 @@ class ProjectWorkspaceMixin:
     def outcomes(self, request, pk=None):
         return Response(outcomes(self.get_object(), request.user))
 
+    @extend_schema(responses={200: EarnedValueSerializer, 204: None})
+    @action(detail=True, pagination_class=None, methods=["get"], url_path="earned-value")
+    def earned_value(self, request, pk=None):
+        from .evm import earned_value
+
+        project = self.get_object()
+        result = earned_value(project, request.user, workspace_data(project, request.user)["tasks"])
+        if result is None:
+            return Response(status=204)
+        return Response(
+            EarnedValueSerializer({**result, "baseline": result["baseline"] and result["baseline"].pk}).data
+        )
+
     @extend_schema(request=MoveCardSerializer, responses=WorkspaceSerializer)
     @action(detail=True, pagination_class=None, methods=["post"], url_path="kanban/move")
     def move(self, request, pk=None):
         project = self._view_project("kanban")
-        payload = MoveCardSerializer(data=request.data)
+        payload = MoveCardSerializer(data=request.data, context={"request": request, "project": project})
         payload.is_valid(raise_exception=True)
         if payload.validated_data["task"].project_id != project.pk:
             raise PermissionDenied(gettext("This task belongs to another project."))
@@ -140,7 +169,7 @@ class ProjectWorkspaceMixin:
         project = self.get_object()
         require_detail(request.user, project)
         # Snapshots retain historical access-sensitive titles, so only expose to viewers of every task.
-        if any(not can_view_task(request.user, task) for task in project.tasks.all()):
+        if not can_view_tasks(request.user, project.tasks.all()):
             raise PermissionDenied(gettext("The baseline contains restricted tasks."))
         if request.method == "POST":
             payload = BaselineInputSerializer(data=request.data)
@@ -162,18 +191,27 @@ class ProjectWorkspaceMixin:
         project = self.get_object()
         require_detail(request.user, project)
         if request.method == "POST":
-            payload = DependencySerializer(data=request.data)
+            payload = DependencySerializer(
+                data=request.data, context={"request": request, "project": project}
+            )
             payload.is_valid(raise_exception=True)
             if payload.validated_data["successor"].project_id != project.pk:
                 raise ValidationError(gettext("The successor must belong to the project."))
             run(save_dependency, actor=request.user, **payload.validated_data)
-        records = [
-            d
-            for d in TaskDependency.objects.filter(successor__project=project).select_related(
-                "predecessor", "successor"
+        dependencies = list(
+            TaskDependency.objects.filter(successor__project=project)
+            .select_related("predecessor", "successor__project")
+            .prefetch_related(
+                "predecessor__activities", "successor__activities", "successor__project__calendar_exceptions"
             )
-            if can_view_task(request.user, d.predecessor) and can_view_task(request.user, d.successor)
-        ]
+        )
+        endpoint_ids = {pk for d in dependencies for pk in (d.predecessor_id, d.successor_id)}
+        visible = set(
+            task_queryset_for_user(request.user, Task.objects.filter(pk__in=endpoint_ids)).values_list(
+                "pk", flat=True
+            )
+        )
+        records = [d for d in dependencies if d.predecessor_id in visible and d.successor_id in visible]
         return Response(DependencySerializer(records, many=True).data)
 
     @extend_schema(
@@ -193,8 +231,17 @@ class ProjectWorkspaceMixin:
         url_path=r"dependencies/(?P<dependency_pk>[0-9a-f-]+)",
     )
     def dependency_edit(self, request, pk=None, dependency_pk=None):
-        instance = get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=self.get_object())
-        payload = DependencySerializer(instance, data=request.data, partial=True)
+        project = self.get_object()
+        instance = get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=project)
+        remove = request.method == "DELETE"
+        # Removal only carries its justification; the endpoints are always the stored ones.
+        payload = (
+            JustificationSerializer(data=request.data)
+            if remove
+            else DependencySerializer(
+                instance, data=request.data, partial=True, context={"request": request, "project": project}
+            )
+        )
         payload.is_valid(raise_exception=True)
         values = {
             "predecessor": instance.predecessor,
@@ -209,12 +256,10 @@ class ProjectWorkspaceMixin:
             save_dependency,
             actor=request.user,
             instance=instance,
-            remove=request.method == "DELETE",
+            remove=remove,
             **values,
         )
-        return (
-            Response(DependencySerializer(obj).data) if request.method != "DELETE" else Response(status=204)
-        )
+        return Response(DependencySerializer(obj).data) if not remove else Response(status=204)
 
     @extend_schema(request=DecisionSerializer, responses=RECORD_SERIALIZERS["changes"])
     @action(
@@ -237,21 +282,30 @@ def record_endpoint(kind, *, detail=False):
 
     def endpoint(self, request, pk=None, record_pk=None):
         project = self.get_object()
-        require_detail(request.user, project)
+        if kind == "changes" and request.method == "GET":
+            if not can_view_project_changes(request.user, project):
+                raise PermissionDenied
+        else:
+            require_detail(request.user, project)
         queryset = resource_queryset(kind, project)
+        if kind == "costs":
+            # Same visibility as the HTML record list: costs of restricted deliveries stay hidden.
+            queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user)).select_related(
+                "delivery"
+            )
+        elif kind == "risks":
+            queryset = queryset.select_related("project__manager", "institutional_risk")
         instance = get_object_or_404(queryset, pk=record_pk) if detail else None
         if request.method == "DELETE":
-            reason = request.data.get("justification", "")
-            if not isinstance(reason, str):
-                raise ValidationError(gettext("Invalid justification."))
+            payload = JustificationSerializer(data=request.data)
+            payload.is_valid(raise_exception=True)
             run(
                 remove_resource,
                 actor=request.user,
                 project=project,
                 kind=kind,
                 instance=instance,
-                justification=reason,
-                preview_token=request.data.get("preview_token"),
+                **payload.validated_data,
             )
             return Response(status=204)
         if request.method != "GET":

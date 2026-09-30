@@ -95,6 +95,13 @@ def can_view_project_detail(user, project: Project) -> bool:
     )
 
 
+def can_view_project_changes(user, project: Project) -> bool:
+    """Portfolio approvers may review changes without gaining project-detail access."""
+    return can_view_project_detail(user, project) or has_action_capability(
+        user, CapabilityCode.PROJECTS_MANAGE, "approve", unit_id=_scope_value(project.unit_id)
+    )
+
+
 def can_view_project_summary(user, project: Project) -> bool:
     return has_action_capability(
         user,

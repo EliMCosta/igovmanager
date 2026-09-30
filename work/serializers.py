@@ -514,6 +514,8 @@ class TaskSerializer(serializers.ModelSerializer):
             "earliest_start",
             "deadline",
             "estimated_hours",
+            "percent_complete",
+            "custom_values",
             "preview_token",
             "schedule_warnings",
             "overdue",

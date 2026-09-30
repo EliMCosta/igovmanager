@@ -29,8 +29,9 @@
   {% if can_assign_members %}{% module_link "management:project-member-add" hide %}
   <form method="post" action="{% scope_link %}{% url 'management:project-member-add' project.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-2 mb-4">
     {% csrf_token %}
-    <div class="col-span-12 md:col-span-5">{{ member_form.user.label_tag }}{{ member_form.user }}</div>
-    <div class="col-span-12 md:col-span-5">{{ member_form.unit.label_tag }}{{ member_form.unit }}</div>
+    <div class="col-span-12 md:col-span-4">{{ member_form.user.label_tag }}{{ member_form.user }}</div>
+    <div class="col-span-12 md:col-span-4">{{ member_form.unit.label_tag }}{{ member_form.unit }}</div>
+    <div class="col-span-12 md:col-span-2">{{ member_form.allocation_percent.label_tag }}{{ member_form.allocation_percent }}</div>
     <div class="col-span-12 md:col-span-2 self-end"><button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Add" %}</button></div>
   </form>
   {% endmodule_link %}{% endif %}

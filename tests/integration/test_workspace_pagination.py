@@ -98,11 +98,11 @@ def test_kanban_batches_have_full_counts_and_next_unloaded_anchor(client, projec
     client.force_login(actor)
     url = reverse("management:project-workspace", args=[project.pk, "kanban"])
     first = client.get(url)
-    cards = dict((status, cards) for status, _, cards in first.context["columns"])["TODO"]
+    cards = dict((status, cards) for status, _, cards, _limit in first.context["columns"])["TODO"]
     assert len(cards) == 30
     assert cards.paginator.count == 65
     second = client.get(url, {"page_TODO": 2})
-    next_cards = dict((status, cards) for status, _, cards in second.context["columns"])["TODO"]
+    next_cards = dict((status, cards) for status, _, cards, _limit in second.context["columns"])["TODO"]
     assert cards.next_task == next_cards[0]["id"]
     assert first.context["board_version"] == second.context["board_version"]
     Task.objects.filter(pk=next_cards[0]["id"]).update(title="Changed concurrently")

@@ -5,9 +5,33 @@
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     return node;
   };
+  const pinned = new WeakSet();
+  // Keep labels of bars that start before the visible edge readable while scrolling.
+  function pinLabels(container) {
+    const left = container.scrollLeft;
+    for (const label of container.querySelectorAll(".bar-wrapper .bar-label:not(.big), .project-delivery-label")) {
+      const bar = label.closest(".bar-wrapper").querySelector(".bar");
+      const x = Number(bar.getAttribute("x")), width = Number(bar.getAttribute("width")), labelWidth = label.getBBox().width;
+      // Frappe anchors labels at their start; inner labels never leave their bar.
+      const start = Math.max(x, left), preferred = label.classList.contains("project-delivery-label") ? start + 6 : start + (x + width - start - labelWidth) / 2;
+      label.setAttribute("x", Math.max(x + 6, Math.min(preferred, x + width - labelWidth - 6)));
+    }
+  }
   function render(host, tasks) {
     const canvas = host.querySelector("svg.gantt");
     if (!canvas) return;
+    const container = canvas.closest(".gantt-container");
+    if (container && !pinned.has(container)) {
+      pinned.add(container);
+      // Moving SVG labels during a scroll trails the compositor by a frame and shakes; settle them once it stops.
+      let settle, left = container.scrollLeft;
+      container.addEventListener("scroll", () => {
+        if (container.scrollLeft === left) return;
+        left = container.scrollLeft; clearTimeout(settle);
+        settle = setTimeout(() => pinLabels(container), 90);
+      }, { passive: true });
+    }
+    if (container) requestAnimationFrame(() => pinLabels(container));
     canvas.querySelectorAll(".project-package-shadows, .project-delivery-summary, .project-delivery-label, .project-package-summary, .project-package-label").forEach(node => node.remove());
     const wrappers = new Map([...canvas.querySelectorAll(".bar-wrapper")].map(node => [node.dataset.id, node]));
     const byId = new Map(tasks.map(task => [task.id, task]));
@@ -69,5 +93,23 @@
       }));
     }
   }
-  window.GanttGroups = { render };
+  const synced = new WeakMap(), followed = new WeakSet();
+  // One vertical position for the list and the chart. Writes skip sub-pixel echoes, which would otherwise
+  // bounce between the panes and interrupt smooth scrolling on fractional device pixel ratios.
+  function syncRows(list, container) {
+    if (!list || !container) return;
+    const follow = (from, to) => { if (Math.abs(to().scrollTop - from.scrollTop) >= 1) to().scrollTop = from.scrollTop; };
+    if (!synced.has(list)) list.addEventListener("scroll", () => follow(list, () => synced.get(list)), { passive: true });
+    synced.set(list, container);
+    if (!followed.has(container)) {
+      followed.add(container);
+      container.addEventListener("scroll", () => { if (synced.get(list) === container) follow(container, () => list); }, { passive: true });
+    }
+    // Equal scroll ranges keep the last rows aligned when either pane reaches the bottom.
+    list.style.paddingBottom = "";
+    const gap = (container.scrollHeight - container.clientHeight) - (list.scrollHeight - list.clientHeight);
+    if (gap) list.style.paddingBottom = `${Math.max(0, parseFloat(getComputedStyle(list).paddingBottom) + gap)}px`;
+    list.scrollTop = container.scrollTop;
+  }
+  window.GanttGroups = { render, syncRows };
 })();

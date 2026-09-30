@@ -1,6 +1,7 @@
 """Optional Scrum planning artifacts; execution remains in Task."""
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils.translation import gettext, gettext_lazy
 
@@ -32,6 +33,16 @@ class BacklogItem(TimeStampedUUIDModel):
         choices=BacklogState.choices,
         default=BacklogState.PENDING,
         verbose_name=gettext_lazy("Status"),
+    )
+    story_points = models.PositiveSmallIntegerField(
+        gettext_lazy("Story points"),
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(1000)],
+        help_text=gettext_lazy("Relative size estimate; drives sprint capacity, burndown and velocity."),
+    )
+    completed_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Accepted at")
     )
 
     class Meta:
@@ -94,6 +105,13 @@ class Sprint(TimeStampedUUIDModel):
     )
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
     cancellation_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Cancellation reason"))
+    capacity_points = models.PositiveSmallIntegerField(
+        gettext_lazy("Capacity (story points)"),
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(10000)],
+        help_text=gettext_lazy("Optional. How many story points the team expects to complete."),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Sprint")

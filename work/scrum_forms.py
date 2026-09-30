@@ -16,6 +16,13 @@ class BacklogForm(StyledFormMixin, forms.Form):
     delivery_id = forms.ModelChoiceField(
         label=gettext_lazy("Existing delivery"), queryset=Task.objects.none(), required=False
     )
+    story_points = forms.IntegerField(
+        label=gettext_lazy("Story points"),
+        min_value=0,
+        max_value=1000,
+        required=False,
+        help_text=gettext_lazy("Relative size estimate; drives sprint capacity, burndown and velocity."),
+    )
 
     def __init__(self, *args, instance, actor, existing=False, **kwargs):
         self.existing = existing
@@ -47,7 +54,7 @@ class BacklogForm(StyledFormMixin, forms.Form):
 class SprintForm(StyledModelForm):
     class Meta:
         model = Sprint
-        fields = ["title", "goal", "start_date", "end_date"]
+        fields = ["title", "goal", "start_date", "end_date", "capacity_points"]
         widgets = {
             "goal": forms.Textarea(attrs={"rows": 3}),
             "start_date": forms.DateInput(attrs={"type": "date"}),

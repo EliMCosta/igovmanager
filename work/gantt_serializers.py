@@ -38,6 +38,7 @@ class GanttOperationSerializer(serializers.Serializer):
     parent = serializers.UUIDField(required=False, allow_null=True)
     structure_type = serializers.ChoiceField(choices=["ACTIVITY", "MILESTONE"], required=False)
     acceptance_criteria = serializers.CharField(required=False, allow_blank=True)
+    custom_values = serializers.DictField(child=serializers.JSONField(), required=False)
     from .models import TaskStatus
 
     target_status = serializers.ChoiceField(choices=TaskStatus.choices, required=False)
@@ -60,6 +61,7 @@ class GanttOperationSerializer(serializers.Serializer):
                     "required_capability",
                     "parent",
                     "acceptance_criteria",
+                    "custom_values",
                     "scheduling_mode",
                     "working_duration",
                     "earliest_start",
@@ -70,7 +72,7 @@ class GanttOperationSerializer(serializers.Serializer):
             "calendar": ({"date", "working", "label"}, {"justification"}),
             "remove_calendar": ({"justification"}, set()),
             "recalculate": (set(), set()),
-            "update": ({"title"}, set()),
+            "update": ({"title"}, {"custom_values"}),
             "dates": ({"start", "end"}, set()),
             "assign": ({"assignee"}, {"justification"}),
             "transition": (set(), {"action", "target_status", "justification"}),
@@ -118,6 +120,7 @@ class GanttEditorSerializer(WorkspaceSerializer):
     users = serializers.ListField(child=serializers.DictField())
     roles = serializers.ListField(child=serializers.DictField())
     capabilities = serializers.ListField(child=serializers.DictField())
+    custom_fields = serializers.ListField(child=serializers.DictField())
 
 
 class GanttResultSerializer(serializers.Serializer):

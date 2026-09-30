@@ -134,3 +134,14 @@ class ScheduleForm(StyledFormMixin, forms.Form):
 class BaselineForm(StyledFormMixin, forms.Form):
     title = forms.CharField(label=gettext_lazy("Title"), max_length=160)
     justification = forms.CharField(label=gettext_lazy("Reason"), widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class MSProjectImportForm(StyledFormMixin, forms.Form):
+    file = forms.FileField(
+        label=gettext_lazy("Microsoft Project XML file"),
+        help_text=gettext_lazy(
+            "Save the schedule in MS Project as XML (up to 5 MB). Structure, dates, durations, deadlines "
+            "and dependencies are appended to this project; progress is not imported."
+        ),
+        widget=forms.ClearableFileInput(attrs={"accept": ".xml,application/xml,text/xml"}),
+    )

@@ -1,0 +1,12 @@
+{% load i18n %}
+<section class="panel mt-4" aria-labelledby="resource-load-title">
+  <h2 id="resource-load-title">{% translate "Workload and capacity" %}</h2>
+  <p class="text-sm text-muted">{% translate "Only tasks you can view are included in the workload totals." %}</p>
+  <p class="text-sm text-muted">{% translate "Planned hours per week: this project / all projects. Remaining estimated work spreads over the task's working days; tasks without an estimate count a full working day. A week is flagged when all projects exceed the person's working hours or this project exceeds their allocation." %}</p>
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table align-middle resource-load">
+    <thead><tr><th scope="col">{% translate "Person" %}</th>{% for week in resource_load.weeks %}<th scope="col">{{ week|date:"SHORT_DATE_FORMAT" }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in resource_load.rows %}<tr><th scope="row">{{ row.user.get_full_name|default:row.user.username }} <small class="text-muted">{{ row.allocation }}%</small></th>
+      {% for cell in row.weeks %}<td{% if cell.overallocated %} class="is-overallocated"{% endif %} title="{% blocktranslate with allocated=cell.allocated_hours capacity=cell.capacity_hours %}Allocated {{ allocated }} h of {{ capacity }} h{% endblocktranslate %}">{{ cell.project_hours }} / {{ cell.total_hours }} h{% if cell.overallocated %} <span class="project-text-overdue">{% translate "Overallocated" %}</span>{% endif %}</td>{% endfor %}
+    </tr>{% empty %}<tr><td colspan="{{ resource_load.weeks|length|add:1 }}">{% translate "No team members." %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>

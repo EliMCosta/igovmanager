@@ -4,7 +4,9 @@ from threading import Barrier
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import close_old_connections, connection
+from django.http import Http404
 from django.urls import reverse
+from django.utils import timezone
 
 from tests.support.client import without_analysis_html
 from tests.support.project_workspace import project_setup as project_setup
@@ -15,7 +17,7 @@ from tests.support.scrum import scrum_setup as _fixture_scrum_setup
 from tests.support.scrum import sprint_for as sprint_for
 from work.models import BacklogItem, ProjectMember, Sprint, SprintItem
 from work.project_services import ProjectConflict
-from work.scrum_services import save_scrum, scrum_data
+from work.scrum_services import save_scrum, scrum_data, sprint_report, velocity
 from work.services import transition_task, update_project, update_task
 
 scrum_setup = _fixture_scrum_setup
@@ -615,3 +617,47 @@ def test_accepted_delivery_cannot_lose_descendants_to_another_project(scrum_setu
     act(actor, project, "reopen", item=item.pk)
     child = update_task(actor=actor, task=child, project=other, parent=None)
     assert child.project_id == other.pk
+
+
+def test_hidden_scrum_data_is_not_served(project_setup):  # noqa: F811
+    actor, project = project_setup
+    assert not project.scrum_visible
+    with pytest.raises(Http404):
+        scrum_data(project, actor)
+
+
+def test_open_milestone_blocks_item_completion(scrum_setup):
+    actor, project = scrum_setup
+    item = item_for(actor, project)
+    day = timezone.localdate()
+    task_for(
+        actor, project, "Gate", structure_type="MILESTONE", parent=item.delivery, start_date=day, due_date=day
+    )
+    with pytest.raises(ValidationError, match="open tasks"):
+        act(actor, project, "complete", item=item.pk)
+
+
+def test_story_points_drive_burndown_and_velocity(scrum_setup):
+    actor, project = scrum_setup
+    small = save_scrum(
+        actor=actor, project=project, kind="backlog", values={"title": "Small", "story_points": 3}
+    )
+    large = save_scrum(
+        actor=actor, project=project, kind="backlog", values={"title": "Large", "story_points": 5}
+    )
+    sprint = sprint_for(actor, project, capacity_points=6)
+    for item in (small, large):
+        act(actor, project, "allocate", sprint=sprint.pk, item=item.pk)
+    act(actor, project, "start", sprint=sprint.pk)
+    act(actor, project, "complete", item=small.pk)
+    sprint.refresh_from_db()
+    report = sprint_report(sprint, actor)
+    assert (report["committed"], report["completed"], report["capacity"]) == (8, 3, 6)
+    today = next(day for day in report["burndown"] if day["date"] == timezone.localdate())
+    assert today["remaining"] == 5 and report["burndown"][0]["ideal"] == 8
+    assert report["burndown"][-1]["ideal"] == 0
+    act(actor, project, "close", sprint=sprint.pk)
+    sprint.refresh_from_db()
+    assert sprint_report(sprint, actor)["completed"] == 3  # from the closing snapshot
+    assert velocity(project, actor)["average"] == 3
+    assert scrum_data(project, actor)["average_velocity"] == 3

@@ -5,7 +5,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext
+from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext, pgettext_lazy
 
 from core.issues import Issue
 from core.localization import format_money
@@ -156,6 +156,17 @@ def schedule_renewal_alerts() -> dict:
     return {"created": created, "date": today.isoformat()}
 
 
+# Tab labels agree with the plural "contracts" noun in gendered languages.
+CONTRACT_STATUS_TABS = [
+    (ContractStatus.NORMAL, pgettext_lazy("contract status tab", "Active")),
+    (ContractStatus.RENEWING, pgettext_lazy("contract status tab", "Renewal")),
+    (ContractStatus.NEW_PROCUREMENT, pgettext_lazy("contract status tab", "New procurement")),
+    (ContractStatus.WILL_NOT_RENEW, pgettext_lazy("contract status tab", "Will not renew")),
+    (ContractStatus.CLOSED, pgettext_lazy("contract status tab", "Closed")),
+    (ContractStatus.SUSPENDED, pgettext_lazy("contract status tab", "Suspended")),
+]
+
+
 def filter_contracts(queryset, actor, params, *, today=None):
     """Shared contract-list/export filters over an already authorized queryset."""
     from datetime import timedelta
@@ -181,8 +192,9 @@ def filter_contracts(queryset, actor, params, *, today=None):
     status_tabs = status_tabs_context(
         params,
         parameter="status",
-        choices=ContractStatus.choices,
+        choices=CONTRACT_STATUS_TABS,
         clear_url=reverse("management:contract-list"),
+        all_label=pgettext("contract status tab", "All"),
         default=ContractStatus.NORMAL,
         conflicts={
             "focus": {

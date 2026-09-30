@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -23,6 +23,7 @@ from .models import TERMINAL_TASK_STATUSES, Task, TaskStatus, priority_rank
 from .permissions import can_view_task, task_queryset_for_user
 from .project_services import ProjectConflict, lock_graph
 from .services import transition_task
+from .workspace_facts import WorkspaceFacts
 
 ACTION_LABELS = {
     "start": gettext_lazy("Start / resume"),
@@ -67,7 +68,10 @@ def task_columns(request, tasks):
         view_all_url = ""
         if status in TERMINAL_TASK_STATUSES:
             view_all_url = _view_all_url(request, status)
-            column_tasks = column_tasks.filter(updated_at__gte=recent_cutoff)
+            # Recently closed, not recently edited; legacy rows without closed_at fall back to updated_at.
+            column_tasks = column_tasks.filter(
+                Q(closed_at__gte=recent_cutoff) | Q(closed_at__isnull=True, updated_at__gte=recent_cutoff)
+            )
         total = column_tasks.count()
         parameter = f"page_{status.lower()}"
         try:
@@ -76,13 +80,6 @@ def task_columns(request, tasks):
             page = 1
         limit = min(page * 20, total)
         cards = list(column_tasks[:limit])
-        grouped = set(
-            Task.objects.filter(parent_id__in=[t.pk for t in cards]).values_list("parent_id", flat=True)
-        )
-        for task in cards:
-            task_capabilities = capabilities(request.user, task, grouped)
-            task.transitions = task_capabilities["transitions"]
-            task.board_actions = [(a, ACTION_LABELS[a]) for a in task_capabilities["actions"]]
         query = request.GET.copy()
         query[parameter] = str(page + 1)
         columns.append(
@@ -95,6 +92,18 @@ def task_columns(request, tasks):
                 "view_all_url": view_all_url,
             }
         )
+    # Load hierarchy, dependencies and workflow policies once for every card on the page.
+    cards = [task for column in columns for task in column["cards"]]
+    ids = [task.pk for task in cards]
+    grouped = set(Task.objects.filter(parent_id__in=ids).values_list("parent_id", flat=True))
+    projects = {task.project_id: task.project for task in cards if task.project_id}
+    facts = WorkspaceFacts(projects.values(), task_ids=ids) if projects else None
+    for task in cards:
+        if task.project_id:
+            task.project = projects[task.project_id]
+        task_capabilities = capabilities(request.user, task, grouped, facts=facts)
+        task.transitions = task_capabilities["transitions"]
+        task.board_actions = [(a, ACTION_LABELS[a]) for a in task_capabilities["actions"]]
     return columns
 
 
