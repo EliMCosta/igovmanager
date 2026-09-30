@@ -146,9 +146,8 @@ def portfolio_issues(project, actor):
 def planning_issues(project):
     """Why starting (or reopening) the project would fail the planning gate, if it would.
 
-    Each issue links to where it is fixed: a per-action reason from ``require_actions``
-    already carries its own link, and the generic "no linked action" message gets one
-    to this project's settings, where the link is created.
+    Preserve per-action links and direct unlinked projects to planning, where a
+    planning manager can associate the project with an action's execution.
     """
     if project.status not in {"PLANNED", "COMPLETED"} or not project.pk:
         return []
@@ -160,9 +159,17 @@ def planning_issues(project):
     try:
         pdca.require_project(project)
     except ValidationError as exc:
-        settings_url = reverse("management:project-edit", args=[project.pk])
+        planning_url = reverse("management:planning-tactical-list")
+        # Only an unlinked project gets the "link it" hint; linked ones fail on scope or authorization.
+        hint = (
+            []
+            if project.planning_action_links.exists()
+            else [gettext("A planning manager can link this project in the plan action's execution links.")]
+        )
         return [
-            error.message if isinstance(error.message, Issue) else Issue(str(error.message), url=settings_url)
+            error.message
+            if isinstance(error.message, Issue)
+            else Issue(" ".join([str(error.message), *hint]), url=planning_url)
             for error in exc.error_list
         ]
     return []

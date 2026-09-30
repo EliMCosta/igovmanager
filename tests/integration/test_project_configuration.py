@@ -373,7 +373,10 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
     actor, project = setup_project
     project = update_project(actor=actor, project=project, services=[service_for(project, owner=actor)])
     assert portfolio_issues(project, actor) == []
-    assert planning_issues(project)
+    issues = planning_issues(project)
+    assert issues
+    assert all(issue.url == reverse("management:planning-tactical-list") for issue in issues)
+    assert "A planning manager can link this project" in str(issues[0])
     client.force_login(actor)
     body = without_analysis_html(
         client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
@@ -422,3 +425,14 @@ def test_portfolio_requirement_follows_enabled_catalog_modules(setup_project):
     assert portfolio_issues(project, actor)
     ModuleConfiguration.objects.create(disabled_keys=["products", "services"])
     assert portfolio_issues(project, actor) == []
+
+
+def test_planning_gate_scope_change_does_not_ask_to_link_again(setup_project):
+    actor, project = setup_project
+    project = update_project(actor=actor, project=project, services=[service_for(project, owner=actor)])
+    plan_execution(project=project)
+    project.planning_action_links.update(scope_snapshot={})
+
+    issues = planning_issues(project)
+    assert any("The work scope changed" in str(issue) for issue in issues)
+    assert not any("A planning manager can link this project" in str(issue) for issue in issues)

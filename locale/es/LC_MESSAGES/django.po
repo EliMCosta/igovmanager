@@ -37913,3 +37913,9 @@ msgstr "Abrir planificación"
 
 msgid "Starting it requires a link to an authorized plan action, made from the action's execution links."
 msgstr "Para iniciarla, se requiere un vínculo con una acción del plan autorizada, realizado en los vínculos de ejecución de la acción."
+
+msgid "A planning manager can link this project in the plan action's execution links."
+msgstr "Un gestor de planificación puede vincular este proyecto en los vínculos de ejecución de la acción del plan."
+
+msgid "Your export is queued. Processing has not started yet."
+msgstr "Su exportación está en la cola. El procesamiento aún no ha comenzado."

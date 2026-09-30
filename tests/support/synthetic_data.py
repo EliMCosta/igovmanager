@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import CommandError
 from django.db import transaction
@@ -3403,6 +3404,8 @@ def _seed_glpi(context: SyntheticContext) -> None:
 
 
 def _verify_execution_data() -> None:
+    from governance.services.pdca import require_project
+
     software = Project.objects.filter(code="ACE-PRJ-03", approach="SCRUM", scrum_enabled=True).first()
     if software is None or software.manager_role != "SCRUM_MASTER" or not software.product_managers.exists():
         raise CommandError("Scrum software project missing or incomplete in the dataset.")
@@ -3425,6 +3428,12 @@ def _verify_execution_data() -> None:
     projects = Project.objects.filter(code__startswith="ACE-PRJ-")
     for project in projects:
         project.full_clean()
+        try:
+            require_project(project)
+        except ValidationError as exc:
+            raise CommandError(
+                f"Execution planning is not ready for {project.code}: {' '.join(exc.messages)}"
+            ) from exc
         if not (
             project.tasks.filter(structure_type="PACKAGE", children__isnull=False).exists()
             and project.tasks.filter(structure_type="MILESTONE").exists()

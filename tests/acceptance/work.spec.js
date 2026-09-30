@@ -2,10 +2,19 @@ const { expect, test } = require("@playwright/test");
 
 const { login, paginatedResults, resetSession, reveal } = require("./helpers");
 
+async function loginInEnglish(page, username) {
+  await login(page, username);
+  if ((await page.locator("html").getAttribute("lang")) === "en") return;
+  await page.locator("[data-preferences] summary").click();
+  await page.locator("#language-select").selectOption("en");
+  await page.locator(".language-selector button[type=submit]").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+}
+
 test("projects and tasks integrate navigation, filters, and work queues", async ({
   page,
 }) => {
-  await login(page, "operator.local");
+  await loginInEnglish(page, "operator.local");
 
   let response = await page.goto("/manage/tasks/");
   expect(response.status()).toBe(200);
@@ -44,7 +53,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("dialog", dialog => dialog.accept());
-  const transitionForm = status => page.locator('form[action$="/transition/"]').filter({
+  const transitionForm = status => page.locator('form[action*="/transition/"]').filter({
     has: page.locator(`input[name="target_status"][value="${status}"]`),
   });
   async function openTransitions() {
@@ -61,7 +70,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
     if (reason) await form.locator('[name="justification"]').fill(reason);
     await form.locator('button[type="submit"]').click();
   }
-  await login(page, "operator.local");
+  await loginInEnglish(page, "operator.local");
   const actionsResponse = await page.request.get("/api/v1/management/planning/actions/");
   expect(actionsResponse.status()).toBe(200);
   const action = paginatedResults(await actionsResponse.json()).find(item => item.code === "ACE-ACAO-01");
@@ -79,21 +88,28 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await (await reveal(page.locator("#id_planned_end"))).fill(action.planned_end);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(projectTitle);
-  const projectUrl = page.url().split("#")[0];
-  const projectId = new URL(projectUrl).pathname.split("/").filter(Boolean).at(-1);
+  const projectUrl = new URL(page.url()).pathname;
+  const projectId = projectUrl.split("/").filter(Boolean).at(-1);
+  await page.goto(`${projectUrl}edit/`);
+  const planningIssues = page.locator("#project-activation-issues");
+  await expect(planningIssues).toContainText("A planning manager can link this project");
+  await expect(planningIssues.getByRole("link", { name: "Fix", exact: true })).toHaveAttribute(
+    "href", /^\/manage\/management\/planning\/(?:\?|$)/,
+  );
+  await expect(page.getByRole("button", { name: "Start Project", exact: true })).toBeDisabled();
   await resetSession(page);
-  await login(page, "bruno.governanca");
+  await loginInEnglish(page, "bruno.governanca");
   const linkResponse = await page.goto(`/manage/management/planning/actions/${action.id}/projects/`);
   expect(linkResponse.status()).toBe(200);
   await page.locator('select[name="project"]').selectOption(projectId);
   await page.getByRole("button", { name: "Link Project", exact: true }).click();
   await expect(page.getByRole("link", { name: new RegExp(projectTitle) })).toBeVisible();
   await resetSession(page);
-  await login(page, "operator.local");
+  await loginInEnglish(page, "operator.local");
   await page.goto(`${projectUrl}edit/`);
   await page.locator('[data-task-workflow] [name="require_checklist"]').check();
   await page.locator('[data-task-workflow] button[type="submit"]').click();
-  await page.locator('form[action$="/activate/"] button').click();
+  await page.locator('form[action*="/activate/"] button').click();
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
   await page.getByLabel(/Title/).fill(taskTitle);
@@ -101,20 +117,20 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();
-  await page.locator('form[action$="/checklist/add/"] input[name="title"]').fill("Check the result");
-  await page.locator('form[action$="/checklist/add/"] button').click();
+  await page.locator('form[action*="/checklist/add/"] input[name="title"]').fill("Check the result");
+  await page.locator('form[action*="/checklist/add/"] button').click();
   await expect(await openTransitions()).toContainText("Complete all items in the checklist.");
   await expect(transitionForm("DONE")).toHaveCount(0);
   await page.goto(`${projectUrl}edit/`);
-  await page.locator('form[action$="/complete/"] button').click();
+  await page.locator('form[action*="/complete/"] button').click();
   await expect(page.getByRole("alert")).toContainText("Close all tasks");
   await page.goto(taskUrl);
   await transition("IN_PROGRESS");
   await transition("BLOCKED", "Waiting for environment access");
   await expect(page.locator(".content-heading")).toContainText("Blocked");
   await transition("IN_PROGRESS");
-  await page.locator('form[action*="/checklist/"][action$="/toggle/"] button').click();
-  await page.locator('form[action$="/comment/"] textarea').fill("Result checked by the team.");
+  await page.locator('form[action*="/checklist/"][action*="/toggle/"] button').click();
+  await page.locator('form[action*="/comment/"] textarea').fill("Result checked by the team.");
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.getByText("Result checked by the team.", { exact: true })).toBeVisible();
   for (const width of [390, 768, 1440]) {
@@ -127,7 +143,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await expect(page.locator(".content-heading")).toContainText("Completed");
   await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
   await page.goto(`${projectUrl}edit/`);
-  await page.locator('form[action$="/complete/"] button').click();
+  await page.locator('form[action*="/complete/"] button').click();
   await expect(page.locator("header.content-heading")).toContainText("Completed");
   expect(errors).toEqual([]);
 });

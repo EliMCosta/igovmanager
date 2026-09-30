@@ -524,6 +524,18 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     from work.models import Project, TaskStatus
 
     project = Project.objects.get(code="ACE-PRJ-01")
+    action = project.planning_action_links.get().action
+    original_scope = action.execution_scope
+    type(action).objects.filter(pk=action.pk).update(execution_scope="")
+    with pytest.raises(CommandError, match="Execution planning is not ready"):
+        synthetic._verify_execution_data()
+    type(action).objects.filter(pk=action.pk).update(execution_scope=original_scope)
+    solution = action.solution
+    type(solution).objects.filter(pk=solution.pk).update(state="DRAFT")
+    with pytest.raises(CommandError, match="Execution planning is not ready"):
+        synthetic._verify_execution_data()
+    type(solution).objects.filter(pk=solution.pk).update(state="SELECTED")
+    synthetic._verify_execution_data()
     assert project.planning_action_links.get().action.plan_revision_id == revision.pk
     assert project.institutional_objective_id == context.institutional_objective_version.objective_id
     assert set(project.tasks.values_list("status", flat=True)) == set(TaskStatus.values)
