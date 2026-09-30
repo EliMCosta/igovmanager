@@ -382,3 +382,85 @@ def test_project_and_member_pickers_list_only_people_with_a_role(unit, other_uni
     assert manager in managers and foreign not in managers and roleless not in managers
     members = set(ProjectMemberForm().fields["user"].queryset)
     assert {manager, foreign} <= members and roleless not in members
+
+
+def test_new_pool_policy_form_accepts_scope_and_requirement(client, unit, user_factory):
+    from core.models import AccessRole
+    from work.models import TaskPoolPolicy
+
+    admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
+    client.force_login(admin)
+    url = reverse("management:pool-policy-create")
+    page = client.get(url).content.decode()
+    assert 'name="required_role" disabled' not in page and 'disabled name="required_role"' not in page
+    role = AccessRole.objects.get(code=Role.SERVICE_ARCHITECT)
+    missing = client.post(url, {"unit": unit.pk, "self_claim_enabled": "on"})
+    assert "work_pool_exact_requirement" not in missing.content.decode()
+    response = client.post(url, {"unit": unit.pk, "required_role": role.pk, "self_claim_enabled": "on"})
+    assert response.status_code == 302
+    assert TaskPoolPolicy.objects.get(unit=unit, required_role=role).self_claim_enabled
+
+
+def test_project_lead_must_manage_projects_and_picker_shows_names(client, unit, user_factory):
+    from datetime import timedelta
+
+    from django.core.exceptions import ValidationError
+    from django.utils import timezone
+
+    from work.services import create_project
+
+    manager, auditor = user_factory(role=Role.PROJECT_MANAGER), user_factory(role=Role.AUDITOR)
+    for user, (first, last) in ((manager, ("Pat", "Lead")), (auditor, ("Aud", "Itor"))):
+        user.first_name, user.last_name = first, last
+        user.save(update_fields=["first_name", "last_name"])
+    values = {
+        "code": "LEAD",
+        "title": "Lead check",
+        "description": "Scope",
+        "unit": unit,
+        "planned_start": timezone.localdate(),
+        "planned_end": timezone.localdate() + timedelta(days=10),
+    }
+    with pytest.raises(ValidationError, match="needs access to projects"):
+        create_project(actor=manager, manager=auditor, **values)
+    client.force_login(manager)
+    page = client.get(reverse("management:project-create")).content.decode()
+    assert "Pat Lead" in page and "Aud Itor" not in page
+
+
+def test_assignee_picker_only_offers_people_meeting_the_requirement(unit, user_factory):
+    from work.permissions import task_assignee_queryset
+
+    admin = user_factory(role=Role.ADMIN)
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(architect, unit=unit)
+    grant_work_management(reader, unit=unit)
+    role = architect.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
+    task = create_task(actor=admin, title="Pool review", unit=unit, required_role=role)
+    offered = set(task_assignee_queryset(task))
+    assert architect in offered and reader not in offered
+
+
+def test_eligible_person_learns_why_a_pool_task_cannot_be_claimed(client, unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(architect, unit=unit)
+    role = architect.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
+    task = create_task(actor=admin, title="Pool review", unit=unit, required_role=role)
+    client.force_login(architect)
+    page = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert "no task pool policy allows taking on tasks" in page
+
+
+def test_new_task_action_only_shows_to_people_who_can_create(client, user_factory):
+    reader = user_factory(role=Role.VIEWER)
+    client.force_login(reader)
+    page = client.get(reverse("management:task-list")).content.decode()
+    assert reverse("management:task-create") not in page
+    manager = user_factory(role=Role.PROJECT_MANAGER)
+    client.force_login(manager)
+    assert reverse("management:task-create") in client.get(reverse("management:task-list")).content.decode()

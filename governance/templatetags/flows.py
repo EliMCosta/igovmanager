@@ -1,6 +1,7 @@
 from django import template
 from django.db.models import Case, IntegerField, Value, When
 
+from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from work import flows
 from work.flow_models import FlowRun, FlowRunState, FlowTemplate
@@ -54,6 +55,10 @@ def flow_panel(context, flow_type_code, subject):
         "total": len(steps),
         "next_steps": [step for step in steps if step.task.status not in TERMINAL_TASK_STATUSES][:3],
         "can_start": can_start,
+        # Why no start action is offered: no template yet, or the person cannot operate the flow.
+        "has_templates": templates.exists(),
+        "can_configure": has_action_capability(user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update"),
+        "is_open": flow_type.is_open(subject),
         "deadline": deadline,
         "today": flows.timezone.localdate(),
     }

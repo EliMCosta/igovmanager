@@ -88,6 +88,7 @@ from core.models import (
     Capability,
     CapabilityCode,
     OrganizationUnit,
+    Role,
     RoleAssignment,
 )
 from core.permissions import action_capability_candidates
@@ -263,7 +264,17 @@ from integrations.models import (
 )
 from tests.support.acceptance import GLPI_CONNECTION_NAME as GLPI_CONNECTION_NAME
 from tests.support.acceptance import require_acceptance_mode as require_acceptance_mode
-from work.models import BacklogItem, PlanningActionProjectLink, Project, Sprint, Task, TaskOrigin
+from work.flow_models import FlowTemplate, FlowTemplateStep
+from work.flows import save_template
+from work.models import (
+    BacklogItem,
+    PlanningActionProjectLink,
+    Project,
+    Sprint,
+    Task,
+    TaskOrigin,
+    TaskPoolPolicy,
+)
 from work.project_models import TaskDependency
 from work.project_services import create_baseline, save_dependency, save_resource
 from work.scheduling import SchedulePreviewRequired
@@ -273,6 +284,7 @@ from work.services import (
     add_checklist_item,
     add_comment,
     add_project_member,
+    configure_pool_policy,
     create_project,
     create_task,
     follow_task,
@@ -282,7 +294,7 @@ from work.services import (
     update_task,
 )
 
-DATASET_VERSION = "2026.2-realistic-v12"
+DATASET_VERSION = "2026.2-realistic-v13"
 DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 SEED_OPERATOR_USERNAME = "acceptance.seed"
@@ -580,7 +592,6 @@ def _seed_references() -> dict[tuple[str, str], ReferenceValue]:
         (ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL"): "Percentage",
         (ReferenceValueKind.CONTINUITY_STRATEGY, "ALTA_DISP"): "High availability",
         (ReferenceValueKind.EXERCISE_TYPE, "MESA"): "Tabletop exercise",
-        (ReferenceValueKind.OBLIGATION_FREQUENCY, "MENSAL"): "Monthly",
     }
     result = {}
     for (kind, code), label in definitions.items():
@@ -903,7 +914,12 @@ def _seed_contracts(context: SyntheticContext) -> None:
         process_reference="SEI-ACE-FIN-001",
         notes="Synthetic monthly payment.",
     )
-    frequency = context.references[(ReferenceValueKind.OBLIGATION_FREQUENCY, "MENSAL")]
+    # Recurrence is keyed by the built-in codes (ContractObligation.RECURRENCE_MONTHS).
+    frequency = ReferenceValue.objects.get(kind=ReferenceValueKind.OBLIGATION_FREQUENCY, code="MONTHLY")
+    # Earlier loads created a duplicate "Monthly" under a local code that never recurred.
+    legacy = ReferenceValue.objects.filter(kind=ReferenceValueKind.OBLIGATION_FREQUENCY, code="MENSAL")
+    ContractObligation.objects.filter(frequency__in=legacy).update(frequency=frequency)
+    legacy.update(active=False)
     ContractObligation.objects.create(
         contract=normal,
         title="Monthly availability report",
@@ -2806,6 +2822,16 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
                 },
             )
         )
+    story_points = {
+        "Citizen authentication": 5,
+        "Digital service requests": 8,
+        "Progress notifications": 5,
+        "Team access control": 3,
+        "Service dashboard": 8,
+        "Protocol integration": 13,
+        "Mobile-accessible portal": 5,
+        "Service catalog search": 3,
+    }
     # Each delivery has implementation and validation work, using the same lifecycle as the UI.
     stories = (
         (
@@ -2884,6 +2910,8 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
                 "title": title,
                 "description": f"Service Portal software increment: {title.lower()}.",
                 "acceptance_criteria": criteria,
+                # Estimates feed Sprint commitment, burndown and velocity.
+                "story_points": story_points[title],
             },
         )
         deliveries.append(item)
@@ -3060,6 +3088,67 @@ def _seed_project_records(context, project, *, delivery, estimated, actual, scop
     )
 
 
+# Default templates let contract managers start renewal and procurement flows from the record.
+FLOW_TEMPLATES = {
+    "contract-renewal": (
+        "Standard contract renewal",
+        (
+            ("ASSESS", "Assess the renewal need and supplier performance", 5),
+            ("PRICES", "Collect price research", 10),
+            ("LEGAL", "Obtain the legal opinion", 5),
+            ("SIGN", "Sign the addendum", 3),
+        ),
+    ),
+    "procurement": (
+        "Standard procurement",
+        (
+            ("STUDY", "Prepare the preliminary technical study", 10),
+            ("TERMS", "Approve the terms of reference", 5),
+            ("NOTICE", "Publish the notice and receive bids", 15),
+            ("AWARD", "Award and sign the contract", 10),
+        ),
+    ),
+}
+
+
+def _seed_flows_and_pools(context: SyntheticContext) -> None:
+    admin = context.users[SEED_OPERATOR_USERNAME]
+    contract_manager = AccessRole.objects.get(code=Role.CONTRACT_MANAGER)
+    for flow_type, (name, steps) in FLOW_TEMPLATES.items():
+        template = FlowTemplate(
+            flow_type=flow_type,
+            name=name,
+            description="Synthetic acceptance template; each step is claimed by a contract manager.",
+            safety_margin_days=5,
+            is_default=True,
+            active=True,
+        )
+        rows = [
+            {
+                "instance": FlowTemplateStep(
+                    position=position,
+                    code=code,
+                    title=title,
+                    required_role=contract_manager,
+                    duration_days=days,
+                ),
+                "predecessors": "",
+            }
+            for position, (code, title, days) in enumerate(steps, start=1)
+        ]
+        save_template(template, rows)
+    # Unassigned work with a functional requirement can be claimed from the task pools.
+    # Policies match the task unit exactly (work.permissions.task_pool_policy).
+    for unit_code in ("TIC", "ADM"):
+        for role in (Role.SERVICE_ARCHITECT, Role.CONTRACT_MANAGER):
+            configure_pool_policy(
+                actor=admin,
+                unit=context.units[unit_code],
+                required_role=AccessRole.objects.get(code=role),
+                self_claim_enabled=True,
+            )
+
+
 def _seed_monitoring(context: SyntheticContext) -> None:
     bruno = context.users["bruno.governanca"]
     admin = context.users[SEED_OPERATOR_USERNAME]
@@ -3214,6 +3303,7 @@ def _seed_domain(release: SCFCatalogRelease) -> SyntheticContext:
     _seed_compliance(context)
     _finish_governance_execution(context)
     _seed_work(context)
+    _seed_flows_and_pools(context)
     _seed_monitoring(context)
     _verify_execution_data()
     _seed_publications(context)
@@ -3501,6 +3591,11 @@ def _dataset_counts() -> dict[str, int]:
         ).count(),
         "scrum_backlog_items": BacklogItem.objects.filter(project__code="ACE-PRJ-03").count(),
         "scrum_sprints": Sprint.objects.filter(project__code="ACE-PRJ-03").count(),
+        "estimated_backlog_items": BacklogItem.objects.filter(
+            project__code="ACE-PRJ-03", story_points__isnull=False
+        ).count(),
+        "default_flow_templates": FlowTemplate.objects.filter(is_default=True, active=True).count(),
+        "self_claim_pool_policies": TaskPoolPolicy.objects.filter(self_claim_enabled=True).count(),
         "monitoring_reports": PlanningMonitoringPeriod.objects.filter(state="APPROVED").count(),
         "planning_improvements": PlanningImprovement.objects.count(),
         "services": Service.objects.count(),
@@ -3551,6 +3646,9 @@ def verify_synthetic_data() -> dict[str, int]:
         "project_dependencies": 12,
         "scrum_backlog_items": 8,
         "scrum_sprints": 4,
+        "estimated_backlog_items": 8,
+        "default_flow_templates": 2,
+        "self_claim_pool_policies": 4,
         "monitoring_reports": 1,
         "planning_improvements": 1,
         "services": 2,

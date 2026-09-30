@@ -143,7 +143,8 @@ class MoveCardSerializer(serializers.Serializer):
 
     def get_fields(self):
         fields = super().get_fields()
-        if "request" in self.context:
+        # Schema generation builds the serializer without a project.
+        if "request" in self.context and "project" in self.context:
             fields["task"].queryset = visible_tasks(self, project=self.context["project"])
         return fields
 

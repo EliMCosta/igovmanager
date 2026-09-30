@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -176,6 +177,18 @@ def _scope_assignments(user, unit_id):
 
 def _user_acts_in_scope(user, unit_id) -> bool:
     return bool(user and user.is_active and _scope_assignments(user, unit_id).exists())
+
+
+@functools.cache
+def _main_delivery_titles() -> frozenset[str]:
+    # Stored in the language of whoever created the project; recognise every installed translation.
+    from django.utils import translation
+
+    titles = set()
+    for code, _name in settings.LANGUAGES:
+        with translation.override(code):
+            titles.add(str(gettext_lazy("Main delivery")))
+    return frozenset(titles)
 
 
 def _create_main_delivery(project: Project) -> None:
@@ -825,6 +838,13 @@ class Task(TimeStampedUUIDModel):
     def completion_managed_by_source(self) -> bool:
         # Flow steps are executed here; their source observes completion to reproject the run.
         return self.source_managed and self.source_type != "work.flowrun"
+
+    @property
+    def display_title(self):
+        """Title in the reader's language for the delivery the system creates for a project."""
+        if self.parent_id is None and self.project_id and self.title in _main_delivery_titles():
+            return gettext("Main delivery")
+        return self.title
 
     @property
     def unassigned_label(self):

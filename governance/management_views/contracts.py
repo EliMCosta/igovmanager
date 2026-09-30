@@ -75,6 +75,7 @@ from governance.services.contracts import (
 from governance.services.dashboard import (
     _with_contract_renewal_state,
 )
+from governance.services.export_registry import can_export
 from governance.services.oversight import (
     approve_contract_review,
     eligible_review_measurements,
@@ -188,6 +189,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             "filter_summary_label": gettext("Current value of the set"),
             "filter_summary_format": "currency",
             "has_filter_summary": bool(query or focus or state or horizon),
+            "can_export": can_export(request.user, "CONTRACTS"),
             **status_tabs,
             **filters,
         },
@@ -499,6 +501,9 @@ def financial_consistency_warnings(contract) -> list[str]:
         warnings.append(gettext("Recognized obligations exceed the committed amount."))
     if paid > settled:
         warnings.append(gettext("Payments exceed the recognized obligations."))
+    balance = contract.available_balance
+    if balance is not None and balance < 0:
+        warnings.append(gettext("Commitments exceed the contract value."))
     return warnings
 
 

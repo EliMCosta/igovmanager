@@ -51,14 +51,18 @@ def burndown_chart(report, width=560, height=200, pad=28):
 
 
 def context_for(request, project, tab):
+    from .scrum_services import owns_product
+
+    can_manage = can_manage_project(request.user, project)
+    open_scrum = project.scrum_enabled and project.status not in {"COMPLETED", "CANCELLED"}
     return {
         "tasks_enabled": availability_for_request(request).enabled("tasks"),
         "project": project,
         "tab": tab,
-        "can_manage": can_manage_project(request.user, project),
-        "scrum_editable": project.scrum_enabled
-        and project.status not in {"COMPLETED", "CANCELLED"}
-        and can_manage_project(request.user, project),
+        "can_manage": can_manage,
+        "scrum_editable": open_scrum and can_manage,
+        # Product owners prioritise and accept Backlog items; Sprints stay with project management.
+        "backlog_editable": open_scrum and (can_manage or owns_product(request.user, project)),
     }
 
 
@@ -106,7 +110,7 @@ def edit(request, pk, kind, record_pk=None):
         raise Http404
     project = project_for_request(request, pk)
     context = context_for(request, project, kind)
-    if not context["scrum_editable"]:
+    if not (context["scrum_editable"] or (kind == "backlog" and record_pk and context["backlog_editable"])):
         raise PermissionDenied
     model, form_class = (BacklogItem, BacklogForm) if kind == "backlog" else (Sprint, SprintForm)
     obj = get_object_or_404(model, project=project, pk=record_pk) if record_pk else model(project=project)
@@ -155,6 +159,7 @@ def detail(request, pk, kind, record_pk):
             )
         context.update(
             sprint=obj,
+            active_sprint=Sprint.objects.filter(project=project, state="ACTIVE").exclude(pk=obj.pk).first(),
             entries=entries,
             available_items=[
                 item
@@ -251,6 +256,11 @@ def action(request, pk):
         error = " ".join(str(e) for errors in payload.errors.values() for e in errors)
     if request.headers.get("X-Board-Request") == "1":
         return JsonResponse({"message": error}, status=status)
+    sprint = payload.validated_data.get("sprint") if payload.is_valid() else None
+    if sprint:
+        # Keep the manager on the Sprint the action came from.
+        messages.error(request, error)
+        return redirect("management:project-scrum-detail", pk=pk, kind="sprints", record_pk=sprint)
     context = context_for(request, project, "backlog")
     context.update(error=error, return_url=reverse("management:project-workspace", args=[pk, "backlog"]))
     return render(request, "management/project_scrum_form.html", context, status=status)

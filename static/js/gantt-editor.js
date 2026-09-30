@@ -6,6 +6,8 @@
   const detailURLs = new Map(JSON.parse(document.getElementById("project-gantt-data").textContent).map(task => [task.id, task.url]));
   const root = document.querySelector(".project-timeline");
   const toolbar = root.querySelector("[data-gantt-editor-toolbar]");
+  const lagText = lag => interpolate(ngettext("%(value0)s working day", "%(value0)s working days", Math.abs(Number(lag) || 0)), {value0: lag || 0}, true);
+  const dayText = value => value ? window.govticLocale.date(new Date(`${value}T00:00:00Z`), {timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit"}) : value;
   const message = root.querySelector("[data-gantt-editor-message]");
   const exceptions = JSON.parse(document.getElementById("project-calendar-data").textContent);
   const calendar = new Map(exceptions.map(day => [day.date, day.working]));
@@ -467,7 +469,7 @@
     if (!dep) {
       content.append(node("h4", gettext("Existing links")));
       for (const item of dependencies.filter(item => item.predecessor === id || item.successor === id)) {
-        content.append(button(interpolate(gettext("%(value0)s → %(value1)s (%(value2)s · %(value3)s working days)"), {value0: current(item.predecessor)?.title || item.predecessor_title, value1: current(item.successor)?.title || item.successor_title, value2: item.dependency_type || "FS", value3: item.lag}, true), () => dependencyPanel(id, item.id)));
+        content.append(button(interpolate(gettext("%(value0)s → %(value1)s (%(value2)s · %(value3)s)"), {value0: current(item.predecessor)?.title || item.predecessor_title, value1: current(item.successor)?.title || item.successor_title, value2: item.dependency_type || "FS", value3: lagText(item.lag)}, true), () => dependencyPanel(id, item.id)));
       }
     }
   }
@@ -525,17 +527,17 @@
         const body = node("tbody", null);
         const describe = (value, kind) => {
           if (!value) return gettext("Does not exist");
-          if (kind === "calendar") return `${value.date} · ${value.label} · ${value.working ? gettext("Working day") : gettext("Non-working day")}`;
-          if (kind === "dependency") return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"), {value0: current(value.predecessor)?.title || base.tasks.find(task => task.id === value.predecessor)?.title || value.predecessor, value1: current(value.successor)?.title || value.successor, value2: value.dependency_type || "FS", value3: value.lag}, true);
+          if (kind === "calendar") return `${dayText(value.date)} · ${value.label} · ${value.working ? gettext("Working day") : gettext("Non-working day")}`;
+          if (kind === "dependency") return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s"), {value0: current(value.predecessor)?.title || base.tasks.find(task => task.id === value.predecessor)?.title || value.predecessor, value1: current(value.successor)?.title || value.successor, value2: value.dependency_type || "FS", value3: lagText(value.lag)}, true);
           const type = value.structure_label;
-          const scheduling = [{MANUAL: gettext("Manual"), AUTO: gettext("Automatic")}[value.scheduling_mode] || value.scheduling_mode, value.working_duration != null && `${value.working_duration} ${gettext("working days")}`, value.earliest_start && `${gettext("Start no earlier than")}: ${value.earliest_start}`, value.deadline && `${gettext("Deadline")}: ${value.deadline}`].filter(Boolean).join(" · ");
+          const scheduling = [{MANUAL: gettext("Manual"), AUTO: gettext("Automatic")}[value.scheduling_mode] || value.scheduling_mode, value.working_duration != null && value.type !== "PACKAGE" && value.structure_type !== "PACKAGE" && lagText(value.working_duration), value.earliest_start && `${gettext("Start no earlier than")}: ${dayText(value.earliest_start)}`, value.deadline && `${gettext("Deadline")}: ${dayText(value.deadline)}`].filter(Boolean).join(" · ");
           const parent = value.parent ? current(value.parent)?.title || base.tasks.find(task => task.id === value.parent)?.title : null;
           const requirement = base.roles.find(item => item.id === value.required_role)?.label || base.capabilities.find(item => item.id === value.required_capability)?.label;
           const custom = (base.custom_fields || []).map(definition => {
             const stored = value.custom_values?.[definition.key];
             return stored == null || stored === "" ? null : `${definition.label}: ${Array.isArray(stored) ? stored.join(", ") : stored}`;
           }).filter(Boolean).join(" · ");
-          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("Task pool") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true), custom].filter(Boolean).join(" · ");
+          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${dayText(value.start) || gettext("No start date")} → ${dayText(value.end) || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("Task pool") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true), custom].filter(Boolean).join(" · ");
         };
         for (const change of result.changes) {
           const row = node("tr", null);
@@ -831,6 +833,10 @@
     content.append(node("p", gettext("Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction.")), button(gettext("Close"), closePanel));
   });
   root.addEventListener("keydown", shortcuts);
+  // Links such as "Schedule needs recalculation" open the editor with the recalculation ready to review.
+  if (base.can_edit && new URLSearchParams(location.search).has("recalculate")) {
+    startEditing(); push([{type:"recalculate", ref:base.project || "schedule"}]);
+  }
   window.addEventListener("beforeunload", event => { if (history.length) { event.preventDefault(); event.returnValue = ""; } });
   document.querySelector("[data-project-filters] [data-task-create]")?.addEventListener("click", event => { if (active) { event.preventDefault(); taskPanel(); } });
   try {

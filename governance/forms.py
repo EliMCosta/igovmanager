@@ -2082,7 +2082,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
+        if not self.instance._state.adding:
             self.fields.pop("existing_objective")
             self.fields.pop("new_code")
 

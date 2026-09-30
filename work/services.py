@@ -255,6 +255,14 @@ def _validate_project_objective(actor, objective):
         )
 
 
+def _validate_project_manager(manager, unit_id):
+    """The lead owner must at least be able to open the project in its unit."""
+    if manager is not None and not has_action_capability(
+        manager, CapabilityCode.PROJECTS_MANAGE, "read", unit_id=_scope_value(unit_id)
+    ):
+        raise ValidationError({"manager": gettext("The lead owner needs access to projects in this unit.")})
+
+
 @transaction.atomic
 def create_project(
     *,
@@ -294,6 +302,7 @@ def create_project(
     ):
         raise PermissionDenied(gettext("You cannot create projects in this scope."))
     _validate_project_objective(actor, institutional_objective)
+    _validate_project_manager(manager, getattr(unit, "pk", unit))
     from .project_configuration import approach_defaults
     from .task_workflow import default_task_workflow
 
@@ -435,7 +444,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         project.task_workflow_version += 1
     elif "task_workflow_version" in changes:
         raise ValidationError(gettext("Supply the workflow with its version."))
-    before_manager = project.manager_id
+    before_manager, before_unit = project.manager_id, project.unit_id
     from copy import copy
 
     from .scheduling import persist_calculation, review_mutation
@@ -463,6 +472,8 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     for field, value in changes.items():
         if field in controlled:
             setattr(project, field, value)
+    if project.manager_id != before_manager or project.unit_id != before_unit:
+        _validate_project_manager(project.manager, project.unit_id)
     project.updated_by = actor
     project.full_clean()
     project.save()
@@ -1314,6 +1325,10 @@ def prepare_task_transition(
             else cycle_start
             or (timezone.localdate() if cycle_unstarted and action in {"start", "done"} else None)
         )
+    if task.status in {TaskStatus.IN_PROGRESS, TaskStatus.DONE}:
+        from .flows import require_flow_order
+
+        require_flow_order(task)
     task.updated_by = actor
     if dependencies is None:
         task.full_clean()

@@ -344,12 +344,17 @@ def eligible_users(unit_ids=None, *, capability=None, action="read", include=())
 
 
 def task_assignee_queryset(task: Task):
-    """Active users holding task read in the task unit; source rules are checked on save."""
-    return eligible_users(
+    """Active users holding task read in the task unit; source rules are checked on save.
+
+    A task with a role or permission requirement only offers people who meet it."""
+    users = eligible_users(
         {task.unit_id} if task.unit_id else set(),
         capability=CapabilityCode.TASKS_MANAGE,
         include=[task.assignee_id],
     )
+    if task.required_role_id or task.required_capability_id:
+        users = users.filter(Q(pk__in=pool_eligible_user_ids(task)) | Q(pk=task.assignee_id))
+    return users
 
 
 def can_reassign_task(user, task: Task) -> bool:

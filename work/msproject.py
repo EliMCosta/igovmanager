@@ -15,7 +15,7 @@ from django.utils.translation import gettext
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 
-from .models import Task, TaskDependency, TaskStructure
+from .models import Task, TaskDependency, TaskStatus, TaskStructure
 from .permissions import task_queryset_for_user
 from .project_queries import workspace_data
 from .project_services import WorkCalendar, lock_graph, record, require_detail, require_manager
@@ -36,7 +36,18 @@ def _hours(value):
 def export_project(*, actor, project) -> bytes:
     require_detail(actor, project)
     data = workspace_data(project, actor)
-    rows = data["tasks"]
+    # Cancelled work is not part of the plan MS Project should schedule; drop it with its subtree.
+    cancelled = {row["id"] for row in data["tasks"] if row["status"] == TaskStatus.CANCELLED}
+    parents = {row["id"]: row["parent"] for row in data["tasks"]}
+
+    def dropped(task_id):
+        while task_id:
+            if task_id in cancelled:
+                return True
+            task_id = parents.get(task_id)
+        return False
+
+    rows = [row for row in data["tasks"] if not dropped(row["id"])]
     by_id = {row["id"]: row for row in rows}
     uids = {row["id"]: index for index, row in enumerate(rows, start=1)}
     calendar = WorkCalendar(project)
@@ -295,6 +306,7 @@ def import_project(*, actor, project, content) -> dict:
                 structure_type=structure,
                 parent=parent,
                 assignee=assignee or actor,
+                position=index,
                 deadline=row["deadline"] if structure != TaskStructure.PACKAGE else None,
                 estimated_hours=row["work"].quantize(Decimal("0.01"))
                 if row["work"]

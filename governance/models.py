@@ -1239,6 +1239,22 @@ class FinancialEntry(TimeStampedUUIDModel):
             )
         ]
 
+    def clean(self) -> None:
+        super().clean()
+        # Only adjustments move values down; reversals of other entries are recorded as adjustments.
+        if self.amount is not None and (
+            self.amount == 0 if self.entry_type == FinancialEntryType.ADJUSTMENT else self.amount <= 0
+        ):
+            raise ValidationError(
+                {
+                    "amount": gettext(
+                        "Enter a positive amount. Record reversals as an adjustment with a negative amount."
+                    )
+                    if self.entry_type != FinancialEntryType.ADJUSTMENT
+                    else gettext("An adjustment cannot be zero.")
+                }
+            )
+
 
 class GovernanceBody(TimeStampedUUIDModel):
     code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))

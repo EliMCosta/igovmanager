@@ -42,9 +42,9 @@ def task_link_kind(task):
     if task.kind not in {"EXECUTE", "ALERT"}:
         return "CONTEXT"
     if task.source_managed:
-        from governance.services.execution_authority import source_policy
+        from governance.services.execution_authority import source_link_policy
 
-        return "EXECUTION" if source_policy(task) == "EXECUTION" else "CONTEXT"
+        return source_link_policy(task)
     return "EXECUTION"
 
 

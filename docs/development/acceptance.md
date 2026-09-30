@@ -100,20 +100,20 @@ The helper starts the demonstration directory and Django login at <http://127.0.
 
 All persona passwords are `GovTicDemo!2026`. Directory bind is `cn=admin,dc=govtic,dc=local` / `govtic-ldap-admin`.
 
-| Username | Roles |
-| --- | --- |
-| `ana.admin` | `ADMIN` |
-| `bruno.governanca` | `GOVERNANCE_MANAGER`, `VIEWER` |
-| `carla.conformidade` | `COMPLIANCE_MANAGER`, `VIEWER` |
-| `diego.arquiteto` | `SERVICE_ARCHITECT` globally and in `TIC` |
-| `elena.contratos` | `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR` |
-| `fabio.fiscal` | `CONTRACT_INSPECTOR` in `ADM`, `VIEWER` |
-| `gina.editorial` | `EDITOR`, `PUBLISHER` |
-| `hugo.auditor` | `AUDITOR`, `SERVICE_ARCHITECT` |
-| `iris.leitora` | `VIEWER` |
-| `marta.projetos` | `PROJECT_MANAGER` |
-| `joao.multifuncao` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` |
-| `katia.tic` | `SERVICE_ARCHITECT` and `CONTRACT_MANAGER` in `TIC`, `EDITOR` |
-| `lucia.inconsistente` | Incompatible `AUDITOR` + `COMPLIANCE_MANAGER`; login must fail |
+| Username | Directory roles (`tests/support/acceptance.py`) | Extra roles from the synthetic load |
+| --- | --- | --- |
+| `ana.admin` | `ADMIN` | — |
+| `bruno.governanca` | `GOVERNANCE_MANAGER`, `VIEWER` | `ACCEPTANCE_WORK_MANAGER` (global), `ACE-PLANNING-ARCHITECTURE` in `TIC` |
+| `carla.conformidade` | `COMPLIANCE_MANAGER`, `VIEWER` | — |
+| `diego.arquiteto` | `SERVICE_ARCHITECT` globally and in `TIC`, `GOVERNANCE_MANAGER` | `ACCEPTANCE_WORK_MANAGER` (global), `ACE-PROD` in `TIC` |
+| `elena.contratos` | `CONTRACT_MANAGER` | — |
+| `fabio.fiscal` | `CONTRACT_INSPECTOR` in `ADM`, `VIEWER` | — |
+| `gina.editorial` | `EDITOR` | — |
+| `hugo.auditor` | `AUDITOR` | — |
+| `iris.leitora` | `VIEWER` | — |
+| `marta.projetos` | `PROJECT_MANAGER` | — |
+| `joao.multifuncao` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `PUBLISHER` | — |
+| `katia.tic` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER` and `VIEWER` in `TIC`, `EDITOR` | `ACCEPTANCE_WORK_MANAGER` (global), `ACE-PROD` and planning contributor in `TIC` |
+| `lucia.inconsistente` | Incompatible `AUDITOR` + `COMPLIANCE_MANAGER`; login must fail | — |
 
 Unit-scoped roles require existing `TIC` and `ADM` units. Create them as `ana.admin` under Settings → Units. Stop the directory with `podman rm -f govtic-ldap`. Usernames and personal names are stable fixture identities.

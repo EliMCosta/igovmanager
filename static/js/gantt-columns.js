@@ -104,15 +104,17 @@
   const widthKey = `gantt-list-width:v1:${root.dataset.ganttColumnsUser}`;
   const layout = root.querySelector(".project-gantt-layout");
   const resizer = element("div", null, "gantt-list-resizer");
-  Object.entries({ role: "separator", "aria-orientation": "vertical", tabindex: "0", "aria-label": gettext("Resize schedule item list"), title: gettext("Drag to resize · double-click to reset") })
+  Object.entries({ role: "separator", "aria-orientation": "vertical", tabindex: "0", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "50", "aria-label": gettext("Resize schedule item list"), title: gettext("Drag to resize · double-click to reset") })
     .forEach(([key, value]) => resizer.setAttribute(key, value));
+  // A focusable separator must expose its position (WCAG 4.1.2): the list's share of the layout.
+  const updateValue = () => resizer.setAttribute("aria-valuenow", String(Math.round(100 * (root.querySelector("[data-gantt-list]")?.offsetWidth || 0) / (layout?.clientWidth || 1))));
   const setWidth = (width, save = false) => {
     if (width == null) layout.style.removeProperty("--gantt-list-width");
     else {
       width = Math.round(Math.max(160, Math.min(width, layout.clientWidth - 240)));
       layout.style.setProperty("--gantt-list-width", `${width}px`);
     }
-    resizer.setAttribute("aria-valuenow", String(Math.round(100 * (root.querySelector("[data-gantt-list]")?.offsetWidth || 0) / (layout.clientWidth || 1))));
+    updateValue();
     if (save) try { width == null ? localStorage.removeItem(widthKey) : localStorage.setItem(widthKey, String(width)); } catch { /* Optional preference storage. */ }
   };
   resizer.addEventListener("pointerdown", event => {
@@ -134,7 +136,7 @@
   resizer.addEventListener("dblclick", () => setWidth(null, true));
   // Re-clamp when the layout narrows (window resize, leaving expanded mode) so the chart keeps its minimum width.
   if (layout) new ResizeObserver(() => { const width = parseFloat(layout.style.getPropertyValue("--gantt-list-width")); if (width && width > layout.clientWidth - 240) setWidth(width); }).observe(layout);
-  const attachResizer = list => { if (layout && list && resizer.parentElement !== layout) layout.append(resizer); };
+  const attachResizer = list => { if (layout && list && resizer.parentElement !== layout) layout.append(resizer); if (layout && list) updateValue(); };
   try { const saved = Number(localStorage.getItem(widthKey)); if (layout && saved) setWidth(saved); } catch { /* Optional preference storage. */ }
   let currentTasks = JSON.parse(document.getElementById("project-gantt-data").textContent);
   root.ganttColumns = { render(list, tasks) { currentTasks = tasks; render(list, tasks); attachResizer(list); } };

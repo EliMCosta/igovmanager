@@ -15,18 +15,18 @@
 {% if board_view %}
 {% include "management/_scrum_board.html" %}
 {% else %}
-{% if scrum_editable %}<p>{% translate "Prioritise the demands using Up and Down. Finishing an item requires an explicit decision; cancelled tasks do not represent completed work." %}</p>{% endif %}
+{% if backlog_editable %}<p>{% translate "Prioritise the demands using Up and Down. Finishing an item requires an explicit decision; cancelled tasks do not represent completed work." %}</p>{% endif %}
 {% for item in items %}<article class="panel mb-4" aria-label="{{ item.title }}">
 <h3 class="text-base"><a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a></h3>
 <p>{% translate "Accept:" %} {{ item.get_state_display }} {% translate "· Implementation:" %} {{ item.delivery.get_status_display }}{% if item.story_points != None %} · {% blocktranslate count count=item.story_points %}{{ count }} point{% plural %}{{ count }} points{% endblocktranslate %}{% endif %}{% if item.allocation %} · <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}{% endscope_link %}">{{ item.allocation.sprint.title }}</a>{% elif item.state == 'PENDING' %} {% translate "· Available for Sprint" %}{% endif %}</p>
 <p class="preline">{{ item.description }}</p>
 {% if item.acceptance_criteria %}<p class="preline"><strong>{% translate "Acceptance criteria:" %}</strong> {{ item.acceptance_criteria }}</p>{% endif %}
 
-{% if scrum_editable %}
+{% if backlog_editable %}
 <div class="flex gap-2 flex-wrap">
 {% if item.state == 'PENDING' %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'backlog' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
 <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2 flex-wrap">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}">
-{% if item.state == 'PENDING' %}<button class="ui-button ui-button-secondary" name="operation" value="complete">{% translate "Finish Item" %}</button>{% if not item.allocation %}<button class="ui-button ui-button-secondary" name="operation" value="archive">{% translate "File" %}</button>{% endif %}{% else %}<button class="ui-button ui-button-secondary" name="operation" value="reopen">{% translate "Reopen Item" %}</button>{% endif %}</form>
+{% if item.state == 'PENDING' %}<button class="ui-button ui-button-secondary" name="operation" value="complete">{% translate "Finish Item" %}</button>{% if not item.allocation %}<button class="ui-button ui-button-secondary" name="operation" value="archive">{% translate "Archive item" %}</button>{% endif %}{% else %}<button class="ui-button ui-button-secondary" name="operation" value="reopen">{% translate "Reopen Item" %}</button>{% endif %}</form>
 <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}"><input type="hidden" name="operation" value="order_backlog"><button class="ui-button ui-button-secondary" name="direction" value="up" aria-label="{% blocktranslate with value0=item.title %}Move {{ value0 }} up{% endblocktranslate %}" {% if forloop.first %}disabled{% endif %}>{% translate "Move Up" %}</button><button class="ui-button ui-button-secondary" name="direction" value="down" aria-label="{% blocktranslate with value0=item.title %}Move {{ value0 }} down{% endblocktranslate %}" {% if forloop.last %}disabled{% endif %}>{% translate "Move Down" %}</button></form>
 </div>{% endif %}</article>{% empty %}<p class="panel">{% translate "No Backlog item. Register demands without needing to set tasks, responsible or deadlines." %}</p>{% endfor %}
 {% endif %}

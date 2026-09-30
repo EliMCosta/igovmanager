@@ -70,7 +70,9 @@ from .permissions import (
     can_view_project_summary,
     can_view_task,
     project_queryset_for_user,
+    task_pool_policy,
     task_queryset_for_user,
+    user_meets_task_requirement,
 )
 from .project_configuration import (
     planning_issues,
@@ -727,6 +729,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         ],
         "kinds": TaskKind.choices,
         "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
+        "can_create_task": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
         "can_export": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "export"),
         "counters": {
             "open": open_tasks.count(),
@@ -871,7 +874,14 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_manage": can_manage_task(request.user, task),
         "can_assign": can_reassign_task(request.user, task),
         "can_cancel": can_manage_task(request.user, task, action="delete"),
-        "can_claim": can_claim_task(request.user, task),
+        "can_claim": (can_claim := can_claim_task(request.user, task)),
+        # An eligible person who still cannot claim needs to know the pool is closed.
+        "pool_closed": not can_claim
+        and not task.assignee_id
+        and task.status not in TERMINAL_TASK_STATUSES
+        and bool(task.required_role_id or task.required_capability_id)
+        and user_meets_task_requirement(request.user, task)
+        and not getattr(task_pool_policy(task), "self_claim_enabled", False),
         "can_execute": can_execute_task(request.user, task),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),

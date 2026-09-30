@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-30 00:35-0300\n"
+"POT-Creation-Date: 2026-09-30 11:58-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -10339,11 +10339,14 @@ msgstr "Vencidos há mais de 30 dias"
 msgid "Number, object or supplier"
 msgstr "Número, objeto ou fornecedor"
 
-msgid "Assets requiring action"
-msgstr "Ativos que exigem ação"
+msgid "Active contracts"
+msgstr "Contratos ativos"
 
-msgid "Critics That Require Action"
-msgstr "Críticos que exigem ação"
+msgid "Contracts requiring action"
+msgstr "Contratos que exigem ação"
+
+msgid "Critical contracts requiring action"
+msgstr "Contratos críticos exigindo ação"
 
 msgid "Renewal situation"
 msgstr "Situação da renovação"
@@ -10423,6 +10426,10 @@ msgstr "As liquidações excedem o valor empenhado."
 
 msgid "Payments exceed the recognized obligations."
 msgstr "Os pagamentos excedem as liquidações."
+
+# | msgid "Commitment / action"
+msgid "Commitments exceed the contract value."
+msgstr "Os empenhos excedem o valor do contrato."
 
 msgid "Contract review saved as draft."
 msgstr "Revisão contratual contratual salva como rascunho."
@@ -11950,6 +11957,15 @@ msgstr "Ajuste"
 
 msgid "Financial entries"
 msgstr "Lançamentos financeiros"
+
+msgid ""
+"Enter a positive amount. Record reversals as an adjustment with a negative "
+"amount."
+msgstr ""
+"Informe um valor positivo. Registre estornos como ajuste com valor negativo."
+
+msgid "An adjustment cannot be zero."
+msgstr "Um ajuste não pode ser zero."
 
 msgid "Chair"
 msgstr "Presidente"
@@ -16383,6 +16399,34 @@ msgstr "Contrato {value0} está vencido há {value1} dias"
 msgid "Contract {value0} expires in {value1} days"
 msgstr "Contrato {value0} vence em {value1} dias"
 
+msgctxt "contract status tab"
+msgid "Active"
+msgstr "Ativos"
+
+msgctxt "contract status tab"
+msgid "Renewal"
+msgstr "Em renovação"
+
+msgctxt "contract status tab"
+msgid "New procurement"
+msgstr "Novas aquisições"
+
+msgctxt "contract status tab"
+msgid "Will not renew"
+msgstr "Não serão renovados"
+
+msgctxt "contract status tab"
+msgid "Closed"
+msgstr "Encerrados"
+
+msgctxt "contract status tab"
+msgid "Suspended"
+msgstr "Suspensos"
+
+msgctxt "contract status tab"
+msgid "All"
+msgstr "Todos"
+
 #, python-brace-format
 msgid "There is {value0} pending obligation."
 msgid_plural "There are {value0} pending obligations."
@@ -16519,9 +16563,6 @@ msgid_plural "of {value0} active plans"
 msgstr[0] "de {value0} plano ativo"
 msgstr[1] "de {value0} planos ativos"
 
-msgid "Critical contracts requiring action"
-msgstr "Contratos críticos exigindo ação"
-
 #, python-brace-format
 msgid "{count} urgent contract"
 msgid_plural "{count} urgent contracts"
@@ -16628,9 +16669,6 @@ msgstr "%(count)s impedido(s)"
 
 msgid "blocked"
 msgstr "impedido(s)"
-
-msgid "Active contracts"
-msgstr "Contratos ativos"
 
 msgid "under management"
 msgstr "sob gestão"
@@ -24041,6 +24079,19 @@ msgstr "Data-limite de início para terminar antes da data-alvo"
 msgid "No flow started."
 msgstr "Nenhum fluxo iniciado."
 
+msgid ""
+"No active template exists for this flow type, so it cannot be started yet."
+msgstr ""
+"Não há modelo ativo para este tipo de fluxo; por isso ele ainda não pode ser "
+"iniciado."
+
+msgid "Create a template"
+msgstr "Criar um modelo"
+
+msgid "Ask an administrator to create one in Settings → Configurable flows."
+msgstr ""
+"Peça a um administrador que crie um em Configurações → Fluxos configuráveis."
+
 msgid "Review the indicated fields before continuing."
 msgstr "Revise os campos indicados antes de continuar."
 
@@ -25436,6 +25487,9 @@ msgstr "Término previsto"
 msgid "Variance (calendar days)"
 msgstr "Variação (dias corridos)"
 
+msgid "Schedule needs recalculation · Review"
+msgstr "O cronograma precisa ser recalculado · Revisar"
+
 msgid "Schedule needs recalculation"
 msgstr "O cronograma precisa ser recalculado"
 
@@ -25605,6 +25659,11 @@ msgstr "Lançamentos coordenados"
 # | msgid "Topology and impact"
 msgid "Workload and capacity"
 msgstr "Carga de trabalho e capacidade"
+
+msgid "Only tasks you can view are included in the workload totals."
+msgstr ""
+"Os totais de carga de trabalho incluem apenas tarefas que você pode "
+"visualizar."
 
 msgid ""
 "Planned hours per week: this project / all projects. Remaining estimated "
@@ -27022,7 +27081,6 @@ msgstr "Todas as unidades"
 msgid "All contracts"
 msgstr "Todos os contratos"
 
-
 msgid "No contractual revision matches the selected filters."
 msgstr "Nenhuma revisão contratual corresponde aos filtros selecionados."
 
@@ -27088,6 +27146,9 @@ msgstr "· disponível até"
 
 msgid "Download File"
 msgstr "Baixar arquivo"
+
+msgid "Your export is queued. Processing has not started yet."
+msgstr "Sua exportação está na fila. O processamento ainda não começou."
 
 msgid "The worker is generating the file without blocking its navigation."
 msgstr "O worker está gerando o arquivo sem bloquear sua navegação."
@@ -28915,6 +28976,15 @@ msgstr ""
 "preserva os registros para consulta e exige que não haja Sprint ativa. Scrum "
 "Master atua na adoção e efetividade do Scrum; líder técnico orienta o "
 "trabalho técnico. Esses papéis não são equivalentes."
+
+msgid ""
+"The owner of a product or service the project delivers acts as Product "
+"Owner: they order the Product Backlog, edit its items and accept, reopen or "
+"file them. Sprints stay with project management."
+msgstr ""
+"O responsável por um produto ou serviço entregue pelo projeto atua como "
+"Product Owner: ordena o Backlog de Produto, edita seus itens e os aceita, "
+"reabre ou arquiva. As Sprints ficam com a gestão do projeto."
 
 msgid "role, permission and task pool"
 msgstr "Papel, permissão e fila de tarefas"
@@ -31577,6 +31647,9 @@ msgstr "Critérios de aceite:"
 msgid "Finish Item"
 msgstr "Concluir item"
 
+msgid "Archive item"
+msgstr "Arquivar item"
+
 msgid "Reopen Item"
 msgstr "Reabrir item"
 
@@ -31630,6 +31703,9 @@ msgstr "Justificativa do cancelamento:"
 
 msgid "Start Sprint"
 msgstr "Iniciar Sprint"
+
+msgid "Close or cancel the active Sprint before starting this one:"
+msgstr "Encerre ou cancele a Sprint ativa antes de iniciar esta:"
 
 msgid "Close Sprint"
 msgstr "Encerrar Sprint"
@@ -31889,6 +31965,12 @@ msgstr ""
 "FS: próximo dia útil após o término. SS, FF e SF: intervalo zero permite a "
 "mesma data do evento de origem. Dependências restritas aparecem somente como "
 "impedimento no cartão."
+
+#, python-format
+msgid "%(count)s working day"
+msgid_plural "%(count)s working days"
+msgstr[0] "%(count)s dia útil"
+msgstr[1] "%(count)s dias úteis"
 
 msgid "· Between projects"
 msgstr "· Entre projetos"
@@ -32765,6 +32847,21 @@ msgstr "Empresas que participam da entrega dos serviços de TIC."
 msgid "No suppliers found."
 msgstr "Nenhum fornecedor encontrado."
 
+msgid "Plan action required to start"
+msgstr "Ação de plano necessária para iniciar"
+
+msgid ""
+"This activity is not linked to an authorized plan action. A planning manager "
+"can link it in the plan action's execution links; the start stays blocked "
+"until then."
+msgstr ""
+"Esta atividade não está vinculada a uma ação de plano autorizada. A gestão "
+"do planejamento pode vinculá-la nos vínculos de execução da ação de plano; "
+"até lá, o início permanece bloqueado."
+
+msgid "Open planning"
+msgstr "Abrir planejamento"
+
 msgid "Planning authorization"
 msgstr "Autorização de planejamento"
 
@@ -32822,6 +32919,15 @@ msgstr "Requisito de atribuição"
 
 msgid "Direct assignment"
 msgstr "Atribuição direta"
+
+msgid ""
+"You meet this requirement, but no task pool policy allows taking on tasks in "
+"this scope. Ask a task manager to assign it or to enable a policy in Task "
+"pool policies."
+msgstr ""
+"Você atende a este requisito, mas nenhuma política de fila permite assumir "
+"tarefas neste escopo. Peça a um gestor de tarefas que a atribua ou habilite "
+"uma política em Políticas de filas de tarefas."
 
 msgid "Stop following"
 msgstr "Deixar de acompanhar"
@@ -33662,6 +33768,9 @@ msgstr "Confirmar e continuar"
 msgid "Quit and configure later"
 msgstr "Sair e configurar depois"
 
+msgid "Main delivery"
+msgstr "Entrega principal"
+
 msgid "Assign or claim this task before executing it."
 msgstr "Atribua ou assuma esta tarefa antes de executá-la."
 
@@ -33969,6 +34078,10 @@ msgstr "As etapas {codes} formam um ciclo de dependência."
 #, python-brace-format
 msgid "{name} (copy)"
 msgstr "{name} (cópia)"
+
+#, python-brace-format
+msgid "Finish the previous flow steps first: {steps}."
+msgstr "Conclua antes as etapas anteriores do fluxo: {steps}."
 
 msgid "You cannot operate flows for this record."
 msgstr "Você não pode operar fluxos deste registro."
@@ -34424,9 +34537,6 @@ msgstr "Acompanhar"
 
 msgid "Handle alert"
 msgstr "Tratar alerta"
-
-msgid "Main delivery"
-msgstr "Entrega principal"
 
 msgid "Enable Gantt view"
 msgstr "Habilitar visualização Gantt"
@@ -35084,6 +35194,13 @@ msgstr ""
 "Um item restrito do portfólio precisa de um responsável ativo. Contate seu "
 "administrador."
 
+msgid ""
+"A planning manager can link this project in the plan action's execution "
+"links."
+msgstr ""
+"Um gestor de planejamento pode vincular este projeto nos vínculos de "
+"execução da ação de plano."
+
 msgid "Estimated value for this cost item."
 msgstr "Valor previsto para este item de custo."
 
@@ -35320,6 +35437,12 @@ msgstr "A chave e o tipo de um campo não podem mudar; crie outro campo."
 # | msgid "A flow needs at least one step."
 msgid "Choice fields need at least one option."
 msgstr "Campos de opção precisam de pelo menos uma opção."
+
+msgid ""
+"Options already used by tasks cannot be removed; deactivate the field "
+"instead."
+msgstr ""
+"Opções já utilizadas por tarefas não podem ser removidas; desative o campo."
 
 # | msgid "Send a file."
 msgid "Saved task filter"
@@ -35619,11 +35742,11 @@ msgstr "Registrar linha de base do cronograma"
 
 #, python-format
 msgid ""
-"%(tasks)s tasks and %(dependencies)s dependencies imported. Recalculate the "
-"schedule to apply them."
+"%(tasks)s tasks and %(dependencies)s dependencies imported. Review the "
+"recalculated schedule and apply it."
 msgstr ""
-"%(tasks)s tarefas e %(dependencies)s dependências importadas. Recalcule o "
-"cronograma para aplicá-las."
+"%(tasks)s tarefas e %(dependencies)s dependências importadas. Revise o "
+"cronograma recalculado e aplique-o."
 
 #, python-format
 msgid ""
@@ -36168,6 +36291,11 @@ msgstr "Um item vinculado do portfólio está fora do seu escopo."
 msgid "Select an approved organizational objective within your access."
 msgstr "Selecione um objetivo institucional aprovado no seu escopo de acesso."
 
+msgid "The lead owner needs permission to manage projects in this unit."
+msgstr ""
+"O responsável principal precisa ter permissão para gerir projetos nesta "
+"unidade."
+
 msgid "Preview tokens apply to existing project edits."
 msgstr "Tokens de prévia se aplicam a edições de projetos existentes."
 
@@ -36696,6 +36824,30 @@ msgstr ""
 "Dependência pendente: evento da predecessora ou intervalo de dias úteis não "
 "atendido."
 
+msgctxt "project status tab"
+msgid "Planned"
+msgstr "Planejados"
+
+msgctxt "project status tab"
+msgid "Active"
+msgstr "Ativos"
+
+msgctxt "project status tab"
+msgid "Paused"
+msgstr "Pausados"
+
+msgctxt "project status tab"
+msgid "Completed"
+msgstr "Concluídos"
+
+msgctxt "project status tab"
+msgid "Cancelled"
+msgstr "Cancelados"
+
+msgctxt "project status tab"
+msgid "All"
+msgstr "Todos"
+
 msgid "Define the scope, the approach, the responsible and the planned period."
 msgstr "Defina o escopo, a abordagem, os responsáveis e o período planejado."
 
@@ -36722,6 +36874,13 @@ msgstr "Cadastre uma entrega, um pacote de trabalho, uma tarefa ou um marco."
 msgid "The task may be personal, distributed or intended for a task pool."
 msgstr ""
 "A tarefa pode ser pessoal, distribuída ou destinada a uma fila de tarefas."
+
+msgid ""
+"Starting it requires a link to an authorized plan action, made from the "
+"action's execution links."
+msgstr ""
+"Para iniciá-la, é necessário vínculo com uma ação de plano autorizada, feito "
+"nos vínculos de execução da ação."
 
 msgid "Task updated."
 msgstr "Tarefa atualizada."
@@ -36915,8 +37074,15 @@ msgid "Drag to resize · double-click to reset"
 msgstr "Arraste para redimensionar · clique duplo para restaurar"
 
 #, python-format
-msgid "%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"
-msgstr "%(value0)s → %(value1)s · %(value2)s · %(value3)s dias úteis"
+msgid "%(value0)s → %(value1)s · %(value2)s · %(value3)s"
+msgstr "%(value0)s → %(value1)s · %(value2)s · %(value3)s"
+
+# | msgid "%(value0)s pending changes."
+#, python-format
+msgid "%(value0)s working day"
+msgid_plural "%(value0)s working days"
+msgstr[0] "%(value0)s dia útil"
+msgstr[1] "%(value0)s dias úteis"
 
 msgid "Select a task to edit."
 msgstr "Selecione uma tarefa para editar."
@@ -37074,8 +37240,8 @@ msgid "Existing links"
 msgstr "Ligações existentes"
 
 #, python-format
-msgid "%(value0)s → %(value1)s (%(value2)s · %(value3)s working days)"
-msgstr "%(value0)s → %(value1)s (%(value2)s · %(value3)s dias úteis)"
+msgid "%(value0)s → %(value1)s (%(value2)s · %(value3)s)"
+msgstr "%(value0)s → %(value1)s (%(value2)s · %(value3)s)"
 
 msgid "Unable to complete the request. Try again."
 msgstr "Não foi possível concluir a solicitação. Tente novamente."
@@ -37471,82 +37637,3 @@ msgstr "Movimentação indisponível para esta situação."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
-
-msgid "Options already used by tasks cannot be removed; deactivate the field instead."
-msgstr "Opções já utilizadas por tarefas não podem ser removidas; desative o campo."
-
-msgid "Only tasks you can view are included in the workload totals."
-msgstr "Os totais de carga de trabalho incluem apenas tarefas que você pode visualizar."
-
-msgid "Contracts requiring action"
-msgstr "Contratos que exigem ação"
-
-msgctxt "project status tab"
-msgid "Planned"
-msgstr "Planejados"
-
-msgctxt "project status tab"
-msgid "Active"
-msgstr "Ativos"
-
-msgctxt "project status tab"
-msgid "Paused"
-msgstr "Pausados"
-
-msgctxt "project status tab"
-msgid "Completed"
-msgstr "Concluídos"
-
-msgctxt "project status tab"
-msgid "Cancelled"
-msgstr "Cancelados"
-
-msgctxt "project status tab"
-msgid "All"
-msgstr "Todos"
-
-msgctxt "contract status tab"
-msgid "Active"
-msgstr "Ativos"
-
-msgctxt "contract status tab"
-msgid "Renewal"
-msgstr "Em renovação"
-
-msgctxt "contract status tab"
-msgid "New procurement"
-msgstr "Novas aquisições"
-
-msgctxt "contract status tab"
-msgid "Will not renew"
-msgstr "Não serão renovados"
-
-msgctxt "contract status tab"
-msgid "Closed"
-msgstr "Encerrados"
-
-msgctxt "contract status tab"
-msgid "Suspended"
-msgstr "Suspensos"
-
-msgctxt "contract status tab"
-msgid "All"
-msgstr "Todos"
-
-msgid "Plan action required to start"
-msgstr "Ação de plano necessária para iniciar"
-
-msgid "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then."
-msgstr "Esta atividade não está vinculada a uma ação de plano autorizada. A gestão do planejamento pode vinculá-la nos vínculos de execução da ação de plano; até lá, o início permanece bloqueado."
-
-msgid "Open planning"
-msgstr "Abrir planejamento"
-
-msgid "Starting it requires a link to an authorized plan action, made from the action's execution links."
-msgstr "Para iniciá-la, é necessário vínculo com uma ação de plano autorizada, feito nos vínculos de execução da ação."
-
-msgid "A planning manager can link this project in the plan action's execution links."
-msgstr "Um gestor de planejamento pode vincular este projeto nos vínculos de execução da ação de plano."
-
-msgid "Your export is queued. Processing has not started yet."
-msgstr "Sua exportação está na fila. O processamento ainda não começou."

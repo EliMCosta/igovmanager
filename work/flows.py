@@ -249,6 +249,23 @@ def duplicate_template(template: FlowTemplate) -> FlowTemplate:
     return copy
 
 
+def require_flow_order(task: Task) -> None:
+    """A flow step starts or finishes only after the steps it depends on are closed."""
+    step = FlowRunStep.objects.filter(task=task).only("run_id", "predecessor_codes").first()
+    if step is None or not step.predecessor_codes:
+        return
+    pending = list(
+        FlowRunStep.objects.filter(run_id=step.run_id, code__in=step.predecessor_codes)
+        .exclude(task__status__in=TERMINAL_TASK_STATUSES)
+        .order_by("position")
+        .values_list("title", flat=True)
+    )
+    if pending:
+        raise ValidationError(
+            gettext("Finish the previous flow steps first: {steps}.").format(steps=", ".join(pending))
+        )
+
+
 def default_template(flow_type: str) -> FlowTemplate | None:
     return FlowTemplate.objects.filter(flow_type=flow_type, is_default=True, active=True).first()
 

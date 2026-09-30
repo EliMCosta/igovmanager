@@ -1,6 +1,6 @@
 {% extends task_dialog_base|default:"management/base.html" %}
 {% load i18n govtic static %}
-{% block title %}{{ task.title }}{% endblock %}
+{% block title %}{{ task.display_title }}{% endblock %}
 {% block content %}
 {% if planning_link_required %}<div class="ui-alert ui-alert-warning mb-4" role="status"><strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}</div>{% endif %}
 {% if planning_context %}<aside class="panel mb-4"><h2>{% translate "Planning authorization" %}</h2>{% for row in planning_context %}<p>{{ row.action.code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}</p>{% endfor %}</aside>{% endif %}
@@ -8,7 +8,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ task.get_origin_display }} · {{ task.domain_label|default:task_structure_label }}</span>
-    <h1>{{ task.title }}</h1>
+    <h1>{{ task.display_title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if task.status == 'BLOCKED' %}danger{% elif task.status == 'DONE' %}success{% elif task.status == 'IN_PROGRESS' %}primary{% else %}secondary{% endif %}">{{ task.get_status_display }}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#tag"></use></svg>{{ task.get_priority_display }}</span>
@@ -53,7 +53,7 @@
       <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
       <dl class="detail-grid">
         <div><dt>{% translate "Owner" %}</dt><dd>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}{{ task.unassigned_label }}{% endif %}</dd></div>
-        <div><dt>{% translate "Assignment requirement" %}</dt><dd>{% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct assignment" %}{% endif %}</dd></div>
+        <div><dt>{% translate "Assignment requirement" %}</dt><dd>{% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct assignment" %}{% endif %}{% if pool_closed %}<p class="ui-help">{% translate "You meet this requirement, but no task pool policy allows taking on tasks in this scope. Ask a task manager to assign it or to enable a policy in Task pool policies." %}</p>{% endif %}</dd></div>
         <div><dt>{% translate "Due date" %}</dt><dd>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd></div>
         <div><dt>{% translate "Deadline" %}</dt><dd>{{ task.deadline|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd></div>
       </dl>

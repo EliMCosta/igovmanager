@@ -38,6 +38,8 @@ CONTEXT_MODELS = {
     "compliance.compliancefinding",
     "governance.grcreport",
 }
+# Recurring contractual duties run under the contract itself; a plan gates them only once linked.
+LINKED_ONLY_MODELS = {"governance.contractobligation"}
 EXECUTION_STATES = {
     "IN_PROGRESS",
     "ACTIVE",
@@ -100,9 +102,21 @@ def source_identity(task):
     return model.casefold(), task.source_object_id, task.source_key
 
 
-def source_policy(task):
+def source_link_policy(task):
+    """Kind a plan link to this responsibility takes."""
     model, _pk, _responsibility = source_identity(task)
     return "CONTEXT" if task.kind not in {"EXECUTE", "ALERT"} or model in CONTEXT_MODELS else "EXECUTION"
+
+
+def source_policy(task):
+    policy = source_link_policy(task)
+    if (
+        policy == "EXECUTION"
+        and source_identity(task)[0] in LINKED_ONLY_MODELS
+        and not task.planning_action_links.filter(kind="EXECUTION").exists()
+    ):
+        return "CONTEXT"
+    return policy
 
 
 def source_started(task):

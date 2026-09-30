@@ -373,9 +373,9 @@ def _task_row(
     structure_label = task_structure_label(task, activity_ids=activity_ids)
     row = {
         "id": str(task.pk),
-        "title": task.title,
+        "title": task.display_title,
         "parent": str(task.parent_id) if task.parent_id in visible_ids else None,
-        "parent_title": task.parent.title if task.parent_id in visible_ids else "",
+        "parent_title": task.parent.display_title if task.parent_id in visible_ids else "",
         "depth": depth,
         "type": task.structure_type,
         "structure_type": task.structure_type,

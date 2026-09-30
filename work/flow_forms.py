@@ -97,3 +97,6 @@ class StartFlowForm(forms.Form):
     def __init__(self, *args, flow_type_code, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["template"].queryset = FlowTemplate.objects.filter(flow_type=flow_type_code, active=True)
+        choices = list(self.fields["template"].queryset[:2])
+        if not self.initial.get("template") and len(choices) == 1:
+            self.initial["template"] = choices[0]

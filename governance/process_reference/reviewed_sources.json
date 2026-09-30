@@ -63,8 +63,8 @@
     "governance/services/oversight.py#retire_continuity_plan": "98232c8e6d56ce508256169d9078534806a874734b8485511a176fab1c5f4520"
   },
   "contract-administration": {
-    "governance/services/contracts.py": "e42b4cfcbc7c320568e7951ff9ac37e2cb7f8f6ce21925a6a577ba5a525390c0",
-    "governance/management_views/contracts.py": "a34fb10b122d3def1013f4a97c9375d7d8860c298b25e6091461fba3e02d7ff1"
+    "governance/services/contracts.py": "ab76c11f72e627109c345c44ce37e3251bdd64080b00ef73b35d246364fb3939",
+    "governance/management_views/contracts.py": "1aa2ce5c7e4899c5411657e20af23f9c5a44b044ec80c487725b86b048b3533c"
   },
   "contract-review": {
     "governance/services/oversight.py#submit_contract_review": "0c5a390776cb47a6a1d51698367619e829a991b348a597d61d96d9e2f15fd997",
@@ -199,7 +199,7 @@
     "work/project_services.py#save_resource": "f5b2d6fb3d2616cb38fe446418a0490bb950dc87e8ccfd7826edf157bdb51d3c"
   },
   "project-delivery": {
-    "work/services.py#create_project": "d8549e96bac72a41989307493ff822569c5b2bd462ee5ce3f1c2169df0ba0b94",
+    "work/services.py#create_project": "4d6842f44990e81b30383b9eb7b9af3edf1c8ded0c9adf38ae12c44397d5ed2e",
     "work/services.py#transition_project": "a05a8262c63f34dc4a98489e8c1769157301aec7d121fa2345cc020eab40898b",
     "governance/services/pdca.py#require_project": "bbe69977fd2065daaa1857a48815eff8120bb41ddd3be07b654fc4c288dde53f"
   },
@@ -238,7 +238,7 @@
     "governance/services/institutional_risks.py#schedule_referral_followups": "6fc26838a49d44d8cecb19fe225de017f988456ec78092246ca277e6aa22a99f"
   },
   "scrum-delivery": {
-    "work/scrum_services.py#scrum_action": "31ccb47b49a87e35fbfb935a769d1aced6ca69653ac69078adc4a2586adfddba",
+    "work/scrum_services.py#scrum_action": "e493f97593414866ecec54745707488086cece75adbf524e399f06f450999842",
     "work/scrum_services.py#move_scrum_card": "64633270f9289b898aff6416d84eb372025ce397cdca0d398a504fa0fafc305a",
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944"
   },

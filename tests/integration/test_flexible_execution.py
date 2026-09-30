@@ -210,6 +210,32 @@ def test_source_obligation_gate_and_observed_external_fact(linked_task, unit, us
     ).exists()
 
 
+def test_unlinked_obligation_records_compliance_without_a_plan_link(
+    linked_task, unit, django_capture_on_commit_callbacks
+):
+    from core.models import RoleAssignment
+    from work.models import Task
+
+    _actor, planner, _action, _task, _project = linked_task
+    RoleAssignment.objects.create(user=planner, role=Role.CONTRACT_MANAGER)
+    supplier = m.Supplier.objects.create(
+        legal_name="Routine supplier", tax_id="11222333000181", tax_country="BR"
+    )
+    contract = m.Contract.objects.create(
+        number="2", year=2026, object="Support", supplier=supplier, unit=unit
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        obligation = m.ContractObligation.objects.create(
+            contract=contract, owner=planner, title="Monthly report", description="Send the report"
+        )
+    assert Task.objects.filter(source_object_id=str(obligation.pk), source_managed=True).exists()
+    obligation.status = "COMPLIANT"
+    obligation.evidence_url = "https://example.org/evidence"
+    obligation.save()
+    obligation.refresh_from_db()
+    assert obligation.status == "COMPLIANT"
+
+
 def test_context_task_never_blocks_formal_decision(linked_task):
     actor, planner, action, task, project = linked_task
     link_execution(actor=planner, action=action, target=task, kind="tasks", remove=True)

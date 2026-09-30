@@ -334,3 +334,51 @@ def test_replacing_default_template_is_atomic(
         assert response.status_code == 302
         assert flows.default_template("contract-renewal").name == "Replacement"
         assert not template.is_default
+
+
+def test_steps_wait_for_their_predecessors(manager, template, renewal):
+    run = start(manager, renewal)
+    steps = {step.code: step for step in run.steps.select_related("task")}
+    with pytest.raises(ValidationError, match="Finish the previous flow steps first: Consult the contractor"):
+        transition_task(actor=manager, task=steps["2"].task, action="start")
+    transition_task(actor=manager, task=steps["1"].task, action="done")
+    transition_task(actor=manager, task=steps["2"].task, action="start")
+    assert Task.objects.get(pk=steps["2"].task_id).status == TaskStatus.IN_PROGRESS
+
+
+def test_contract_explains_a_missing_renewal_template(client, manager, renewal):
+    client.force_login(manager)
+    page = client.get(reverse("management:contract-detail", args=[renewal.pk])).content.decode()
+    assert "No active template exists for this flow type" in page
+
+
+def test_start_form_preselects_the_only_active_template(template):
+    from work.flow_forms import StartFlowForm
+
+    FlowTemplate.objects.filter(pk=template.pk).update(is_default=False)
+    form = StartFlowForm(flow_type_code="contract-renewal")
+    assert form.initial["template"] == template
+
+
+def test_run_page_renders_steps_assigned_by_role(client, manager, renewal):
+    from core.models import AccessRole
+
+    template = flows.save_template(
+        FlowTemplate(flow_type="contract-renewal", name="Pool renewal", is_default=True),
+        [
+            {
+                "instance": FlowTemplateStep(
+                    position=1,
+                    title="Assess renewal",
+                    duration_days=2,
+                    required_role=AccessRole.objects.get(code=Role.CONTRACT_MANAGER),
+                )
+            }
+        ],
+    )
+    run = start(manager, renewal)
+    assert run.template == template and run.steps.get().task.assignee is None
+    client.force_login(manager)
+    response = client.get(reverse("management:flow-run-detail", args=[run.pk]))
+    assert response.status_code == 200
+    assert "Assess renewal" in response.content.decode()

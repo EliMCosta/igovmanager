@@ -122,7 +122,7 @@
 .project-gantt-kind::before { content: ""; position: absolute; inset: 3px 0 0; }
 .project-gantt-kind-delivery::before { background: var(--gov-primary); clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 45%, 25% 45%, 0 100%); }
 .project-gantt-kind-work_package::before { border: solid var(--gov-violet); border-width: 3px 2px 0; }
-.project-gantt-row-copy small { display: block; font-size: var(--gov-text-xs); color: var(--gov-muted); padding-left: 1rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.project-gantt-row-copy small { display: block; font-size: var(--gov-text-xs); color: var(--gov-ink-soft); padding-left: 1rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .project-gantt-locate { border: 0; background: transparent; color: var(--gov-muted); font-size: var(--gov-text-sm); flex-shrink: 0; border-radius: var(--gov-radius-sm); padding: .15rem .2rem; }
 .project-gantt-row .project-hierarchy-toggle { flex-basis: 1.5rem; width: 1.5rem; height: 1.5rem; padding: 0; border-color: transparent; background: transparent; color: var(--gov-muted); line-height: 1; }
 .project-gantt-locate:hover { background: var(--project-soft); color: var(--project-ink); }
@@ -411,3 +411,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .sprint-burndown-actual-key, .sprint-burndown-ideal-key { display: inline-block; width: 1.25rem; border-top: 2px solid var(--gov-primary); }
 .sprint-burndown-ideal-key { border-top: 2px dashed var(--gov-muted, currentColor); }
 .resource-load td.is-overallocated { background: color-mix(in srgb, var(--gov-danger) 12%, transparent); }
+
+/* Row headers sit on a tinted background; the muted tone would fall below 4.5:1 contrast. */
+.resource-load th small { color: var(--gov-ink-soft); }

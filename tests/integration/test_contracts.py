@@ -485,3 +485,60 @@ def test_contract_heading_shows_number_and_subject(client, contract, unit, user_
     assert contract.display_number in content
     assert contract.object in content
     assert f"<h1>{contract.supplier.legal_name}</h1>" not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("entry_type", "amount", "valid"),
+    [
+        ("COMMITMENT", "-100", False),
+        ("PAYMENT", "0", False),
+        ("SETTLEMENT", "10", True),
+        ("ADJUSTMENT", "-50", True),
+        ("ADJUSTMENT", "0", False),
+    ],
+)
+def test_financial_entries_only_go_negative_as_adjustments(contract, entry_type, amount, valid):
+    from django.core.exceptions import ValidationError
+
+    from governance.models import FinancialEntry
+
+    entry = FinancialEntry(
+        contract=contract,
+        entry_type=entry_type,
+        reference="NE-1",
+        occurred_on=timezone.localdate(),
+        amount=Decimal(amount),
+        fiscal_year=2026,
+    )
+    if valid:
+        entry.full_clean()
+    else:
+        with pytest.raises(ValidationError, match="amount|adjustment"):
+            entry.full_clean()
+
+
+@pytest.mark.django_db
+def test_commitment_above_contract_value_is_flagged(contract):
+    from governance.management_views.contracts import financial_consistency_warnings
+    from governance.models import FinancialEntry
+
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ORIGINAL,
+        sequence=0,
+        start_date=today,
+        end_date=today + timedelta(days=365),
+        value=Decimal("100.00"),
+    )
+    FinancialEntry.objects.create(
+        contract=contract,
+        entry_type="COMMITMENT",
+        reference="NE-1",
+        occurred_on=today,
+        amount=Decimal("150.00"),
+        fiscal_year=today.year,
+    )
+    contract.refresh_from_db()
+    assert "Commitments exceed the contract value." in financial_consistency_warnings(contract)

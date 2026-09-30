@@ -182,6 +182,7 @@ def _bootstrap_operator() -> None:
     user, _ = get_user_model().objects.get_or_create(username=ACCEPTANCE_OPERATOR_USERNAME)
     if UserIdentity.objects.filter(user=user, source=UserIdentitySource.LDAP).exists():
         raise CommandError("The acceptance operator must not belong to LDAP.")
+    user.first_name, user.last_name = "Acceptance", "Operator"
     user.is_active = True
     user.is_staff = False
     user.is_superuser = False

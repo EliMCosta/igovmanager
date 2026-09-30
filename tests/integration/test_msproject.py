@@ -66,3 +66,38 @@ def test_xml_work_preserves_decimal_estimates(project_setup, hours):  # noqa: F8
     import_project(actor=actor, project=project, content=content)
     copy = project.tasks.exclude(pk__in=before).get(title="Estimated work")
     assert copy.estimated_hours == Decimal(hours)
+
+
+def test_export_skips_cancelled_work_and_import_keeps_file_order(project_setup):  # noqa: F811
+    from xml.etree.ElementTree import fromstring
+
+    from work.msproject import NAMESPACE
+
+    actor, project = project_setup
+    names = ["Zeta survey", "Alpha build", "Mid review", "Beta rollout"]
+    for name in names:
+        task_for(actor, project, name)
+    dropped = task_for(actor, project, "Dropped purchase")
+    Task.objects.filter(pk=dropped.pk).update(status="CANCELLED")
+    content = export_project(actor=actor, project=project)
+    exported = [item.text for item in fromstring(content).iter(f"{{{NAMESPACE}}}Name")]
+    assert "Dropped purchase" not in exported
+    before = set(project.tasks.values_list("pk", flat=True))
+    import_project(actor=actor, project=project, content=content)
+    imported = project.tasks.exclude(pk__in=before).filter(title__in=names).order_by("position", "pk")
+    assert [task.title for task in imported] == [name for name in exported if name in names]
+
+
+def test_automatic_root_delivery_reads_in_the_viewer_language(project_setup):  # noqa: F811
+    from django.utils import translation
+
+    from work.models import _main_delivery_titles
+
+    _actor, project = project_setup
+    root = project.tasks.get(parent__isnull=True, structure_type="PACKAGE")
+    with translation.override("pt-br"):
+        Task.objects.filter(pk=root.pk).update(title=translation.gettext("Main delivery"))
+    root.refresh_from_db()
+    assert root.title in _main_delivery_titles()
+    with translation.override("en"):
+        assert root.display_title == "Main delivery"

@@ -205,6 +205,7 @@ def workspace(request, pk, tab):
         row["priority_label"] = WorkPriority(row["priority"]).label
         row["assignee_initials"] = "".join(word[0] for word in row["assignee_name"].split()[:2]).upper()
         row["url"] = reverse("management:task-detail", args=[row["id"]])
+    parent_ids = {row["parent"] for row in rows}
     scheduled_rows = [row for row in rows if row["start"] and row["end"]]
     scheduled_ids = {row["id"] for row in scheduled_rows}
     visible_ids = {row["id"] for row in rows}
@@ -288,7 +289,12 @@ def workspace(request, pk, tab):
             if row["type"] != "PACKAGE"
         ],
         "scheduled_rows": scheduled_rows,
-        "unscheduled_rows": [row for row in rows if not row["start"] or not row["end"]],
+        # A package without work has nothing to schedule; its children carry the dates.
+        "unscheduled_rows": [
+            row
+            for row in rows
+            if (not row["start"] or not row["end"]) and (row["type"] != "PACKAGE" or row["id"] in parent_ids)
+        ],
         "workspace_summary": {
             "total": sum(not row["group"] for row in summary_rows),
             "done": sum(not row["group"] and row["status"] == TaskStatus.DONE for row in summary_rows),
@@ -697,7 +703,7 @@ def msproject_import(request, pk):
             messages.success(
                 request,
                 gettext(
-                    "%(tasks)s tasks and %(dependencies)s dependencies imported. Recalculate the schedule to apply them."
+                    "%(tasks)s tasks and %(dependencies)s dependencies imported. Review the recalculated schedule and apply it."
                 )
                 % result,
             )
@@ -709,7 +715,8 @@ def msproject_import(request, pk):
                     )
                     % {"count": len(result["progress_ignored"])},
                 )
-            return redirect(workspace_url(project, "gantt"))
+            url = workspace_url(project, "gantt")
+            return redirect(f"{url}?recalculate=1" if url.endswith("/gantt/") else url)
     return render(
         request,
         "management/form.html",

@@ -661,3 +661,47 @@ def test_story_points_drive_burndown_and_velocity(scrum_setup):
     assert sprint_report(sprint, actor)["completed"] == 3  # from the closing snapshot
     assert velocity(project, actor)["average"] == 3
     assert scrum_data(project, actor)["average_velocity"] == 3
+
+
+def test_start_is_disabled_while_another_sprint_runs_and_errors_stay_on_the_sprint(scrum_setup, client):
+    actor, project = scrum_setup
+    running, planned = sprint_for(actor, project), sprint_for(actor, project, "Other")
+    act(actor, project, "start", sprint=running.pk)
+    client.force_login(actor)
+    detail = reverse("management:project-scrum-detail", args=[project.pk, "sprints", planned.pk])
+    page = client.get(detail).content.decode()
+    assert "sprint-start-blocked" in page and running.title in page
+    response = client.post(
+        reverse("management:project-scrum-action", args=[project.pk]),
+        {"operation": "start", "sprint": planned.pk},
+        follow=True,
+    )
+    assert response.redirect_chain[-1][0].split("?")[0] == detail
+    assert "An active Sprint already exists" in response.content.decode()
+
+
+def test_product_owner_prioritises_and_accepts_backlog_but_not_sprints(
+    scrum_setup, unit, user_factory, client
+):
+    from core.models import Role
+    from tests.support.portfolio import product
+
+    actor, project = scrum_setup
+    owner = user_factory(role=Role.VIEWER)
+    project.products.add(product(unit, owner))
+    first, second = item_for(actor, project, "First"), item_for(actor, project, "Second")
+    act(owner, project, "order_backlog", item=second.pk, direction="up")
+    assert list(project.backlog_items.order_by("position").values_list("delivery__title", flat=True))[:2] == [
+        "Second",
+        "First",
+    ]
+    act(owner, project, "complete", item=first.pk)
+    assert BacklogItem.objects.get(pk=first.pk).state == "DONE"
+    sprint = sprint_for(actor, project)
+    with pytest.raises(PermissionDenied):
+        act(owner, project, "start", sprint=sprint.pk)
+    with pytest.raises(PermissionDenied):
+        item_for(owner, project, "Not allowed")
+    client.force_login(owner)
+    page = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"])).content.decode()
+    assert 'value="order_backlog"' in page and "New Sprint" not in page

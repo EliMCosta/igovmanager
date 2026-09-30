@@ -19,6 +19,10 @@ from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, T
 from .permissions import project_objective_queryset, project_queryset_for_user, task_queryset_for_user
 
 
+def person_label(user):
+    return user.get_full_name() or user.username
+
+
 class StyledFormMixin:
     def _style_fields(self, *, aria_label=False):
         for field in self.fields.values():
@@ -191,8 +195,10 @@ class ProjectForm(StyledModelForm):
         editing = not self.instance._state.adding
         self.fields["manager"].queryset = eligible_users(
             {self.instance.unit_id} if editing else self.fields["unit"].queryset.values("pk"),
+            capability=CapabilityCode.PROJECTS_MANAGE,
             include=[self.instance.manager_id],
         )
+        self.fields["manager"].label_from_instance = person_label
         self.fields["manager"].widget.attrs["data-searchable"] = "true"
         for name in ("products", "services"):
             self.fields[name].queryset = (
@@ -682,6 +688,7 @@ class TaskAssignmentForm(StyledFormMixin, forms.Form):
 
         super().__init__(*args, **kwargs)
         self.fields["assignee"].queryset = task_assignee_queryset(task)
+        self.fields["assignee"].label_from_instance = person_label
         self.fields["assignee"].widget.attrs["data-searchable"] = "true"
         self._style_fields()
 
@@ -769,14 +776,15 @@ class TaskPoolPolicyForm(StyledModelForm):
             )
             self.fields["unit"].required = True
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
-        if self.instance and self.instance.pk:
+        if not self.instance._state.adding:
             for field in ("unit", "required_role", "required_capability"):
                 self.fields[field].disabled = True
 
     def clean(self):
         cleaned = super().clean()
         if bool(cleaned.get("required_role")) == bool(cleaned.get("required_capability")):
-            raise forms.ValidationError(gettext("Select exactly a role or permission."))
+            # A field error also keeps the matching database constraint out of the form errors.
+            self.add_error("required_role", gettext("Select exactly a role or permission."))
         return cleaned
 
 

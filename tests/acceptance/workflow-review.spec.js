@@ -72,7 +72,7 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   await expect(page.locator(".error-summary")).toContainText("CSV");
   const csv = [
     "number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value",
-    `REV-${suffix};2026;Review supplier;11222333000181;BR;Delivery ${suffix};TIC;2026-01-01;2027-12-31;1000`,
+    `REV-${suffix};2026;[PW] Review supplier;11222333000181;BR;[PW] Delivery ${suffix};TIC;2026-01-01;2027-12-31;1000`,
   ].join("\n");
   await page.getByLabel("CSV File").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByRole("button", { name: "Send to Validation" }).click();
@@ -90,7 +90,7 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   await expect(page.getByRole("link", { name: "Download File" })).toBeVisible({ timeout: 60000 });
   const response = await page.request.get(await page.getByRole("link", { name: "Download File" }).getAttribute("href"));
   expect(response.status()).toBe(200);
-  expect(await response.text()).toContain(`Delivery ${suffix}`);
+  expect(await response.text()).toContain(`[PW] Delivery ${suffix}`);
 });
 
 test("three personas correct, return, and approve compliance assessments", async ({ page }) => {

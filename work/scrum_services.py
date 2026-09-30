@@ -121,11 +121,23 @@ def finish_sprint(sprint, *, cancel, justification=""):
     sprint.cancellation_reason = justification.strip() if cancel else ""
 
 
-def editable_project(actor, project):
+# Product Backlog decisions the product owner takes without managing the whole project.
+BACKLOG_OWNER_OPERATIONS = {"order_backlog", "complete", "reopen", "archive"}
+
+
+def owns_product(actor, project):
+    """The owner of a product or service the project delivers acts as Product Owner."""
+    from .project_configuration import project_product_managers
+
+    return project_product_managers(project).filter(pk=actor.pk).exists()
+
+
+def editable_project(actor, project, *, backlog=False):
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     require_detail(actor, project)
-    require_manager(actor, project)
+    if not (backlog and owns_product(actor, project)):
+        require_manager(actor, project)
     if not project.scrum_enabled or project.approach != "SCRUM":
         raise ValidationError(gettext("Enable Scrum resources to edit these records."))
     if project.status in {"COMPLETED", "CANCELLED"}:
@@ -145,7 +157,7 @@ def next_position(queryset):
 
 @transaction.atomic
 def save_scrum(*, actor, project, kind, values, pk=None):
-    project = editable_project(actor, project)
+    project = editable_project(actor, project, backlog=kind == "backlog" and pk is not None)
     model, fields = {
         "backlog": (BacklogItem, ("title", "description", "acceptance_criteria")),
         "sprints": (Sprint, ("title", "goal", "start_date", "end_date", "capacity_points")),
@@ -254,7 +266,7 @@ def scrum_action(
     destination_parent=None,
     audit=True,
 ):
-    project = editable_project(actor, project)
+    project = editable_project(actor, project, backlog=operation in BACKLOG_OWNER_OPERATIONS)
     item = (
         get_object_or_404(BacklogItem.objects.select_for_update(), project=project, pk=item) if item else None
     )
