@@ -1,6 +1,7 @@
 #!/bin/sh
 # Rebuild Debian's patched Expat on the runtime distribution, then link the
 # matching CPython extension to it. No testing/unstable binary packages are used.
+# Sources come from snapshot.debian.org: the live pool drops superseded revisions.
 set -eu
 
 mkdir -p /src/expat /src/python /out/python/lib/python3.13/lib-dynload
@@ -12,9 +13,9 @@ from pathlib import Path
 from urllib.request import urlopen
 
 sources = (
-    ("https://deb.debian.org/debian/pool/main/e/expat/expat_2.8.4.orig.tar.gz",
+    ("https://snapshot.debian.org/archive/debian/20260831T204404Z/pool/main/e/expat/expat_2.8.4.orig.tar.gz",
      "expat.tar.gz", "a8a9c5cbba9110000b13cc9943f50fcd7e552a5cbad49cb191142c500a0a11b7"),
-    ("https://deb.debian.org/debian/pool/main/e/expat/expat_2.8.4-1.debian.tar.xz",
+    ("https://snapshot.debian.org/archive/debian/20260831T204404Z/pool/main/e/expat/expat_2.8.4-1.debian.tar.xz",
      "debian.tar.xz", "a90e0731e6ccdee5f4368a69ab12cf8cc9f5f29e7e61959e2e839d4ca00361fc"),
     (f"https://www.python.org/ftp/python/{os.environ['PYTHON_VERSION']}/Python-{os.environ['PYTHON_VERSION']}.tar.xz",
      "python.tar.xz", os.environ["PYTHON_SHA256"]),
