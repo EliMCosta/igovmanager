@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from core.unit_scope import authorization_only
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
@@ -88,7 +89,10 @@ def workspace(request, kind="needs"):
         cycle = request.GET.get("cycle")
         if cycle:
             try:
-                cycle = get_object_or_404(scoped_planning_cycles(request.user), pk=cycle)
+                # The cycle is a filter value: authorize it, but don't drop institutional cycles
+                # because the list's analysis scope shows local content.
+                with authorization_only(request.user):
+                    cycle = get_object_or_404(scoped_planning_cycles(request.user), pk=cycle)
             except ValidationError as exc:
                 raise Http404 from exc
             rows = rows.filter(plan_entries__campaign__foundation__cycle=cycle).distinct()
@@ -132,21 +136,27 @@ def edit(request, kind, pk=None):
         model, form=StyledModelForm, fields=fields, widgets=widgets, labels=FIELD_LABELS
     )
     initial = {}
-    if kind == "solutions":
-        initial["owner"] = request.user.pk
-        revision_id = (
-            request.POST.get("plan_revision") or request.GET.get("revision") or instance.plan_revision_id
-        )
-        if revision_id:
-            revision = get_object_or_404(services.related(request.user, m.ICTPlanRevision), pk=revision_id)
-            instance.plan_revision = revision
-            initial["plan_revision"] = revision.pk
-    if kind == "options" and not pk:
-        solution = get_object_or_404(
-            services.visible(request.user, m.PlanningSolution), pk=request.GET.get("solution")
-        )
-        instance.solution = solution
-        initial["solution"] = solution.pk
+    try:
+        if kind == "solutions":
+            if not pk:  # initial overrides the instance: an edit keeps the accountable owner
+                initial["owner"] = request.user.pk
+            revision_id = (
+                request.POST.get("plan_revision") or request.GET.get("revision") or instance.plan_revision_id
+            )
+            if revision_id:
+                revision = get_object_or_404(
+                    services.related(request.user, m.ICTPlanRevision), pk=revision_id
+                )
+                instance.plan_revision = revision
+                initial["plan_revision"] = revision.pk
+        if kind == "options" and not pk:
+            solution = get_object_or_404(
+                services.visible(request.user, m.PlanningSolution), pk=request.GET.get("solution")
+            )
+            instance.solution = solution
+            initial["solution"] = solution.pk
+    except ValidationError as exc:  # a malformed id in the query
+        raise Http404 from exc
     if kind == "procurements" and not pk:
         try:
             demand = get_object_or_404(services.visible_demands(request.user), pk=request.GET.get("need"))

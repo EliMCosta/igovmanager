@@ -357,3 +357,12 @@ def plan_source_execution(source):
     for task in source_tasks(source):
         if source_policy(task) == "EXECUTION":
             plan_execution(task=task)
+
+
+def month_period(day):
+    """Monitoring period covering the calendar month of ``day``."""
+    start = day.replace(day=1)
+    return {
+        "period_start": start,
+        "period_end": (start + timedelta(days=32)).replace(day=1) - timedelta(days=1),
+    }

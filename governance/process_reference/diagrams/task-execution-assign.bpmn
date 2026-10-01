@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_task-execution-assign" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_task-execution-assign">
+    <bpmn:participant id="Pool" name="Assign or claim work" processRef="Process_task-execution-assign" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_task-execution-assign" isExecutable="false">
+    <bpmn:documentation>Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Task manager">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_task_execution_assign_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_route</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Eligible pool member">
+        <bpmn:flowNodeRef>Activity_task_execution_assign_claim</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Authorized executor or task manager">
+        <bpmn:flowNodeRef>Activity_task_execution_assign_return</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Activity ready">
+      <bpmn:documentation>Activity ready</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_task_execution_assign_assign" name="Assign an executor">
+      <bpmn:documentation>Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_task_execution_assign_claim" name="Claim work from a pool">
+      <bpmn:documentation>Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_task_execution_assign_return" name="Return work to the pool">
+      <bpmn:documentation>Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_route" name="Assignment operation?">
+      <bpmn:documentation>Assignment operation?</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Activity completed">
+      <bpmn:documentation>Activity completed</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_route" />
+    <bpmn:sequenceFlow id="Flow_2" name="Assign another person" sourceRef="Gateway_route" targetRef="Activity_task_execution_assign_assign" />
+    <bpmn:sequenceFlow id="Flow_3" name="Claim for myself" sourceRef="Gateway_route" targetRef="Activity_task_execution_assign_claim" />
+    <bpmn:sequenceFlow id="Flow_4" name="Return to pool" sourceRef="Gateway_route" targetRef="Activity_task_execution_assign_return" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_task_execution_assign_assign" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_task_execution_assign_claim" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_task_execution_assign_return" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_task-execution-assign">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1500" height="840" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_task_execution_assign_assign_di" bpmnElement="Activity_task_execution_assign_assign">
+        <dc:Bounds x="486" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_task_execution_assign_claim_di" bpmnElement="Activity_task_execution_assign_claim">
+        <dc:Bounds x="696" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_task_execution_assign_return_di" bpmnElement="Activity_task_execution_assign_return">
+        <dc:Bounds x="906" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_route_di" bpmnElement="Gateway_route">
+        <dc:Bounds x="330" y="205" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="267" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1177" y="772" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1140" y="820" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="330" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="380" y="230" />
+        <di:waypoint x="486" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="386.5" y="156" width="147" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="380" y="230" />
+        <di:waypoint x="396" y="230" />
+        <di:waypoint x="396" y="80" />
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="680" y="510" />
+        <di:waypoint x="696" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="509" y="50" width="112" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="380" y="230" />
+        <di:waypoint x="396" y="230" />
+        <di:waypoint x="396" y="116" />
+        <di:waypoint x="890" y="116" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="621" y="86" width="98" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="644" y="230" />
+        <di:waypoint x="660" y="230" />
+        <di:waypoint x="660" y="152" />
+        <di:waypoint x="1161" y="152" />
+        <di:waypoint x="1161" y="790" />
+        <di:waypoint x="1177" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="854" y="510" />
+        <di:waypoint x="870" y="510" />
+        <di:waypoint x="870" y="360" />
+        <di:waypoint x="1161" y="360" />
+        <di:waypoint x="1161" y="790" />
+        <di:waypoint x="1177" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1064" y="790" />
+        <di:waypoint x="1177" y="790" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

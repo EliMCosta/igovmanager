@@ -30,6 +30,31 @@ def english_messages():
         yield
 
 
+def test_assurance_page_offers_only_the_actions_the_user_may_take(planning_case, client, user_factory):
+    from django.urls import reverse
+
+    from core.models import Role
+
+    manager, *_, revision, _ = planning_case
+    url = reverse("management:planning-assurance", args=[revision.pk])
+    authority = reverse("management:planning-authority", args=[revision.plan_id])
+    client.force_login(manager)
+    page = client.get(url)
+    assert page.status_code == 200
+    assert page.context["can_configure_authority"] and authority in page.content.decode()
+    # A team member without planning permissions reads the assessment but may not act on it.
+    member = user_factory(role=Role.AUDITOR, unit=None)
+    # bulk_create: the team was formed during preparation, before this revision.
+    m.PlanningTeamMember.objects.bulk_create(
+        [m.PlanningTeamMember(cycle=revision.plan.cycle, user=member, role="COLLABORATOR")]
+    )
+    client.force_login(member)
+    page = client.get(url)
+    assert page.status_code == 200
+    assert not page.context["editable"] and not page.context["can_consolidate"]
+    assert authority not in page.content.decode()
+
+
 def test_negative_allocation_cannot_offset_authorized_spending(planning_case):
     revision, _ = prepared(planning_case)
     budget = revision.planningbudgetitems.first()

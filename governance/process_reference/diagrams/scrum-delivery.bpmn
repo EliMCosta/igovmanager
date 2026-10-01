@@ -21,26 +21,26 @@
       <bpmn:documentation>Scrum project has delivery demand</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_backlog" name="Refine and order backlog">
+    <bpmn:callActivity id="Activity_backlog" name="Refine and order backlog" calledElement="Process_scrum-delivery-backlog">
       <bpmn:documentation>Create and refine eligible backlog items and order them by delivery priority.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_plan" name="Plan sprint scope">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_plan" name="Plan sprint scope" calledElement="Process_scrum-delivery-plan">
       <bpmn:documentation>Set sprint dates and select backlog work into the sprint.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_execute" name="Move work and update execution">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_execute" name="Move work and update execution" calledElement="Process_scrum-delivery-execute">
       <bpmn:documentation>Move cards through allowed states and keep the linked task execution current.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_review" name="Review sprint and carry remaining work">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_review" name="Review sprint and carry remaining work" calledElement="Process_scrum-delivery-review">
       <bpmn:documentation>Record the sprint outcome and move unfinished work according to the available sprint actions.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Sprint outcome recorded">
       <bpmn:documentation>Sprint outcome recorded</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
@@ -54,65 +54,65 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_scrum-delivery">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="560" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1260" height="280" />
+        <dc:Bounds x="40" y="40" width="1500" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1470" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <dc:Bounds x="127" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="121" y="195" width="89" height="27" />
+          <dc:Bounds x="90" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_backlog_di" bpmnElement="Activity_backlog">
-        <dc:Bounds x="279" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_backlog_di" bpmnElement="Activity_backlog" isExpanded="false">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_plan_di" bpmnElement="Activity_plan">
-        <dc:Bounds x="464" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_plan_di" bpmnElement="Activity_plan" isExpanded="false">
+        <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute">
-        <dc:Bounds x="649" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
+        <dc:Bounds x="696" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review">
-        <dc:Bounds x="834" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
+        <dc:Bounds x="906" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1072" y="152" width="36" height="36" />
+        <dc:Bounds x="1177" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1053" y="195" width="74" height="27" />
+          <dc:Bounds x="1140" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="183" y="170" />
-        <di:waypoint x="279" y="170" />
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="421" y="170" />
-        <di:waypoint x="440" y="170" />
-        <di:waypoint x="440" y="450" />
-        <di:waypoint x="464" y="450" />
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="450" />
-        <di:waypoint x="630" y="450" />
-        <di:waypoint x="630" y="170" />
-        <di:waypoint x="649" y="170" />
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="660" y="510" />
+        <di:waypoint x="660" y="94" />
+        <di:waypoint x="680" y="94" />
+        <di:waypoint x="680" y="230" />
+        <di:waypoint x="696" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="170" />
-        <di:waypoint x="834" y="170" />
+        <di:waypoint x="854" y="230" />
+        <di:waypoint x="906" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="976" y="170" />
-        <di:waypoint x="1072" y="170" />
+        <di:waypoint x="1064" y="230" />
+        <di:waypoint x="1177" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -48,7 +48,7 @@
   {% for item in process.subprocesses.all %}<div class="person-row"><a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a><span>{{ item.get_classification_level_display|default:_("Unclassified") }} · {{ item.get_lifecycle_display }}</span></div>{% empty %}<p>{% translate "No child items yet." %}</p>{% endfor %}
 </section>
 {% include "management/_process_alignment.html" %}
-{% if reference_document %}{% include "management/_process_reference_document.html" %}{% endif %}
+{% if reference_document %}{% include "management/_process_reference_document.html" %}{% else %}{% include "management/_process_reference_templates.html" %}{% endif %}
 {% include "management/_process_monitoring.html" %}
 <section id="improvement" class="panel mb-4">
   <div class="panel-heading"><h2>{% translate "Improvement" %}</h2>{% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endmodule_link %}{% endif %}</div>

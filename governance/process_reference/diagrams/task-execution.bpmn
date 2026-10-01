@@ -6,18 +6,23 @@
   <bpmn:process id="Process_task-execution" isExecutable="false">
     <bpmn:documentation>Coordinate personal, project and source-derived work with valid transitions and execution evidence.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
-      <bpmn:lane id="Lane_0" name="Task manager">
+      <bpmn:lane id="Lane_0" name="Worker">
+        <bpmn:flowNodeRef>Event_alerts_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_alerts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_alerts_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Task manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Executor">
+      <bpmn:lane id="Lane_2" name="Executor">
         <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_resolution</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_complete</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_3" name="GovTIC">
         <bpmn:flowNodeRef>Activity_check</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -25,41 +30,54 @@
       <bpmn:documentation>Task created or reconciled from source</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_prepare" name="Create or reconcile task">
-      <bpmn:documentation>Record task details or let the source adapter update its authorized fields.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_prepare" name="Create or reconcile task" calledElement="Process_task-execution-prepare">
+      <bpmn:documentation>Record the work, unit, assignment requirement, dates and project context. Source-owned tasks are maintained by their adapter. Project source-owned responsibilities into tasks; retain authoritative assignment and permitted fields and close stale source tasks.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_assign" name="Assign or claim work">
-      <bpmn:documentation>Assign an eligible executor or atomically claim the task from an authorized pool.</bpmn:documentation>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_assign" name="Assign or claim work" calledElement="Process_task-execution-assign">
+      <bpmn:documentation>Select an eligible executor using the source-authorized reassignment action. Retain the reassignment reason; assigning another person requires reassignment authority. Claim an unassigned task for yourself. GovTIC locks the task and checks pool eligibility; a concurrent claim cannot replace the successful claimant. Use the return-to-pool action with a justification. Source-owned assignment rules continue to apply.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:serviceTask id="Activity_check" name="Validate start and dependencies">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_check" name="Validate start and dependencies" calledElement="Process_task-execution-check">
       <bpmn:documentation>Check source, current state, project activation, dependencies and execution authority.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:userTask id="Activity_execute" name="Execute and record evidence">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_execute" name="Execute and record evidence" calledElement="Process_task-execution-execute">
       <bpmn:documentation>Update progress, comments, checklists and attachments; use WAITING or BLOCKED where appropriate.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_resolution" name="Resolution available?">
       <bpmn:documentation>Resolution available?</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="Activity_complete" name="Apply permitted completion">
-      <bpmn:documentation>Complete or cancel manual work using allowed transitions; source-derived closure follows its authoritative record.</bpmn:documentation>
+    <bpmn:callActivity id="Activity_complete" name="Apply permitted completion" calledElement="Process_task-execution-complete">
+      <bpmn:documentation>Use the permitted terminal transition and record required evidence or cancellation justification. Source-controlled work closes through its owning record. Reflect the authoritative source decision in the derived task without inventing an independent task approval.</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Task completed or cancelled">
       <bpmn:documentation>Task completed or cancelled</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_alerts_start" name="Maintenance due">
+      <bpmn:documentation>Maintenance due</bpmn:documentation>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_alerts" name="Monitor task deadlines" calledElement="Process_task-execution-alerts">
+      <bpmn:documentation>Notify responsible actors when supported task deadlines cross configured milestones without duplicating alerts.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_alerts_end" name="Maintenance recorded">
+      <bpmn:documentation>Maintenance recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_assign" />
@@ -69,104 +87,135 @@
     <bpmn:sequenceFlow id="Flow_6" name="Waiting or blocked" sourceRef="Gateway_resolution" targetRef="Activity_execute" />
     <bpmn:sequenceFlow id="Flow_7" name="Resolved" sourceRef="Gateway_resolution" targetRef="Activity_complete" />
     <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_complete" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Event_alerts_start" targetRef="Activity_alerts" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_alerts" targetRef="Event_alerts_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_task-execution">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1660" height="840" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1630" height="280" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1630" height="280" />
+        <dc:Bounds x="40" y="40" width="2550" height="1120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1630" height="280" />
+        <dc:Bounds x="70" y="40" width="2520" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="2520" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="2520" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="70" y="880" width="2520" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <dc:Bounds x="757" y="492" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="127" y="195" width="76" height="40" />
+          <dc:Bounds x="720" y="540" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare">
-        <dc:Bounds x="279" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
+        <dc:Bounds x="906" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign">
-        <dc:Bounds x="464" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign" isExpanded="false">
+        <dc:Bounds x="1116" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_check_di" bpmnElement="Activity_check">
-        <dc:Bounds x="649" y="688" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_check_di" bpmnElement="Activity_check" isExpanded="false">
+        <dc:Bounds x="1326" y="1026" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute">
-        <dc:Bounds x="834" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
+        <dc:Bounds x="1536" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_resolution_di" bpmnElement="Gateway_resolution" isMarkerVisible="true">
-        <dc:Bounds x="1065" y="425" width="50" height="50" />
+      <bpmndi:BPMNShape id="Gateway_resolution_di" bpmnElement="Gateway_resolution">
+        <dc:Bounds x="1800" y="765" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1102" y="499" width="130" height="14" />
+          <dc:Bounds x="1770" y="827" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_complete_di" bpmnElement="Activity_complete">
-        <dc:Bounds x="1204" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_complete_di" bpmnElement="Activity_complete" isExpanded="false">
+        <dc:Bounds x="1956" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1442" y="432" width="36" height="36" />
+        <dc:Bounds x="2227" y="772" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1415" y="475" width="90" height="27" />
+          <dc:Bounds x="2190" y="820" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_alerts_start_di" bpmnElement="Event_alerts_start">
+        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_alerts_di" bpmnElement="Activity_alerts" isExpanded="false">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_alerts_end_di" bpmnElement="Event_alerts_end">
+        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="183" y="170" />
-        <di:waypoint x="279" y="170" />
+        <di:waypoint x="793" y="510" />
+        <di:waypoint x="906" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="421" y="170" />
-        <di:waypoint x="440" y="170" />
-        <di:waypoint x="440" y="450" />
-        <di:waypoint x="464" y="450" />
+        <di:waypoint x="1064" y="510" />
+        <di:waypoint x="1080" y="510" />
+        <di:waypoint x="1080" y="360" />
+        <di:waypoint x="1100" y="360" />
+        <di:waypoint x="1100" y="790" />
+        <di:waypoint x="1116" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="450" />
-        <di:waypoint x="630" y="450" />
-        <di:waypoint x="630" y="730" />
-        <di:waypoint x="649" y="730" />
+        <di:waypoint x="1274" y="790" />
+        <di:waypoint x="1290" y="790" />
+        <di:waypoint x="1290" y="640" />
+        <di:waypoint x="1310" y="640" />
+        <di:waypoint x="1310" y="1070" />
+        <di:waypoint x="1326" y="1070" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="730" />
-        <di:waypoint x="810" y="730" />
-        <di:waypoint x="810" y="450" />
-        <di:waypoint x="834" y="450" />
+        <di:waypoint x="1484" y="1070" />
+        <di:waypoint x="1500" y="1070" />
+        <di:waypoint x="1500" y="654" />
+        <di:waypoint x="1520" y="654" />
+        <di:waypoint x="1520" y="790" />
+        <di:waypoint x="1536" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="976" y="450" />
-        <di:waypoint x="1065" y="450" />
+        <di:waypoint x="1694" y="790" />
+        <di:waypoint x="1800" y="790" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1090" y="475" />
-        <di:waypoint x="1090" y="550" />
-        <di:waypoint x="905" y="550" />
-        <di:waypoint x="905" y="492" />
+        <di:waypoint x="1850" y="790" />
+        <di:waypoint x="1866" y="790" />
+        <di:waypoint x="1866" y="668" />
+        <di:waypoint x="1520" y="668" />
+        <di:waypoint x="1520" y="790" />
+        <di:waypoint x="1536" y="790" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="934.5" y="526" width="126" height="14" />
+          <dc:Bounds x="1657" y="638" width="126" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1115" y="450" />
-        <di:waypoint x="1204" y="450" />
+        <di:waypoint x="1850" y="790" />
+        <di:waypoint x="1956" y="790" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1119.5" y="426" width="80" height="14" />
+          <dc:Bounds x="1900" y="716" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1346" y="450" />
-        <di:waypoint x="1442" y="450" />
+        <di:waypoint x="2114" y="790" />
+        <di:waypoint x="2227" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="547" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

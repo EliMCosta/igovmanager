@@ -204,6 +204,25 @@ def test_profile_context_respects_cycle_scope_and_existing_permissions(
     assert client.post(form_url(cycle, "cycle"), {}).status_code == 403
 
 
+def test_selected_units_cycle_takes_a_unit_collaborator(client, navigation_case, unit, user_factory):
+    _, _, cycle = navigation_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
+    PlanningCycle.covered_units.through.objects.create(planningcycle=cycle, organizationunit=unit)
+    collaborator = user_factory(role=None)
+    response = client.post(
+        reverse("management:planning-team-member-create", args=[cycle.pk]),
+        {
+            "user": collaborator.pk,
+            "role": "COLLABORATOR",
+            "unit": unit.pk,
+            "visibility": "INTERNAL",
+            "active": "on",
+        },
+    )
+    assert response.status_code == 302, response.content.decode()[:500]
+    assert cycle.team_memberships.filter(user=collaborator, unit=unit).exists()
+
+
 @pytest.mark.parametrize("mode", ["SEPARATE", "CONSOLIDATED"])
 def test_switching_plan_organization_returns_to_the_replacement_plan(client, navigation_case, mode):
     manager, _, cycle = navigation_case

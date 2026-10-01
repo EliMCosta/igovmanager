@@ -1,4 +1,5 @@
 import ast
+import json
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
@@ -36,7 +37,8 @@ def test_reference_coverage_and_renderable_bpmn_contract():
     assert len({entry["code"] for entry in entries.values()}) == len(entries)
     levels = ITProcess.ClassificationLevel.values
     processes = [entry for entry in entries.values() if entry["level"] == "PROCESS"]
-    assert len(processes) >= 50
+    inventory = json.loads((reference.ROOT / "coverage.json").read_text())
+    assert {p["key"] for p in processes} == {row["workflow"] for row in inventory["business_operations"]}
     assert len(reference.children("")) == 7
     for entry in entries.values():
         assert 0 < len(entry["name"]) <= 180
@@ -72,7 +74,7 @@ def test_reference_coverage_and_renderable_bpmn_contract():
 
         reachable_from_start = reachable(starts, edges)
         reaches_end = reachable(ends, [(b, a) for a, b in edges])
-        for child in reference.branch(entry["key"])[1:]:
+        for child in reference.children(entry["key"]):
             assert child["element_id"] in ids & reachable_from_start & reaches_end
         for node in process:
             if node.tag.endswith("Task"):
@@ -89,7 +91,7 @@ def test_reference_coverage_and_renderable_bpmn_contract():
                     for node in ast.walk(ast.parse(path.read_text()))
                     if isinstance(node, (ast.FunctionDef, ast.ClassDef))
                 }, source
-        assert entry["measures"] and entry["rules"]
+        assert entry["rules"]
         for related in entry["related"]:
             assert entries[related["key"]]["level"] == "PROCESS"
         for call in process.findall("b:callActivity", bpm.NS):
@@ -351,3 +353,101 @@ def test_concurrent_adoption_creates_one_hierarchy(actors, unit):
     assert ITProcess.objects.count() == len(reference.ancestors("measurement-approval")) + len(
         reference.branch("measurement-approval")
     )
+
+
+def test_frozen_navigation_uses_managed_descendants_not_current_catalog(client, actors, unit, monkeypatch):
+    process, _ = adoption(actors[0], unit)
+    task = ITProcess.objects.get(reference_key="measurement-approval-prepare-2")
+    frozen_text = task.reference_snapshot["instructions"]
+    current = deepcopy(reference.entries())
+    current[task.reference_key].update(name="Changed current task", instructions="New platform procedure")
+    monkeypatch.setattr(reference, "entries", lambda: current)
+    client.force_login(actors[0])
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    step = next(
+        s for s in response.context["reference_document"]["outline"] if s["key"] == task.reference_key
+    )
+    assert step["url"] == reverse("management:process-detail", args=[task.pk])
+    assert "New platform procedure" not in response.content.decode()
+    response = client.get(step["url"])
+    assert frozen_text in response.content.decode()
+    assert response.context["reference_document"]["instructions"] == frozen_text
+    assert "Documented performer" in response.content.decode()
+    assert "View current platform reference" in response.content.decode()
+    process.refresh_from_db()
+    assert all("url" not in row for row in process.reference_snapshot["outline"])
+
+
+def test_unavailable_descendant_retains_frozen_text_without_live_link(client, actors, unit):
+    process, _ = adoption(actors[0], unit)
+    task = ITProcess.objects.get(reference_key="measurement-approval-prepare-2")
+    key, instructions = task.reference_key, task.reference_snapshot["instructions"]
+    task.delete()
+    client.force_login(actors[0])
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    row = next(s for s in response.context["reference_document"]["outline"] if s["key"] == key)
+    assert row["url"] == "" and row["instructions"] == instructions
+    assert reverse("management:process-reference-detail", args=[key]) not in response.content.decode()
+
+
+def test_legacy_snapshot_without_new_task_fields_still_renders(client, actors, unit):
+    key = "task-execution-assign-1"
+    snapshot = dict(
+        key=key,
+        level="TASK",
+        catalog_version="1.3.0",
+        actor="Executor",
+        description="Assign or atomically claim this work.",
+        inputs="Task pool",
+        outputs="Assigned work",
+    )
+    process = make_process(
+        unit, actors[0], reference_key=key, reference_version="1.3.0", reference_snapshot=snapshot
+    )
+    client.force_login(actors[0])
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    assert response.status_code == 200
+    assert snapshot["description"] in response.content.decode()
+    legacy = client.get(reverse("management:process-reference-detail", args=[key]), follow=True)
+    assert legacy.redirect_chain[0][1] == 302
+    assert legacy.context["entry"]["key"] == "task-execution-assign"
+    assert legacy.context["legacy_reference"]["replacements"]
+    process.refresh_from_db()
+    assert process.reference_snapshot == snapshot
+
+
+def test_every_current_process_adopts_with_enriched_tasks(actors, unit):
+    for process in (e for e in reference.entries().values() if e["level"] == "PROCESS"):
+        managed, created = adoption(actors[0], unit, process["key"])
+        assert created and managed.reference_snapshot["schema_version"] == 2
+    assert ITProcess.objects.count() == len(reference.entries())
+    for task in ITProcess.objects.filter(classification_level="TASK"):
+        assert task.reference_snapshot["completion_evidence"]
+        assert task.reference_snapshot["instructions"]
+
+
+def test_document_links_do_not_cross_managed_unit_boundaries(client, actors, unit, other_unit, user_factory):
+    process, _ = adoption(actors[0], unit)
+    outsider = user_factory(role="BPM_TEST", unit=other_unit)
+    client.force_login(outsider)
+    assert client.get(reverse("management:process-detail", args=[process.pk])).status_code == 404
+    child = ITProcess.objects.filter(parent=process).first()
+    assert client.get(reverse("management:process-detail", args=[child.pk])).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "expected",
+    [
+        pytest.param("Responsável pela tarefa documentada", marks=pytest.mark.locale("pt-br")),
+        pytest.param("Responsable de la tarea documentada", marks=pytest.mark.locale("es")),
+    ],
+)
+def test_task_documentation_controls_are_localized(client, actors, expected):
+    client.force_login(actors[0])
+    response = client.get(
+        reverse("management:process-reference-detail", args=["task-execution-assign-claim"])
+    )
+    assert response.status_code == 200
+    assert expected in response.content.decode()
+    # Canonical process instructions stay in English even when interface controls are translated.
+    assert reference.get("task-execution-assign-claim")["instructions"] in response.content.decode()

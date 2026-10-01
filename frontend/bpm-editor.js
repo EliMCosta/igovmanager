@@ -11,6 +11,7 @@ import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import 'bpmn-js-bpmnlint/dist/assets/css/bpmn-js-bpmnlint.css';
 import './bpm-editor.css';
+import { graphToBpmn } from './process-diagram-builder';
 
 const root = document.querySelector('[data-bpm-editor]');
 if (root) {
@@ -77,7 +78,7 @@ if (root) {
       contextLink.href = url.href;
     });
   }
-  load(config.xml).then(() => {
+  Promise.resolve().then(() => load(config.graph ? graphToBpmn(config.graph) : config.xml)).then(() => {
     loaded = true;
     // Read-only queue badges on elements validated server-side against this diagram version.
     const registry = modeler.get('elementRegistry');
@@ -111,12 +112,17 @@ if (root) {
     canvas.zoom(Math.min(4, Math.max(0.1, canvas.zoom() * Number(button.dataset.bpmZoom))), 'auto');
   }));
   modeler.on('element.click', event => {
+    const target = config.links?.[event.element.id];
+    if (target) { window.location.assign(target); return; }
     const step = document.getElementById(`step-${event.element.id}`);
     if (step) { step.scrollIntoView({ block: 'center' }); step.focus({ preventScroll: true }); }
   });
   root.querySelector('[data-bpm-download]')?.addEventListener('click', async () => {
-    try { const { xml } = await modeler.saveXML({ format: true }); download(xml, 'application/xml', 'process-working-copy.bpmn'); }
-    catch { download(config.xml, 'application/xml', 'process-saved.bpmn'); }
+    try { const { xml } = await modeler.saveXML({ format: true }); download(xml, 'application/xml', config.editable ? 'process-working-copy.bpmn' : 'process.bpmn'); }
+    catch {
+      try { download(config.xml || graphToBpmn(config.graph), 'application/xml', 'process-saved.bpmn'); }
+      catch (error) { announce(error.message, true); }
+    }
   });
   root.querySelector('[data-bpm-svg]')?.addEventListener('click', async () => {
     try { const { svg } = await modeler.saveSVG(); download(svg, 'image/svg+xml', 'process.svg'); }

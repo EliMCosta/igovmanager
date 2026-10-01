@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_execution-monitoring-maintenance-reconcile" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_execution-monitoring-maintenance-reconcile">
+    <bpmn:participant id="Pool" name="Rebuild and reconcile projections" processRef="Process_execution-monitoring-maintenance-reconcile" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_execution-monitoring-maintenance-reconcile" isExecutable="false">
+    <bpmn:documentation>Rebuild pending execution projections by replaying recorded events and corrections. Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Worker">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_execution_monitoring_maintenance_reconcile_rebuild</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_execution_monitoring_maintenance_reconcile_reconcile</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Activity ready">
+      <bpmn:documentation>Activity ready</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Activity_execution_monitoring_maintenance_reconcile_rebuild" name="Replay pending execution projections">
+      <bpmn:documentation>Rebuild pending execution projections by replaying recorded events and corrections.</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_execution_monitoring_maintenance_reconcile_reconcile" name="Reconcile source and observed execution">
+      <bpmn:documentation>Compare observed evidence with supported authoritative sources and record reconciliation or missing evidence. Maintenance does not execute the business process.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_end" name="Activity completed">
+      <bpmn:documentation>Activity completed</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_execution_monitoring_maintenance_reconcile_rebuild" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_execution_monitoring_maintenance_reconcile_rebuild" targetRef="Activity_execution_monitoring_maintenance_reconcile_reconcile" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_execution_monitoring_maintenance_reconcile_reconcile" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_execution-monitoring-maintenance-reconcile">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1080" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1050" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_execution_monitoring_maintenance_reconcile_rebuild_di" bpmnElement="Activity_execution_monitoring_maintenance_reconcile_rebuild">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_execution_monitoring_maintenance_reconcile_reconcile_di" bpmnElement="Activity_execution_monitoring_maintenance_reconcile_reconcile">
+        <dc:Bounds x="486" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="757" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="720" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="486" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="644" y="230" />
+        <di:waypoint x="757" y="230" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

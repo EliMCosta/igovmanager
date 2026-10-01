@@ -193,6 +193,11 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
             )
         entry.reversal_of = sources[0]
         entry.supplier, entry.appropriation = entry.reversal_of.supplier, entry.reversal_of.appropriation
+    return entry
+
+
+def _ensure_appropriation_scope(user, entry) -> None:
+    # Checked on the saved entry: a plan budget item fills in the appropriation it names.
     if (
         not entry.contract_id
         and entry.appropriation_id
@@ -201,7 +206,6 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
         )
     ):
         raise PermissionDenied(gettext("The appropriation is outside the scope of your unit."))
-    return entry
 
 
 def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
@@ -214,6 +218,7 @@ def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
                 with transaction.atomic():
                     entry = _build(user, data)
                     entry.save()
+                    _ensure_appropriation_scope(user, entry)
             except (ValidationError, PermissionDenied) as exc:
                 messages = exc.messages if isinstance(exc, ValidationError) else [str(exc)]
                 results.append({"line": line, "data": data, "entry": None, "error": "; ".join(messages)})

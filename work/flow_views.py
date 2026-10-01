@@ -14,21 +14,28 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from core.models import CapabilityCode
+from core.permissions import has_action_capability
 from governance.management_views.common import global_capabilities_required
 
 from . import flows
+from .flow_diagrams import template_graph
 from .flow_forms import CalendarDayForm, FlowTemplateForm, StartFlowForm, StepFormSet
 from .flow_models import CalendarDay, FlowRun, FlowRunState, FlowTemplate, FlowTemplateStep, ScheduleStatus
 from .flow_types import flow_types, get_flow_type
 from .project_services import WorkCalendar
 
 settings_required = global_capabilities_required(CapabilityCode.SETTINGS_FLOWS_MANAGE, action="update")
+settings_read = global_capabilities_required(CapabilityCode.SETTINGS_FLOWS_MANAGE, action="read")
+
+
+def can_manage_templates(actor):
+    return has_action_capability(actor, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update", unit_id="")
 
 
 # --- settings ----------------------------------------------------------------------------------
 
 
-@settings_required
+@settings_read
 def flow_template_list(request):
     templates = FlowTemplate.objects.prefetch_related("steps__predecessors").order_by("flow_type", "name")
     selected = {"flow_type": request.GET.get("flow_type", ""), "active": request.GET.get("active", "")}
@@ -47,6 +54,7 @@ def flow_template_list(request):
         "management/flow_template_list.html",
         {
             "rows": rows,
+            "can_manage": can_manage_templates(request.user),
             "has_types": bool(flow_types()),
             "holidays": CalendarDay.objects.count(),
             "selected": selected,
@@ -55,7 +63,7 @@ def flow_template_list(request):
     )
 
 
-@settings_required
+@settings_read
 def flow_template_detail(request, pk):
     template = get_object_or_404(
         FlowTemplate.objects.prefetch_related(
@@ -74,11 +82,30 @@ def flow_template_detail(request, pk):
     today = timezone.localdate()
     dates = flows.plan(definitions, start=today, today=today, calendar=calendar) if definitions else {}
     stats = flows.step_statistics(template)
+    from core.module_access import current_availability
+    from governance.process_reference_views import destination_allowed
+
+    flow_type = get_flow_type(template.flow_type)
+    reference_key = flow_type.reference_process_key if flow_type else ""
+    reference_url = (
+        reverse("management:process-reference-detail", args=[reference_key])
+        if (
+            reference_key
+            and destination_allowed(request.user, "management:process-reference-list")
+            and current_availability().route_enabled("management:process-reference-detail")
+        )
+        else ""
+    )
+    graph = template_graph(template, definitions)
     return render(
         request,
         "management/flow_template_detail.html",
         {
             "template": template,
+            "can_manage": can_manage_templates(request.user),
+            "reference_url": reference_url,
+            "template_graph": graph,
+            "editor_config": {"graph": graph, "editable": False},
             "steps": [
                 {
                     "step": step,

@@ -475,7 +475,7 @@ READ_RULES = {
         _CODE.BUDGET_MANAGE,
         action="export",
     ),
-    "settings-flows": _read(_CODE.SETTINGS_FLOWS_MANAGE, action="update", global_only=True),
+    "settings-flows": _read(_CODE.SETTINGS_FLOWS_MANAGE, global_only=True),
     "jobs": _read(_CODE.JOBS_VIEW, global_only=True),
     "audit": _read(_CODE.AUDIT_VIEW, global_only=True),
 }

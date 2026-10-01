@@ -21,33 +21,32 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_create" name="Define project and membership" calledElement="Process_project-delivery-create">
-      <bpmn:documentation>Create the project, assign a responsible manager and add eligible members.
-Link planning actions while retaining their approved snapshots.</bpmn:documentation>
+      <bpmn:documentation>Create the project, assign a responsible manager and add eligible members. Link planning actions while retaining their approved snapshots.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
-    <bpmn:userTask id="Activity_activate" name="Activate eligible project">
+    <bpmn:callActivity id="Activity_activate" name="Activate eligible project" calledElement="Process_project-delivery-activate">
       <bpmn:documentation>Activate the project after portfolio readiness validation; execution also requires current planning coverage or an applicable urgent authorization.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_execute" name="Coordinate delivery tasks">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_execute" name="Coordinate delivery tasks" calledElement="Process_project-delivery-execute">
       <bpmn:documentation>Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_open" name="Closure blockers remain?">
       <bpmn:documentation>Closure blockers remain?</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="Activity_close" name="Close project">
+    <bpmn:callActivity id="Activity_close" name="Close project" calledElement="Process_project-delivery-close">
       <bpmn:documentation>Complete the project once closure checks pass; pending project change requests are rejected automatically.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Project delivery closed">
       <bpmn:documentation>Project delivery closed</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
@@ -63,80 +62,78 @@ Link planning actions while retaining their approved snapshots.</bpmn:documentat
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_project-delivery">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1475" height="280" />
+        <dc:Bounds x="40" y="40" width="1710" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1445" height="280" />
+        <dc:Bounds x="70" y="40" width="1680" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <dc:Bounds x="127" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="125" y="195" width="80" height="40" />
+          <dc:Bounds x="90" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_create_di" bpmnElement="Activity_create">
-        <dc:Bounds x="279" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_create_di" bpmnElement="Activity_create" isExpanded="false">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_activate_di" bpmnElement="Activity_activate">
-        <dc:Bounds x="464" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_activate_di" bpmnElement="Activity_activate" isExpanded="false">
+        <dc:Bounds x="486" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute">
-        <dc:Bounds x="649" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
+        <dc:Bounds x="696" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_open_di" bpmnElement="Gateway_open" isMarkerVisible="true">
-        <dc:Bounds x="880" y="145" width="50" height="50" />
+      <bpmndi:BPMNShape id="Gateway_open_di" bpmnElement="Gateway_open">
+        <dc:Bounds x="960" y="205" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="917" y="219" width="130" height="14" />
+          <dc:Bounds x="930" y="267" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close">
-        <dc:Bounds x="1019" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
+        <dc:Bounds x="1116" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1257" y="152" width="36" height="36" />
+        <dc:Bounds x="1387" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1237" y="195" width="76" height="27" />
+          <dc:Bounds x="1350" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="183" y="170" />
-        <di:waypoint x="279" y="170" />
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="421" y="170" />
-        <di:waypoint x="464" y="170" />
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="486" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="170" />
-        <di:waypoint x="649" y="170" />
+        <di:waypoint x="644" y="230" />
+        <di:waypoint x="696" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="170" />
-        <di:waypoint x="880" y="170" />
+        <di:waypoint x="854" y="230" />
+        <di:waypoint x="960" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="905" y="195" />
-        <di:waypoint x="905" y="270" />
-        <di:waypoint x="720" y="270" />
-        <di:waypoint x="720" y="212" />
+        <di:waypoint x="1010" y="230" />
+        <di:waypoint x="1026" y="230" />
+        <di:waypoint x="1026" y="80" />
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="680" y="230" />
+        <di:waypoint x="696" y="230" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="772.5" y="246" width="80" height="14" />
+          <dc:Bounds x="850" y="50" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="930" y="170" />
-        <di:waypoint x="1019" y="170" />
+        <di:waypoint x="1010" y="230" />
+        <di:waypoint x="1116" y="230" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="934.5" y="146" width="80" height="14" />
+          <dc:Bounds x="1060" y="156" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1161" y="170" />
-        <di:waypoint x="1257" y="170" />
+        <di:waypoint x="1274" y="230" />
+        <di:waypoint x="1387" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

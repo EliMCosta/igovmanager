@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import timedelta
 
 from django import forms
@@ -17,6 +18,7 @@ from core.models import CapabilityCode, OrganizationUnit
 from core.module_access import current_availability
 from core.navigation import can_read_navigation
 from core.permissions import has_action_capability
+from core.unit_scope import scope_url
 from governance import process_reference as reference
 from governance.management_views.common import _limit_form_units
 from governance.planning_value_views import CommandForm
@@ -37,6 +39,11 @@ def destination_allowed(actor, route):
         "management:guiding-document-list": "guiding_documents",
         "management:organization": "organization",
         "management:decision-list": "decisions",
+        "management:finance-appropriation-list": "finance",
+        "management:finance-entry-list": "finance",
+        "management:finance-accrual": "finance",
+        "management:finance-cash": "finance",
+        "management:finance-carryover": "finance",
     }
     if route in navigation_keys:
         return can_read_navigation(actor, navigation_keys[route])
@@ -66,6 +73,7 @@ def destination_allowed(actor, route):
         "management:publication-list": (cap.PUBLICATIONS_PREPARE, cap.PUBLICATIONS_REVIEW),
         "management:release-list": (releases.RELEASE_CAP,),
         "management:risk-list": (cap.GOVERNANCE_MANAGE,),
+        "management:risk-policy-list": (cap.GOVERNANCE_MANAGE,),
         "management:service-list": (cap.SERVICES_MANAGE,),
         "management:service-management": tuple(set(service_management.CAPABILITIES.values())),
         "management:supplier-evaluation-list": (
@@ -73,6 +81,8 @@ def destination_allowed(actor, route):
             cap.SUPPLIER_EVALUATIONS_REVIEW,
         ),
         "management:task-list": (cap.TASKS_MANAGE,),
+        "management:routine-list": (cap.TASKS_MANAGE,),
+        "management:flow-template-list": (cap.SETTINGS_FLOWS_MANAGE,),
         "management:topology": (cap.TOPOLOGY_MANAGE,),
     }
     global_routes = {
@@ -80,6 +90,7 @@ def destination_allowed(actor, route):
         "management:integration-list",
         "management:audit-list",
         "management:job-list",
+        "management:flow-template-list",
     }
     return any(
         has_action_capability(actor, value, "read", unit_id="" if route in global_routes else None)
@@ -102,8 +113,42 @@ def entry_or_404(key):
         raise Http404 from exc
 
 
-def document_context(document, actor):
+def document_context(document, request, process=None):
+    # Work on a copy: the frozen JSON and the cached reference must never be changed by rendering.
+    document = deepcopy(document)
+    actor = request.user
     availability = current_availability()
+    links = {}
+    if process is not None:
+        # Follow actual, visible parent relationships, not matching keys in another adoption.
+        visible = list(
+            bpm.processes(actor)
+            .filter(unit_id=process.unit_id)
+            .select_related(None)
+            .only("pk", "parent_id", "reference_key")
+        )
+        frontier = {process.pk}
+        while frontier:
+            descendants = [row for row in visible if row.parent_id in frontier]
+            visible = [row for row in visible if row.parent_id not in frontier]
+            frontier = {row.pk for row in descendants}
+            for row in descendants:
+                # process_reference_complete guarantees a snapshot for every reference_key.
+                if row.reference_key:
+                    links[row.reference_key] = reverse("management:process-detail", args=[row.pk])
+    for step in document.get("outline", []):
+        step["url"] = (
+            links.get(step["key"], "")
+            if process is not None
+            else reverse("management:process-reference-detail", args=[step["key"]])
+        )
+    for related in document.get("related", []):
+        # A frozen relationship is descriptive unless its managed target is available.
+        related["url"] = (
+            links.get(related["key"], "")
+            if process is not None
+            else reverse("management:process-reference-detail", args=[related["key"]])
+        )
     routes = []
     for destination in document.get("destinations", []):
         routes.append(
@@ -117,8 +162,34 @@ def document_context(document, actor):
     return {
         "reference_document": document,
         "reference_destinations": routes,
-        "editor_config": {"xml": document.get("xml", ""), "editable": False},
+        "editor_config": {
+            "xml": document.get("xml", ""),
+            "editable": False,
+            "links": {
+                step["element_id"]: scope_url(request, step["url"])
+                for step in document.get("outline", [])
+                if step.get("level") == "ACTIVITY" and step.get("url")
+            },
+        },
+        "reference_templates": template_links(actor, key=document.get("key"), process=process),
     }
+
+
+def template_links(actor, *, key=None, process=None):
+    from work.flow_models import FlowTemplate
+    from work.flow_types import flow_types
+
+    if not current_availability().route_enabled(
+        "management:flow-template-detail"
+    ) or not has_action_capability(actor, CapabilityCode.SETTINGS_FLOWS_MANAGE, "read", unit_id=""):
+        return []
+    templates = FlowTemplate.objects.all()
+    if process is not None:
+        templates = templates.filter(process=process)
+    else:
+        codes = [code for code, item in flow_types().items() if item.reference_process_key == key]
+        templates = templates.filter(flow_type__in=codes)
+    return templates.order_by("flow_type", "name")
 
 
 @login_required
@@ -170,14 +241,25 @@ def catalog(request):
 @require_http_methods(["GET", "HEAD"])
 def detail(request, key):
     require_read(request.user)
+    if legacy := reference.catalog().get("legacy_references", {}).get(key):
+        return redirect(
+            scope_url(
+                request,
+                reverse("management:process-reference-detail", args=[legacy["activity"]]) + f"?legacy={key}",
+            )
+        )
     entry_or_404(key)
     entry = reference.snapshot(key)
+    legacy = reference.catalog().get("legacy_references", {}).get(request.GET.get("legacy"))
+    if legacy and legacy["activity"] != key:
+        legacy = None
     return render(
         request,
         "management/process_reference_detail.html",
         {
-            **document_context(entry, request.user),
+            **document_context(entry, request),
             "entry": entry,
+            "legacy_reference": legacy,
             "ancestors": reference.ancestors(key),
             "children": reference.children(key),
             "reference_tab": True,

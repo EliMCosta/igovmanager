@@ -119,6 +119,59 @@ def test_plan_revisions_keep_what_contracts_committed(charged):
     _entry(contract, "SETTLEMENT", "70000", "NL-1", new_item)  # obligations reach earlier commitments
 
 
+def test_reversals_and_edits_follow_the_item_across_revisions(planning_case, contract_case):
+    manager, approver, _, _, _, revision, action = planning_case
+    contract = contract_case[2]
+    action.contracts.add(contract)
+    item = revision.planningbudgetitems.get()
+    first_credit, second_credit = (
+        m.BudgetAppropriation.objects.create(
+            fiscal_year=item.fiscal_year,
+            unit=contract.unit,
+            code=code,
+            name=code,
+            initial_amount=Decimal("500000"),
+        )
+        for code in ("CREDIT-A", "CREDIT-B")
+    )
+    type(item).objects.filter(pk=item.pk).update(appropriation=first_credit)
+    type(item).objects.filter(pk=item.pk).update(planned_amount=Decimal("90000"))
+    licences = m.PlanningBudgetItem.objects.create(
+        plan_revision=revision,
+        action=action,
+        fiscal_year=item.fiscal_year,
+        category="Licences",
+        expense_nature="3.3.90.40",
+        planned_amount=Decimal("10000"),
+    )
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-LINEAGE"))
+    item.refresh_from_db()
+    commitment = _entry(contract, "COMMITMENT", "70000", "NE-1", item)
+    _entry(contract, "COMMITMENT", "1000", "NE-LIC", licences)
+    financial_entry(contract, "REVERSAL", "100", "EST-1", reversal_of=commitment)
+    assert commitment.appropriation_id == first_credit.pk
+
+    revised = planning.create_plan_revision(revision.plan, manager)
+    new_item = revised.planningbudgetitems.get(category=item.category)
+    type(new_item).objects.filter(pk=new_item.pk).update(appropriation=second_credit)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=revised.pk).update(state="APPROVED")
+
+    # Editing the earlier commitment keeps it, and its reversal, on the appropriation it charged.
+    commitment.refresh_from_db()
+    commitment.notes = "Corrected notes"
+    commitment.save()
+    commitment.refresh_from_db()
+    assert commitment.appropriation_id == first_credit.pk
+    assert second_credit.committed() == Decimal("0")
+
+    # The reversal order holds on the item across its revisions, not only on the revision-1 item.
+    _entry(contract, "SETTLEMENT", "69900", "NL-1", new_item)
+    with pytest.raises(ValidationError, match="Reverse the later entries first"):
+        financial_entry(contract, "REVERSAL", "1", "EST-2", reversal_of=commitment)
+
+
 def test_contract_screens_and_api_charge_the_plan_budget(charged, contract_case, client):
     *_, item, contract = charged
     actor = contract_case[0]

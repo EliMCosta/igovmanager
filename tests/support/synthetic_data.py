@@ -265,7 +265,7 @@ from integrations.models import (
 )
 from tests.support.acceptance import GLPI_CONNECTION_NAME as GLPI_CONNECTION_NAME
 from tests.support.acceptance import require_acceptance_mode as require_acceptance_mode
-from tests.support.contract_integrity import month_period
+from tests.support.planning_helpers import month_period
 from work.flow_models import FlowTemplate, FlowTemplateStep
 from work.flows import save_template
 from work.models import (
@@ -3676,9 +3676,8 @@ def verify_synthetic_data() -> dict[str, int]:
         "evidence": 2,
         "glpi_mappings": 10,
     }
+    # Minimums only: testers add their own records (a planning cycle too) between restarts.
     failures = {key: (minimum, counts[key]) for key, minimum in minimums.items() if counts[key] < minimum}
-    if counts["planning_cycles"] != 1:
-        failures["planning_cycles"] = (1, counts["planning_cycles"])
     if failures:
         raise CommandError(f"Synthetic data loading is incomplete: {failures}.")
     state_checks = {

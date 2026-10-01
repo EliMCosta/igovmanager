@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_service-levels-observe" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_service-levels-observe">
+    <bpmn:participant id="Pool" name="Record service observation" processRef="Process_service-levels-observe" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_service-levels-observe" isExecutable="false">
+    <bpmn:documentation>Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation. Import the configured operational service measurement with its external source identity under the approved agreement and authorized integration scope. Combine comparable, disjoint complete intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements; breaches create service improvements.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Service measurement recorder">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_origin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_service_levels_observe_manual</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Worker">
+        <bpmn:flowNodeRef>Activity_service_levels_observe_import</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_service_levels_observe_project</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Observation available">
+      <bpmn:documentation>Observation available</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_origin" name="Observation source?">
+      <bpmn:documentation>Observation source?</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_service_levels_observe_manual" name="Record a service observation">
+      <bpmn:documentation>Record the dated observation interval and evidence under a current approved service agreement. Preserve source event identity and explain the observation.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_service_levels_observe_import" name="Import a configured service observation">
+      <bpmn:documentation>Import the configured operational service measurement with its external source identity under the approved agreement and authorized integration scope.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_service_levels_observe_project" name="Project observation evidence">
+      <bpmn:documentation>Combine comparable, disjoint complete intervals in the same period into a duration-weighted draft measurement. Preserve conflicting observations without overwriting manual or reviewed measurements; breaches create service improvements.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_end" name="Evidence projected">
+      <bpmn:documentation>Evidence projected</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_origin" />
+    <bpmn:sequenceFlow id="Flow_2" name="Manual observation" sourceRef="Gateway_origin" targetRef="Activity_service_levels_observe_manual" />
+    <bpmn:sequenceFlow id="Flow_3" name="Configured integration" sourceRef="Gateway_origin" targetRef="Activity_service_levels_observe_import" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_service_levels_observe_manual" targetRef="Activity_service_levels_observe_project" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_service_levels_observe_import" targetRef="Activity_service_levels_observe_project" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_service_levels_observe_project" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_service-levels-observe">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1500" height="840" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="1470" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_origin_di" bpmnElement="Gateway_origin">
+        <dc:Bounds x="330" y="205" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="267" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_service_levels_observe_manual_di" bpmnElement="Activity_service_levels_observe_manual">
+        <dc:Bounds x="486" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_service_levels_observe_import_di" bpmnElement="Activity_service_levels_observe_import">
+        <dc:Bounds x="696" y="466" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_service_levels_observe_project_di" bpmnElement="Activity_service_levels_observe_project">
+        <dc:Bounds x="906" y="746" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1177" y="772" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1140" y="820" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="330" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="380" y="230" />
+        <di:waypoint x="486" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="397" y="156" width="126" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="380" y="230" />
+        <di:waypoint x="396" y="230" />
+        <di:waypoint x="396" y="80" />
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="680" y="510" />
+        <di:waypoint x="696" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="488" y="50" width="154" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="644" y="230" />
+        <di:waypoint x="660" y="230" />
+        <di:waypoint x="660" y="116" />
+        <di:waypoint x="890" y="116" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="854" y="510" />
+        <di:waypoint x="870" y="510" />
+        <di:waypoint x="870" y="360" />
+        <di:waypoint x="890" y="360" />
+        <di:waypoint x="890" y="790" />
+        <di:waypoint x="906" y="790" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1064" y="790" />
+        <di:waypoint x="1177" y="790" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -38849,3 +38849,44 @@ msgstr "Reabra a entrega antes de transferi-la para outra sprint."
 
 msgid "Indicator targets must fall within the plan's validity period."
 msgstr "As metas dos indicadores devem estar dentro do período de vigência do plano."
+
+msgid "Documented performer"
+msgstr "Responsável pela tarefa documentada"
+
+msgid "Automated task"
+msgstr "Tarefa automatizada"
+
+msgid "Human task"
+msgstr "Tarefa humana"
+
+msgid "Prerequisites"
+msgstr "Pré-requisitos"
+
+msgid "Completion evidence"
+msgstr "Evidência de conclusão"
+
+msgid "Task instructions"
+msgstr "Instruções da tarefa"
+
+msgid "The documented performer describes this task's responsibility. The managed process owner remains accountable for the institutional process."
+msgstr "O responsável documentado indica quem executa esta tarefa. O proprietário do processo gerenciado continua responsável pelo processo institucional."
+
+msgid "Configured flow templates"
+msgstr "Modelos de fluxo configurados"
+
+msgid "This former composite task is now documented as separate responsibilities. Existing adopted copies retain their original documentation."
+msgstr "Esta antiga tarefa composta agora está documentada em responsabilidades separadas. As cópias adotadas existentes preservam a documentação original."
+
+msgid "The saved steps, responsibilities and dependencies remain available below without JavaScript."
+msgstr "As etapas, responsabilidades e dependências salvas permanecem disponíveis abaixo sem JavaScript."
+
+msgid "Flow started"
+msgstr "Fluxo iniciado"
+
+msgid "Flow completed"
+msgstr "Fluxo concluído"
+
+msgid "{count} working day"
+msgid_plural "{count} working days"
+msgstr[0] "{count} dia útil"
+msgstr[1] "{count} dias úteis"

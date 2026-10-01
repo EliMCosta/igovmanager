@@ -5,7 +5,7 @@ from uuid import UUID
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -85,6 +85,14 @@ def assessment_form(actor, *args, **kwargs):
     return form
 
 
+def allowed(check, *args, **kwargs):
+    try:
+        check(*args, **kwargs)
+    except PermissionDenied:
+        return False
+    return True
+
+
 @login_required
 def workspace(request, pk):
     revision = get_object_or_404(arch.related(request.user, m.ICTPlanRevision), pk=pk)
@@ -142,7 +150,12 @@ def workspace(request, pk):
             ),
             "rows": rows,
             "issues": service.plan_issues(revision),
-            "editable": revision.state in {"DRAFT", "RETURNED"},
+            "editable": revision.state in {"DRAFT", "RETURNED"}
+            and allowed(service.team, request.user, revision),
+            "can_consolidate": allowed(service.team, request.user, revision, consolidate=True),
+            "can_configure_authority": allowed(
+                planning.ensure_cycle_manager, request.user, revision.plan.cycle
+            ),
             "scenarios": arch.visible(request.user, m.ArchitectureScenario).filter(plan_revision=revision),
             "actions": service.related(request.user, m.PlanningAction).filter(plan_revision=revision),
         },

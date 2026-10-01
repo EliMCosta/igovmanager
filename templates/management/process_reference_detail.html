@@ -3,6 +3,7 @@
 {% block title %}{{ entry.name }}{% endblock %}
 {% block content %}
 {% include "management/_process_catalog_tabs.html" %}
+{% if legacy_reference %}<p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Existing adopted copies retain their original documentation." %} {{ legacy_reference.code }} · {{ legacy_reference.name }}</p>{% endif %}
 {% if execution_monitoring_key %}{% with key=execution_monitoring_key %}{% include "management/_process_monitoring_tabs.html" %}{% endwith %}{% endif %}
 <nav class="mb-4" aria-label="{% translate 'Process hierarchy' %}"><a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "Platform workflows" %}</a>{% for ancestor in ancestors %} / <a href="{% scope_link %}{% url 'management:process-reference-detail' ancestor.key %}{% endscope_link %}">{{ ancestor.name }}</a>{% endfor %}</nav>
 <div class="content-heading"><div><span class="eyebrow">{{ entry.code }} · {{ entry.level_label }}</span><h1>{{ entry.name }}</h1><p>{{ entry.description }}</p></div>{% if entry.level == 'PROCESS' and can_adopt %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-reference-adopt' entry.key %}{% endscope_link %}">{% translate "Adopt into my unit" %}</a>{% endif %}</div>

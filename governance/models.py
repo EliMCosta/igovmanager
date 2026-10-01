@@ -1512,40 +1512,60 @@ class FinancialEntry(TimeStampedUUIDModel):
                 )
         return None
 
-    def _restore_error(self):
-        """Message if deleting this stored reversal gives back more than its original's limits allow."""
+    def _restored_error(self):
+        """Message if this stored entry, now that less of it is reversed, breaks the ledger order or a limit.
+
+        Runs on the ledger left after one of its reversals shrank, moved or was deleted, so the original
+        passes the same checks as a new entry of its amount: order, credit, plan item and procurement
+        limits, the accepted amount of its monitoring, a closed contract and a blocked supplier.
+        """
         from governance.services.contracts import budget_item_lineage, current_budget_item
 
-        entry_type = self.reversal_of.entry_type
-        after = self._peers()
-        lineage = budget_item_lineage(current_budget_item(self.budget_item)) if self.budget_item_id else None
-        scopes = [after] if lineage is None else [after, after.filter(budget_item__in=lineage)]
+        try:
+            if self.entry_type == FinancialEntryType.COMMITMENT:
+                if self.contract_id and self.contract.status == ContractStatus.CLOSED:
+                    raise ValidationError(
+                        gettext(
+                            "A closed contract only takes recognized obligations, payments and reversals. "
+                            "Reopen it to commit more."
+                        )
+                    )
+                if not self.contract_id:
+                    self.supplier.ensure_can_contract()
+            if self.budget_item_id or not self.contract_id:
+                self._clean_charges()
+            elif (
+                self.entry_type == FinancialEntryType.COMMITMENT
+                and self.appropriation_id
+                and self.appropriation.committed() > self.appropriation.authorized()
+            ):
+                raise ValidationError(
+                    gettext(
+                        "The commitment exceeds the available credit of the appropriation. Available: {value0}."
+                    ).format(value0=format_money(Decimal("0")))
+                )
+            self._clean_accrual()
+        except ValidationError as exc:
+            return " ".join(exc.messages)
         preceding = {
             FinancialEntryType.SETTLEMENT: FinancialEntryType.COMMITMENT,
             FinancialEntryType.PAYMENT: FinancialEntryType.SETTLEMENT,
-        }.get(entry_type)
-        exceeded = (
-            any(
-                net_financial_amount(scope, entry_type) > net_financial_amount(scope, preceding)
-                for scope in scopes
+        }.get(self.entry_type)
+        if preceding is None:
+            return None
+        payee = self._peers() | type(self).objects.filter(pk=self.pk)
+        scopes = [payee]
+        if self.budget_item_id:
+            scopes.append(
+                payee.filter(budget_item__in=budget_item_lineage(current_budget_item(self.budget_item)))
             )
-            if preceding
-            else (
-                self.appropriation_id
-                and self.appropriation.committed(exclude=self.pk) > self.appropriation.authorized()
-            )
-            or (
-                lineage is not None
-                and net_financial_amount(
-                    type(self).objects.filter(budget_item__in=lineage).exclude(pk=self.pk), entry_type
-                )
-                > current_budget_item(self.budget_item).planned_amount
-            )
-        )
-        if exceeded:
+        if any(
+            net_financial_amount(scope, self.entry_type) > net_financial_amount(scope, preceding)
+            for scope in scopes
+        ):
             return gettext(
-                "Deleting this reversal would exceed the ledger order, the available credit or the plan "
-                "budget limit. Record a new entry instead."
+                "The change would leave less committed than recognized, or less recognized than paid. "
+                "Reverse the later entries first."
             )
         return None
 
@@ -1611,10 +1631,17 @@ class FinancialEntry(TimeStampedUUIDModel):
                 FinancialEntryType.SETTLEMENT: FinancialEntryType.PAYMENT,
             }.get(original.entry_type)
             if self.amount is not None and following:
+                from governance.services.contracts import budget_item_lineage, current_budget_item
+
                 others = self._peers()
-                # The order holds on the payee and on the budget item it charges.
+                # The order holds on the payee and on the budget item it charges, across plan revisions.
                 scopes = (
-                    [others, others.filter(budget_item_id=self.budget_item_id)]
+                    [
+                        others,
+                        others.filter(
+                            budget_item__in=budget_item_lineage(current_budget_item(original.budget_item))
+                        ),
+                    ]
                     if self.budget_item_id
                     else [others]
                 )
@@ -1702,15 +1729,19 @@ class FinancialEntry(TimeStampedUUIDModel):
                 )
 
     def _adds_commitment(self) -> bool:
-        """New, moved onto this contract or type, or raised: anything but keeping or shrinking what it was."""
+        """New, moved onto this contract, supplier or type, or raised: anything but keeping or shrinking it."""
         before = (
             None
             if self._state.adding
-            else type(self).objects.filter(pk=self.pk).values("contract_id", "entry_type", "amount").first()
+            else type(self)
+            .objects.filter(pk=self.pk)
+            .values("contract_id", "supplier_id", "entry_type", "amount")
+            .first()
         )
         return (
             before is None
             or before["contract_id"] != self.contract_id
+            or before["supplier_id"] != self.supplier_id
             or before["entry_type"] != self.entry_type
             or self.amount is None
             or self.amount > before["amount"]
@@ -1761,8 +1792,9 @@ class FinancialEntry(TimeStampedUUIDModel):
                 errors["appropriation"] = gettext("Select the appropriation that this expense charges.")
             if errors:
                 raise ValidationError(errors)
-            # A new commitment without a contract is a purchase: a blocked supplier cannot receive it.
-            if self._state.adding and self.entry_type == FinancialEntryType.COMMITMENT:
+            # A commitment without a contract is a purchase: a blocked supplier cannot receive a new or
+            # larger one, nor one moved onto it.
+            if self.entry_type == FinancialEntryType.COMMITMENT and self._adds_commitment():
                 try:
                     self.supplier.ensure_can_contract()
                 except ValidationError as exc:
@@ -1798,7 +1830,10 @@ class FinancialEntry(TimeStampedUUIDModel):
                 raise ValidationError(
                     {"budget_item": gettext("Select a budget item of the entry's fiscal year.")}
                 )
-            if item.appropriation_id:
+            # An edit that keeps the item and appropriation stays where it was charged, even when a later
+            # revision of the item names another appropriation: its reversals remain on the original one.
+            kept = unchanged and previous.appropriation_id == self.appropriation_id
+            if item.appropriation_id and not kept:
                 if (
                     self.appropriation_id
                     and self.appropriation_id != item.appropriation_id
@@ -1951,6 +1986,20 @@ class FinancialEntry(TimeStampedUUIDModel):
         )
         self.full_clean()
         super().save(*args, **kwargs)
+        # A reversal that shrinks or moves gives part of its original back: check that on the saved ledger
+        # (the atomic block undoes the save when it fails).
+        if (
+            previous is not None
+            and previous.entry_type == FinancialEntryType.REVERSAL
+            and (
+                self.entry_type != FinancialEntryType.REVERSAL
+                or self.reversal_of_id != previous.reversal_of_id
+                or self.amount < previous.amount
+            )
+        ):
+            message = type(self).objects.get(pk=previous.reversal_of_id)._restored_error()
+            if message:
+                raise ValidationError({"amount": message})
 
     @transaction.atomic
     def delete(self, *args, **kwargs):
@@ -1959,12 +2008,19 @@ class FinancialEntry(TimeStampedUUIDModel):
         if self.appropriation_id:
             list(BudgetAppropriation.objects.select_for_update().filter(pk=self.appropriation_id))
         stored = type(self).objects.filter(pk=self.pk).first()
-        if stored is None:
-            message = None
-        elif stored.entry_type == FinancialEntryType.REVERSAL:
-            message = stored._restore_error()
-        else:
-            message = stored._order_error()
+        if stored is not None and stored.entry_type == FinancialEntryType.REVERSAL:
+            original, pk = stored.reversal_of, self.pk
+            result = super().delete(*args, **kwargs)
+            if original._restored_error():
+                self.pk = pk  # the atomic block restores the row; keep the instance usable
+                raise ValidationError(
+                    gettext(
+                        "Deleting this reversal would exceed the ledger order, the available credit or the plan "
+                        "budget limit. Record a new entry instead."
+                    )
+                )
+            return result
+        message = stored and stored._order_error()
         if message:
             raise ValidationError(message)
         return super().delete(*args, **kwargs)
@@ -3369,6 +3425,12 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    def invalidate_consolidation(self) -> None:
+        """Scores, criteria, triage or a manual rank changed: consolidate again before submitting."""
+        if self.state == PlanningNeedCampaignState.CONSOLIDATED:
+            self.state = PlanningNeedCampaignState.CLOSED
+            self.save(update_fields=["state", "updated_at"])
+
     def __str__(self) -> str:
         return self.title
 
@@ -3722,6 +3784,12 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
             raise ValidationError(gettext("Criteria can only change during diagnosis."))
         self.full_clean()
         super().save(*args, **kwargs)
+        self._invalidate_ranking()
+
+    def _invalidate_ranking(self) -> None:
+        campaign = PlanningNeedCampaign.objects.filter(foundation_id=self.foundation_id).first()
+        if campaign is not None:
+            campaign.invalidate_consolidation()
 
     def delete(self, *args: Any, **kwargs: Any):
         editable_diagnosis = self.foundation.state in {
@@ -3734,7 +3802,9 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
         )
         if not editable_diagnosis and not annual_preparation:
             raise ValidationError(gettext("Criteria can only be removed during diagnosis."))
-        return super().delete(*args, **kwargs)
+        result = super().delete(*args, **kwargs)
+        self._invalidate_ranking()
+        return result
 
 
 class PlanningNeedScore(TimeStampedUUIDModel):

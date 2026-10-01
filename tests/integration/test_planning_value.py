@@ -23,6 +23,17 @@ planning_case = _planning_case
 pytestmark = pytest.mark.django_db
 
 
+def test_needs_trace_filters_an_institutional_cycle_in_local_scope(planning_case, client):
+    manager, _, cycle, *_ = planning_case
+    assert cycle.scope == "INSTITUTIONAL"
+    client.force_login(manager)
+    scope = {"scope_unit": "all", "scope_mode": "subtree", "scope_content": "local"}
+    response = client.get(
+        reverse("management:planning-value-list", args=["needs"]), {"cycle": cycle.pk, **scope}
+    )
+    assert response.status_code == 200
+
+
 def test_goal_and_executing_unit_are_approval_requirements(planning_case):
     *_, revision, action = planning_case
     action.goal.indicator_commitments.clear()

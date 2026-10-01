@@ -466,7 +466,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     ]
     visible_services = scope_queryset(Service.objects.all(), request.user)
     from governance import process_reference
-    from governance.process_reference_views import document_context
+    from governance.process_reference_views import document_context, template_links
     from governance.services import bpm, process_monitoring
 
     ancestors = []
@@ -494,7 +494,11 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             "execution_monitoring_key": process.reference_key
             if process.reference_key in process_execution.readable_processes(request.user)
             else "",
-            **(document_context(process.reference_snapshot, request.user) if process.reference_key else {}),
+            **(
+                document_context(process.reference_snapshot, request, process)
+                if process.reference_key
+                else {"reference_templates": template_links(request.user, process=process)}
+            ),
             "reference_newer": bool(
                 process.reference_key and process.reference_version != process_reference.catalog()["version"]
             ),

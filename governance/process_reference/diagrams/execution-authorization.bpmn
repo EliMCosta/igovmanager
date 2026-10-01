@@ -25,16 +25,16 @@
       <bpmn:documentation>Urgent execution needs authorization</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_request" name="Request urgent authorization">
+    <bpmn:callActivity id="Activity_request" name="Request urgent authorization" calledElement="Process_execution-authorization-request">
       <bpmn:documentation>Describe the urgency, action definition, requested scope and regularization deadline.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_decide" name="Record authorization decision">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_decide" name="Record authorization decision" calledElement="Process_execution-authorization-decide">
       <bpmn:documentation>Approve or reject with the required reference and supporting evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Authorized?">
       <bpmn:documentation>Authorized?</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
@@ -45,16 +45,16 @@
       <bpmn:documentation>Authorization rejected</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:serviceTask id="Activity_execute" name="Check authorization at execution">
+    <bpmn:callActivity id="Activity_execute" name="Check authorization at execution" calledElement="Process_execution-authorization-execute">
       <bpmn:documentation>Require a valid authorization matching the action definition and execution date.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:userTask id="Activity_regularize" name="Follow regularization">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_regularize" name="Follow regularization" calledElement="Process_execution-authorization-regularize">
       <bpmn:documentation>Regularize planning coverage and respond to authorization alerts.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Recorded authorization decision">
       <bpmn:documentation>Recorded authorization decision</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
@@ -70,96 +70,98 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_execution-authorization">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1660" height="840" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1630" height="280" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1630" height="280" />
+        <dc:Bounds x="40" y="40" width="1920" height="840" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1630" height="280" />
+        <dc:Bounds x="70" y="40" width="1890" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1890" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="1890" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <dc:Bounds x="127" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="123" y="195" width="84" height="40" />
+          <dc:Bounds x="90" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_request_di" bpmnElement="Activity_request">
-        <dc:Bounds x="279" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_request_di" bpmnElement="Activity_request" isExpanded="false">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide">
-        <dc:Bounds x="464" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_decide_di" bpmnElement="Activity_decide" isExpanded="false">
+        <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision" isMarkerVisible="true">
-        <dc:Bounds x="695" y="425" width="50" height="50" />
+      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision">
+        <dc:Bounds x="750" y="485" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="732" y="499" width="130" height="14" />
+          <dc:Bounds x="720" y="547" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_rejected_di" bpmnElement="Event_rejected">
-        <dc:Bounds x="887" y="432" width="36" height="36" />
+        <dc:Bounds x="967" y="492" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="873" y="475" width="65" height="27" />
+          <dc:Bounds x="930" y="540" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute">
-        <dc:Bounds x="1019" y="688" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute" isExpanded="false">
+        <dc:Bounds x="1116" y="746" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_regularize_di" bpmnElement="Activity_regularize">
-        <dc:Bounds x="1204" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_regularize_di" bpmnElement="Activity_regularize" isExpanded="false">
+        <dc:Bounds x="1326" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1442" y="152" width="36" height="36" />
+        <dc:Bounds x="1597" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1429" y="195" width="63" height="40" />
+          <dc:Bounds x="1560" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="183" y="170" />
-        <di:waypoint x="279" y="170" />
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="421" y="170" />
-        <di:waypoint x="440" y="170" />
-        <di:waypoint x="440" y="450" />
-        <di:waypoint x="464" y="450" />
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="450" />
-        <di:waypoint x="695" y="450" />
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="750" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="745" y="450" />
-        <di:waypoint x="887" y="450" />
+        <di:waypoint x="800" y="510" />
+        <di:waypoint x="967" y="510" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="776" y="426" width="80" height="14" />
+          <dc:Bounds x="850" y="436" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="720" y="425" />
-        <di:waypoint x="720" y="346" />
-        <di:waypoint x="1090" y="346" />
-        <di:waypoint x="1090" y="688" />
+        <di:waypoint x="800" y="510" />
+        <di:waypoint x="816" y="510" />
+        <di:waypoint x="816" y="360" />
+        <di:waypoint x="1100" y="360" />
+        <di:waypoint x="1100" y="790" />
+        <di:waypoint x="1116" y="790" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="865" y="322" width="80" height="14" />
+          <dc:Bounds x="955" y="330" width="60" height="26" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1161" y="730" />
-        <di:waypoint x="1180" y="730" />
-        <di:waypoint x="1180" y="170" />
-        <di:waypoint x="1204" y="170" />
+        <di:waypoint x="1274" y="790" />
+        <di:waypoint x="1290" y="790" />
+        <di:waypoint x="1290" y="94" />
+        <di:waypoint x="1310" y="94" />
+        <di:waypoint x="1310" y="230" />
+        <di:waypoint x="1326" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1346" y="170" />
-        <di:waypoint x="1442" y="170" />
+        <di:waypoint x="1484" y="230" />
+        <di:waypoint x="1597" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_procurement-flow" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_procurement-flow">
+    <bpmn:participant id="Pool" name="Procurement and configured delivery flow" processRef="Process_procurement-flow" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_procurement-flow" isExecutable="false">
+    <bpmn:documentation>Document the built-in flow lifecycle and link to the actual saved template tasks.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Procurement manager">
+        <bpmn:flowNodeRef>Event_begin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_cancel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_award</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_start_flow</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_status</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Assigned executor or eligible pool member">
+        <bpmn:flowNodeRef>Activity_perform</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Worker">
+        <bpmn:flowNodeRef>Activity_project</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_begin" name="Work requested">
+      <bpmn:documentation>Work requested</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_prepare" name="Prepare the business record" calledElement="Process_procurement-flow-prepare">
+      <bpmn:documentation>Define procurement scope, lots and current acquisition classification. Supplier selection and awards retain planning assurance gates.</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_start" name="Start the configured flow" calledElement="Process_procurement-flow-start">
+      <bpmn:documentation>Select an active matching template and target date. GovTIC locks the subject, prevents concurrent running flows and copies every saved step into a real task with frozen predecessor codes and baseline dates.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_perform" name="Perform the configured tasks" calledElement="Process_procurement-flow-perform">
+      <bpmn:documentation>Open the actual step task, claim it when eligible, and perform its saved instructions. Dependencies and source authorization govern transitions. Use the associated template diagram for the configured work; this reference does not invent its steps.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_project" name="Project progress and completion" calledElement="Process_procurement-flow-project">
+      <bpmn:documentation>Use frozen run definitions and actual task dates with the institutional calendar. Update projected dates, schedule alerts and completion; changing the template does not replace run steps.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_cancel" name="Cancel an open flow" calledElement="Process_procurement-flow-cancel">
+      <bpmn:documentation>Provide a reason and use the subject-authorized cancellation action. Existing open step tasks are cancelled through the source service and the flow type applies its cancellation hook.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_award" name="Conclude procurement lots" calledElement="Process_procurement-flow-award">
+      <bpmn:documentation>During SELECTION choose an active contract in an eligible demand unit, validate supplier and current item classifications, and record the award reason and date. Record FAILED, DESERTED or CANCELLED with a reason. Failed or deserted lots must be in supplier selection; procurement conclusion follows its lot outcomes.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_start_flow" name="Use a configured flow?">
+      <bpmn:documentation>Use a configured flow?</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_status" name="Flow outcome?">
+      <bpmn:documentation>Flow outcome?</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Work concluded">
+      <bpmn:documentation>Work concluded</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_begin" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Gateway_start_flow" />
+    <bpmn:sequenceFlow id="Flow_3" name="Start configured flow" sourceRef="Gateway_start_flow" targetRef="Activity_start" />
+    <bpmn:sequenceFlow id="Flow_4" name="Business outcome without flow" sourceRef="Gateway_start_flow" targetRef="Activity_award" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_start" targetRef="Activity_perform" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_perform" targetRef="Activity_project" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_project" targetRef="Gateway_status" />
+    <bpmn:sequenceFlow id="Flow_8" name="More steps" sourceRef="Gateway_status" targetRef="Activity_perform" />
+    <bpmn:sequenceFlow id="Flow_9" name="Cancel flow" sourceRef="Gateway_status" targetRef="Activity_cancel" />
+    <bpmn:sequenceFlow id="Flow_10" name="Flow complete" sourceRef="Gateway_status" targetRef="Activity_award" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_cancel" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_award" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_procurement-flow">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="2340" height="990" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="2310" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="370" width="2310" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="700" width="2310" height="330" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_begin_di" bpmnElement="Event_begin">
+        <dc:Bounds x="127" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="310" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare" isExpanded="false">
+        <dc:Bounds x="276" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_start_di" bpmnElement="Activity_start" isExpanded="false">
+        <dc:Bounds x="696" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_perform_di" bpmnElement="Activity_perform" isExpanded="false">
+        <dc:Bounds x="906" y="566" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_project_di" bpmnElement="Activity_project" isExpanded="false">
+        <dc:Bounds x="1116" y="896" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_cancel_di" bpmnElement="Activity_cancel" isExpanded="false">
+        <dc:Bounds x="1536" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_award_di" bpmnElement="Activity_award" isExpanded="false">
+        <dc:Bounds x="1746" y="236" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_start_flow_di" bpmnElement="Gateway_start_flow">
+        <dc:Bounds x="540" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="317" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_status_di" bpmnElement="Gateway_status">
+        <dc:Bounds x="1380" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="317" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="2017" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1980" y="310" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="163" y="280" />
+        <di:waypoint x="276" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="434" y="280" />
+        <di:waypoint x="540" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="590" y="280" />
+        <di:waypoint x="696" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="596.5" y="206" width="147" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="590" y="280" />
+        <di:waypoint x="606" y="280" />
+        <di:waypoint x="606" y="80" />
+        <di:waypoint x="1730" y="80" />
+        <di:waypoint x="1730" y="280" />
+        <di:waypoint x="1746" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1110" y="50" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="854" y="280" />
+        <di:waypoint x="870" y="280" />
+        <di:waypoint x="870" y="116" />
+        <di:waypoint x="890" y="116" />
+        <di:waypoint x="890" y="610" />
+        <di:waypoint x="906" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1064" y="610" />
+        <di:waypoint x="1080" y="610" />
+        <di:waypoint x="1080" y="410" />
+        <di:waypoint x="1100" y="410" />
+        <di:waypoint x="1100" y="940" />
+        <di:waypoint x="1116" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1274" y="940" />
+        <di:waypoint x="1290" y="940" />
+        <di:waypoint x="1290" y="130" />
+        <di:waypoint x="1364" y="130" />
+        <di:waypoint x="1364" y="280" />
+        <di:waypoint x="1380" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1430" y="280" />
+        <di:waypoint x="1446" y="280" />
+        <di:waypoint x="1446" y="144" />
+        <di:waypoint x="890" y="144" />
+        <di:waypoint x="890" y="610" />
+        <di:waypoint x="906" y="610" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1160" y="114" width="70" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1430" y="280" />
+        <di:waypoint x="1536" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1471.5" y="206" width="77" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1430" y="280" />
+        <di:waypoint x="1446" y="280" />
+        <di:waypoint x="1446" y="180" />
+        <di:waypoint x="1730" y="180" />
+        <di:waypoint x="1730" y="280" />
+        <di:waypoint x="1746" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1569.5" y="150" width="91" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1694" y="280" />
+        <di:waypoint x="1710" y="280" />
+        <di:waypoint x="1710" y="216" />
+        <di:waypoint x="2001" y="216" />
+        <di:waypoint x="2001" y="280" />
+        <di:waypoint x="2017" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1904" y="280" />
+        <di:waypoint x="2017" y="280" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

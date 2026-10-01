@@ -2745,11 +2745,7 @@ def triage_need(
             "updated_at",
         ]
     )
-    if need.campaign.state == PlanningNeedCampaignState.CONSOLIDATED:
-        # Re-triaging after a re-consolidation invalidates the automatic ranks; force
-        # consolidation to be redone before the inventory can be resubmitted.
-        need.campaign.state = PlanningNeedCampaignState.CLOSED
-        need.campaign.save(update_fields=["state", "updated_at"])
+    need.campaign.invalidate_consolidation()
     notify(
         need.requester,
         key=f"planning-need-triage:{need.pk}:{need.decided_at.isoformat()}",
@@ -2870,6 +2866,7 @@ def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) ->
             criterion=by_code[code],
             defaults={"value": value, "rationale": rationale, "scored_by": actor},
         )
+    need.campaign.invalidate_consolidation()
     record_transition(need, actor, "PLANNING_NEED_SCORE")
     return need
 
@@ -2912,6 +2909,8 @@ def override_need_rank(
     need.manual_rank = rank
     need.rank_override_reason = reason
     need.save(update_fields=["manual_rank", "rank_override_reason", "updated_at"])
+    # The displaced automatic rank is gone: consolidation must place the other needs again.
+    need.campaign.invalidate_consolidation()
     record_transition(
         need,
         actor,

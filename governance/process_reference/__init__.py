@@ -44,7 +44,7 @@ def branch(key):
 @lru_cache(maxsize=128)
 def diagram(key):
     entry = entries()[key]
-    if entry["level"] != "PROCESS" and not (entry["level"] == "ACTIVITY" and len(children(key)) > 1):
+    if entry["level"] not in {"PROCESS", "ACTIVITY"}:
         return ""
     return (ROOT / "diagrams" / f"{key}.bpmn").read_text(encoding="utf-8")
 
@@ -54,9 +54,9 @@ def snapshot(key):
     entry["xml"] = diagram(key)
     if entry["level"] == "PROCESS":
         entry["outline"] = branch(key)[1:]
-    elif entry["xml"]:
+    elif entry["level"] == "ACTIVITY":
         entry["outline"] = children(key)
-        for index, task in enumerate(entry["outline"], 1):
-            task["element_id"] = f"Activity_task_{index}"
+    entry["schema_version"] = catalog().get("schema_version", 1)
     entry["catalog_version"] = catalog()["version"]
     return entry
+

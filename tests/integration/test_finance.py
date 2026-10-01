@@ -638,6 +638,86 @@ def test_deleting_a_reversal_cannot_break_the_ledger(unit):
     payment_reversal.delete()
 
 
+def test_shrinking_a_reversal_cannot_break_the_ledger(unit):
+    contract = _contract(unit)
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    settlement = financial_entry(contract, "SETTLEMENT", "100", "NL-1")
+    settlement_reversal = financial_entry(contract, "REVERSAL", "50", "EST-NL", reversal_of=settlement)
+    financial_entry(contract, "REVERSAL", "50", "EST-NE", reversal_of=commitment)
+    settlement_reversal.amount = Decimal("10")
+    with pytest.raises(ValidationError, match="less committed than recognized"):
+        settlement_reversal.save()
+    settlement_reversal.refresh_from_db()
+    assert settlement_reversal.amount == Decimal("50")
+    settlement_reversal.amount = Decimal("60")  # reversing more keeps the order
+    settlement_reversal.save()
+
+
+def test_restoring_a_reversal_keeps_credit_closed_contracts_and_accepted_amounts(unit, user_factory):
+    appropriation = _appropriation(unit, amount="1000")
+    contract = _contract(unit)
+    first = financial_entry(contract, "COMMITMENT", "800", "NE-1", appropriation=appropriation)
+    credit_reversal = financial_entry(contract, "REVERSAL", "500", "EST-1", reversal_of=first)
+    financial_entry(contract, "COMMITMENT", "700", "NE-2", appropriation=appropriation)
+    credit_reversal.amount = Decimal("1")
+    with pytest.raises(ValidationError, match="available credit"):
+        credit_reversal.save()
+    assert appropriation.committed() == Decimal("1000")
+
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        **month_period(date(YEAR, 3, 1)),
+        prepared_by=owner,
+        summary="March delivery",
+        gross_amount=Decimal("100"),
+        recommendation="ACCEPT",
+    )
+    m.ContractPerformanceReview.objects.filter(pk=review.pk).update(state="APPROVED", approved_by=owner)
+    review.refresh_from_db()
+    settlement = financial_entry(contract, "SETTLEMENT", "100", "NL-1", performance_review=review)
+    accepted_reversal = financial_entry(contract, "REVERSAL", "100", "EST-NL", reversal_of=settlement)
+    financial_entry(contract, "SETTLEMENT", "100", "NL-2", performance_review=review)
+    with pytest.raises(ValidationError, match="Deleting this reversal"):
+        accepted_reversal.delete()
+    assert m.FinancialEntry.objects.filter(pk=accepted_reversal.pk).exists()
+
+    m.Contract.objects.filter(pk=contract.pk).update(status=m.ContractStatus.CLOSED)
+    closed_reversal = financial_entry(contract, "REVERSAL", "100", "EST-2", reversal_of=first)
+    with pytest.raises(ValidationError, match="Deleting this reversal"):
+        closed_reversal.delete()
+
+
+def test_finance_import_checks_the_appropriation_named_by_the_budget_item(
+    planning_case, unit, other_unit, user_factory
+):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    theirs = _appropriation(other_unit, code="THEIRS", fiscal_year=item.fiscal_year, amount="100000")
+    type(item).objects.filter(pk=item.pk).update(appropriation=theirs)
+    m.Supplier.objects.create(legal_name="Direct", tax_id="TAX-9", tax_country="US")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    header = "entry_type;reference;occurred_on;amount;supplier_tax_id;description;budget_action;budget_category;fiscal_year"
+    row = f"COMMITMENT;NE-1;{TODAY};10;TAX-9;Licences;{item.action.code};{item.category};{item.fiscal_year}"
+    [result] = finance_imports.import_entries(actor, f"{header}\n{row}".encode(), commit=True)
+    assert "outside the scope" in result["error"]
+    assert not theirs.financial_entries.exists()
+
+
+def test_a_direct_commitment_cannot_move_onto_a_blocked_supplier(unit):
+    appropriation = _appropriation(unit)
+    commitment = _direct(
+        m.Supplier.objects.create(legal_name="Active"), appropriation, "COMMITMENT", "10", "NE-1"
+    )
+    blocked = m.Supplier.objects.create(legal_name="Blocked")
+    m.Supplier.objects.filter(pk=blocked.pk).update(status=m.SupplierStatus.BLOCKED)
+    commitment.supplier = m.Supplier.objects.get(pk=blocked.pk)
+    with pytest.raises(ValidationError):
+        commitment.save()
+
+
 def test_finance_links_from_planning_suppliers_and_search(planning_case, unit, user_factory, client):
     *_, revision, _ = planning_case
     item = revision.planningbudgetitems.get()

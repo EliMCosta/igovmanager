@@ -11,6 +11,9 @@
         <bpmn:flowNodeRef>Activity_register</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_track</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_closure_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_closure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_closure_end</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_1" name="Contract inspector">
         <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
@@ -21,96 +24,132 @@
       <bpmn:documentation>Contract or instrument registered</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_register" name="Register contract and supplier">
+    <bpmn:callActivity id="Activity_register" name="Register contract and supplier" calledElement="Process_contract-administration-register">
       <bpmn:documentation>Record the contract identity, supplier, scope, dates and responsible unit.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_assign" name="Maintain assignments and instruments">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_assign" name="Maintain assignments and instruments" calledElement="Process_contract-administration-assign">
       <bpmn:documentation>Record the current management and inspection assignments and relevant instruments.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_track" name="Record finances and obligations">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_track" name="Record finances and obligations" calledElement="Process_contract-administration-track">
       <bpmn:documentation>Maintain authorized financial entries and track contractual obligations and due dates.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_review" name="Review fulfillment and risk">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_review" name="Review fulfillment and risk" calledElement="Process_contract-administration-review">
       <bpmn:documentation>Inspect outstanding obligations and refer performance evidence to execution monitoring.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Current contract oversight records">
       <bpmn:documentation>Current contract oversight records</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="Event_closure_start" name="Maintenance due">
+      <bpmn:documentation>Maintenance due</bpmn:documentation>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_closure" name="Close or reopen the contract" calledElement="Process_contract-administration-closure">
+      <bpmn:documentation>Record the closure reason, achievement of objectives and lessons learned; retain outstanding-obligation warnings. Closure cancels running renewal flows through the source service. Give a reason and reopen through the contract action. Restore the prior phase from the closure audit event, or the supported execution fallback.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_closure_end" name="Maintenance recorded">
+      <bpmn:documentation>Maintenance recorded</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_register" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_register" targetRef="Activity_assign" />
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assign" targetRef="Activity_track" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_track" targetRef="Activity_review" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_review" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Event_closure_start" targetRef="Activity_closure" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_closure" targetRef="Event_closure_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_contract-administration">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1290" height="560" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1260" height="280" />
+        <dc:Bounds x="40" y="40" width="2130" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1260" height="280" />
+        <dc:Bounds x="70" y="40" width="2100" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="2100" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <dc:Bounds x="757" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="138" y="195" width="55" height="40" />
+          <dc:Bounds x="720" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register">
-        <dc:Bounds x="279" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_register_di" bpmnElement="Activity_register" isExpanded="false">
+        <dc:Bounds x="906" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign">
-        <dc:Bounds x="464" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign" isExpanded="false">
+        <dc:Bounds x="1116" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_track_di" bpmnElement="Activity_track">
-        <dc:Bounds x="649" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_track_di" bpmnElement="Activity_track" isExpanded="false">
+        <dc:Bounds x="1326" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review">
-        <dc:Bounds x="834" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review" isExpanded="false">
+        <dc:Bounds x="1536" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1072" y="432" width="36" height="36" />
+        <dc:Bounds x="1807" y="492" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1048" y="475" width="85" height="27" />
+          <dc:Bounds x="1770" y="540" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_closure_start_di" bpmnElement="Event_closure_start">
+        <dc:Bounds x="127" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="260" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_closure_di" bpmnElement="Activity_closure" isExpanded="false">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_closure_end_di" bpmnElement="Event_closure_end">
+        <dc:Bounds x="547" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="183" y="170" />
-        <di:waypoint x="279" y="170" />
+        <di:waypoint x="793" y="230" />
+        <di:waypoint x="906" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="421" y="170" />
-        <di:waypoint x="464" y="170" />
+        <di:waypoint x="1064" y="230" />
+        <di:waypoint x="1116" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="170" />
-        <di:waypoint x="649" y="170" />
+        <di:waypoint x="1274" y="230" />
+        <di:waypoint x="1326" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="170" />
-        <di:waypoint x="810" y="170" />
-        <di:waypoint x="810" y="450" />
-        <di:waypoint x="834" y="450" />
+        <di:waypoint x="1484" y="230" />
+        <di:waypoint x="1500" y="230" />
+        <di:waypoint x="1500" y="80" />
+        <di:waypoint x="1520" y="80" />
+        <di:waypoint x="1520" y="510" />
+        <di:waypoint x="1536" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="976" y="450" />
-        <di:waypoint x="1072" y="450" />
+        <di:waypoint x="1694" y="510" />
+        <di:waypoint x="1807" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="547" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

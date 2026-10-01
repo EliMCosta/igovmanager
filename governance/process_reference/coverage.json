@@ -1,0 +1,536 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-10-01",
+  "method": "Business entry points, registered flow types, source responsibility families and registered workflow handlers are inventoried independently of diagram counts. Every operation maps to a canonical task and implementation evidence.",
+  "business_operations": [
+    {
+      "workflow": "guiding-documents",
+      "task": "guiding-documents-review-1",
+      "implementation": "governance/services/guiding_documents.py#approve_revision"
+    },
+    {
+      "workflow": "governance-decisions",
+      "task": "governance-decisions-record-1",
+      "implementation": "governance/management_views/strategy.py"
+    },
+    {
+      "workflow": "catalog-topology",
+      "task": "catalog-topology-edge-1",
+      "implementation": "governance/services/topology.py"
+    },
+    {
+      "workflow": "architecture-transition",
+      "task": "architecture-transition-deliver-1",
+      "implementation": "governance/services/architecture.py#realize"
+    },
+    {
+      "workflow": "planning-foundation",
+      "task": "planning-foundation-review-1",
+      "implementation": "governance/services/planning.py#decide_work_plan"
+    },
+    {
+      "workflow": "needs-inventory",
+      "task": "needs-inventory-review-1",
+      "implementation": "governance/services/planning.py#decide_inventory"
+    },
+    {
+      "workflow": "strategic-plan",
+      "task": "strategic-plan-review-1",
+      "implementation": "governance/services/planning.py#decide_plan_revision"
+    },
+    {
+      "workflow": "tactical-plan",
+      "task": "tactical-plan-review-1",
+      "implementation": "governance/services/planning.py#decide_plan_revision"
+    },
+    {
+      "workflow": "demand-solutions",
+      "task": "demand-solutions-route-derive",
+      "implementation": "governance/services/planning_value.py#adopt_demand"
+    },
+    {
+      "workflow": "planning-assurance",
+      "task": "planning-assurance-complete-1",
+      "implementation": "governance/services/planning_assurance.py#complete_assessment"
+    },
+    {
+      "workflow": "portfolio-programs",
+      "task": "portfolio-programs-associate-1",
+      "implementation": "work/ppm_services.py#associate"
+    },
+    {
+      "workflow": "project-delivery",
+      "task": "project-delivery-activate-1",
+      "implementation": "work/services.py#transition_project"
+    },
+    {
+      "workflow": "task-execution",
+      "task": "task-execution-assign-assign",
+      "implementation": "work/services.py#assign_task"
+    },
+    {
+      "workflow": "scrum-delivery",
+      "task": "scrum-delivery-execute-1",
+      "implementation": "work/scrum_services.py#scrum_action"
+    },
+    {
+      "workflow": "project-scheduling",
+      "task": "project-scheduling-apply-1",
+      "implementation": "work/project_services.py#apply_schedule"
+    },
+    {
+      "workflow": "service-practices",
+      "task": "service-practices-approve-1",
+      "implementation": "governance/services/service_management.py#approve_record"
+    },
+    {
+      "workflow": "service-levels",
+      "task": "service-levels-observe-manual",
+      "implementation": "governance/services/service_management.py#ingest_observation"
+    },
+    {
+      "workflow": "service-handover",
+      "task": "service-handover-accept-1",
+      "implementation": "governance/services/planning_assurance.py#accept_handover"
+    },
+    {
+      "workflow": "configuration-verification",
+      "task": "configuration-verification-observe-1",
+      "implementation": "governance/services/service_management.py#observe_configuration"
+    },
+    {
+      "workflow": "change-control",
+      "task": "change-control-review-1",
+      "implementation": "governance/services/oversight.py#decide_change"
+    },
+    {
+      "workflow": "release-delivery",
+      "task": "release-delivery-versions-approve",
+      "implementation": "governance/services/releases.py#approve_version"
+    },
+    {
+      "workflow": "acquisition-catalogs",
+      "task": "acquisition-catalogs-publish-1",
+      "implementation": "governance/services/acquisitions.py#publish"
+    },
+    {
+      "workflow": "acquisition-execution",
+      "task": "acquisition-execution-record-accept",
+      "implementation": "governance/services/acquisition_execution.py#accept"
+    },
+    {
+      "workflow": "contract-administration",
+      "task": "contract-administration-closure-close",
+      "implementation": "governance/services/contracts.py#close_contract"
+    },
+    {
+      "workflow": "contract-review",
+      "task": "contract-review-review-1",
+      "implementation": "governance/services/oversight.py#approve_contract_review"
+    },
+    {
+      "workflow": "supplier-evaluation",
+      "task": "supplier-evaluation-review-1",
+      "implementation": "governance/services/oversight.py#approve_supplier_evaluation"
+    },
+    {
+      "workflow": "risk-assessment",
+      "task": "risk-assessment-assess-1",
+      "implementation": "governance/services/risks.py#assess_risk"
+    },
+    {
+      "workflow": "risk-treatment",
+      "task": "risk-treatment-refer-1",
+      "implementation": "governance/services/institutional_risks.py#send_treatment"
+    },
+    {
+      "workflow": "compliance-baseline",
+      "task": "compliance-baseline-activate-1",
+      "implementation": "compliance/services/programs.py#activate_baseline"
+    },
+    {
+      "workflow": "control-assessment",
+      "task": "control-assessment-review-1",
+      "implementation": "compliance/services/workflow.py#approve_assessment"
+    },
+    {
+      "workflow": "audit-diligence",
+      "task": "audit-diligence-review-decide",
+      "implementation": "compliance/services/diligences.py#review_diligence_response"
+    },
+    {
+      "workflow": "finding-response",
+      "task": "finding-response-review-1",
+      "implementation": "compliance/services/findings.py#review_finding_response"
+    },
+    {
+      "workflow": "control-exception",
+      "task": "control-exception-decide-1",
+      "implementation": "compliance/services/workflow.py#decide_exception"
+    },
+    {
+      "workflow": "compliance-reports",
+      "task": "compliance-reports-review-1",
+      "implementation": "governance/services/grc_reports.py#review_report"
+    },
+    {
+      "workflow": "continuity-plans",
+      "task": "continuity-plans-review-1",
+      "implementation": "governance/services/oversight.py#approve_continuity_plan"
+    },
+    {
+      "workflow": "continuity-exercises",
+      "task": "continuity-exercises-complete-1",
+      "implementation": "governance/services/oversight.py#complete_continuity_exercise"
+    },
+    {
+      "workflow": "measurement-approval",
+      "task": "measurement-approval-review-1",
+      "implementation": "governance/services/oversight.py#approve_measurement"
+    },
+    {
+      "workflow": "planning-monitoring",
+      "task": "planning-monitoring-review-1",
+      "implementation": "governance/services/planning.py#decide_monitoring_period"
+    },
+    {
+      "workflow": "execution-authorization",
+      "task": "execution-authorization-decide-1",
+      "implementation": "governance/services/pdca.py#decide_authorization"
+    },
+    {
+      "workflow": "process-improvement",
+      "task": "process-improvement-adopt-1",
+      "implementation": "governance/services/bpm.py#transition"
+    },
+    {
+      "workflow": "service-improvement",
+      "task": "service-improvement-verify-1",
+      "implementation": "governance/services/service_management.py#verify_record"
+    },
+    {
+      "workflow": "publication",
+      "task": "publication-review-1",
+      "implementation": "governance/services/publication.py#approve"
+    },
+    {
+      "workflow": "audit-inspection",
+      "task": "audit-inspection-verify-1",
+      "implementation": "core/management/commands/verify_audit.py"
+    },
+    {
+      "workflow": "identity-access",
+      "task": "identity-access-assign-1",
+      "implementation": "core/access_control.py"
+    },
+    {
+      "workflow": "imports-exports",
+      "task": "imports-exports-apply-apply",
+      "implementation": "governance/services/imports.py"
+    },
+    {
+      "workflow": "job-processing",
+      "task": "job-processing-run-1",
+      "implementation": "core/jobs.py"
+    },
+    {
+      "workflow": "glpi-sync",
+      "task": "glpi-sync-apply-1",
+      "implementation": "integrations/sync.py#sync_external_item"
+    },
+    {
+      "workflow": "glpi-webhooks",
+      "task": "glpi-webhooks-process-1",
+      "implementation": "integrations/jobs.py#process_webhook"
+    },
+    {
+      "workflow": "project-changes",
+      "task": "project-changes-apply-1",
+      "implementation": "work/project_services.py#decide_change"
+    },
+    {
+      "workflow": "process-reference-adoption",
+      "task": "process-reference-adoption-adopt-1",
+      "implementation": "governance/services/process_reference.py#adopt"
+    },
+    {
+      "workflow": "routine-lifecycle",
+      "task": "routine-lifecycle-generate-generate",
+      "implementation": "work/routines.py#generate"
+    },
+    {
+      "workflow": "configurable-flow-administration",
+      "task": "configurable-flow-administration-configure-define",
+      "implementation": "work/flows.py#save_template"
+    },
+    {
+      "workflow": "procurement-flow",
+      "task": "procurement-flow-award-award",
+      "implementation": "governance/services/planning_value.py#award_lot"
+    },
+    {
+      "workflow": "contract-renewal",
+      "task": "contract-renewal-start-start",
+      "implementation": "work/flows.py#start_run"
+    },
+    {
+      "workflow": "budget-appropriations",
+      "task": "budget-appropriations-move-move",
+      "implementation": "governance/finance_models.py#BudgetMovement"
+    },
+    {
+      "workflow": "financial-ledger",
+      "task": "financial-ledger-recognize-recognize",
+      "implementation": "governance/models.py#FinancialEntry"
+    },
+    {
+      "workflow": "financial-reporting",
+      "task": "financial-reporting-project-project",
+      "implementation": "governance/services/finance.py#projection"
+    },
+    {
+      "workflow": "control-test-procedures",
+      "task": "control-test-procedures-review-review",
+      "implementation": "compliance/services/procedures.py#review_revision"
+    },
+    {
+      "workflow": "finding-dispositions",
+      "task": "finding-dispositions-decide-decide",
+      "implementation": "compliance/services/dispositions.py#decide_disposition"
+    },
+    {
+      "workflow": "execution-monitoring-maintenance",
+      "task": "execution-monitoring-maintenance-recover-recover",
+      "implementation": "governance/services/process_execution.py#recover"
+    },
+    {
+      "workflow": "task-execution",
+      "task": "task-execution-assign-claim",
+      "implementation": "work/services.py#claim_task"
+    },
+    {
+      "workflow": "task-execution",
+      "task": "task-execution-assign-return",
+      "implementation": "work/services.py#return_task_to_pool"
+    },
+    {
+      "workflow": "demand-solutions",
+      "task": "demand-solutions-route-approve",
+      "implementation": "governance/services/planning.py#decide_plan_revision"
+    },
+    {
+      "workflow": "demand-solutions",
+      "task": "demand-solutions-route-authorize",
+      "implementation": "governance/services/pdca.py#decide_authorization"
+    },
+    {
+      "workflow": "routine-lifecycle",
+      "task": "routine-lifecycle-define-save",
+      "implementation": "work/routines.py#save_routine"
+    },
+    {
+      "workflow": "routine-lifecycle",
+      "task": "routine-lifecycle-pause-pause",
+      "implementation": "work/routines.py#change_state"
+    },
+    {
+      "workflow": "routine-lifecycle",
+      "task": "routine-lifecycle-resume-resume",
+      "implementation": "work/routines.py#change_state"
+    },
+    {
+      "workflow": "routine-lifecycle",
+      "task": "routine-lifecycle-close-close",
+      "implementation": "work/routines.py#change_state"
+    },
+    {
+      "workflow": "financial-ledger",
+      "task": "financial-ledger-commit-commit",
+      "implementation": "governance/models.py#FinancialEntry"
+    },
+    {
+      "workflow": "financial-ledger",
+      "task": "financial-ledger-pay-pay",
+      "implementation": "governance/models.py#FinancialEntry"
+    },
+    {
+      "workflow": "financial-ledger",
+      "task": "financial-ledger-reverse-reverse",
+      "implementation": "governance/models.py#FinancialEntry"
+    },
+    {
+      "workflow": "control-test-procedures",
+      "task": "control-test-procedures-draft-draft",
+      "implementation": "compliance/services/procedures.py#draft_revision"
+    },
+    {
+      "workflow": "control-test-procedures",
+      "task": "control-test-procedures-submit-submit",
+      "implementation": "compliance/services/procedures.py#submit_revision"
+    },
+    {
+      "workflow": "procurement-flow",
+      "task": "procurement-flow-award-close",
+      "implementation": "governance/services/planning_value.py#close_lot"
+    },
+    {
+      "workflow": "contract-administration",
+      "task": "contract-administration-closure-reopen",
+      "implementation": "governance/services/contracts.py#reopen_contract"
+    },
+    {
+      "workflow": "financial-ledger",
+      "task": "financial-ledger-commit-adjust",
+      "implementation": "governance/models.py#FinancialEntry"
+    },
+    {
+      "workflow": "release-delivery",
+      "task": "release-delivery-execute-result",
+      "implementation": "integrations/release_transport.py#apply_callback"
+    },
+    {
+      "workflow": "release-delivery",
+      "task": "release-delivery-plan-accept_delivery",
+      "implementation": "governance/services/releases.py#accept_delivery"
+    },
+    {
+      "workflow": "supplier-evaluation",
+      "task": "supplier-evaluation-complete-complete",
+      "implementation": "governance/services/oversight.py#complete_supplier_action"
+    },
+    {
+      "workflow": "continuity-plans",
+      "task": "continuity-plans-retire-retire",
+      "implementation": "governance/services/oversight.py#retire_continuity_plan"
+    },
+    {
+      "workflow": "publication",
+      "task": "publication-withdraw-withdraw",
+      "implementation": "governance/services/publication.py#withdraw"
+    },
+    {
+      "workflow": "control-exception",
+      "task": "control-exception-close-withdraw",
+      "implementation": "compliance/services/workflow.py#revoke_exception"
+    },
+    {
+      "workflow": "control-exception",
+      "task": "control-exception-close-revoke",
+      "implementation": "compliance/services/workflow.py#revoke_exception"
+    },
+    {
+      "workflow": "risk-assessment",
+      "task": "risk-assessment-policy-prepare",
+      "implementation": "governance/management_views/risks.py#risk_policy_edit"
+    },
+    {
+      "workflow": "risk-assessment",
+      "task": "risk-assessment-policy-approve",
+      "implementation": "governance/services/risks.py#approve_risk_policy"
+    }
+  ],
+  "flow_types": {
+    "procurement": "procurement-flow",
+    "contract-renewal": "contract-renewal"
+  },
+  "responsibility_families": {
+    "objectives": "strategic-plan-prepare-1",
+    "decisions": "governance-decisions-follow-1",
+    "risks": "risk-assessment-assess-1",
+    "indicators": "measurement-approval-prepare-2",
+    "changes": "change-control-execute-1",
+    "plans": "continuity-plans-prepare-1",
+    "processes": "process-reference-adoption-manage-1",
+    "contracts": "contract-renewal-prepare-prepare",
+    "obligations": "contract-administration-track-1",
+    "guiding_documents": "guiding-documents-review-1",
+    "monitoring_due": "planning-monitoring-prepare-1",
+    "assessments": "control-assessment-prepare-1",
+    "diligences": "audit-diligence-prepare-1",
+    "findings": "finding-response-correct-1",
+    "actions": "finding-response-verify-1",
+    "evaluations": "supplier-evaluation-review-1"
+  },
+  "pending_task_families": {
+    "compliance.findingdisposition": "finding-dispositions-decide-decide",
+    "compliance.controltestrevision": "control-test-procedures-review-review",
+    "compliance.controlexception": "control-exception-decide-1",
+    "governance.grcreport": "compliance-reports-review-1",
+    "governance.planningexecutionauthorization": "execution-authorization-decide-1",
+    "governance.risktreatmentreferral": "risk-treatment-decide-1",
+    "governance.processmodelrevision": "process-improvement-approve-1",
+    "governance.processcycle": "process-improvement-implement-1"
+  },
+  "task_adapters": {
+    "governance": "task-execution-prepare-reconcile",
+    "compliance": "task-execution-prepare-reconcile",
+    "operation": "task-execution-prepare-reconcile",
+    "work.flowrun": "procurement-flow-perform-perform",
+    "compliance.findingdisposition": "finding-dispositions-decide-decide",
+    "compliance.controltestrevision": "control-test-procedures-review-review",
+    "compliance.controlexception": "control-exception-decide-1",
+    "governance.grcreport": "compliance-reports-review-1",
+    "governance.planningexecutionauthorization": "execution-authorization-decide-1",
+    "governance.risktreatmentreferral": "risk-treatment-decide-1",
+    "governance.processmodelrevision": "process-improvement-approve-1",
+    "governance.processcycle": "process-improvement-implement-1",
+    "release": "release-delivery-execute-request"
+  },
+  "workflow_handlers": {
+    "work.reconcile": "task-execution-prepare-reconcile",
+    "work.deadline_alerts": "task-execution-alerts-alerts",
+    "work.routines": "routine-lifecycle-generate-generate",
+    "work.flows": "contract-renewal-project-project",
+    "glpi.sync_connection": "glpi-sync-fetch-1",
+    "glpi.governance_update": "glpi-sync-apply-1",
+    "glpi.process_webhook": "glpi-webhooks-process-1",
+    "glpi.reconcile_mapping": "glpi-sync-apply-1",
+    "compliance.catalog.validate": "imports-exports-validate-1",
+    "compliance.catalog.import": "imports-exports-apply-apply",
+    "compliance.schedule": "control-assessment-campaign-schedule",
+    "compliance.report.generate": "compliance-reports-generate-1",
+    "service_management.reviews": "service-practices-schedule-schedule",
+    "service_management.collect_evidence": "service-levels-collect-1",
+    "service_management.rollback": "release-delivery-rollback-1",
+    "risk.schedule_reviews": "risk-assessment-history-1",
+    "contract.renewal_alerts": "contract-renewal-alerts-alerts",
+    "guiding_document.schedule_alerts": "guiding-documents-maintain-alerts",
+    "planning.schedule_alerts": "planning-monitoring-alerts-alerts",
+    "planning.generate_artifacts": "strategic-plan-freeze-1",
+    "contract.import_batch": "imports-exports-apply-apply",
+    "contract.stage_import": "imports-exports-validate-1",
+    "export.generate": "imports-exports-render-generate",
+    "grc.report.generate": "compliance-reports-generate-1",
+    "grc.report.schedule": "compliance-reports-schedule-schedule",
+    "acquisition.import": "acquisition-catalogs-validate-1",
+    "acquisition.compatibility": "acquisition-catalogs-validate-1",
+    "acquisition.item_compatibility": "acquisition-catalogs-reconcile-1",
+    "process_monitoring.maintain": "execution-monitoring-maintenance-reconcile-reconcile",
+    "release.dispatch": "release-delivery-execute-dispatch"
+  },
+  "excluded_handlers": {
+    "notification.email": "Transport of domain notifications; the originating business task and durable-job process document responsibility and recovery.",
+    "notification.digest": "Notification batching and delivery infrastructure; no independent business decision or workflow task."
+  },
+  "internal_exclusions": [
+    {
+      "scope": "Pure validation, permission, serialization and query helpers",
+      "reason": "Documented as prerequisites and controls of their caller; no separate accountable business result."
+    },
+    {
+      "scope": "Database locks, audit hashing, cache invalidation and scheduler admission",
+      "reason": "Infrastructure controls of the documented domain operation and durable-job lifecycle."
+    },
+    {
+      "scope": "HTTP CRUD wrappers and formatting",
+      "reason": "Alternative interfaces to the same documented operation, not additional process tasks."
+    }
+  ],
+  "financial_entry_types": {
+    "COMMITMENT": "financial-ledger-commit-commit",
+    "SETTLEMENT": "financial-ledger-recognize-recognize",
+    "PAYMENT": "financial-ledger-pay-pay",
+    "ADJUSTMENT": "financial-ledger-commit-adjust",
+    "REVERSAL": "financial-ledger-reverse-reverse"
+  }
+}

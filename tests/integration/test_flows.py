@@ -394,3 +394,192 @@ def test_expired_contract_cannot_start_renewal(manager, template, contract):
     assert not contract.renewal_started_at
     Contract.objects.filter(pk=contract.pk).update(current_end_date=MONDAY)
     assert start(manager, contract).state == FlowRunState.RUNNING  # the last day still counts
+
+
+def test_template_graph_uses_saved_codes_dependencies_and_responsibilities(template, manager, unit):
+    from work.flow_diagrams import template_graph
+
+    graph = template_graph(template)
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    assert nodes["step_1"]["name"] == "Consult the contractor"
+    assert nodes["step_1"]["duration_days"] == 2
+    assert nodes["join_3"]["type"] == "parallelGateway"
+    assert nodes["fork_1"]["type"] == "parallelGateway"
+    assert {f["source"] for f in graph["flows"] if f["target"] == "join_3"} == {"fork_1", "step_2"}
+    first = template.steps.get(code="1")
+    first.description = 'Inspect <documents> & "evidence".'
+    first.unit = unit
+    first.save()
+    second = template.steps.get(code="2")
+    second.assignee = None
+    second.required_role_id = Role.CONTRACT_MANAGER
+    second.save()
+    # Reordering positions in persisted data never invents new predecessor edges.
+    template.steps.filter(code="1").update(position=10)
+    template.steps.filter(code="2").update(position=20)
+    template.refresh_from_db()
+    changed = template_graph(template)
+    assert changed["flows"] == graph["flows"]
+    changed_nodes = {n["id"]: n for n in changed["nodes"]}
+    assert changed_nodes["step_1"]["documentation"] == first.description
+    assert str(unit) in changed_nodes["step_1"]["actor"]
+    assert changed_nodes["step_1"]["actor"] != changed_nodes["step_2"]["actor"]
+    assert changed_nodes["step_1"]["element_id"] == nodes["step_1"]["element_id"]
+
+
+def test_template_graph_parallel_roots_and_empty_configuration(manager):
+    from work.flow_diagrams import template_graph
+
+    template = FlowTemplate.objects.create(flow_type="contract-renewal", name="Parallel")
+    assert template_graph(template) is None
+    for i in range(1, 3):
+        FlowTemplateStep.objects.create(
+            template=template,
+            code=f"parallel-{i}",
+            position=i,
+            title=f"Independent {i}",
+            assignee=manager,
+            duration_days=i,
+        )
+    graph = template_graph(template)
+    assert {n["id"] for n in graph["nodes"] if n["type"] == "parallelGateway"} == {"flow_fork", "flow_join"}
+    assert {f["target"] for f in graph["flows"] if f["source"] == "flow_fork"} == {
+        "step_parallel-1",
+        "step_parallel-2",
+    }
+    assert {f["source"] for f in graph["flows"] if f["target"] == "flow_join"} == {
+        "step_parallel-1",
+        "step_parallel-2",
+    }
+
+
+@pytest.mark.parametrize(
+    "dependencies",
+    [
+        {"start": (), "other": (), "a": ("start",), "b": ("start",)},
+        {"a": (), "b": (), "end": ("a", "b"), "other": ()},
+    ],
+    ids=["start-code", "end-code"],
+)
+def test_template_graph_boundary_ids_do_not_collide_with_step_codes(manager, dependencies):
+    from work.flow_diagrams import template_graph
+
+    template = FlowTemplate.objects.create(flow_type="contract-renewal", name="Boundary codes")
+    steps = {}
+    for position, code in enumerate(dependencies, 1):
+        step = FlowTemplateStep(
+            template=template, code=code, position=position, title=code, assignee=manager, duration_days=1
+        )
+        step.full_clean()
+        step.save()
+        steps[code] = step
+    for code, predecessors in dependencies.items():
+        steps[code].predecessors.set(steps[p] for p in predecessors)
+
+    graph = template_graph(template)
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    assert len(nodes) == len(graph["nodes"])
+    incoming = {node_id: set() for node_id in nodes}
+    for flow in graph["flows"]:
+        assert flow["source"] in nodes and flow["target"] in nodes
+        incoming[flow["target"]].add(flow["source"])
+
+    # Crossing only gateways must recover exactly the saved predecessor tasks.
+    def predecessors(node_id):
+        result = set()
+        pending = list(incoming[node_id])
+        seen = set()
+        while pending:
+            source = pending.pop()
+            if source in seen:
+                continue
+            seen.add(source)
+            if nodes[source]["type"] == "userTask":
+                result.add(nodes[source]["code"])
+            else:
+                pending.extend(incoming[source])
+        return result
+
+    for code, expected in dependencies.items():
+        assert predecessors(f"step_{code}") == set(expected)
+
+
+def test_template_read_permission_is_global_and_does_not_grant_mutations(
+    client, user_factory, template, unit
+):
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    role = AccessRole.objects.create(code="FLOW_DOC_READ", name="Flow documentation reader")
+    role.capabilities.add(Capability.objects.get(code="settings.flows.read"))
+    actor = user_factory(role=None)
+    assignment = RoleAssignment.objects.create(user=actor, role=role, unit=unit)
+    client.force_login(actor)
+    detail = reverse("management:flow-template-detail", args=[template.pk])
+    assert client.get(detail).status_code == 403
+    assignment.unit = None
+    assignment.save()
+    response = client.get(detail)
+    assert response.status_code == 200
+    assert response.context["editor_config"]["editable"] is False
+    assert response.context["template_graph"]["nodes"]
+    assert not response.context["can_manage"]
+    assert not response.context["reference_url"]
+    html = response.content.decode()
+    assert reverse("management:flow-template-edit", args=[template.pk]) not in html
+    assert reverse("management:flow-template-duplicate", args=[template.pk]) not in html
+    assert client.get(reverse("management:flow-template-list")).status_code == 200
+    for route, args in [
+        ("flow-template-edit", [template.pk]),
+        ("flow-template-create", []),
+        ("flow-calendar", []),
+    ]:
+        assert client.get(reverse("management:" + route, args=args)).status_code == 403
+    assert client.post(reverse("management:flow-template-duplicate", args=[template.pk])).status_code == 403
+    assert set(role.capabilities.values_list("code", flat=True)) == {"settings.flows.read"}
+
+
+def test_template_links_match_type_metadata_and_explicit_managed_association(
+    client, user_factory, template, unit
+):
+    from core.models import AccessRole, Capability, ModuleConfiguration, RoleAssignment
+    from governance.services.process_reference import adopt
+    from tests.support.it_processes import make_process
+
+    admin = user_factory(role=Role.ADMIN)
+    role = AccessRole.objects.create(code="FLOW_PROCESS_READ", name="Manage associated processes")
+    role.capabilities.add(*Capability.objects.filter(code__startswith="portfolio.processes."))
+    RoleAssignment.objects.create(user=admin, role=role, unit=unit)
+    client.force_login(admin)
+    url = reverse("management:flow-template-detail", args=[template.pk])
+    response = client.get(reverse("management:process-reference-detail", args=["contract-renewal"]))
+    assert url in response.content.decode()
+    response = client.get(reverse("management:process-reference-detail", args=["procurement-flow"]))
+    assert url not in response.content.decode()
+    process = make_process(unit, admin)
+    template.process = process
+    template.save()
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    assert url in response.content.decode()
+    adopted, _ = adopt(admin, "contract-renewal", unit=unit, owner=admin, next_review=date(2027, 1, 1))
+    response = client.get(reverse("management:process-detail", args=[adopted.pk]))
+    assert url not in response.content.decode()  # A matching reference key is not an explicit association.
+    ModuleConfiguration.objects.create(disabled_keys=["processes"])
+    response = client.get(url)
+    assert response.status_code == 200 and response.context["reference_url"] == ""
+
+
+def test_template_diagram_changes_preserve_existing_run_steps(manager, template, renewal):
+    from work.flow_diagrams import template_graph
+
+    run = start(manager, renewal)
+    frozen = list(run.steps.values("code", "title", "duration_days", "predecessor_codes", "task_id"))
+    template.steps.filter(code="2").update(
+        title="Changed future work", description="Changed instructions", duration_days=12
+    )
+    second = template.steps.get(code="2")
+    second.predecessors.clear()
+    template.refresh_from_db()
+    graph = template_graph(template)
+    assert next(n for n in graph["nodes"] if n["id"] == "step_2")["name"] == "Changed future work"
+    flows.reproject(run, today=MONDAY)
+    assert list(run.steps.values("code", "title", "duration_days", "predecessor_codes", "task_id")) == frozen

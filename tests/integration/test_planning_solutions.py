@@ -176,6 +176,20 @@ def test_solution_form_offers_accepted_needs_before_actions(planning_case, clien
     assert page.context["form"].fields["needs"].queryset.filter(pk=need.pk).exists()
 
 
+def test_solution_edit_form_keeps_the_owner_and_rejects_malformed_ids(planning_case, client, user_factory):
+    actor, _, _, _, _, _, action = planning_case
+    owner = user_factory(role=None)
+    type(action.solution).objects.filter(pk=action.solution_id).update(owner=owner)
+    client.force_login(actor)
+    page = client.get(reverse("management:planning-value-edit", args=["solutions", action.solution_id]))
+    assert page.status_code == 200
+    assert page.context["form"]["owner"].value() == owner.pk
+    create = reverse("management:planning-value-create", args=["options"])
+    assert client.get(create + "?solution=abc").status_code == 404
+    solutions_create = reverse("management:planning-value-create", args=["solutions"])
+    assert client.get(solutions_create + "?revision=abc").status_code == 404
+
+
 def test_scope_confirmation_detects_unrelated_work(planning_case):
     from types import SimpleNamespace
 

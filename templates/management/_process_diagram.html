@@ -1,0 +1,17 @@
+{% load i18n static %}
+<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
+{{ editor_config|json_script:"bpm-config" }}
+<section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
+  <h2>{% translate "BPMN 2.0 diagram" %}</h2>
+  <div class="flex flex-wrap gap-2 my-4">
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
+    {% if template_graph %}<button class="ui-button ui-button-secondary" type="button" data-bpm-download>{% translate "Download BPMN" %}</button>{% elif process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-snapshot' process.pk %}{% endscope_link %}">{% translate "Download BPMN" %}</a>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-diagram' reference_document.key %}{% endscope_link %}">{% translate "Download BPMN" %}</a>{% endif %}
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-svg>{% translate "Export SVG" %}</button>
+    <a href="#reference-steps">{% translate "Read the steps" %}</a>
+  </div>
+  <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
+  <noscript><p>{% if template_graph %}{% translate "The saved steps, responsibilities and dependencies remain available below without JavaScript." %}{% else %}{% translate "The BPMN download and textual workflow remain available without JavaScript." %}{% endif %}</p></noscript>
+  <div class="bpm-model-layout"><div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram' %}" tabindex="0"></div></div>
+</section>

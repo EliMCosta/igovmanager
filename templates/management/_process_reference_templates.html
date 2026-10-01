@@ -1,0 +1,2 @@
+{% load i18n %}
+{% if reference_templates %}<section class="panel mb-4"><h2>{% translate "Configured flow templates" %}</h2><ul>{% for template in reference_templates %}<li class="py-2"><a href="{% url 'management:flow-template-detail' template.pk %}">{{ template.name }}</a> · {{ template.flow_type_label }}</li>{% endfor %}</ul></section>{% endif %}

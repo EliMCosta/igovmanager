@@ -1,0 +1,3007 @@
+{
+  "govern-ict": {
+    "code": "GOVTIC-1",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "plan-value": {
+    "code": "GOVTIC-2",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "deliver-work": {
+    "code": "GOVTIC-3",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "manage-supply": {
+    "code": "GOVTIC-4",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "manage-assurance": {
+    "code": "GOVTIC-5",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "improve-performance": {
+    "code": "GOVTIC-6",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "operate-platform": {
+    "code": "GOVTIC-7",
+    "level": "CATEGORY",
+    "parent": ""
+  },
+  "direction": {
+    "code": "GOVTIC-1.1",
+    "level": "PROCESS_GROUP",
+    "parent": "govern-ict"
+  },
+  "architecture": {
+    "code": "GOVTIC-1.2",
+    "level": "PROCESS_GROUP",
+    "parent": "govern-ict"
+  },
+  "planning-preparation": {
+    "code": "GOVTIC-2.1",
+    "level": "PROCESS_GROUP",
+    "parent": "plan-value"
+  },
+  "planning-approval": {
+    "code": "GOVTIC-2.2",
+    "level": "PROCESS_GROUP",
+    "parent": "plan-value"
+  },
+  "investment": {
+    "code": "GOVTIC-2.3",
+    "level": "PROCESS_GROUP",
+    "parent": "plan-value"
+  },
+  "project-work": {
+    "code": "GOVTIC-3.1",
+    "level": "PROCESS_GROUP",
+    "parent": "deliver-work"
+  },
+  "service-operation": {
+    "code": "GOVTIC-3.2",
+    "level": "PROCESS_GROUP",
+    "parent": "deliver-work"
+  },
+  "change-release": {
+    "code": "GOVTIC-3.3",
+    "level": "PROCESS_GROUP",
+    "parent": "deliver-work"
+  },
+  "acquisitions": {
+    "code": "GOVTIC-4.1",
+    "level": "PROCESS_GROUP",
+    "parent": "manage-supply"
+  },
+  "supplier-contracts": {
+    "code": "GOVTIC-4.2",
+    "level": "PROCESS_GROUP",
+    "parent": "manage-supply"
+  },
+  "risk": {
+    "code": "GOVTIC-5.1",
+    "level": "PROCESS_GROUP",
+    "parent": "manage-assurance"
+  },
+  "compliance": {
+    "code": "GOVTIC-5.2",
+    "level": "PROCESS_GROUP",
+    "parent": "manage-assurance"
+  },
+  "external-audit": {
+    "code": "GOVTIC-5.3",
+    "level": "PROCESS_GROUP",
+    "parent": "manage-assurance"
+  },
+  "resilience": {
+    "code": "GOVTIC-5.4",
+    "level": "PROCESS_GROUP",
+    "parent": "manage-assurance"
+  },
+  "performance": {
+    "code": "GOVTIC-6.1",
+    "level": "PROCESS_GROUP",
+    "parent": "improve-performance"
+  },
+  "improvement": {
+    "code": "GOVTIC-6.2",
+    "level": "PROCESS_GROUP",
+    "parent": "improve-performance"
+  },
+  "information": {
+    "code": "GOVTIC-7.1",
+    "level": "PROCESS_GROUP",
+    "parent": "operate-platform"
+  },
+  "administration": {
+    "code": "GOVTIC-7.2",
+    "level": "PROCESS_GROUP",
+    "parent": "operate-platform"
+  },
+  "data-operation": {
+    "code": "GOVTIC-7.3",
+    "level": "PROCESS_GROUP",
+    "parent": "operate-platform"
+  },
+  "guiding-documents": {
+    "code": "GOVTIC-1.1.1",
+    "level": "PROCESS",
+    "parent": "direction"
+  },
+  "guiding-documents-prepare": {
+    "code": "GOVTIC-1.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "guiding-documents",
+    "element_id": "Activity_prepare"
+  },
+  "guiding-documents-prepare-1": {
+    "code": "GOVTIC-1.1.1.1.1",
+    "level": "TASK",
+    "parent": "guiding-documents-prepare"
+  },
+  "guiding-documents-prepare-2": {
+    "code": "GOVTIC-1.1.1.1.2",
+    "level": "TASK",
+    "parent": "guiding-documents-prepare"
+  },
+  "guiding-documents-submit": {
+    "code": "GOVTIC-1.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "guiding-documents",
+    "element_id": "Activity_submit"
+  },
+  "guiding-documents-submit-1": {
+    "code": "GOVTIC-1.1.1.2.1",
+    "level": "TASK",
+    "parent": "guiding-documents-submit"
+  },
+  "guiding-documents-review": {
+    "code": "GOVTIC-1.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "guiding-documents",
+    "element_id": "Activity_review"
+  },
+  "guiding-documents-review-1": {
+    "code": "GOVTIC-1.1.1.3.1",
+    "level": "TASK",
+    "parent": "guiding-documents-review"
+  },
+  "guiding-documents-freeze": {
+    "code": "GOVTIC-1.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "guiding-documents",
+    "element_id": "Activity_freeze"
+  },
+  "guiding-documents-freeze-1": {
+    "code": "GOVTIC-1.1.1.4.1",
+    "level": "TASK",
+    "parent": "guiding-documents-freeze"
+  },
+  "governance-decisions": {
+    "code": "GOVTIC-1.1.2",
+    "level": "PROCESS",
+    "parent": "direction"
+  },
+  "governance-decisions-record": {
+    "code": "GOVTIC-1.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "governance-decisions",
+    "element_id": "Activity_record"
+  },
+  "governance-decisions-record-1": {
+    "code": "GOVTIC-1.1.2.1.1",
+    "level": "TASK",
+    "parent": "governance-decisions-record"
+  },
+  "governance-decisions-follow": {
+    "code": "GOVTIC-1.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "governance-decisions",
+    "element_id": "Activity_follow"
+  },
+  "governance-decisions-follow-1": {
+    "code": "GOVTIC-1.1.2.2.1",
+    "level": "TASK",
+    "parent": "governance-decisions-follow"
+  },
+  "governance-decisions-close": {
+    "code": "GOVTIC-1.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "governance-decisions",
+    "element_id": "Activity_close"
+  },
+  "governance-decisions-close-1": {
+    "code": "GOVTIC-1.1.2.3.1",
+    "level": "TASK",
+    "parent": "governance-decisions-close"
+  },
+  "catalog-topology": {
+    "code": "GOVTIC-1.2.1",
+    "level": "PROCESS",
+    "parent": "architecture"
+  },
+  "catalog-topology-catalog": {
+    "code": "GOVTIC-1.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "catalog-topology",
+    "element_id": "Activity_catalog"
+  },
+  "catalog-topology-catalog-1": {
+    "code": "GOVTIC-1.2.1.1.1",
+    "level": "TASK",
+    "parent": "catalog-topology-catalog"
+  },
+  "catalog-topology-node": {
+    "code": "GOVTIC-1.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "catalog-topology",
+    "element_id": "Activity_node"
+  },
+  "catalog-topology-node-1": {
+    "code": "GOVTIC-1.2.1.2.1",
+    "level": "TASK",
+    "parent": "catalog-topology-node"
+  },
+  "catalog-topology-edge": {
+    "code": "GOVTIC-1.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "catalog-topology",
+    "element_id": "Activity_edge"
+  },
+  "catalog-topology-edge-1": {
+    "code": "GOVTIC-1.2.1.3.1",
+    "level": "TASK",
+    "parent": "catalog-topology-edge"
+  },
+  "catalog-topology-validate": {
+    "code": "GOVTIC-1.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "catalog-topology",
+    "element_id": "Activity_validate"
+  },
+  "catalog-topology-validate-1": {
+    "code": "GOVTIC-1.2.1.4.1",
+    "level": "TASK",
+    "parent": "catalog-topology-validate"
+  },
+  "catalog-topology-inspect": {
+    "code": "GOVTIC-1.2.1.5",
+    "level": "ACTIVITY",
+    "parent": "catalog-topology",
+    "element_id": "Activity_inspect"
+  },
+  "catalog-topology-inspect-1": {
+    "code": "GOVTIC-1.2.1.5.1",
+    "level": "TASK",
+    "parent": "catalog-topology-inspect"
+  },
+  "architecture-transition": {
+    "code": "GOVTIC-1.2.2",
+    "level": "PROCESS",
+    "parent": "architecture"
+  },
+  "architecture-transition-model": {
+    "code": "GOVTIC-1.2.2.1",
+    "level": "ACTIVITY",
+    "parent": "architecture-transition",
+    "element_id": "Activity_model"
+  },
+  "architecture-transition-model-1": {
+    "code": "GOVTIC-1.2.2.1.1",
+    "level": "TASK",
+    "parent": "architecture-transition-model"
+  },
+  "architecture-transition-baseline": {
+    "code": "GOVTIC-1.2.2.2",
+    "level": "ACTIVITY",
+    "parent": "architecture-transition",
+    "element_id": "Activity_baseline"
+  },
+  "architecture-transition-baseline-1": {
+    "code": "GOVTIC-1.2.2.2.1",
+    "level": "TASK",
+    "parent": "architecture-transition-baseline"
+  },
+  "architecture-transition-impact": {
+    "code": "GOVTIC-1.2.2.3",
+    "level": "ACTIVITY",
+    "parent": "architecture-transition",
+    "element_id": "Activity_impact"
+  },
+  "architecture-transition-impact-1": {
+    "code": "GOVTIC-1.2.2.3.1",
+    "level": "TASK",
+    "parent": "architecture-transition-impact"
+  },
+  "architecture-transition-deliver": {
+    "code": "GOVTIC-1.2.2.4",
+    "level": "ACTIVITY",
+    "parent": "architecture-transition",
+    "element_id": "Activity_deliver"
+  },
+  "architecture-transition-deliver-1": {
+    "code": "GOVTIC-1.2.2.4.1",
+    "level": "TASK",
+    "parent": "architecture-transition-deliver"
+  },
+  "architecture-transition-verify": {
+    "code": "GOVTIC-1.2.2.5",
+    "level": "ACTIVITY",
+    "parent": "architecture-transition",
+    "element_id": "Activity_verify"
+  },
+  "architecture-transition-verify-1": {
+    "code": "GOVTIC-1.2.2.5.1",
+    "level": "TASK",
+    "parent": "architecture-transition-verify"
+  },
+  "planning-foundation": {
+    "code": "GOVTIC-2.1.1",
+    "level": "PROCESS",
+    "parent": "planning-preparation"
+  },
+  "planning-foundation-prepare": {
+    "code": "GOVTIC-2.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "planning-foundation",
+    "element_id": "Activity_prepare"
+  },
+  "planning-foundation-prepare-1": {
+    "code": "GOVTIC-2.1.1.1.1",
+    "level": "TASK",
+    "parent": "planning-foundation-prepare"
+  },
+  "planning-foundation-submit": {
+    "code": "GOVTIC-2.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "planning-foundation",
+    "element_id": "Activity_submit"
+  },
+  "planning-foundation-submit-1": {
+    "code": "GOVTIC-2.1.1.2.1",
+    "level": "TASK",
+    "parent": "planning-foundation-submit"
+  },
+  "planning-foundation-review": {
+    "code": "GOVTIC-2.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "planning-foundation",
+    "element_id": "Activity_review"
+  },
+  "planning-foundation-review-1": {
+    "code": "GOVTIC-2.1.1.3.1",
+    "level": "TASK",
+    "parent": "planning-foundation-review"
+  },
+  "planning-foundation-freeze": {
+    "code": "GOVTIC-2.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "planning-foundation",
+    "element_id": "Activity_freeze"
+  },
+  "planning-foundation-freeze-1": {
+    "code": "GOVTIC-2.1.1.4.1",
+    "level": "TASK",
+    "parent": "planning-foundation-freeze"
+  },
+  "needs-inventory": {
+    "code": "GOVTIC-2.1.2",
+    "level": "PROCESS",
+    "parent": "planning-preparation"
+  },
+  "needs-inventory-prepare": {
+    "code": "GOVTIC-2.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "needs-inventory",
+    "element_id": "Activity_prepare"
+  },
+  "needs-inventory-prepare-1": {
+    "code": "GOVTIC-2.1.2.1.1",
+    "level": "TASK",
+    "parent": "needs-inventory-prepare"
+  },
+  "needs-inventory-prepare-2": {
+    "code": "GOVTIC-2.1.2.1.2",
+    "level": "TASK",
+    "parent": "needs-inventory-prepare"
+  },
+  "needs-inventory-submit": {
+    "code": "GOVTIC-2.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "needs-inventory",
+    "element_id": "Activity_submit"
+  },
+  "needs-inventory-submit-1": {
+    "code": "GOVTIC-2.1.2.2.1",
+    "level": "TASK",
+    "parent": "needs-inventory-submit"
+  },
+  "needs-inventory-submit-2": {
+    "code": "GOVTIC-2.1.2.2.2",
+    "level": "TASK",
+    "parent": "needs-inventory-submit"
+  },
+  "needs-inventory-review": {
+    "code": "GOVTIC-2.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "needs-inventory",
+    "element_id": "Activity_review"
+  },
+  "needs-inventory-review-1": {
+    "code": "GOVTIC-2.1.2.3.1",
+    "level": "TASK",
+    "parent": "needs-inventory-review"
+  },
+  "needs-inventory-freeze": {
+    "code": "GOVTIC-2.1.2.4",
+    "level": "ACTIVITY",
+    "parent": "needs-inventory",
+    "element_id": "Activity_freeze"
+  },
+  "needs-inventory-freeze-1": {
+    "code": "GOVTIC-2.1.2.4.1",
+    "level": "TASK",
+    "parent": "needs-inventory-freeze"
+  },
+  "strategic-plan": {
+    "code": "GOVTIC-2.2.1",
+    "level": "PROCESS",
+    "parent": "planning-approval"
+  },
+  "strategic-plan-prepare": {
+    "code": "GOVTIC-2.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "strategic-plan",
+    "element_id": "Activity_prepare"
+  },
+  "strategic-plan-prepare-1": {
+    "code": "GOVTIC-2.2.1.1.1",
+    "level": "TASK",
+    "parent": "strategic-plan-prepare"
+  },
+  "strategic-plan-prepare-2": {
+    "code": "GOVTIC-2.2.1.1.2",
+    "level": "TASK",
+    "parent": "strategic-plan-prepare"
+  },
+  "strategic-plan-submit": {
+    "code": "GOVTIC-2.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "strategic-plan",
+    "element_id": "Activity_submit"
+  },
+  "strategic-plan-submit-1": {
+    "code": "GOVTIC-2.2.1.2.1",
+    "level": "TASK",
+    "parent": "strategic-plan-submit"
+  },
+  "strategic-plan-review": {
+    "code": "GOVTIC-2.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "strategic-plan",
+    "element_id": "Activity_review"
+  },
+  "strategic-plan-review-1": {
+    "code": "GOVTIC-2.2.1.3.1",
+    "level": "TASK",
+    "parent": "strategic-plan-review"
+  },
+  "strategic-plan-freeze": {
+    "code": "GOVTIC-2.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "strategic-plan",
+    "element_id": "Activity_freeze"
+  },
+  "strategic-plan-freeze-1": {
+    "code": "GOVTIC-2.2.1.4.1",
+    "level": "TASK",
+    "parent": "strategic-plan-freeze"
+  },
+  "tactical-plan": {
+    "code": "GOVTIC-2.2.2",
+    "level": "PROCESS",
+    "parent": "planning-approval"
+  },
+  "tactical-plan-prepare": {
+    "code": "GOVTIC-2.2.2.1",
+    "level": "ACTIVITY",
+    "parent": "tactical-plan",
+    "element_id": "Activity_prepare"
+  },
+  "tactical-plan-prepare-1": {
+    "code": "GOVTIC-2.2.2.1.1",
+    "level": "TASK",
+    "parent": "tactical-plan-prepare"
+  },
+  "tactical-plan-prepare-2": {
+    "code": "GOVTIC-2.2.2.1.2",
+    "level": "TASK",
+    "parent": "tactical-plan-prepare"
+  },
+  "tactical-plan-submit": {
+    "code": "GOVTIC-2.2.2.2",
+    "level": "ACTIVITY",
+    "parent": "tactical-plan",
+    "element_id": "Activity_submit"
+  },
+  "tactical-plan-submit-1": {
+    "code": "GOVTIC-2.2.2.2.1",
+    "level": "TASK",
+    "parent": "tactical-plan-submit"
+  },
+  "tactical-plan-review": {
+    "code": "GOVTIC-2.2.2.3",
+    "level": "ACTIVITY",
+    "parent": "tactical-plan",
+    "element_id": "Activity_review"
+  },
+  "tactical-plan-review-1": {
+    "code": "GOVTIC-2.2.2.3.1",
+    "level": "TASK",
+    "parent": "tactical-plan-review"
+  },
+  "tactical-plan-freeze": {
+    "code": "GOVTIC-2.2.2.4",
+    "level": "ACTIVITY",
+    "parent": "tactical-plan",
+    "element_id": "Activity_freeze"
+  },
+  "tactical-plan-freeze-1": {
+    "code": "GOVTIC-2.2.2.4.1",
+    "level": "TASK",
+    "parent": "tactical-plan-freeze"
+  },
+  "demand-solutions": {
+    "code": "GOVTIC-2.3.1",
+    "level": "PROCESS",
+    "parent": "investment"
+  },
+  "demand-solutions-register": {
+    "code": "GOVTIC-2.3.1.1",
+    "level": "ACTIVITY",
+    "parent": "demand-solutions",
+    "element_id": "Activity_register"
+  },
+  "demand-solutions-register-1": {
+    "code": "GOVTIC-2.3.1.1.1",
+    "level": "TASK",
+    "parent": "demand-solutions-register"
+  },
+  "demand-solutions-compare": {
+    "code": "GOVTIC-2.3.1.2",
+    "level": "ACTIVITY",
+    "parent": "demand-solutions",
+    "element_id": "Activity_compare"
+  },
+  "demand-solutions-compare-1": {
+    "code": "GOVTIC-2.3.1.2.1",
+    "level": "TASK",
+    "parent": "demand-solutions-compare"
+  },
+  "demand-solutions-select": {
+    "code": "GOVTIC-2.3.1.3",
+    "level": "ACTIVITY",
+    "parent": "demand-solutions",
+    "element_id": "Activity_select"
+  },
+  "demand-solutions-select-1": {
+    "code": "GOVTIC-2.3.1.3.1",
+    "level": "TASK",
+    "parent": "demand-solutions-select"
+  },
+  "demand-solutions-route": {
+    "code": "GOVTIC-2.3.1.4",
+    "level": "ACTIVITY",
+    "parent": "demand-solutions",
+    "element_id": "Activity_route"
+  },
+  "demand-solutions-route-1": {
+    "code": "GOVTIC-2.3.1.4.1",
+    "level": "TASK",
+    "parent": "demand-solutions-route"
+  },
+  "demand-solutions-review": {
+    "code": "GOVTIC-2.3.1.5",
+    "level": "ACTIVITY",
+    "parent": "demand-solutions",
+    "element_id": "Activity_review"
+  },
+  "demand-solutions-review-1": {
+    "code": "GOVTIC-2.3.1.5.1",
+    "level": "TASK",
+    "parent": "demand-solutions-review"
+  },
+  "planning-assurance": {
+    "code": "GOVTIC-2.3.2",
+    "level": "PROCESS",
+    "parent": "investment"
+  },
+  "planning-assurance-assess": {
+    "code": "GOVTIC-2.3.2.1",
+    "level": "ACTIVITY",
+    "parent": "planning-assurance",
+    "element_id": "Activity_assess"
+  },
+  "planning-assurance-assess-1": {
+    "code": "GOVTIC-2.3.2.1.1",
+    "level": "TASK",
+    "parent": "planning-assurance-assess"
+  },
+  "planning-assurance-complete": {
+    "code": "GOVTIC-2.3.2.2",
+    "level": "ACTIVITY",
+    "parent": "planning-assurance",
+    "element_id": "Activity_complete"
+  },
+  "planning-assurance-complete-1": {
+    "code": "GOVTIC-2.3.2.2.1",
+    "level": "TASK",
+    "parent": "planning-assurance-complete"
+  },
+  "planning-assurance-allocate": {
+    "code": "GOVTIC-2.3.2.3",
+    "level": "ACTIVITY",
+    "parent": "planning-assurance",
+    "element_id": "Activity_allocate"
+  },
+  "planning-assurance-allocate-1": {
+    "code": "GOVTIC-2.3.2.3.1",
+    "level": "TASK",
+    "parent": "planning-assurance-allocate"
+  },
+  "planning-assurance-validate": {
+    "code": "GOVTIC-2.3.2.4",
+    "level": "ACTIVITY",
+    "parent": "planning-assurance",
+    "element_id": "Activity_validate"
+  },
+  "planning-assurance-validate-1": {
+    "code": "GOVTIC-2.3.2.4.1",
+    "level": "TASK",
+    "parent": "planning-assurance-validate"
+  },
+  "portfolio-programs": {
+    "code": "GOVTIC-2.3.3",
+    "level": "PROCESS",
+    "parent": "investment"
+  },
+  "portfolio-programs-scope": {
+    "code": "GOVTIC-2.3.3.1",
+    "level": "ACTIVITY",
+    "parent": "portfolio-programs",
+    "element_id": "Activity_scope"
+  },
+  "portfolio-programs-scope-1": {
+    "code": "GOVTIC-2.3.3.1.1",
+    "level": "TASK",
+    "parent": "portfolio-programs-scope"
+  },
+  "portfolio-programs-associate": {
+    "code": "GOVTIC-2.3.3.2",
+    "level": "ACTIVITY",
+    "parent": "portfolio-programs",
+    "element_id": "Activity_associate"
+  },
+  "portfolio-programs-associate-1": {
+    "code": "GOVTIC-2.3.3.2.1",
+    "level": "TASK",
+    "parent": "portfolio-programs-associate"
+  },
+  "portfolio-programs-inspect": {
+    "code": "GOVTIC-2.3.3.3",
+    "level": "ACTIVITY",
+    "parent": "portfolio-programs",
+    "element_id": "Activity_inspect"
+  },
+  "portfolio-programs-inspect-1": {
+    "code": "GOVTIC-2.3.3.3.1",
+    "level": "TASK",
+    "parent": "portfolio-programs-inspect"
+  },
+  "portfolio-programs-report": {
+    "code": "GOVTIC-2.3.3.4",
+    "level": "ACTIVITY",
+    "parent": "portfolio-programs",
+    "element_id": "Activity_report"
+  },
+  "portfolio-programs-report-1": {
+    "code": "GOVTIC-2.3.3.4.1",
+    "level": "TASK",
+    "parent": "portfolio-programs-report"
+  },
+  "project-delivery": {
+    "code": "GOVTIC-3.1.1",
+    "level": "PROCESS",
+    "parent": "project-work"
+  },
+  "project-delivery-create": {
+    "code": "GOVTIC-3.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "project-delivery",
+    "element_id": "Activity_create"
+  },
+  "project-delivery-create-1": {
+    "code": "GOVTIC-3.1.1.1.1",
+    "level": "TASK",
+    "parent": "project-delivery-create"
+  },
+  "project-delivery-create-2": {
+    "code": "GOVTIC-3.1.1.1.2",
+    "level": "TASK",
+    "parent": "project-delivery-create"
+  },
+  "project-delivery-activate": {
+    "code": "GOVTIC-3.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "project-delivery",
+    "element_id": "Activity_activate"
+  },
+  "project-delivery-activate-1": {
+    "code": "GOVTIC-3.1.1.2.1",
+    "level": "TASK",
+    "parent": "project-delivery-activate"
+  },
+  "project-delivery-execute": {
+    "code": "GOVTIC-3.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "project-delivery",
+    "element_id": "Activity_execute"
+  },
+  "project-delivery-execute-1": {
+    "code": "GOVTIC-3.1.1.3.1",
+    "level": "TASK",
+    "parent": "project-delivery-execute"
+  },
+  "project-delivery-close": {
+    "code": "GOVTIC-3.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "project-delivery",
+    "element_id": "Activity_close"
+  },
+  "project-delivery-close-1": {
+    "code": "GOVTIC-3.1.1.4.1",
+    "level": "TASK",
+    "parent": "project-delivery-close"
+  },
+  "task-execution": {
+    "code": "GOVTIC-3.1.2",
+    "level": "PROCESS",
+    "parent": "project-work"
+  },
+  "task-execution-prepare": {
+    "code": "GOVTIC-3.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "task-execution",
+    "element_id": "Activity_prepare"
+  },
+  "task-execution-prepare-1": {
+    "code": "GOVTIC-3.1.2.1.1",
+    "level": "TASK",
+    "parent": "task-execution-prepare"
+  },
+  "task-execution-assign": {
+    "code": "GOVTIC-3.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "task-execution",
+    "element_id": "Activity_assign"
+  },
+  "task-execution-assign-1": {
+    "code": "GOVTIC-3.1.2.2.1",
+    "level": "TASK",
+    "parent": "task-execution-assign"
+  },
+  "task-execution-check": {
+    "code": "GOVTIC-3.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "task-execution",
+    "element_id": "Activity_check"
+  },
+  "task-execution-check-1": {
+    "code": "GOVTIC-3.1.2.3.1",
+    "level": "TASK",
+    "parent": "task-execution-check"
+  },
+  "task-execution-execute": {
+    "code": "GOVTIC-3.1.2.4",
+    "level": "ACTIVITY",
+    "parent": "task-execution",
+    "element_id": "Activity_execute"
+  },
+  "task-execution-execute-1": {
+    "code": "GOVTIC-3.1.2.4.1",
+    "level": "TASK",
+    "parent": "task-execution-execute"
+  },
+  "task-execution-complete": {
+    "code": "GOVTIC-3.1.2.5",
+    "level": "ACTIVITY",
+    "parent": "task-execution",
+    "element_id": "Activity_complete"
+  },
+  "task-execution-complete-1": {
+    "code": "GOVTIC-3.1.2.5.1",
+    "level": "TASK",
+    "parent": "task-execution-complete"
+  },
+  "scrum-delivery": {
+    "code": "GOVTIC-3.1.3",
+    "level": "PROCESS",
+    "parent": "project-work"
+  },
+  "scrum-delivery-backlog": {
+    "code": "GOVTIC-3.1.3.1",
+    "level": "ACTIVITY",
+    "parent": "scrum-delivery",
+    "element_id": "Activity_backlog"
+  },
+  "scrum-delivery-backlog-1": {
+    "code": "GOVTIC-3.1.3.1.1",
+    "level": "TASK",
+    "parent": "scrum-delivery-backlog"
+  },
+  "scrum-delivery-plan": {
+    "code": "GOVTIC-3.1.3.2",
+    "level": "ACTIVITY",
+    "parent": "scrum-delivery",
+    "element_id": "Activity_plan"
+  },
+  "scrum-delivery-plan-1": {
+    "code": "GOVTIC-3.1.3.2.1",
+    "level": "TASK",
+    "parent": "scrum-delivery-plan"
+  },
+  "scrum-delivery-execute": {
+    "code": "GOVTIC-3.1.3.3",
+    "level": "ACTIVITY",
+    "parent": "scrum-delivery",
+    "element_id": "Activity_execute"
+  },
+  "scrum-delivery-execute-1": {
+    "code": "GOVTIC-3.1.3.3.1",
+    "level": "TASK",
+    "parent": "scrum-delivery-execute"
+  },
+  "scrum-delivery-review": {
+    "code": "GOVTIC-3.1.3.4",
+    "level": "ACTIVITY",
+    "parent": "scrum-delivery",
+    "element_id": "Activity_review"
+  },
+  "scrum-delivery-review-1": {
+    "code": "GOVTIC-3.1.3.4.1",
+    "level": "TASK",
+    "parent": "scrum-delivery-review"
+  },
+  "project-scheduling": {
+    "code": "GOVTIC-3.1.4",
+    "level": "PROCESS",
+    "parent": "project-work"
+  },
+  "project-scheduling-define": {
+    "code": "GOVTIC-3.1.4.1",
+    "level": "ACTIVITY",
+    "parent": "project-scheduling",
+    "element_id": "Activity_define"
+  },
+  "project-scheduling-define-1": {
+    "code": "GOVTIC-3.1.4.1.1",
+    "level": "TASK",
+    "parent": "project-scheduling-define"
+  },
+  "project-scheduling-simulate": {
+    "code": "GOVTIC-3.1.4.2",
+    "level": "ACTIVITY",
+    "parent": "project-scheduling",
+    "element_id": "Activity_simulate"
+  },
+  "project-scheduling-simulate-1": {
+    "code": "GOVTIC-3.1.4.2.1",
+    "level": "TASK",
+    "parent": "project-scheduling-simulate"
+  },
+  "project-scheduling-apply": {
+    "code": "GOVTIC-3.1.4.3",
+    "level": "ACTIVITY",
+    "parent": "project-scheduling",
+    "element_id": "Activity_apply"
+  },
+  "project-scheduling-apply-1": {
+    "code": "GOVTIC-3.1.4.3.1",
+    "level": "TASK",
+    "parent": "project-scheduling-apply"
+  },
+  "project-scheduling-baseline": {
+    "code": "GOVTIC-3.1.4.4",
+    "level": "ACTIVITY",
+    "parent": "project-scheduling",
+    "element_id": "Activity_baseline"
+  },
+  "project-scheduling-baseline-1": {
+    "code": "GOVTIC-3.1.4.4.1",
+    "level": "TASK",
+    "parent": "project-scheduling-baseline"
+  },
+  "service-practices": {
+    "code": "GOVTIC-3.2.1",
+    "level": "PROCESS",
+    "parent": "service-operation"
+  },
+  "service-practices-prepare": {
+    "code": "GOVTIC-3.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "service-practices",
+    "element_id": "Activity_prepare"
+  },
+  "service-practices-prepare-1": {
+    "code": "GOVTIC-3.2.1.1.1",
+    "level": "TASK",
+    "parent": "service-practices-prepare"
+  },
+  "service-practices-approve": {
+    "code": "GOVTIC-3.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "service-practices",
+    "element_id": "Activity_approve"
+  },
+  "service-practices-approve-1": {
+    "code": "GOVTIC-3.2.1.2.1",
+    "level": "TASK",
+    "parent": "service-practices-approve"
+  },
+  "service-practices-operate": {
+    "code": "GOVTIC-3.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "service-practices",
+    "element_id": "Activity_operate"
+  },
+  "service-practices-operate-1": {
+    "code": "GOVTIC-3.2.1.3.1",
+    "level": "TASK",
+    "parent": "service-practices-operate"
+  },
+  "service-practices-review": {
+    "code": "GOVTIC-3.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "service-practices",
+    "element_id": "Activity_review"
+  },
+  "service-practices-review-1": {
+    "code": "GOVTIC-3.2.1.4.1",
+    "level": "TASK",
+    "parent": "service-practices-review"
+  },
+  "service-levels": {
+    "code": "GOVTIC-3.2.2",
+    "level": "PROCESS",
+    "parent": "service-operation"
+  },
+  "service-levels-agreement": {
+    "code": "GOVTIC-3.2.2.1",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_agreement"
+  },
+  "service-levels-agreement-1": {
+    "code": "GOVTIC-3.2.2.1.1",
+    "level": "TASK",
+    "parent": "service-levels-agreement"
+  },
+  "service-levels-observe": {
+    "code": "GOVTIC-3.2.2.2",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_observe"
+  },
+  "service-levels-observe-1": {
+    "code": "GOVTIC-3.2.2.2.1",
+    "level": "TASK",
+    "parent": "service-levels-observe"
+  },
+  "service-levels-collect": {
+    "code": "GOVTIC-3.2.2.3",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_collect"
+  },
+  "service-levels-collect-1": {
+    "code": "GOVTIC-3.2.2.3.1",
+    "level": "TASK",
+    "parent": "service-levels-collect"
+  },
+  "service-levels-inspect": {
+    "code": "GOVTIC-3.2.2.4",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_inspect"
+  },
+  "service-levels-inspect-1": {
+    "code": "GOVTIC-3.2.2.4.1",
+    "level": "TASK",
+    "parent": "service-levels-inspect"
+  },
+  "service-levels-refer": {
+    "code": "GOVTIC-3.2.2.5",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_refer"
+  },
+  "service-levels-refer-1": {
+    "code": "GOVTIC-3.2.2.5.1",
+    "level": "TASK",
+    "parent": "service-levels-refer"
+  },
+  "service-handover": {
+    "code": "GOVTIC-3.2.3",
+    "level": "PROCESS",
+    "parent": "service-operation"
+  },
+  "service-handover-prepare": {
+    "code": "GOVTIC-3.2.3.1",
+    "level": "ACTIVITY",
+    "parent": "service-handover",
+    "element_id": "Activity_prepare"
+  },
+  "service-handover-prepare-1": {
+    "code": "GOVTIC-3.2.3.1.1",
+    "level": "TASK",
+    "parent": "service-handover-prepare"
+  },
+  "service-handover-check": {
+    "code": "GOVTIC-3.2.3.2",
+    "level": "ACTIVITY",
+    "parent": "service-handover",
+    "element_id": "Activity_check"
+  },
+  "service-handover-check-1": {
+    "code": "GOVTIC-3.2.3.2.1",
+    "level": "TASK",
+    "parent": "service-handover-check"
+  },
+  "service-handover-accept": {
+    "code": "GOVTIC-3.2.3.3",
+    "level": "ACTIVITY",
+    "parent": "service-handover",
+    "element_id": "Activity_accept"
+  },
+  "service-handover-accept-1": {
+    "code": "GOVTIC-3.2.3.3.1",
+    "level": "TASK",
+    "parent": "service-handover-accept"
+  },
+  "configuration-verification": {
+    "code": "GOVTIC-3.2.4",
+    "level": "PROCESS",
+    "parent": "service-operation"
+  },
+  "configuration-verification-observe": {
+    "code": "GOVTIC-3.2.4.1",
+    "level": "ACTIVITY",
+    "parent": "configuration-verification",
+    "element_id": "Activity_observe"
+  },
+  "configuration-verification-observe-1": {
+    "code": "GOVTIC-3.2.4.1.1",
+    "level": "TASK",
+    "parent": "configuration-verification-observe"
+  },
+  "configuration-verification-compare": {
+    "code": "GOVTIC-3.2.4.2",
+    "level": "ACTIVITY",
+    "parent": "configuration-verification",
+    "element_id": "Activity_compare"
+  },
+  "configuration-verification-compare-1": {
+    "code": "GOVTIC-3.2.4.2.1",
+    "level": "TASK",
+    "parent": "configuration-verification-compare"
+  },
+  "configuration-verification-refer": {
+    "code": "GOVTIC-3.2.4.3",
+    "level": "ACTIVITY",
+    "parent": "configuration-verification",
+    "element_id": "Activity_refer"
+  },
+  "configuration-verification-refer-1": {
+    "code": "GOVTIC-3.2.4.3.1",
+    "level": "TASK",
+    "parent": "configuration-verification-refer"
+  },
+  "configuration-verification-follow": {
+    "code": "GOVTIC-3.2.4.4",
+    "level": "ACTIVITY",
+    "parent": "configuration-verification",
+    "element_id": "Activity_follow"
+  },
+  "configuration-verification-follow-1": {
+    "code": "GOVTIC-3.2.4.4.1",
+    "level": "TASK",
+    "parent": "configuration-verification-follow"
+  },
+  "change-control": {
+    "code": "GOVTIC-3.3.1",
+    "level": "PROCESS",
+    "parent": "change-release"
+  },
+  "change-control-prepare": {
+    "code": "GOVTIC-3.3.1.1",
+    "level": "ACTIVITY",
+    "parent": "change-control",
+    "element_id": "Activity_prepare"
+  },
+  "change-control-prepare-1": {
+    "code": "GOVTIC-3.3.1.1.1",
+    "level": "TASK",
+    "parent": "change-control-prepare"
+  },
+  "change-control-assess": {
+    "code": "GOVTIC-3.3.1.2",
+    "level": "ACTIVITY",
+    "parent": "change-control",
+    "element_id": "Activity_assess"
+  },
+  "change-control-assess-1": {
+    "code": "GOVTIC-3.3.1.2.1",
+    "level": "TASK",
+    "parent": "change-control-assess"
+  },
+  "change-control-policy": {
+    "code": "GOVTIC-3.3.1.3",
+    "level": "ACTIVITY",
+    "parent": "change-control",
+    "element_id": "Activity_policy"
+  },
+  "change-control-policy-1": {
+    "code": "GOVTIC-3.3.1.3.1",
+    "level": "TASK",
+    "parent": "change-control-policy"
+  },
+  "change-control-review": {
+    "code": "GOVTIC-3.3.1.4",
+    "level": "ACTIVITY",
+    "parent": "change-control",
+    "element_id": "Activity_review"
+  },
+  "change-control-review-1": {
+    "code": "GOVTIC-3.3.1.4.1",
+    "level": "TASK",
+    "parent": "change-control-review"
+  },
+  "change-control-execute": {
+    "code": "GOVTIC-3.3.1.5",
+    "level": "ACTIVITY",
+    "parent": "change-control",
+    "element_id": "Activity_execute"
+  },
+  "change-control-execute-1": {
+    "code": "GOVTIC-3.3.1.5.1",
+    "level": "TASK",
+    "parent": "change-control-execute"
+  },
+  "change-control-close": {
+    "code": "GOVTIC-3.3.1.6",
+    "level": "ACTIVITY",
+    "parent": "change-control",
+    "element_id": "Activity_close"
+  },
+  "change-control-close-1": {
+    "code": "GOVTIC-3.3.1.6.1",
+    "level": "TASK",
+    "parent": "change-control-close"
+  },
+  "release-delivery": {
+    "code": "GOVTIC-3.3.2",
+    "level": "PROCESS",
+    "parent": "change-release"
+  },
+  "release-delivery-versions": {
+    "code": "GOVTIC-3.3.2.1",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_versions"
+  },
+  "release-delivery-versions-1": {
+    "code": "GOVTIC-3.3.2.1.1",
+    "level": "TASK",
+    "parent": "release-delivery-versions"
+  },
+  "release-delivery-plan": {
+    "code": "GOVTIC-3.3.2.2",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_plan"
+  },
+  "release-delivery-plan-1": {
+    "code": "GOVTIC-3.3.2.2.1",
+    "level": "TASK",
+    "parent": "release-delivery-plan"
+  },
+  "release-delivery-approve": {
+    "code": "GOVTIC-3.3.2.3",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_approve"
+  },
+  "release-delivery-approve-1": {
+    "code": "GOVTIC-3.3.2.3.1",
+    "level": "TASK",
+    "parent": "release-delivery-approve"
+  },
+  "release-delivery-execute": {
+    "code": "GOVTIC-3.3.2.4",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_execute"
+  },
+  "release-delivery-execute-1": {
+    "code": "GOVTIC-3.3.2.4.1",
+    "level": "TASK",
+    "parent": "release-delivery-execute"
+  },
+  "release-delivery-rollback": {
+    "code": "GOVTIC-3.3.2.5",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_rollback"
+  },
+  "release-delivery-rollback-1": {
+    "code": "GOVTIC-3.3.2.5.1",
+    "level": "TASK",
+    "parent": "release-delivery-rollback"
+  },
+  "release-delivery-accept": {
+    "code": "GOVTIC-3.3.2.6",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_accept"
+  },
+  "release-delivery-accept-1": {
+    "code": "GOVTIC-3.3.2.6.1",
+    "level": "TASK",
+    "parent": "release-delivery-accept"
+  },
+  "release-delivery-close": {
+    "code": "GOVTIC-3.3.2.7",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_close"
+  },
+  "release-delivery-close-1": {
+    "code": "GOVTIC-3.3.2.7.1",
+    "level": "TASK",
+    "parent": "release-delivery-close"
+  },
+  "acquisition-catalogs": {
+    "code": "GOVTIC-4.1.1",
+    "level": "PROCESS",
+    "parent": "acquisitions"
+  },
+  "acquisition-catalogs-upload": {
+    "code": "GOVTIC-4.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "acquisition-catalogs",
+    "element_id": "Activity_upload"
+  },
+  "acquisition-catalogs-upload-1": {
+    "code": "GOVTIC-4.1.1.1.1",
+    "level": "TASK",
+    "parent": "acquisition-catalogs-upload"
+  },
+  "acquisition-catalogs-validate": {
+    "code": "GOVTIC-4.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "acquisition-catalogs",
+    "element_id": "Activity_validate"
+  },
+  "acquisition-catalogs-validate-1": {
+    "code": "GOVTIC-4.1.1.2.1",
+    "level": "TASK",
+    "parent": "acquisition-catalogs-validate"
+  },
+  "acquisition-catalogs-correct": {
+    "code": "GOVTIC-4.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "acquisition-catalogs",
+    "element_id": "Activity_correct"
+  },
+  "acquisition-catalogs-correct-1": {
+    "code": "GOVTIC-4.1.1.3.1",
+    "level": "TASK",
+    "parent": "acquisition-catalogs-correct"
+  },
+  "acquisition-catalogs-publish": {
+    "code": "GOVTIC-4.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "acquisition-catalogs",
+    "element_id": "Activity_publish"
+  },
+  "acquisition-catalogs-publish-1": {
+    "code": "GOVTIC-4.1.1.4.1",
+    "level": "TASK",
+    "parent": "acquisition-catalogs-publish"
+  },
+  "acquisition-catalogs-reconcile": {
+    "code": "GOVTIC-4.1.1.5",
+    "level": "ACTIVITY",
+    "parent": "acquisition-catalogs",
+    "element_id": "Activity_reconcile"
+  },
+  "acquisition-catalogs-reconcile-1": {
+    "code": "GOVTIC-4.1.1.5.1",
+    "level": "TASK",
+    "parent": "acquisition-catalogs-reconcile"
+  },
+  "acquisition-execution": {
+    "code": "GOVTIC-4.1.2",
+    "level": "PROCESS",
+    "parent": "acquisitions"
+  },
+  "acquisition-execution-terms": {
+    "code": "GOVTIC-4.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "acquisition-execution",
+    "element_id": "Activity_terms"
+  },
+  "acquisition-execution-terms-1": {
+    "code": "GOVTIC-4.1.2.1.1",
+    "level": "TASK",
+    "parent": "acquisition-execution-terms"
+  },
+  "acquisition-execution-authorize": {
+    "code": "GOVTIC-4.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "acquisition-execution",
+    "element_id": "Activity_authorize"
+  },
+  "acquisition-execution-authorize-1": {
+    "code": "GOVTIC-4.1.2.2.1",
+    "level": "TASK",
+    "parent": "acquisition-execution-authorize"
+  },
+  "acquisition-execution-record": {
+    "code": "GOVTIC-4.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "acquisition-execution",
+    "element_id": "Activity_record"
+  },
+  "acquisition-execution-record-1": {
+    "code": "GOVTIC-4.1.2.3.1",
+    "level": "TASK",
+    "parent": "acquisition-execution-record"
+  },
+  "acquisition-execution-reverse": {
+    "code": "GOVTIC-4.1.2.4",
+    "level": "ACTIVITY",
+    "parent": "acquisition-execution",
+    "element_id": "Activity_reverse"
+  },
+  "acquisition-execution-reverse-1": {
+    "code": "GOVTIC-4.1.2.4.1",
+    "level": "TASK",
+    "parent": "acquisition-execution-reverse"
+  },
+  "acquisition-execution-inspect": {
+    "code": "GOVTIC-4.1.2.5",
+    "level": "ACTIVITY",
+    "parent": "acquisition-execution",
+    "element_id": "Activity_inspect"
+  },
+  "acquisition-execution-inspect-1": {
+    "code": "GOVTIC-4.1.2.5.1",
+    "level": "TASK",
+    "parent": "acquisition-execution-inspect"
+  },
+  "contract-administration": {
+    "code": "GOVTIC-4.2.1",
+    "level": "PROCESS",
+    "parent": "supplier-contracts"
+  },
+  "contract-administration-register": {
+    "code": "GOVTIC-4.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "contract-administration",
+    "element_id": "Activity_register"
+  },
+  "contract-administration-register-1": {
+    "code": "GOVTIC-4.2.1.1.1",
+    "level": "TASK",
+    "parent": "contract-administration-register"
+  },
+  "contract-administration-assign": {
+    "code": "GOVTIC-4.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "contract-administration",
+    "element_id": "Activity_assign"
+  },
+  "contract-administration-assign-1": {
+    "code": "GOVTIC-4.2.1.2.1",
+    "level": "TASK",
+    "parent": "contract-administration-assign"
+  },
+  "contract-administration-track": {
+    "code": "GOVTIC-4.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "contract-administration",
+    "element_id": "Activity_track"
+  },
+  "contract-administration-track-1": {
+    "code": "GOVTIC-4.2.1.3.1",
+    "level": "TASK",
+    "parent": "contract-administration-track"
+  },
+  "contract-administration-review": {
+    "code": "GOVTIC-4.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "contract-administration",
+    "element_id": "Activity_review"
+  },
+  "contract-administration-review-1": {
+    "code": "GOVTIC-4.2.1.4.1",
+    "level": "TASK",
+    "parent": "contract-administration-review"
+  },
+  "contract-review": {
+    "code": "GOVTIC-4.2.2",
+    "level": "PROCESS",
+    "parent": "supplier-contracts"
+  },
+  "contract-review-prepare": {
+    "code": "GOVTIC-4.2.2.1",
+    "level": "ACTIVITY",
+    "parent": "contract-review",
+    "element_id": "Activity_prepare"
+  },
+  "contract-review-prepare-1": {
+    "code": "GOVTIC-4.2.2.1.1",
+    "level": "TASK",
+    "parent": "contract-review-prepare"
+  },
+  "contract-review-submit": {
+    "code": "GOVTIC-4.2.2.2",
+    "level": "ACTIVITY",
+    "parent": "contract-review",
+    "element_id": "Activity_submit"
+  },
+  "contract-review-submit-1": {
+    "code": "GOVTIC-4.2.2.2.1",
+    "level": "TASK",
+    "parent": "contract-review-submit"
+  },
+  "contract-review-review": {
+    "code": "GOVTIC-4.2.2.3",
+    "level": "ACTIVITY",
+    "parent": "contract-review",
+    "element_id": "Activity_review"
+  },
+  "contract-review-review-1": {
+    "code": "GOVTIC-4.2.2.3.1",
+    "level": "TASK",
+    "parent": "contract-review-review"
+  },
+  "contract-review-freeze": {
+    "code": "GOVTIC-4.2.2.4",
+    "level": "ACTIVITY",
+    "parent": "contract-review",
+    "element_id": "Activity_freeze"
+  },
+  "contract-review-freeze-1": {
+    "code": "GOVTIC-4.2.2.4.1",
+    "level": "TASK",
+    "parent": "contract-review-freeze"
+  },
+  "supplier-evaluation": {
+    "code": "GOVTIC-4.2.3",
+    "level": "PROCESS",
+    "parent": "supplier-contracts"
+  },
+  "supplier-evaluation-prepare": {
+    "code": "GOVTIC-4.2.3.1",
+    "level": "ACTIVITY",
+    "parent": "supplier-evaluation",
+    "element_id": "Activity_prepare"
+  },
+  "supplier-evaluation-prepare-1": {
+    "code": "GOVTIC-4.2.3.1.1",
+    "level": "TASK",
+    "parent": "supplier-evaluation-prepare"
+  },
+  "supplier-evaluation-submit": {
+    "code": "GOVTIC-4.2.3.2",
+    "level": "ACTIVITY",
+    "parent": "supplier-evaluation",
+    "element_id": "Activity_submit"
+  },
+  "supplier-evaluation-submit-1": {
+    "code": "GOVTIC-4.2.3.2.1",
+    "level": "TASK",
+    "parent": "supplier-evaluation-submit"
+  },
+  "supplier-evaluation-review": {
+    "code": "GOVTIC-4.2.3.3",
+    "level": "ACTIVITY",
+    "parent": "supplier-evaluation",
+    "element_id": "Activity_review"
+  },
+  "supplier-evaluation-review-1": {
+    "code": "GOVTIC-4.2.3.3.1",
+    "level": "TASK",
+    "parent": "supplier-evaluation-review"
+  },
+  "supplier-evaluation-freeze": {
+    "code": "GOVTIC-4.2.3.4",
+    "level": "ACTIVITY",
+    "parent": "supplier-evaluation",
+    "element_id": "Activity_freeze"
+  },
+  "supplier-evaluation-freeze-1": {
+    "code": "GOVTIC-4.2.3.4.1",
+    "level": "TASK",
+    "parent": "supplier-evaluation-freeze"
+  },
+  "risk-assessment": {
+    "code": "GOVTIC-5.1.1",
+    "level": "PROCESS",
+    "parent": "risk"
+  },
+  "risk-assessment-identify": {
+    "code": "GOVTIC-5.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "risk-assessment",
+    "element_id": "Activity_identify"
+  },
+  "risk-assessment-identify-1": {
+    "code": "GOVTIC-5.1.1.1.1",
+    "level": "TASK",
+    "parent": "risk-assessment-identify"
+  },
+  "risk-assessment-assess": {
+    "code": "GOVTIC-5.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "risk-assessment",
+    "element_id": "Activity_assess"
+  },
+  "risk-assessment-assess-1": {
+    "code": "GOVTIC-5.1.1.2.1",
+    "level": "TASK",
+    "parent": "risk-assessment-assess"
+  },
+  "risk-assessment-acceptance": {
+    "code": "GOVTIC-5.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "risk-assessment",
+    "element_id": "Activity_acceptance"
+  },
+  "risk-assessment-acceptance-1": {
+    "code": "GOVTIC-5.1.1.3.1",
+    "level": "TASK",
+    "parent": "risk-assessment-acceptance"
+  },
+  "risk-assessment-treat": {
+    "code": "GOVTIC-5.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "risk-assessment",
+    "element_id": "Activity_treat"
+  },
+  "risk-assessment-treat-1": {
+    "code": "GOVTIC-5.1.1.4.1",
+    "level": "TASK",
+    "parent": "risk-assessment-treat"
+  },
+  "risk-assessment-history": {
+    "code": "GOVTIC-5.1.1.5",
+    "level": "ACTIVITY",
+    "parent": "risk-assessment",
+    "element_id": "Activity_history"
+  },
+  "risk-assessment-history-1": {
+    "code": "GOVTIC-5.1.1.5.1",
+    "level": "TASK",
+    "parent": "risk-assessment-history"
+  },
+  "risk-treatment": {
+    "code": "GOVTIC-5.1.2",
+    "level": "PROCESS",
+    "parent": "risk"
+  },
+  "risk-treatment-plan": {
+    "code": "GOVTIC-5.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "risk-treatment",
+    "element_id": "Activity_plan"
+  },
+  "risk-treatment-plan-1": {
+    "code": "GOVTIC-5.1.2.1.1",
+    "level": "TASK",
+    "parent": "risk-treatment-plan"
+  },
+  "risk-treatment-refer": {
+    "code": "GOVTIC-5.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "risk-treatment",
+    "element_id": "Activity_refer"
+  },
+  "risk-treatment-refer-1": {
+    "code": "GOVTIC-5.1.2.2.1",
+    "level": "TASK",
+    "parent": "risk-treatment-refer"
+  },
+  "risk-treatment-decide": {
+    "code": "GOVTIC-5.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "risk-treatment",
+    "element_id": "Activity_decide"
+  },
+  "risk-treatment-decide-1": {
+    "code": "GOVTIC-5.1.2.3.1",
+    "level": "TASK",
+    "parent": "risk-treatment-decide"
+  },
+  "risk-treatment-follow": {
+    "code": "GOVTIC-5.1.2.4",
+    "level": "ACTIVITY",
+    "parent": "risk-treatment",
+    "element_id": "Activity_follow"
+  },
+  "risk-treatment-follow-1": {
+    "code": "GOVTIC-5.1.2.4.1",
+    "level": "TASK",
+    "parent": "risk-treatment-follow"
+  },
+  "risk-treatment-alert": {
+    "code": "GOVTIC-5.1.2.5",
+    "level": "ACTIVITY",
+    "parent": "risk-treatment",
+    "element_id": "Activity_alert"
+  },
+  "risk-treatment-alert-1": {
+    "code": "GOVTIC-5.1.2.5.1",
+    "level": "TASK",
+    "parent": "risk-treatment-alert"
+  },
+  "compliance-baseline": {
+    "code": "GOVTIC-5.2.1",
+    "level": "PROCESS",
+    "parent": "compliance"
+  },
+  "compliance-baseline-prepare": {
+    "code": "GOVTIC-5.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "compliance-baseline",
+    "element_id": "Activity_prepare"
+  },
+  "compliance-baseline-prepare-1": {
+    "code": "GOVTIC-5.2.1.1.1",
+    "level": "TASK",
+    "parent": "compliance-baseline-prepare"
+  },
+  "compliance-baseline-scope": {
+    "code": "GOVTIC-5.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "compliance-baseline",
+    "element_id": "Activity_scope"
+  },
+  "compliance-baseline-scope-1": {
+    "code": "GOVTIC-5.2.1.2.1",
+    "level": "TASK",
+    "parent": "compliance-baseline-scope"
+  },
+  "compliance-baseline-validate": {
+    "code": "GOVTIC-5.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "compliance-baseline",
+    "element_id": "Activity_validate"
+  },
+  "compliance-baseline-validate-1": {
+    "code": "GOVTIC-5.2.1.3.1",
+    "level": "TASK",
+    "parent": "compliance-baseline-validate"
+  },
+  "compliance-baseline-activate": {
+    "code": "GOVTIC-5.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "compliance-baseline",
+    "element_id": "Activity_activate"
+  },
+  "compliance-baseline-activate-1": {
+    "code": "GOVTIC-5.2.1.4.1",
+    "level": "TASK",
+    "parent": "compliance-baseline-activate"
+  },
+  "compliance-baseline-reconcile": {
+    "code": "GOVTIC-5.2.1.5",
+    "level": "ACTIVITY",
+    "parent": "compliance-baseline",
+    "element_id": "Activity_reconcile"
+  },
+  "compliance-baseline-reconcile-1": {
+    "code": "GOVTIC-5.2.1.5.1",
+    "level": "TASK",
+    "parent": "compliance-baseline-reconcile"
+  },
+  "control-assessment": {
+    "code": "GOVTIC-5.2.2",
+    "level": "PROCESS",
+    "parent": "compliance"
+  },
+  "control-assessment-prepare": {
+    "code": "GOVTIC-5.2.2.1",
+    "level": "ACTIVITY",
+    "parent": "control-assessment",
+    "element_id": "Activity_prepare"
+  },
+  "control-assessment-prepare-1": {
+    "code": "GOVTIC-5.2.2.1.1",
+    "level": "TASK",
+    "parent": "control-assessment-prepare"
+  },
+  "control-assessment-prepare-2": {
+    "code": "GOVTIC-5.2.2.1.2",
+    "level": "TASK",
+    "parent": "control-assessment-prepare"
+  },
+  "control-assessment-submit": {
+    "code": "GOVTIC-5.2.2.2",
+    "level": "ACTIVITY",
+    "parent": "control-assessment",
+    "element_id": "Activity_submit"
+  },
+  "control-assessment-submit-1": {
+    "code": "GOVTIC-5.2.2.2.1",
+    "level": "TASK",
+    "parent": "control-assessment-submit"
+  },
+  "control-assessment-review": {
+    "code": "GOVTIC-5.2.2.3",
+    "level": "ACTIVITY",
+    "parent": "control-assessment",
+    "element_id": "Activity_review"
+  },
+  "control-assessment-review-1": {
+    "code": "GOVTIC-5.2.2.3.1",
+    "level": "TASK",
+    "parent": "control-assessment-review"
+  },
+  "control-assessment-freeze": {
+    "code": "GOVTIC-5.2.2.4",
+    "level": "ACTIVITY",
+    "parent": "control-assessment",
+    "element_id": "Activity_freeze"
+  },
+  "control-assessment-freeze-1": {
+    "code": "GOVTIC-5.2.2.4.1",
+    "level": "TASK",
+    "parent": "control-assessment-freeze"
+  },
+  "audit-diligence": {
+    "code": "GOVTIC-5.3.1",
+    "level": "PROCESS",
+    "parent": "external-audit"
+  },
+  "audit-diligence-register": {
+    "code": "GOVTIC-5.3.1.1",
+    "level": "ACTIVITY",
+    "parent": "audit-diligence",
+    "element_id": "Activity_register"
+  },
+  "audit-diligence-register-1": {
+    "code": "GOVTIC-5.3.1.1.1",
+    "level": "TASK",
+    "parent": "audit-diligence-register"
+  },
+  "audit-diligence-prepare": {
+    "code": "GOVTIC-5.3.1.2",
+    "level": "ACTIVITY",
+    "parent": "audit-diligence",
+    "element_id": "Activity_prepare"
+  },
+  "audit-diligence-prepare-1": {
+    "code": "GOVTIC-5.3.1.2.1",
+    "level": "TASK",
+    "parent": "audit-diligence-prepare"
+  },
+  "audit-diligence-review": {
+    "code": "GOVTIC-5.3.1.3",
+    "level": "ACTIVITY",
+    "parent": "audit-diligence",
+    "element_id": "Activity_review"
+  },
+  "audit-diligence-review-1": {
+    "code": "GOVTIC-5.3.1.3.1",
+    "level": "TASK",
+    "parent": "audit-diligence-review"
+  },
+  "audit-diligence-send": {
+    "code": "GOVTIC-5.3.1.4",
+    "level": "ACTIVITY",
+    "parent": "audit-diligence",
+    "element_id": "Activity_send"
+  },
+  "audit-diligence-send-1": {
+    "code": "GOVTIC-5.3.1.4.1",
+    "level": "TASK",
+    "parent": "audit-diligence-send"
+  },
+  "audit-diligence-close": {
+    "code": "GOVTIC-5.3.1.5",
+    "level": "ACTIVITY",
+    "parent": "audit-diligence",
+    "element_id": "Activity_close"
+  },
+  "audit-diligence-close-1": {
+    "code": "GOVTIC-5.3.1.5.1",
+    "level": "TASK",
+    "parent": "audit-diligence-close"
+  },
+  "finding-response": {
+    "code": "GOVTIC-5.3.2",
+    "level": "PROCESS",
+    "parent": "external-audit"
+  },
+  "finding-response-record": {
+    "code": "GOVTIC-5.3.2.1",
+    "level": "ACTIVITY",
+    "parent": "finding-response",
+    "element_id": "Activity_record"
+  },
+  "finding-response-record-1": {
+    "code": "GOVTIC-5.3.2.1.1",
+    "level": "TASK",
+    "parent": "finding-response-record"
+  },
+  "finding-response-correct": {
+    "code": "GOVTIC-5.3.2.2",
+    "level": "ACTIVITY",
+    "parent": "finding-response",
+    "element_id": "Activity_correct"
+  },
+  "finding-response-correct-1": {
+    "code": "GOVTIC-5.3.2.2.1",
+    "level": "TASK",
+    "parent": "finding-response-correct"
+  },
+  "finding-response-respond": {
+    "code": "GOVTIC-5.3.2.3",
+    "level": "ACTIVITY",
+    "parent": "finding-response",
+    "element_id": "Activity_respond"
+  },
+  "finding-response-respond-1": {
+    "code": "GOVTIC-5.3.2.3.1",
+    "level": "TASK",
+    "parent": "finding-response-respond"
+  },
+  "finding-response-review": {
+    "code": "GOVTIC-5.3.2.4",
+    "level": "ACTIVITY",
+    "parent": "finding-response",
+    "element_id": "Activity_review"
+  },
+  "finding-response-review-1": {
+    "code": "GOVTIC-5.3.2.4.1",
+    "level": "TASK",
+    "parent": "finding-response-review"
+  },
+  "finding-response-send": {
+    "code": "GOVTIC-5.3.2.5",
+    "level": "ACTIVITY",
+    "parent": "finding-response",
+    "element_id": "Activity_send"
+  },
+  "finding-response-send-1": {
+    "code": "GOVTIC-5.3.2.5.1",
+    "level": "TASK",
+    "parent": "finding-response-send"
+  },
+  "finding-response-verify": {
+    "code": "GOVTIC-5.3.2.6",
+    "level": "ACTIVITY",
+    "parent": "finding-response",
+    "element_id": "Activity_verify"
+  },
+  "finding-response-verify-1": {
+    "code": "GOVTIC-5.3.2.6.1",
+    "level": "TASK",
+    "parent": "finding-response-verify"
+  },
+  "control-exception": {
+    "code": "GOVTIC-5.2.3",
+    "level": "PROCESS",
+    "parent": "compliance"
+  },
+  "control-exception-prepare": {
+    "code": "GOVTIC-5.2.3.1",
+    "level": "ACTIVITY",
+    "parent": "control-exception",
+    "element_id": "Activity_prepare"
+  },
+  "control-exception-prepare-1": {
+    "code": "GOVTIC-5.2.3.1.1",
+    "level": "TASK",
+    "parent": "control-exception-prepare"
+  },
+  "control-exception-assess": {
+    "code": "GOVTIC-5.2.3.2",
+    "level": "ACTIVITY",
+    "parent": "control-exception",
+    "element_id": "Activity_assess"
+  },
+  "control-exception-assess-1": {
+    "code": "GOVTIC-5.2.3.2.1",
+    "level": "TASK",
+    "parent": "control-exception-assess"
+  },
+  "control-exception-decide": {
+    "code": "GOVTIC-5.2.3.3",
+    "level": "ACTIVITY",
+    "parent": "control-exception",
+    "element_id": "Activity_decide"
+  },
+  "control-exception-decide-1": {
+    "code": "GOVTIC-5.2.3.3.1",
+    "level": "TASK",
+    "parent": "control-exception-decide"
+  },
+  "control-exception-monitor": {
+    "code": "GOVTIC-5.2.3.4",
+    "level": "ACTIVITY",
+    "parent": "control-exception",
+    "element_id": "Activity_monitor"
+  },
+  "control-exception-monitor-1": {
+    "code": "GOVTIC-5.2.3.4.1",
+    "level": "TASK",
+    "parent": "control-exception-monitor"
+  },
+  "compliance-reports": {
+    "code": "GOVTIC-5.2.4",
+    "level": "PROCESS",
+    "parent": "compliance"
+  },
+  "compliance-reports-request": {
+    "code": "GOVTIC-5.2.4.1",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_request"
+  },
+  "compliance-reports-request-1": {
+    "code": "GOVTIC-5.2.4.1.1",
+    "level": "TASK",
+    "parent": "compliance-reports-request"
+  },
+  "compliance-reports-queue": {
+    "code": "GOVTIC-5.2.4.2",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_queue"
+  },
+  "compliance-reports-queue-1": {
+    "code": "GOVTIC-5.2.4.2.1",
+    "level": "TASK",
+    "parent": "compliance-reports-queue"
+  },
+  "compliance-reports-generate": {
+    "code": "GOVTIC-5.2.4.3",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_generate"
+  },
+  "compliance-reports-generate-1": {
+    "code": "GOVTIC-5.2.4.3.1",
+    "level": "TASK",
+    "parent": "compliance-reports-generate"
+  },
+  "compliance-reports-retry": {
+    "code": "GOVTIC-5.2.4.4",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_retry"
+  },
+  "compliance-reports-retry-1": {
+    "code": "GOVTIC-5.2.4.4.1",
+    "level": "TASK",
+    "parent": "compliance-reports-retry"
+  },
+  "compliance-reports-download": {
+    "code": "GOVTIC-5.2.4.5",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_download"
+  },
+  "compliance-reports-download-1": {
+    "code": "GOVTIC-5.2.4.5.1",
+    "level": "TASK",
+    "parent": "compliance-reports-download"
+  },
+  "continuity-plans": {
+    "code": "GOVTIC-5.4.1",
+    "level": "PROCESS",
+    "parent": "resilience"
+  },
+  "continuity-plans-prepare": {
+    "code": "GOVTIC-5.4.1.1",
+    "level": "ACTIVITY",
+    "parent": "continuity-plans",
+    "element_id": "Activity_prepare"
+  },
+  "continuity-plans-prepare-1": {
+    "code": "GOVTIC-5.4.1.1.1",
+    "level": "TASK",
+    "parent": "continuity-plans-prepare"
+  },
+  "continuity-plans-submit": {
+    "code": "GOVTIC-5.4.1.2",
+    "level": "ACTIVITY",
+    "parent": "continuity-plans",
+    "element_id": "Activity_submit"
+  },
+  "continuity-plans-submit-1": {
+    "code": "GOVTIC-5.4.1.2.1",
+    "level": "TASK",
+    "parent": "continuity-plans-submit"
+  },
+  "continuity-plans-review": {
+    "code": "GOVTIC-5.4.1.3",
+    "level": "ACTIVITY",
+    "parent": "continuity-plans",
+    "element_id": "Activity_review"
+  },
+  "continuity-plans-review-1": {
+    "code": "GOVTIC-5.4.1.3.1",
+    "level": "TASK",
+    "parent": "continuity-plans-review"
+  },
+  "continuity-plans-freeze": {
+    "code": "GOVTIC-5.4.1.4",
+    "level": "ACTIVITY",
+    "parent": "continuity-plans",
+    "element_id": "Activity_freeze"
+  },
+  "continuity-plans-freeze-1": {
+    "code": "GOVTIC-5.4.1.4.1",
+    "level": "TASK",
+    "parent": "continuity-plans-freeze"
+  },
+  "continuity-exercises": {
+    "code": "GOVTIC-5.4.2",
+    "level": "PROCESS",
+    "parent": "resilience"
+  },
+  "continuity-exercises-prepare": {
+    "code": "GOVTIC-5.4.2.1",
+    "level": "ACTIVITY",
+    "parent": "continuity-exercises",
+    "element_id": "Activity_prepare"
+  },
+  "continuity-exercises-prepare-1": {
+    "code": "GOVTIC-5.4.2.1.1",
+    "level": "TASK",
+    "parent": "continuity-exercises-prepare"
+  },
+  "continuity-exercises-authorize": {
+    "code": "GOVTIC-5.4.2.2",
+    "level": "ACTIVITY",
+    "parent": "continuity-exercises",
+    "element_id": "Activity_authorize"
+  },
+  "continuity-exercises-authorize-1": {
+    "code": "GOVTIC-5.4.2.2.1",
+    "level": "TASK",
+    "parent": "continuity-exercises-authorize"
+  },
+  "continuity-exercises-execute": {
+    "code": "GOVTIC-5.4.2.3",
+    "level": "ACTIVITY",
+    "parent": "continuity-exercises",
+    "element_id": "Activity_execute"
+  },
+  "continuity-exercises-execute-1": {
+    "code": "GOVTIC-5.4.2.3.1",
+    "level": "TASK",
+    "parent": "continuity-exercises-execute"
+  },
+  "continuity-exercises-deviation": {
+    "code": "GOVTIC-5.4.2.4",
+    "level": "ACTIVITY",
+    "parent": "continuity-exercises",
+    "element_id": "Activity_deviation"
+  },
+  "continuity-exercises-deviation-1": {
+    "code": "GOVTIC-5.4.2.4.1",
+    "level": "TASK",
+    "parent": "continuity-exercises-deviation"
+  },
+  "continuity-exercises-complete": {
+    "code": "GOVTIC-5.4.2.5",
+    "level": "ACTIVITY",
+    "parent": "continuity-exercises",
+    "element_id": "Activity_complete"
+  },
+  "continuity-exercises-complete-1": {
+    "code": "GOVTIC-5.4.2.5.1",
+    "level": "TASK",
+    "parent": "continuity-exercises-complete"
+  },
+  "measurement-approval": {
+    "code": "GOVTIC-6.1.1",
+    "level": "PROCESS",
+    "parent": "performance"
+  },
+  "measurement-approval-prepare": {
+    "code": "GOVTIC-6.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "measurement-approval",
+    "element_id": "Activity_prepare"
+  },
+  "measurement-approval-prepare-1": {
+    "code": "GOVTIC-6.1.1.1.1",
+    "level": "TASK",
+    "parent": "measurement-approval-prepare"
+  },
+  "measurement-approval-prepare-2": {
+    "code": "GOVTIC-6.1.1.1.2",
+    "level": "TASK",
+    "parent": "measurement-approval-prepare"
+  },
+  "measurement-approval-submit": {
+    "code": "GOVTIC-6.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "measurement-approval",
+    "element_id": "Activity_submit"
+  },
+  "measurement-approval-submit-1": {
+    "code": "GOVTIC-6.1.1.2.1",
+    "level": "TASK",
+    "parent": "measurement-approval-submit"
+  },
+  "measurement-approval-review": {
+    "code": "GOVTIC-6.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "measurement-approval",
+    "element_id": "Activity_review"
+  },
+  "measurement-approval-review-1": {
+    "code": "GOVTIC-6.1.1.3.1",
+    "level": "TASK",
+    "parent": "measurement-approval-review"
+  },
+  "measurement-approval-freeze": {
+    "code": "GOVTIC-6.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "measurement-approval",
+    "element_id": "Activity_freeze"
+  },
+  "measurement-approval-freeze-1": {
+    "code": "GOVTIC-6.1.1.4.1",
+    "level": "TASK",
+    "parent": "measurement-approval-freeze"
+  },
+  "planning-monitoring": {
+    "code": "GOVTIC-6.1.2",
+    "level": "PROCESS",
+    "parent": "performance"
+  },
+  "planning-monitoring-prepare": {
+    "code": "GOVTIC-6.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "planning-monitoring",
+    "element_id": "Activity_prepare"
+  },
+  "planning-monitoring-prepare-1": {
+    "code": "GOVTIC-6.1.2.1.1",
+    "level": "TASK",
+    "parent": "planning-monitoring-prepare"
+  },
+  "planning-monitoring-submit": {
+    "code": "GOVTIC-6.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "planning-monitoring",
+    "element_id": "Activity_submit"
+  },
+  "planning-monitoring-submit-1": {
+    "code": "GOVTIC-6.1.2.2.1",
+    "level": "TASK",
+    "parent": "planning-monitoring-submit"
+  },
+  "planning-monitoring-review": {
+    "code": "GOVTIC-6.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "planning-monitoring",
+    "element_id": "Activity_review"
+  },
+  "planning-monitoring-review-1": {
+    "code": "GOVTIC-6.1.2.3.1",
+    "level": "TASK",
+    "parent": "planning-monitoring-review"
+  },
+  "planning-monitoring-freeze": {
+    "code": "GOVTIC-6.1.2.4",
+    "level": "ACTIVITY",
+    "parent": "planning-monitoring",
+    "element_id": "Activity_freeze"
+  },
+  "planning-monitoring-freeze-1": {
+    "code": "GOVTIC-6.1.2.4.1",
+    "level": "TASK",
+    "parent": "planning-monitoring-freeze"
+  },
+  "execution-authorization": {
+    "code": "GOVTIC-6.1.3",
+    "level": "PROCESS",
+    "parent": "performance"
+  },
+  "execution-authorization-request": {
+    "code": "GOVTIC-6.1.3.1",
+    "level": "ACTIVITY",
+    "parent": "execution-authorization",
+    "element_id": "Activity_request"
+  },
+  "execution-authorization-request-1": {
+    "code": "GOVTIC-6.1.3.1.1",
+    "level": "TASK",
+    "parent": "execution-authorization-request"
+  },
+  "execution-authorization-decide": {
+    "code": "GOVTIC-6.1.3.2",
+    "level": "ACTIVITY",
+    "parent": "execution-authorization",
+    "element_id": "Activity_decide"
+  },
+  "execution-authorization-decide-1": {
+    "code": "GOVTIC-6.1.3.2.1",
+    "level": "TASK",
+    "parent": "execution-authorization-decide"
+  },
+  "execution-authorization-execute": {
+    "code": "GOVTIC-6.1.3.3",
+    "level": "ACTIVITY",
+    "parent": "execution-authorization",
+    "element_id": "Activity_execute"
+  },
+  "execution-authorization-execute-1": {
+    "code": "GOVTIC-6.1.3.3.1",
+    "level": "TASK",
+    "parent": "execution-authorization-execute"
+  },
+  "execution-authorization-regularize": {
+    "code": "GOVTIC-6.1.3.4",
+    "level": "ACTIVITY",
+    "parent": "execution-authorization",
+    "element_id": "Activity_regularize"
+  },
+  "execution-authorization-regularize-1": {
+    "code": "GOVTIC-6.1.3.4.1",
+    "level": "TASK",
+    "parent": "execution-authorization-regularize"
+  },
+  "process-improvement": {
+    "code": "GOVTIC-6.2.1",
+    "level": "PROCESS",
+    "parent": "improvement"
+  },
+  "process-improvement-analyze": {
+    "code": "GOVTIC-6.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_analyze"
+  },
+  "process-improvement-analyze-1": {
+    "code": "GOVTIC-6.2.1.1.1",
+    "level": "TASK",
+    "parent": "process-improvement-analyze"
+  },
+  "process-improvement-baseline": {
+    "code": "GOVTIC-6.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_baseline"
+  },
+  "process-improvement-baseline-1": {
+    "code": "GOVTIC-6.2.1.2.1",
+    "level": "TASK",
+    "parent": "process-improvement-baseline"
+  },
+  "process-improvement-design": {
+    "code": "GOVTIC-6.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_design"
+  },
+  "process-improvement-design-1": {
+    "code": "GOVTIC-6.2.1.3.1",
+    "level": "TASK",
+    "parent": "process-improvement-design"
+  },
+  "process-improvement-approve": {
+    "code": "GOVTIC-6.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_approve"
+  },
+  "process-improvement-approve-1": {
+    "code": "GOVTIC-6.2.1.4.1",
+    "level": "TASK",
+    "parent": "process-improvement-approve"
+  },
+  "process-improvement-implement": {
+    "code": "GOVTIC-6.2.1.5",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_implement"
+  },
+  "process-improvement-implement-1": {
+    "code": "GOVTIC-6.2.1.5.1",
+    "level": "TASK",
+    "parent": "process-improvement-implement"
+  },
+  "process-improvement-adopt": {
+    "code": "GOVTIC-6.2.1.6",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_adopt"
+  },
+  "process-improvement-adopt-1": {
+    "code": "GOVTIC-6.2.1.6.1",
+    "level": "TASK",
+    "parent": "process-improvement-adopt"
+  },
+  "process-improvement-measure": {
+    "code": "GOVTIC-6.2.1.7",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_measure"
+  },
+  "process-improvement-measure-1": {
+    "code": "GOVTIC-6.2.1.7.1",
+    "level": "TASK",
+    "parent": "process-improvement-measure"
+  },
+  "process-improvement-follow": {
+    "code": "GOVTIC-6.2.1.8",
+    "level": "ACTIVITY",
+    "parent": "process-improvement",
+    "element_id": "Activity_follow"
+  },
+  "process-improvement-follow-1": {
+    "code": "GOVTIC-6.2.1.8.1",
+    "level": "TASK",
+    "parent": "process-improvement-follow"
+  },
+  "service-improvement": {
+    "code": "GOVTIC-6.2.2",
+    "level": "PROCESS",
+    "parent": "improvement"
+  },
+  "service-improvement-assess": {
+    "code": "GOVTIC-6.2.2.1",
+    "level": "ACTIVITY",
+    "parent": "service-improvement",
+    "element_id": "Activity_assess"
+  },
+  "service-improvement-assess-1": {
+    "code": "GOVTIC-6.2.2.1.1",
+    "level": "TASK",
+    "parent": "service-improvement-assess"
+  },
+  "service-improvement-assign": {
+    "code": "GOVTIC-6.2.2.2",
+    "level": "ACTIVITY",
+    "parent": "service-improvement",
+    "element_id": "Activity_assign"
+  },
+  "service-improvement-assign-1": {
+    "code": "GOVTIC-6.2.2.2.1",
+    "level": "TASK",
+    "parent": "service-improvement-assign"
+  },
+  "service-improvement-deliver": {
+    "code": "GOVTIC-6.2.2.3",
+    "level": "ACTIVITY",
+    "parent": "service-improvement",
+    "element_id": "Activity_deliver"
+  },
+  "service-improvement-deliver-1": {
+    "code": "GOVTIC-6.2.2.3.1",
+    "level": "TASK",
+    "parent": "service-improvement-deliver"
+  },
+  "service-improvement-verify": {
+    "code": "GOVTIC-6.2.2.4",
+    "level": "ACTIVITY",
+    "parent": "service-improvement",
+    "element_id": "Activity_verify"
+  },
+  "service-improvement-verify-1": {
+    "code": "GOVTIC-6.2.2.4.1",
+    "level": "TASK",
+    "parent": "service-improvement-verify"
+  },
+  "service-improvement-follow": {
+    "code": "GOVTIC-6.2.2.5",
+    "level": "ACTIVITY",
+    "parent": "service-improvement",
+    "element_id": "Activity_follow"
+  },
+  "service-improvement-follow-1": {
+    "code": "GOVTIC-6.2.2.5.1",
+    "level": "TASK",
+    "parent": "service-improvement-follow"
+  },
+  "publication": {
+    "code": "GOVTIC-7.1.1",
+    "level": "PROCESS",
+    "parent": "information"
+  },
+  "publication-prepare": {
+    "code": "GOVTIC-7.1.1.1",
+    "level": "ACTIVITY",
+    "parent": "publication",
+    "element_id": "Activity_prepare"
+  },
+  "publication-prepare-1": {
+    "code": "GOVTIC-7.1.1.1.1",
+    "level": "TASK",
+    "parent": "publication-prepare"
+  },
+  "publication-submit": {
+    "code": "GOVTIC-7.1.1.2",
+    "level": "ACTIVITY",
+    "parent": "publication",
+    "element_id": "Activity_submit"
+  },
+  "publication-submit-1": {
+    "code": "GOVTIC-7.1.1.2.1",
+    "level": "TASK",
+    "parent": "publication-submit"
+  },
+  "publication-review": {
+    "code": "GOVTIC-7.1.1.3",
+    "level": "ACTIVITY",
+    "parent": "publication",
+    "element_id": "Activity_review"
+  },
+  "publication-review-1": {
+    "code": "GOVTIC-7.1.1.3.1",
+    "level": "TASK",
+    "parent": "publication-review"
+  },
+  "publication-publish": {
+    "code": "GOVTIC-7.1.1.4",
+    "level": "ACTIVITY",
+    "parent": "publication",
+    "element_id": "Activity_publish"
+  },
+  "publication-publish-1": {
+    "code": "GOVTIC-7.1.1.4.1",
+    "level": "TASK",
+    "parent": "publication-publish"
+  },
+  "audit-inspection": {
+    "code": "GOVTIC-7.1.2",
+    "level": "PROCESS",
+    "parent": "information"
+  },
+  "audit-inspection-select": {
+    "code": "GOVTIC-7.1.2.1",
+    "level": "ACTIVITY",
+    "parent": "audit-inspection",
+    "element_id": "Activity_select"
+  },
+  "audit-inspection-select-1": {
+    "code": "GOVTIC-7.1.2.1.1",
+    "level": "TASK",
+    "parent": "audit-inspection-select"
+  },
+  "audit-inspection-inspect": {
+    "code": "GOVTIC-7.1.2.2",
+    "level": "ACTIVITY",
+    "parent": "audit-inspection",
+    "element_id": "Activity_inspect"
+  },
+  "audit-inspection-inspect-1": {
+    "code": "GOVTIC-7.1.2.2.1",
+    "level": "TASK",
+    "parent": "audit-inspection-inspect"
+  },
+  "audit-inspection-verify": {
+    "code": "GOVTIC-7.1.2.3",
+    "level": "ACTIVITY",
+    "parent": "audit-inspection",
+    "element_id": "Activity_verify"
+  },
+  "audit-inspection-verify-1": {
+    "code": "GOVTIC-7.1.2.3.1",
+    "level": "TASK",
+    "parent": "audit-inspection-verify"
+  },
+  "audit-inspection-record": {
+    "code": "GOVTIC-7.1.2.4",
+    "level": "ACTIVITY",
+    "parent": "audit-inspection",
+    "element_id": "Activity_record"
+  },
+  "audit-inspection-record-1": {
+    "code": "GOVTIC-7.1.2.4.1",
+    "level": "TASK",
+    "parent": "audit-inspection-record"
+  },
+  "identity-access": {
+    "code": "GOVTIC-7.2.1",
+    "level": "PROCESS",
+    "parent": "administration"
+  },
+  "identity-access-structure": {
+    "code": "GOVTIC-7.2.1.1",
+    "level": "ACTIVITY",
+    "parent": "identity-access",
+    "element_id": "Activity_structure"
+  },
+  "identity-access-structure-1": {
+    "code": "GOVTIC-7.2.1.1.1",
+    "level": "TASK",
+    "parent": "identity-access-structure"
+  },
+  "identity-access-assign": {
+    "code": "GOVTIC-7.2.1.2",
+    "level": "ACTIVITY",
+    "parent": "identity-access",
+    "element_id": "Activity_assign"
+  },
+  "identity-access-assign-1": {
+    "code": "GOVTIC-7.2.1.2.1",
+    "level": "TASK",
+    "parent": "identity-access-assign"
+  },
+  "identity-access-validate": {
+    "code": "GOVTIC-7.2.1.3",
+    "level": "ACTIVITY",
+    "parent": "identity-access",
+    "element_id": "Activity_validate"
+  },
+  "identity-access-validate-1": {
+    "code": "GOVTIC-7.2.1.3.1",
+    "level": "TASK",
+    "parent": "identity-access-validate"
+  },
+  "identity-access-authenticate": {
+    "code": "GOVTIC-7.2.1.4",
+    "level": "ACTIVITY",
+    "parent": "identity-access",
+    "element_id": "Activity_authenticate"
+  },
+  "identity-access-authenticate-1": {
+    "code": "GOVTIC-7.2.1.4.1",
+    "level": "TASK",
+    "parent": "identity-access-authenticate"
+  },
+  "identity-access-review": {
+    "code": "GOVTIC-7.2.1.5",
+    "level": "ACTIVITY",
+    "parent": "identity-access",
+    "element_id": "Activity_review"
+  },
+  "identity-access-review-1": {
+    "code": "GOVTIC-7.2.1.5.1",
+    "level": "TASK",
+    "parent": "identity-access-review"
+  },
+  "imports-exports": {
+    "code": "GOVTIC-7.3.1",
+    "level": "PROCESS",
+    "parent": "data-operation"
+  },
+  "imports-exports-upload": {
+    "code": "GOVTIC-7.3.1.1",
+    "level": "ACTIVITY",
+    "parent": "imports-exports",
+    "element_id": "Activity_upload"
+  },
+  "imports-exports-upload-1": {
+    "code": "GOVTIC-7.3.1.1.1",
+    "level": "TASK",
+    "parent": "imports-exports-upload"
+  },
+  "imports-exports-validate": {
+    "code": "GOVTIC-7.3.1.2",
+    "level": "ACTIVITY",
+    "parent": "imports-exports",
+    "element_id": "Activity_validate"
+  },
+  "imports-exports-validate-1": {
+    "code": "GOVTIC-7.3.1.2.1",
+    "level": "TASK",
+    "parent": "imports-exports-validate"
+  },
+  "imports-exports-correct": {
+    "code": "GOVTIC-7.3.1.3",
+    "level": "ACTIVITY",
+    "parent": "imports-exports",
+    "element_id": "Activity_correct"
+  },
+  "imports-exports-correct-1": {
+    "code": "GOVTIC-7.3.1.3.1",
+    "level": "TASK",
+    "parent": "imports-exports-correct"
+  },
+  "imports-exports-apply": {
+    "code": "GOVTIC-7.3.1.4",
+    "level": "ACTIVITY",
+    "parent": "imports-exports",
+    "element_id": "Activity_apply"
+  },
+  "imports-exports-apply-1": {
+    "code": "GOVTIC-7.3.1.4.1",
+    "level": "TASK",
+    "parent": "imports-exports-apply"
+  },
+  "imports-exports-export": {
+    "code": "GOVTIC-7.3.1.5",
+    "level": "ACTIVITY",
+    "parent": "imports-exports",
+    "element_id": "Activity_export"
+  },
+  "imports-exports-export-1": {
+    "code": "GOVTIC-7.3.1.5.1",
+    "level": "TASK",
+    "parent": "imports-exports-export"
+  },
+  "imports-exports-render": {
+    "code": "GOVTIC-7.3.1.6",
+    "level": "ACTIVITY",
+    "parent": "imports-exports",
+    "element_id": "Activity_render"
+  },
+  "imports-exports-render-1": {
+    "code": "GOVTIC-7.3.1.6.1",
+    "level": "TASK",
+    "parent": "imports-exports-render"
+  },
+  "job-processing": {
+    "code": "GOVTIC-7.3.2",
+    "level": "PROCESS",
+    "parent": "data-operation"
+  },
+  "job-processing-queue": {
+    "code": "GOVTIC-7.3.2.1",
+    "level": "ACTIVITY",
+    "parent": "job-processing",
+    "element_id": "Activity_queue"
+  },
+  "job-processing-queue-1": {
+    "code": "GOVTIC-7.3.2.1.1",
+    "level": "TASK",
+    "parent": "job-processing-queue"
+  },
+  "job-processing-run": {
+    "code": "GOVTIC-7.3.2.2",
+    "level": "ACTIVITY",
+    "parent": "job-processing",
+    "element_id": "Activity_run"
+  },
+  "job-processing-run-1": {
+    "code": "GOVTIC-7.3.2.2.1",
+    "level": "TASK",
+    "parent": "job-processing-run"
+  },
+  "job-processing-complete": {
+    "code": "GOVTIC-7.3.2.3",
+    "level": "ACTIVITY",
+    "parent": "job-processing",
+    "element_id": "Activity_complete"
+  },
+  "job-processing-complete-1": {
+    "code": "GOVTIC-7.3.2.3.1",
+    "level": "TASK",
+    "parent": "job-processing-complete"
+  },
+  "job-processing-retry": {
+    "code": "GOVTIC-7.3.2.4",
+    "level": "ACTIVITY",
+    "parent": "job-processing",
+    "element_id": "Activity_retry"
+  },
+  "job-processing-retry-1": {
+    "code": "GOVTIC-7.3.2.4.1",
+    "level": "TASK",
+    "parent": "job-processing-retry"
+  },
+  "job-processing-dead": {
+    "code": "GOVTIC-7.3.2.5",
+    "level": "ACTIVITY",
+    "parent": "job-processing",
+    "element_id": "Activity_dead"
+  },
+  "job-processing-dead-1": {
+    "code": "GOVTIC-7.3.2.5.1",
+    "level": "TASK",
+    "parent": "job-processing-dead"
+  },
+  "glpi-sync": {
+    "code": "GOVTIC-7.3.3",
+    "level": "PROCESS",
+    "parent": "data-operation"
+  },
+  "glpi-sync-request": {
+    "code": "GOVTIC-7.3.3.1",
+    "level": "ACTIVITY",
+    "parent": "glpi-sync",
+    "element_id": "Activity_request"
+  },
+  "glpi-sync-request-1": {
+    "code": "GOVTIC-7.3.3.1.1",
+    "level": "TASK",
+    "parent": "glpi-sync-request"
+  },
+  "glpi-sync-fetch": {
+    "code": "GOVTIC-7.3.3.2",
+    "level": "ACTIVITY",
+    "parent": "glpi-sync",
+    "element_id": "Activity_fetch"
+  },
+  "glpi-sync-fetch-1": {
+    "code": "GOVTIC-7.3.3.2.1",
+    "level": "TASK",
+    "parent": "glpi-sync-fetch"
+  },
+  "glpi-sync-preserve": {
+    "code": "GOVTIC-7.3.3.3",
+    "level": "ACTIVITY",
+    "parent": "glpi-sync",
+    "element_id": "Activity_preserve"
+  },
+  "glpi-sync-preserve-1": {
+    "code": "GOVTIC-7.3.3.3.1",
+    "level": "TASK",
+    "parent": "glpi-sync-preserve"
+  },
+  "glpi-sync-resolve": {
+    "code": "GOVTIC-7.3.3.4",
+    "level": "ACTIVITY",
+    "parent": "glpi-sync",
+    "element_id": "Activity_resolve"
+  },
+  "glpi-sync-resolve-1": {
+    "code": "GOVTIC-7.3.3.4.1",
+    "level": "TASK",
+    "parent": "glpi-sync-resolve"
+  },
+  "glpi-sync-apply": {
+    "code": "GOVTIC-7.3.3.5",
+    "level": "ACTIVITY",
+    "parent": "glpi-sync",
+    "element_id": "Activity_apply"
+  },
+  "glpi-sync-apply-1": {
+    "code": "GOVTIC-7.3.3.5.1",
+    "level": "TASK",
+    "parent": "glpi-sync-apply"
+  },
+  "glpi-webhooks": {
+    "code": "GOVTIC-7.3.4",
+    "level": "PROCESS",
+    "parent": "data-operation"
+  },
+  "glpi-webhooks-validate": {
+    "code": "GOVTIC-7.3.4.1",
+    "level": "ACTIVITY",
+    "parent": "glpi-webhooks",
+    "element_id": "Activity_validate"
+  },
+  "glpi-webhooks-validate-1": {
+    "code": "GOVTIC-7.3.4.1.1",
+    "level": "TASK",
+    "parent": "glpi-webhooks-validate"
+  },
+  "glpi-webhooks-persist": {
+    "code": "GOVTIC-7.3.4.2",
+    "level": "ACTIVITY",
+    "parent": "glpi-webhooks",
+    "element_id": "Activity_persist"
+  },
+  "glpi-webhooks-persist-1": {
+    "code": "GOVTIC-7.3.4.2.1",
+    "level": "TASK",
+    "parent": "glpi-webhooks-persist"
+  },
+  "glpi-webhooks-process": {
+    "code": "GOVTIC-7.3.4.3",
+    "level": "ACTIVITY",
+    "parent": "glpi-webhooks",
+    "element_id": "Activity_process"
+  },
+  "glpi-webhooks-process-1": {
+    "code": "GOVTIC-7.3.4.3.1",
+    "level": "TASK",
+    "parent": "glpi-webhooks-process"
+  },
+  "project-changes": {
+    "code": "GOVTIC-3.1.6",
+    "level": "PROCESS",
+    "parent": "project-work"
+  },
+  "project-changes-request": {
+    "code": "GOVTIC-3.1.6.1",
+    "level": "ACTIVITY",
+    "parent": "project-changes",
+    "element_id": "Activity_request"
+  },
+  "project-changes-request-1": {
+    "code": "GOVTIC-3.1.6.1.1",
+    "level": "TASK",
+    "parent": "project-changes-request"
+  },
+  "project-changes-review": {
+    "code": "GOVTIC-3.1.6.2",
+    "level": "ACTIVITY",
+    "parent": "project-changes",
+    "element_id": "Activity_review"
+  },
+  "project-changes-review-1": {
+    "code": "GOVTIC-3.1.6.2.1",
+    "level": "TASK",
+    "parent": "project-changes-review"
+  },
+  "project-changes-reject": {
+    "code": "GOVTIC-3.1.6.3",
+    "level": "ACTIVITY",
+    "parent": "project-changes",
+    "element_id": "Activity_reject"
+  },
+  "project-changes-reject-1": {
+    "code": "GOVTIC-3.1.6.3.1",
+    "level": "TASK",
+    "parent": "project-changes-reject"
+  },
+  "project-changes-apply": {
+    "code": "GOVTIC-3.1.6.4",
+    "level": "ACTIVITY",
+    "parent": "project-changes",
+    "element_id": "Activity_apply"
+  },
+  "project-changes-apply-1": {
+    "code": "GOVTIC-3.1.6.4.1",
+    "level": "TASK",
+    "parent": "project-changes-apply"
+  },
+  "process-reference-adoption": {
+    "code": "GOVTIC-1.2.3",
+    "level": "PROCESS",
+    "parent": "architecture"
+  },
+  "process-reference-adoption-browse": {
+    "code": "GOVTIC-1.2.3.1",
+    "level": "ACTIVITY",
+    "parent": "process-reference-adoption",
+    "element_id": "Activity_browse"
+  },
+  "process-reference-adoption-browse-1": {
+    "code": "GOVTIC-1.2.3.1.1",
+    "level": "TASK",
+    "parent": "process-reference-adoption-browse"
+  },
+  "process-reference-adoption-scope": {
+    "code": "GOVTIC-1.2.3.2",
+    "level": "ACTIVITY",
+    "parent": "process-reference-adoption",
+    "element_id": "Activity_scope"
+  },
+  "process-reference-adoption-scope-1": {
+    "code": "GOVTIC-1.2.3.2.1",
+    "level": "TASK",
+    "parent": "process-reference-adoption-scope"
+  },
+  "process-reference-adoption-adopt": {
+    "code": "GOVTIC-1.2.3.3",
+    "level": "ACTIVITY",
+    "parent": "process-reference-adoption",
+    "element_id": "Activity_adopt"
+  },
+  "process-reference-adoption-adopt-1": {
+    "code": "GOVTIC-1.2.3.3.1",
+    "level": "TASK",
+    "parent": "process-reference-adoption-adopt"
+  },
+  "process-reference-adoption-manage": {
+    "code": "GOVTIC-1.2.3.4",
+    "level": "ACTIVITY",
+    "parent": "process-reference-adoption",
+    "element_id": "Activity_manage"
+  },
+  "process-reference-adoption-manage-1": {
+    "code": "GOVTIC-1.2.3.4.1",
+    "level": "TASK",
+    "parent": "process-reference-adoption-manage"
+  },
+  "architecture-transition-verify_baseline": {
+    "code": "GOVTIC-1.2.2.6",
+    "level": "ACTIVITY",
+    "parent": "architecture-transition",
+    "element_id": "Activity_verify_baseline"
+  },
+  "architecture-transition-verify_baseline-1": {
+    "code": "GOVTIC-1.2.2.6.1",
+    "level": "TASK",
+    "parent": "architecture-transition-verify_baseline"
+  },
+  "strategic-plan-appraise": {
+    "code": "GOVTIC-2.2.1.5",
+    "level": "ACTIVITY",
+    "parent": "strategic-plan",
+    "element_id": "Activity_appraise"
+  },
+  "strategic-plan-appraise-1": {
+    "code": "GOVTIC-2.2.1.5.1",
+    "level": "TASK",
+    "parent": "strategic-plan-appraise"
+  },
+  "tactical-plan-appraise": {
+    "code": "GOVTIC-2.2.2.5",
+    "level": "ACTIVITY",
+    "parent": "tactical-plan",
+    "element_id": "Activity_appraise"
+  },
+  "tactical-plan-appraise-1": {
+    "code": "GOVTIC-2.2.2.5.1",
+    "level": "TASK",
+    "parent": "tactical-plan-appraise"
+  },
+  "service-levels-approve": {
+    "code": "GOVTIC-3.2.2.6",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_approve"
+  },
+  "service-levels-approve-1": {
+    "code": "GOVTIC-3.2.2.6.1",
+    "level": "TASK",
+    "parent": "service-levels-approve"
+  },
+  "service-levels-measurements": {
+    "code": "GOVTIC-3.2.2.7",
+    "level": "ACTIVITY",
+    "parent": "service-levels",
+    "element_id": "Activity_measurements"
+  },
+  "service-levels-measurements-1": {
+    "code": "GOVTIC-3.2.2.7.1",
+    "level": "TASK",
+    "parent": "service-levels-measurements"
+  },
+  "release-delivery-activate": {
+    "code": "GOVTIC-3.3.2.8",
+    "level": "ACTIVITY",
+    "parent": "release-delivery",
+    "element_id": "Activity_activate"
+  },
+  "release-delivery-activate-1": {
+    "code": "GOVTIC-3.3.2.8.1",
+    "level": "TASK",
+    "parent": "release-delivery-activate"
+  },
+  "compliance-reports-submit": {
+    "code": "GOVTIC-5.2.4.6",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_submit"
+  },
+  "compliance-reports-submit-1": {
+    "code": "GOVTIC-5.2.4.6.1",
+    "level": "TASK",
+    "parent": "compliance-reports-submit"
+  },
+  "compliance-reports-review": {
+    "code": "GOVTIC-5.2.4.7",
+    "level": "ACTIVITY",
+    "parent": "compliance-reports",
+    "element_id": "Activity_review"
+  },
+  "compliance-reports-review-1": {
+    "code": "GOVTIC-5.2.4.7.1",
+    "level": "TASK",
+    "parent": "compliance-reports-review"
+  }
+}

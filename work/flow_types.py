@@ -20,6 +20,7 @@ class FlowType(Protocol):
     model: type[Model]
     # Capability that starts and cancels runs, checked in the subject's unit.
     operate_capability: str
+    reference_process_key: str
 
     def target_date(self, subject) -> date | None: ...
 

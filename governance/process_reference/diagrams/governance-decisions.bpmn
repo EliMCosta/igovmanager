@@ -20,21 +20,21 @@
       <bpmn:documentation>Governance decision to record</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_record" name="Record decision and responsibility">
+    <bpmn:callActivity id="Activity_record" name="Record decision and responsibility" calledElement="Process_governance-decisions-record">
       <bpmn:documentation>Select the governing body, record the decision and assign follow-up responsibility.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_follow" name="Follow implementation">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_follow" name="Follow implementation" calledElement="Process_governance-decisions-follow">
       <bpmn:documentation>Maintain implementation status and supporting information in the decision record.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
-    </bpmn:userTask>
-    <bpmn:userTask id="Activity_close" name="Record implementation or cancellation">
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_close" name="Record implementation or cancellation" calledElement="Process_governance-decisions-close">
       <bpmn:documentation>Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:endEvent id="Event_end" name="Decision followed through implementation">
       <bpmn:documentation>Decision followed through implementation</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
@@ -47,57 +47,58 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_governance-decisions">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1105" height="560" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1075" height="280" />
+        <dc:Bounds x="40" y="40" width="1290" height="560" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1075" height="280" />
+        <dc:Bounds x="70" y="40" width="1260" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1260" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
-        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <dc:Bounds x="127" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="122" y="195" width="87" height="27" />
+          <dc:Bounds x="90" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_record_di" bpmnElement="Activity_record">
-        <dc:Bounds x="279" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_record_di" bpmnElement="Activity_record" isExpanded="false">
+        <dc:Bounds x="276" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow">
-        <dc:Bounds x="464" y="408" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_follow_di" bpmnElement="Activity_follow" isExpanded="false">
+        <dc:Bounds x="486" y="466" width="158" height="88" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close">
-        <dc:Bounds x="649" y="128" width="142" height="84" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close" isExpanded="false">
+        <dc:Bounds x="696" y="186" width="158" height="88" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="887" y="152" width="36" height="36" />
+        <dc:Bounds x="967" y="212" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="862" y="195" width="86" height="40" />
+          <dc:Bounds x="930" y="260" width="110" height="42" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
-        <di:waypoint x="183" y="170" />
-        <di:waypoint x="279" y="170" />
+        <di:waypoint x="163" y="230" />
+        <di:waypoint x="276" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="421" y="170" />
-        <di:waypoint x="440" y="170" />
-        <di:waypoint x="440" y="450" />
-        <di:waypoint x="464" y="450" />
+        <di:waypoint x="434" y="230" />
+        <di:waypoint x="450" y="230" />
+        <di:waypoint x="450" y="80" />
+        <di:waypoint x="470" y="80" />
+        <di:waypoint x="470" y="510" />
+        <di:waypoint x="486" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="450" />
-        <di:waypoint x="630" y="450" />
-        <di:waypoint x="630" y="170" />
-        <di:waypoint x="649" y="170" />
+        <di:waypoint x="644" y="510" />
+        <di:waypoint x="660" y="510" />
+        <di:waypoint x="660" y="94" />
+        <di:waypoint x="680" y="94" />
+        <di:waypoint x="680" y="230" />
+        <di:waypoint x="696" y="230" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="170" />
-        <di:waypoint x="887" y="170" />
+        <di:waypoint x="854" y="230" />
+        <di:waypoint x="967" y="230" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

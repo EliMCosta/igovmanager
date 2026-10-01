@@ -490,7 +490,10 @@ def planning_cycle_detail(request: HttpRequest, pk) -> HttpResponse:
 def planning_team_member_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpResponse:
     cycle = get_object_or_404(PlanningCycle, pk=cycle_pk)
     ensure_cycle_manager(request.user, cycle, action="update" if pk else "create")
-    member = get_object_or_404(PlanningTeamMember, pk=pk, cycle=cycle) if pk else None
+    # A new member knows its cycle before validation: clean() checks the unit against the cycle coverage.
+    member = (
+        get_object_or_404(PlanningTeamMember, pk=pk, cycle=cycle) if pk else PlanningTeamMember(cycle=cycle)
+    )
     unit_queryset = (
         cycle.covered_units.filter(active=True)
         if cycle.scope != "INSTITUTIONAL"

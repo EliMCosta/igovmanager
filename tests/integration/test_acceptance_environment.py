@@ -218,6 +218,24 @@ def test_acceptance_creates_password_admin_and_contingency_with_totp_enrollment(
     assert contingency.check_password("GovTicDemo!2026")
     assert TotpEnrollmentAuthorization.objects.filter(user=contingency).exists()
 
+    # A restart after the enrollment window renews it while nothing is enrolled...
+    from django.utils import timezone
+
+    from core.models import TotpCredential
+
+    TotpEnrollmentAuthorization.objects.filter(user=contingency).update(expires_at=timezone.now())
+    _bootstrap_contingency_admin()
+    assert TotpEnrollmentAuthorization.objects.filter(
+        user=contingency, expires_at__gt=timezone.now()
+    ).exists()
+    # ...and keeps an enrolled authenticator.
+    TotpEnrollmentAuthorization.objects.filter(user=contingency).delete()
+    credential = TotpCredential.objects.create(
+        user=contingency, secret="JBSWY3DPEHPK3PXP", confirmed_at=timezone.now()
+    )
+    _bootstrap_contingency_admin()
+    assert TotpCredential.objects.filter(pk=credential.pk).exists()
+
 
 @pytest.mark.django_db
 def test_acceptance_operator_has_explicit_permissions_without_admin_bypass(monkeypatch, client):

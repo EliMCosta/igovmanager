@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_financial-ledger" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_financial-ledger">
+    <bpmn:participant id="Pool" name="Financial commitment, recognition and payment" processRef="Process_financial-ledger" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_financial-ledger" isExecutable="false">
+    <bpmn:documentation>Record dated financial evidence and linked reversals with cumulative balance, scope and lineage validation.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Authorized financial recorder">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_commit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_recognize</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_pay</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_reverse</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_import</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_method</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Work requested">
+      <bpmn:documentation>Work requested</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_commit" name="Record commitment or adjustment" calledElement="Process_financial-ledger-commit">
+      <bpmn:documentation>Select the contract or direct expense, appropriation and planning budget lineage where required. Record the dated commitment and reference within available authorization. Record an ADJUSTMENT against an open contract balance with a supporting reference. This operation does not charge a plan budget or appropriation; omit those links.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_recognize" name="Recognize the obligation" calledElement="Process_financial-ledger-recognize">
+      <bpmn:documentation>Record SETTLEMENT for delivered goods or services with the accrual month and evidence. Recognition cannot exceed the applicable net commitment at its date and in the same financial scope.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_pay" name="Record payment" calledElement="Process_financial-ledger-pay">
+      <bpmn:documentation>Record PAYMENT with its payment date and supporting reference. Payment cannot exceed the applicable net recognized obligation; preserve the same payee and appropriation scope.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_reverse" name="Correct through a linked reversal" calledElement="Process_financial-ledger-reverse">
+      <bpmn:documentation>Link REVERSAL to the original commitment, settlement or payment, record the reason and date, and respect amounts already reversed and subsequent balances. Reverse downstream amounts first when needed; never remove the source transaction.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_import" name="Preview and import ledger entries" calledElement="Process_financial-ledger-import">
+      <bpmn:documentation>Upload the supported file for a preview using current scope and ledger validation. Inspect each row before choosing to commit. Commit the reviewed file through the importer; each row must still satisfy source scope and financial rules.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_method" name="Entry method?">
+      <bpmn:documentation>Entry method?</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Event_end" name="Work concluded">
+      <bpmn:documentation>Work concluded</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_method" />
+    <bpmn:sequenceFlow id="Flow_2" name="Commitment or adjustment" sourceRef="Gateway_method" targetRef="Activity_commit" />
+    <bpmn:sequenceFlow id="Flow_3" name="Recognition against commitment" sourceRef="Gateway_method" targetRef="Activity_recognize" />
+    <bpmn:sequenceFlow id="Flow_4" name="Payment against recognition" sourceRef="Gateway_method" targetRef="Activity_pay" />
+    <bpmn:sequenceFlow id="Flow_5" name="Reverse a recorded entry" sourceRef="Gateway_method" targetRef="Activity_reverse" />
+    <bpmn:sequenceFlow id="Flow_6" name="Import file" sourceRef="Gateway_method" targetRef="Activity_import" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_commit" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_recognize" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_pay" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_reverse" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_import" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_financial-ledger">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1920" height="380" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1890" height="380" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="127" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="360" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_commit_di" bpmnElement="Activity_commit" isExpanded="false">
+        <dc:Bounds x="486" y="286" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_recognize_di" bpmnElement="Activity_recognize" isExpanded="false">
+        <dc:Bounds x="696" y="286" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_pay_di" bpmnElement="Activity_pay" isExpanded="false">
+        <dc:Bounds x="906" y="286" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_reverse_di" bpmnElement="Activity_reverse" isExpanded="false">
+        <dc:Bounds x="1116" y="286" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_import_di" bpmnElement="Activity_import" isExpanded="false">
+        <dc:Bounds x="1326" y="286" width="158" height="88" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_method_di" bpmnElement="Gateway_method">
+        <dc:Bounds x="330" y="305" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="367" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1597" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1560" y="360" width="110" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="163" y="330" />
+        <di:waypoint x="330" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="380" y="330" />
+        <di:waypoint x="486" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="376" y="256" width="168" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="380" y="330" />
+        <di:waypoint x="396" y="330" />
+        <di:waypoint x="396" y="80" />
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="680" y="330" />
+        <di:waypoint x="696" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="480" y="50" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="380" y="330" />
+        <di:waypoint x="396" y="330" />
+        <di:waypoint x="396" y="116" />
+        <di:waypoint x="890" y="116" />
+        <di:waypoint x="890" y="330" />
+        <di:waypoint x="906" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="585" y="86" width="170" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="380" y="330" />
+        <di:waypoint x="396" y="330" />
+        <di:waypoint x="396" y="152" />
+        <di:waypoint x="1100" y="152" />
+        <di:waypoint x="1100" y="330" />
+        <di:waypoint x="1116" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="691" y="122" width="168" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="380" y="330" />
+        <di:waypoint x="396" y="330" />
+        <di:waypoint x="396" y="188" />
+        <di:waypoint x="1310" y="188" />
+        <di:waypoint x="1310" y="330" />
+        <di:waypoint x="1326" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="841.5" y="158" width="77" height="26" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="644" y="330" />
+        <di:waypoint x="660" y="330" />
+        <di:waypoint x="660" y="224" />
+        <di:waypoint x="1581" y="224" />
+        <di:waypoint x="1581" y="330" />
+        <di:waypoint x="1597" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="854" y="330" />
+        <di:waypoint x="870" y="330" />
+        <di:waypoint x="870" y="238" />
+        <di:waypoint x="1581" y="238" />
+        <di:waypoint x="1581" y="330" />
+        <di:waypoint x="1597" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1064" y="330" />
+        <di:waypoint x="1080" y="330" />
+        <di:waypoint x="1080" y="252" />
+        <di:waypoint x="1581" y="252" />
+        <di:waypoint x="1581" y="330" />
+        <di:waypoint x="1597" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1274" y="330" />
+        <di:waypoint x="1290" y="330" />
+        <di:waypoint x="1290" y="266" />
+        <di:waypoint x="1581" y="266" />
+        <di:waypoint x="1581" y="330" />
+        <di:waypoint x="1597" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1484" y="330" />
+        <di:waypoint x="1597" y="330" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

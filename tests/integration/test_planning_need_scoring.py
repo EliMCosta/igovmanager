@@ -9,7 +9,12 @@ from governance.models import (
     PlanningNeedScore,
     PlanningPriorityCriterion,
 )
-from governance.services.planning import add_default_priority_criteria, consolidate_need_campaign
+from governance.services.planning import (
+    add_default_priority_criteria,
+    consolidate_need_campaign,
+    override_need_rank,
+    score_need,
+)
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
@@ -48,6 +53,33 @@ def test_consolidation_lists_every_unscored_need(planning_case):
     with pytest.raises(ValidationError) as error:
         consolidate_need_campaign(need.campaign, manager)
     assert need.code in " ".join(error.value.messages)
+
+
+def test_changing_scores_criteria_or_ranks_requires_consolidating_again(planning_case):
+    manager, _approver, _cycle, foundation, need, _revision, _action = planning_case
+    _scoring_state(need, foundation)
+    campaign = need.campaign
+
+    def consolidated_again():
+        consolidate_need_campaign(campaign, manager)
+        campaign.refresh_from_db()
+        assert campaign.state == "CONSOLIDATED"
+
+    def invalidated():
+        campaign.refresh_from_db()
+        return campaign.state == "CLOSED"
+
+    consolidated_again()
+    criteria = list(PlanningPriorityCriterion.objects.filter(foundation_id=foundation.pk))
+    score_need(need, manager, {criterion.code: (2, "Rescored") for criterion in criteria})
+    assert invalidated()
+    consolidated_again()
+    criteria[0].description = "Clarified"
+    criteria[0].save()
+    assert invalidated()
+    consolidated_again()
+    override_need_rank(need, manager, rank=2, reason="Committee decision.")
+    assert invalidated()
 
 
 def test_default_gut_criteria(planning_case):

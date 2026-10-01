@@ -12,6 +12,7 @@ from work.flow_types import register_flow_type
 
 class ProcurementFlow:
     code = "procurement"
+    reference_process_key = "procurement-flow"
     label = gettext_lazy("Procurement")
     operate_capability = CapabilityCode.PLANNING_MANAGE
 
@@ -58,6 +59,7 @@ class ProcurementFlow:
 
 class ContractRenewalFlow:
     code = "contract-renewal"
+    reference_process_key = "contract-renewal"
     label = gettext_lazy("Contract renewal")
     operate_capability = CapabilityCode.CONTRACTS_MANAGE
 

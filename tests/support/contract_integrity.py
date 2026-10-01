@@ -17,6 +17,7 @@ from governance.models import (
     ReferenceValue,
     Supplier,
 )
+from tests.support.planning_helpers import month_period as month_period
 from tests.support.planning_helpers import plan_execution
 
 
@@ -107,12 +108,3 @@ def concurrently(count, action):
 
     with ThreadPoolExecutor(max_workers=count) as pool:
         return list(pool.map(run, range(count)))
-
-
-def month_period(day):
-    """Monitoring period covering the calendar month of ``day``."""
-    start = day.replace(day=1)
-    return {
-        "period_start": start,
-        "period_end": (start + timedelta(days=32)).replace(day=1) - timedelta(days=1),
-    }

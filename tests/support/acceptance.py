@@ -207,8 +207,18 @@ def _bootstrap_contingency_admin() -> None:
         CONTINGENCY_ADMIN_USERNAME,
     )
     os.environ["LOCAL_ADMIN_PASSWORD"] = _password("ACCEPTANCE_CONTINGENCY_PASSWORD")
+    from core.mfa import enrollment_authorizations
+    from core.models import TotpCredential
+
+    # The environment may restart after the enrollment window: renew it only while nothing is enrolled.
+    user = get_user_model().objects.filter(username=os.environ["LOCAL_ADMIN_USERNAME"]).first()
+    renew = (
+        user is not None
+        and not TotpCredential.objects.filter(user=user).exists()
+        and not enrollment_authorizations(user).exists()
+    )
     try:
-        call_command("bootstrap_admin")
+        call_command("bootstrap_admin", reset_mfa=renew)
     finally:
         if previous_username is None:
             os.environ.pop("LOCAL_ADMIN_USERNAME", None)
