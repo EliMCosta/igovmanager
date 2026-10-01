@@ -415,6 +415,25 @@ def objective_tree(objective, revision, indicators, user, cycle):
             operational.ui_actions = actions(operational.actions.all())
 
 
+def _budget_ledger(item, user, values, links):
+    """What the ledger charged to a budget item and its earlier revisions, and where to see the entries."""
+    from core.localization import format_money
+    from core.navigation import can_read_navigation
+    from governance.services.contracts import item_totals
+
+    totals = item_totals(item, user=user)
+    values = [
+        *values,
+        (gettext("Committed"), format_money(totals["committed"])),
+        (gettext("Recognized"), format_money(totals["settled"])),
+        (gettext("Paid"), format_money(totals["paid"])),
+    ]
+    if can_read_navigation(user, "finance"):
+        url = reverse("management:finance-entry-list") + "?" + urlencode({"item": item.pk})
+        links = [*links, (gettext("Financial entries"), url)]
+    return values, links
+
+
 def content_groups(key, parent, user, cycle, editable):
     result = []
     if not parent:
@@ -480,6 +499,9 @@ def content_groups(key, parent, user, cycle, editable):
                         ", ".join(str(x) for x in related_items(item, f.name, user, cycle)) or "—",
                     )
                 )
+            links = relation_links(item, user, cycle)
+            if kind == "budget" and item.action_id:
+                values, links = _budget_ledger(item, user, values, links)
             rows.append(
                 {
                     "item": item,
@@ -489,7 +511,7 @@ def content_groups(key, parent, user, cycle, editable):
                     or getattr(item, "code", None)
                     or str(item),
                     "values": values,
-                    "links": relation_links(item, user, cycle),
+                    "links": links,
                     "linked_risk_visible": bool(
                         kind == "risk"
                         and item.linked_risk_id
@@ -1159,7 +1181,7 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     else None,
                     # Money beside effort: the action's budget and what contracts charged, to the period end.
                     "contract_budget": [
-                        {"item": budget, **item_totals(budget, until=period.period_end)}
+                        {"item": budget, **item_totals(budget, until=period.period_end, user=user)}
                         for budget in item.budget_items.filter(pk__in=visible_budget).order_by(
                             "fiscal_year", "category"
                         )
@@ -1167,7 +1189,9 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     if kind == "action"
                     else [],
                     # Budget items show what the ledger charged them, to the period end.
-                    "ledger": item_totals(item, until=period.period_end) if kind == "budget" else None,
+                    "ledger": item_totals(item, until=period.period_end, user=user)
+                    if kind == "budget"
+                    else None,
                     "kr": (
                         item.key_result(update.measurement, today=period.period_end)
                         if kind == "indicator" and update

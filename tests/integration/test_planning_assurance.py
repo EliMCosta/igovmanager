@@ -612,3 +612,67 @@ def test_contracts_commit_within_their_procurement_projection(planning_case):
     # An allocation awaiting distribution leaves the item's amount as the only limit.
     m.PlanningProcurementAllocation.objects.filter(procurement=record).update(budget_item=None)
     commit("1000", "NE-2")
+
+
+def test_procurement_in_selection_survives_a_new_plan_revision(planning_case):
+    manager = planning_case[0]
+    revision, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment)
+    value.save_record(manager, record, {"state": "SELECTION"})
+    authorized = "A current approved tactical or consolidated plan must authorize the acquisition."
+    assert authorized not in assurance.procurement_issues(record)
+
+    replacement = planning.create_plan_revision(revision.plan, manager)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=replacement.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=replacement)
+    assert authorized not in assurance.procurement_issues(record)
+
+    # Dropping the action from the revision in force withdraws the authorization.
+    m.PlanningAction.objects.filter(plan_revision=replacement).update(predecessor_action=None)
+    assert authorized in assurance.procurement_issues(record)
+
+
+def test_procurement_projections_and_other_commitments_share_the_item(planning_case):
+    manager, *_, need, revision, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    item = action.budget_items.get()
+    selected = procurement(planning_case, assessment, amount=60000)
+    value.save_record(manager, selected, {"state": "SELECTION"})
+    appropriation = m.BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit=need.unit,
+        code="IT-RES",
+        name="IT",
+        initial_amount=Decimal("500000"),
+    )
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=appropriation)
+    item.refresh_from_db()
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+
+    def direct(amount, reference):
+        return m.FinancialEntry.objects.create(
+            supplier=supplier,
+            description="Licences",
+            budget_item=item,
+            entry_type="COMMITMENT",
+            amount=Decimal(amount),
+            reference=reference,
+            occurred_on=timezone.localdate(),
+            fiscal_year=item.fiscal_year,
+        )
+
+    # The item allows 100000; the procurement in supplier selection reserves 60000 of it.
+    with pytest.raises(ValidationError, match="procurements in supplier selection"):
+        direct("40000.01", "NE-OVER")
+    direct("40000", "NE-1")
+
+    # A new procurement finds the item used by the projection and the direct expense.
+    other = procurement(planning_case, assessment, amount=1)
+    assert any("budget of action" in issue for issue in assurance.procurement_issues(other))
+
+    # A wrong allocation is removed while the procurement prepares, and kept after selection.
+    assurance.delete_allocation(manager, other.allocations.get())
+    assert not other.allocations.exists()
+    with pytest.raises(ValidationError, match="after supplier selection"):
+        assurance.delete_allocation(manager, selected.allocations.get())

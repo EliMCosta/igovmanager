@@ -221,7 +221,10 @@ def test_deleted_draft_with_only_cancellation_in_window_has_partial_history(docu
     assert execution.coverage == ExecutionCoverage.PARTIAL
     assert execution.started_at is None
     result = monitoring.compute(
-        ProcessExecution.objects.filter(pk=execution.pk), "CANCELLED", cutoff.date(), timezone.localdate()
+        ProcessExecution.objects.filter(pk=execution.pk),
+        "CANCELLED",
+        timezone.localdate(cutoff),
+        timezone.localdate(),
     )
     assert result["value"] == 1
 

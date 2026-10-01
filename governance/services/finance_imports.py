@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
+from core.module_access import current_availability
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.services.finance import appropriations_for, contracts_for, in_force_items
@@ -116,7 +117,9 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
     if not amount.is_finite():
         raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"]))
     occurred_on = _date(data["occurred_on"], gettext("date"))
-    fiscal_year = int(data["fiscal_year"]) if data.get("fiscal_year", "").isdigit() else occurred_on.year
+    if data.get("fiscal_year", "") and not data["fiscal_year"].isdigit():
+        raise ValidationError(gettext("Invalid fiscal year: {value0}.").format(value0=data["fiscal_year"]))
+    fiscal_year = int(data["fiscal_year"]) if data.get("fiscal_year") else occurred_on.year
     entry = m.FinancialEntry(
         entry_type=entry_type,
         reference=data["reference"],
@@ -129,6 +132,10 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
         accrual_period=_date(data.get("accrual_month", ""), gettext("accrual month"), month=True),
     )
     if number := data.get("contract", ""):
+        if not current_availability().enabled("contracts-register"):
+            raise ValidationError(
+                gettext("The contracts module is disabled; import expenses without a contract.")
+            )
         code, _, year = number.partition("/")
         contracts = contracts_for(user).filter(number=code)
         contracts = (
@@ -143,9 +150,16 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
             raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
         entry.contract = contract
     elif tax_id := data.get("supplier_tax_id", ""):
-        entry.supplier = m.Supplier.objects.filter(tax_id=tax_id).first()
-        if entry.supplier is None:
+        suppliers = list(m.Supplier.objects.filter(tax_id=tax_id)[:2])
+        if not suppliers:
             raise ValidationError(gettext("Supplier not found: {value0}.").format(value0=tax_id))
+        if len(suppliers) > 1:
+            raise ValidationError(
+                gettext("Several suppliers share the tax ID {value0}; record this expense on screen.").format(
+                    value0=tax_id
+                )
+            )
+        entry.supplier = suppliers[0]
     if code := data.get("appropriation", ""):
         entry.appropriation = (
             appropriations_for(user, "create").filter(code=code, fiscal_year=fiscal_year).first()
@@ -168,9 +182,16 @@ def _build(user, data: dict[str, str]) -> m.FinancialEntry:
             if entry.contract_id
             else sources.filter(contract__isnull=True, supplier=entry.supplier)
         )
-        entry.reversal_of = sources.order_by("-occurred_on").first()
-        if entry.reversal_of is None:
+        sources = list(sources[:2])
+        if not sources:
             raise ValidationError(gettext("Original entry not found: {value0}.").format(value0=original))
+        if len(sources) > 1:
+            raise ValidationError(
+                gettext("Several entries share the reference {value0}; reverse it on screen.").format(
+                    value0=original
+                )
+            )
+        entry.reversal_of = sources[0]
         entry.supplier, entry.appropriation = entry.reversal_of.supplier, entry.reversal_of.appropriation
     if (
         not entry.contract_id

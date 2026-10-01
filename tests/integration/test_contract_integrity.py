@@ -11,6 +11,7 @@ from core.permissions import has_action_capability
 from governance.models import (
     Contract,
     ContractAssignment,
+    ContractInstrument,
     ContractPerformanceReview,
     FinancialEntry,
     Supplier,
@@ -397,3 +398,92 @@ def test_periodic_monitoring_cannot_overlap_but_deliveries_may(measured_contract
         record("ONE_OFF", month["period_end"], month["period_start"]).full_clean()
     for kind in ("ONE_OFF", "ON_DEMAND"):
         record(kind, month["period_start"], month["period_start"]).full_clean()
+
+
+def test_extension_reopens_the_renewal_cycle(contract_case):
+    _, _, contract = contract_case
+    Contract.objects.filter(pk=contract.pk).update(renewal_started_at=timezone.localdate())
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ADDENDUM",
+        sequence=1,
+        start_date=contract.current_end_date + timedelta(days=1),
+        end_date=contract.current_end_date + timedelta(days=365),
+    )
+    contract.refresh_from_db()
+    assert contract.renewal_started_at is None
+
+
+def test_closed_contract_takes_no_new_records(client, contract_case):
+    actor, supplier, contract = contract_case
+    close_contract(
+        actor=actor, contract=contract, reason="Completed", objectives="Delivered.", lessons_learned="None."
+    )
+    client.force_login(actor)
+    assert client.get(reverse("management:instrument-create", args=[contract.pk])).status_code == 403
+    response = client.post(
+        "/api/v1/portfolio/instruments/",
+        {"contract": str(contract.pk), "instrument_type": "ADDENDUM", "sequence": 1},
+        content_type="application/json",
+    )
+    assert response.status_code == 400, response.content
+    [draft] = ContractPerformanceReview.objects.bulk_create(
+        [
+            ContractPerformanceReview(
+                contract=contract,
+                prepared_by=actor,
+                kind="PERIODIC",
+                period_start=date(2026, 1, 1),
+                period_end=date(2026, 1, 31),
+                summary="Monitoring",
+                gross_amount=Decimal("100"),
+                recommendation="ACCEPT",
+            )
+        ]
+    )
+    assert client.post(reverse("management:contract-review-delete", args=[draft.pk])).status_code == 403
+    assert client.delete(f"/api/v1/portfolio/contract-performance-reviews/{draft.pk}/").status_code == 400
+    assert ContractPerformanceReview.objects.filter(pk=draft.pk).exists()
+
+
+def test_contract_supplier_is_fixed_once_it_has_history(contract_case):
+    _, supplier, contract = contract_case
+    other = Supplier.objects.create(legal_name="Another supplier")
+    contract.supplier = other
+    contract.full_clean()
+    contract.supplier = supplier
+    financial_entry(contract, "COMMITMENT", "10", "NE-1")
+    contract.supplier = other
+    with pytest.raises(ValidationError, match="supplier cannot change"):
+        contract.full_clean()
+
+
+def test_periodic_monitoring_comes_due_and_drafts_can_be_deleted(client, contract_case, user_factory):
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    actor, _, contract = contract_case
+    ContractAssignment.objects.create(contract=contract, role="INSPECTOR", user=actor, name="Inspector")
+    today = timezone.localdate()
+    [last] = ContractPerformanceReview.objects.bulk_create(
+        [
+            ContractPerformanceReview(
+                contract=contract,
+                prepared_by=actor,
+                kind="PERIODIC",
+                period_start=today - timedelta(days=70),
+                period_end=today - timedelta(days=41),
+                summary="Monitoring",
+                gross_amount=Decimal("100"),
+                recommendation="ACCEPT",
+            )
+        ]
+    )
+    states = [item["state"] for item in collect_open_responsibilities(actor)["tasks"]]
+    assert "Execution monitoring due" in states
+
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit))
+    url = reverse("management:contract-review-delete", args=[last.pk])
+    assert client.post(url).status_code == 403
+    client.force_login(actor)
+    assert client.post(url).status_code == 302
+    assert not ContractPerformanceReview.objects.filter(pk=last.pk).exists()

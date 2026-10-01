@@ -11,12 +11,13 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, CapabilityCode
+from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from governance.forms import (
@@ -146,9 +147,12 @@ def appropriation_detail(request: HttpRequest, pk) -> HttpResponse:
             appropriation=appropriation,
             row=row,
             movements=[(movement, movement.signed_amount(appropriation)) for movement in movements],
-            budget_items=finance.in_force_items()
-            .filter(appropriation=appropriation)
-            .select_related("action", "plan_revision__plan"),
+            budget_items=_with_totals(
+                finance.in_force_items()
+                .filter(appropriation=appropriation)
+                .select_related("action", "plan_revision__plan"),
+                request.user,
+            ),
             entries=finance.entries_for(request.user)
             .filter(appropriation=appropriation)
             .select_related("contract__supplier", "supplier")[:50],
@@ -258,10 +262,21 @@ def export_appropriations(request: HttpRequest) -> HttpResponse:
     return _workbook(request, data, headers, gettext("Appropriations"), f"appropriations-{year}")
 
 
-def _workbook(request, rows, headers, title, basename) -> HttpResponse:
+def _with_totals(items, user) -> list:
+    from governance.services.contracts import item_totals
+
+    items = list(items)
+    for item in items:
+        item.totals = item_totals(item, user=user)
+    return items
+
+
+def _workbook(
+    request, rows, headers, title, basename, object_type="governance.budgetappropriation"
+) -> HttpResponse:
     AuditEvent.append(
         action="EXPORT",
-        object_type="governance.budgetappropriation",
+        object_type=object_type,
         object_id="",
         actor=request.user,
         metadata={"spreadsheet": basename},
@@ -282,8 +297,14 @@ def entry_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     entry_type = entry_type if entry_type in FinancialEntryType.values else ""
     scope = scope if scope in {"contract", "direct"} else ""
+    item = request.GET.get("item", "").strip()
     entries = finance.filter_entries(
-        finance.entries_for(request.user), year=year, entry_type=entry_type, query=query, scope=scope
+        finance.entries_for(request.user),
+        year=year,
+        entry_type=entry_type,
+        query=query,
+        scope=scope,
+        item=item,
     ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action")
     page = _page(request, entries.order_by("-occurred_on", "reference"))
     current = timezone.localdate().year
@@ -310,7 +331,9 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             year or None,
             dict(FinancialEntryType.choices).get(entry_type),
             dict(scopes).get(scope),
+            gettext("plan budget item") if item else None,
         ],
+        hidden={"item": item},
     )
     from governance.services.export_registry import can_export
 
@@ -323,6 +346,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             "entries",
             page=page,
             can_create=_can(request.user, "create"),
+            can_update=_can(request.user, "update"),
             can_import=_can(request.user, "import"),
             can_export=can_export(request.user, "FINANCIAL_ENTRIES"),
             **filters,
@@ -422,7 +446,8 @@ def projection(request: HttpRequest, basis: str) -> HttpResponse:
             data=finance.projection(request.user, year, basis),
             current_month=finance.current_month(),
             payment_term=finance.organization_settings().payment_term_days,
-            can_adjust=_can(request.user, "update"),
+            # Adjusting a month creates its forecast.
+            can_adjust=_can(request.user, "create"),
             can_export=_can(request.user, "export"),
         ),
     )
@@ -459,7 +484,7 @@ def export_projection(request: HttpRequest) -> HttpResponse:
     title = (
         gettext("Projected accrual budget") if basis == finance.ACCRUAL else gettext("Projected cash flow")
     )
-    return _workbook(request, rows, headers, title, f"{basis}-{year}")
+    return _workbook(request, rows, headers, title, f"{basis}-{year}", "governance.financialentry")
 
 
 @navigation_read_required("finance")
@@ -514,8 +539,8 @@ def forecast_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if existing is not None:
             return redirect(
                 reverse("management:finance-forecast-edit", args=[existing.pk])
-                + "?next="
-                + _safe_next(request, "")
+                + "?"
+                + urlencode({"next": _safe_next(request, "")})
             )
     form = FinancialForecastForm(
         request.POST or None,
@@ -565,10 +590,12 @@ def forecast_delete(request: HttpRequest, pk) -> HttpResponse:
 
 
 def contract_schedule_context(request: HttpRequest, contract: Contract) -> dict | None:
-    """The contract detail's monthly schedule, for readers of budget and finance."""
+    """The contract detail's monthly schedule, for readers of budget and finance while the module is on."""
+    if not availability_for_request(request).enabled("finance"):
+        return None
     year = _year(request)
     schedule = finance.contract_finance(contract, request.user, year)
     if schedule is None:
         return None
-    schedule["can_adjust"] = _can(request.user, "update", contract.unit_id)
+    schedule["can_adjust"] = _can(request.user, "create", contract.unit_id)
     return schedule

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 from django.db.models import Case, DecimalField, F, Q, Sum, When
 from django.db.models.functions import TruncMonth
@@ -104,8 +105,14 @@ def entries_for(user, action: str = "read"):
     return _scoped(user, ("entries", action), build)
 
 
-def filter_entries(entries, *, year="", entry_type="", query="", scope=""):
+def filter_entries(entries, *, year="", entry_type="", query="", scope="", item=""):
     """The ledger filters shared by the list and its export."""
+    if item:
+        from governance.services.contracts import budget_item_lineage
+
+        # A plan budget item and its earlier revisions; an unknown item lists nothing.
+        found = m.PlanningBudgetItem.objects.filter(pk=item).first() if _is_uuid(item) else None
+        entries = entries.filter(budget_item__in=budget_item_lineage(found)) if found else entries.none()
     if str(year).isdigit():
         entries = entries.filter(fiscal_year=int(year))
     if entry_type:
@@ -124,6 +131,14 @@ def filter_entries(entries, *, year="", entry_type="", query="", scope=""):
             | Q(appropriation__code__icontains=query)
         )
     return entries
+
+
+def _is_uuid(value) -> bool:
+    try:
+        UUID(str(value))
+    except ValueError:
+        return False
+    return True
 
 
 def forecasts_for(user, action: str = "read"):
@@ -553,7 +568,8 @@ def cash_rows(user, year: int) -> list[dict]:
         if not any(cell["value"] for cell in cells):
             continue
         group, label = labels.get(key) or (key[0], payees[key][0])
-        rows.append({"group": group, "label": label, "object": objects.get(key), "cells": cells})
+        obj = objects.get(key) or (payees[key][1] if key in payees else None)
+        rows.append({"group": group, "label": label, "object": obj, "cells": cells})
     return rows
 
 
@@ -702,13 +718,19 @@ def alerts(user, year: int) -> list[dict]:
         if total > 0:
             overdue[key] = total
     payees = _payees(overdue)
+    # Expenses without a contract belong to their appropriation's unit.
+    direct_units = dict(
+        m.BudgetAppropriation.objects.filter(
+            pk__in={key[2] for key in overdue if key[0] == "direct"}
+        ).values_list("pk", "unit_id")
+    )
     for key, total in overdue.items():
         label, contract = payees[key]
         found.append(
             {
                 "kind": "overdue",
                 "object": contract,
-                "unit_id": contract.unit_id if contract else None,
+                "unit_id": contract.unit_id if contract else direct_units.get(key[2]),
                 "message": gettext("{value0}: {value1} recognized and overdue for payment.").format(
                     value0=label, value1=format_money(total)
                 ),

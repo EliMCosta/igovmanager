@@ -531,10 +531,10 @@
     card.querySelectorAll("[data-dependency-trigger]").forEach(initializeDependencyPopover);
     if (!card.querySelector("[data-card-handle]")) return;
     card.draggable = true;
-    card.querySelectorAll("h4 a").forEach(link => { link.draggable = false; });
-    // Leave form controls and text selection inside the actions panel native.
+    card.querySelectorAll("a").forEach(link => { link.draggable = false; });
+    // The whole card drags; only text entry and the open dependency popover stay native.
     card.addEventListener("pointerdown", event => {
-      card.draggable = !event.target.closest("details, button, input, select, textarea, a:not(h4 a), [contenteditable]");
+      card.draggable = !event.target.closest("input, select, textarea, [contenteditable], [popover]");
     });
   };
   board.querySelectorAll("[data-task]").forEach(initializeCard);

@@ -130,6 +130,11 @@ urlpatterns = [
         planning_assurance_views.allocation,
         name="planning-allocation-edit",
     ),
+    path(
+        "management/planning/procurements/<uuid:procurement_pk>/allocations/<uuid:pk>/delete/",
+        planning_assurance_views.allocation_delete,
+        name="planning-allocation-delete",
+    ),
     path("governance/architecture/", architecture_views.workspace, name="architecture"),
     path("governance/architecture/matrices/", architecture_views.matrices, name="architecture-matrices"),
     path("governance/architecture/graph/", architecture_views.graph, name="architecture-graph"),
@@ -694,6 +699,11 @@ urlpatterns = [
         "portfolio/contracts/performance-reviews/<uuid:pk>/reassign/",
         contracts.contract_review_reassign,
         name="contract-review-reassign",
+    ),
+    path(
+        "portfolio/contracts/performance-reviews/<uuid:pk>/delete/",
+        contracts.contract_review_delete,
+        name="contract-review-delete",
     ),
     path("management/strategy/", planning.planning_list, name="planning-list"),
     path(

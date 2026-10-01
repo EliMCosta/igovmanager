@@ -472,6 +472,7 @@ READ_RULES = {
         _CODE.GOVERNANCE_MANAGE,
         _CODE.COMPLIANCE_VIEW,
         _CODE.COMPLIANCE_ASSURANCE_READ,
+        _CODE.BUDGET_MANAGE,
         action="export",
     ),
     "settings-flows": _read(_CODE.SETTINGS_FLOWS_MANAGE, action="update", global_only=True),
@@ -1297,6 +1298,7 @@ for _assurance_route in (
     "planning-authority",
     "planning-allocation-create",
     "planning-allocation-edit",
+    "planning-allocation-delete",
 ):
     _route("management", _assurance_route, "planning", local_item="planning-cycles")
 _route("management", "topology-inventory-list", "topology", gettext_lazy("Topology Inventory"))
@@ -1412,6 +1414,7 @@ _routes(
         "contract-review-return",
         "contract-review-approve",
         "contract-review-reassign",
+        "contract-review-delete",
         "export-create",
     ),
 )
@@ -1457,6 +1460,7 @@ for _route_name in (
     "contract-review-return",
     "contract-review-approve",
     "contract-review-reassign",
+    "contract-review-delete",
 ):
     _route("management", _route_name, "contracts", local_item="contract-reviews")
 _route("management", "export-list", "exports", gettext_lazy("Exports"))
@@ -2754,6 +2758,7 @@ for _tactical_route in (
     "planning-solution-select",
     "planning-allocation-create",
     "planning-allocation-edit",
+    "planning-allocation-delete",
     "planning-value-list",
     "planning-value-create",
     "planning-value-detail",
@@ -2781,6 +2786,7 @@ for _value_route in (
     "planning-benefit-review",
     "planning-allocation-create",
     "planning-allocation-edit",
+    "planning-allocation-delete",
 ):
     ROUTES[("management", _value_route)] = replace(
         ROUTES[("management", _value_route)], local_item="planning-value"

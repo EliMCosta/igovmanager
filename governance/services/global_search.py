@@ -69,6 +69,28 @@ def _contracts(user, query):
     ]
 
 
+def _suppliers(user, query):
+    from governance.services.contracts import scoped_suppliers
+
+    suppliers = scoped_suppliers(user).filter(
+        Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(tax_id__icontains=query)
+    )[:RESULTS_PER_TYPE]
+    return [
+        (supplier.legal_name, reverse("management:supplier-detail", args=[supplier.pk]))
+        for supplier in suppliers
+    ]
+
+
+def _appropriations(user, query):
+    from governance.services.finance import appropriations_for
+
+    appropriations = appropriations_for(user).filter(Q(code__icontains=query) | Q(name__icontains=query))
+    return [
+        (str(appropriation), reverse("management:finance-appropriation-detail", args=[appropriation.pk]))
+        for appropriation in appropriations.order_by("-fiscal_year", "code")[:RESULTS_PER_TYPE]
+    ]
+
+
 def _risks(user, query):
     from governance.services.institutional_risks import visible_risks
 
@@ -104,6 +126,16 @@ PROVIDERS = (
     ),
     SearchProvider(
         "contracts", gettext_lazy("Contracts"), "contracts", ("management", "contract-list"), _contracts
+    ),
+    SearchProvider(
+        "suppliers", gettext_lazy("Suppliers"), "suppliers", ("management", "supplier-list"), _suppliers
+    ),
+    SearchProvider(
+        "appropriations",
+        gettext_lazy("Budget appropriations"),
+        "finance",
+        ("management", "finance-appropriation-list"),
+        _appropriations,
     ),
     SearchProvider("risks", gettext_lazy("Risks"), "risks", ("management", "risk-list"), _risks),
     SearchProvider(

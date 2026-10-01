@@ -93,7 +93,6 @@ from governance.models import (
     Service,
     Supplier,
     SupplierEvaluation,
-    SupplierStatus,
     TopologyEdge,
     TopologyNode,
 )
@@ -1112,18 +1111,6 @@ class SupplierForm(StyledModelForm):
         self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
         self.fields["blocked_until"].help_text = gettext("Leave empty for a block without an end date.")
 
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("status") != SupplierStatus.BLOCKED:
-            # Lifting the block clears it, so a later block starts from a fresh record.
-            cleaned.update(sanction="", sanction_reason="", sanction_reference="", blocked_until=None)
-        else:
-            if not cleaned.get("sanction"):
-                self.add_error("sanction", gettext("A block needs its legal basis (Lei 14.133, art. 156)."))
-            if not (cleaned.get("sanction_reason") or "").strip():
-                self.add_error("sanction_reason", gettext("Explain the reason for the block."))
-        return cleaned
-
     class Meta:
         model = Supplier
         fields = "__all__"
@@ -1603,9 +1590,15 @@ class FinancialEntryForm(StyledModelForm):
         if self.instance.budget_item_id:
             items = items | type(self.instance.budget_item).objects.filter(pk=self.instance.budget_item_id)
         self._limit_budget_items(items)
-        # ponytail: contract entries choose among the appropriations of the contract's unit.
-        unit_id = self.instance.contract.unit_id if self.instance.contract_id else None
-        self._limit_appropriations(BudgetAppropriation.objects.filter(unit_id=unit_id))
+        from core.module_access import current_availability
+
+        if self.instance.contract_id and not current_availability().enabled("finance"):
+            # Without budget and finance, the entry charges the plan budget item only.
+            del self.fields["appropriation"]
+        else:
+            # ponytail: contract entries choose among the appropriations of the contract's unit.
+            unit_id = self.instance.contract.unit_id if self.instance.contract_id else None
+            self._limit_appropriations(BudgetAppropriation.objects.filter(unit_id=unit_id))
         if "performance_review" in self.fields:
             self.fields["performance_review"].queryset = ContractPerformanceReview.objects.filter(
                 contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
@@ -1712,6 +1705,7 @@ class DirectFinancialEntryForm(FinancialEntryForm):
             PlanningBudgetItem.objects.filter(
                 plan_revision__state="APPROVED",
                 fiscal_year__in=appropriations.values("fiscal_year"),
+                action__isnull=False,
             )
             .exclude(plan_revision__plan__kind="STRATEGIC")
             .select_related("action")

@@ -92,10 +92,35 @@ class BudgetAppropriation(TimeStampedUUIDModel):
         self.code = self.code.strip()
         self.expense_nature = normalize_expense_nature(self.expense_nature)
         if self.pk and self.initial_amount is not None:
-            previous = type(self).objects.filter(pk=self.pk).values_list("fiscal_year", flat=True).first()
-            if previous is not None and previous != self.fiscal_year and self.financial_entries.exists():
+            previous = type(self).objects.filter(pk=self.pk).values("fiscal_year", "unit_id").first()
+            # Entries, plan budget items, forecasts and transfers all hold to the appropriation's year.
+            if (
+                previous is not None
+                and previous["fiscal_year"] != self.fiscal_year
+                and (
+                    self.financial_entries.exists()
+                    or self.budget_items.exists()
+                    or self.forecasts.exists()
+                    or self.movements.exists()
+                    or self.incoming_transfers.exists()
+                )
+            ):
                 raise ValidationError(
-                    {"fiscal_year": gettext("An appropriation with entries cannot change its fiscal year.")}
+                    {
+                        "fiscal_year": gettext(
+                            "An appropriation with entries, budget items, forecasts or movements "
+                            "cannot change its fiscal year."
+                        )
+                    }
+                )
+            # Its unit scopes the expenses charged to it.
+            if (
+                previous is not None
+                and previous["unit_id"] != self.unit_id
+                and self.financial_entries.exists()
+            ):
+                raise ValidationError(
+                    {"unit": gettext("An appropriation with entries cannot change its unit.")}
                 )
             if self.initial_amount + self.movement_total() < self.committed():
                 raise ValidationError(

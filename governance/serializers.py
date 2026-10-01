@@ -819,6 +819,17 @@ class PlanningBudgetItemSerializer(PlanningStrategicThemeSerializer):
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningBudgetItem
 
+    def validate_appropriation(self, value):
+        # Like the form: a planner links only appropriations they can read.
+        from governance.services.finance import appropriations_for
+
+        request = self.context.get("request")
+        if value is None or value.pk == getattr(self.instance, "appropriation_id", None):
+            return value
+        if request is None or not appropriations_for(request.user).filter(pk=value.pk).exists():
+            raise serializers.ValidationError(gettext("The appropriation is outside the scope of your unit."))
+        return value
+
 
 class PlanningCriticalSuccessFactorSerializer(PlanningStrategicThemeSerializer):
     class Meta(PlanningStrategicThemeSerializer.Meta):
@@ -1000,15 +1011,8 @@ class SupplierSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def validate(self, attrs):
-        status = attrs.get("status", getattr(self.instance, "status", None))
-        if status == SupplierStatus.BLOCKED:
-            sanction = attrs.get("sanction", getattr(self.instance, "sanction", ""))
-            reason = attrs.get("sanction_reason", getattr(self.instance, "sanction_reason", ""))
-            if not sanction or not (reason or "").strip():
-                raise serializers.ValidationError(
-                    {"sanction": gettext("A block needs its legal basis and reason (Lei 14.133, art. 156).")}
-                )
-        else:
+        # Supplier.clean() requires the basis and reason of a block; lifting it clears them here too.
+        if attrs.get("status", getattr(self.instance, "status", None)) != SupplierStatus.BLOCKED:
             attrs.update(sanction="", sanction_reason="", sanction_reference="", blocked_until=None)
         return super().validate(attrs)
 

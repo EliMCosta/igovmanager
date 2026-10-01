@@ -10,6 +10,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from core.localization import format_money
 from core.models import OrganizationUnit
@@ -243,8 +244,6 @@ def edit(request, revision_pk, pk=None):
 
 @login_required
 def consolidate(request, pk):
-    from django.views.decorators.http import require_POST
-
     @require_POST
     def execute(request):
         item = get_object_or_404(service.visible_assessments(request.user), pk=pk)
@@ -257,6 +256,20 @@ def consolidate(request, pk):
         return redirect("management:planning-value-detail", kind="solutions", pk=item.solution_id)
 
     return execute(request)
+
+
+@login_required
+@require_POST
+def allocation_delete(request, procurement_pk, pk):
+    procurement = get_object_or_404(service.related(request.user, m.PlanningProcurement), pk=procurement_pk)
+    item = get_object_or_404(m.PlanningProcurementAllocation, pk=pk, procurement=procurement)
+    try:
+        service.delete_allocation(request.user, item)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, _("Allocation removed."))
+    return redirect("management:planning-value-detail", kind="procurements", pk=procurement.pk)
 
 
 @login_required

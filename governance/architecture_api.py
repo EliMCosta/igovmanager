@@ -250,9 +250,12 @@ class PlanningSolutionAssessmentViewSet(RecordViewSet):
         return response.Response({"issues": assurance.assessment_issues(self.get_object(), current=True)})
 
 
-class PlanningProcurementAllocationViewSet(RecordViewSet):
+class PlanningProcurementAllocationViewSet(mixins.DestroyModelMixin, RecordViewSet):
     model = m.PlanningProcurementAllocation
     save = staticmethod(assurance.save_allocation)
+
+    def perform_destroy(self, instance):
+        run(assurance.delete_allocation, self.request.user, instance)
 
 
 class PlanningOperationalHandoverViewSet(RecordViewSet):

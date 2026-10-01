@@ -188,6 +188,8 @@ def _entry_records(user, parameters=None) -> QuerySet:
         year=filters.get("year", ""),
         entry_type=filters.get("type", "") if filters.get("type") in FinancialEntryType.values else "",
         query=filters.get("q", ""),
+        scope=filters.get("scope", ""),
+        item=filters.get("item", ""),
     )
     return queryset.select_related(
         "contract__supplier", "supplier", "appropriation", "budget_item__action"
@@ -300,7 +302,7 @@ RESOURCES = {
             can_export=_can_export_entries,
             records=_entry_records,
             rows=_entry_rows,
-            filter_keys=frozenset({"q", "year", "type"}),
+            filter_keys=frozenset({"q", "year", "type", "scope", "item"}),
         ),
     )
 }

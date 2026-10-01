@@ -738,6 +738,8 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
 
 class ContractViewSet(ScopedModelViewSet):
+    # Like the web pages, contracts are closed, not deleted.
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
     queryset = Contract.objects.select_related("supplier", "unit").prefetch_related("assignments")
     serializer_class = ContractSerializer
     write_roles = (CapabilityCode.CONTRACTS_MANAGE,)
@@ -818,14 +820,28 @@ class ContractChildViewSet(viewsets.ModelViewSet):
             for role in self.write_roles
         ):
             raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
+        self._check_open(contract)
+
+    def _check_open(self, contract):
+        # The ledger keeps settling a closed contract; FinancialEntry.clean() limits what it takes.
+        if contract.status == ContractStatus.CLOSED and self.queryset.model is not FinancialEntry:
+            raise serializers.ValidationError(
+                gettext("Closed contracts are read-only; reopen it to make changes.")
+            )
 
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
         serializer.save()
 
     def perform_update(self, serializer):
+        # Moving a record off a closed contract changes that contract too.
+        self._check_open(serializer.instance.contract)
         self._check_contract_scope(serializer)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_open(instance.contract)
+        super().perform_destroy(instance)
 
 
 class InstrumentViewSet(ContractChildViewSet):
@@ -916,6 +932,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
+        self._check_open(instance.contract)
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
         if instance.prepared_by_id != self.request.user.pk:
@@ -1008,6 +1025,11 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
     serializer_class = GovernanceDecisionSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
     action_permission_names = {"implement": "update", "cancel": "update"}
+
+    def perform_update(self, serializer):
+        if serializer.instance.status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
+            raise PermissionDenied(gettext("Implemented or cancelled decisions are closed records."))
+        super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         if instance.status != DecisionStatus.OPEN:

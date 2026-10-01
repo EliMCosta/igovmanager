@@ -1432,7 +1432,9 @@ def test_priority_balancing_visits_each_domain_before_selecting_second_items():
 @pytest.mark.django_db
 def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, user_factory):
     manager = user_factory(role=Role.CONTRACT_MANAGER)
-    Supplier.objects.create(legal_name="Supplier without a contract", status="BLOCKED")
+    Supplier.objects.create(
+        legal_name="Supplier without a contract", status="BLOCKED", sanction="BARRED", sanction_reason="Fraud"
+    )
     client.force_login(manager)
 
     response = client.get(reverse("management:portfolio-overview"))
@@ -1779,7 +1781,12 @@ def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, us
         outputs="Outputs.",
         next_review=today + timedelta(days=90),
     )
-    supplier = Supplier.objects.create(legal_name="Blocked supplier", status=SupplierStatus.BLOCKED)
+    supplier = Supplier.objects.create(
+        legal_name="Blocked supplier",
+        status=SupplierStatus.BLOCKED,
+        sanction="BARRED",
+        sanction_reason="Fraud",
+    )
     Contract.objects.create(number="1", year=2026, object="Subject", supplier=supplier, unit=unit)
     client.force_login(owner)
 
@@ -2028,7 +2035,9 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     tree = directorates
     _critical_services(tree, {"root": 1, "dir-a": 1, "a1": 2, "b1": 1})
     shared, orphan = (
-        Supplier.objects.create(legal_name=name, status=SupplierStatus.BLOCKED)
+        Supplier.objects.create(
+            legal_name=name, status=SupplierStatus.BLOCKED, sanction="BARRED", sanction_reason="Fraud"
+        )
         for name in ("With contracts", "Without a contract")
     )
     for number, key in [("1", "a1"), ("2", "a1"), ("3", "b1")]:

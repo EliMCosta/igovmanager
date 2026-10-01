@@ -41,10 +41,10 @@ class BudgetAppropriationSerializer(_ModelErrors, ValidatedModelSerializer):
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
 
-    def get_authorized(self, obj):
+    def get_authorized(self, obj) -> str:
         return str(obj.authorized())
 
-    def get_available(self, obj):
+    def get_available(self, obj) -> str:
         return str(obj.available())
 
 
@@ -99,6 +99,8 @@ class BudgetAppropriationViewSet(ScopedModelViewSet):
 class BudgetMovementViewSet(_AppropriationScoped):
     # Movements are recorded once; an opposite movement corrects them.
     http_method_names = ["get", "post", "head", "options"]
+    # A movement changes the appropriations' credit: like the web form, it needs "update" on both.
+    action_permission_names = {"create": "update"}
     queryset = BudgetMovement.objects.select_related("appropriation", "target")
     serializer_class = BudgetMovementSerializer
 

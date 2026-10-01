@@ -36,6 +36,7 @@ from governance.models import (
 from governance.services.guiding_documents import (
     approve_revision,
     clone_institutional_content,
+    return_revision,
     submit_revision,
 )
 from governance.services.publication import prepare_draft
@@ -712,3 +713,33 @@ def test_project_api_preserves_or_clears_existing_unavailable_objective(client, 
     assert response.status_code == 200
     project.refresh_from_db()
     assert project.institutional_objective is None
+
+
+@pytest.mark.django_db
+def test_submission_rejects_targets_outside_shortened_vigency(pei, oei, user_factory):
+    _, revision, manager = pei
+    identity, version = oei
+    InstitutionalIndicatorTarget.objects.create(
+        institutional_objective_version=version,
+        indicator=_institutional_indicator(identity, manager),
+        fiscal_year=revision.effective_to.year,
+        target_value=TARGET_VALUE,
+    )
+    revision.effective_to = revision.effective_from.replace(month=12, day=31)
+    revision.save()
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="vigency.reviewer")
+    with pytest.raises(ValidationError, match="validity period"):
+        submit_revision(revision, manager, reviewer)
+
+
+@pytest.mark.django_db
+def test_deactivated_approval_body_allows_return_but_blocks_resubmission(pei, oei, user_factory):
+    _, revision, manager = pei
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="inactive.body.reviewer")
+    submit_revision(revision, manager, reviewer)
+    revision.approval_body.active = False
+    revision.approval_body.save()
+    revision = return_revision(revision, reviewer, reason="Select an active approving body.")
+    assert revision.state == "RETURNED"
+    with pytest.raises(ValidationError, match="active approving"):
+        submit_revision(revision, manager, reviewer)

@@ -1074,6 +1074,14 @@ def test_cancel_decision_requires_reason_and_edit_locks_both_terminal_states(cli
     client.force_login(manager)
     response = client.get(reverse("management:decision-edit", args=[cancelled.pk]))
     assert response.status_code == 403
+    response = client.patch(
+        f"/api/v1/governance/decisions/{cancelled.pk}/",
+        {"decision": "Rewritten after closure."},
+        content_type="application/json",
+    )
+    assert response.status_code == 403
+    cancelled.refresh_from_db()
+    assert cancelled.decision == "Approve policy change."
 
 
 @pytest.mark.django_db

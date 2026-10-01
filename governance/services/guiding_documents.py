@@ -146,7 +146,22 @@ def save_revision_source(
 
 
 def validate_revision_content(revision: GuidingDocumentRevision) -> None:
+    if revision.approval_body_id and not revision.approval_body.active:
+        raise ValidationError(gettext("Select an active approving instance."))
     if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        if (
+            revision.effective_from
+            and revision.effective_to
+            and InstitutionalIndicatorTarget.objects.filter(
+                institutional_objective_version__document_revision=revision
+            )
+            .exclude(
+                fiscal_year__gte=revision.effective_from.year,
+                fiscal_year__lte=revision.effective_to.year,
+            )
+            .exists()
+        ):
+            raise ValidationError(gettext("Indicator targets must fall within the plan's validity period."))
         if revision.catalog_release_id or revision.controls.exists():
             raise ValidationError(gettext("Organizational plans do not use catalogs or SCF controls."))
         if not revision.institutional_objective_versions.exists():

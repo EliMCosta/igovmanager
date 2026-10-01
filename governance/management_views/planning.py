@@ -769,7 +769,9 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
             "Free description of the line; classify it economically through the expense nature."
         )
         if "appropriation" in form.fields:
-            if parent.plan.kind == "STRATEGIC":
+            from core.module_access import current_availability
+
+            if parent.plan.kind == "STRATEGIC" or not current_availability().enabled("finance"):
                 # Tactical items claim the credit; strategic limits only authorize them.
                 del form.fields["appropriation"]
             else:

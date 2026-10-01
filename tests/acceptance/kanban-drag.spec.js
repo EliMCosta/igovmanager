@@ -37,7 +37,7 @@ test.beforeEach(async ({ page }) => {
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.evaluate(() => {
     window.moves = [];
-    window.moveResponse = { status: 400, body: { error: "Start dependency pending." } };
+    window.moveResponse = { status: 400, body: { message: "Start dependency pending." } };
     window.fetch = async (url, options) => {
       window.moves.push(Object.fromEntries(options.body));
       if (window.moveNetworkError) throw new TypeError("Failed to fetch");
@@ -65,7 +65,7 @@ test("execution is available without unauthorized reordering", async ({ page }) 
   expect((await page.evaluate(() => window.moves))[0].target_status).toBe("IN_PROGRESS");
 });
 
-for (const [name, source] of [["body", ".project-card-meta"], ["title", "h4 a"], ["handle", "[data-card-handle]"]]) {
+for (const [name, source] of [["body", ".project-card-meta"], ["title", "h4 a"], ["handle", "[data-card-handle]"], ["actions summary", "summary"]]) {
   test(`drag by ${name} to another column`, async ({ page }) => {
     await page.locator(`[data-task=a] ${source}`).dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
     await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "", target_status: "IN_PROGRESS", justification: "" }]);

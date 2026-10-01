@@ -406,7 +406,7 @@ def contract_budget_items(contract, fiscal_year=None):
     ).values_list("pk", flat=True)
     items = PlanningBudgetItem.objects.filter(
         action_id__in=_successor_action_ids(linked), plan_revision__state="APPROVED"
-    )
+    ).exclude(plan_revision__plan__kind="STRATEGIC")
     return items.filter(fiscal_year=fiscal_year) if fiscal_year else items
 
 
@@ -439,11 +439,17 @@ def budget_item_lineage(item):
     )
 
 
-def item_totals(item, *, contract=None, until=None) -> dict:
-    """Net committed, recognized and paid contract amounts charged to a budget item and its history."""
+def item_totals(item, *, contract=None, until=None, user=None) -> dict:
+    """Net committed, recognized and paid contract amounts charged to a budget item and its history.
+
+    With ``user``, only the entries that user may read: for display. Without, the whole ledger: for checks.
+    """
     from governance.models import FinancialEntry, FinancialEntryType, net_financial_amount
+    from governance.services.finance import entries_for
 
     entries = FinancialEntry.objects.filter(budget_item__in=budget_item_lineage(item))
+    if user is not None:
+        entries = entries.filter(pk__in=entries_for(user).values("pk"))
     if contract is not None:
         entries = entries.filter(contract=contract)
     if until is not None:
@@ -542,6 +548,31 @@ def projected_amount(item, *, procurements=None) -> Decimal:
         else allocations.filter(procurement__state__in=["SELECTION", "CONTRACTED"])
     )
     return allocations.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+
+def uncovered_committed(item, *, procurements=None, exclude=None) -> Decimal:
+    """Net commitments on ``item`` and its history outside the projection of procurements past supplier
+    selection (or the given ones): their awarded contracts commit within what they projected."""
+    from governance.models import (
+        FinancialEntry,
+        FinancialEntryType,
+        PlanningProcurementAllocation,
+        ProcurementLot,
+        net_financial_amount,
+    )
+
+    lineage = budget_item_lineage(item)
+    if procurements is None:
+        procurements = PlanningProcurementAllocation.objects.filter(
+            budget_item__in=lineage, procurement__state__in=["SELECTION", "CONTRACTED"]
+        ).values("procurement_id")
+    covered = ProcurementLot.objects.filter(procurement_id__in=procurements, contract__isnull=False).values(
+        "contract_id"
+    )
+    entries = FinancialEntry.objects.filter(budget_item__in=lineage).exclude(contract_id__in=covered)
+    if exclude is not None:
+        entries = entries.exclude(pk=exclude)
+    return net_financial_amount(entries, FinancialEntryType.COMMITMENT)
 
 
 def procurement_projection(contract, item):

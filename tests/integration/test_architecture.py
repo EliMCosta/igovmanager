@@ -304,3 +304,27 @@ def test_value_stream_is_enabled_by_capability_and_inherits_its_impact(architect
     )
     arch.verify(architect, relation, "Confirmed")
     assert [row["title"] for row in arch.impact(architect, capability)["paths"]] == ["C1", "V1"]
+
+
+def test_revoked_source_document_makes_principle_stale(architect, unit, user_factory):
+    from governance.models import GuidingDocument, GuidingDocumentVisibility
+    from governance.services.guiding_documents import approve_revision, revoke_revision, submit_revision
+    from tests.support.grc_governance import _catalog, _draft_revision
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    document = GuidingDocument.objects.create(
+        code="POL-ARCH", kind="POLICY", unit=unit, owner=author, visibility=GuidingDocumentVisibility.INTERNAL
+    )
+    revision = _draft_revision(document, *_catalog(author), author)
+    submit_revision(revision, author, approver)
+    revision = approve_revision(revision, approver)
+    principle = element(architect, unit, "PR1", kind="PRINCIPLE", guiding_revision=revision)
+    principle = arch.verify(architect, principle, "Derived from the approved policy")
+    assert arch.is_current(principle)
+
+    revoke_revision(revision, author, reason="Policy withdrawn.")
+    principle = m.ArchitectureElement.objects.get(pk=principle.pk)
+    assert not arch.is_current(principle)
+    with pytest.raises(ValidationError, match="Verify the scoped"):
+        arch.capture(architect, unit, "Baseline on a revoked policy")

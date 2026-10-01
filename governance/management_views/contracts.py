@@ -331,10 +331,13 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_edit": has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
             ),
-            "can_create_records": has_action_capability(
+            # Closed contracts are read-only, apart from settling their ledger.
+            "can_create_records": contract.status != ContractStatus.CLOSED
+            and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=str(contract.unit_id)
             ),
-            "can_update_records": has_action_capability(
+            "can_update_records": contract.status != ContractStatus.CLOSED
+            and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_INSPECT, "update", unit_id=str(contract.unit_id)
             ),
             "can_record_financial": any(
@@ -446,6 +449,9 @@ def _contract_child(
     action = "update" if child_pk else "create"
     _check_action_unit(request.user, contract.unit_id, action, *capabilities)
     model = form_class._meta.model
+    # The ledger keeps settling a closed contract; FinancialEntry.clean() limits what it takes.
+    if contract.status == ContractStatus.CLOSED and model is not FinancialEntry:
+        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
     form = form_class(request.POST or None, instance=child, initial=None if child_pk else initial)
     if request.method == "POST" and form.is_valid():
@@ -591,11 +597,13 @@ def _attach_contract_review_workflows(user, reviews) -> None:
                 review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and review.prepared_by_id == user.pk
                 and can_write
+                and review.contract.status != ContractStatus.CLOSED
             ),
             can_submit=(
                 review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and review.prepared_by_id == user.pk
                 and can_write
+                and review.contract.status != ContractStatus.CLOSED
             ),
             exclude_user_ids={review.prepared_by_id},
         )
@@ -719,6 +727,8 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         if review_pk
         else None
     )
+    if contract.status == ContractStatus.CLOSED:
+        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
     if review:
         if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise PermissionDenied(gettext("Only editable monitoring records can be changed."))
@@ -838,6 +848,23 @@ def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_INSPECT, action="delete")
+@require_POST
+def contract_review_delete(request: HttpRequest, pk) -> HttpResponse:
+    """Like the API: the preparer discards a draft or returned record, with the grant at the contract's unit."""
+    review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
+    _check_action_unit(request.user, review.contract.unit_id, "delete", CapabilityCode.CONTRACTS_INSPECT)
+    if review.contract.status == ContractStatus.CLOSED:
+        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
+    if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
+    if review.prepared_by_id != request.user.pk:
+        raise PermissionDenied(gettext("Only those who prepared the monitoring record can delete it."))
+    review.delete()
+    messages.success(request, gettext("Monitoring record deleted."))
+    return redirect("management:contract-detail", pk=review.contract_id)
 
 
 @capabilities_required(*CONTRACT_REVIEW_ROLES, action="review")

@@ -450,6 +450,235 @@ def test_pages_render_for_the_budget_manager(unit, user_factory, client):
     assert m.FinancialForecast.objects.get(contract=contract).period == date(YEAR, 5, 1)
 
 
+def test_entry_export_keeps_the_origin_and_finance_off_hides_the_schedule(unit, user_factory, client):
+    from core.models import ModuleConfiguration
+    from governance.services.export_registry import RESOURCES
+
+    contract = _contract(unit)
+    appropriation = _appropriation(unit)
+    _direct(m.Supplier.objects.create(legal_name="Direct"), appropriation, "COMMITMENT", "10", "NE-DIRECT")
+    financial_entry(contract, "COMMITMENT", "20", reference="NE-CONTRACT")
+    manager = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:export-create", args=["CSV"]),
+        {"resource": "FINANCIAL_ENTRIES", "scope": "direct"},
+    )
+    assert response.status_code == 302
+    assert client.get(response.url).status_code == 200
+    export = m.ExportRequest.objects.get()
+    assert export.parameters["filters"] == {"scope": "direct"}
+    records = RESOURCES["FINANCIAL_ENTRIES"].records(manager, export.parameters)
+    assert [entry.reference for entry in records] == ["NE-DIRECT"]
+
+    ModuleConfiguration.objects.create(pk=1, disabled_keys=["finance"])
+    page = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert page.status_code == 200 and page.context["schedule"] is None
+
+
+def test_ledger_order_holds_when_entries_are_edited_or_deleted(unit):
+    appropriation = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    commitment = _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
+    settlement = _direct(supplier, appropriation, "SETTLEMENT", "80", "NL-1")
+    commitment.amount = Decimal("50")
+    with pytest.raises(ValidationError, match="less committed than recognized"):
+        commitment.save()
+    commitment.refresh_from_db()
+    commitment.entry_type = "PAYMENT"
+    with pytest.raises(ValidationError, match="less committed than recognized"):
+        commitment.save()
+    commitment.refresh_from_db()
+    with pytest.raises(ValidationError, match="less committed than recognized"):
+        commitment.delete()
+    commitment.amount = Decimal("80")
+    commitment.save()
+    settlement.delete()
+    commitment.delete()
+    assert not m.FinancialEntry.objects.exists()
+
+    m.Supplier.objects.filter(pk=supplier.pk).update(status="BLOCKED", sanction="BARRED", sanction_reason="x")
+    supplier.refresh_from_db()
+    with pytest.raises(ValidationError, match="blocked"):
+        _direct(supplier, appropriation, "COMMITMENT", "10", "NE-2")
+
+
+def test_closed_contracts_settle_but_take_no_new_commitments(unit):
+    contract = _contract(unit)
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-1")
+    m.Contract.objects.filter(pk=contract.pk).update(status="CLOSED")
+    contract.refresh_from_db()
+    with pytest.raises(ValidationError, match="closed contract"):
+        financial_entry(contract, "COMMITMENT", "10", "NE-2")
+    commitment = m.FinancialEntry.objects.get(pk=commitment.pk)
+    commitment.amount = Decimal("500")
+    with pytest.raises(ValidationError, match="closed contract"):
+        commitment.save()
+    commitment.amount = Decimal("100")
+    commitment.save()
+    financial_entry(contract, "SETTLEMENT", "100", "NL-1")
+    financial_entry(contract, "PAYMENT", "100", "OB-1")
+
+
+def test_entries_charge_only_tactical_items_of_their_year(planning_case, unit):
+    *_, revision, action = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    appropriation = _appropriation(unit, fiscal_year=item.fiscal_year)
+
+    def commit(reference):
+        return _direct(
+            supplier,
+            appropriation,
+            "COMMITMENT",
+            "1",
+            reference,
+            budget_item=item,
+            fiscal_year=item.fiscal_year,
+        )
+
+    entry = commit("NE-OK")
+    entry.fiscal_year = item.fiscal_year + 1
+    with pytest.raises(ValidationError):
+        entry.save()
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(action=None)
+    with pytest.raises(ValidationError, match="budget item in force"):
+        commit("NE-NO-ACTION")
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(action=action)
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
+    with pytest.raises(ValidationError, match="budget item in force"):
+        commit("NE-STRATEGIC")
+
+
+def test_appropriations_keep_year_and_unit_once_used(planning_case, unit, other_unit):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    appropriation = _appropriation(unit, fiscal_year=item.fiscal_year)
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=appropriation)
+    appropriation.fiscal_year += 1
+    with pytest.raises(ValidationError, match="cannot change its fiscal year"):
+        appropriation.save()
+    appropriation.refresh_from_db()
+    _direct(
+        m.Supplier.objects.create(legal_name="Direct"),
+        appropriation,
+        "COMMITMENT",
+        "1",
+        "NE-1",
+        fiscal_year=item.fiscal_year,
+    )
+    appropriation.unit = other_unit
+    with pytest.raises(ValidationError, match="cannot change its unit"):
+        appropriation.save()
+
+
+def test_csv_import_refuses_ambiguous_or_foreign_rows(unit, other_unit, user_factory):
+    _appropriation(unit)
+    _appropriation(other_unit, code="OTHER-01")
+    m.Supplier.objects.create(legal_name="One", tax_id="TAX-1", tax_country="US")
+    m.Supplier.objects.create(legal_name="Two", tax_id="TAX-1", tax_country="CA")
+    direct = m.Supplier.objects.create(legal_name="Direct", tax_id="TAX-2", tax_country="US")
+    _direct(direct, m.BudgetAppropriation.objects.get(code="IT-01"), "COMMITMENT", "100", "SAME")
+    _direct(direct, m.BudgetAppropriation.objects.get(code="IT-01"), "SETTLEMENT", "50", "SAME")
+    _contract(other_unit)
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=None)
+    header = "entry_type;reference;occurred_on;amount;contract;supplier_tax_id;description;appropriation;reversal_of;fiscal_year"
+    rows = [
+        f"COMMITMENT;NE-1;{TODAY};10;;TAX-1;Licences;IT-01;;",
+        f"REVERSAL;EST-1;{TODAY};1;;TAX-2;;IT-01;SAME;",
+        f"COMMITMENT;NE-2;{TODAY};10;FIN-1/{YEAR};;;IT-01;;",
+        f"COMMITMENT;NE-3;{TODAY};10;;TAX-2;Licences;IT-01;;next",
+    ]
+    content = "\n".join([header, *rows]).encode()
+    errors = [result["error"] for result in finance_imports.import_entries(actor, content, commit=False)]
+    assert "Several suppliers" in errors[0]
+    assert "Several entries" in errors[1]
+    assert "contract's unit" in errors[2]
+    assert "fiscal year" in errors[3]
+
+
+def test_cash_flow_links_a_contract_seen_only_through_payments(unit, user_factory, client):
+    old = YEAR - 3
+    contract = _contract(unit, start=date(old, 1, 1), end=date(old, 12, 31), number="FIN-OLD")
+    past = {"occurred_on": date(old, 3, 1), "fiscal_year": old}
+    financial_entry(contract, "COMMITMENT", "100", "NE-1", **past)
+    financial_entry(contract, "SETTLEMENT", "100", "NL-1", accrual_period=date(old, 3, 1), **past)
+    financial_entry(contract, "PAYMENT", "40", "OB-1")
+    reader = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    rows = [row for row in finance.cash_rows(reader, YEAR) if row["group"] == "contract"]
+    assert [row["object"] for row in rows] == [contract]
+    client.force_login(reader)
+    assert client.get(reverse("management:finance-cash"), {"year": YEAR}).status_code == 200
+
+
+def test_deleting_a_reversal_cannot_break_the_ledger(unit):
+    appropriation = _appropriation(unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    _direct(supplier, appropriation, "COMMITMENT", "100", "NE-1")
+    settlement = _direct(supplier, appropriation, "SETTLEMENT", "100", "NL-1")
+    payment = _direct(supplier, appropriation, "PAYMENT", "100", "OB-1")
+
+    def reverse_entry(original, amount, reference):
+        return m.FinancialEntry.objects.create(
+            entry_type="REVERSAL",
+            reversal_of=original,
+            amount=Decimal(amount),
+            reference=reference,
+            occurred_on=TODAY,
+            fiscal_year=YEAR,
+        )
+
+    payment_reversal = reverse_entry(payment, "100", "EST-OB")
+    settlement_reversal = reverse_entry(settlement, "100", "EST-NL")
+    # Paying again would exceed what is recognized once the payment reversal is gone.
+    with pytest.raises(ValidationError, match="Deleting this reversal"):
+        payment_reversal.delete()
+    settlement_reversal.delete()
+    payment_reversal.delete()
+
+
+def test_finance_links_from_planning_suppliers_and_search(planning_case, unit, user_factory, client):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    appropriation = _appropriation(unit, code="SEARCH-01", fiscal_year=item.fiscal_year)
+    supplier = m.Supplier.objects.create(legal_name="Searchable supplier")
+    _direct(
+        supplier, appropriation, "COMMITMENT", "10", "NE-ITEM", budget_item=item, fiscal_year=item.fiscal_year
+    )
+    _direct(supplier, appropriation, "COMMITMENT", "5", "NE-FREE", fiscal_year=item.fiscal_year)
+    entries = finance.filter_entries(m.FinancialEntry.objects.all(), item=str(item.pk))
+    assert [entry.reference for entry in entries] == ["NE-ITEM"]
+    assert not finance.filter_entries(m.FinancialEntry.objects.all(), item="not-a-uuid").exists()
+
+    manager = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    client.force_login(manager)
+    page = client.get(reverse("management:finance-entry-list"), {"item": str(item.pk)})
+    assert page.status_code == 200 and "NE-ITEM" in page.content.decode()
+    assert "NE-FREE" not in page.content.decode()
+    assert ("item", str(item.pk)) in page.context["filter_hidden"]
+    from governance.services.contracts import item_totals
+
+    assert item_totals(item, user=manager)["committed"] == Decimal("10")
+    assert item_totals(item, user=user_factory(role=None))["committed"] == 0
+    detail = client.get(reverse("management:finance-appropriation-detail", args=[appropriation.pk]))
+    assert detail.status_code == 200
+    supplier_page = client.get(reverse("management:supplier-detail", args=[supplier.pk]))
+    assert supplier_page.status_code == 200
+    assert supplier_page.context["ledger"]["committed"] == Decimal("15")
+    labels = [
+        row["label"]
+        for row in client.get(reverse("management:global-search"), {"q": "SEARCH"}).json()["results"]
+    ]
+    assert any("SEARCH-01" in label for label in labels)
+    labels = [
+        row["label"]
+        for row in client.get(reverse("management:global-search"), {"q": "Searchable"}).json()["results"]
+    ]
+    assert "Searchable supplier" in labels
+
+
 def test_month_helpers():
     assert finance.add_months(date(YEAR, 11, 1), 3) == date(YEAR + 1, 2, 1)
     assert finance.month_span(date(YEAR, 1, 20), date(YEAR, 12, 1)) == 12

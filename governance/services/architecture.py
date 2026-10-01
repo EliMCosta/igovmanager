@@ -305,7 +305,7 @@ def save_record(actor, instance, values):
 
 def with_definitions(rows):
     """Load definition dependencies in bounded queries for repository reads."""
-    paths = ["capability", "decision", "resource"] + [
+    paths = ["capability", "decision", "guiding_revision__document", "resource"] + [
         "resource__" + name
         for name in (
             "service",
@@ -397,6 +397,14 @@ def is_current(record, *, current_definition=None):
             record.state == "RETIRED"
             or not isinstance(record, m.ArchitectureElement)
             or record.next_review >= timezone.localdate()
+        )
+        and (
+            record.state == "RETIRED"
+            or not getattr(record, "guiding_revision_id", None)
+            or (
+                record.guiding_revision.state != "REVOKED"
+                and record.guiding_revision.document.current_revision_id is not None
+            )
         )
         and (
             not isinstance(record, m.ArchitectureRelation)

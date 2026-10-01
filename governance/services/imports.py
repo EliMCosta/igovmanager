@@ -330,10 +330,10 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     normalized = {
         "number": number,
         "year": year,
-        "status": STATUS_MAP.get(raw_status, ContractStatus.NORMAL),
+        # Blank lifecycle cells (None) keep what an existing contract records.
+        "status": STATUS_MAP.get(raw_status),
         "renewal_decision": DECISION_MAP.get(
-            _text(raw.get("renewal_decision")).upper(),
-            LEGACY_STATUS_DECISIONS.get(raw_status, ContractRenewalDecision.UNDECIDED),
+            _text(raw.get("renewal_decision")).upper(), LEGACY_STATUS_DECISIONS.get(raw_status)
         ),
         "phase": PHASE_MAP.get(_text(raw.get("phase")).upper(), ContractPhase.EXECUTION),
         "company": company,
@@ -347,7 +347,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
         "manager_registration": _text(raw.get("manager_registration")),
         "inspector": _text(raw.get("technical_reviewer")),
         "inspector_registration": _text(raw.get("technical_reviewer_registration")),
-        "renewal_started": _text(raw.get("renewal_started")).upper() == "TRUE",
+        "renewal_started": {"TRUE": True, "FALSE": False}.get(_text(raw.get("renewal_started")).upper()),
         "instruments": instruments,
     }
     for model, field_name, key, label in (
@@ -458,6 +458,25 @@ def _blocked_supplier_issue(data: dict[str, Any]) -> str:
     return ""
 
 
+def _lifecycle_issue(data: dict[str, Any]) -> str:
+    """Closing or reopening a contract goes through its action, which records the final report or reason."""
+    if not data.get("status"):
+        return ""
+    # Same match as confirm_import: unnumbered rows find their contract by supplier.
+    lookup = {"number": data.get("number", ""), "year": data.get("year")}
+    if not lookup["number"]:
+        lookup["supplier__tax_id"] = data.get("tax_id", "")
+        lookup["supplier__tax_country"] = data.get("tax_country", "")
+        if not lookup["supplier__tax_id"]:
+            lookup["supplier__legal_name"] = data.get("company", "")
+    contract = Contract.objects.filter(**lookup).first()
+    if contract and (data["status"] == ContractStatus.CLOSED) != (contract.status == ContractStatus.CLOSED):
+        return gettext("Close or reopen contract {value0} on its page, not by import.").format(
+            value0=contract.display_number
+        )
+    return ""
+
+
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     headers, rows = _csv_rows(content)
     counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
@@ -465,7 +484,7 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
         _check_import_time()
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
-        if not fatal and (blocked := _blocked_supplier_issue(normalized)):
+        if not fatal and (blocked := _blocked_supplier_issue(normalized) or _lifecycle_issue(normalized)):
             messages.append(blocked)
             fatal = True
         status = (
@@ -542,7 +561,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
         _check_import_time()
         data = row.normalized_data
-        if blocked := _blocked_supplier_issue(data):
+        if blocked := _blocked_supplier_issue(data) or _lifecycle_issue(data):
             # Blocked after validation: refuse the whole confirmation rather than skip silently.
             raise ValidationError(
                 gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)
@@ -558,20 +577,37 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
         lookup = {"number": data["number"], "year": data["year"]}
         if not data["number"]:
             lookup["supplier"] = supplier
-        contract, _ = Contract.objects.update_or_create(
-            **lookup,
-            defaults={
-                "object": data["object"],
-                "supplier": supplier,
-                "unit": unit,
-                "status": data["status"],
-                "renewal_decision": data["renewal_decision"],
-                "phase": data["phase"],
-                "procurement_process": data["procurement_process"],
-                "payment_process": data["payment_process"],
-                "renewal_started_at": timezone.localdate() if data["renewal_started"] else None,
-            },
-        )
+        existing = Contract.objects.filter(**lookup).first()
+        if existing and existing.supplier_id != supplier.pk and existing.has_supplier_history():
+            raise ValidationError(
+                gettext("Line {value0}: {value1}").format(
+                    value0=row.row_number,
+                    value1=gettext(
+                        "The supplier cannot change once the contract has financial entries, "
+                        "evaluations or execution monitoring."
+                    ),
+                )
+            )
+        defaults = {
+            "object": data["object"],
+            "supplier": supplier,
+            "unit": unit,
+            "phase": data["phase"],
+            "procurement_process": data["procurement_process"],
+            "payment_process": data["payment_process"],
+        }
+        if data["status"]:
+            defaults["status"] = data["status"]
+        if data["renewal_decision"] and data["renewal_decision"] != getattr(
+            existing, "renewal_decision", None
+        ):
+            defaults["renewal_decision"] = data["renewal_decision"]
+            defaults["renewal_evaluation"] = None
+        if data["renewal_started"] is False:
+            defaults["renewal_started_at"] = None
+        elif data["renewal_started"] and not getattr(existing, "renewal_started_at", None):
+            defaults["renewal_started_at"] = timezone.localdate()
+        contract, _ = Contract.objects.update_or_create(**lookup, defaults=defaults)
         if data["manager"]:
             ContractAssignment.objects.update_or_create(
                 contract=contract,

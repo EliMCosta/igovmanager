@@ -489,3 +489,39 @@ def test_import_upload_page_shows_template_link_and_columns_table(client, user_f
     body = response.content.decode()
     assert reverse("management:import-template") in body
     assert "supplier_name" in body
+
+
+@pytest.mark.django_db
+def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_factory):
+    from governance.models import FinancialEntry
+
+    admin = user_factory(role=Role.ADMIN)
+    header = b"number;year;supplier_name;object;unit;status\n"
+    confirm_import(stage_csv(header + b"LC-1;2026;Supplier A;Service;TIC;\n", "a.csv", admin))
+    started = date(2026, 1, 5)
+    Contract.objects.update(renewal_decision="WILL_NOT_RENEW", renewal_started_at=started)
+    confirm_import(stage_csv(header + b"LC-1;2026;Supplier A;Changed;TIC;\n", "b.csv", admin))
+    contract = Contract.objects.get()
+    assert (contract.object, contract.renewal_decision, contract.renewal_started_at) == (
+        "Changed",
+        "WILL_NOT_RENEW",
+        started,
+    )
+    batch = stage_csv(header + b"LC-1;2026;Supplier A;Service;TIC;CLOSED\n", "c.csv", admin)
+    assert batch.rows.get().status == ImportRowStatus.INVALID
+    # Unnumbered rows match their contract by supplier, so they cannot close it either.
+    confirm_import(stage_csv(header + b";2026;Supplier U;Service;TIC;\n", "u.csv", admin))
+    batch = stage_csv(header + b";2026;Supplier U;Service;TIC;CLOSED\n", "u2.csv", admin)
+    assert batch.rows.get().status == ImportRowStatus.INVALID
+
+    FinancialEntry.objects.create(
+        contract=contract,
+        entry_type="COMMITMENT",
+        amount=1,
+        reference="NE-1",
+        occurred_on=started,
+        fiscal_year=2026,
+    )
+    batch = stage_csv(header + b"LC-1;2026;Supplier B;Service;TIC;\n", "d.csv", admin)
+    with pytest.raises(ValidationError, match="supplier cannot change"):
+        confirm_import(batch)

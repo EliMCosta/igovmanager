@@ -1587,8 +1587,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         },
     ]
 
-    # Finance alerts call for action: only those who may act on the budget compute them.
-    if has_action_capability(user, CapabilityCode.BUDGET_MANAGE, "update"):
+    # Finance alerts call for action: only those who may act on the budget compute them. Overdue
+    # payments link to the contract, so the module switch is checked here, not by the card's URL.
+    if current_availability().enabled("finance") and has_action_capability(
+        user, CapabilityCode.BUDGET_MANAGE, "update"
+    ):
         from core.permissions import unit_tree
         from governance.services import finance
 

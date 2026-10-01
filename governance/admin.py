@@ -125,7 +125,8 @@ class ContractAdmin(ContractDataAdmin):
     list_display = ["display_number", "supplier", "unit", "status", "current_end_date", "current_value"]
     list_filter = ["status", "phase", "unit"]
     search_fields = ["number", "object", "supplier__legal_name"]
-    readonly_fields = ["current_value", "current_end_date"]
+    # Closing and reopening go through their actions, which require the final report and a reason.
+    readonly_fields = ["current_value", "current_end_date", "status"]
     inlines = [InstrumentInline, AssignmentInline]
 
 
@@ -200,7 +201,30 @@ class SnapshotAdmin(ReadOnlyDataAdmin):
 
 admin.site.register(ContractInstrument, InspectionDataAdmin)
 admin.site.register(ContractAssignment, InspectionDataAdmin)
-admin.site.register(FinancialEntry, InspectionDataAdmin)
+
+
+@admin.register(FinancialEntry)
+class FinancialEntryAdmin(InspectionDataAdmin):
+    # Expenses without a contract belong to budget and finance, scoped by appropriation, not here.
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(contract__isnull=False)
+
+
+@admin.register(ContractPerformanceReview)
+class ContractPerformanceReviewAdmin(InspectionDataAdmin):
+    # The review workflow sets these; editing them here would bypass reviewer segregation.
+    readonly_fields = [
+        "state",
+        "reviewer",
+        "submitted_by",
+        "submitted_at",
+        "returned_by",
+        "returned_at",
+        "approved_by",
+        "approved_at",
+    ]
+
+
 admin.site.register(GovernanceSettings, ReferenceDataAdmin)
 admin.site.register(InstitutionalPage, PageDataAdmin)
 admin.site.register(TopologyNode, TopologyDataAdmin)
@@ -224,7 +248,6 @@ admin.site.register(GovernanceRisk, GovernanceDataAdmin)
 admin.site.register(PerformanceIndicator, IndicatorDataAdmin)
 admin.site.register(IndicatorMeasurement, IndicatorMeasurementDataAdmin)
 admin.site.register(ContractObligation, InspectionDataAdmin)
-admin.site.register(ContractPerformanceReview, InspectionDataAdmin)
 admin.site.register(ChangeAssessment, ChangeDataAdmin)
 admin.site.register(ContinuityPlan, ContinuityDataAdmin)
 admin.site.register(ContinuityExercise, ContinuityExerciseDataAdmin)

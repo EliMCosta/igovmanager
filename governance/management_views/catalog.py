@@ -655,8 +655,28 @@ def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
             "contracts": contracts,
             "evaluations": evaluations,
             "active_contracts": contracts.filter(active=True).count(),
+            "ledger": _supplier_ledger(request, supplier),
         },
     )
+
+
+def _supplier_ledger(request, supplier) -> dict | None:
+    """Net committed, recognized and paid to the supplier in the ledger the user reads."""
+    from core.module_access import availability_for_request
+    from core.navigation import can_read_navigation
+    from governance.models import FinancialEntryType, net_financial_amount
+    from governance.services.finance import entries_for
+
+    if not availability_for_request(request).enabled("finance") or not can_read_navigation(
+        request.user, "finance"
+    ):
+        return None
+    entries = entries_for(request.user).filter(Q(contract__supplier=supplier) | Q(supplier=supplier))
+    return {
+        "committed": net_financial_amount(entries, FinancialEntryType.COMMITMENT),
+        "settled": net_financial_amount(entries, FinancialEntryType.SETTLEMENT),
+        "paid": net_financial_amount(entries, FinancialEntryType.PAYMENT),
+    }
 
 
 @global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE, action="update")

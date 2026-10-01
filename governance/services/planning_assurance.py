@@ -507,7 +507,12 @@ def complete_assessment(actor, item):
 def committed_budget_issues(revision):
     """A revision cannot cut, or drop, plan budget already committed by contracts or projected by
     procurements past supplier selection."""
-    from governance.services.contracts import budget_item_lineage, item_totals, projected_amount
+    from governance.services.contracts import (
+        budget_item_lineage,
+        item_totals,
+        projected_amount,
+        uncovered_committed,
+    )
 
     issues, covered = [], set()
     for item in revision.planningbudgetitems.filter(action__isnull=False).select_related("action"):
@@ -519,14 +524,16 @@ def committed_budget_issues(revision):
                 _("The budget of action %(action)s for %(year)s is below the %(amount)s already committed.")
                 % {**values, "amount": format_money(committed)}
             )
+        # Procurements reserve their projection; other commitments come on top of it.
         projected = projected_amount(item)
-        if projected > item.planned_amount:
+        reserved = projected + uncovered_committed(item) if projected else Decimal(0)
+        if reserved > item.planned_amount:
             issues.append(
                 _(
                     "The budget of action %(action)s for %(year)s is below the %(amount)s projected by "
-                    "procurements in supplier selection or contracted."
+                    "procurements in supplier selection or contracted and committed outside them."
                 )
-                % {**values, "amount": format_money(projected)}
+                % {**values, "amount": format_money(reserved)}
             )
     used = (
         m.PlanningBudgetItem.objects.filter(plan_revision__plan=revision.plan)
@@ -679,8 +686,24 @@ def action_lineage(action):
     return ids
 
 
+def _action_in_force(action):
+    """``action`` or its later revision in the approved plan revision in force."""
+    from governance.services.contracts import _successor_action_ids
+
+    if action.plan_revision.state == "APPROVED":
+        return action
+    return (
+        m.PlanningAction.objects.filter(
+            pk__in=_successor_action_ids({action.pk}), plan_revision__state="APPROVED"
+        )
+        .select_related("plan_revision__plan")
+        .first()
+        or action
+    )
+
+
 def procurement_issues(procurement):
-    from governance.services.contracts import budget_item_lineage, current_budget_item
+    from governance.services.contracts import budget_item_lineage, current_budget_item, uncovered_committed
 
     issues = []
     allocations = list(
@@ -692,11 +715,13 @@ def procurement_issues(procurement):
         return [_("Link the procurement to an approved assessment and annual allocation.")]
     for row in allocations:
         assessment, revision = row.assessment, row.action.plan_revision
+        # Authorized by an earlier revision, the action must still be in the revision in force.
+        in_force = _action_in_force(row.action).plan_revision
         if (
-            revision.plan.kind == "STRATEGIC"
-            or revision.state != "APPROVED"
-            or revision.plan.current_revision_id != revision.pk
-            or not revision.start_date <= timezone.localdate() <= revision.end_date
+            in_force.plan.kind == "STRATEGIC"
+            or in_force.state != "APPROVED"
+            or in_force.plan.current_revision_id != in_force.pk
+            or not in_force.start_date <= timezone.localdate() <= in_force.end_date
         ):
             issues.append(
                 _("A current approved tactical or consolidated plan must authorize the acquisition.")
@@ -753,11 +778,13 @@ def procurement_issues(procurement):
             continue
         # Every procurement past supplier selection, and this one, share each budget item's amount.
         item = current_budget_item(row.budget_item)
-        used = m.PlanningProcurementAllocation.objects.filter(
+        sharing = m.PlanningProcurementAllocation.objects.filter(
             budget_item__in=budget_item_lineage(item)
-        ).filter(
-            Q(procurement__state__in=["SELECTION", "CONTRACTED"]) | Q(procurement=procurement)
-        ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
+        ).filter(Q(procurement__state__in=["SELECTION", "CONTRACTED"]) | Q(procurement=procurement))
+        # Commitments outside these projections (other contracts, direct expenses) use the item too.
+        used = (sharing.aggregate(total=Sum("amount"))["total"] or Decimal(0)) + uncovered_committed(
+            item, procurements=sharing.values("procurement_id")
+        )
         if used > item.planned_amount:
             issues.append(
                 _("Procurement allocations exceed the %(category)s budget of action %(action)s for %(year)s.")
@@ -810,6 +837,19 @@ def save_allocation(actor, instance, values):
     instance.save()
     record_transition(instance, actor, "PROCUREMENT_ALLOCATION_SAVE")
     return instance
+
+
+@transaction.atomic
+def delete_allocation(actor, instance):
+    """A wrong allocation goes away while the procurement still prepares; after selection it is preserved."""
+    arch.lock()
+    instance = m.PlanningProcurementAllocation.objects.select_for_update().get(pk=instance.pk)
+    from governance.services.planning_value import require
+
+    require(actor, instance.procurement, "update")
+    if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
+        raise ValidationError(_("Preserve the authorized allocation after supplier selection."))
+    instance.delete()
 
 
 @transaction.atomic

@@ -828,6 +828,18 @@ class Supplier(TimeStampedUUIDModel):
         validate_tax_identity(self.tax_id, self.tax_country)
         if self.category_id and self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
             raise ValidationError({"category": gettext("Select a supplier category.")})
+        if self.status != SupplierStatus.BLOCKED:
+            # Lifting the block clears it, so a later block starts from a fresh record.
+            self.sanction = self.sanction_reason = self.sanction_reference = ""
+            self.blocked_until = None
+            return
+        errors = {}
+        if not self.sanction:
+            errors["sanction"] = gettext("A block needs its legal basis.")
+        if not self.sanction_reason.strip():
+            errors["sanction_reason"] = gettext("Explain the reason for the block.")
+        if errors:
+            raise ValidationError(errors)
 
     def is_blocked(self, on=None) -> bool:
         """Blocked now: status BLOCKED and the sanction period, when set, not over."""
@@ -1083,8 +1095,29 @@ class Contract(TimeStampedUUIDModel):
             issues.append(gettext("Administrative reviewer"))
         return issues
 
+    def has_supplier_history(self) -> bool:
+        """Payments, evaluations or monitoring tie the contract to its supplier."""
+        return (
+            self.financial_entries.exists()
+            or self.supplier_evaluations.exists()
+            or self.performance_reviews.exists()
+        )
+
     def clean(self) -> None:
         super().clean()
+        if not self._state.adding and self.supplier_id:
+            stored_supplier = (
+                Contract.objects.filter(pk=self.pk).values_list("supplier_id", flat=True).first()
+            )
+            if stored_supplier and stored_supplier != self.supplier_id and self.has_supplier_history():
+                raise ValidationError(
+                    {
+                        "supplier": gettext(
+                            "The supplier cannot change once the contract has financial entries, "
+                            "evaluations or execution monitoring."
+                        )
+                    }
+                )
         if self.renewal_decision == ContractRenewalDecision.UNDECIDED:
             self.renewal_evaluation = None
             return
@@ -1182,6 +1215,7 @@ class Contract(TimeStampedUUIDModel):
         if extended:
             self.renewal_decision = ContractRenewalDecision.UNDECIDED
             self.renewal_evaluation = None
+            self.renewal_started_at = None
         # A contract resulting from procurement lots follows its signature: awaiting it, then executing.
         if self.phase != ContractPhase.CLOSED and self.procurement_lots.exists():
             signed = any(
@@ -1190,7 +1224,7 @@ class Contract(TimeStampedUUIDModel):
             self.phase = ContractPhase.EXECUTION if signed else ContractPhase.PROCUREMENT
         self.save(
             update_fields=["current_value", "current_end_date", "phase", "updated_at"]
-            + (["renewal_decision", "renewal_evaluation"] if extended else [])
+            + (["renewal_decision", "renewal_evaluation", "renewal_started_at"] if extended else [])
         )
 
     def __str__(self) -> str:
@@ -1440,6 +1474,81 @@ class FinancialEntry(TimeStampedUUIDModel):
             contract__isnull=True, supplier_id=self.supplier_id, appropriation_id=self.appropriation_id
         )
 
+    def _order_error(self, current=None):
+        """Message if replacing this stored entry by ``current`` (None: deleting it) breaks the order.
+
+        Commitments cover recognized obligations, which cover payments, on the payee and on the budget item.
+        """
+        following = {
+            FinancialEntryType.COMMITMENT: FinancialEntryType.SETTLEMENT,
+            FinancialEntryType.SETTLEMENT: FinancialEntryType.PAYMENT,
+        }.get(self.entry_type)
+        if following is None or (current is not None and current.amount is None):
+            return None
+        payee_fields = ("contract_id", "supplier_id", "appropriation_id")
+        same_payee = current is not None and all(
+            getattr(self, field) == getattr(current, field) for field in payee_fields
+        )
+        same_item = same_payee and self.budget_item_id == current.budget_item_id
+        if same_item and current.entry_type == self.entry_type and current.amount >= self.amount:
+            return None
+        others = self._peers()
+        scopes = [(others, same_payee)]
+        if self.budget_item_id:
+            from governance.services.contracts import budget_item_lineage, current_budget_item
+
+            item = current_budget_item(self.budget_item)
+            scopes.append((others.filter(budget_item__in=budget_item_lineage(item)), same_item))
+        for scope, counts in scopes:
+            kept = current.amount if counts and current.entry_type == self.entry_type else Decimal("0")
+            added = current.amount if counts and current.entry_type == following else Decimal("0")
+            if (
+                net_financial_amount(scope, self.entry_type) + kept
+                < net_financial_amount(scope, following) + added
+            ):
+                return gettext(
+                    "The change would leave less committed than recognized, or less recognized than paid. "
+                    "Reverse the later entries first."
+                )
+        return None
+
+    def _restore_error(self):
+        """Message if deleting this stored reversal gives back more than its original's limits allow."""
+        from governance.services.contracts import budget_item_lineage, current_budget_item
+
+        entry_type = self.reversal_of.entry_type
+        after = self._peers()
+        lineage = budget_item_lineage(current_budget_item(self.budget_item)) if self.budget_item_id else None
+        scopes = [after] if lineage is None else [after, after.filter(budget_item__in=lineage)]
+        preceding = {
+            FinancialEntryType.SETTLEMENT: FinancialEntryType.COMMITMENT,
+            FinancialEntryType.PAYMENT: FinancialEntryType.SETTLEMENT,
+        }.get(entry_type)
+        exceeded = (
+            any(
+                net_financial_amount(scope, entry_type) > net_financial_amount(scope, preceding)
+                for scope in scopes
+            )
+            if preceding
+            else (
+                self.appropriation_id
+                and self.appropriation.committed(exclude=self.pk) > self.appropriation.authorized()
+            )
+            or (
+                lineage is not None
+                and net_financial_amount(
+                    type(self).objects.filter(budget_item__in=lineage).exclude(pk=self.pk), entry_type
+                )
+                > current_budget_item(self.budget_item).planned_amount
+            )
+        )
+        if exceeded:
+            return gettext(
+                "Deleting this reversal would exceed the ledger order, the available credit or the plan "
+                "budget limit. Record a new entry instead."
+            )
+        return None
+
     def clean(self) -> None:
         super().clean()
         # Legacy adjustments retain their balance effect; reversals identify their original entry.
@@ -1546,6 +1655,11 @@ class FinancialEntry(TimeStampedUUIDModel):
                         "fiscal year or accrual month."
                     )
                 )
+        if not self._state.adding:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            message = previous and previous._order_error(self)
+            if message:
+                raise ValidationError({"amount": message})
         if self.entry_type != FinancialEntryType.REVERSAL:
             self._clean_charges()
             self._clean_accrual()
@@ -1587,6 +1701,21 @@ class FinancialEntry(TimeStampedUUIDModel):
                     }
                 )
 
+    def _adds_commitment(self) -> bool:
+        """New, moved onto this contract or type, or raised: anything but keeping or shrinking what it was."""
+        before = (
+            None
+            if self._state.adding
+            else type(self).objects.filter(pk=self.pk).values("contract_id", "entry_type", "amount").first()
+        )
+        return (
+            before is None
+            or before["contract_id"] != self.contract_id
+            or before["entry_type"] != self.entry_type
+            or self.amount is None
+            or self.amount > before["amount"]
+        )
+
     def _clean_charges(self) -> None:
         """Charge commitments, obligations and payments to the plan budget and the appropriation."""
         from governance.services.contracts import (
@@ -1594,8 +1723,24 @@ class FinancialEntry(TimeStampedUUIDModel):
             contract_budget_items,
             current_budget_item,
             procurement_projection,
+            projected_amount,
+            uncovered_committed,
         )
 
+        if (
+            self.contract_id
+            and self.entry_type in {FinancialEntryType.COMMITMENT, FinancialEntryType.ADJUSTMENT}
+            and self.contract.status == ContractStatus.CLOSED
+            and self._adds_commitment()
+        ):
+            raise ValidationError(
+                {
+                    "entry_type": gettext(
+                        "A closed contract only takes recognized obligations, payments and reversals. "
+                        "Reopen it to commit more."
+                    )
+                }
+            )
         if self.entry_type == FinancialEntryType.ADJUSTMENT:
             if not self.contract_id:
                 raise ValidationError(
@@ -1616,6 +1761,12 @@ class FinancialEntry(TimeStampedUUIDModel):
                 errors["appropriation"] = gettext("Select the appropriation that this expense charges.")
             if errors:
                 raise ValidationError(errors)
+            # A new commitment without a contract is a purchase: a blocked supplier cannot receive it.
+            if self._state.adding and self.entry_type == FinancialEntryType.COMMITMENT:
+                try:
+                    self.supplier.ensure_can_contract()
+                except ValidationError as exc:
+                    raise ValidationError({"supplier": exc.messages}) from exc
         elif self.supplier_id:
             raise ValidationError(
                 {"supplier": gettext("A contract entry takes its supplier from the contract.")}
@@ -1629,8 +1780,8 @@ class FinancialEntry(TimeStampedUUIDModel):
             eligible = contract_budget_items(self.contract, self.fiscal_year)
         else:
             eligible = PlanningBudgetItem.objects.filter(
-                fiscal_year=self.fiscal_year, plan_revision__state="APPROVED"
-            )
+                fiscal_year=self.fiscal_year, plan_revision__state="APPROVED", action__isnull=False
+            ).exclude(plan_revision__plan__kind="STRATEGIC")
         if self.budget_item_id:
             if not unchanged and not eligible.filter(pk=self.budget_item_id).exists():
                 raise ValidationError(
@@ -1643,6 +1794,10 @@ class FinancialEntry(TimeStampedUUIDModel):
                     }
                 )
             item = current_budget_item(self.budget_item)
+            if item.fiscal_year != self.fiscal_year:
+                raise ValidationError(
+                    {"budget_item": gettext("Select a budget item of the entry's fiscal year.")}
+                )
             if item.appropriation_id:
                 if (
                     self.appropriation_id
@@ -1666,6 +1821,17 @@ class FinancialEntry(TimeStampedUUIDModel):
         if appropriation is not None and appropriation.fiscal_year != self.fiscal_year:
             raise ValidationError(
                 {"appropriation": gettext("Select an appropriation of the entry's fiscal year.")}
+            )
+        # A contract entry chooses among its unit's appropriations; a plan budget item may name another.
+        if (
+            appropriation is not None
+            and self.contract_id
+            and not (item is not None and item.appropriation_id)
+            and appropriation.unit_id != self.contract.unit_id
+            and not (previous is not None and previous.appropriation_id == appropriation.pk)
+        ):
+            raise ValidationError(
+                {"appropriation": gettext("Select an appropriation of the contract's unit.")}
             )
         if not self.contract_id and appropriation is None:
             raise ValidationError(
@@ -1699,7 +1865,19 @@ class FinancialEntry(TimeStampedUUIDModel):
                 )
             # A contract awarded by a procurement commits within the disbursement it projected on the item.
             projection = procurement_projection(self.contract, item) if self.contract_id else None
-            if projection is not None:
+            if projection is None:
+                # Other commitments share what procurements past supplier selection have not projected.
+                reserved = projected_amount(item) + uncovered_committed(item, exclude=self.pk)
+                if reserved + self.amount > item.planned_amount:
+                    raise ValidationError(
+                        {
+                            "amount": gettext(
+                                "The commitment exceeds what the plan budget item has left after procurements "
+                                "in supplier selection or contracted. Available: {value0}."
+                            ).format(value0=format_money(max(item.planned_amount - reserved, Decimal("0"))))
+                        }
+                    )
+            else:
                 projected, contracts = projection
                 shared = net_financial_amount(
                     others.filter(contract_id__in=contracts), FinancialEntryType.COMMITMENT
@@ -1773,6 +1951,23 @@ class FinancialEntry(TimeStampedUUIDModel):
         )
         self.full_clean()
         super().save(*args, **kwargs)
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        if self.contract_id:
+            list(Contract.objects.select_for_update().filter(pk=self.contract_id))
+        if self.appropriation_id:
+            list(BudgetAppropriation.objects.select_for_update().filter(pk=self.appropriation_id))
+        stored = type(self).objects.filter(pk=self.pk).first()
+        if stored is None:
+            message = None
+        elif stored.entry_type == FinancialEntryType.REVERSAL:
+            message = stored._restore_error()
+        else:
+            message = stored._order_error()
+        if message:
+            raise ValidationError(message)
+        return super().delete(*args, **kwargs)
 
     @property
     def payee(self):
@@ -6797,7 +6992,13 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             raise ValidationError(
                 {"next_review": gettext("The review shall not precede the beginning of the period.")}
             )
-        if self.approval_body_id and not self.approval_body.active:
+        # An existing revision keeps a body deactivated after selection, so returning it
+        # for correction still saves; submission rechecks the body is active.
+        if (
+            self.approval_body_id
+            and not self.approval_body.active
+            and not type(self).objects.filter(pk=self.pk, approval_body_id=self.approval_body_id).exists()
+        ):
             raise ValidationError({"approval_body": gettext("Select an active approving instance.")})
         if self.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if self.catalog_release_id:

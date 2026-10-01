@@ -48,6 +48,7 @@ from governance.models import (
     ContinuityPlanStatus,
     Contract,
     ContractAssignment,
+    ContractAssignmentRole,
     ContractObligation,
     ContractPerformanceReview,
     DecisionStatus,
@@ -65,6 +66,7 @@ from governance.models import (
     Lifecycle,
     MeasurementResult,
     MeasurementState,
+    MonitoringKind,
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
@@ -265,6 +267,22 @@ def _personal_task_candidates(
                 if renewal_state == RenewalState.URGENT
                 else 2,
                 due_date=item.current_end_date,
+                assignees=[user.pk],
+            )
+        )
+    for item in records.get("monitoring_due", []):
+        candidates.append(
+            _responsibility_item(
+                source=item,
+                assignment_field="",
+                identity=f"{item.pk}:monitoring",
+                domain="contratos",
+                title=format_lazy(gettext_lazy("Contract {value0}"), value0=f"{item.display_number}"),
+                unit=item.unit,
+                state=gettext("Execution monitoring due"),
+                url=reverse("management:contract-review-create", args=[item.pk]),
+                urgency=1,
+                due_date=item._monitoring_due,
                 assignees=[user.pk],
             )
         )
@@ -1286,6 +1304,33 @@ def collect_open_responsibilities(
         .prefetch_related("assignments")
         .distinct()
     )
+    # Periodic monitoring follows its own cadence: the next record is due once a period as long as the last
+    # one has passed without it.
+    records["monitoring_due"] = []
+    inspected = contract_queryset.filter(
+        active=True,
+        assignments__in=ContractAssignment.objects.current(today).filter(
+            user=user,
+            role__in=[
+                ContractAssignmentRole.INSPECTOR,
+                ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR,
+                ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
+            ],
+        ),
+    )
+    for contract in inspected.select_related("unit").distinct():
+        last = (
+            contract.performance_reviews.filter(kind=MonitoringKind.PERIODIC)
+            .exclude(state=MeasurementState.CANCELLED)
+            .order_by("-period_end")
+            .first()
+        )
+        if last is None or (contract.current_end_date and last.period_end >= contract.current_end_date):
+            continue
+        due = last.period_end + (last.period_end - last.period_start) + timedelta(days=1)
+        if due < today:
+            contract._monitoring_due = due
+            records["monitoring_due"].append(contract)
     records["obligations"] = list(
         ContractObligation.objects.filter(
             contract_id__in=contract_queryset.order_by().values("pk"),
