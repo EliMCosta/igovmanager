@@ -412,14 +412,36 @@ def visible_renewal_snapshot(rows, user):
     return [row for row in rows if row.get("contract_id") in permitted]
 
 
+def contract_reported(periods):
+    """Contract commitments and recognized obligations per budget item, cumulative to the latest period.
+
+    A submitted period reads its frozen report; an open one reads the contracts live.
+    """
+    period = max(periods, key=lambda period: period.period_end, default=None)
+    if period is None:
+        return {}
+    if period.state in {"REVIEW", "APPROVED"}:
+        rows = (period.snapshot or {}).get("restricted", {}).get("contract_budget", [])
+    else:
+        rows = planning.contract_budget_rows(period)
+    return {
+        row["budget_item_id"]: (Decimal(str(row["committed"])), Decimal(str(row["settled"]))) for row in rows
+    }
+
+
 def budget_execution(revision, *, restricted=True, periods=None):
-    """Planned versus committed and executed amounts reported in approved periods (values are per period)."""
+    """Planned versus committed and executed amounts.
+
+    Spending outside contracts is reported per period and summed; contract amounts are cumulative,
+    taken from the latest period. Executed contract amounts are the recognized obligations.
+    """
     periods = revision.monitoring_periods.filter(state="APPROVED") if periods is None else periods
     classes = expenditure_classes()
     reported = defaultdict(lambda: [Decimal(0), Decimal(0)])
     for update in m.PlanningBudgetExecution.objects.filter(period__in=periods):
         reported[update.budget_item_id][0] += update.committed_amount
         reported[update.budget_item_id][1] += update.executed_amount
+    contracted = contract_reported(periods)
     rows = {}
     for item in _budget_items(revision, restricted).select_related("action__execution_unit"):
         unit = item.action.execution_unit.code if item.action_id and item.action.execution_unit_id else ""
@@ -433,11 +455,16 @@ def budget_execution(revision, *, restricted=True, periods=None):
                 "planned": Decimal(0),
                 "committed": Decimal(0),
                 "executed": Decimal(0),
+                "contract_committed": Decimal(0),
+                "contract_executed": Decimal(0),
             },
         )
+        contract_committed, contract_executed = contracted.get(str(item.pk), (Decimal(0), Decimal(0)))
         row["planned"] += item.planned_amount
-        row["committed"] += reported[item.pk][0]
-        row["executed"] += reported[item.pk][1]
+        row["contract_committed"] += contract_committed
+        row["contract_executed"] += contract_executed
+        row["committed"] += reported[item.pk][0] + contract_committed
+        row["executed"] += reported[item.pk][1] + contract_executed
     for row in rows.values():
         row["executed_share"] = _share(row["executed"], row["planned"])
     return sorted(rows.values(), key=lambda row: (row["fiscal_year"], row["unit"], row["economic_class"]))

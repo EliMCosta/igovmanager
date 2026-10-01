@@ -16,6 +16,7 @@ from governance.services.planning import (
     submit_monitoring_period,
     submit_plan_revision,
 )
+from tests.support.contract_integrity import month_period
 from tests.support.contracts import contract as contract_fixture
 from tests.support.contracts import supplier as supplier
 from tests.support.governance_oversight import reference as reference
@@ -362,7 +363,7 @@ def test_review_displays_final_totals_before_approval(review_case, contract, cli
     inspector, reviewer, measurement = review_case
     review = m.ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=date(2026, 1, 1),
+        **month_period(date(2026, 1, 1)),
         prepared_by=inspector,
         summary="Apply the measured deduction",
         gross_amount=1000,
@@ -389,7 +390,7 @@ def test_review_api_validates_reviewer_and_return_reason(review_case, contract, 
     inspector, reviewer, measurement = review_case
     review = m.ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=date(2026, 1, 1),
+        **month_period(date(2026, 1, 1)),
         prepared_by=inspector,
         summary="Monthly inspection",
         gross_amount=1000,
@@ -443,7 +444,7 @@ def test_review_rejects_measurement_from_another_month(review_case, contract):
     inspector, reviewer, measurement = review_case
     january = m.ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=date(2026, 1, 1),
+        **month_period(date(2026, 1, 1)),
         prepared_by=inspector,
         summary="January",
         gross_amount=1000,
@@ -454,26 +455,28 @@ def test_review_rejects_measurement_from_another_month(review_case, contract):
     approve_contract_review(january, reviewer)
     february = m.ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=date(2026, 2, 1),
+        **month_period(date(2026, 2, 1)),
         prepared_by=inspector,
         summary="February",
         gross_amount=1000,
         recommendation="ACCEPT_WITH_DEDUCTION",
     )
     february.measurements.add(measurement)
-    with pytest.raises(ValidationError, match="reference month"):
+    with pytest.raises(ValidationError, match="monitoring period"):
         submit_contract_review(february, inspector, reviewer)
     february.refresh_from_db()
     assert february.state == "DRAFT"
     assert measurement.contract_reviews.filter(state="APPROVED").count() == 1
 
 
-def test_contract_review_edit_filters_measurements_to_reference_month(review_case, contract, client):
+def test_contract_review_edit_filters_measurements_to_the_period(review_case, contract, client):
     inspector, reviewer, measurement = review_case
     client.force_login(inspector)
     url = reverse("management:contract-review-create", args=[contract.pk])
     payload = {
-        "reference_month": "2026-02",
+        "kind": "ONE_OFF",
+        "period_start": "2026-02-01",
+        "period_end": "2026-02-10",
         "summary": "February",
         "gross_amount": "1000",
         "recommendation": "ACCEPT_WITH_DEDUCTION",
@@ -485,7 +488,8 @@ def test_contract_review_edit_filters_measurements_to_reference_month(review_cas
     assert not m.ContractPerformanceReview.objects.exists()
     assert measurement.indicator in response.context["unmeasured_indicators"]
 
-    payload["reference_month"] = "2026-01"
+    # A one-off delivery period spanning the measurement is accepted.
+    payload["period_start"], payload["period_end"] = "2026-01-15", "2026-02-10"
     response = client.post(url, payload)
     assert response.status_code == 302
     review = m.ContractPerformanceReview.objects.get()
@@ -498,7 +502,9 @@ def test_contract_performance_review_form_rejects_month_mismatch_and_reuse(revie
     inspector, reviewer, measurement = review_case
     form = ContractPerformanceReviewForm(
         data={
-            "reference_month": "2026-02",
+            "kind": "PERIODIC",
+            "period_start": "2026-02-01",
+            "period_end": "2026-02-28",
             "summary": "February",
             "gross_amount": "1000",
             "recommendation": "ACCEPT_WITH_DEDUCTION",

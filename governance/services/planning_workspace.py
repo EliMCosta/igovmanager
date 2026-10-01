@@ -1076,11 +1076,13 @@ def monitoring_context(period, *, perspective=None, mine=False):
 
 
 def monitoring_workspace(period, user, *, mine=False, perspective=None):
+    from governance.services.contracts import item_totals
     from governance.services.planning_value import execution_evidence, logged_effort
     from work.planning import project_references
 
     cycle = period.plan_revision.plan.cycle
     context = monitoring_context(period, perspective=perspective, mine=mine)
+    visible_budget = [budget.pk for budget in monitoring_targets(period, "budget", user)]
     groups = []
     pending = False
     for kind, label, relation, field in (
@@ -1116,8 +1118,12 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
             if kind in {"objective", "action", "indicator"} and not update and item.pk not in exempt:
                 pending = True
             owner_id = monitoring_owner(item, kind)
-            editable = period.state in {"OPEN", "RETURNED"} and domain.can_update_monitoring_item(
-                user, cycle, owner_id=owner_id, action="update" if update else "create"
+            editable = (
+                kind != "budget"
+                and period.state in {"OPEN", "RETURNED"}
+                and domain.can_update_monitoring_item(
+                    user, cycle, owner_id=owner_id, action="update" if update else "create"
+                )
             )
             if mine and (owner_id != user.pk or update):
                 continue
@@ -1151,6 +1157,17 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     "logged_effort": logged_effort(evidence, item.estimated_person_days)
                     if kind == "action"
                     else None,
+                    # Money beside effort: the action's budget and what contracts charged, to the period end.
+                    "contract_budget": [
+                        {"item": budget, **item_totals(budget, until=period.period_end)}
+                        for budget in item.budget_items.filter(pk__in=visible_budget).order_by(
+                            "fiscal_year", "category"
+                        )
+                    ]
+                    if kind == "action"
+                    else [],
+                    # Budget items show what the ledger charged them, to the period end.
+                    "ledger": item_totals(item, until=period.period_end) if kind == "budget" else None,
                     "kr": (
                         item.key_result(update.measurement, today=period.period_end)
                         if kind == "indicator" and update
@@ -1263,6 +1280,8 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
     from django.db.models import Sum
     from django.utils import timezone
 
+    from governance.services import planning_tactical
+
     today = today or timezone.localdate()
     statuses = {value: 0 for value in m.PlanningActionStatus.values}
     overdue = 0
@@ -1314,6 +1333,11 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
         executed += m.PlanningBudgetExecution.objects.filter(
             budget_item__in=items, period__state="APPROVED"
         ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
+        contracted = planning_tactical.contract_reported([period])
+        executed += sum(
+            (contracted.get(str(pk), (0, Decimal("0")))[1] for pk in items.values_list("pk", flat=True)),
+            Decimal("0"),
+        )
     if not plans:
         return None
     return {

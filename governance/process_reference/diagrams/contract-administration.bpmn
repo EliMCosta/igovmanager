@@ -37,7 +37,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_review" name="Review fulfillment and risk">
-      <bpmn:documentation>Inspect outstanding obligations and refer performance evidence to the monthly review.</bpmn:documentation>
+      <bpmn:documentation>Inspect outstanding obligations and refer performance evidence to execution monitoring.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>

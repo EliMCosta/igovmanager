@@ -270,3 +270,16 @@
   .error-summary .error-summary-list a { color: var(--gov-danger); font-weight: var(--gov-font-semibold); text-decoration-thickness: 1px; text-underline-offset: .15em; }
   .error-summary .error-summary-list a:hover { color: var(--gov-danger); }
 }
+
+/* Budget and finance projections: actual, adjusted and forecast months */
+@layer components {
+  .finance-projection td { white-space: nowrap; }
+  .finance-projection tbody th[scope="row"] {
+    min-width: 16rem; text-transform: none; letter-spacing: normal; font-weight: var(--gov-font-semibold);
+  }
+  .finance-cell-actual { font-weight: var(--gov-font-semibold); }
+  .finance-cell-override { background: var(--gov-info-soft); }
+  .finance-cell-generated { color: var(--gov-muted); font-style: italic; }
+  .finance-cell-pending { background: var(--gov-warning-soft); }
+  .finance-current-month { border-block-end: .2rem solid var(--gov-primary-solid); }
+}

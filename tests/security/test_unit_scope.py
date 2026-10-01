@@ -53,6 +53,7 @@ from governance.services.contracts import scoped_suppliers
 from governance.services.planning import scoped_planning_cycles
 from governance.services.publication import scoped_publications
 from governance.services.topology import scoped_topology_nodes
+from tests.support.contract_integrity import month_period
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.unit_scope import indicator_at, services_for_tree
 from tests.support.work import grant_work_management as grant_work_management
@@ -348,7 +349,7 @@ def test_parent_cannot_link_or_delete_child_records_through_the_api(client, user
     inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=root)
     review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=timezone.localdate().replace(day=1),
+        **month_period(timezone.localdate().replace(day=1)),
         prepared_by=inspector,
         summary="Draft",
         gross_amount=Decimal("1000.00"),

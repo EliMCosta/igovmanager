@@ -184,7 +184,7 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   await expect(page.getByLabel("Reference month")).toBeVisible();
   await expect(
     page.locator(".module-navigation-desktop").getByRole("link", {
-      name: "Contract reviews",
+      name: "Contract execution monitoring",
       exact: true,
     }),
   ).toHaveAttribute("aria-current", "page");

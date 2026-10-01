@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from core.localization import format_money
 from core.models import OrganizationUnit
 from governance import models as m
 from governance.forms import StyledModelForm
@@ -270,6 +271,19 @@ def allocation(request, procurement_pk, pk=None):
             field.queryset = service.related(request.user, field.queryset.model)
     form.fields["procurement"].disabled = True
     form.initial["procurement"] = procurement.pk
+    budget = form.fields["budget_item"]
+    budget.queryset = (
+        budget.queryset.filter(plan_revision__state="APPROVED")
+        .select_related("action")
+        .order_by("action__code", "fiscal_year", "category")
+    )
+    budget.label_from_instance = lambda row: (
+        f"{row.action.code} · {row.fiscal_year} · {row.category} · {format_money(row.planned_amount)}"
+    )
+    budget.help_text = _(
+        "Project the disbursement of this procurement on each budget item it will use: one allocation "
+        "per fiscal year and category."
+    )
     if request.method == "POST" and form.is_valid():
         try:
             service.save_allocation(request.user, item, form.cleaned_data)

@@ -68,7 +68,7 @@ def test_management_forms_use_portuguese_labels() -> None:
             "base_url": "Endereço-base do GLPI",
             "direction": "Direção da sincronização",
         },
-        ContractPerformanceReviewForm: {"summary": "Relatório da revisão contratual"},
+        ContractPerformanceReviewForm: {"summary": "Análise do acompanhamento"},
     }
 
     for form_class, labels in expected_labels.items():

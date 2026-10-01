@@ -178,7 +178,9 @@ def test_reproject_reads_do_not_grow_with_steps(manager, template, renewal):
 
 def test_closing_the_contract_cancels_the_flow(manager, template, renewal):
     run = start(manager, renewal)
-    close_contract(actor=manager, contract=renewal, reason="Closed")
+    close_contract(
+        actor=manager, contract=renewal, reason="Closed", objectives="Delivered.", lessons_learned="None."
+    )
     run.refresh_from_db()
     assert run.state == FlowRunState.CANCELLED
     assert set(Task.objects.filter(flow_step__run=run).values_list("status", flat=True)) == {
@@ -382,3 +384,13 @@ def test_run_page_renders_steps_assigned_by_role(client, manager, renewal):
     response = client.get(reverse("management:flow-run-detail", args=[run.pk]))
     assert response.status_code == 200
     assert "Assess renewal" in response.content.decode()
+
+
+def test_expired_contract_cannot_start_renewal(manager, template, contract):
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=date(2026, 10, 4))
+    contract.refresh_from_db()
+    with pytest.raises(ValidationError, match="expired contract cannot be renewed"):
+        start(manager, contract)
+    assert not contract.renewal_started_at
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=MONDAY)
+    assert start(manager, contract).state == FlowRunState.RUNNING  # the last day still counts

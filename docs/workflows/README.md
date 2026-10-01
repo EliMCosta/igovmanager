@@ -10,6 +10,7 @@ Read governance before planning/work, then assurance and platform workflows rele
 | --- | --- |
 | [Organizational analysis](organizational-analysis.md) | URL scopes, institutional context, personal responsibilities and exports |
 | [Governance](governance.md) | 1. Catalogs/topology; 2. Guiding documents; 3. Objectives, risks, decisions; 4. Indicators/contracts; 5. Changes; 6. Continuity/suppliers |
+| [Budget and finance](budget-and-finance.md) | Appropriations and movements, the ledger with expenses without a contract, accrual and cash projections, carried-over commitments, CSV import |
 | [Planning and work](planning-and-work.md) | 13. IT strategic and tactical plans; 14. Projects/tasks; execution authorization and management review |
 | [Flexible execution](flexible-execution.md) | Action alignment, standalone activities, routines and recovery |
 | [Process execution monitoring](process-execution-monitoring.md) | Observed executions of platform workflows, collection guarantees, operational measures, draft institutional measurements |

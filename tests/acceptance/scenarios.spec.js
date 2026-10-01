@@ -242,7 +242,9 @@ test("contract review supports creation, editing, return, and independent approv
     "/api/v1/portfolio/contract-performance-reviews/",
     {
       contract: contract.id,
-      reference_month: `${new Date().getFullYear()}-01-01`,
+      kind: "PERIODIC",
+      period_start: `${new Date().getFullYear()}-01-01`,
+      period_end: `${new Date().getFullYear()}-01-31`,
       summary: "Contract inspection created by Playwright.",
       gross_amount: "1000.00",
       recommendation: "ACCEPT",

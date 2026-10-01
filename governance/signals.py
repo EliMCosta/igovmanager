@@ -192,7 +192,7 @@ def protect_approved_review_measurements(
     states = reviews.select_for_update().values_list("state", flat=True)
     if any(state in {MeasurementState.REVIEW, MeasurementState.APPROVED} for state in states):
         raise ValidationError(
-            gettext("Measurements of a contractual review submitted or approved shall be immutable.")
+            gettext("Measurements of a submitted or approved monitoring record are immutable.")
         )
 
 

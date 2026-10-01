@@ -1,0 +1,574 @@
+"""Budget and finance: appropriations, the ledger, accrual and cash projections, carried-over commitments."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
+from django.utils.translation import gettext
+from django.views.decorators.http import require_POST
+
+from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.models import AuditEvent, CapabilityCode
+from core.navigation import navigation_read_required
+from core.permissions import has_action_capability
+from governance.forms import (
+    BudgetAppropriationForm,
+    BudgetMovementForm,
+    DirectFinancialEntryForm,
+    FinancialForecastForm,
+    FinancialImportForm,
+)
+from governance.management_views.common import _check_action_unit, _limit_form_units, _page
+from governance.models import (
+    Contract,
+    FinancialEntry,
+    FinancialEntryType,
+    FinancialForecast,
+    MovementKind,
+)
+from governance.services import finance
+from governance.services.exports import _xlsx
+from governance.services.finance_imports import COLUMNS, import_entries
+
+BUDGET = CapabilityCode.BUDGET_MANAGE
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _year(request: HttpRequest) -> int:
+    value = request.GET.get("year", "")
+    return int(value) if value.isdigit() and 2000 <= int(value) <= 2100 else timezone.localdate().year
+
+
+def _year_choices(year: int):
+    return [(value, value) for value in range(year - 3, year + 3)]
+
+
+def _can(user, action: str, unit_id=None) -> bool:
+    return has_action_capability(user, BUDGET, action, unit_id=None if unit_id is None else str(unit_id))
+
+
+def _context(request, year: int, tab: str, **extra) -> dict:
+    return {"year": year, "finance_tab": tab, "year_choices": _year_choices(year), **extra}
+
+
+def _safe_next(request, fallback: str) -> str:
+    target = request.POST.get("next") or request.GET.get("next") or ""
+    allowed = url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()})
+    return target if allowed and target.startswith("/") else fallback
+
+
+# Overview and appropriations ---------------------------------------------------------------------------
+
+
+@navigation_read_required("finance")
+def overview(request: HttpRequest) -> HttpResponse:
+    year = _year(request)
+    rows = finance.appropriation_rows(finance.appropriations_for(request.user).filter(fiscal_year=year))
+    return render(
+        request,
+        "management/finance_overview.html",
+        _context(
+            request,
+            year,
+            "overview",
+            totals=finance.position_totals(rows),
+            alerts=finance.alerts(request.user, year),
+            has_appropriations=bool(rows),
+        ),
+    )
+
+
+@navigation_read_required("finance")
+def appropriation_list(request: HttpRequest) -> HttpResponse:
+    year = _year(request)
+    query = request.GET.get("q", "").strip()
+    appropriations = finance.appropriations_for(request.user).filter(fiscal_year=year)
+    if query:
+        appropriations = appropriations.filter(code__icontains=query) | appropriations.filter(
+            name__icontains=query
+        )
+    rows = finance.appropriation_rows(appropriations.order_by("code"))
+    filters = list_filter_context(
+        clear_url=reverse("management:finance-appropriation-list"),
+        total=len(rows),
+        filter_id="finance-appropriation-filters",
+        controls=[
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Code or name")),
+            choice_filter(
+                "year",
+                gettext("Fiscal year"),
+                str(year),
+                _year_choices(year),
+                empty_label=gettext("Current year"),
+            ),
+        ],
+        active_labels=[gettext("search: “{value0}”").format(value0=query) if query else None],
+    )
+    return render(
+        request,
+        "management/finance_appropriation_list.html",
+        _context(
+            request,
+            year,
+            "appropriations",
+            rows=rows,
+            totals=finance.position_totals(rows),
+            can_create=_can(request.user, "create"),
+            can_export=_can(request.user, "export"),
+            **filters,
+        ),
+    )
+
+
+@navigation_read_required("finance")
+def appropriation_detail(request: HttpRequest, pk) -> HttpResponse:
+    appropriation = get_object_or_404(finance.appropriations_for(request.user), pk=pk)
+    row = finance.appropriation_rows([appropriation])[0]
+    movements = (
+        appropriation.movements.select_related("target")
+        | appropriation.incoming_transfers.select_related("target")
+    ).distinct()
+    return render(
+        request,
+        "management/finance_appropriation_detail.html",
+        _context(
+            request,
+            appropriation.fiscal_year,
+            "appropriations",
+            appropriation=appropriation,
+            row=row,
+            movements=[(movement, movement.signed_amount(appropriation)) for movement in movements],
+            budget_items=finance.in_force_items()
+            .filter(appropriation=appropriation)
+            .select_related("action", "plan_revision__plan"),
+            entries=finance.entries_for(request.user)
+            .filter(appropriation=appropriation)
+            .select_related("contract__supplier", "supplier")[:50],
+            forecasts=appropriation.forecasts.select_related("supplier"),
+            can_edit=_can(request.user, "update", appropriation.unit_id),
+        ),
+    )
+
+
+@navigation_read_required("finance")
+def appropriation_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    appropriation = get_object_or_404(finance.appropriations_for(request.user, action), pk=pk) if pk else None
+    if not _can(request.user, action):
+        raise PermissionDenied
+    form = BudgetAppropriationForm(
+        request.POST or None, instance=appropriation, initial={"fiscal_year": _year(request)}
+    )
+    _limit_form_units(form, request.user, BUDGET, action=action)
+    if request.method == "POST" and form.is_valid():
+        _check_action_unit(request.user, form.instance.unit_id, action, BUDGET)
+        try:
+            appropriation = form.save()
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, gettext("Record saved."))
+            return redirect("management:finance-appropriation-detail", pk=appropriation.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext("Edit appropriation") if pk else gettext("New appropriation"),
+            "cancel_url": reverse("management:finance-appropriation-list"),
+        },
+    )
+
+
+@navigation_read_required("finance")
+def movement_create(request: HttpRequest, pk) -> HttpResponse:
+    appropriation = get_object_or_404(finance.appropriations_for(request.user, "update"), pk=pk)
+    _check_action_unit(request.user, appropriation.unit_id, "update", BUDGET)
+    form = BudgetMovementForm(request.POST or None, initial={"occurred_on": timezone.localdate()})
+    form.instance.appropriation = appropriation
+    form.fields["target"].queryset = (
+        finance.appropriations_for(request.user, "update")
+        .filter(fiscal_year=appropriation.fiscal_year)
+        .exclude(pk=appropriation.pk)
+    )
+    if request.method == "POST" and form.is_valid():
+        if form.instance.kind == MovementKind.TRANSFER and form.instance.target_id:
+            _check_action_unit(request.user, form.instance.target.unit_id, "update", BUDGET)
+        try:
+            form.save()
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, gettext("Record saved."))
+            return redirect("management:finance-appropriation-detail", pk=appropriation.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext("New budget movement"),
+            "cancel_url": reverse("management:finance-appropriation-detail", args=[appropriation.pk]),
+        },
+    )
+
+
+@navigation_read_required("finance")
+def export_appropriations(request: HttpRequest) -> HttpResponse:
+    if not _can(request.user, "export"):
+        raise PermissionDenied
+    year = _year(request)
+    rows = finance.appropriation_rows(
+        finance.appropriations_for(request.user, "export").filter(fiscal_year=year)
+    )
+    headers = [
+        gettext("Code"),
+        gettext("Name"),
+        gettext("Unit"),
+        gettext("Source of resources"),
+        gettext("Expense nature"),
+        gettext("Initial"),
+        gettext("Movements"),
+        gettext("Authorized"),
+        gettext("Planned"),
+        gettext("Committed"),
+        gettext("Recognized"),
+        gettext("Paid"),
+        gettext("Available"),
+    ]
+    data = [
+        [
+            row["appropriation"].code,
+            row["appropriation"].name,
+            row["appropriation"].unit.code,
+            row["appropriation"].funding_source,
+            row["appropriation"].expense_nature,
+            *(float(row[key]) for key in ("initial", "movements", "authorized", "planned")),
+            *(float(row[key]) for key in ("committed", "settled", "paid", "available")),
+        ]
+        for row in rows
+    ]
+    return _workbook(request, data, headers, gettext("Appropriations"), f"appropriations-{year}")
+
+
+def _workbook(request, rows, headers, title, basename) -> HttpResponse:
+    AuditEvent.append(
+        action="EXPORT",
+        object_type="governance.budgetappropriation",
+        object_id="",
+        actor=request.user,
+        metadata={"spreadsheet": basename},
+    )
+    response = HttpResponse(_xlsx(rows, str(title), headers=headers, title=title), content_type=XLSX)
+    response["Content-Disposition"] = content_disposition_header(True, f"govtic-{basename}.xlsx")
+    return response
+
+
+# Ledger ------------------------------------------------------------------------------------------------
+
+
+@navigation_read_required("finance")
+def entry_list(request: HttpRequest) -> HttpResponse:
+    year = request.GET.get("year", "").strip()
+    entry_type = request.GET.get("type", "").strip()
+    scope = request.GET.get("scope", "").strip()
+    query = request.GET.get("q", "").strip()
+    entry_type = entry_type if entry_type in FinancialEntryType.values else ""
+    scope = scope if scope in {"contract", "direct"} else ""
+    entries = finance.filter_entries(
+        finance.entries_for(request.user), year=year, entry_type=entry_type, query=query, scope=scope
+    ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action")
+    page = _page(request, entries.order_by("-occurred_on", "reference"))
+    current = timezone.localdate().year
+    scopes = [("contract", gettext("Contracts")), ("direct", gettext("Without a contract"))]
+    filters = list_filter_context(
+        clear_url=reverse("management:finance-entry-list"),
+        total=page.paginator.count,
+        filter_id="finance-entry-filters",
+        controls=[
+            search_filter(
+                "q",
+                gettext("Search"),
+                query,
+                placeholder=gettext("Reference, contract, supplier or appropriation"),
+            ),
+            choice_filter(
+                "year", gettext("Fiscal year"), year, _year_choices(current), empty_label=gettext("All years")
+            ),
+            choice_filter("type", gettext("Type"), entry_type, FinancialEntryType.choices),
+            choice_filter("scope", gettext("Origin"), scope, scopes),
+        ],
+        active_labels=[
+            gettext("search: “{value0}”").format(value0=query) if query else None,
+            year or None,
+            dict(FinancialEntryType.choices).get(entry_type),
+            dict(scopes).get(scope),
+        ],
+    )
+    from governance.services.export_registry import can_export
+
+    return render(
+        request,
+        "management/finance_entry_list.html",
+        _context(
+            request,
+            int(year) if year.isdigit() else current,
+            "entries",
+            page=page,
+            can_create=_can(request.user, "create"),
+            can_import=_can(request.user, "import"),
+            can_export=can_export(request.user, "FINANCIAL_ENTRIES"),
+            **filters,
+        ),
+    )
+
+
+@navigation_read_required("finance")
+def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    """Expenses without a contract; contract entries are recorded on the contract."""
+    action = "update" if pk else "create"
+    entry = (
+        get_object_or_404(finance.entries_for(request.user, action).filter(contract__isnull=True), pk=pk)
+        if pk
+        else FinancialEntry()
+    )
+    if not _can(request.user, action):
+        raise PermissionDenied
+    appropriations = finance.appropriations_for(request.user, action)
+    form = DirectFinancialEntryForm(
+        request.POST or None,
+        instance=entry,
+        appropriations=appropriations,
+        initial={"occurred_on": timezone.localdate()},
+    )
+    if request.method == "POST" and form.is_valid():
+        entry = form.save(commit=False)
+        try:
+            with transaction.atomic():
+                entry.full_clean()
+                if entry.appropriation_id:
+                    _check_action_unit(request.user, entry.appropriation.unit_id, action, BUDGET)
+                entry.save()
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, gettext("Record saved."))
+            return redirect("management:finance-entry-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext("Edit expense without a contract")
+            if pk
+            else gettext("New expense without a contract"),
+            "cancel_url": reverse("management:finance-entry-list"),
+        },
+    )
+
+
+@navigation_read_required("finance")
+def entry_import(request: HttpRequest) -> HttpResponse:
+    if not _can(request.user, "import"):
+        raise PermissionDenied
+    form = FinancialImportForm(request.POST or None, request.FILES or None)
+    results = None
+    if request.method == "POST" and form.is_valid():
+        commit = request.POST.get("confirm") == "1"
+        try:
+            results = import_entries(request.user, form.cleaned_data["file"].read(), commit=commit)
+        except ValidationError as exc:
+            form.add_error("file", "; ".join(exc.messages))
+        else:
+            if commit and not any(result["error"] for result in results):
+                messages.success(request, gettext("{value0} entries imported.").format(value0=len(results)))
+                return redirect("management:finance-entry-list")
+    return render(
+        request,
+        "management/finance_import.html",
+        _context(
+            request,
+            timezone.localdate().year,
+            "entries",
+            form=form,
+            results=results,
+            columns=COLUMNS,
+            failed=results is not None and any(result["error"] for result in results),
+        ),
+    )
+
+
+# Projections -------------------------------------------------------------------------------------------
+
+
+@navigation_read_required("finance")
+def projection(request: HttpRequest, basis: str) -> HttpResponse:
+    year = _year(request)
+    return render(
+        request,
+        "management/finance_projection.html",
+        _context(
+            request,
+            year,
+            basis,
+            basis=basis,
+            data=finance.projection(request.user, year, basis),
+            current_month=finance.current_month(),
+            payment_term=finance.organization_settings().payment_term_days,
+            can_adjust=_can(request.user, "update"),
+            can_export=_can(request.user, "export"),
+        ),
+    )
+
+
+@navigation_read_required("finance")
+def export_projection(request: HttpRequest) -> HttpResponse:
+    if not _can(request.user, "export"):
+        raise PermissionDenied
+    year = _year(request)
+    basis = finance.CASH if request.GET.get("basis") == finance.CASH else finance.ACCRUAL
+    data = finance.projection(request.user, year, basis)
+    groups = {
+        "contract": gettext("Contract"),
+        "direct": gettext("Without a contract"),
+        "pipeline": gettext("Procurement"),
+    }
+    rows = [
+        [
+            groups[row["group"]],
+            row["label"],
+            *(float(cell["value"]) for cell in row["cells"]),
+            float(row["total"]),
+        ]
+        for row in data["rows"]
+    ]
+    rows.append([gettext("Total"), "", *(float(total) for total in data["totals"]), float(data["total"])])
+    headers = [
+        gettext("Origin"),
+        gettext("Item"),
+        *(month.strftime("%Y-%m") for month in data["months"]),
+        gettext("Total"),
+    ]
+    title = (
+        gettext("Projected accrual budget") if basis == finance.ACCRUAL else gettext("Projected cash flow")
+    )
+    return _workbook(request, rows, headers, title, f"{basis}-{year}")
+
+
+@navigation_read_required("finance")
+def carryover(request: HttpRequest) -> HttpResponse:
+    year = _year(request)
+    rows = finance.carried_over(request.user, year)
+    keys = ("opening", "recognized", "unrecognized", "settled", "paid", "cancelled", "closing")
+    return render(
+        request,
+        "management/finance_carryover.html",
+        _context(
+            request,
+            year,
+            "carryover",
+            rows=rows,
+            totals={key: sum((row[key] for row in rows), finance.ZERO) for key in keys},
+        ),
+    )
+
+
+# Forecasts ---------------------------------------------------------------------------------------------
+
+
+def _forecast_unit(forecast):
+    return forecast.contract.unit_id if forecast.contract_id else forecast.appropriation.unit_id
+
+
+@navigation_read_required("finance")
+def forecast_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    if pk:
+        forecast = get_object_or_404(finance.forecasts_for(request.user, action), pk=pk)
+    else:
+        forecast = FinancialForecast()
+        if contract_pk := request.GET.get("contract") or request.POST.get("contract"):
+            try:
+                forecast.contract = get_object_or_404(finance.contracts_for(request.user), pk=contract_pk)
+            except ValidationError as exc:
+                raise PermissionDenied from exc
+    if not _can(request.user, action):
+        raise PermissionDenied
+    initial = {}
+    if period := request.GET.get("period", ""):
+        try:
+            initial["period"] = date.fromisoformat(period)
+        except ValueError:
+            pass
+    if forecast.contract_id and initial.get("period") and not pk:
+        existing = FinancialForecast.objects.filter(
+            contract=forecast.contract, period=initial["period"]
+        ).first()
+        if existing is not None:
+            return redirect(
+                reverse("management:finance-forecast-edit", args=[existing.pk])
+                + "?next="
+                + _safe_next(request, "")
+            )
+    form = FinancialForecastForm(
+        request.POST or None,
+        instance=forecast,
+        initial=initial,
+        appropriations=finance.appropriations_for(request.user, action),
+    )
+    fallback = reverse("management:finance-accrual")
+    if request.method == "POST" and form.is_valid():
+        forecast = form.save(commit=False)
+        try:
+            forecast.full_clean()
+            _check_action_unit(request.user, _forecast_unit(forecast), action, BUDGET)
+            forecast.save()
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, gettext("Record saved."))
+            return redirect(_safe_next(request, fallback))
+    title = (
+        gettext("Adjust month of {value0}").format(value0=forecast.contract.display_number)
+        if forecast.contract_id
+        else gettext("Expected expense without a contract")
+    )
+    return render(
+        request,
+        "management/finance_forecast_form.html",
+        {
+            "form": form,
+            "title": title,
+            "forecast": forecast,
+            "next": _safe_next(request, fallback),
+            "cancel_url": _safe_next(request, fallback),
+            "can_delete": bool(pk) and _can(request.user, "delete", _forecast_unit(forecast)),
+        },
+    )
+
+
+@navigation_read_required("finance")
+@require_POST
+def forecast_delete(request: HttpRequest, pk) -> HttpResponse:
+    forecast = get_object_or_404(finance.forecasts_for(request.user, "delete"), pk=pk)
+    _check_action_unit(request.user, _forecast_unit(forecast), "delete", BUDGET)
+    forecast.delete()
+    messages.success(request, gettext("Forecast removed; the generated amount applies again."))
+    return redirect(_safe_next(request, reverse("management:finance-accrual")))
+
+
+def contract_schedule_context(request: HttpRequest, contract: Contract) -> dict | None:
+    """The contract detail's monthly schedule, for readers of budget and finance."""
+    year = _year(request)
+    schedule = finance.contract_finance(contract, request.user, year)
+    if schedule is None:
+        return None
+    schedule["can_adjust"] = _can(request.user, "update", contract.unit_id)
+    return schedule

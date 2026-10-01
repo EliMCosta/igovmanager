@@ -1,0 +1,203 @@
+"""CSV import of financial entries from the organization's accounting system.
+
+Each row is saved through ``FinancialEntry.save()``, so imported entries obey exactly the rules
+of the form. A preview runs the whole file and rolls it back; a confirmation keeps it only when
+every row is accepted. Later rows may refer to earlier ones (a payment after its obligation).
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils.translation import gettext, gettext_lazy
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
+from governance import models as m
+from governance.services.finance import appropriations_for, contracts_for, in_force_items
+
+MAX_BYTES = 5 * 1024 * 1024
+MAX_ROWS = 5000
+REQUIRED = ("entry_type", "reference", "occurred_on", "amount")
+COLUMNS = (
+    ("entry_type", gettext_lazy("COMMITMENT, SETTLEMENT, PAYMENT or REVERSAL.")),
+    ("reference", gettext_lazy("Document number in the accounting system.")),
+    ("occurred_on", gettext_lazy("Date as YYYY-MM-DD.")),
+    ("amount", gettext_lazy("Positive amount with a dot as decimal separator.")),
+    ("fiscal_year", gettext_lazy("Optional; defaults to the year of the date.")),
+    (
+        "contract",
+        gettext_lazy("Contract number as NUMBER/YEAR; leave blank for an expense without a contract."),
+    ),
+    ("supplier_tax_id", gettext_lazy("Without a contract: tax identifier of a registered supplier.")),
+    ("description", gettext_lazy("Without a contract: what was bought.")),
+    ("appropriation", gettext_lazy("Appropriation code; required without a contract.")),
+    ("budget_action", gettext_lazy("Optional: plan action code of the budget item.")),
+    ("budget_category", gettext_lazy("Optional: budget line detail of the budget item.")),
+    ("accrual_month", gettext_lazy("Recognized obligations: month as YYYY-MM.")),
+    ("reversal_of", gettext_lazy("Reversals: reference of the original entry.")),
+    ("process_reference", gettext_lazy("Optional case reference.")),
+    ("notes", gettext_lazy("Optional notes.")),
+)
+WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+
+
+def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
+    if len(content) > MAX_BYTES:
+        raise ValidationError(gettext("The file is too large. Split it into smaller files."))
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValidationError(gettext("CSV should use UTF-8 encoding.")) from exc
+    for delimiter in (";", ","):
+        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+        try:
+            headers = [value.strip().lower() for value in next(reader)]
+        except (StopIteration, csv.Error):
+            continue
+        if not set(REQUIRED).issubset(headers):
+            continue
+        rows = []
+        try:
+            for number, values in enumerate(reader, start=2):
+                if not any(value.strip() for value in values):
+                    continue
+                if len(values) != len(headers):
+                    raise ValidationError(
+                        gettext("The {value0} line has {value1} fields; {value2} were expected.").format(
+                            value0=number, value1=len(values), value2=len(headers)
+                        )
+                    )
+                if len(rows) >= MAX_ROWS:
+                    raise ValidationError(
+                        gettext("Import at most {value0} entries at a time.").format(value0=MAX_ROWS)
+                    )
+                rows.append((number, dict(zip(headers, (value.strip() for value in values), strict=True))))
+        except csv.Error as exc:
+            raise ValidationError(
+                gettext("Structurally invalid CSV near line {value0}.").format(value0=reader.line_num)
+            ) from exc
+        if not rows:
+            raise ValidationError(gettext("The file has no entries to import."))
+        return rows
+    raise ValidationError(
+        gettext("The CSV header must contain the columns: {value0}.").format(value0=", ".join(REQUIRED))
+    )
+
+
+def _date(value: str, label: str, *, month=False) -> date | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(f"{value}-01" if month else value)
+    except ValueError as exc:
+        raise ValidationError(
+            gettext("Invalid {value0}: {value1}.").format(value0=label, value1=value)
+        ) from exc
+
+
+def _build(user, data: dict[str, str]) -> m.FinancialEntry:
+    if missing := [name for name in REQUIRED if not data.get(name)]:
+        raise ValidationError(gettext("Fill in: {value0}.").format(value0=", ".join(missing)))
+    entry_type = data.get("entry_type", "").upper()
+    if entry_type not in {"COMMITMENT", "SETTLEMENT", "PAYMENT", "REVERSAL"}:
+        raise ValidationError(
+            gettext("Invalid entry type: {value0}.").format(value0=data.get("entry_type", ""))
+        )
+    try:
+        amount = Decimal(data["amount"])
+    except InvalidOperation as exc:
+        raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"])) from exc
+    if not amount.is_finite():
+        raise ValidationError(gettext("Invalid amount: {value0}.").format(value0=data["amount"]))
+    occurred_on = _date(data["occurred_on"], gettext("date"))
+    fiscal_year = int(data["fiscal_year"]) if data.get("fiscal_year", "").isdigit() else occurred_on.year
+    entry = m.FinancialEntry(
+        entry_type=entry_type,
+        reference=data["reference"],
+        occurred_on=occurred_on,
+        amount=amount,
+        fiscal_year=fiscal_year,
+        process_reference=data.get("process_reference", ""),
+        notes=data.get("notes", ""),
+        description=data.get("description", ""),
+        accrual_period=_date(data.get("accrual_month", ""), gettext("accrual month"), month=True),
+    )
+    if number := data.get("contract", ""):
+        code, _, year = number.partition("/")
+        contracts = contracts_for(user).filter(number=code)
+        contracts = (
+            contracts.filter(year=int(year)) if year.isdigit() else contracts.filter(year__isnull=True)
+        )
+        contract = contracts.first()
+        if contract is None:
+            raise ValidationError(gettext("Contract not found: {value0}.").format(value0=number))
+        if not any(
+            has_action_capability(user, role, "create", unit_id=str(contract.unit_id)) for role in WRITE_ROLES
+        ):
+            raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
+        entry.contract = contract
+    elif tax_id := data.get("supplier_tax_id", ""):
+        entry.supplier = m.Supplier.objects.filter(tax_id=tax_id).first()
+        if entry.supplier is None:
+            raise ValidationError(gettext("Supplier not found: {value0}.").format(value0=tax_id))
+    if code := data.get("appropriation", ""):
+        entry.appropriation = (
+            appropriations_for(user, "create").filter(code=code, fiscal_year=fiscal_year).first()
+        )
+        if entry.appropriation is None:
+            raise ValidationError(gettext("Appropriation not found: {value0}.").format(value0=code))
+    if action := data.get("budget_action", ""):
+        items = list(
+            in_force_items().filter(
+                action__code=action, category=data.get("budget_category", ""), fiscal_year=fiscal_year
+            )[:2]
+        )
+        if len(items) != 1:
+            raise ValidationError(gettext("Budget item not found: {value0}.").format(value0=action))
+        entry.budget_item = items[0]
+    if original := data.get("reversal_of", ""):
+        sources = m.FinancialEntry.objects.filter(reference=original).exclude(entry_type="REVERSAL")
+        sources = (
+            sources.filter(contract=entry.contract)
+            if entry.contract_id
+            else sources.filter(contract__isnull=True, supplier=entry.supplier)
+        )
+        entry.reversal_of = sources.order_by("-occurred_on").first()
+        if entry.reversal_of is None:
+            raise ValidationError(gettext("Original entry not found: {value0}.").format(value0=original))
+        entry.supplier, entry.appropriation = entry.reversal_of.supplier, entry.reversal_of.appropriation
+    if (
+        not entry.contract_id
+        and entry.appropriation_id
+        and not has_action_capability(
+            user, CapabilityCode.BUDGET_MANAGE, "create", unit_id=str(entry.appropriation.unit_id)
+        )
+    ):
+        raise PermissionDenied(gettext("The appropriation is outside the scope of your unit."))
+    return entry
+
+
+def import_entries(user, content: bytes, *, commit: bool) -> list[dict]:
+    """Rows with their saved entry or error; nothing is kept unless ``commit`` and every row passes."""
+    rows = parse(content)
+    results = []
+    with transaction.atomic():
+        for line, data in rows:
+            try:
+                with transaction.atomic():
+                    entry = _build(user, data)
+                    entry.save()
+            except (ValidationError, PermissionDenied) as exc:
+                messages = exc.messages if isinstance(exc, ValidationError) else [str(exc)]
+                results.append({"line": line, "data": data, "entry": None, "error": "; ".join(messages)})
+            else:
+                results.append({"line": line, "data": data, "entry": entry, "error": ""})
+        if not commit or any(result["error"] for result in results):
+            transaction.set_rollback(True)
+    return results

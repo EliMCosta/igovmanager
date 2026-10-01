@@ -97,9 +97,10 @@ PANEL_COLUMNS = {
 }
 PANEL_STATUS = {
     "ANDAMENTO NORMAL": ContractStatus.NORMAL,
-    "EM RENOVAÇÃO": ContractStatus.RENEWING,
-    "NOVA CONTRATAÇÃO": ContractStatus.NEW_PROCUREMENT,
-    "NÃO IRÁ RENOVAR": ContractStatus.WILL_NOT_RENEW,
+    # Legacy import codes: the importer turns them into an active contract with a renewal decision.
+    "EM RENOVAÇÃO": "RENEWING",
+    "NOVA CONTRATAÇÃO": "NEW_PROCUREMENT",
+    "NÃO IRÁ RENOVAR": "WILL_NOT_RENEW",
     "ENCERRADO": ContractStatus.CLOSED,
     "SUSPENSO": ContractStatus.SUSPENDED,
 }

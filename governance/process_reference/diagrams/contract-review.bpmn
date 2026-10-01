@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_contract-review" targetNamespace="https://govtic.org/process-reference">
   <bpmn:collaboration id="Collaboration_contract-review">
-    <bpmn:participant id="Pool" name="Approve monthly contract performance" processRef="Process_contract-review" />
+    <bpmn:participant id="Pool" name="Approve contract execution monitoring" processRef="Process_contract-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_contract-review" isExecutable="false">
-    <bpmn:documentation>Validate monthly contractual performance and deductions using eligible approved measurements.</bpmn:documentation>
+    <bpmn:documentation>Validate contract execution and deductions for a monitoring period using eligible approved measurements.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Contract inspector">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -20,11 +20,11 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Monthly performance review due">
-      <bpmn:documentation>Monthly performance review due</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Execution monitoring due">
+      <bpmn:documentation>Execution monitoring due</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_prepare" name="Prepare monthly review">
+    <bpmn:userTask id="Activity_prepare" name="Prepare monitoring record">
       <bpmn:documentation>Select approved measurements for the same contract and record the recommendation and gross amount.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
@@ -46,13 +46,13 @@
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="Activity_freeze" name="Preserve approved review">
+    <bpmn:serviceTask id="Activity_freeze" name="Preserve approved monitoring record">
       <bpmn:documentation>Freeze the approved review and its measurement and deduction evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="Event_end" name="Approved contract review">
-      <bpmn:documentation>Approved contract review</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Approved monitoring record">
+      <bpmn:documentation>Approved monitoring record</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />

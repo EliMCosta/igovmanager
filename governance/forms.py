@@ -8,11 +8,12 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
+from django.utils.formats import date_format
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import ProgramControl
 from core.fields import MoneyFormField
-from core.localization import validate_money
+from core.localization import format_money, validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -43,7 +44,9 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     ContractPhase,
+    ContractRenewalDecision,
     ContractStatus,
+    EvaluationState,
     ExerciseOutcome,
     FinancialEntry,
     GovernanceBody,
@@ -70,7 +73,6 @@ from governance.models import (
     PerformanceIndicator,
     PlanningActionUpdate,
     PlanningArtifactKind,
-    PlanningBudgetExecution,
     PlanningCycle,
     PlanningDecisionOutcome,
     PlanningFoundationRevision,
@@ -468,6 +470,9 @@ FIELD_DESCRIPTIONS = {
     "currency": gettext_lazy(
         "Currency used throughout the installation. It cannot change after financial values are recorded."
     ),
+    "payment_term_days": gettext_lazy(
+        "Days between a recognized obligation and its expected payment; drives the projected cash flow."
+    ),
     "require_tax_id": gettext_lazy("Mark contracts incomplete when the supplier has no tax identifier."),
     "require_procurement_reference": gettext_lazy(
         "Mark contracts incomplete when no procurement reference is recorded."
@@ -541,7 +546,7 @@ FIELD_DESCRIPTIONS = {
     "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
     "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
     "likelihood": gettext_lazy("Evaluate the probability of failure or impact of change from 1 to 5."),
-    "measurements": gettext_lazy("Select the approved measurements that support the contractual review."),
+    "measurements": gettext_lazy("Select the approved measurements that support the monitoring record."),
     "management_level": gettext_lazy("Rate the use of the indicator as strategic, tactical or operational."),
     "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
     "members": gettext_lazy("Select the active members that make up the governance instance."),
@@ -578,7 +583,7 @@ FIELD_DESCRIPTIONS = {
     "recovery_procedure": gettext_lazy(
         "Describe, in order, the activities necessary to recover the service."
     ),
-    "reference_month": gettext_lazy("Select the month and year to which the contractual review refers."),
+    "reference_month": gettext_lazy("Select the month and year to which the monitoring record refers."),
     "registration": gettext_lazy(
         "Please inform the functional registration or other organizational identifier of the person."
     ),
@@ -1389,7 +1394,14 @@ class ContractForm(StyledModelForm):
         {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "status", "phase")},
         {
             "title": gettext_lazy("Procurement and renewal"),
-            "fields": ("procurement_process", "payment_process", "document_url", "renewal_started_at"),
+            "fields": (
+                "renewal_decision",
+                "renewal_evaluation",
+                "renewal_started_at",
+                "procurement_process",
+                "payment_process",
+                "document_url",
+            ),
         },
         {"title": gettext_lazy("Additional information"), "fields": ("notes",), "secondary": True},
     )
@@ -1399,7 +1411,12 @@ class ContractForm(StyledModelForm):
         "supplier": {"size": "full"},
         "status": {"size": "compact"},
         "phase": {"size": "standard"},
+        "renewal_decision": {"size": "standard"},
+        "renewal_evaluation": {"size": "full"},
     }
+
+    def clean_renewal_decision(self):
+        return self.cleaned_data.get("renewal_decision") or ContractRenewalDecision.UNDECIDED
 
     def clean_supplier(self):
         supplier = self.cleaned_data.get("supplier")
@@ -1414,6 +1431,32 @@ class ContractForm(StyledModelForm):
         # it); closing and reopening are explicit actions with a reason, not plain field edits.
         self.fields["status"].choices = [
             choice for choice in self.fields["status"].choices if choice[0] != ContractStatus.CLOSED
+        ]
+        # "New procurement" is a kind of not renewing, not a decision of its own.
+        self.fields["renewal_decision"].required = False
+        evaluation = self.fields["renewal_evaluation"]
+        evaluation.queryset = (
+            SupplierEvaluation.objects.none()
+            if self.instance._state.adding
+            else SupplierEvaluation.objects.filter(
+                contract=self.instance, state=EvaluationState.APPROVED
+            ).order_by("-period_end")
+        )
+        evaluation.label_from_instance = lambda item: gettext("{value0} to {value1} · score {value2}").format(
+            value0=date_format(item.period_start, "SHORT_DATE_FORMAT"),
+            value1=date_format(item.period_end, "SHORT_DATE_FORMAT"),
+            value2=f"{item.overall_score:.1f}",
+        )
+        self.fields["renewal_decision"].choices = [
+            (ContractRenewalDecision.UNDECIDED, ContractRenewalDecision.UNDECIDED.label),
+            (ContractRenewalDecision.RENEW, ContractRenewalDecision.RENEW.label),
+            (
+                gettext("Will not renew"),
+                [
+                    (ContractRenewalDecision.NEW_PROCUREMENT, gettext("With new procurement")),
+                    (ContractRenewalDecision.WILL_NOT_RENEW, gettext("Without new procurement")),
+                ],
+            ),
         ]
         if not self.instance._state.adding and self.instance.procurement_lots.exists():
             signed = self.instance.instruments.filter(
@@ -1485,11 +1528,35 @@ class ContractAssignmentForm(StyledModelForm):
         return cleaned_data
 
 
+def month_field(label, help_text="", required=True):
+    """A native month picker for fields storing the first day of a month."""
+    return forms.DateField(
+        required=required,
+        input_formats=["%Y-%m", "%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        label=label,
+        help_text=help_text,
+    )
+
+
 class FinancialEntryForm(StyledModelForm):
     layout_sections = (
         {
             "title": gettext_lazy("Financial entry"),
-            "fields": ("entry_type", "reference", "amount", "fiscal_year", "occurred_on"),
+            "fields": (
+                "entry_type",
+                "reversal_of",
+                "budget_item",
+                "appropriation",
+                "reference",
+                "amount",
+                "fiscal_year",
+                "occurred_on",
+            ),
+        },
+        {
+            "title": gettext_lazy("Accrual"),
+            "fields": ("performance_review", "accrual_period"),
         },
         {
             "title": gettext_lazy("Related information"),
@@ -1504,19 +1571,151 @@ class FinancialEntryForm(StyledModelForm):
         "fiscal_year": gettext_lazy("Leave blank to use the year of the release date."),
     }
 
+    accrual_period = month_field(
+        gettext_lazy("Accrual month"),
+        FinancialEntry._meta.get_field("accrual_period").help_text,
+        required=False,
+    )
+
     class Meta:
         model = FinancialEntry
-        exclude = ["contract"]
+        exclude = ["contract", "supplier", "description"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from governance.models import BudgetAppropriation, ContractPerformanceReview, MeasurementState
+
         self.fields["fiscal_year"].required = False
+        self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
+            contract_id=self.instance.contract_id,
+            entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
+        ).exclude(pk=self.instance.pk)
+        self.fields["entry_type"].help_text = gettext(
+            "Use Reversal to undo an identified entry. Adjustments change the available balance only."
+        )
+        from governance.services.contracts import contract_budget_items
+
+        items = (
+            contract_budget_items(self.instance.contract).select_related("action")
+            if self.instance.contract_id
+            else self.fields["budget_item"].queryset.none()
+        )
+        if self.instance.budget_item_id:
+            items = items | type(self.instance.budget_item).objects.filter(pk=self.instance.budget_item_id)
+        self._limit_budget_items(items)
+        # ponytail: contract entries choose among the appropriations of the contract's unit.
+        unit_id = self.instance.contract.unit_id if self.instance.contract_id else None
+        self._limit_appropriations(BudgetAppropriation.objects.filter(unit_id=unit_id))
+        if "performance_review" in self.fields:
+            self.fields["performance_review"].queryset = ContractPerformanceReview.objects.filter(
+                contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
+            ).order_by("-period_end")
+
+    def _limit_budget_items(self, items) -> None:
+        from governance.services.contracts import committed_by_item
+
+        field = self.fields["budget_item"]
+        field.queryset = items.distinct().order_by("fiscal_year", "action__code", "category")
+        # Totals load once, on the first label rendered.
+        committed = {}
+
+        def label(item):
+            if not committed:
+                committed.update(committed_by_item(field.queryset))
+            return gettext("{value0} · {value1} · {value2} · available {value3}").format(
+                value0=item.action.code if item.action_id else "—",
+                value1=item.category,
+                value2=item.fiscal_year,
+                value3=format_money(item.planned_amount - committed[item.pk]),
+            )
+
+        field.label_from_instance = label
+
+    def _limit_appropriations(self, appropriations) -> None:
+        from governance.models import BudgetAppropriation
+        from governance.services.finance import appropriation_rows
+
+        if self.instance.appropriation_id:
+            appropriations = appropriations | BudgetAppropriation.objects.filter(
+                pk=self.instance.appropriation_id
+            )
+        field = self.fields["appropriation"]
+        field.queryset = appropriations.distinct().order_by("-fiscal_year", "code")
+        # Available credit loads once, on the first label rendered.
+        available = {}
+
+        def label(appropriation):
+            if not available:
+                available.update(
+                    (row["appropriation"].pk, row["available"]) for row in appropriation_rows(field.queryset)
+                )
+            return gettext("{value0} · available {value1}").format(
+                value0=appropriation, value1=format_money(available[appropriation.pk])
+            )
+
+        field.label_from_instance = label
 
     def clean(self):
         cleaned_data = super().clean()
         if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
             cleaned_data["fiscal_year"] = cleaned_data["occurred_on"].year
         return cleaned_data
+
+
+class DirectFinancialEntryForm(FinancialEntryForm):
+    """An expense without a contract: the supplier and the appropriation identify it."""
+
+    layout_sections = (
+        {
+            "title": gettext_lazy("Financial entry"),
+            "fields": (
+                "entry_type",
+                "reversal_of",
+                "supplier",
+                "description",
+                "appropriation",
+                "budget_item",
+                "reference",
+                "amount",
+                "fiscal_year",
+                "occurred_on",
+            ),
+        },
+        {"title": gettext_lazy("Accrual"), "fields": ("accrual_period",)},
+        {
+            "title": gettext_lazy("Related information"),
+            "fields": ("process_reference", "notes"),
+            "secondary": True,
+        },
+    )
+
+    class Meta:
+        model = FinancialEntry
+        exclude = ["contract", "performance_review"]
+
+    def __init__(self, *args, appropriations, **kwargs):
+        super().__init__(*args, **kwargs)
+        from governance.models import PlanningBudgetItem, Supplier
+
+        self.fields["entry_type"].choices = [
+            choice for choice in self.fields["entry_type"].choices if choice[0] != "ADJUSTMENT"
+        ]
+        self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")
+        self.fields["description"].required = True
+        self._limit_appropriations(appropriations)
+        self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
+            contract__isnull=True,
+            appropriation__in=appropriations,
+            entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
+        ).exclude(pk=self.instance.pk)
+        self._limit_budget_items(
+            PlanningBudgetItem.objects.filter(
+                plan_revision__state="APPROVED",
+                fiscal_year__in=appropriations.values("fiscal_year"),
+            )
+            .exclude(plan_revision__plan__kind="STRATEGIC")
+            .select_related("action")
+        )
 
 
 class ContractObligationForm(StyledModelForm):
@@ -1539,24 +1738,24 @@ class ContractObligationForm(StyledModelForm):
 
 
 class ContractPerformanceReviewForm(StyledModelForm):
-    field_labels = {"summary": gettext_lazy("Report of the contractual review")}
+    class Media:
+        js = ("js/contract-review.js",)
+
+    field_labels = {"summary": gettext_lazy("Monitoring analysis")}
     field_descriptions = {
         "summary": gettext_lazy(
-            "Record the analysis of the contractual review, the results obtained and the occurrences of the period."
+            "Record the monitoring analysis, the results obtained and the occurrences of the period."
         ),
         "measurements": gettext_lazy(
-            "Select measurements ending in the reference month and have not yet been used in another contractual review submitted or approved."
+            "Select measurements ending within the period that were not used in another submitted or approved monitoring record."
+        ),
+        "kind": gettext_lazy(
+            "Periodic records cover each stretch of the term once; one-off and on-demand deliveries may share dates."
         ),
         "deduction_override_reason": gettext_lazy(
             "Required when a measurement's deduction differs from the amount its indicator's band computes."
         ),
     }
-
-    reference_month = forms.DateField(
-        label=gettext_lazy("Reference month"),
-        input_formats=["%Y-%m"],
-        widget=forms.DateInput(format="%Y-%m", attrs={"type": "month", "class": "ui-input"}),
-    )
 
     class Meta:
         model = ContractPerformanceReview
@@ -1576,6 +1775,8 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "approved_at",
         ]
         widgets = {
+            "period_start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "period_end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "summary": forms.Textarea(attrs={"rows": 6}),
             "deduction_override_reason": forms.Textarea(attrs={"rows": 3}),
         }
@@ -1584,10 +1785,10 @@ class ContractPerformanceReviewForm(StyledModelForm):
         from governance.services.oversight import review_measurement_errors
 
         cleaned_data = super().clean()
-        reference_month = cleaned_data.get("reference_month")
+        start, end = cleaned_data.get("period_start"), cleaned_data.get("period_end")
         measurements = cleaned_data.get("measurements")
-        if reference_month and measurements:
-            for error in review_measurement_errors(self.instance, reference_month, measurements):
+        if start and end and start <= end and measurements:
+            for error in review_measurement_errors(self.instance, start, end, measurements):
                 self.add_error("measurements", error)
         return cleaned_data
 
@@ -1741,6 +1942,7 @@ class GovernanceProfileForm(StyledModelForm):
             "title": gettext_lazy("Language and regional settings"),
             "fields": ("default_language", "time_zone", "currency"),
         },
+        {"title": gettext_lazy("Budget and finance"), "fields": ("payment_term_days",)},
         {
             "title": gettext_lazy("Governance requirements"),
             "fields": (
@@ -1796,6 +1998,7 @@ class GovernanceProfileForm(StyledModelForm):
             "default_language",
             "time_zone",
             "currency",
+            "payment_term_days",
             "require_tax_id",
             "require_procurement_reference",
             "require_technical_reviewer",
@@ -3491,21 +3694,84 @@ class PlanningIndicatorMeasurementForm(forms.Form):
         return cleaned
 
 
-class PlanningBudgetExecutionForm(StyledModelForm):
-    class Meta:
-        model = PlanningBudgetExecution
-        fields = [
-            "budget_item",
-            "committed_amount",
-            "executed_amount",
-            "narrative",
-            "evidence_url",
-        ]
-        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
-
-
 class PlanningRiskUpdateForm(StyledModelForm):
     class Meta:
         model = PlanningRiskUpdate
         fields = ["risk", "status", "probability", "impact", "linked_risk", "narrative", "evidence_url"]
         widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+
+
+class BudgetAppropriationForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Appropriation"),
+            "fields": ("fiscal_year", "unit", "code", "name", "initial_amount"),
+        },
+        {
+            "title": gettext_lazy("Classification"),
+            "fields": ("funding_source", "expense_nature", "notes"),
+        },
+    )
+
+    class Meta:
+        from governance.models import BudgetAppropriation
+
+        model = BudgetAppropriation
+        fields = [
+            "fiscal_year",
+            "unit",
+            "code",
+            "name",
+            "initial_amount",
+            "funding_source",
+            "expense_nature",
+            "notes",
+        ]
+
+
+class BudgetMovementForm(StyledModelForm):
+    class Meta:
+        from governance.models import BudgetMovement
+
+        model = BudgetMovement
+        fields = ["kind", "target", "amount", "occurred_on", "reference", "reason"]
+        widgets = {
+            "occurred_on": forms.DateInput(attrs={"type": "date"}),
+            "reason": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class FinancialForecastForm(StyledModelForm):
+    """A contract's adjusted month, or spending expected without a contract."""
+
+    period = month_field(
+        gettext_lazy("Accrual month"),
+        gettext_lazy("Month in which the service or goods are expected to be delivered."),
+    )
+
+    class Meta:
+        from governance.models import FinancialForecast
+
+        model = FinancialForecast
+        fields = ["period", "amount", "appropriation", "supplier", "description"]
+
+    def __init__(self, *args, appropriations=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from governance.models import Supplier
+
+        if self.instance.contract_id:
+            for name in ("appropriation", "supplier", "description"):
+                del self.fields[name]
+            self.fields["amount"].help_text = gettext(
+                "Replaces the amount generated for this month until a recognized obligation records the actual one."
+            )
+            return
+        self.fields["appropriation"].required = True
+        self.fields["appropriation"].queryset = appropriations
+        self.fields["supplier"].required = True
+        self.fields["supplier"].queryset = Supplier.objects.order_by("legal_name")
+        self.fields["description"].required = True
+
+
+class FinancialImportForm(forms.Form):
+    file = forms.FileField(label=gettext_lazy("CSV file"))

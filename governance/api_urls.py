@@ -77,6 +77,12 @@ from governance.api import (
     TopologyEdgeViewSet,
     TopologyNodeViewSet,
 )
+from governance.finance_api import (
+    BudgetAppropriationViewSet,
+    BudgetMovementViewSet,
+    DirectEntryViewSet,
+    FinancialForecastViewSet,
+)
 from governance.grc_api import (
     GRCReportProfileViewSet,
     GRCReportViewSet,
@@ -170,6 +176,10 @@ router.register("portfolio/contracts", ContractViewSet)
 router.register("portfolio/instruments", InstrumentViewSet)
 router.register("portfolio/contract-assignments", AssignmentViewSet)
 router.register("portfolio/financial-entries", FinancialEntryViewSet)
+router.register("management/finance/appropriations", BudgetAppropriationViewSet)
+router.register("management/finance/movements", BudgetMovementViewSet)
+router.register("management/finance/forecasts", FinancialForecastViewSet)
+router.register("management/finance/direct-entries", DirectEntryViewSet, basename="finance-direct-entry")
 router.register("portfolio/contract-obligations", ContractObligationViewSet)
 router.register("portfolio/contract-performance-reviews", ContractPerformanceReviewViewSet)
 router.register("governance/decisions", GovernanceDecisionViewSet)

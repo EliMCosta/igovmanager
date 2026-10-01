@@ -6,6 +6,11 @@
       {% for value, label, reason_required in targets %}<label class="flex items-center gap-2"><input type="radio" name="target" value="{{ value }}" required> {{ label }}{% if reason_required %} <span class="text-muted">({% translate "reason required" %})</span>{% endif %}</label>{% endfor %}
     </fieldset>
     <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3"{% if reason_required %} required minlength="3"{% endif %}></textarea></label>
+    {% if final_report %}<fieldset><legend class="ui-label">{% translate "Final report" %}</legend>
+      <label class="ui-label">{% translate "Achievement of objectives" %}<textarea class="ui-input" name="final_objectives" rows="3" required></textarea></label>
+      <label class="ui-label">{% translate "Lessons learned" %}<textarea class="ui-input" name="final_lessons_learned" rows="3" required></textarea></label>
+      <label class="ui-label">{% translate "Final report document" %}<input class="ui-input" type="url" name="final_report_url"></label>
+    </fieldset>{% endif %}
     <p class="text-muted">{% if hint %}{{ hint }}{% else %}{% translate "Retiring requires ending agreements, rules, improvements, projects and dependencies that still rely on this item." %}{% endif %}</p>
     <button class="ui-button ui-button-primary">{% translate "Confirm change" %}</button>
   </form>

@@ -5784,8 +5784,8 @@
       "level_label": "Process",
       "parent": "service-operation",
       "operational_category": "OPERATION",
-      "description": "Maintain service agreements and use observed evidence to assess service outcomes and prepare contract review.",
-      "purpose": "Maintain service agreements and use observed evidence to assess service outcomes and prepare contract review.",
+      "description": "Maintain service agreements and use observed evidence to assess service outcomes and prepare the monitoring record.",
+      "purpose": "Maintain service agreements and use observed evidence to assess service outcomes and prepare the monitoring record.",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
       "trigger": "Service observation or reporting period",
@@ -5850,7 +5850,7 @@
         {
           "id": "contract",
           "type": "exclusiveGateway",
-          "name": "Prepare contract review?",
+          "name": "Prepare monitoring record?",
           "actor": "Service manager"
         },
         {
@@ -5859,16 +5859,16 @@
           "name": "Obtain approved measurements",
           "actor": "Measurement recorder",
           "tasks": [
-            "Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review."
+            "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record."
           ]
         },
         {
           "id": "refer",
           "type": "userTask",
-          "name": "Prepare performance review",
+          "name": "Prepare monitoring record",
           "actor": "Contract inspector",
           "tasks": [
-            "Use eligible agreement evidence to prepare the monthly contract review."
+            "Use eligible agreement evidence to prepare the monitoring record."
           ]
         },
         {
@@ -5960,7 +5960,7 @@
       ],
       "rules": [
         "Observed service data and collected execution evidence retain their sources. Missing observations must remain visible as gaps.",
-        "A prepared contract review still requires its normal submission and independent approval."
+        "A prepared monitoring record still requires its normal submission and independent approval."
       ],
       "measures": [
         {
@@ -5974,12 +5974,12 @@
       ],
       "decisions": [
         "Evidence source?: Observation → Maintain service agreement; Release execution evidence → Collect execution evidence.",
-        "Prepare contract review?: Yes → Obtain approved measurements; No → Service evidence available for review."
+        "Prepare monitoring record?: Yes → Obtain approved measurements; No → Service evidence available for review."
       ],
       "related": [
         {
           "key": "contract-review",
-          "name": "Approve monthly contract performance"
+          "name": "Approve contract execution monitoring"
         },
         {
           "key": "measurement-approval",
@@ -6210,13 +6210,13 @@
     {
       "key": "service-levels-refer",
       "code": "GOVTIC-3.2.2.5",
-      "name": "Prepare performance review",
+      "name": "Prepare monitoring record",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "service-levels",
       "operational_category": "OPERATION",
-      "description": "Use eligible agreement evidence to prepare the monthly contract review.",
-      "purpose": "Prepare performance review",
+      "description": "Use eligible agreement evidence to prepare the monitoring record.",
+      "purpose": "Prepare monitoring record",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
       "actor": "Contract inspector",
@@ -6236,13 +6236,13 @@
     {
       "key": "service-levels-refer-1",
       "code": "GOVTIC-3.2.2.5.1",
-      "name": "Use eligible agreement evidence to prepare the monthly contract review.",
+      "name": "Use eligible agreement evidence to prepare the monitoring record.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "service-levels-refer",
       "operational_category": "OPERATION",
-      "description": "Use eligible agreement evidence to prepare the monthly contract review.",
-      "purpose": "Prepare performance review",
+      "description": "Use eligible agreement evidence to prepare the monitoring record.",
+      "purpose": "Prepare monitoring record",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
       "actor": "Contract inspector",
@@ -8712,7 +8712,7 @@
           "name": "Review fulfillment and risk",
           "actor": "Contract inspector",
           "tasks": [
-            "Inspect outstanding obligations and refer performance evidence to the monthly review."
+            "Inspect outstanding obligations and refer performance evidence to execution monitoring."
           ]
         },
         {
@@ -8762,7 +8762,7 @@
       ],
       "rules": [
         "The supplier registry is common to supplier readers; contract visibility follows the unit scope, which for reading includes subordinate units. Financial entries and instruments retain their own validation and effective dates.",
-        "Maintaining the register does not approve a monthly performance review or a public publication."
+        "Maintaining the register does not approve a monitoring record or a public publication."
       ],
       "measures": [
         {
@@ -8778,7 +8778,7 @@
       "related": [
         {
           "key": "contract-review",
-          "name": "Approve monthly contract performance"
+          "name": "Approve contract execution monitoring"
         },
         {
           "key": "supplier-evaluation",
@@ -8908,7 +8908,7 @@
       "level_label": "Activity",
       "parent": "contract-administration",
       "operational_category": "MANAGEMENT",
-      "description": "Inspect outstanding obligations and refer performance evidence to the monthly review.",
+      "description": "Inspect outstanding obligations and refer performance evidence to execution monitoring.",
       "purpose": "Review fulfillment and risk",
       "inputs": "Supplier, contract terms, responsible unit, assignments and obligations.",
       "outputs": "Current contract oversight records",
@@ -8922,12 +8922,12 @@
     {
       "key": "contract-administration-review-1",
       "code": "GOVTIC-4.2.1.4.1",
-      "name": "Inspect outstanding obligations and refer performance evidence to the monthly review.",
+      "name": "Inspect outstanding obligations and refer performance evidence to execution monitoring.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "contract-administration-review",
       "operational_category": "MANAGEMENT",
-      "description": "Inspect outstanding obligations and refer performance evidence to the monthly review.",
+      "description": "Inspect outstanding obligations and refer performance evidence to execution monitoring.",
       "purpose": "Review fulfillment and risk",
       "inputs": "Supplier, contract terms, responsible unit, assignments and obligations.",
       "outputs": "Current contract oversight records",
@@ -8941,27 +8941,27 @@
     {
       "key": "contract-review",
       "code": "GOVTIC-4.2.2",
-      "name": "Approve monthly contract performance",
+      "name": "Approve contract execution monitoring",
       "level": "PROCESS",
       "level_label": "Process",
       "parent": "supplier-contracts",
       "operational_category": "MANAGEMENT",
-      "description": "Validate monthly contractual performance and deductions using eligible approved measurements.",
-      "purpose": "Validate monthly contractual performance and deductions using eligible approved measurements.",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
-      "trigger": "Monthly performance review due",
+      "description": "Validate contract execution and deductions for a monitoring period using eligible approved measurements.",
+      "purpose": "Validate contract execution and deductions for a monitoring period using eligible approved measurements.",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
+      "trigger": "Execution monitoring due",
       "nodes": [
         {
           "id": "start",
           "type": "startEvent",
-          "name": "Monthly performance review due",
+          "name": "Execution monitoring due",
           "actor": "Contract inspector"
         },
         {
           "id": "prepare",
           "type": "userTask",
-          "name": "Prepare monthly review",
+          "name": "Prepare monitoring record",
           "actor": "Contract inspector",
           "tasks": [
             "Select approved measurements for the same contract and record the recommendation and gross amount."
@@ -8994,7 +8994,7 @@
         {
           "id": "freeze",
           "type": "serviceTask",
-          "name": "Preserve approved review",
+          "name": "Preserve approved monitoring record",
           "actor": "GovTIC",
           "tasks": [
             "Freeze the approved review and its measurement and deduction evidence."
@@ -9003,7 +9003,7 @@
         {
           "id": "end",
           "type": "endEvent",
-          "name": "Approved contract review",
+          "name": "Approved monitoring record",
           "actor": "GovTIC"
         }
       ],
@@ -9051,26 +9051,26 @@
       "destinations": [
         {
           "route": "management:contract-review-list",
-          "label": "Contract performance reviews",
+          "label": "Contract execution monitoring",
           "args": []
         }
       ],
       "rules": [
         "Only the designated independent reviewer decides. Empty measurement lists are allowed by the implementation.",
-        "Approved reviews are immutable. Inconsistent deductions prevent submission or approval."
+        "Approved monitoring records are immutable. Inconsistent deductions prevent submission or approval."
       ],
       "measures": [
         {
-          "name": "Contract reviews awaiting approval",
-          "calculation": "Count submitted monthly contract reviews without a final review decision.",
-          "source": "Contract performance review state and reference month.",
+          "name": "Monitoring records awaiting approval",
+          "calculation": "Count submitted monitoring records without a final review decision.",
+          "source": "Monitoring record state and period.",
           "owner": "Contract inspector",
           "frequency": "Monthly",
           "limits": "Collect from authorized records in a consistent scope and period. Collection and target selection are manual; no automatic measurement is created by this catalog."
         }
       ],
       "decisions": [
-        "Approve or return?: Return with reason → Prepare monthly review; Approve → Preserve approved review."
+        "Approve or return?: Return with reason → Prepare monitoring record; Approve → Preserve approved monitoring record."
       ],
       "related": [
         {
@@ -9090,15 +9090,15 @@
     {
       "key": "contract-review-prepare",
       "code": "GOVTIC-4.2.2.1",
-      "name": "Prepare monthly review",
+      "name": "Prepare monitoring record",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "contract-review",
       "operational_category": "MANAGEMENT",
       "description": "Select approved measurements for the same contract and record the recommendation and gross amount.",
-      "purpose": "Prepare monthly review",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "purpose": "Prepare monitoring record",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "Contract inspector",
       "element_id": "Activity_prepare",
       "sources": [
@@ -9115,9 +9115,9 @@
       "parent": "contract-review-prepare",
       "operational_category": "MANAGEMENT",
       "description": "Select approved measurements for the same contract and record the recommendation and gross amount.",
-      "purpose": "Prepare monthly review",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "purpose": "Prepare monitoring record",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "Contract inspector",
       "element_id": "Activity_prepare",
       "sources": [
@@ -9135,8 +9135,8 @@
       "operational_category": "MANAGEMENT",
       "description": "Resolve inconsistent deductions and designate an independent reviewer.",
       "purpose": "Validate amounts and submit",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "Contract inspector",
       "element_id": "Activity_submit",
       "sources": [
@@ -9154,8 +9154,8 @@
       "operational_category": "MANAGEMENT",
       "description": "Resolve inconsistent deductions and designate an independent reviewer.",
       "purpose": "Validate amounts and submit",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "Contract inspector",
       "element_id": "Activity_submit",
       "sources": [
@@ -9173,8 +9173,8 @@
       "operational_category": "MANAGEMENT",
       "description": "Check measurement eligibility and the financial result; approve or return with a reason.",
       "purpose": "Review performance and deductions",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "Designated reviewer",
       "element_id": "Activity_review",
       "sources": [
@@ -9192,8 +9192,8 @@
       "operational_category": "MANAGEMENT",
       "description": "Check measurement eligibility and the financial result; approve or return with a reason.",
       "purpose": "Review performance and deductions",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "Designated reviewer",
       "element_id": "Activity_review",
       "sources": [
@@ -9204,15 +9204,15 @@
     {
       "key": "contract-review-freeze",
       "code": "GOVTIC-4.2.2.4",
-      "name": "Preserve approved review",
+      "name": "Preserve approved monitoring record",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "contract-review",
       "operational_category": "MANAGEMENT",
       "description": "Freeze the approved review and its measurement and deduction evidence.",
-      "purpose": "Preserve approved review",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "purpose": "Preserve approved monitoring record",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "GovTIC",
       "element_id": "Activity_freeze",
       "sources": [
@@ -9229,9 +9229,9 @@
       "parent": "contract-review-freeze",
       "operational_category": "MANAGEMENT",
       "description": "Freeze the approved review and its measurement and deduction evidence.",
-      "purpose": "Preserve approved review",
-      "inputs": "Contract, reference month, gross amount and approved measurements.",
-      "outputs": "Approved contract review",
+      "purpose": "Preserve approved monitoring record",
+      "inputs": "Contract, monitoring type and period, gross amount and approved measurements.",
+      "outputs": "Approved monitoring record",
       "actor": "GovTIC",
       "element_id": "Activity_freeze",
       "sources": [
@@ -9381,7 +9381,7 @@
         },
         {
           "key": "contract-review",
-          "name": "Approve monthly contract performance"
+          "name": "Approve contract execution monitoring"
         }
       ]
     },
@@ -13363,7 +13363,7 @@
         },
         {
           "key": "contract-review",
-          "name": "Approve monthly contract performance"
+          "name": "Approve contract execution monitoring"
         },
         {
           "key": "planning-monitoring",
@@ -18545,7 +18545,7 @@
       ],
       "name": "Obtain approved measurements",
       "purpose": "Obtain approved measurements",
-      "description": "Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review."
+      "description": "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record."
     },
     {
       "key": "service-levels-measurements-1",
@@ -18569,8 +18569,8 @@
         "governance/services/service_management.py#_observation_measurement_values",
         "governance/services/service_management.py#_project_observation"
       ],
-      "name": "Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review.",
-      "description": "Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review.",
+      "name": "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.",
+      "description": "Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.",
       "purpose": "Obtain approved measurements"
     },
     {

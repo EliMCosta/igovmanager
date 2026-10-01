@@ -1,0 +1,48 @@
+# Budget and finance
+
+[Workflows](README.md) · [Governance](governance.md) · [Planning and work](planning-and-work.md) · [Glossary](../architecture/glossary.md)
+
+Management → Budget and finance follows IT spending from authorized credit to payment. Personnel costs are outside its scope; the planning personnel plan covers staff. The menu needs the budget and finance capability (`governance.budget.*`), held by the Budget and finance manager role and by governance managers; readers can view it. Records are scoped by unit: an appropriation by its unit, a contract entry by the contract's unit, an expense without a contract by its appropriation's unit.
+
+## Appropriations and movements
+
+An appropriation is the credit authorized for one fiscal year (the calendar year): a unit, a code the organization chooses, a name, an optional source of resources and expense nature, and the initial amount. The authorized amount is the initial amount plus movements. A movement is a supplement, a reduction, or a transfer to another appropriation of the same fiscal year; it is recorded once and corrected by an opposite movement. Reductions and transfers, like edits to the initial amount, cannot leave the authorized amount below what is committed. Movements and commitments on the same appropriation wait for each other.
+
+Plan budget items of tactical and consolidated plans may name the appropriation that funds them; strategic items cannot, because tactical items detail them. A plan revision cannot be approved while the items it and the other plans in force link to an appropriation plan more than it authorizes. Revisions copy the link.
+
+## Ledger
+
+Commitments, recognized obligations, and payments charge an appropriation as well as a plan budget item:
+
+- An entry on a plan budget item that names an appropriation charges that appropriation; choosing another one is refused. Otherwise the entry may name an appropriation of its fiscal year.
+- A commitment cannot exceed the appropriation's available credit (authorized minus net commitments), in addition to the plan budget item and procurement limits described in [Governance](governance.md).
+- Expenses without a contract (direct purchases, fees, subscriptions) name their supplier, a description, and the appropriation. They follow the same order as contracts: recognized obligations within commitments and payments within recognized obligations, for the same supplier and appropriation. Adjustments exist only on contracts.
+- A recognized obligation records its accrual month: the month in which the service or goods were delivered. It defaults to the month of the approved execution monitoring it comes from, or to the date of occurrence. When it names that monitoring, the recognized obligations of the monitoring cannot exceed its accepted amount. Reversals keep the accrual month, appropriation, and supplier of their original entry.
+
+Contract entries are recorded on the contract by contract inspectors or by the budget and finance office; the Financial entries tab lists both kinds, filters them by fiscal year, type, origin, and text, and exports them. Expenses without a contract are recorded and edited there.
+
+### Import
+
+The import accepts a UTF-8 CSV separated by semicolons or commas with the columns `entry_type`, `reference`, `occurred_on`, `amount` and, as needed, `fiscal_year`, `contract` (NUMBER/YEAR), `supplier_tax_id`, `description`, `appropriation`, `budget_action`, `budget_category`, `accrual_month`, `reversal_of`, `process_reference`, and `notes`. Every row is saved through the same rules as the form, in file order, so a payment may follow its obligation in the same file. "Check file" runs every row and keeps nothing; "Import" keeps the file only when every row is accepted.
+
+## Accrual and cash
+
+The two projections answer different questions, month by month, for a fiscal year:
+
+| | Accrual budget | Cash flow |
+| --- | --- | --- |
+| Places an expense in | the month the service or goods are delivered | the month the payment leaves |
+| Actual | net recognized obligations by accrual month | net payments by date |
+| Forecast | the contract's monthly rate, an adjusted month, expected expenses without a contract, and procurements in progress | recognized obligations awaiting payment, due the payment term after their date (overdue ones in the current month), and forecast accruals shifted by the payment term |
+
+A contract's monthly rate spreads the value of its latest valued instrument over that instrument's months (or over the contract term when the instrument has no dates) and applies to the months of the contract term until it closes. The rate is not capped at the remaining value. An adjusted month replaces the rate for that month, and an actual recognized obligation replaces both. Past months still forecast are marked as awaiting recognition. Procurements not yet awarded spread their allocations for the year evenly from their expected contract start (or January); once a lot is awarded, the contract's schedule takes over. The payment term is an installation setting (30 days by default). Forecasts of earlier fiscal years are not carried into the cash flow. Both projections and the appropriations export to XLSX; the contract page shows the contract's monthly schedule for the current year.
+
+## Carried-over commitments
+
+For a fiscal year, the carried-over commitments are those of earlier fiscal years still unpaid on 1 January. Each row shows the opening balance, how much of it was already recognized, what was recognized, paid, and cancelled (commitment reversals) during the year, and the closing balance. Entries that execute an earlier commitment keep its fiscal year; the date records when they happened.
+
+## Plan execution and alerts
+
+Plan monitoring reads execution from the ledger: commitments and recognized obligations charged to each budget item, by contracts and by expenses without a contract, cumulative to the period end. Monitoring periods no longer take manual budget reports; reports recorded before remain in the history and in the totals.
+
+The overview and the management dashboard priorities alert on appropriations planned above their authorized amount, contracts whose forecast for the year exceeds what they committed (reinforce the commitment), and recognized obligations overdue for payment.

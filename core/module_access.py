@@ -62,7 +62,7 @@ def _catalog():
                     ("contracts-register", gettext_lazy("Contracts"), item.url_name),
                     (
                         "contract-reviews",
-                        gettext_lazy("Contract reviews"),
+                        gettext_lazy("Contract execution monitoring"),
                         LOCAL_ITEMS["contract-reviews"].url_name,
                     ),
                 ),

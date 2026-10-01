@@ -40,6 +40,7 @@ from governance.models import (
     ContinuityPlanStatus,
     Contract,
     ContractObligation,
+    ContractRenewalDecision,
     ContractStatus,
     Criticality,
     DecisionStatus,
@@ -674,6 +675,9 @@ def test_contract_list_combines_renewal_state_with_expiration_horizon(
         )
         return contract
 
+    GovernanceSettings.objects.update_or_create(
+        singleton=1, defaults={"start_renewal_days": 180, "urgent_renewal_days": 120}
+    )
     expected = create_contract("FILTER-START", today + timedelta(days=150))
     create_contract("FILTER-URGENT", today + timedelta(days=100))
     create_contract("FILTER-LATER", today + timedelta(days=220))
@@ -687,7 +691,7 @@ def test_contract_list_combines_renewal_state_with_expiration_horizon(
     assert response.status_code == 200
     assert list(response.context["page"].object_list) == [expected]
     assert response.context["filter_total"] == 1
-    assert "Start renewal" in response.context["active_filter"]
+    assert "Renewal decision due" in response.context["active_filter"]
     assert "Expires within 180 days" in response.context["active_filter"]
 
 
@@ -724,6 +728,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         end_date,
         contract_unit=unit,
         status=ContractStatus.NORMAL,
+        renewal_decision=ContractRenewalDecision.UNDECIDED,
     ):
         contract = Contract.objects.create(
             number=number,
@@ -732,6 +737,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
             supplier=supplier,
             unit=contract_unit,
             status=status,
+            renewal_decision=renewal_decision,
         )
         Contract.objects.filter(pk=contract.pk).update(
             current_end_date=end_date,
@@ -769,7 +775,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     renewing = create_contract(
         "CRITICAL-RENEWING",
         end_date=today - timedelta(days=10),
-        status=ContractStatus.RENEWING,
+        renewal_decision=ContractRenewalDecision.RENEW,
     )
     renewal_started = create_contract(
         "CRITICAL-RENEWAL-STARTED",
@@ -2100,15 +2106,21 @@ def test_renewal_chart_links_match_recent_expiry_partition(client, unit, other_u
     today = timezone.localdate()
     expected_ids = set()
     for scope in (unit, other_unit):
-        for status in ContractStatus:
+        combinations = [(status, ContractRenewalDecision.UNDECIDED) for status in ContractStatus] + [
+            (ContractStatus.NORMAL, decision)
+            for decision in ContractRenewalDecision
+            if decision != ContractRenewalDecision.UNDECIDED
+        ]
+        for status, decision in combinations:
             for days in (None, -31, -30, -1, 0, 100):
                 contract = Contract.objects.create(
-                    number=f"{scope.pk}-{status}-{days}",
+                    number=f"{scope.pk}-{status}-{decision}-{days}",
                     year=2026,
                     object="Renewal boundary",
                     supplier=supplier,
                     unit=scope,
                     status=status,
+                    renewal_decision=decision,
                 )
                 Contract.objects.filter(pk=contract.pk).update(
                     current_end_date=today + timedelta(days=days) if days is not None else None
@@ -2119,13 +2131,13 @@ def test_renewal_chart_links_match_recent_expiry_partition(client, unit, other_u
     response = client.get(reverse("management:portfolio-overview"))
     chart = response.context["charts"]["renewals"]
     segments = {item["key"]: item for item in chart["segments"]}
-    for state in ("RENEWING", "NEW_PROCUREMENT"):
+    for state, decision in (("RENEWING", "RENEW"), ("NEW_PROCUREMENT", "NEW_PROCUREMENT")):
         segment = segments[state]
         assert segment["count"] == 2
         state_listing = client.get(segment["url"])
-        assert set(state_listing.context["page"].paginator.object_list.values_list("status", flat=True)) == {
-            state
-        }
+        assert set(
+            state_listing.context["page"].paginator.object_list.values_list("renewal_decision", flat=True)
+        ) == {decision}
     listing = client.get(chart["url"])
     assert listing.context["filter_total"] == chart["total"] == len(expected_ids)
     assert set(listing.context["page"].paginator.object_list.values_list("pk", flat=True)) == expected_ids

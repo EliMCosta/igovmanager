@@ -308,7 +308,7 @@ def detail(request, kind, pk):
         context["authorization_issues"] = planning_assurance.procurement_issues(record)
         context["allocations"] = record.allocations.filter(
             assessment__in=planning_assurance.visible_assessments(request.user)
-        ).select_related("action", "assessment")
+        ).select_related("action", "assessment", "budget_item")
         context["lots"] = list(record.lots.select_related("contract"))
         # Planning access does not grant access to the awarded contracts.
         contracts = set(

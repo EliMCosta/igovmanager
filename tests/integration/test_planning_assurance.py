@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -160,8 +162,7 @@ def test_consolidated_procurement_requires_each_participating_need(planning_case
     allocation = {
         "procurement": lead,
         "assessment": assessment,
-        "action": action,
-        "fiscal_year": lead.fiscal_year,
+        "budget_item": action.budget_items.get(fiscal_year=lead.fiscal_year),
         "amount": 1000,
         "scope": "Approved implementation",
     }
@@ -182,7 +183,7 @@ def test_split_procurements_share_one_annual_limit(planning_case):
     one = procurement(planning_case, assessment)
     two = procurement(planning_case, assessment)
     value.save_record(planning_case[0], one, {"state": "SELECTION"})
-    with pytest.raises(ValidationError, match="annual authorization"):
+    with pytest.raises(ValidationError, match="budget of action"):
         value.save_record(planning_case[0], two, {"state": "SELECTION"})
     two.refresh_from_db()
     assert two.state == "PLANNED"
@@ -490,3 +491,124 @@ def test_handover_page_uses_shared_fields_and_confirms_the_save(planning_case, c
     response = client.post(url, values)
     assert response.status_code == 302, response.context["form"].errors
     assert [str(message) for message in get_messages(response.wsgi_request)] == ["Handover saved."]
+
+
+def test_allocations_project_disbursement_on_each_budget_item(planning_case, client):
+    manager, *_, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    services = action.budget_items.get()
+    # The approved plan also funds equipment: the action totals more than the services item.
+    [equipment] = m.PlanningBudgetItem.objects.bulk_create(
+        [
+            m.PlanningBudgetItem(
+                plan_revision_id=action.plan_revision_id,
+                action=action,
+                fiscal_year=services.fiscal_year,
+                category="Equipment",
+                planned_amount=Decimal("40000"),
+            )
+        ]
+    )
+    over = procurement(planning_case, assessment, amount=services.planned_amount + 1, budget_item=services)
+    assert (over.allocations.get().action, over.allocations.get().fiscal_year) == (
+        action,
+        services.fiscal_year,
+    )
+    assert any(
+        f"{services.category} budget of action" in issue for issue in assurance.procurement_issues(over)
+    )
+
+    client.force_login(manager)
+    response = client.post(
+        "/api/v1/management/planning/procurement-allocations/",
+        {
+            "procurement": str(over.pk),
+            "assessment": str(assessment.pk),
+            "budget_item": str(equipment.pk),
+            "fiscal_year": 1999,
+            "amount": "1000",
+            "scope": "Approved implementation",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201, response.content
+    assert (response.json()["action"], response.json()["fiscal_year"]) == (
+        str(action.pk),
+        equipment.fiscal_year,
+    )
+
+    split = procurement(planning_case, assessment, amount=services.planned_amount, budget_item=services)
+    assurance.save_allocation(
+        manager,
+        m.PlanningProcurementAllocation(),
+        {
+            "procurement": split,
+            "assessment": assessment,
+            "budget_item": equipment,
+            "amount": 40000,
+            "scope": "Approved implementation",
+        },
+    )
+    assert not [issue for issue in assurance.procurement_issues(split) if "budget of action" in issue]
+
+    # An allocation recorded per action and year waits for its distribution among the items.
+    m.PlanningProcurementAllocation.objects.filter(procurement=split, budget_item=equipment).update(
+        budget_item=None
+    )
+    assert any("Distribute the allocation" in issue for issue in assurance.procurement_issues(split))
+
+    # The upgrade links allocations only where the action has a single budget item that year.
+    from importlib import import_module
+
+    from django.apps import apps
+
+    upgrade = import_module("governance.migrations.0046_procurement_allocation_budget_item")
+    # Legacy data had one allocation per procurement, action and year.
+    split.allocations.filter(budget_item__isnull=True).delete()
+    split.allocations.update(budget_item=None)
+    upgrade.link_budget_items(apps, None)
+    assert not split.allocations.filter(budget_item__isnull=False).exists()
+    over.allocations.filter(budget_item=equipment).delete()
+    m.PlanningBudgetItem.objects.filter(pk=equipment.pk).delete()
+    upgrade.link_budget_items(apps, None)
+    assert {row.budget_item for row in split.allocations.all()} == {services}
+
+
+def test_contracts_commit_within_their_procurement_projection(planning_case):
+    manager, *_, need, revision, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    item = action.budget_items.get()
+    record = procurement(planning_case, assessment, amount=60000)
+    value.save_record(manager, record, {"state": "SELECTION"})
+    supplier = m.Supplier.objects.create(legal_name="Awarded supplier")
+    contract = m.Contract.objects.create(
+        number="PROJ-1", year=2026, object="Service", supplier=supplier, unit=need.unit
+    )
+    m.ProcurementLot.objects.filter(procurement=record).update(state="AWARDED", contract=contract)
+
+    def commit(amount, reference):
+        return m.FinancialEntry.objects.create(
+            contract=contract,
+            entry_type="COMMITMENT",
+            reference=reference,
+            amount=Decimal(amount),
+            occurred_on=timezone.localdate(),
+            fiscal_year=item.fiscal_year,
+            budget_item=item,
+        )
+
+    # The item allows 100000, but the procurement projected 60000 on it.
+    with pytest.raises(ValidationError, match="procurement projected"):
+        commit("60000.01", "NE-OVER")
+    commit("60000", "NE-1")
+
+    # A revision cannot cut the item below what procurements past supplier selection projected.
+    revised = planning.create_plan_revision(revision.plan, manager)
+    m.PlanningBudgetItem.objects.filter(plan_revision=revised).update(planned_amount=Decimal("59999"))
+    issues = assurance.committed_budget_issues(revised)
+    assert any("projected by procurements" in issue for issue in issues)
+    assert any("already committed" in issue for issue in issues)
+
+    # An allocation awaiting distribution leaves the item's amount as the only limit.
+    m.PlanningProcurementAllocation.objects.filter(procurement=record).update(budget_item=None)
+    commit("1000", "NE-2")

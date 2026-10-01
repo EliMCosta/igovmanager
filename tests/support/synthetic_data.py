@@ -106,6 +106,7 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     ContractPhase,
+    ContractRenewalDecision,
     ContractStatus,
     Criticality,
     DecisionStatus,
@@ -264,6 +265,7 @@ from integrations.models import (
 )
 from tests.support.acceptance import GLPI_CONNECTION_NAME as GLPI_CONNECTION_NAME
 from tests.support.acceptance import require_acceptance_mode as require_acceptance_mode
+from tests.support.contract_integrity import month_period
 from work.flow_models import FlowTemplate, FlowTemplateStep
 from work.flows import save_template
 from work.models import (
@@ -819,7 +821,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
             "renewing",
             "ACE-002",
             context.suppliers["support"],
-            ContractStatus.RENEWING,
+            ContractStatus.NORMAL,
             ContractPhase.EXECUTION,
             Decimal("780000.00"),
             start,
@@ -829,7 +831,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
             "conflict",
             "ACE-003",
             context.suppliers["conflict"],
-            ContractStatus.RENEWING,
+            ContractStatus.NORMAL,
             ContractPhase.EXECUTION,
             Decimal("350000.00"),
             start,
@@ -847,6 +849,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
         ),
     )
     for key, number, supplier, status, phase, value, begins, finishes in definitions:
+        renewing = key in {"renewing", "conflict"}
         contract = _checked(
             Contract,
             number=number,
@@ -859,9 +862,8 @@ def _seed_contracts(context: SyntheticContext) -> None:
             procurement_process=f"SEI-ACE-CONTRATACAO-{number}",
             payment_process=f"SEI-ACE-PAGAMENTO-{number}",
             document_url=f"https://sei.example.invalid/{number.lower()}",
-            renewal_started_at=context.today - timedelta(days=20)
-            if status == ContractStatus.RENEWING
-            else None,
+            renewal_decision=ContractRenewalDecision.RENEW if renewing else ContractRenewalDecision.UNDECIDED,
+            renewal_started_at=context.today - timedelta(days=20) if renewing else None,
             active=status != ContractStatus.CLOSED,
             notes="Entirely synthetic contract intended only for testing.",
         )
@@ -1700,7 +1702,7 @@ def _finish_governance_execution(context: SyntheticContext) -> None:
     review = _checked(
         ContractPerformanceReview,
         contract=context.contracts["normal"],
-        reference_month=month_start,
+        **month_period(month_start),
         prepared_by=elena,
         summary="Monthly performance review with availability in the warning range.",
         gross_amount=Decimal("100000.00"),
@@ -1713,7 +1715,7 @@ def _finish_governance_execution(context: SyntheticContext) -> None:
     returned_review = _checked(
         ContractPerformanceReview,
         contract=context.contracts["normal"],
-        reference_month=(older_start - timedelta(days=1)).replace(day=1),
+        **month_period((older_start - timedelta(days=1)).replace(day=1)),
         prepared_by=elena,
         summary="Performance review returned for additional documentation.",
         gross_amount=Decimal("100000.00"),

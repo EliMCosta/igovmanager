@@ -28,6 +28,7 @@ from governance.services.oversight import (
     submit_contract_review,
     submit_measurement,
 )
+from tests.support.contract_integrity import month_period
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
 
@@ -83,7 +84,7 @@ def _review(contract, inspector, measurement, **values):
     }
     review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=timezone.localdate().replace(day=1),
+        **month_period(timezone.localdate().replace(day=1)),
         prepared_by=inspector,
         summary="Below the SLA.",
         **values,

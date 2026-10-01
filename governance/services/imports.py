@@ -24,6 +24,7 @@ from governance.models import (
     ContractAssignmentRole,
     ContractInstrument,
     ContractPhase,
+    ContractRenewalDecision,
     ContractStatus,
     ImportBatch,
     ImportRow,
@@ -85,7 +86,17 @@ def bounded_import(fn):
     return run
 
 
-STATUS_MAP = {code: code for code in ContractStatus.values}
+# Legacy status codes mixed lifecycle and renewal decision; they now import as an
+# active contract carrying that decision.
+LEGACY_STATUS_DECISIONS = {
+    "RENEWING": ContractRenewalDecision.RENEW,
+    "NEW_PROCUREMENT": ContractRenewalDecision.NEW_PROCUREMENT,
+    "WILL_NOT_RENEW": ContractRenewalDecision.WILL_NOT_RENEW,
+}
+STATUS_MAP = {code: code for code in ContractStatus.values} | dict.fromkeys(
+    LEGACY_STATUS_DECISIONS, ContractStatus.NORMAL
+)
+DECISION_MAP = {code: code for code in ContractRenewalDecision.values}
 PHASE_MAP = {code: code for code in ContractPhase.values}
 REQUIRED_HEADERS = {"number", "supplier_name", "object"}
 # Spreadsheet placeholders meaning "no contract number yet".
@@ -107,6 +118,7 @@ TEMPLATE_HEADERS = (
     "technical_reviewer",
     "technical_reviewer_registration",
     "status",
+    "renewal_decision",
     "phase",
     "procurement_process",
     "payment_process",
@@ -129,6 +141,7 @@ TEMPLATE_EXAMPLE_ROW = {
     "technical_reviewer": "Technical Reviewer Name",
     "technical_reviewer_registration": "2001",
     "status": ContractStatus.NORMAL,
+    "renewal_decision": ContractRenewalDecision.UNDECIDED,
     "phase": ContractPhase.EXECUTION,
     "procurement_process": "00001.000001/2026-00",
     "payment_process": "00002.000001/2026-00",
@@ -149,7 +162,8 @@ def import_column_guidance() -> list[dict[str, Any]]:
     hints = {
         "tax_country": gettext("2-letter country code (e.g. BR)."),
         "unit": gettext("Unit code; left blank, the contract goes to the unassigned pool."),
-        "status": ", ".join(sorted(STATUS_MAP)),
+        "status": ", ".join(sorted(ContractStatus.values)),
+        "renewal_decision": ", ".join(sorted(DECISION_MAP)),
         "phase": ", ".join(sorted(PHASE_MAP)),
         "renewal_started": gettext("TRUE or FALSE."),
         "start_date": gettext("Original instrument start date (YYYY-MM-DD)."),
@@ -273,7 +287,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
             fatal = True
             return None
 
-    for label, choices in (("status", STATUS_MAP), ("phase", PHASE_MAP)):
+    for label, choices in (("status", STATUS_MAP), ("renewal_decision", DECISION_MAP), ("phase", PHASE_MAP)):
         value = _text(raw.get(label)).upper()
         if value and value not in choices:
             messages.append(
@@ -312,10 +326,15 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
             )
             fatal = True
 
+    raw_status = _text(raw.get("status")).upper()
     normalized = {
         "number": number,
         "year": year,
-        "status": STATUS_MAP.get(_text(raw.get("status")).upper(), ContractStatus.NORMAL),
+        "status": STATUS_MAP.get(raw_status, ContractStatus.NORMAL),
+        "renewal_decision": DECISION_MAP.get(
+            _text(raw.get("renewal_decision")).upper(),
+            LEGACY_STATUS_DECISIONS.get(raw_status, ContractRenewalDecision.UNDECIDED),
+        ),
         "phase": PHASE_MAP.get(_text(raw.get("phase")).upper(), ContractPhase.EXECUTION),
         "company": company,
         "tax_id": tax_id,
@@ -546,6 +565,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                 "supplier": supplier,
                 "unit": unit,
                 "status": data["status"],
+                "renewal_decision": data["renewal_decision"],
                 "phase": data["phase"],
                 "procurement_process": data["procurement_process"],
                 "payment_process": data["payment_process"],

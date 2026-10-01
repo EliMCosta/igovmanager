@@ -1,0 +1,727 @@
+"""IT budget and finance: appropriations, the ledger, and monthly accrual and cash projections.
+
+Accrual (competence) places an expense in the month the service or goods were delivered: the
+recognized obligation's accrual month. Cash places it in the month the money leaves: the
+payment date. Actual amounts replace forecasts month by month.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.db.models import Case, DecimalField, F, Q, Sum, When
+from django.db.models.functions import TruncMonth
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from core.localization import format_money, money_quantum, organization_settings
+from core.models import CapabilityCode
+from core.permissions import action_capability_candidates, scope_queryset
+from governance import models as m
+
+ZERO = Decimal(0)
+BUDGET = CapabilityCode.BUDGET_MANAGE
+CONTRACT_READERS = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT, BUDGET)
+ACCRUAL, CASH = "accrual", "cash"
+MONEY = DecimalField(max_digits=20, decimal_places=4)
+T = m.FinancialEntryType
+
+
+def roles(action: str, *capabilities: str) -> tuple[str, ...]:
+    return tuple(
+        dict.fromkeys(
+            candidate for cap in capabilities for candidate in action_capability_candidates(cap, action)
+        )
+    )
+
+
+# Months ------------------------------------------------------------------------------------------------
+
+
+def add_months(value: date, count: int) -> date:
+    years, month = divmod(value.month - 1 + count, 12)
+    return date(value.year + years, month + 1, 1)
+
+
+def month_span(start: date, end: date) -> int:
+    """Months from ``start`` to ``end``, both included."""
+    return (end.year - start.year) * 12 + end.month - start.month + 1
+
+
+def year_months(year: int) -> list[date]:
+    return [date(year, month, 1) for month in range(1, 13)]
+
+
+def payment_month(accrual_month: date, term_days: int) -> date:
+    """Month in which an accrual is expected to be paid: its last day plus the payment term."""
+    last_day = add_months(accrual_month, 1) - timedelta(days=1)
+    return (last_day + timedelta(days=term_days)).replace(day=1)
+
+
+def current_month() -> date:
+    return timezone.localdate().replace(day=1)
+
+
+# Scoped queries ----------------------------------------------------------------------------------------
+
+
+def _scoped(user, key, build):
+    """Resolve a scope once per request: the user object lives as long as the request."""
+    cache = user.__dict__.setdefault("_finance_scopes", {})
+    if key not in cache:
+        cache[key] = build()
+    return cache[key]
+
+
+def appropriations_for(user, action: str = "read"):
+    return _scoped(
+        user,
+        ("appropriations", action),
+        lambda: scope_queryset(
+            m.BudgetAppropriation.objects.select_related("unit"), user, "unit_id", roles=roles(action, BUDGET)
+        ),
+    )
+
+
+def entries_for(user, action: str = "read"):
+    """The ledger: contract entries by the contract's unit, direct expenses by the appropriation's unit."""
+
+    def build():
+        base = m.FinancialEntry.objects.all()
+        contract = scope_queryset(
+            base.filter(contract__isnull=False),
+            user,
+            "contract__unit_id",
+            roles=roles(action, *CONTRACT_READERS),
+        )
+        direct = scope_queryset(
+            base.filter(contract__isnull=True), user, "appropriation__unit_id", roles=roles(action, BUDGET)
+        )
+        return base.filter(Q(pk__in=contract.values("pk")) | Q(pk__in=direct.values("pk")))
+
+    return _scoped(user, ("entries", action), build)
+
+
+def filter_entries(entries, *, year="", entry_type="", query="", scope=""):
+    """The ledger filters shared by the list and its export."""
+    if str(year).isdigit():
+        entries = entries.filter(fiscal_year=int(year))
+    if entry_type:
+        entries = entries.filter(entry_type=entry_type)
+    if scope == "contract":
+        entries = entries.filter(contract__isnull=False)
+    elif scope == "direct":
+        entries = entries.filter(contract__isnull=True)
+    if query := query.strip():
+        entries = entries.filter(
+            Q(reference__icontains=query)
+            | Q(description__icontains=query)
+            | Q(contract__number__icontains=query)
+            | Q(contract__supplier__legal_name__icontains=query)
+            | Q(supplier__legal_name__icontains=query)
+            | Q(appropriation__code__icontains=query)
+        )
+    return entries
+
+
+def forecasts_for(user, action: str = "read"):
+    def build():
+        base = m.FinancialForecast.objects.all()
+        contract = scope_queryset(
+            base.filter(contract__isnull=False), user, "contract__unit_id", roles=roles(action, BUDGET)
+        )
+        direct = scope_queryset(
+            base.filter(contract__isnull=True), user, "appropriation__unit_id", roles=roles(action, BUDGET)
+        )
+        return base.filter(Q(pk__in=contract.values("pk")) | Q(pk__in=direct.values("pk")))
+
+    return _scoped(user, ("forecasts", action), build)
+
+
+def contracts_for(user):
+    return _scoped(
+        user,
+        ("contracts",),
+        lambda: scope_queryset(
+            m.Contract.objects.all(), user, "unit_id", roles=roles("read", *CONTRACT_READERS)
+        ),
+    )
+
+
+def in_force_items():
+    """Budget items of the approved, current revision of each tactical or consolidated plan."""
+    return m.PlanningBudgetItem.objects.filter(
+        plan_revision__state="APPROVED",
+        plan_revision__plan__current_revision_id=F("plan_revision_id"),
+    ).exclude(plan_revision__plan__kind=m.ICTPlanKind.STRATEGIC)
+
+
+def signed_amount():
+    """An entry's effect on its type: reversals subtract."""
+    return Case(When(entry_type=T.REVERSAL, then=-F("amount")), default=F("amount"), output_field=MONEY)
+
+
+def of_type(entries, entry_type):
+    """Entries of ``entry_type`` and the reversals of such entries."""
+    return entries.filter(
+        Q(entry_type=entry_type) | Q(entry_type=T.REVERSAL, reversal_of__entry_type=entry_type)
+    )
+
+
+def net_by(entries, entry_type, *fields) -> dict:
+    """Net amount of ``entry_type`` grouped by ``fields`` (a single field gives plain keys)."""
+    rows = of_type(entries, entry_type).values(*fields).annotate(total=Sum(signed_amount())).order_by()
+    if len(fields) == 1:
+        return {row[fields[0]]: row["total"] or ZERO for row in rows}
+    return {tuple(row[field] for field in fields): row["total"] or ZERO for row in rows}
+
+
+def payee_key(contract_id, supplier_id, appropriation_id):
+    return ("contract", contract_id) if contract_id else ("direct", supplier_id, appropriation_id)
+
+
+PAYEE_FIELDS = ("contract_id", "supplier_id", "appropriation_id")
+
+
+# Appropriations ----------------------------------------------------------------------------------------
+
+
+def appropriation_rows(appropriations) -> list[dict]:
+    """Initial, movements, authorized, planned, committed, recognized, paid and available per appropriation."""
+    appropriations = list(appropriations)
+    ids = [appropriation.pk for appropriation in appropriations]
+    own = dict(
+        m.BudgetMovement.objects.filter(appropriation_id__in=ids)
+        .values("appropriation_id")
+        .annotate(
+            total=Sum(
+                Case(
+                    When(kind=m.MovementKind.SUPPLEMENT, then=F("amount")),
+                    default=-F("amount"),
+                    output_field=MONEY,
+                )
+            )
+        )
+        .values_list("appropriation_id", "total")
+    )
+    incoming = dict(
+        m.BudgetMovement.objects.filter(target_id__in=ids)
+        .values("target_id")
+        .annotate(total=Sum("amount"))
+        .values_list("target_id", "total")
+    )
+    planned = dict(
+        in_force_items()
+        .filter(appropriation_id__in=ids)
+        .values("appropriation_id")
+        .annotate(total=Sum("planned_amount"))
+        .values_list("appropriation_id", "total")
+    )
+    entries = m.FinancialEntry.objects.filter(appropriation_id__in=ids)
+    committed = net_by(entries, T.COMMITMENT, "appropriation_id")
+    settled = net_by(entries, T.SETTLEMENT, "appropriation_id")
+    paid = net_by(entries, T.PAYMENT, "appropriation_id")
+    rows = []
+    for appropriation in appropriations:
+        key = appropriation.pk
+        movements = (own.get(key) or ZERO) + (incoming.get(key) or ZERO)
+        authorized = appropriation.initial_amount + movements
+        rows.append(
+            {
+                "appropriation": appropriation,
+                "initial": appropriation.initial_amount,
+                "movements": movements,
+                "authorized": authorized,
+                "planned": planned.get(key) or ZERO,
+                "committed": committed.get(key, ZERO),
+                "settled": settled.get(key, ZERO),
+                "paid": paid.get(key, ZERO),
+                "available": authorized - committed.get(key, ZERO),
+            }
+        )
+    return rows
+
+
+def position_totals(rows) -> dict:
+    keys = ("initial", "movements", "authorized", "planned", "committed", "settled", "paid", "available")
+    return {key: sum((row[key] for row in rows), ZERO) for key in keys}
+
+
+def appropriation_issues(revision) -> list[str]:
+    """A plan revision cannot plan more on an appropriation than it authorizes, with the other plans in force."""
+    items = list(
+        revision.planningbudgetitems.filter(appropriation__isnull=False).select_related("appropriation")
+    )
+    issues = []
+    for appropriation in {item.appropriation for item in items}:
+        others = (
+            in_force_items()
+            .filter(appropriation=appropriation)
+            .exclude(plan_revision__plan_id=revision.plan_id)
+            .aggregate(total=Sum("planned_amount"))["total"]
+            or ZERO
+        )
+        own = sum((item.planned_amount for item in items if item.appropriation_id == appropriation.pk), ZERO)
+        authorized = appropriation.authorized()
+        if others + own > authorized:
+            issues.append(
+                gettext(
+                    "Planned amounts exceed appropriation {value0}: authorized {value1}, planned {value2}."
+                ).format(
+                    value0=appropriation.code,
+                    value1=format_money(authorized),
+                    value2=format_money(others + own),
+                )
+            )
+    return issues
+
+
+# Contract schedule -------------------------------------------------------------------------------------
+
+
+def contract_term(contract, instruments) -> tuple[Decimal | None, date | None, date | None]:
+    """Monthly rate and term months of a contract, from its latest valued instrument.
+
+    The rate spreads that instrument's value over its own period, or over the contract term
+    when the instrument has no dates.
+    """
+    valued = [item for item in instruments if item.value is not None]
+    latest = max(
+        valued,
+        key=lambda item: (item.signed_at or item.start_date or date.min, item.created_at, item.sequence),
+        default=None,
+    )
+    starts = [item.start_date for item in instruments if item.start_date]
+    start, end = (min(starts) if starts else None), contract.current_end_date
+    if latest is None or not start or not end or end < start:
+        return None, None, None
+    rate_start, rate_end = (
+        (latest.start_date, latest.end_date)
+        if latest.start_date and latest.end_date and latest.end_date >= latest.start_date
+        else (start, end)
+    )
+    # ponytail: a flat rate, not capped at the remaining contract value; month adjustments correct it.
+    rate = (latest.value / month_span(rate_start, rate_end)).quantize(money_quantum())
+    return rate, start.replace(day=1), end.replace(day=1)
+
+
+def contract_schedule(contract, year: int, *, actual=None, overrides=None, today_month=None) -> list[dict]:
+    """Twelve accrual cells: actual recognized obligations, else the adjusted month, else the generated rate."""
+    today_month = today_month or current_month()
+    if actual is None:
+        actual = {
+            month: total
+            for (contract_id, month), total in net_by(
+                m.FinancialEntry.objects.filter(contract=contract, accrual_period__year=year),
+                T.SETTLEMENT,
+                "contract_id",
+                "accrual_period",
+            ).items()
+        }
+    if overrides is None:
+        overrides = dict(
+            contract.financial_forecasts.filter(period__year=year).values_list("period", "amount")
+        )
+    rate, start, end = contract_term(contract, list(contract.instruments.all()))
+    cells = []
+    for month in year_months(year):
+        if month in actual:
+            cell = {"value": actual[month], "kind": "actual"}
+        elif month in overrides:
+            cell = {"value": overrides[month], "kind": "override"}
+        elif rate is not None and start <= month <= end and contract.status != m.ContractStatus.CLOSED:
+            cell = {"value": rate, "kind": "generated"}
+        else:
+            cell = {"value": ZERO, "kind": ""}
+        cell["month"] = month
+        cell["pending"] = cell["kind"] in {"override", "generated"} and month < today_month
+        cells.append(cell)
+    return cells
+
+
+# Projections -------------------------------------------------------------------------------------------
+
+
+def _pipeline_rows(user, year: int) -> list[dict]:
+    """Procurements not yet awarded spread their projected disbursement from the expected start."""
+    procurements = _scoped(
+        user,
+        ("pipeline",),
+        lambda: scope_queryset(
+            m.PlanningProcurement.objects.exclude(state__in=["CONTRACTED", "CANCELLED"])
+            .exclude(lots__contract__isnull=False)
+            .exclude(demand__visibility="RESTRICTED"),
+            user,
+            "demand__unit_id",
+            roles=roles("read", BUDGET),
+        ),
+    )
+    totals = dict(
+        m.PlanningProcurementAllocation.objects.filter(procurement__in=procurements, fiscal_year=year)
+        .values("procurement_id")
+        .annotate(total=Sum("amount"))
+        .values_list("procurement_id", "total")
+    )
+    rows = []
+    for procurement in procurements.filter(pk__in=totals).select_related("demand"):
+        first = date(year, 1, 1)
+        if procurement.expected_start:
+            if procurement.expected_start.year > year:
+                continue
+            first = max(first, procurement.expected_start.replace(day=1))
+        share = (totals[procurement.pk] / (13 - first.month)).quantize(money_quantum())
+        rows.append(
+            {
+                "group": "pipeline",
+                "key": ("pipeline", procurement.pk),
+                "label": procurement.title,
+                "object": procurement,
+                "cells": [
+                    {
+                        "month": month,
+                        "value": share if month >= first else ZERO,
+                        "kind": "generated" if month >= first else "",
+                        "pending": False,
+                    }
+                    for month in year_months(year)
+                ],
+            }
+        )
+    return rows
+
+
+def accrual_rows(user, year: int) -> list[dict]:
+    """Rows of expected accrual per month: contracts, expenses without a contract, and the pipeline."""
+    today_month = current_month()
+    entries = entries_for(user)
+    actual = net_by(entries.filter(accrual_period__year=year), T.SETTLEMENT, *PAYEE_FIELDS, "accrual_period")
+    by_payee = defaultdict(dict)
+    for (contract_id, supplier_id, appropriation_id, month), total in actual.items():
+        # A contract charged to several appropriations has one row per appropriation: add them up.
+        cells = by_payee[payee_key(contract_id, supplier_id, appropriation_id)]
+        cells[month] = cells.get(month, ZERO) + total
+    forecasts = forecasts_for(user).filter(period__year=year)
+    overrides = defaultdict(dict)
+    direct_forecasts = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for forecast in forecasts:
+        if forecast.contract_id:
+            overrides[forecast.contract_id][forecast.period] = forecast.amount
+        else:
+            key = payee_key(None, forecast.supplier_id, forecast.appropriation_id)
+            direct_forecasts[key][forecast.period] += forecast.amount
+    start, end = date(year, 1, 1), date(year, 12, 31)
+    contracts = (
+        contracts_for(user)
+        .filter(
+            Q(pk__in=[key[1] for key in by_payee if key[0] == "contract"])
+            | Q(current_end_date__gte=start, instruments__start_date__lte=end)
+        )
+        .distinct()
+        .select_related("supplier", "unit")
+        .prefetch_related("instruments")
+        .order_by("number", "pk")
+    )
+    rows = []
+    for contract in contracts:
+        cells = contract_schedule(
+            contract,
+            year,
+            actual=by_payee.get(("contract", contract.pk), {}),
+            overrides=overrides.get(contract.pk, {}),
+            today_month=today_month,
+        )
+        if any(cell["value"] for cell in cells):
+            rows.append(
+                {
+                    "group": "contract",
+                    "key": ("contract", contract.pk),
+                    "label": str(contract),
+                    "object": contract,
+                    "cells": cells,
+                }
+            )
+    direct_keys = {key for key in by_payee if key[0] == "direct"} | set(direct_forecasts)
+    suppliers = m.Supplier.objects.in_bulk({key[1] for key in direct_keys})
+    appropriations = m.BudgetAppropriation.objects.in_bulk({key[2] for key in direct_keys})
+    for key in sorted(direct_keys, key=lambda key: (str(suppliers.get(key[1], "")), str(key[2]))):
+        cells = []
+        for month in year_months(year):
+            if month in by_payee.get(key, {}):
+                cell = {"value": by_payee[key][month], "kind": "actual"}
+            elif month in direct_forecasts.get(key, {}):
+                cell = {"value": direct_forecasts[key][month], "kind": "override"}
+            else:
+                cell = {"value": ZERO, "kind": ""}
+            cell["month"] = month
+            cell["pending"] = cell["kind"] == "override" and month < today_month
+            cells.append(cell)
+        supplier, appropriation = suppliers.get(key[1]), appropriations.get(key[2])
+        rows.append(
+            {
+                "group": "direct",
+                "key": key,
+                "label": f"{supplier.legal_name if supplier else '—'} · {appropriation.code if appropriation else '—'}",
+                "object": appropriation,
+                "cells": cells,
+            }
+        )
+    return rows + _pipeline_rows(user, year)
+
+
+def _outstanding_due(entries, term_days: int) -> dict:
+    """Recognized obligations not yet paid, per payee and due month; payments clear the oldest first."""
+    settlements = defaultdict(list)
+    reversed_amounts = dict(
+        entries.filter(entry_type=T.REVERSAL, reversal_of__entry_type=T.SETTLEMENT)
+        .values("reversal_of_id")
+        .annotate(total=Sum("amount"))
+        .values_list("reversal_of_id", "total")
+    )
+    # The whole history decides what payments cleared: read plain tuples, not model instances.
+    rows = (
+        entries.filter(entry_type=T.SETTLEMENT)
+        .order_by("occurred_on", "created_at")
+        .values_list("pk", *PAYEE_FIELDS, "occurred_on", "amount")
+    )
+    for pk, contract_id, supplier_id, appropriation_id, occurred_on, amount in rows:
+        amount -= reversed_amounts.get(pk) or ZERO
+        if amount > 0:
+            settlements[payee_key(contract_id, supplier_id, appropriation_id)].append((occurred_on, amount))
+    # A contract paid from several appropriations has one row per appropriation: add them up.
+    paid = defaultdict(lambda: ZERO)
+    for key, total in net_by(entries, T.PAYMENT, *PAYEE_FIELDS).items():
+        paid[payee_key(*key)] += total
+    due = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for key, rows in settlements.items():
+        remaining_paid = paid.get(key, ZERO)
+        for occurred_on, amount in rows:
+            cleared = min(amount, max(remaining_paid, ZERO))
+            remaining_paid -= cleared
+            if amount - cleared > 0:
+                due[key][(occurred_on + timedelta(days=term_days)).replace(day=1)] += amount - cleared
+    return due
+
+
+def cash_rows(user, year: int) -> list[dict]:
+    """Rows of expected payments per month: actual payments in past months; dues and shifted accruals ahead."""
+    term = organization_settings().payment_term_days
+    today_month = current_month()
+    entries = entries_for(user)
+    payments = net_by(
+        entries.filter(occurred_on__year=year).annotate(month=TruncMonth("occurred_on")),
+        T.PAYMENT,
+        *PAYEE_FIELDS,
+        "month",
+    )
+    paid = defaultdict(dict)
+    for (contract_id, supplier_id, appropriation_id, month), total in payments.items():
+        # A contract charged to several appropriations has one row per appropriation: add them up.
+        cells = paid[payee_key(contract_id, supplier_id, appropriation_id)]
+        cells[month] = cells.get(month, ZERO) + total
+    due = _outstanding_due(entries, term)
+    expected = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for key, months in due.items():
+        for month, amount in months.items():
+            expected[key][max(month, today_month)] += amount
+    # Forecast accruals of this year and the end of the previous one fall due after the payment term.
+    labels, objects = {}, {}
+    for source_year in (year - 1, year):
+        for row in accrual_rows(user, source_year):
+            key = row["key"]
+            labels[key], objects[key] = (row["group"], row["label"]), row["object"]
+            for cell in row["cells"]:
+                if cell["kind"] not in {"override", "generated"}:
+                    continue
+                # Unrecognized months of past years are carried-over matters, not cash forecasts.
+                if cell["pending"] and cell["month"].year != today_month.year:
+                    continue
+                expected[key][max(payment_month(cell["month"], term), today_month)] += cell["value"]
+    rows = []
+    keys = list(dict.fromkeys([*labels, *paid, *expected]))
+    payees = _payees(key for key in keys if key not in labels)
+    for key in keys:
+        cells = []
+        for month in year_months(year):
+            if month < today_month:
+                value, kind = paid.get(key, {}).get(month, ZERO), "actual"
+            else:
+                value = paid.get(key, {}).get(month, ZERO) + expected.get(key, {}).get(month, ZERO)
+                kind = "generated" if expected.get(key, {}).get(month) else "actual"
+            cells.append({"month": month, "value": value, "kind": kind if value else "", "pending": False})
+        if not any(cell["value"] for cell in cells):
+            continue
+        group, label = labels.get(key) or (key[0], payees[key][0])
+        rows.append({"group": group, "label": label, "object": objects.get(key), "cells": cells})
+    return rows
+
+
+def _payees(keys) -> dict:
+    """Label and contract (None without one) of each payee key, in at most three queries."""
+    keys = set(keys)
+    contracts = m.Contract.objects.select_related("supplier", "unit").in_bulk(
+        {key[1] for key in keys if key[0] == "contract"}
+    )
+    direct = [key for key in keys if key[0] == "direct"]
+    suppliers = m.Supplier.objects.in_bulk({key[1] for key in direct})
+    appropriations = m.BudgetAppropriation.objects.in_bulk({key[2] for key in direct})
+    payees = {}
+    for key in keys:
+        if key[0] == "contract":
+            contract = contracts.get(key[1])
+            payees[key] = (str(contract) if contract else "—", contract)
+        else:
+            supplier, appropriation = suppliers.get(key[1]), appropriations.get(key[2])
+            label = (
+                f"{supplier.legal_name if supplier else '—'} · {appropriation.code if appropriation else '—'}"
+            )
+            payees[key] = (label, None)
+    return payees
+
+
+def projection(user, year: int, basis: str) -> dict:
+    rows = accrual_rows(user, year) if basis == ACCRUAL else cash_rows(user, year)
+    for row in rows:
+        row["total"] = sum((cell["value"] for cell in row["cells"]), ZERO)
+    totals = [sum((row["cells"][index]["value"] for row in rows), ZERO) for index in range(12)]
+    cumulative, running = [], ZERO
+    for total in totals:
+        running += total
+        cumulative.append(running)
+    groups = [
+        (group, label, [row for row in rows if row["group"] == group])
+        for group, label in (
+            ("contract", gettext("Contracts")),
+            ("direct", gettext("Expenses without a contract")),
+            ("pipeline", gettext("Procurements in progress")),
+        )
+    ]
+    return {
+        "months": year_months(year),
+        "groups": [group for group in groups if group[2]],
+        "totals": totals,
+        "cumulative": cumulative,
+        "total": running,
+        "rows": rows,
+    }
+
+
+# Carried-over commitments ------------------------------------------------------------------------------
+
+
+def carried_over(user, year: int) -> list[dict]:
+    """Commitments of earlier fiscal years still unpaid on 1 January, and what happened to them this year."""
+    start, end = date(year, 1, 1), date(year, 12, 31)
+    entries = entries_for(user).filter(fiscal_year__lt=year)
+    fields = (*PAYEE_FIELDS, "fiscal_year")
+    before = entries.filter(occurred_on__lt=start)
+    during = entries.filter(occurred_on__range=(start, end))
+    committed = net_by(before, T.COMMITMENT, *fields)
+    settled_before = net_by(before, T.SETTLEMENT, *fields)
+    paid_before = net_by(before, T.PAYMENT, *fields)
+    settled = net_by(during, T.SETTLEMENT, *fields)
+    paid = net_by(during, T.PAYMENT, *fields)
+    cancelled = {
+        key: -total
+        for key, total in net_by(during.filter(entry_type=T.REVERSAL), T.COMMITMENT, *fields).items()
+    }
+    rows = []
+    keys = set(committed) | set(settled_before)
+    payees = _payees(payee_key(*key[:3]) for key in keys)
+    for key in sorted(keys, key=lambda key: (key[3], str(key[0] or key[1]))):
+        opening = committed.get(key, ZERO) - paid_before.get(key, ZERO)
+        if opening <= 0:
+            continue
+        recognized = settled_before.get(key, ZERO) - paid_before.get(key, ZERO)
+        row = {
+            "fiscal_year": key[3],
+            "label": payees[payee_key(*key[:3])][0],
+            "contract_id": key[0],
+            "opening": opening,
+            "recognized": recognized,
+            "unrecognized": opening - recognized,
+            "settled": settled.get(key, ZERO),
+            "paid": paid.get(key, ZERO),
+            "cancelled": cancelled.get(key, ZERO),
+        }
+        row["closing"] = opening - row["paid"] - row["cancelled"]
+        rows.append(row)
+    return rows
+
+
+# Alerts ------------------------------------------------------------------------------------------------
+
+
+def alerts(user, year: int) -> list[dict]:
+    """Planned beyond authorized, commitments short of the year's projection, and overdue payments."""
+    found = []
+    for row in appropriation_rows(appropriations_for(user).filter(fiscal_year=year)):
+        if row["planned"] > row["authorized"]:
+            found.append(
+                {
+                    "kind": "appropriation",
+                    "object": row["appropriation"],
+                    "unit_id": row["appropriation"].unit_id,
+                    "message": gettext(
+                        "Appropriation {value0} plans {value1} against {value2} authorized."
+                    ).format(
+                        value0=row["appropriation"].code,
+                        value1=format_money(row["planned"]),
+                        value2=format_money(row["authorized"]),
+                    ),
+                }
+            )
+    entries = entries_for(user)
+    committed = net_by(entries.filter(fiscal_year=year, contract__isnull=False), T.COMMITMENT, "contract_id")
+    for row in accrual_rows(user, year):
+        if row["group"] != "contract":
+            continue
+        expected = sum((cell["value"] for cell in row["cells"]), ZERO)
+        shortfall = expected - committed.get(row["object"].pk, ZERO)
+        if shortfall > 0:
+            found.append(
+                {
+                    "kind": "commitment",
+                    "object": row["object"],
+                    "unit_id": row["object"].unit_id,
+                    "message": gettext(
+                        "Contract {value0} expects {value1} this year but committed {value2}; reinforce the commitment."
+                    ).format(
+                        value0=row["object"].display_number,
+                        value1=format_money(expected),
+                        value2=format_money(committed.get(row["object"].pk, ZERO)),
+                    ),
+                }
+            )
+    today = timezone.localdate()
+    term = organization_settings().payment_term_days
+    overdue = {}
+    for key, months in _outstanding_due(entries, term).items():
+        total = sum((amount for month, amount in months.items() if month < today.replace(day=1)), ZERO)
+        if total > 0:
+            overdue[key] = total
+    payees = _payees(overdue)
+    for key, total in overdue.items():
+        label, contract = payees[key]
+        found.append(
+            {
+                "kind": "overdue",
+                "object": contract,
+                "unit_id": contract.unit_id if contract else None,
+                "message": gettext("{value0}: {value1} recognized and overdue for payment.").format(
+                    value0=label, value1=format_money(total)
+                ),
+            }
+        )
+    return found
+
+
+def contract_finance(contract, user, year: int) -> dict | None:
+    """Monthly schedule of a contract for its detail page, when the user reads budget and finance."""
+    from core.navigation import can_read_navigation
+
+    if not can_read_navigation(user, "finance"):
+        return None
+    cells = contract_schedule(contract, year)
+    return {"year": year, "cells": cells, "total": sum((cell["value"] for cell in cells), ZERO)}

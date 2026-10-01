@@ -16,10 +16,10 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
-from core.localization import format_date
+from core.localization import format_date, format_money
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -859,12 +859,18 @@ class Supplier(TimeStampedUUIDModel):
 
 
 class ContractStatus(models.TextChoices):
+    # Lifecycle only; the renewal decision is a separate axis (ContractRenewalDecision).
     NORMAL = "NORMAL", gettext_lazy("Active")
-    RENEWING = "RENEWING", gettext_lazy("Renewal")
-    NEW_PROCUREMENT = "NEW_PROCUREMENT", gettext_lazy("New procurement")
-    WILL_NOT_RENEW = "WILL_NOT_RENEW", gettext_lazy("Will not renew")
-    CLOSED = "CLOSED", gettext_lazy("Closed")
     SUSPENDED = "SUSPENDED", gettext_lazy("Suspended")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
+
+
+class ContractRenewalDecision(models.TextChoices):
+    UNDECIDED = "UNDECIDED", gettext_lazy("Not decided")
+    RENEW = "RENEW", gettext_lazy("Renew")
+    # Both "not renewing" kinds: replaced by a new procurement, or simply ending.
+    NEW_PROCUREMENT = "NEW_PROCUREMENT", gettext_lazy("Will not renew – new procurement")
+    WILL_NOT_RENEW = "WILL_NOT_RENEW", gettext_lazy("Will not renew – no new procurement")
 
 
 class ContractPhase(models.TextChoices):
@@ -876,10 +882,10 @@ class ContractPhase(models.TextChoices):
 
 class RenewalState(models.TextChoices):
     ON_TRACK = "ON_TRACK", gettext_lazy("Outside renewal window")
-    START = "START", gettext_lazy("Start renewal")
-    URGENT = "URGENT", gettext_lazy("Urgent renewal")
+    START = "START", gettext_lazy("Renewal decision due")
+    URGENT = "URGENT", gettext_lazy("Renewal decision overdue")
     RENEWING = "RENEWING", gettext_lazy("Renewal")
-    NEW_PROCUREMENT = "NEW_PROCUREMENT", pgettext_lazy("contract renewal state", "New procurement")
+    NEW_PROCUREMENT = "NEW_PROCUREMENT", gettext_lazy("Will not renew – new procurement")
     EXPIRED = "EXPIRED", gettext_lazy("Expired")
     NO_DATE = "NO_DATE", gettext_lazy("No date")
     NO_RENEWAL = "NO_RENEWAL", gettext_lazy("No renewal")
@@ -908,6 +914,23 @@ class Contract(TimeStampedUUIDModel):
         choices=ContractStatus.choices,
         default=ContractStatus.NORMAL,
         verbose_name=gettext_lazy("Status"),
+    )
+    renewal_decision = models.CharField(
+        max_length=20,
+        choices=ContractRenewalDecision.choices,
+        default=ContractRenewalDecision.UNDECIDED,
+        verbose_name=gettext_lazy("Renewal decision"),
+    )
+    renewal_evaluation = models.ForeignKey(
+        "SupplierEvaluation",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="renewal_decisions",
+        verbose_name=gettext_lazy("Supporting performance evaluation"),
+        help_text=gettext_lazy(
+            "Approved performance evaluation of this contract on which the decision is based."
+        ),
     )
     phase = models.CharField(
         max_length=20,
@@ -938,6 +961,16 @@ class Contract(TimeStampedUUIDModel):
     )
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    # Final contract report, recorded by the close action.
+    final_objectives = models.TextField(
+        blank=True, editable=False, verbose_name=gettext_lazy("Achievement of objectives")
+    )
+    final_lessons_learned = models.TextField(
+        blank=True, editable=False, verbose_name=gettext_lazy("Lessons learned")
+    )
+    final_report_url = models.URLField(
+        blank=True, editable=False, verbose_name=gettext_lazy("Final report document")
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Contract")
@@ -990,30 +1023,15 @@ class Contract(TimeStampedUUIDModel):
 
     @property
     def committed_amount(self) -> Decimal:
-        return sum(
-            self.financial_entries.filter(entry_type=FinancialEntryType.COMMITMENT).values_list(
-                "amount", flat=True
-            ),
-            Decimal("0"),
-        )
+        return net_financial_amount(self.financial_entries.all(), FinancialEntryType.COMMITMENT)
 
     @property
     def settled_amount(self) -> Decimal:
-        return sum(
-            self.financial_entries.filter(entry_type=FinancialEntryType.SETTLEMENT).values_list(
-                "amount", flat=True
-            ),
-            Decimal("0"),
-        )
+        return net_financial_amount(self.financial_entries.all(), FinancialEntryType.SETTLEMENT)
 
     @property
     def paid_amount(self) -> Decimal:
-        return sum(
-            self.financial_entries.filter(entry_type=FinancialEntryType.PAYMENT).values_list(
-                "amount", flat=True
-            ),
-            Decimal("0"),
-        )
+        return net_financial_amount(self.financial_entries.all(), FinancialEntryType.PAYMENT)
 
     @property
     def available_balance(self) -> Decimal | None:
@@ -1050,9 +1068,9 @@ class Contract(TimeStampedUUIDModel):
             issues.append(gettext("amount"))
         prefetched_assignments = getattr(self, "_prefetched_objects_cache", {}).get("assignments")
         roles = (
-            {assignment.role for assignment in prefetched_assignments}
+            {assignment.role for assignment in prefetched_assignments if assignment.is_current()}
             if prefetched_assignments is not None
-            else set(self.assignments.values_list("role", flat=True))
+            else set(self.assignments.current().values_list("role", flat=True))
         )
         if ContractAssignmentRole.MANAGER not in roles:
             issues.append(gettext("manager"))
@@ -1064,6 +1082,56 @@ class Contract(TimeStampedUUIDModel):
         ):
             issues.append(gettext("Administrative reviewer"))
         return issues
+
+    def clean(self) -> None:
+        super().clean()
+        if self.renewal_decision == ContractRenewalDecision.UNDECIDED:
+            self.renewal_evaluation = None
+            return
+        stored = (
+            None
+            if self._state.adding
+            else Contract.objects.filter(pk=self.pk)
+            .values("renewal_decision", "renewal_evaluation_id")
+            .first()
+        )
+        if stored == {
+            "renewal_decision": self.renewal_decision,
+            "renewal_evaluation_id": self.renewal_evaluation_id,
+        }:
+            return  # Unchanged decisions (including imported or migrated ones) are not re-validated.
+        settings = GovernanceSettings.load()
+        days = self.days_to_expiry
+        if days is not None and days > settings.start_renewal_days:
+            raise ValidationError(
+                {
+                    "renewal_decision": gettext(
+                        "The renewal decision can only be recorded from {value0} days before the end of the term."
+                    ).format(value0=settings.start_renewal_days)
+                }
+            )
+        # An ended term cannot be extended; only "will not renew" still applies.
+        if days is not None and days < 0 and self.renewal_decision == ContractRenewalDecision.RENEW:
+            raise ValidationError(
+                {"renewal_decision": gettext("The term has ended; an expired contract cannot be renewed.")}
+            )
+        evaluation = self.renewal_evaluation
+        today = timezone.localdate()
+        # ponytail: "recent" is a fixed one-year look-back (annual evaluation cycle); make it a setting if needed.
+        if (
+            evaluation is None
+            or evaluation.contract_id != self.pk
+            or evaluation.state != EvaluationState.APPROVED
+            or evaluation.period_end < today - timedelta(days=365)
+        ):
+            raise ValidationError(
+                {
+                    "renewal_evaluation": gettext(
+                        "Base the decision on an approved performance evaluation of this contract "
+                        "covering the last 12 months."
+                    )
+                }
+            )
 
     def save(self, *args: Any, **kwargs) -> None:
         # Status is the source of truth: active and a closed phase always follow it,
@@ -1105,14 +1173,25 @@ class Contract(TimeStampedUUIDModel):
             ),
             default=None,
         )
+        previous_end_date = self.current_end_date
         self.current_end_date = latest_dated.end_date if latest_dated else None
+        # An extended term opens a new renewal cycle: the previous decision no longer applies.
+        extended = bool(
+            previous_end_date and self.current_end_date and self.current_end_date > previous_end_date
+        )
+        if extended:
+            self.renewal_decision = ContractRenewalDecision.UNDECIDED
+            self.renewal_evaluation = None
         # A contract resulting from procurement lots follows its signature: awaiting it, then executing.
         if self.phase != ContractPhase.CLOSED and self.procurement_lots.exists():
             signed = any(
                 item.instrument_type == InstrumentType.ORIGINAL and item.signed_at for item in instruments
             )
             self.phase = ContractPhase.EXECUTION if signed else ContractPhase.PROCUREMENT
-        self.save(update_fields=["current_value", "current_end_date", "phase", "updated_at"])
+        self.save(
+            update_fields=["current_value", "current_end_date", "phase", "updated_at"]
+            + (["renewal_decision", "renewal_evaluation"] if extended else [])
+        )
 
     def __str__(self) -> str:
         return f"{self.display_number} — {self.supplier.legal_name}"
@@ -1123,6 +1202,15 @@ class ContractAssignmentRole(models.TextChoices):
     INSPECTOR = "INSPECTOR", gettext_lazy("Technical reviewer")
     ADMINISTRATIVE_INSPECTOR = "ADMINISTRATIVE_INSPECTOR", gettext_lazy("Administrative reviewer")
     SUBSTITUTE_INSPECTOR = "SUBSTITUTE_INSPECTOR", gettext_lazy("Alternate reviewer")
+
+
+class ContractAssignmentQuerySet(models.QuerySet):
+    def current(self, on=None):
+        today = on or timezone.localdate()
+        return self.filter(active=True).filter(
+            models.Q(starts_on__isnull=True) | models.Q(starts_on__lte=today),
+            models.Q(ends_on__isnull=True) | models.Q(ends_on__gte=today),
+        )
 
 
 class ContractAssignment(TimeStampedUUIDModel):
@@ -1146,6 +1234,16 @@ class ContractAssignment(TimeStampedUUIDModel):
     act_reference = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Designation act"))
     starts_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Starts on"))
     ends_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Ends on"))
+
+    objects = ContractAssignmentQuerySet.as_manager()
+
+    def is_current(self, on=None) -> bool:
+        today = on or timezone.localdate()
+        return (
+            self.active
+            and (not self.starts_on or self.starts_on <= today)
+            and (not self.ends_on or self.ends_on >= today)
+        )
 
     class Meta:
         verbose_name = gettext_lazy("Contract assignment")
@@ -1209,15 +1307,38 @@ class FinancialEntryType(models.TextChoices):
     SETTLEMENT = "SETTLEMENT", gettext_lazy("Recognized obligation")
     PAYMENT = "PAYMENT", gettext_lazy("Payment")
     ADJUSTMENT = "ADJUSTMENT", gettext_lazy("Adjustment")
+    REVERSAL = "REVERSAL", gettext_lazy("Reversal")
+
+
+def net_financial_amount(entries, entry_type) -> Decimal:
+    """Total of ``entry_type`` entries minus their reversals."""
+    gross = entries.filter(entry_type=entry_type).aggregate(total=models.Sum("amount"))
+    reversed_total = entries.filter(
+        entry_type=FinancialEntryType.REVERSAL, reversal_of__entry_type=entry_type
+    ).aggregate(total=models.Sum("amount"))
+    return (gross["total"] or Decimal("0")) - (reversed_total["total"] or Decimal("0"))
 
 
 class FinancialEntry(TimeStampedUUIDModel):
     contract = models.ForeignKey(
         Contract,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="financial_entries",
         verbose_name=gettext_lazy("Contract"),
     )
+    # Direct expenses, without a contract, name their supplier and what was bought.
+    supplier = models.ForeignKey(
+        "Supplier",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="direct_financial_entries",
+        verbose_name=gettext_lazy("Supplier"),
+        help_text=gettext_lazy("Expenses without a contract only."),
+    )
+    description = models.CharField(max_length=220, blank=True, verbose_name=gettext_lazy("Description"))
     entry_type = models.CharField(
         max_length=12, choices=FinancialEntryType.choices, verbose_name=gettext_lazy("Entry type")
     )
@@ -1229,6 +1350,57 @@ class FinancialEntry(TimeStampedUUIDModel):
         max_length=100, blank=True, verbose_name=gettext_lazy("Case reference")
     )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    reversal_of = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reversals",
+        verbose_name=gettext_lazy("Entry to reverse"),
+        help_text=gettext_lazy("For a reversal, select the original entry and enter a positive amount."),
+    )
+    budget_item = models.ForeignKey(
+        "PlanningBudgetItem",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="financial_entries",
+        verbose_name=gettext_lazy("Plan budget item"),
+        help_text=gettext_lazy(
+            "Annual budget of the plan action that this entry charges. A reversal follows its original entry."
+        ),
+    )
+    appropriation = models.ForeignKey(
+        "BudgetAppropriation",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="financial_entries",
+        verbose_name=gettext_lazy("Appropriation"),
+        help_text=gettext_lazy(
+            "Authorized credit that this entry charges. It follows the plan budget item when the item has one."
+        ),
+    )
+    accrual_period = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Accrual month"),
+        help_text=gettext_lazy(
+            "Recognized obligations only: month in which the service or goods were delivered. "
+            "Defaults to the monitored period or the date of occurrence."
+        ),
+    )
+    performance_review = models.ForeignKey(
+        "ContractPerformanceReview",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="financial_entries",
+        verbose_name=gettext_lazy("Execution monitoring"),
+        help_text=gettext_lazy(
+            "Recognized obligations only: the approved monitoring that accepted the delivery."
+        ),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Financial entry")
@@ -1237,24 +1409,377 @@ class FinancialEntry(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["contract", "entry_type", "reference"], name="uniq_financial_reference"
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["supplier", "entry_type", "reference"],
+                condition=models.Q(contract__isnull=True),
+                name="uniq_direct_financial_reference",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(contract__isnull=False, supplier__isnull=True)
+                    | models.Q(contract__isnull=True, supplier__isnull=False, appropriation__isnull=False)
+                ),
+                name="financial_entry_contract_or_direct",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(entry_type="REVERSAL", reversal_of__isnull=False)
+                    | (~models.Q(entry_type="REVERSAL") & models.Q(reversal_of__isnull=True))
+                ),
+                name="financial_reversal_has_source",
+            ),
         ]
+
+    def _peers(self):
+        """Other entries of the same payee: the contract, or the supplier and appropriation of a direct expense."""
+        others = type(self).objects.exclude(pk=self.pk)
+        if self.contract_id:
+            return others.filter(contract_id=self.contract_id)
+        return others.filter(
+            contract__isnull=True, supplier_id=self.supplier_id, appropriation_id=self.appropriation_id
+        )
 
     def clean(self) -> None:
         super().clean()
-        # Only adjustments move values down; reversals of other entries are recorded as adjustments.
+        # Legacy adjustments retain their balance effect; reversals identify their original entry.
         if self.amount is not None and (
             self.amount == 0 if self.entry_type == FinancialEntryType.ADJUSTMENT else self.amount <= 0
         ):
             raise ValidationError(
                 {
                     "amount": gettext(
-                        "Enter a positive amount. Record reversals as an adjustment with a negative amount."
+                        "Enter a positive amount. To reverse an entry, choose Reversal and its original entry."
                     )
                     if self.entry_type != FinancialEntryType.ADJUSTMENT
                     else gettext("An adjustment cannot be zero.")
                 }
             )
+        if self.entry_type == FinancialEntryType.REVERSAL:
+            original = (
+                type(self).objects.filter(pk=self.reversal_of_id).first() if self.reversal_of_id else None
+            )
+            if (
+                original is None
+                or original.pk == self.pk
+                or original.entry_type
+                not in {
+                    FinancialEntryType.COMMITMENT,
+                    FinancialEntryType.SETTLEMENT,
+                    FinancialEntryType.PAYMENT,
+                }
+            ):
+                raise ValidationError(
+                    {
+                        "reversal_of": gettext(
+                            "Select an original commitment, recognized obligation or payment."
+                        )
+                    }
+                )
+            if original.contract_id != self.contract_id:
+                raise ValidationError(
+                    {"reversal_of": gettext("The original entry must belong to this contract.")}
+                )
+            reversed_amount = original.reversals.exclude(pk=self.pk).aggregate(total=models.Sum("amount"))[
+                "total"
+            ] or Decimal("0")
+            if self.amount is not None and self.amount > original.amount - reversed_amount:
+                raise ValidationError(
+                    {"amount": gettext("The reversal exceeds the remaining amount of the original entry.")}
+                )
+            # A reversal charges what its original entry charged, for the same payee and month.
+            self.budget_item_id = original.budget_item_id
+            self.appropriation_id = original.appropriation_id
+            self.supplier_id = original.supplier_id
+            self.accrual_period = original.accrual_period
+            self.performance_review_id = original.performance_review_id
+            # Cancelling an earlier year's commitment reduces that year, not the year of the cancellation.
+            self.fiscal_year = original.fiscal_year
+            self.description = self.description or original.description
+            # Commitment covers recognized obligations, which cover payments: a reversal keeps that order.
+            following = {
+                FinancialEntryType.COMMITMENT: FinancialEntryType.SETTLEMENT,
+                FinancialEntryType.SETTLEMENT: FinancialEntryType.PAYMENT,
+            }.get(original.entry_type)
+            if self.amount is not None and following:
+                others = self._peers()
+                # The order holds on the payee and on the budget item it charges.
+                scopes = (
+                    [others, others.filter(budget_item_id=self.budget_item_id)]
+                    if self.budget_item_id
+                    else [others]
+                )
+                if any(
+                    net_financial_amount(scope, original.entry_type) - self.amount
+                    < net_financial_amount(scope, following)
+                    for scope in scopes
+                ):
+                    raise ValidationError(
+                        {
+                            "amount": gettext(
+                                "The reversal would leave less committed than recognized, "
+                                "or less recognized than paid. Reverse the later entries first."
+                            )
+                        }
+                    )
+        elif self.reversal_of_id:
+            raise ValidationError({"reversal_of": gettext("Only a reversal can refer to an original entry.")})
+        if not self._state.adding and self.reversals.exists():
+            previous = type(self).objects.get(pk=self.pk)
+            if any(
+                getattr(previous, field) != getattr(self, field)
+                for field in (
+                    "contract_id",
+                    "entry_type",
+                    "amount",
+                    "budget_item_id",
+                    "appropriation_id",
+                    "supplier_id",
+                    "fiscal_year",
+                    "accrual_period",
+                    "performance_review_id",
+                )
+            ):
+                raise ValidationError(
+                    gettext(
+                        "An entry with reversals cannot change its contract, type, amount, budget item, "
+                        "fiscal year or accrual month."
+                    )
+                )
+        if self.entry_type != FinancialEntryType.REVERSAL:
+            self._clean_charges()
+            self._clean_accrual()
+
+    def _clean_accrual(self) -> None:
+        """A recognized obligation records its accrual month and, optionally, the monitoring that accepted it."""
+        if self.entry_type != FinancialEntryType.SETTLEMENT:
+            self.accrual_period = None
+            self.performance_review_id = None
+            return
+        review = self.performance_review if self.performance_review_id else None
+        if review is not None:
+            if review.contract_id != self.contract_id:
+                raise ValidationError(
+                    {"performance_review": gettext("Select a monitoring of this contract.")}
+                )
+            if review.state != MeasurementState.APPROVED:
+                raise ValidationError(
+                    {
+                        "performance_review": gettext(
+                            "Only an approved monitoring supports a recognized obligation."
+                        )
+                    }
+                )
+        basis = self.accrual_period or (review.period_end if review else self.occurred_on)
+        if basis:
+            self.accrual_period = basis.replace(day=1)
+        if review is not None and self.amount is not None:
+            recognized = net_financial_amount(
+                type(self).objects.filter(performance_review=review).exclude(pk=self.pk),
+                FinancialEntryType.SETTLEMENT,
+            )
+            if recognized + self.amount > review.accepted_amount:
+                raise ValidationError(
+                    {
+                        "amount": gettext(
+                            "The amount exceeds what the monitoring accepted. Available: {value0}."
+                        ).format(value0=format_money(max(review.accepted_amount - recognized, Decimal("0"))))
+                    }
+                )
+
+    def _clean_charges(self) -> None:
+        """Charge commitments, obligations and payments to the plan budget and the appropriation."""
+        from governance.services.contracts import (
+            budget_item_lineage,
+            contract_budget_items,
+            current_budget_item,
+            procurement_projection,
+        )
+
+        if self.entry_type == FinancialEntryType.ADJUSTMENT:
+            if not self.contract_id:
+                raise ValidationError(
+                    {"entry_type": gettext("An adjustment changes a contract balance; choose a contract.")}
+                )
+            if self.budget_item_id or self.appropriation_id:
+                raise ValidationError(
+                    {"budget_item": gettext("An adjustment changes the contract balance, not a plan budget.")}
+                )
+            return
+        if not self.contract_id:
+            errors = {}
+            if not self.supplier_id:
+                errors["supplier"] = gettext("Select the supplier of an expense without a contract.")
+            if not self.description.strip():
+                errors["description"] = gettext("Describe the expense.")
+            if not self.appropriation_id and not self.budget_item_id:
+                errors["appropriation"] = gettext("Select the appropriation that this expense charges.")
+            if errors:
+                raise ValidationError(errors)
+        elif self.supplier_id:
+            raise ValidationError(
+                {"supplier": gettext("A contract entry takes its supplier from the contract.")}
+            )
+        if not self.fiscal_year:
+            return
+        previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
+        unchanged = previous is not None and previous.budget_item_id == self.budget_item_id
+        item = None
+        if self.contract_id:
+            eligible = contract_budget_items(self.contract, self.fiscal_year)
+        else:
+            eligible = PlanningBudgetItem.objects.filter(
+                fiscal_year=self.fiscal_year, plan_revision__state="APPROVED"
+            )
+        if self.budget_item_id:
+            if not unchanged and not eligible.filter(pk=self.budget_item_id).exists():
+                raise ValidationError(
+                    {
+                        "budget_item": gettext(
+                            "Select a budget item in force, for this fiscal year, of an action served by the contract."
+                        )
+                        if self.contract_id
+                        else gettext("Select a budget item in force for this fiscal year.")
+                    }
+                )
+            item = current_budget_item(self.budget_item)
+            if item.appropriation_id:
+                if (
+                    self.appropriation_id
+                    and self.appropriation_id != item.appropriation_id
+                    and not (previous is not None and previous.appropriation_id == self.appropriation_id)
+                ):
+                    raise ValidationError(
+                        {"appropriation": gettext("The plan budget item charges another appropriation.")}
+                    )
+                self.appropriation_id = item.appropriation_id
+        elif self.contract_id and eligible.exists():
+            # ponytail: contracts not linked to any plan action stay free; add a setting to require the link.
+            raise ValidationError(
+                {"budget_item": gettext("Select the plan budget item that this entry charges.")}
+            )
+        appropriation = (
+            BudgetAppropriation.objects.filter(pk=self.appropriation_id).first()
+            if self.appropriation_id
+            else None
+        )
+        if appropriation is not None and appropriation.fiscal_year != self.fiscal_year:
+            raise ValidationError(
+                {"appropriation": gettext("Select an appropriation of the entry's fiscal year.")}
+            )
+        if not self.contract_id and appropriation is None:
+            raise ValidationError(
+                {"appropriation": gettext("Select the appropriation that this expense charges.")}
+            )
+        if self.amount is None:
+            return
+        if self.entry_type == FinancialEntryType.COMMITMENT:
+            if appropriation is not None:
+                committed = appropriation.committed(exclude=self.pk)
+                authorized = appropriation.authorized()
+                if committed + self.amount > authorized:
+                    raise ValidationError(
+                        {
+                            "amount": gettext(
+                                "The commitment exceeds the available credit of the appropriation. Available: {value0}."
+                            ).format(value0=format_money(max(authorized - committed, Decimal("0"))))
+                        }
+                    )
+            if item is None:
+                return
+            others = type(self).objects.filter(budget_item__in=budget_item_lineage(item)).exclude(pk=self.pk)
+            committed = net_financial_amount(others, FinancialEntryType.COMMITMENT)
+            if committed + self.amount > item.planned_amount:
+                raise ValidationError(
+                    {
+                        "amount": gettext(
+                            "The commitment exceeds the annual limit of the plan budget item. Available: {value0}."
+                        ).format(value0=format_money(max(item.planned_amount - committed, Decimal("0"))))
+                    }
+                )
+            # A contract awarded by a procurement commits within the disbursement it projected on the item.
+            projection = procurement_projection(self.contract, item) if self.contract_id else None
+            if projection is not None:
+                projected, contracts = projection
+                shared = net_financial_amount(
+                    others.filter(contract_id__in=contracts), FinancialEntryType.COMMITMENT
+                )
+                if shared + self.amount > projected:
+                    raise ValidationError(
+                        {
+                            "amount": gettext(
+                                "The commitment exceeds what the contract's procurement projected on this budget "
+                                "item. Available: {value0}."
+                            ).format(value0=format_money(max(projected - shared, Decimal("0"))))
+                        }
+                    )
+            return
+        # Contract entries without a plan budget item keep the legacy freedom; the rest follow the order.
+        if item is None and self.contract_id:
+            return
+        # A recognized obligation needs a commitment, and a payment an obligation, on the same item and payee.
+        preceding = {
+            FinancialEntryType.SETTLEMENT: FinancialEntryType.COMMITMENT,
+            FinancialEntryType.PAYMENT: FinancialEntryType.SETTLEMENT,
+        }[self.entry_type]
+        own = self._peers()
+        if item is not None:
+            own = own.filter(budget_item__in=budget_item_lineage(item))
+        if net_financial_amount(own, self.entry_type) + self.amount > net_financial_amount(own, preceding):
+            raise ValidationError(
+                {
+                    "amount": gettext(
+                        "The amount exceeds what this contract has committed on the budget item."
+                    )
+                    if preceding == FinancialEntryType.COMMITMENT and self.contract_id
+                    else gettext("The payment exceeds what this contract has recognized on the budget item.")
+                    if self.contract_id
+                    else gettext("The amount exceeds what this expense has committed.")
+                    if preceding == FinancialEntryType.COMMITMENT
+                    else gettext("The payment exceeds what this expense has recognized.")
+                }
+            )
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from governance.services.contracts import budget_item_lineage, current_budget_item
+
+        previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
+        # A reversal charges its original's contract, appropriation and item (copied in clean()): lock those.
+        original = type(self).objects.filter(pk=self.reversal_of_id).first() if self.reversal_of_id else None
+        contract_ids = {
+            self.contract_id,
+            previous and previous.contract_id,
+            original and original.contract_id,
+        }
+        # Serialize entries and reversals on the contract, including edits to their source amounts.
+        list(Contract.objects.select_for_update().filter(pk__in=contract_ids - {None}).order_by("pk"))
+        appropriation_ids = {
+            self.appropriation_id,
+            previous and previous.appropriation_id,
+            original and original.appropriation_id,
+        }
+        budget_item_id = original.budget_item_id if original else self.budget_item_id
+        if budget_item_id:
+            # Contracts sharing a plan budget item commit against its limit one at a time.
+            item = current_budget_item(PlanningBudgetItem.objects.get(pk=budget_item_id))
+            list(budget_item_lineage(item).select_for_update().order_by("pk"))
+            appropriation_ids.add(item.appropriation_id)
+        # Commitments and credit movements on an appropriation wait for each other.
+        list(
+            BudgetAppropriation.objects.select_for_update()
+            .filter(pk__in=appropriation_ids - {None})
+            .order_by("pk")
+        )
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    @property
+    def payee(self):
+        return self.contract.supplier if self.contract_id else self.supplier
+
+    def __str__(self):
+        return f"{self.get_entry_type_display()} — {self.reference}"
 
 
 class GovernanceBody(TimeStampedUUIDModel):
@@ -4839,6 +5364,17 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
         validators=[MinValueValidator(0)],
         verbose_name=gettext_lazy("Estimated value"),
     )
+    appropriation = models.ForeignKey(
+        "BudgetAppropriation",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="budget_items",
+        verbose_name=gettext_lazy("Appropriation"),
+        help_text=gettext_lazy(
+            "Authorized credit that funds this item; the planned amounts it funds cannot exceed it."
+        ),
+    )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta(ICTPlanRevisionContent.Meta):
@@ -4866,6 +5402,20 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
             raise ValidationError(
                 {"fiscal_year": gettext("The financial year shall be in force of the plan.")}
             )
+        if self.appropriation_id:
+            if self.appropriation.fiscal_year != self.fiscal_year:
+                raise ValidationError(
+                    {"appropriation": gettext("Select an appropriation of the item's fiscal year.")}
+                )
+            # Tactical items detail strategic ones: only one layer may claim the credit.
+            if self.plan_revision_id and self.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
+                raise ValidationError(
+                    {
+                        "appropriation": gettext(
+                            "Link appropriations in the tactical plan, not the strategic one."
+                        )
+                    }
+                )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
@@ -7930,17 +8480,29 @@ class AcceptanceRecommendation(models.TextChoices):
     REJECT = "REJECT", gettext_lazy("Do not accept")
 
 
+class MonitoringKind(models.TextChoices):
+    PERIODIC = "PERIODIC", gettext_lazy("Periodic (e.g. monthly)")
+    ONE_OFF = "ONE_OFF", gettext_lazy("One-off delivery")
+    ON_DEMAND = "ON_DEMAND", gettext_lazy("On demand")
+
+
 class ContractPerformanceReview(TimeStampedUUIDModel):
+    """Contract execution monitoring: acceptance of what was delivered in a period."""
+
     contract = models.ForeignKey(
         Contract,
         on_delete=models.PROTECT,
         related_name="performance_reviews",
         verbose_name=gettext_lazy("Contract"),
     )
-    reference_month = models.DateField(
-        help_text=gettext_lazy("Please inform the first day of the reference month."),
-        verbose_name=gettext_lazy("Reference month"),
+    kind = models.CharField(
+        max_length=12,
+        choices=MonitoringKind.choices,
+        default=MonitoringKind.PERIODIC,
+        verbose_name=gettext_lazy("Monitoring type"),
     )
+    period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
+    period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
     prepared_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -8033,12 +8595,12 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
 
     class Meta:
-        verbose_name = gettext_lazy("Contract performance review")
-        verbose_name_plural = gettext_lazy("Contract performance reviews")
-        ordering = ["-reference_month", "contract__number"]
+        verbose_name = gettext_lazy("Execution monitoring record")
+        verbose_name_plural = gettext_lazy("Execution monitoring records")
+        ordering = ["-period_end", "contract__number"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["contract", "reference_month"], name="uniq_contract_review_month"
+            models.CheckConstraint(
+                condition=models.Q(period_end__gte=models.F("period_start")), name="review_period_order"
             ),
             models.CheckConstraint(condition=models.Q(gross_amount__gte=0), name="review_gross_nonnegative"),
             models.CheckConstraint(
@@ -8046,29 +8608,66 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             ),
         ]
 
+    @property
+    def period_label(self) -> str:
+        return f"{format_date(self.period_start)}–{format_date(self.period_end)}"
+
     def clean(self) -> None:
-        if self.reference_month and self.reference_month.day != 1:
-            raise ValidationError({"reference_month": gettext("Use the first day of the reference month.")})
+        if self.period_start and self.period_end and self.period_end < self.period_start:
+            raise ValidationError({"period_end": gettext("The end of the period cannot precede its start.")})
+        self._check_periodic_overlap()
         if self.deduction_amount > self.gross_amount:
             raise ValidationError(
                 {"deduction_amount": gettext("The deduction cannot exceed the gross value.")}
             )
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError(
-                {"approved_by": gettext("An approved contractual review shall record the approval holder.")}
+                {"approved_by": gettext("An approved monitoring record shall identify the approver.")}
             )
 
+    def _check_periodic_overlap(self) -> None:
+        # Periodic monitoring covers each stretch of the term once; one-off and on-demand
+        # deliveries may share dates (measurements still cannot be reused across records).
+        if (
+            self.kind == MonitoringKind.PERIODIC
+            and self.state != MeasurementState.CANCELLED
+            and self.contract_id
+            and self.period_start
+            and self.period_end
+            and ContractPerformanceReview.objects.filter(
+                contract_id=self.contract_id,
+                kind=MonitoringKind.PERIODIC,
+                period_start__lte=self.period_end,
+                period_end__gte=self.period_start,
+            )
+            .exclude(pk=self.pk)
+            .exclude(state=MeasurementState.CANCELLED)
+            .exists()
+        ):
+            raise ValidationError(
+                {
+                    "period_start": gettext(
+                        "Another periodic monitoring record of this contract covers these dates."
+                    )
+                }
+            )
+
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = (
             ContractPerformanceReview.objects.filter(pk=self.pk).only("state").first() if self.pk else None
         )
         if previous and previous.state == MeasurementState.APPROVED:
-            raise ValidationError(gettext("Approved contractual revisions are immutable."))
+            raise ValidationError(gettext("Approved monitoring records are immutable."))
+        if self.kind == MonitoringKind.PERIODIC:
+            # Without a DB constraint for overlapping dates, records of one contract are checked one at a time.
+            list(Contract.objects.select_for_update().filter(pk=self.contract_id))
+            self._check_periodic_overlap()
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == MeasurementState.APPROVED:
-            raise ValidationError(gettext("Approved contractual reviews cannot be deleted."))
+            raise ValidationError(gettext("Approved monitoring records cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     def deduction_rows(self, measurements=None) -> list[dict]:
@@ -8164,7 +8763,7 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         return (met_weight / total_weight * 100).quantize(Decimal("0.01"))
 
     def __str__(self) -> str:
-        return f"{self.contract.display_number} — {self.reference_month:%m/%Y}"
+        return f"{self.contract.display_number} — {self.period_label}"
 
 
 class ObligationStatus(models.TextChoices):
@@ -9034,7 +9633,13 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             models.UniqueConstraint(
                 fields=["supplier", "unit", "period_start", "period_end"],
                 name="uniq_supplier_evaluation_period",
-            )
+                condition=models.Q(contract__isnull=True),
+            ),
+            models.UniqueConstraint(
+                fields=["supplier", "unit", "contract", "period_start", "period_end"],
+                name="uniq_supplier_contract_evaluation_period",
+                condition=models.Q(contract__isnull=False),
+            ),
         ]
 
     def clean(self) -> None:
@@ -9182,6 +9787,12 @@ from .execution_models import (  # noqa: E402, F401
     ProcessDefinition,
     ProcessEvent,
     ProcessExecution,
+)
+from .finance_models import (  # noqa: E402, F401
+    BudgetAppropriation,
+    BudgetMovement,
+    FinancialForecast,
+    MovementKind,
 )
 from .planning_value_models import (  # noqa: E402, F401
     PlanningDemand,

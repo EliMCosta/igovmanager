@@ -578,7 +578,7 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
     elif status:
         queryset = queryset.filter(status=status)
     if focus == "blocked":
-        queryset = queryset.filter(status=SupplierStatus.BLOCKED)
+        queryset = queryset.currently_blocked()
     queryset = apply_sort(queryset, request, SUPPLIER_SORT_FIELDS)
     page = _page(request, queryset)
     focus_labels = {

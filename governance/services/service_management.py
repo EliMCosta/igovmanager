@@ -791,7 +791,7 @@ def continuity_improvement(exercise, actor):
 
 @transaction.atomic
 def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, recommendation, notes):
-    from governance.models import Contract, ContractPerformanceReview, IndicatorMeasurement
+    from governance.models import Contract, ContractPerformanceReview, IndicatorMeasurement, MonitoringKind
     from governance.services.oversight import CONTRACT_WRITE_ROLES, _contract_review_totals, _require_action
 
     require(actor, agreement, "read")
@@ -809,26 +809,38 @@ def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, 
         )
     _require_action(actor, CONTRACT_WRITE_ROLES, "create", agreement.unit_id)
     Contract.objects.select_for_update().get(pk=agreement.contract_id)
+    # Agreement-driven monitoring is periodic over the calendar month.
+    period_start = reference_month.replace(day=1)
+    period_end = (period_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     measurements = IndicatorMeasurement.objects.filter(
         serviceobservation__agreement=agreement,
         state="APPROVED",
         indicator__contract_id=agreement.contract_id,
-        period_end__year=reference_month.year,
-        period_end__month=reference_month.month,
+        period_end__gte=period_start,
+        period_end__lte=period_end,
     ).distinct()
     if not measurements.exists():
         raise ValidationError(
-            _("Approve contract-linked service measurements before preparing the contractual review.")
+            _("Approve contract-linked service measurements before preparing the monitoring record.")
         )
-    if ContractPerformanceReview.objects.filter(
-        contract=agreement.contract, reference_month=reference_month
-    ).exists():
+    if (
+        ContractPerformanceReview.objects.filter(
+            contract=agreement.contract,
+            kind=MonitoringKind.PERIODIC,
+            period_start__lte=period_end,
+            period_end__gte=period_start,
+        )
+        .exclude(state="CANCELLED")
+        .exists()
+    ):
         raise ValidationError(
-            _("A review already exists for this contract and month. Open the existing review.")
+            _("A monitoring record already exists for this contract and month. Open the existing record.")
         )
     review = ContractPerformanceReview(
         contract=agreement.contract,
-        reference_month=reference_month,
+        kind=MonitoringKind.PERIODIC,
+        period_start=period_start,
+        period_end=period_end,
         prepared_by=actor,
         gross_amount=gross_amount,
         summary=notes.strip(),

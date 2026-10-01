@@ -2097,6 +2097,14 @@ def monitoring_payload(
     ]
     if personnel:
         payload["personnel"] = personnel
+    # Contract amounts charged to the plan budget, cumulative to the period end, frozen on submission.
+    contract_budget = (
+        snapshot.get("contract_budget", [])
+        if submitted
+        else contract_budget_rows(period, restricted=restricted)
+    )
+    if contract_budget:
+        payload["contract_budget"] = contract_budget
     if submitted:
         # Directory display names are external to the report. Keep checking the
         # live report fields, including narratives and measurements, for changes.
@@ -2111,6 +2119,29 @@ def monitoring_payload(
                 if item[key] in names:
                     item["updated_by"] = names[item[key]]
     return payload
+
+
+def contract_budget_rows(period: PlanningMonitoringPeriod, *, restricted: bool = True) -> list[dict]:
+    """Net contract commitments, recognized obligations and payments per plan budget item, up to the period end."""
+    from governance.services.contracts import item_totals
+
+    items = period.plan_revision.planningbudgetitems.filter(action__isnull=False).select_related("action")
+    if not restricted:
+        items = items.exclude(visibility=PlanningVisibility.RESTRICTED)
+    rows = []
+    for item in items.order_by("fiscal_year", "action__code", "category"):
+        totals = item_totals(item, until=period.period_end)
+        if any(totals.values()):
+            rows.append(
+                {
+                    "budget_item_id": str(item.pk),
+                    "action": item.action.code,
+                    "fiscal_year": item.fiscal_year,
+                    "category": item.category,
+                    **totals,
+                }
+            )
+    return rows
 
 
 def apply_deliberation_evidence(target: Any, *, upload=None, url: str = "") -> None:

@@ -211,7 +211,7 @@ def investment(case, *, approach="BUY", conclusion="GAP", complementary="", appr
     return revision, assessment, transition, existing, baseline
 
 
-def procurement(case, assessment, *, amount=60000, scope="Approved implementation"):
+def procurement(case, assessment, *, amount=60000, scope="Approved implementation", budget_item=None):
     actor, _, _, _, need, _, action = case
     record = value.save_record(
         actor,
@@ -233,8 +233,7 @@ def procurement(case, assessment, *, amount=60000, scope="Approved implementatio
         {
             "procurement": record,
             "assessment": assessment,
-            "action": action,
-            "fiscal_year": record.fiscal_year,
+            "budget_item": budget_item or action.budget_items.get(fiscal_year=record.fiscal_year),
             "amount": amount,
             "scope": scope,
         },

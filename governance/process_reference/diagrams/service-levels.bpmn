@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Evaluate service-level evidence" processRef="Process_service-levels" />
   </bpmn:collaboration>
   <bpmn:process id="Process_service-levels" isExecutable="false">
-    <bpmn:documentation>Maintain service agreements and use observed evidence to assess service outcomes and prepare contract review.</bpmn:documentation>
+    <bpmn:documentation>Maintain service agreements and use observed evidence to assess service outcomes and prepare the monitoring record.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Service manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -65,19 +65,19 @@
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="Gateway_contract" name="Prepare contract review?">
-      <bpmn:documentation>Prepare contract review?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_contract" name="Prepare monitoring record?">
+      <bpmn:documentation>Prepare monitoring record?</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_measurements" name="Obtain approved measurements">
-      <bpmn:documentation>Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review.</bpmn:documentation>
+      <bpmn:documentation>Submit contract-linked indicator measurements for independent approval before preparing the monitoring record.</bpmn:documentation>
       <bpmn:incoming>Flow_9</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_refer" name="Prepare performance review">
-      <bpmn:documentation>Use eligible agreement evidence to prepare the monthly contract review.</bpmn:documentation>
+    <bpmn:userTask id="Activity_refer" name="Prepare monitoring record">
+      <bpmn:documentation>Use eligible agreement evidence to prepare the monitoring record.</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:userTask>

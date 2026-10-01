@@ -49,6 +49,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    ContractStatus,
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
@@ -83,7 +84,6 @@ from governance.models import (
     PlanningActionUpdate,
     PlanningArtifact,
     PlanningArtifactKind,
-    PlanningBudgetExecution,
     PlanningBudgetItem,
     PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
@@ -164,7 +164,6 @@ from governance.serializers import (
     PerformanceIndicatorSerializer,
     PlanningActionSerializer,
     PlanningActionUpdateSerializer,
-    PlanningBudgetExecutionSerializer,
     PlanningBudgetItemSerializer,
     PlanningCapabilityAssessmentSerializer,
     PlanningCriticalSuccessFactorSerializer,
@@ -745,12 +744,28 @@ class ContractViewSet(ScopedModelViewSet):
     read_roles = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
     action_permission_names = {"close": "update", "reopen": "update"}
 
+    @transaction.atomic
+    def perform_update(self, serializer):
+        serializer.instance = Contract.objects.select_for_update().get(pk=serializer.instance.pk)
+        if serializer.instance.status == ContractStatus.CLOSED:
+            raise serializers.ValidationError(
+                gettext("Closed contracts are read-only; reopen it to make changes.")
+            )
+        super().perform_update(serializer)
+
     @decorators.action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         contract = self.get_object()
         warnings = [str(issue) for issue in close_contract_warnings(contract)]
         try:
-            contract = close_contract(actor=request.user, contract=contract, reason=_request_reason(request))
+            contract = close_contract(
+                actor=request.user,
+                contract=contract,
+                reason=_request_reason(request),
+                objectives=str(request.data.get("final_objectives") or ""),
+                lessons_learned=str(request.data.get("final_lessons_learned") or ""),
+                report_url=str(request.data.get("final_report_url") or ""),
+            )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
@@ -824,8 +839,17 @@ class AssignmentViewSet(ContractChildViewSet):
 
 
 class FinancialEntryViewSet(ContractChildViewSet):
-    queryset = FinancialEntry.objects.select_related("contract")
+    queryset = FinancialEntry.objects.filter(contract__isnull=False).select_related("contract")
     serializer_class = FinancialEntrySerializer
+    # Contract inspectors and the budget and finance office both record the contract ledger.
+    write_roles = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        Contract.objects.select_for_update().get(pk=instance.contract_id)
+        if instance.reversals.exists():
+            raise serializers.ValidationError(gettext("An entry with reversals cannot be deleted."))
+        instance.delete()
 
 
 class ContractObligationViewSet(ContractChildViewSet):
@@ -875,7 +899,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         allowed_ids = set(allowed.values_list("pk", flat=True))
         if any(item.pk not in allowed_ids for item in measurements):
             raise PermissionDenied(
-                gettext("A linked measurement is outside the visible scope of the contractual review.")
+                gettext("A linked measurement is outside the visible scope of the monitoring record.")
             )
 
     def perform_create(self, serializer):
@@ -885,21 +909,17 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable contractual revisions can be changed."))
+            raise PermissionDenied(gettext("Only editable monitoring records can be changed."))
         if serializer.instance.prepared_by_id != self.request.user.pk:
-            raise PermissionDenied(
-                gettext("Only those who have prepared the contractual review can change it.")
-            )
+            raise PermissionDenied(gettext("Only those who prepared the monitoring record can change it."))
         self._check_measurements(serializer)
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable contractual revisions can be deleted."))
+            raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
         if instance.prepared_by_id != self.request.user.pk:
-            raise PermissionDenied(
-                gettext("Only those who have prepared the contractual review can delete it.")
-            )
+            raise PermissionDenied(gettext("Only those who prepared the monitoring record can delete it."))
         # The list reads inherited units; deleting needs the grant at the contract's own unit.
         if not has_action_capability(
             self.request.user,
@@ -2258,23 +2278,10 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="update-budget")
     def update_budget(self, request, pk=None):
-        period = self.get_object()
-        budget = get_object_or_404(
-            PlanningBudgetItem.objects.select_related("action"),
-            pk=request.data.get("budget_item"),
+        # Budget execution comes from the ledger; earlier manual reports remain as history.
+        raise PermissionDenied(
+            gettext("Budget execution comes from the financial entries in Budget and finance.")
         )
-        owner_id = budget.action.owner_id if budget.action_id else period.plan_revision.plan.cycle.owner_id
-        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=owner_id)
-        instance = PlanningBudgetExecution.objects.filter(period=period, budget_item=budget).first()
-        payload = request.data.copy()
-        payload["period"] = str(period.pk)
-        serializer = PlanningBudgetExecutionSerializer(instance, data=payload)
-        serializer.is_valid(raise_exception=True)
-        try:
-            item = serializer.save(updated_by=request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
-        return response.Response(PlanningBudgetExecutionSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-risk")
     def update_risk(self, request, pk=None):

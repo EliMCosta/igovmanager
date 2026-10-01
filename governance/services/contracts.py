@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
@@ -16,6 +18,7 @@ from governance.models import (
     Contract,
     ContractAssignmentRole,
     ContractPhase,
+    ContractRenewalDecision,
     ContractStatus,
     GovernanceSettings,
     MeasurementState,
@@ -55,15 +58,18 @@ def scoped_suppliers(user):
 def contract_renewal_state(contract, settings=None, today=None) -> str:
     settings = settings or GovernanceSettings.load()
     today = today or timezone.localdate()
-    if contract.status in {ContractStatus.WILL_NOT_RENEW, ContractStatus.CLOSED}:
+    if (
+        contract.status == ContractStatus.CLOSED
+        or contract.renewal_decision == ContractRenewalDecision.WILL_NOT_RENEW
+    ):
         return RenewalState.NO_RENEWAL
     if not contract.current_end_date:
         return RenewalState.NO_DATE
     if contract.current_end_date < today:
         return RenewalState.EXPIRED
-    if contract.status == ContractStatus.NEW_PROCUREMENT:
+    if contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT:
         return RenewalState.NEW_PROCUREMENT
-    if contract.status == ContractStatus.RENEWING or contract.renewal_started_at:
+    if contract.renewal_decision == ContractRenewalDecision.RENEW or contract.renewal_started_at:
         return RenewalState.RENEWING
     days = (contract.current_end_date - today).days
     if days <= settings.urgent_renewal_days:
@@ -116,8 +122,7 @@ def schedule_renewal_alerts() -> dict:
             continue
         recipients = {
             assignment.user
-            for assignment in contract.assignments.filter(
-                active=True,
+            for assignment in contract.assignments.current(today).filter(
                 role__in=[
                     ContractAssignmentRole.MANAGER,
                     ContractAssignmentRole.INSPECTOR,
@@ -158,11 +163,8 @@ def schedule_renewal_alerts() -> dict:
 # Tab labels agree with the plural "contracts" noun in gendered languages.
 CONTRACT_STATUS_TABS = [
     (ContractStatus.NORMAL, pgettext_lazy("contract status tab", "Active")),
-    (ContractStatus.RENEWING, pgettext_lazy("contract status tab", "Renewal")),
-    (ContractStatus.NEW_PROCUREMENT, pgettext_lazy("contract status tab", "New procurement")),
-    (ContractStatus.WILL_NOT_RENEW, pgettext_lazy("contract status tab", "Will not renew")),
-    (ContractStatus.CLOSED, pgettext_lazy("contract status tab", "Closed")),
     (ContractStatus.SUSPENDED, pgettext_lazy("contract status tab", "Suspended")),
+    (ContractStatus.CLOSED, pgettext_lazy("contract status tab", "Closed")),
 ]
 
 
@@ -283,8 +285,8 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
         warnings.append(
             Issue(
                 ngettext(
-                    "There is {value0} open performance review.",
-                    "There are {value0} open performance reviews.",
+                    "There is {value0} open monitoring record.",
+                    "There are {value0} open monitoring records.",
                     open_reviews,
                 ).format(value0=open_reviews)
             )
@@ -298,7 +300,9 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
 
 
 @transaction.atomic
-def close_contract(*, actor, contract: Contract, reason: str) -> Contract:
+def close_contract(
+    *, actor, contract: Contract, reason: str, objectives: str, lessons_learned: str, report_url: str = ""
+) -> Contract:
     contract = Contract.objects.select_for_update().get(pk=contract.pk)
     if not has_action_capability(
         actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
@@ -309,9 +313,17 @@ def close_contract(*, actor, contract: Contract, reason: str) -> Contract:
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Please state the reason for closing the contract."))
+    objectives, lessons_learned = objectives.strip(), lessons_learned.strip()
+    if not objectives or not lessons_learned:
+        raise ValidationError(
+            gettext("The final report needs the achievement of objectives and the lessons learned.")
+        )
     previous = contract.status
     previous_phase = contract.phase
     contract.status = ContractStatus.CLOSED
+    contract.final_objectives = objectives
+    contract.final_lessons_learned = lessons_learned
+    contract.final_report_url = report_url.strip()
     contract.full_clean()
     contract.save()
     record_transition(
@@ -361,3 +373,198 @@ def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
         contract, actor, "REOPEN", metadata={"reason": reason, "restored_phase": restored_phase}
     )
     return contract
+
+
+def _successor_action_ids(action_ids) -> set:
+    """The actions and every later revision of them."""
+    from governance.models import PlanningAction
+
+    seen = frontier = set(action_ids)
+    while frontier:
+        frontier = (
+            set(
+                PlanningAction.objects.filter(predecessor_action_id__in=frontier).values_list("pk", flat=True)
+            )
+            - seen
+        )
+        seen = seen | frontier
+    return seen
+
+
+def contract_budget_items(contract, fiscal_year=None):
+    """Plan budget items in force that a contract may charge: those of the actions it serves.
+
+    An action serves a contract when it lists the contract, or when it funds a procurement
+    with a lot awarded to the contract; later plan revisions of that action inherit the link.
+    """
+    from django.db.models import Q
+
+    from governance.models import PlanningAction, PlanningBudgetItem
+
+    linked = PlanningAction.objects.filter(
+        Q(contracts=contract) | Q(procurement_allocations__procurement__lots__contract=contract)
+    ).values_list("pk", flat=True)
+    items = PlanningBudgetItem.objects.filter(
+        action_id__in=_successor_action_ids(linked), plan_revision__state="APPROVED"
+    )
+    return items.filter(fiscal_year=fiscal_year) if fiscal_year else items
+
+
+def current_budget_item(item):
+    """The budget item in force that continues ``item`` across plan revisions (itself if none)."""
+    from governance.models import PlanningBudgetItem
+
+    if not item.action_id or item.plan_revision.state == "APPROVED":
+        return item
+    return (
+        PlanningBudgetItem.objects.filter(
+            action_id__in=_successor_action_ids({item.action_id}),
+            plan_revision__state="APPROVED",
+            fiscal_year=item.fiscal_year,
+            category=item.category,
+        ).first()
+        or item
+    )
+
+
+def budget_item_lineage(item):
+    """``item`` and its earlier revisions: the same action history, fiscal year and category."""
+    from governance.models import PlanningBudgetItem
+    from governance.services.planning_assurance import action_lineage
+
+    if not item.action_id:
+        return PlanningBudgetItem.objects.filter(pk=item.pk)
+    return PlanningBudgetItem.objects.filter(
+        action_id__in=action_lineage(item.action), fiscal_year=item.fiscal_year, category=item.category
+    )
+
+
+def item_totals(item, *, contract=None, until=None) -> dict:
+    """Net committed, recognized and paid contract amounts charged to a budget item and its history."""
+    from governance.models import FinancialEntry, FinancialEntryType, net_financial_amount
+
+    entries = FinancialEntry.objects.filter(budget_item__in=budget_item_lineage(item))
+    if contract is not None:
+        entries = entries.filter(contract=contract)
+    if until is not None:
+        entries = entries.filter(occurred_on__lte=until)
+    return {
+        "committed": net_financial_amount(entries, FinancialEntryType.COMMITMENT),
+        "settled": net_financial_amount(entries, FinancialEntryType.SETTLEMENT),
+        "paid": net_financial_amount(entries, FinancialEntryType.PAYMENT),
+    }
+
+
+def committed_by_item(items) -> dict:
+    """``item_totals(item)["committed"]`` for each item, in a few queries instead of several per item."""
+    from django.db.models import Q
+
+    from governance.models import FinancialEntry, FinancialEntryType, PlanningAction
+    from governance.services.finance import net_by
+
+    items = list(items)
+    predecessors = {}
+    frontier = {item.action_id for item in items if item.action_id}
+    while frontier:
+        found = dict(
+            PlanningAction.objects.filter(pk__in=frontier).values_list("pk", "predecessor_action_id")
+        )
+        predecessors.update(found)
+        frontier = {pk for pk in found.values() if pk and pk not in predecessors}
+
+    def lineage(action_id):
+        ids = []
+        while action_id and action_id not in ids:
+            ids.append(action_id)
+            action_id = predecessors.get(action_id)
+        return ids
+
+    totals = net_by(
+        FinancialEntry.objects.filter(
+            Q(budget_item__action_id__in=predecessors)
+            | Q(budget_item__in=[item.pk for item in items if not item.action_id])
+        ),
+        FinancialEntryType.COMMITMENT,
+        "budget_item_id",
+        "budget_item__action_id",
+        "budget_item__fiscal_year",
+        "budget_item__category",
+    )
+    by_line = {}
+    for (item_id, action_id, fiscal_year, category), total in totals.items():
+        key = (action_id, fiscal_year, category) if action_id else item_id
+        by_line[key] = by_line.get(key, Decimal(0)) + total
+    return {
+        item.pk: sum(
+            (
+                by_line.get((action_id, item.fiscal_year, item.category), Decimal(0))
+                for action_id in lineage(item.action_id)
+            ),
+            Decimal(0),
+        )
+        if item.action_id
+        else by_line.get(item.pk, Decimal(0))
+        for item in items
+    }
+
+
+def contract_budget_rows(contract) -> list[dict]:
+    """Plan budget items in force that the contract serves or has charged, with shared and own totals."""
+    from governance.models import PlanningBudgetItem
+
+    charged = PlanningBudgetItem.objects.filter(financial_entries__contract=contract).distinct()
+    items = {current_budget_item(item) for item in charged} | set(contract_budget_items(contract))
+    rows = []
+    for item in sorted(items, key=lambda item: (item.fiscal_year, item.action.code, item.category)):
+        total = item_totals(item)
+        rows.append(
+            {
+                "item": item,
+                "total": total,
+                "available": item.planned_amount - total["committed"],
+                "own": item_totals(item, contract=contract),
+            }
+        )
+    return rows
+
+
+def projected_amount(item, *, procurements=None) -> Decimal:
+    """Disbursement projected on a budget item and its history by procurements past supplier selection,
+    or by the given procurements."""
+    from django.db.models import Sum
+
+    from governance.models import PlanningProcurementAllocation
+
+    allocations = PlanningProcurementAllocation.objects.filter(budget_item__in=budget_item_lineage(item))
+    allocations = (
+        allocations.filter(procurement_id__in=procurements)
+        if procurements is not None
+        else allocations.filter(procurement__state__in=["SELECTION", "CONTRACTED"])
+    )
+    return allocations.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+
+def procurement_projection(contract, item):
+    """The disbursement that the procurements awarded to a contract projected on ``item``, and the
+    contracts sharing that projection (every contract awarded a lot of those procurements).
+
+    None when no awarded procurement authorized the item's action, or one still awaits distribution
+    among budget items: the item's annual amount is then the only limit.
+    """
+    from governance.models import PlanningProcurementAllocation, ProcurementLot
+    from governance.services.planning_assurance import action_lineage
+
+    procurements = set(
+        ProcurementLot.objects.filter(contract=contract).values_list("procurement_id", flat=True)
+    )
+    allocations = PlanningProcurementAllocation.objects.filter(
+        procurement_id__in=procurements, action_id__in=action_lineage(item.action)
+    )
+    if not procurements or not allocations.exists() or allocations.filter(budget_item__isnull=True).exists():
+        return None
+    contracts = set(
+        ProcurementLot.objects.filter(procurement_id__in=procurements, contract__isnull=False).values_list(
+            "contract_id", flat=True
+        )
+    )
+    return projected_amount(item, procurements=procurements), contracts

@@ -1,0 +1,188 @@
+from decimal import Decimal
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from governance import models as m
+from governance.services import planning, planning_tactical
+from governance.services.contracts import committed_by_item, contract_budget_items, item_totals
+from governance.services.planning_assurance import committed_budget_issues
+from tests.support.contract_integrity import contract_case as _contract_case
+from tests.support.contract_integrity import financial_entry
+from tests.support.planning import _approve_plan, _decision
+from tests.support.planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
+contract_case = _contract_case
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def charged(planning_case, contract_case):
+    """An approved plan action with a 100000 budget item, serving a contract."""
+    manager, approver, _, _, _, revision, action = planning_case
+    contract = contract_case[2]
+    action.contracts.add(contract)
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-CONTRACT-BUDGET"))
+    item = revision.planningbudgetitems.get()
+    return manager, approver, revision, action, item, contract
+
+
+def _entry(contract, entry_type, amount, reference, item, **kwargs):
+    return financial_entry(
+        contract, entry_type, amount, reference, budget_item=item, fiscal_year=item.fiscal_year, **kwargs
+    )
+
+
+def _second_contract(contract, number):
+    return m.Contract.objects.create(
+        number=number, year=2026, object="Other", supplier=contract.supplier, unit=contract.unit
+    )
+
+
+def test_commitments_are_capped_by_the_plan_budget_item(charged):
+    *_, action, item, contract = charged
+    assert list(contract_budget_items(contract, item.fiscal_year)) == [item]
+    _entry(contract, "COMMITMENT", "60000", "NE-1", item)
+    other = _second_contract(contract, "BUDGET-2")
+    m.PlanningAction.contracts.through.objects.create(planningaction=action, contract=other)
+    with pytest.raises(ValidationError, match="annual limit"):
+        _entry(other, "COMMITMENT", "40000.01", "NE-2", item)
+    _entry(other, "COMMITMENT", "40000", "NE-2", item)  # exactly the limit
+    assert item_totals(item)["committed"] == Decimal("100000")
+
+
+def test_linked_contracts_must_charge_an_eligible_item(charged):
+    *_, item, contract = charged
+    with pytest.raises(ValidationError, match="budget item"):
+        financial_entry(contract, "COMMITMENT", "10", "NE-NONE", fiscal_year=item.fiscal_year)
+    with pytest.raises(ValidationError, match="budget item"):
+        financial_entry(
+            contract, "COMMITMENT", "10", "NE-YEAR", budget_item=item, fiscal_year=item.fiscal_year + 1
+        )
+    unlinked = _second_contract(contract, "BUDGET-FREE")
+    with pytest.raises(ValidationError, match="budget item"):
+        _entry(unlinked, "COMMITMENT", "10", "NE-FOREIGN", item)
+    financial_entry(unlinked, "COMMITMENT", "10", "NE-FREE")  # outside the plan
+    with pytest.raises(ValidationError, match="adjustment"):
+        _entry(contract, "ADJUSTMENT", "10", "ADJ", item)
+
+
+def test_obligations_follow_commitments_and_reversals_keep_the_item(charged):
+    *_, item, contract = charged
+    commitment = _entry(contract, "COMMITMENT", "1000", "NE-1", item)
+    with pytest.raises(ValidationError, match="committed on the budget item"):
+        _entry(contract, "SETTLEMENT", "1000.01", "NL-1", item)
+    _entry(contract, "SETTLEMENT", "800", "NL-1", item)
+    with pytest.raises(ValidationError, match="recognized on the budget item"):
+        _entry(contract, "PAYMENT", "900", "OB-1", item)
+    reversal = financial_entry(contract, "REVERSAL", "200", "EST-1", reversal_of=commitment)
+    assert reversal.budget_item_id == item.pk
+    with pytest.raises(ValidationError, match="Reverse the later entries first"):
+        financial_entry(contract, "REVERSAL", "1", "EST-2", reversal_of=commitment)
+    assert item_totals(item, contract=contract) == {
+        "committed": Decimal("800"),
+        "settled": Decimal("800"),
+        "paid": Decimal("0"),
+    }
+    commitment.budget_item = None
+    with pytest.raises(ValidationError, match="reversals"):
+        commitment.save()
+
+
+def test_plan_revisions_keep_what_contracts_committed(charged):
+    manager, approver, revision, action, item, contract = charged
+    _entry(contract, "COMMITMENT", "70000", "NE-1", item)
+    revised = planning.create_plan_revision(revision.plan, manager)
+    new_item = revised.planningbudgetitems.get()
+    assert committed_budget_issues(revised) == []
+    type(new_item).objects.filter(pk=new_item.pk).update(planned_amount=Decimal("50000"))
+    assert len(committed_budget_issues(revised)) == 1
+    type(new_item).objects.filter(pk=new_item.pk).update(planned_amount=Decimal("80000"))
+    # The approval workflow of revisions is covered elsewhere; only the states in force matter here.
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    m.ICTPlanRevision.objects.filter(pk=revised.pk).update(state="APPROVED")
+    new_item.refresh_from_db()
+
+    # The earlier commitment counts against the item in force, which is the only one chargeable.
+    assert list(contract_budget_items(contract, item.fiscal_year)) == [new_item]
+    assert item_totals(new_item)["committed"] == Decimal("70000")
+    # The batched form labels read the same history.
+    assert committed_by_item([new_item, item]) == {new_item.pk: Decimal("70000"), item.pk: Decimal("70000")}
+    with pytest.raises(ValidationError, match="annual limit"):
+        _entry(contract, "COMMITMENT", "10000.01", "NE-2", new_item)
+    with pytest.raises(ValidationError, match="budget item"):
+        _entry(contract, "COMMITMENT", "1", "NE-OLD", item)
+    _entry(contract, "SETTLEMENT", "70000", "NL-1", new_item)  # obligations reach earlier commitments
+
+
+def test_contract_screens_and_api_charge_the_plan_budget(charged, contract_case, client):
+    *_, item, contract = charged
+    actor = contract_case[0]
+    client.force_login(actor)
+    form = client.get(reverse("management:financial-create", args=[contract.pk])).context["form"]
+    assert list(form.fields["budget_item"].queryset) == [item]
+    data = {
+        "entry_type": "COMMITMENT",
+        "budget_item": str(item.pk),
+        "reference": "NE-UI",
+        "occurred_on": f"{item.fiscal_year}-01-10",
+        "amount": "250",
+    }
+    assert client.post(reverse("management:financial-create", args=[contract.pk]), data).status_code == 302
+    [row] = client.get(reverse("management:contract-detail", args=[contract.pk])).context["budget_rows"]
+    assert (row["available"], row["own"]["committed"]) == (Decimal("99750"), Decimal("250"))
+
+    url = "/api/v1/portfolio/financial-entries/"
+    other = _second_contract(contract, "BUDGET-API")
+    entry = m.FinancialEntry.objects.get(reference="NE-UI")
+    response = client.patch(f"{url}{entry.pk}/", {"contract": str(other.pk)}, content_type="application/json")
+    assert response.status_code == 400 and "contract" in response.json()["error"]["detail"]
+    over = {**data, "contract": str(contract.pk), "reference": "NE-API", "amount": "99750.01"}
+    assert client.post(url, over, content_type="application/json").status_code == 400
+
+
+def test_monitoring_freezes_contract_amounts_and_panels_add_them(charged, client):
+    manager, approver, revision, action, item, contract = charged
+    period = revision.monitoring_periods.order_by("period_start").first()
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(fiscal_year=period.period_end.year)
+    item.refresh_from_db()
+    day = {"occurred_on": period.period_start}
+    _entry(contract, "COMMITMENT", "30000", "NE-1", item, **day)
+    _entry(contract, "SETTLEMENT", "20000", "NL-1", item, **day)
+    m.PlanningBudgetExecution.objects.create(
+        period=period,
+        budget_item=item,
+        committed_amount=Decimal("5000"),
+        executed_amount=Decimal("1000"),
+        updated_by=manager,
+    )
+    [live] = planning.contract_budget_rows(period)
+    assert (live["committed"], live["settled"]) == (Decimal("30000"), Decimal("20000"))
+    client.force_login(manager)
+    groups = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).context[
+        "monitoring_groups"
+    ]
+    [budget] = next(row for group in groups for row in group["rows"] if row["item"] == action)[
+        "contract_budget"
+    ]
+    assert (budget["item"], budget["committed"]) == (item, Decimal("30000"))
+
+    # Freeze the report as submission does; the completeness rules of submission are covered elsewhere.
+    frozen = planning._json_ready(planning.monitoring_payload(period))
+    period.snapshot = {"restricted": frozen, "internal": frozen}
+    period.content_hash = planning._hash(frozen)
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(
+        snapshot=period.snapshot, content_hash=period.content_hash, state="REVIEW"
+    )
+    period.refresh_from_db()
+    # Later entries reach the next report without changing the submitted one.
+    _entry(contract, "SETTLEMENT", "10000", "NL-2", item, **day)
+    assert planning._hash(planning.monitoring_payload(period)) == period.content_hash
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    [row] = planning_tactical.resources_panels(revision)["execution"]
+    assert (row["committed"], row["executed"]) == (Decimal("35000"), Decimal("21000"))
+    assert (row["contract_committed"], row["contract_executed"]) == (Decimal("30000"), Decimal("20000"))

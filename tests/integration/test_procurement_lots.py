@@ -199,7 +199,10 @@ def test_awarded_contract_can_be_completed_and_reopened_in_form(allocated, unit,
     assert resulting.phase == derived
 
     close_url = reverse("management:contract-close", args=[resulting.pk])
-    response = client.post(close_url, {"reason": "Contract fulfilled"})
+    response = client.post(
+        close_url,
+        {"reason": "Contract fulfilled", "final_objectives": "Delivered.", "final_lessons_learned": "None."},
+    )
     assert response.status_code == 302
     resulting.refresh_from_db()
     assert (resulting.status, resulting.active, resulting.phase) == ("CLOSED", False, "CLOSED")

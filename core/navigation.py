@@ -131,6 +131,13 @@ ITEMS = {
         "management",
         icon="calendar",
     ),
+    "finance": NavigationItem(
+        "finance",
+        gettext_lazy("Budget and finance"),
+        "management:finance",
+        "management",
+        icon="finance",
+    ),
     "service-management": NavigationItem(
         "service-management",
         gettext_lazy("Service management"),
@@ -412,6 +419,7 @@ READ_RULES = {
     "planning-objectives": _GOVERNANCE_READ,
     "tactical-planning": _GOVERNANCE_READ,
     "planning-value": _read(_CODE.PLANNING_MANAGE, _CODE.PLANNING_CONTRIBUTE),
+    "finance": _read(_CODE.BUDGET_MANAGE),
     "service-management": _read(
         _CODE.SERVICES_MANAGE,
         _CODE.CONFIGURATION_ITEMS_MANAGE,
@@ -585,6 +593,8 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:application-list",
         "management:configuration-item-list",
         "management:supplier-evaluation-list",
+        "management:finance-appropriation-list",
+        "management:finance-entry-list",
         "management:supplier-list",
         "management:task-list",
         "management:routine-list",
@@ -1187,6 +1197,36 @@ _routes(
         "continuity-retire",
     ),
 )
+_route("management", "finance", "finance")
+_route("management", "finance-appropriation-list", "finance", gettext_lazy("Appropriations"))
+_route("management", "finance-appropriation-create", "finance", gettext_lazy("New appropriation"))
+_route("management", "finance-appropriation-edit", "finance", gettext_lazy("Edit appropriation"))
+_route(
+    "management",
+    "finance-appropriation-detail",
+    "finance",
+    gettext_lazy("Appropriation"),
+    label_source="appropriation.code",
+)
+_route("management", "finance-movement-create", "finance", gettext_lazy("New budget movement"))
+_route("management", "finance-entry-list", "finance", gettext_lazy("Financial entries"))
+_route("management", "finance-entry-create", "finance", gettext_lazy("New expense without a contract"))
+_route("management", "finance-entry-edit", "finance", gettext_lazy("Edit expense without a contract"))
+_route("management", "finance-import", "finance", gettext_lazy("Import financial entries"))
+_route("management", "finance-accrual", "finance", gettext_lazy("Projected accrual budget"))
+_route("management", "finance-cash", "finance", gettext_lazy("Projected cash flow"))
+_route("management", "finance-carryover", "finance", gettext_lazy("Carried-over commitments"))
+_route("management", "finance-forecast-create", "finance", gettext_lazy("New forecast"))
+_route("management", "finance-forecast-edit", "finance", gettext_lazy("Edit forecast"))
+_routes(
+    "management",
+    "finance",
+    (
+        "finance-forecast-delete",
+        "finance-export-projection",
+        "finance-export-appropriations",
+    ),
+)
 _route("management", "supplier-evaluation-list", "supplier-performance")
 _route(
     "management",
@@ -1384,8 +1424,8 @@ for _route_name, _label in (
     ("assignment-edit", gettext_lazy("Edit responsible")),
     ("financial-edit", gettext_lazy("Edit financial entry")),
     ("obligation-edit", gettext_lazy("Updating compliance with obligation")),
-    ("contract-review-create", gettext_lazy("New monthly contract review")),
-    ("contract-review-edit", gettext_lazy("Edit Monthly Contract Review")),
+    ("contract-review-create", gettext_lazy("New monitoring record")),
+    ("contract-review-edit", gettext_lazy("Edit monitoring record")),
     ("export-create", gettext_lazy("Export contracts")),
 ):
     _route(
@@ -1400,14 +1440,14 @@ _route(
     "management",
     "contract-review-list",
     "contracts",
-    gettext_lazy("Contract reviews"),
+    gettext_lazy("Contract execution monitoring"),
     local_item="contract-reviews",
 )
 _route(
     "management",
     "contract-review-edit",
     "contracts",
-    gettext_lazy("Contract review"),
+    gettext_lazy("Monitoring record"),
     label_source="navigation_review_label",
     local_item="contract-reviews",
     context_parents=(_contract_parent,),
@@ -2196,7 +2236,7 @@ LOCAL_ITEMS = {
         "planning-value", gettext_lazy("Demands and value"), "management:planning-value-list"
     ),
     "contract-reviews": NavigationItem(
-        "contract-reviews", gettext_lazy("Contract reviews"), "management:contract-review-list"
+        "contract-reviews", gettext_lazy("Contract execution monitoring"), "management:contract-review-list"
     ),
     "publication-sources": NavigationItem(
         "publication-sources", gettext_lazy("Prepare content"), "management:publication-source-list"

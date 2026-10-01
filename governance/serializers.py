@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from copy import copy
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -119,7 +121,8 @@ from governance.services.topology import (
 
 class ValidatedModelSerializer(SemVerSerializerMixin, PortfolioReferencesMixin, serializers.ModelSerializer):
     def validate(self, attrs):
-        instance = self.instance or self.Meta.model()
+        # Permission and transition checks must still see the persisted values.
+        instance = copy(self.instance) if self.instance is not None else self.Meta.model()
         for key, value in attrs.items():
             field = instance._meta.get_field(key)
             if not field.many_to_many:
@@ -997,19 +1000,17 @@ class SupplierSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def validate(self, attrs):
-        attrs = super().validate(attrs)
         status = attrs.get("status", getattr(self.instance, "status", None))
-        becoming_blocked = status == SupplierStatus.BLOCKED and (
-            self.instance is None or self.instance.status != SupplierStatus.BLOCKED or "sanction" in attrs
-        )
-        if becoming_blocked:
+        if status == SupplierStatus.BLOCKED:
             sanction = attrs.get("sanction", getattr(self.instance, "sanction", ""))
             reason = attrs.get("sanction_reason", getattr(self.instance, "sanction_reason", ""))
             if not sanction or not (reason or "").strip():
                 raise serializers.ValidationError(
                     {"sanction": gettext("A block needs its legal basis and reason (Lei 14.133, art. 156).")}
                 )
-        return attrs
+        else:
+            attrs.update(sanction="", sanction_reason="", sanction_reference="", blocked_until=None)
+        return super().validate(attrs)
 
 
 class ContractAssignmentSerializer(ValidatedModelSerializer):
@@ -1027,6 +1028,25 @@ class ContractInstrumentSerializer(ValidatedModelSerializer):
 
 
 class FinancialEntrySerializer(ValidatedModelSerializer):
+    # Expenses without a contract use the budget and finance API.
+    contract = serializers.PrimaryKeyRelatedField(queryset=Contract.objects.all())
+
+    def create(self, validated_data):
+        try:
+            return super().create(validated_data)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+
+    def update(self, instance, validated_data):
+        try:
+            return super().update(instance, validated_data)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+
     class Meta:
         model = FinancialEntry
         fields = "__all__"
@@ -1034,6 +1054,24 @@ class FinancialEntrySerializer(ValidatedModelSerializer):
         extra_kwargs = {"fiscal_year": {"required": False}}
 
     def validate(self, attrs):
+        if (
+            self.instance is not None
+            and "contract" in attrs
+            and attrs["contract"].pk != self.instance.contract_id
+        ):
+            raise serializers.ValidationError({"contract": gettext("This link cannot be changed.")})
+        # Like the form: a contract entry chooses among the appropriations of the contract's unit.
+        appropriation = attrs.get("appropriation")
+        contract = attrs.get("contract") or getattr(self.instance, "contract", None)
+        if (
+            appropriation is not None
+            and contract is not None
+            and appropriation.unit_id != contract.unit_id
+            and appropriation.pk != getattr(self.instance, "appropriation_id", None)
+        ):
+            raise serializers.ValidationError(
+                {"appropriation": gettext("Select an appropriation of the contract's unit.")}
+            )
         # Like the form: a blank fiscal year follows the entry date.
         occurred_on = attrs.get("occurred_on") or getattr(self.instance, "occurred_on", None)
         if not attrs.get("fiscal_year") and not getattr(self.instance, "fiscal_year", None) and occurred_on:
@@ -1100,6 +1138,28 @@ class ContractSerializer(ValidatedModelSerializer):
 
     def get_quality_issues(self, obj) -> list[str]:
         return obj.quality_issues()
+
+    def validate(self, attrs):
+        from governance.models import ContractPhase, InstrumentType
+
+        if self.instance and self.instance.status == ContractStatus.CLOSED:
+            raise serializers.ValidationError(
+                gettext("Closed contracts are read-only; reopen it to make changes.")
+            )
+        if attrs.get("phase") == ContractPhase.CLOSED:
+            raise serializers.ValidationError(
+                {"phase": gettext("Use the close action to close the contract.")}
+            )
+        if self.instance and "phase" in attrs and self.instance.procurement_lots.exists():
+            signed = self.instance.instruments.filter(
+                instrument_type=InstrumentType.ORIGINAL, signed_at__isnull=False
+            ).exists()
+            phase = ContractPhase.EXECUTION if signed else ContractPhase.PROCUREMENT
+            if attrs["phase"] != phase:
+                raise serializers.ValidationError(
+                    {"phase": gettext("The contract phase follows its signature.")}
+                )
+        return super().validate(attrs)
 
     def validate_supplier(self, value):
         if value and (self.instance is None or self.instance.supplier_id != value.pk):

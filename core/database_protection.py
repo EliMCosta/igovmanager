@@ -23,9 +23,11 @@ def _install_missing(apps, schema_editor):
                 "SELECT tbl_name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_identity_immutable'"
             )
         protected = {row[0] for row in cursor.fetchall()}
+        # Backward plans render state in full-plan order, so it may hold models whose tables are already gone.
+        existing = set(connection.introspection.table_names(cursor))
     for model in apps.get_models(include_auto_created=True):
         table = model._meta.db_table
-        if not model._meta.managed or model._meta.proxy or table in protected:
+        if not model._meta.managed or model._meta.proxy or table in protected or table not in existing:
             continue
         columns = [model._meta.pk.column]
         if model._meta.label_lower in {"core.accessrole", "core.capability"}:

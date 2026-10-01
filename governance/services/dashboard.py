@@ -18,7 +18,6 @@ from django.db.models import (
     IntegerField,
     OuterRef,
     Q,
-    Subquery,
     Sum,
     Value,
     When,
@@ -50,7 +49,7 @@ from core.navigation import (
     route_read_key,
     user_allows,
 )
-from core.permissions import GOVERNANCE_READ_CAPABILITIES, UnitTree
+from core.permissions import GOVERNANCE_READ_CAPABILITIES, UnitTree, has_action_capability
 from core.unit_scope import (
     apply_analysis_scope,
     available_management_units,
@@ -64,6 +63,7 @@ from governance.models import (
     ContinuityPlanStatus,
     Contract,
     ContractObligation,
+    ContractRenewalDecision,
     ContractStatus,
     Criticality,
     DecisionStatus,
@@ -244,7 +244,9 @@ def _critical_contracts_requiring_action(queryset, *, services):
         descendant__contract_id=OuterRef("pk"),
     )
     return (
-        queryset.exclude(Q(status=ContractStatus.RENEWING) | Q(renewal_started_at__isnull=False))
+        queryset.exclude(
+            Q(renewal_decision=ContractRenewalDecision.RENEW) | Q(renewal_started_at__isnull=False)
+        )
         .annotate(_dashboard_supports_critical_service=Exists(supports_critical_service))
         .filter(
             _dashboard_supports_critical_service=True,
@@ -657,11 +659,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         ordering=("_dashboard_due_date", "code"),
     )
 
-    latest_evaluation = SupplierEvaluation.objects.filter(
-        supplier_id=OuterRef("supplier_id"),
-        unit_id=OuterRef("unit_id"),
-        state=EvaluationState.APPROVED,
-    ).order_by("-period_end", "-approved_at", "-pk")
+    from governance.services.supplier_evidence import latest_approved_evaluations
+
     approved_evaluation_queryset = _scoped(
         SupplierEvaluation.objects.filter(state=EvaluationState.APPROVED),
         selected_unit,
@@ -670,9 +669,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
         ),
     )
-    latest_evaluation_queryset = approved_evaluation_queryset.filter(
-        pk=Subquery(latest_evaluation.values("pk")[:1])
-    )
+    latest_evaluation_queryset = latest_approved_evaluations(approved_evaluation_queryset)
     supplier_score = ExpressionWrapper(
         (F("quality_score") + F("timeliness_score") + F("support_score") + F("compliance_score"))
         * Value(Decimal("0.25")),
@@ -1080,7 +1077,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 if renewal_state == RenewalState.URGENT
                 else 2,
                 due_date=item.current_end_date,
-                assignees=[assignment.user_id for assignment in item.assignments.all() if assignment.active],
+                assignees=[
+                    assignment.user_id
+                    for assignment in item.assignments.all()
+                    if assignment.is_current(today)
+                ],
             )
         )
     for item in obligations:
@@ -1586,6 +1587,56 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         },
     ]
 
+    # Finance alerts call for action: only those who may act on the budget compute them.
+    if has_action_capability(user, CapabilityCode.BUDGET_MANAGE, "update"):
+        from core.permissions import unit_tree
+        from governance.services import finance
+
+        finance_alerts = finance.alerts(user, today.year)
+        if selected_unit is not None:
+            selected = unit_tree().descendant_ids({str(selected_unit.pk)})
+            finance_alerts = [
+                alert
+                for alert in finance_alerts
+                if alert["unit_id"] is None or str(alert["unit_id"]) in selected
+            ]
+        states = {
+            "appropriation": gettext("Planned above authorized"),
+            "commitment": gettext("Commitment short of the projection"),
+            "overdue": gettext("Payment overdue"),
+        }
+        for index, alert in enumerate(finance_alerts):
+            target = alert["object"]
+            priorities.append(
+                _priority_item(
+                    identity=f"{alert['kind']}:{getattr(target, 'pk', index)}",
+                    domain="finance",
+                    title=alert["message"],
+                    unit=getattr(target, "unit", None),
+                    state=states[alert["kind"]],
+                    url=reverse("management:finance-appropriation-detail", args=[target.pk])
+                    if alert["kind"] == "appropriation"
+                    else reverse("management:contract-detail", args=[target.pk])
+                    if target is not None
+                    else reverse("management:finance"),
+                    urgency=0 if alert["kind"] == "overdue" else 1,
+                )
+            )
+        domain_overview.append(
+            {
+                "title": gettext_lazy("Budget and finance"),
+                "icon": "finance",
+                "url": reverse("management:finance"),
+                "items": [
+                    {
+                        "label": gettext("Budget and finance alerts"),
+                        "value": len(finance_alerts),
+                        "url": reverse("management:finance"),
+                    }
+                ],
+            }
+        )
+
     availability = current_availability()
     allows = user_allows(user)
 
@@ -1671,11 +1722,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                             ContractStatus.choices,
                             {
                                 ContractStatus.NORMAL: "success",
-                                ContractStatus.RENEWING: "info",
-                                ContractStatus.NEW_PROCUREMENT: "warning",
-                                ContractStatus.WILL_NOT_RENEW: "neutral",
-                                ContractStatus.CLOSED: "neutral",
                                 ContractStatus.SUSPENDED: "danger",
+                                ContractStatus.CLOSED: "neutral",
                             },
                             route="management:contract-list",
                             parameter="status",

@@ -41,7 +41,6 @@ from governance.forms import (
     ICTPlanRevisionForm,
     ICTStrategicObjectiveVersionForm,
     PlanningActionUpdateForm,
-    PlanningBudgetExecutionForm,
     PlanningCycleForm,
     PlanningDecisionForm,
     PlanningFoundationForm,
@@ -92,7 +91,6 @@ from governance.models import (
     PlanningAnnex,
     PlanningArtifact,
     PlanningArtifactKind,
-    PlanningBudgetExecution,
     PlanningBudgetItem,
     PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
@@ -770,6 +768,23 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         form.fields["category"].help_text = gettext_lazy(
             "Free description of the line; classify it economically through the expense nature."
         )
+        if "appropriation" in form.fields:
+            if parent.plan.kind == "STRATEGIC":
+                # Tactical items claim the credit; strategic limits only authorize them.
+                del form.fields["appropriation"]
+            else:
+                from governance.services.finance import appropriations_for
+
+                appropriations = appropriations_for(request.user).filter(
+                    fiscal_year__range=(parent.start_date.year, parent.end_date.year)
+                )
+                if form.instance.appropriation_id:
+                    appropriations = appropriations | type(form.instance.appropriation).objects.filter(
+                        pk=form.instance.appropriation_id
+                    )
+                form.fields["appropriation"].queryset = appropriations.distinct().order_by(
+                    "-fiscal_year", "code"
+                )
     if "unit" in form.fields and isinstance(
         form.instance, (PlanningResourceEnvelope, PlanningPersonnelAction)
     ):
@@ -2068,7 +2083,7 @@ _MONITORING_FORMS = {
         PlanningIndicatorMeasurementForm,
         "commitment",
     ),
-    "budget": (PlanningBudgetExecution, PlanningBudgetExecutionForm, "budget_item"),
+    # Budget execution comes from the ledger; earlier manual reports remain as history.
     "risk": (PlanningRiskUpdate, PlanningRiskUpdateForm, "risk"),
 }
 

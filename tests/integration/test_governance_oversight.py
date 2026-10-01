@@ -77,6 +77,7 @@ from governance.services.oversight import (
 from governance.services.responsibilities import collect_open_responsibilities
 from governance.services.review_support import notify
 from tests.support.client import without_analysis, without_analysis_html
+from tests.support.contract_integrity import month_period
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
@@ -597,7 +598,7 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
     approve_measurement(measurement, approver)
     review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=timezone.localdate().replace(day=1),
+        **month_period(timezone.localdate().replace(day=1)),
         prepared_by=inspector,
         summary="Measurement below the SLA.",
         gross_amount=Decimal("1000.00"),
@@ -670,7 +671,7 @@ def test_contract_review_authoring_requires_inspection_capability(client, unit, 
     allowed = client.get(reverse("management:contract-review-create", args=[contract.pk]))
     review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=timezone.localdate().replace(day=1),
+        **month_period(timezone.localdate().replace(day=1)),
         prepared_by=inspector,
         summary="Inspection prepared by the segregated inspector.",
         gross_amount=Decimal("1000.00"),
@@ -718,7 +719,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
     previous_month = (current_month - timedelta(days=1)).replace(day=1)
     own = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=current_month,
+        **month_period(current_month),
         prepared_by=inspector,
         summary="User inspection.",
         gross_amount=Decimal("1000.00"),
@@ -726,7 +727,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
     )
     assigned = ContractPerformanceReview.objects.create(
         contract=second_contract,
-        reference_month=current_month,
+        **month_period(current_month),
         prepared_by=other_inspector,
         reviewer=inspector,
         state=MeasurementState.REVIEW,
@@ -736,7 +737,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
     )
     ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=previous_month,
+        **month_period(previous_month),
         prepared_by=other_inspector,
         summary="Unit inspection without personal involvement.",
         gross_amount=Decimal("800.00"),
@@ -744,7 +745,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
     )
     ContractPerformanceReview.objects.create(
         contract=hidden_contract,
-        reference_month=current_month,
+        **month_period(current_month),
         prepared_by=reviewer,
         summary="Invisible inspection.",
         gross_amount=Decimal("700.00"),
@@ -787,7 +788,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
         },
     )
     assert filtered.context["page"].paginator.count == 1
-    assert filtered.context["page"][0].reference_month == previous_month
+    assert filtered.context["page"][0].period_start == previous_month
 
 
 @pytest.mark.django_db

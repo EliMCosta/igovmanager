@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from django.contrib import messages
@@ -13,7 +13,7 @@ from django.db.models import (
     Q,
     Sum,
 )
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -58,6 +58,7 @@ from governance.models import (
     Contract,
     ContractPerformanceReview,
     ContractStatus,
+    FinancialEntry,
     FinancialEntryType,
     GovernanceRisk,
     GovernanceSettings,
@@ -283,15 +284,19 @@ def contract_create(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def contract_detail(request: HttpRequest, pk) -> HttpResponse:
-    from governance.services.contracts import scoped_suppliers
+    from governance.management_views.finance import contract_schedule_context
+    from governance.services.contracts import contract_budget_rows, scoped_suppliers
 
     visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
     contract = get_object_or_404(
         scope_queryset(
-            Contract.objects.select_related("supplier", "unit").prefetch_related(
+            Contract.objects.select_related("supplier", "unit", "renewal_evaluation").prefetch_related(
                 "assignments",
                 "instruments",
-                "financial_entries",
+                Prefetch(
+                    "financial_entries",
+                    queryset=FinancialEntry.objects.select_related("budget_item__action"),
+                ),
                 "obligations",
                 "indicators",
                 Prefetch("risks", queryset=visible_risks),
@@ -321,6 +326,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/contract_detail.html",
         {
             "contract": contract,
+            "budget_rows": contract_budget_rows(contract),
             # Inherited read shows child-unit contracts; writing needs the action in their unit.
             "can_edit": has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
@@ -331,6 +337,15 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_update_records": has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_INSPECT, "update", unit_id=str(contract.unit_id)
             ),
+            "can_record_financial": any(
+                has_action_capability(request.user, role, "create", unit_id=str(contract.unit_id))
+                for role in FINANCIAL_WRITE_ROLES
+            ),
+            "can_update_financial": any(
+                has_action_capability(request.user, role, "update", unit_id=str(contract.unit_id))
+                for role in FINANCIAL_WRITE_ROLES
+            ),
+            "schedule": contract_schedule_context(request, contract),
             "performance_reviews": performance_reviews,
             "quality_issues": contract.quality_issues(),
             "can_view_supplier": can_view_supplier,
@@ -389,7 +404,14 @@ def contract_close(request: HttpRequest, pk) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
     _check_action_unit(request.user, contract.unit_id, "update", CapabilityCode.CONTRACTS_MANAGE)
     try:
-        close_contract(actor=request.user, contract=contract, reason=_posted_reason(request))
+        close_contract(
+            actor=request.user,
+            contract=contract,
+            reason=_posted_reason(request),
+            objectives=request.POST.get("final_objectives", ""),
+            lessons_learned=request.POST.get("final_lessons_learned", ""),
+            report_url=request.POST.get("final_report_url", ""),
+        )
         messages.success(request, gettext("Contract closed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
@@ -409,15 +431,20 @@ def contract_reopen(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:contract-detail", pk=contract.pk)
 
 
-def _contract_child(request, pk, form_class, label: str, child_pk=None, *, initial=None, after_save=None):
+def _contract_child(
+    request,
+    pk,
+    form_class,
+    label: str,
+    child_pk=None,
+    *,
+    initial=None,
+    after_save=None,
+    capabilities=(CapabilityCode.CONTRACTS_INSPECT,),
+):
     contract = get_object_or_404(Contract, pk=pk)
     action = "update" if child_pk else "create"
-    _check_action_unit(
-        request.user,
-        contract.unit_id,
-        action,
-        CapabilityCode.CONTRACTS_INSPECT,
-    )
+    _check_action_unit(request.user, contract.unit_id, action, *capabilities)
     model = form_class._meta.model
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
     form = form_class(request.POST or None, instance=child, initial=None if child_pk else initial)
@@ -462,7 +489,7 @@ def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
 
 
 def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
-    """Prefill a recognized obligation from an approved monthly review (``?review=``)."""
+    """Prefill a recognized obligation from an approved monitoring record (``?review=``)."""
     review_pk = request.GET.get("review", "").strip()
     if not review_pk:
         return None
@@ -478,16 +505,22 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
     except (ContractPerformanceReview.DoesNotExist, ValidationError, ValueError):
         return None
     today = timezone.localdate()
+    from governance.services.contracts import contract_budget_items
+
+    items = list(contract_budget_items(contract, today.year)[:2])
     return {
+        "budget_item": items[0].pk if len(items) == 1 else None,
         "entry_type": FinancialEntryType.SETTLEMENT,
-        "reference": gettext("Review {value0}").format(value0=f"{review.reference_month:%m/%Y}"),
+        "performance_review": review.pk,
+        "accrual_period": review.period_end.replace(day=1),
+        "reference": gettext("Monitoring {value0}").format(value0=review.period_label),
         "amount": review.accepted_amount,
         "occurred_on": today,
         "fiscal_year": today.year,
         "notes": gettext(
-            "Recognized from the approved monthly review of {value0}: gross {value1}, deduction {value2}."
+            "Recognized from the approved execution monitoring of {value0}: gross {value1}, deduction {value2}."
         ).format(
-            value0=f"{review.reference_month:%m/%Y}",
+            value0=review.period_label,
             value1=review.gross_amount,
             value2=review.deduction_amount,
         ),
@@ -507,7 +540,11 @@ def financial_consistency_warnings(contract) -> list[str]:
     return warnings
 
 
-@capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
+# Contract inspectors and the budget and finance office both record the contract ledger.
+FINANCIAL_WRITE_ROLES = (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+
+
+@capabilities_required(*FINANCIAL_WRITE_ROLES)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
     return _contract_child(
         request,
@@ -517,6 +554,7 @@ def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         child_pk,
         initial=_settlement_initial(request, pk),
         after_save=financial_consistency_warnings,
+        capabilities=FINANCIAL_WRITE_ROLES,
     )
 
 
@@ -616,10 +654,10 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
         selected_contract = ""
     month_match = re.fullmatch(r"(\d{4})-(\d{2})", selected_month)
     if month_match and 1 <= int(month_match.group(2)) <= 12:
-        reviews = reviews.filter(
-            reference_month__year=int(month_match.group(1)),
-            reference_month__month=int(month_match.group(2)),
-        )
+        # Records whose period overlaps the selected month.
+        month_start = date(int(month_match.group(1)), int(month_match.group(2)), 1)
+        month_end = (month_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        reviews = reviews.filter(period_start__lte=month_end, period_end__gte=month_start)
     else:
         selected_month = ""
 
@@ -652,11 +690,11 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _parsed_reference_month(value: str):
-    match = re.fullmatch(r"(\d{4})-(\d{2})", (value or "").strip())
-    if not match or not 1 <= int(match.group(2)) <= 12:
+def _parsed_date(value: str):
+    try:
+        return date.fromisoformat((value or "").strip())
+    except ValueError:
         return None
-    return date(int(match.group(1)), int(match.group(2)), 1)
 
 
 @capabilities_required(*CONTRACT_WRITE_ROLES)
@@ -683,18 +721,34 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
     )
     if review:
         if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable contractual revisions can be changed."))
+            raise PermissionDenied(gettext("Only editable monitoring records can be changed."))
         if review.prepared_by_id != request.user.pk:
-            raise PermissionDenied(
-                gettext("Only those who have prepared the contractual review can change it.")
-            )
-    reference_month = (
-        review.reference_month if review else _parsed_reference_month(request.POST.get("reference_month"))
+            raise PermissionDenied(gettext("Only those who prepared the monitoring record can change it."))
+    parameters = request.POST if request.method == "POST" else request.GET
+    if "period_start" in parameters or "period_end" in parameters:
+        period_start = _parsed_date(parameters.get("period_start"))
+        period_end = _parsed_date(parameters.get("period_end"))
+    elif review:
+        period_start, period_end = review.period_start, review.period_end
+    else:  # Default to the current calendar month.
+        period_start = timezone.localdate().replace(day=1)
+        period_end = (period_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    valid_period = bool(period_start and period_end and period_start <= period_end)
+    reload_measurements = request.method == "POST" and request.POST.get("action") == "load_measurements"
+    initial = {"period_start": period_start, "period_end": period_end}
+    if reload_measurements:
+        initial.update(
+            {name: request.POST.get(name, "") for name in ContractPerformanceReviewForm.base_fields}
+        )
+        initial["measurements"] = request.POST.getlist("measurements")
+    form = ContractPerformanceReviewForm(
+        request.POST if request.method == "POST" and not reload_measurements else None,
+        instance=review,
+        initial=initial,
     )
-    form = ContractPerformanceReviewForm(request.POST or None, instance=review)
     measurements_queryset = (
-        eligible_review_measurements(contract, reference_month, exclude_review=review)
-        if reference_month
+        eligible_review_measurements(contract, period_start, period_end, exclude_review=review)
+        if valid_period
         else IndicatorMeasurement.objects.none()
     )
     form.fields["measurements"].queryset = visible_indicator_measurements_for_units(
@@ -702,7 +756,22 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         request.user,
         {str(contract.unit_id)},
     ).select_related("indicator")
-    if request.method == "POST" and form.is_valid():
+    if request.method == "GET" and request.GET.get("measurement_options") == "1":
+        if not valid_period:
+            return JsonResponse({"error": gettext("Select a valid monitoring period.")}, status=400)
+        return JsonResponse(
+            {
+                "options": [
+                    {"value": str(item.pk), "label": str(item)}
+                    for item in form.fields["measurements"].queryset
+                ],
+                "unmeasured_indicators": [
+                    item.code
+                    for item in indicators_missing_review_measurement(contract, period_start, period_end)
+                ],
+            }
+        )
+    if request.method == "POST" and not reload_measurements and form.is_valid():
         item = form.save(commit=False)
         item.contract = contract
         if review is None:
@@ -716,25 +785,26 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Contract review saved as draft."))
+            messages.success(request, gettext("Monitoring record saved as draft."))
             return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Monthly contractual review"),
+            "title": gettext_lazy("Contract execution monitoring"),
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
             "review": review,
+            "contract_review_form": True,
             "unmeasured_indicators": (
-                indicators_missing_review_measurement(contract, reference_month) if reference_month else []
+                indicators_missing_review_measurement(contract, period_start, period_end)
+                if valid_period
+                else []
             ),
             "deduction_rows": review.deduction_rows() if review else [],
             "navigation_review_label": (
-                gettext("Contract revision {value0}").format(value0=f"{review.reference_month:%m/%Y}")
-                if review
-                else ""
+                gettext("Monitoring {value0}").format(value0=review.period_label) if review else ""
             ),
         },
     )
@@ -764,7 +834,7 @@ def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={review.prepared_by_id},
         )
         submit_contract_review(review, request.user, reviewer)
-        messages.success(request, gettext("Contract revision sent to the responsible reviewer."))
+        messages.success(request, gettext("Monitoring record sent to the responsible reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)
@@ -782,7 +852,7 @@ def contract_review_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_contract_review(review, request.user, reason=_posted_reason(request))
-        messages.success(request, gettext("Contract revision returned for correction."))
+        messages.success(request, gettext("Monitoring record returned for correction."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)
@@ -800,7 +870,7 @@ def contract_review_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_contract_review(review, request.user)
-        messages.success(request, gettext("Approved contractual review and frozen calculation memory."))
+        messages.success(request, gettext("Monitoring record approved and calculation memory frozen."))
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     return _contract_review_redirect(request, review)
@@ -824,7 +894,7 @@ def contract_review_reassign(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={review.prepared_by_id},
         )
         reassign_contract_review(review, request.user, reviewer, reason=reason)
-        messages.success(request, gettext("Reviewer of the amended contractual review."))
+        messages.success(request, gettext("Monitoring record reviewer changed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)

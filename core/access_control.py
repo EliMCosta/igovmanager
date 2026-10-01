@@ -90,6 +90,7 @@ RESOURCE_LABELS = {
     "governance.releases": gettext_lazy("Releases"),
     "governance.strategy": gettext_lazy("Governance and strategy"),
     "governance.supplier-evaluations": gettext_lazy("Supplier evaluations"),
+    "governance.budget": gettext_lazy("Budget and finance"),
     "management.acquisition-catalogs": gettext_lazy("Acquisition catalogs"),
     "management.acquisition-conditions": gettext_lazy("Acquisition conditions"),
     "management.acquisition-consumption": gettext_lazy("Acquisition consumption"),
@@ -225,6 +226,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.CONTINUITY_REVIEW,
             CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
             CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
+            CapabilityCode.BUDGET_MANAGE,
             CapabilityCode.COMPLIANCE_VIEW,
             CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
@@ -280,7 +282,7 @@ PROTECTED_ROLE_DEFINITIONS = {
     ),
     Role.CONTRACT_MANAGER: (
         gettext_lazy("Contract manager"),
-        gettext_lazy("Administers suppliers, contracts, contractual reviews and contractual imports."),
+        gettext_lazy("Administers suppliers, contracts, execution monitoring and contractual imports."),
         {
             CapabilityCode.SUPPLIERS_MANAGE,
             CapabilityCode.CONTRACTS_MANAGE,
@@ -297,7 +299,7 @@ PROTECTED_ROLE_DEFINITIONS = {
     ),
     Role.CONTRACT_INSPECTOR: (
         gettext_lazy("Contract reviewer"),
-        gettext_lazy("Registers contractual reviews, instruments and contractual measurements."),
+        gettext_lazy("Registers monitoring records, instruments and contractual measurements."),
         {
             CapabilityCode.CONTRACTS_INSPECT,
             CapabilityCode.CONTRACTS_INSPECT_REVIEW,
@@ -316,6 +318,18 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.TASKS_MANAGE,
             "portfolio.products.read",
             "portfolio.services.read",
+        },
+    ),
+    Role.BUDGET_MANAGER: (
+        gettext_lazy("Budget and finance manager"),
+        gettext_lazy("Manages IT appropriations, financial entries and spending projections."),
+        {
+            CapabilityCode.BUDGET_MANAGE,
+            "contracts.records.read",
+            "contracts.suppliers.read",
+            "contracts.inspection.read",
+            "governance.planning.read",
+            TASK_PARTICIPATION,
         },
     ),
     Role.EDITOR: (

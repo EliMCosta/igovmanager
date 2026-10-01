@@ -137,6 +137,7 @@ class Role(models.TextChoices):
     CONTRACT_MANAGER = "CONTRACT_MANAGER", gettext_lazy("Contract manager")
     CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", gettext_lazy("Contract reviewer")
     PROJECT_MANAGER = "PROJECT_MANAGER", gettext_lazy("Project manager")
+    BUDGET_MANAGER = "BUDGET_MANAGER", gettext_lazy("Budget and finance manager")
     EDITOR = "EDITOR", gettext_lazy("Editor")
     PUBLISHER = "PUBLISHER", gettext_lazy("Publisher")
     AUDITOR = "AUDITOR", gettext_lazy("Auditor")
@@ -177,7 +178,7 @@ class CapabilityCode(models.TextChoices):
     SUPPLIERS_MANAGE = "contracts.suppliers.manage", gettext_lazy("Manage Suppliers")
     CONTRACTS_MANAGE = "contracts.records.manage", gettext_lazy("Manage contracts")
     CONTRACTS_INSPECT = "contracts.inspection.manage", gettext_lazy("Supervise contracts")
-    CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", gettext_lazy("Review contractual reviews")
+    CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", gettext_lazy("Review monitoring records")
     GOVERNANCE_MANAGE = "governance.strategy.manage", gettext_lazy("Managing strategy and governance")
     PLANNING_MANAGE = "governance.planning.manage", gettext_lazy("Elaborate ICT planning")
     PLANNING_CONTRIBUTE = "governance.planning.contribute", gettext_lazy("Contribute to ICT planning")
@@ -205,6 +206,7 @@ class CapabilityCode(models.TextChoices):
         "governance.supplier-evaluations.review",
         gettext_lazy("Review supplier reviews"),
     )
+    BUDGET_MANAGE = "governance.budget.manage", gettext_lazy("Manage budget and finance")
     PAGES_MANAGE = "publication.pages.manage", gettext_lazy("Manage organizational pages")
     PUBLICATIONS_PREPARE = "publication.content.prepare", gettext_lazy("Prepare publications")
     PUBLICATIONS_REVIEW = "publication.content.review", gettext_lazy("Review and publish content")
@@ -335,11 +337,11 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.CONTRACTS_INSPECT: (
         CapabilityCategory.CONTRACTS,
-        gettext_lazy("Register instruments, guardians, measurements and contractual review."),
+        gettext_lazy("Register instruments, guardians, measurements and monitoring records."),
     ),
     CapabilityCode.CONTRACTS_INSPECT_REVIEW: (
         CapabilityCategory.CONTRACTS,
-        gettext_lazy("Review and approve contractual reviews."),
+        gettext_lazy("Review and approve monitoring records."),
     ),
     CapabilityCode.GOVERNANCE_MANAGE: (
         CapabilityCategory.GOVERNANCE,
@@ -397,6 +399,10 @@ CAPABILITY_METADATA = {
     CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW: (
         CapabilityCategory.GOVERNANCE,
         gettext_lazy("Review supplier reviews."),
+    ),
+    CapabilityCode.BUDGET_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Manage appropriations, financial entries and spending projections."),
     ),
     CapabilityCode.PAGES_MANAGE: (
         CapabilityCategory.PUBLICATION,
@@ -1630,7 +1636,7 @@ class BackgroundJob(ImmutableIdentityModel):
 
 
 def default_alert_days() -> list[int]:
-    return [180, 120, 90, 60, 30]
+    return [360, 180, 120, 90, 60, 30]
 
 
 class GovernanceSettings(ImmutableIdentityModel):
@@ -1662,6 +1668,9 @@ class GovernanceSettings(ImmutableIdentityModel):
         max_length=64, default=default_time_zone, verbose_name=gettext_lazy("Time zone")
     )
     currency = models.CharField(max_length=3, default="BRL", verbose_name=gettext_lazy("Currency"))
+    payment_term_days = models.PositiveSmallIntegerField(
+        default=30, verbose_name=gettext_lazy("Payment term (days)")
+    )
     require_tax_id = models.BooleanField(default=False, verbose_name=gettext_lazy("Require tax id"))
     require_procurement_reference = models.BooleanField(
         default=False, verbose_name=gettext_lazy("Require procurement reference")
@@ -1675,11 +1684,13 @@ class GovernanceSettings(ImmutableIdentityModel):
     require_procurement_documents = models.BooleanField(
         default=True, verbose_name=gettext_lazy("Require procurement planning documents")
     )
+    # The renewal decision window: it opens start_renewal_days before the end of the term
+    # and the decision is overdue from urgent_renewal_days.
     start_renewal_days = models.PositiveSmallIntegerField(
-        default=180, verbose_name=gettext_lazy("Start renewal days")
+        default=360, verbose_name=gettext_lazy("Renewal decision window opens (days before end)")
     )
     urgent_renewal_days = models.PositiveSmallIntegerField(
-        default=120, verbose_name=gettext_lazy("Urgent renewal days")
+        default=180, verbose_name=gettext_lazy("Renewal decision deadline (days before end)")
     )
     alert_days = models.JSONField(default=default_alert_days, verbose_name=gettext_lazy("Alert days"))
     updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))

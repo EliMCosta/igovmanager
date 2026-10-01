@@ -30,6 +30,7 @@ HEADERS = [
     gettext_lazy("Unit"),
     gettext_lazy("Status"),
     gettext_lazy("Phase"),
+    gettext_lazy("Renewal decision"),
     gettext_lazy("End date"),
     gettext_lazy("Current value"),
     gettext_lazy("Term and renewal"),
@@ -99,10 +100,10 @@ def can_download_export(export, user):
 def _contract_rows(contracts):
     for contract in contracts:
         managers = [
-            item.name for item in contract.assignments.all() if item.active and item.role == "MANAGER"
+            item.name for item in contract.assignments.all() if item.is_current() and item.role == "MANAGER"
         ]
         inspectors = [
-            item.name for item in contract.assignments.all() if item.active and item.role != "MANAGER"
+            item.name for item in contract.assignments.all() if item.is_current() and item.role != "MANAGER"
         ]
         yield [
             contract.display_number,
@@ -113,6 +114,7 @@ def _contract_rows(contracts):
             contract.unit.code,
             contract.get_status_display(),
             contract.get_phase_display(),
+            contract.get_renewal_decision_display(),
             format_date(contract.current_end_date),
             format_money(contract.current_value),
             contract.renewal_state.label,

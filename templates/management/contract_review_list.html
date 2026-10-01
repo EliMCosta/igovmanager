@@ -1,21 +1,21 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load govtic %}
-{% block title %}{% translate "Contractual reviews" %}{% endblock %}
+{% block title %}{% translate "Contract execution monitoring" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Contracts" %}</span>
-    <h1 id="management-contract-review-list-heading">{% translate "Contractual reviews" %}</h1>
+    <h1 id="management-contract-review-list-heading">{% translate "Contract execution monitoring" %}</h1>
     <p class="page-header-description">{% translate "Follow measurements, deductions, recommendations and approvals among all contracts of your scope." %}</p>
   </div>
   <div class="page-header-actions">
   {% if eligible_contracts %}
     <details class="creation-menu">
-      <summary class="ui-button ui-button-primary">{% translate "New contractual review" %}</summary>
+      <summary class="ui-button ui-button-primary">{% translate "New monitoring record" %}</summary>
       <div class="creation-menu-popover">
         <strong>{% translate "Choose the contract" %}</strong>
-        <span>{% translate "The contractual review will be created in the context of the selected contract." %}</span>
+        <span>{% translate "The monitoring record will be created in the context of the selected contract." %}</span>
         <div class="creation-menu-options">
           {% for contract in eligible_contracts %}
             {% module_link "management:contract-review-create" %}<a href="{% scope_link %}{% url 'management:contract-review-create' contract.pk %}{% endscope_link %}">
@@ -70,11 +70,11 @@
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-contract-review-list-heading">
-    <thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Contract" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Responsible" %}</th><th class="ui-cell-numeric">{% translate "Accepted value" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
+    <thead><tr><th>{% translate "Period" %}</th><th>{% translate "Contract" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Responsible" %}</th><th class="ui-cell-numeric">{% translate "Accepted value" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in page %}
         <tr>
-          <td data-label="{% translate "Reference" %}">{{ item.reference_month|date:"m/Y" }}</td>
+          <td data-label="{% translate "Period" %}">{{ item.get_kind_display }} · {{ item.period_label }}</td>
           <td data-label="{% translate "Contract" %}">{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.contract_id %}{% endscope_link %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="block text-sm text-muted">{{ item.contract.supplier.legal_name }}</span></td>
           <td data-label="{% translate "Unit" %}">{{ item.contract.unit.code }}</td>
           <td data-label="{% translate "Responsible" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="block text-sm text-muted">{% translate "Reviewer" %}: {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
@@ -90,7 +90,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="7">{% if selected_state or selected_unit or selected_contract or selected_month %}{% include "management/_empty_state.html" with icon="filter" title=_("No contractual revision matches the selected filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No contractual revision matches the selected filters.") variant="compact" %}{% endif %}</td></tr>
+        <tr><td colspan="7">{% if selected_state or selected_unit or selected_contract or selected_month %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring record matches the selected filters.") variant="compact" %}{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

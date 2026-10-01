@@ -102,7 +102,7 @@ const directoryPersonas = [
   ],
   ["diego.arquiteto", "/manage/portfolio/services/", "Services"],
   ["elena.contratos", "/manage/portfolio/contracts/", "Contracts"],
-  ["fabio.fiscal", "/manage/portfolio/contracts/performance-reviews/", "Contractual reviews"],
+  ["fabio.fiscal", "/manage/portfolio/contracts/performance-reviews/", "Contract execution monitoring"],
   ["gina.editorial", "/manage/operation/publications/prepare/", "Prepare content"],
   ["hugo.auditor", "/manage/operation/audit/", "Audit trail"],
   ["iris.leitora", "/manage/management/compliance/catalog/", "SCF catalog"],

@@ -39,6 +39,7 @@ from core.permissions import (
 )
 from core.unit_scope import apply_analysis_scope, collection_scope, resolve_unit_scope
 from governance.models import (
+    ContractRenewalDecision,
     ContractStatus,
     Criticality,
     GovernanceSettings,
@@ -83,6 +84,7 @@ PERSONAL_TASK_DOMAIN_LABELS = {
     "integracoes": gettext_lazy("Integrations"),
     "importacoes": gettext_lazy("Imports"),
     "pdca": "PDCA",
+    "finance": gettext_lazy("Budget and finance"),
 }
 
 
@@ -388,17 +390,17 @@ def _with_contract_renewal_state(queryset, *, today: date, settings: GovernanceS
     return queryset.annotate(
         _dashboard_renewal_state=Case(
             When(
-                status__in=[ContractStatus.WILL_NOT_RENEW, ContractStatus.CLOSED],
+                Q(status=ContractStatus.CLOSED) | Q(renewal_decision=ContractRenewalDecision.WILL_NOT_RENEW),
                 then=Value(RenewalState.NO_RENEWAL),
             ),
             When(current_end_date__isnull=True, then=Value(RenewalState.NO_DATE)),
             When(current_end_date__lt=today, then=Value(RenewalState.EXPIRED)),
             When(
-                status=ContractStatus.NEW_PROCUREMENT,
+                renewal_decision=ContractRenewalDecision.NEW_PROCUREMENT,
                 then=Value(RenewalState.NEW_PROCUREMENT),
             ),
             When(
-                Q(status=ContractStatus.RENEWING) | Q(renewal_started_at__isnull=False),
+                Q(renewal_decision=ContractRenewalDecision.RENEW) | Q(renewal_started_at__isnull=False),
                 then=Value(RenewalState.RENEWING),
             ),
             When(

@@ -47,6 +47,7 @@ from governance.models import (
     ContinuityPlan,
     ContinuityPlanStatus,
     Contract,
+    ContractAssignment,
     ContractObligation,
     ContractPerformanceReview,
     DecisionStatus,
@@ -243,7 +244,8 @@ def _personal_task_candidates(
             RenewalState.EXPIRED,
             RenewalState.NO_DATE,
         } or not any(
-            assignment.active and assignment.user_id == user.pk for assignment in item.assignments.all()
+            assignment.is_current(today) and assignment.user_id == user.pk
+            for assignment in item.assignments.all()
         ):
             continue
         renewal_state = item._dashboard_renewal_state
@@ -620,7 +622,7 @@ def _workflow_task_candidates(
     )
     for item in reviews:
         if item.state == MeasurementState.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review contractual review"), 1
+            group, state, urgency = "review", gettext("Review monitoring record"), 1
         elif item.state == MeasurementState.REVIEW:
             group, state, urgency = (
                 "follow",
@@ -641,9 +643,9 @@ def _workflow_task_candidates(
             identity=f"contract-review:{item.pk}",
             domain="contratos",
             title=format_lazy(
-                gettext_lazy("Contract revision · {value0} · {value1}"),
+                gettext_lazy("Monitoring record · {value0} · {value1}"),
                 value0=f"{item.contract.display_number}",
-                value1=f"{item.reference_month:%m/%Y}",
+                value1=item.period_label,
             ),
             unit=item.contract.unit,
             state=state,
@@ -1278,8 +1280,7 @@ def collect_open_responsibilities(
                 RenewalState.EXPIRED,
                 RenewalState.NO_DATE,
             ],
-            assignments__active=True,
-            assignments__user=user,
+            assignments__in=ContractAssignment.objects.current(today).filter(user=user),
         )
         .select_related("unit")
         .prefetch_related("assignments")

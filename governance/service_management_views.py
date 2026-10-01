@@ -190,7 +190,7 @@ def detail(request, kind, pk):
             else []
         )
     if kind == "agreements" and obj.approved_at and obj.contract_id:
-        actions.append(("prepare-contract-review", _("Prepare contractual review")))
+        actions.append(("prepare-contract-review", _("Prepare monitoring record")))
     if (kind == "improvements" and obj.effective is not True) or (kind == "reviews" and not obj.verified_at):
         actions = [("verify", _("Verify effectiveness"))]
     if kind == "improvements" and not obj.task_id and obj.effective is not True:

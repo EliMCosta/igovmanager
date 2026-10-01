@@ -79,7 +79,7 @@ def _ensure_contract_measurements_visible(review: ContractPerformanceReview, use
     ).exists():
         return
     raise ValidationError(
-        gettext("A linked measurement is outside the visible scope of the contractual review.")
+        gettext("A linked measurement is outside the visible scope of the monitoring record.")
     )
 
 
@@ -665,23 +665,18 @@ def reassign_measurement(
     return measurement
 
 
-def _review_measurement_conflicts(review, reference_month, measurements) -> list[str]:
-    """Month-mismatch and cross-review reuse checks shared by submission and form validation."""
+def _review_measurement_conflicts(review, period_start, period_end, measurements) -> list[str]:
+    """Out-of-period and cross-review reuse checks shared by submission and form validation."""
     errors = []
-    if any(
-        item.period_end.year != reference_month.year or item.period_end.month != reference_month.month
-        for item in measurements
-    ):
-        errors.append(
-            gettext("Measurements shall be terminated in the reference month of the contractual review.")
-        )
+    if any(not period_start <= item.period_end <= period_end for item in measurements):
+        errors.append(gettext("Measurements shall end within the monitoring period."))
     if (
         ContractPerformanceReview.objects.exclude(pk=review.pk)
         .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
         .exists()
     ):
         errors.append(
-            gettext("A measurement is already linked to another contractual review submitted or approved.")
+            gettext("A measurement is already linked to another submitted or approved monitoring record.")
         )
     return errors
 
@@ -696,7 +691,7 @@ def _contract_review_totals(review):
         raise ValidationError(gettext("All connected measurements shall be approved."))
     if any(item.indicator.contract_id != review.contract_id for item in measurements):
         raise ValidationError(gettext("All measurements shall belong to indicators of this contract."))
-    conflicts = _review_measurement_conflicts(review, review.reference_month, measurements)
+    conflicts = _review_measurement_conflicts(review, review.period_start, review.period_end, measurements)
     if conflicts:
         raise ValidationError(conflicts[0])
     rows = review.deduction_rows(measurements)
@@ -708,12 +703,14 @@ def _contract_review_totals(review):
             )
         )
     if review.deduction_override_amount is not None and not review.deduction_override_reason.strip():
-        raise ValidationError(gettext("Justify the total deduction decided for the review."))
+        raise ValidationError(gettext("Justify the total deduction decided for the monitoring record."))
     deduction = review.total_deduction(rows)
     if deduction > review.gross_amount:
         raise ValidationError(gettext("The sum of the deductions cannot exceed the gross value."))
     if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
-        raise ValidationError(gettext("A review with deductions cannot recommend full acceptance."))
+        raise ValidationError(
+            gettext("A monitoring record with deductions cannot recommend full acceptance.")
+        )
     if not deduction and review.recommendation == AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION:
         raise ValidationError(
             gettext("The recommendation to accept with deduction requires a deduction amount.")
@@ -728,18 +725,18 @@ def _frozen_bands(rows) -> dict:
     }
 
 
-def eligible_review_measurements(contract, reference_month, *, exclude_review=None):
-    """Approved measurements of ``contract`` usable in a review for ``reference_month``.
+def eligible_review_measurements(contract, period_start, period_end, *, exclude_review=None):
+    """Approved measurements of ``contract`` usable in a review of the given period.
 
-    Mirrors the month and reuse checks enforced at submission by
+    Mirrors the period and reuse checks enforced at submission by
     ``_contract_review_totals`` so the edit form only offers choices that will
     pass them.
     """
     qs = IndicatorMeasurement.objects.filter(
         indicator__contract=contract,
         state=MeasurementState.APPROVED,
-        period_end__year=reference_month.year,
-        period_end__month=reference_month.month,
+        period_end__gte=period_start,
+        period_end__lte=period_end,
     )
     linked_elsewhere = ContractPerformanceReview.objects.filter(
         state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED]
@@ -749,15 +746,17 @@ def eligible_review_measurements(contract, reference_month, *, exclude_review=No
     return qs.exclude(contract_reviews__in=linked_elsewhere).distinct()
 
 
-def indicators_missing_review_measurement(contract, reference_month):
-    """Active indicators of ``contract`` without an eligible measurement for ``reference_month``."""
-    covered = eligible_review_measurements(contract, reference_month).values_list("indicator_id", flat=True)
+def indicators_missing_review_measurement(contract, period_start, period_end):
+    """Active indicators of ``contract`` without an eligible measurement in the period."""
+    covered = eligible_review_measurements(contract, period_start, period_end).values_list(
+        "indicator_id", flat=True
+    )
     return contract.indicators.filter(active=True).exclude(pk__in=covered)
 
 
-def review_measurement_errors(review, reference_month, measurements) -> list[str]:
-    """Form-time mirror of the month/reuse checks enforced at submission."""
-    return _review_measurement_conflicts(review, reference_month, measurements)
+def review_measurement_errors(review, period_start, period_end, measurements) -> list[str]:
+    """Form-time mirror of the period/reuse checks enforced at submission."""
+    return _review_measurement_conflicts(review, period_start, period_end, measurements)
 
 
 @transaction.atomic
@@ -768,11 +767,11 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         .get(pk=review.pk)
     )
     if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-        raise ValidationError(gettext("Only an editable contractual review can be submitted."))
+        raise ValidationError(gettext("Only an editable monitoring record can be submitted."))
     if review.prepared_by_id != actor.pk:
-        raise ValidationError(gettext("Only those who have prepared the contractual review can submit it."))
+        raise ValidationError(gettext("Only those who prepared the monitoring record can submit it."))
     if not _can_action(actor, CONTRACT_WRITE_ROLES, "update", review.contract.unit_id):
-        raise ValidationError(gettext("The user cannot submit contractual revisions in this scope."))
+        raise ValidationError(gettext("The user cannot submit monitoring records in this scope."))
     validate_reviewer(
         reviewer,
         roles=CONTRACT_REVIEW_ROLES,
@@ -803,11 +802,11 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         reviewer,
         key=f"contract-review-submitted:{review.pk}:{review.submitted_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("Contract revision pending review: {value0}"),
+            gettext_lazy("Monitoring record pending review: {value0}"),
             value0=f"{review.contract.display_number}",
         ),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the monthly contractual review."),
+            gettext_lazy("{value0} submitted the monitoring record."),
             value0=f"{actor.get_username()}",
         ),
         link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
@@ -826,7 +825,7 @@ def return_contract_review(
         .get(pk=review.pk)
     )
     if review.state != MeasurementState.REVIEW:
-        raise ValidationError(gettext("Only a contractual review under review can be returned."))
+        raise ValidationError(gettext("Only a monitoring record under review can be returned."))
     _require_action(actor, CONTRACT_REVIEW_ROLES, "review", review.contract.unit_id)
     require_assigned_reviewer(
         review.reviewer,
@@ -848,7 +847,7 @@ def return_contract_review(
         review.prepared_by,
         key=f"contract-review-returned:{review.pk}:{review.returned_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("Returned contractual revision: {value0}"),
+            gettext_lazy("Monitoring record returned: {value0}"),
             value0=f"{review.contract.display_number}",
         ),
         message=reason,
@@ -867,7 +866,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         .get(pk=review.pk)
     )
     if review.state != MeasurementState.REVIEW:
-        raise ValidationError(gettext("Only a contractual review under review can be approved."))
+        raise ValidationError(gettext("Only a monitoring record under review can be approved."))
     _require_action(actor, CONTRACT_REVIEW_ROLES, "approve", review.contract.unit_id)
     require_assigned_reviewer(
         review.reviewer,
@@ -926,7 +925,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         review.prepared_by,
         key=f"contract-review-approved:{review.pk}",
         title=format_lazy(
-            gettext_lazy("Approved contractual revision: {value0}"),
+            gettext_lazy("Monitoring record approved: {value0}"),
             value0=f"{review.contract.display_number}",
         ),
         message=gettext_lazy("The calculation memory was approved and frozen."),
@@ -946,7 +945,7 @@ def reassign_contract_review(
         .get(pk=review.pk)
     )
     if review.state != MeasurementState.REVIEW:
-        raise ValidationError(gettext("Only a contractual review under review can be reassigned."))
+        raise ValidationError(gettext("Only a monitoring record under review can be reassigned."))
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=str(review.contract.unit_id))
         for role in CONTRACT_REVIEW_ROLES
@@ -972,7 +971,7 @@ def reassign_contract_review(
         reviewer,
         key=f"contract-review-reassigned:{review.pk}:{review.updated_at.isoformat()}:{reviewer.pk}",
         title=format_lazy(
-            gettext_lazy("Contract revision allocated for review: {value0}"),
+            gettext_lazy("Monitoring record assigned for review: {value0}"),
             value0=f"{review.contract.display_number}",
         ),
         message=reason,

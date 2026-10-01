@@ -5,19 +5,36 @@ from __future__ import annotations
 from collections import Counter
 from decimal import Decimal
 
+from django.db.models import Case, OuterRef, Subquery, When
+
 from core.permissions import scope_queryset
 from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
+    EvaluationState,
     MeasurementResult,
     MeasurementState,
     ObligationStatus,
+    SupplierEvaluation,
 )
 from governance.services.oversight import visible_contract_reviews
 
 
+def latest_approved_evaluations(queryset):
+    latest = SupplierEvaluation.objects.filter(
+        supplier_id=OuterRef("supplier_id"), unit_id=OuterRef("unit_id"), state=EvaluationState.APPROVED
+    ).order_by("-period_end", "-approved_at", "-pk")
+    return queryset.filter(
+        state=EvaluationState.APPROVED,
+        pk=Case(
+            When(contract__isnull=True, then=Subquery(latest.filter(contract__isnull=True).values("pk")[:1])),
+            default=Subquery(latest.filter(contract_id=OuterRef("contract_id")).values("pk")[:1]),
+        ),
+    )
+
+
 def supplier_period_evidence(evaluation, user) -> dict:
-    """Approved contract reviews and obligations of the supplier's contracts in the evaluation period.
+    """Approved monitoring records and obligations of the supplier's contracts in the evaluation period.
 
     Limited to the contracts (and review measurements) the user may see, and to the evaluated
     contract when one is set.
@@ -27,21 +44,20 @@ def supplier_period_evidence(evaluation, user) -> dict:
         contracts = contracts.filter(pk=evaluation.contract_id)
     visible_units = {str(unit_id) for unit_id in contracts.values_list("unit_id", flat=True)}
     start, end = evaluation.period_start, evaluation.period_end
-    # reference_month is the first day of the month: a period starting mid-month includes it.
     reviews = list(
         visible_contract_reviews(
             ContractPerformanceReview.objects.filter(
                 contract__in=contracts,
                 state=MeasurementState.APPROVED,
-                reference_month__gte=start.replace(day=1),
-                reference_month__lte=end,
+                period_start__lte=end,
+                period_end__gte=start,
             ),
             user,
             visible_units,
         )
         .select_related("contract")
         .prefetch_related("measurements__indicator")
-        .order_by("reference_month")
+        .order_by("period_end")
     )
     results = Counter()
     deductions = Decimal("0")

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-30 11:58-0300\n"
+"POT-Creation-Date: 2026-09-30 21:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -3783,6 +3783,10 @@ msgstr "Gobernanza y estrategia"
 msgid "Supplier evaluations"
 msgstr "Evaluaciones de proveedores"
 
+# | msgid "Audits and diligence"
+msgid "Budget and finance"
+msgstr "Presupuesto y Finanzas"
+
 msgid "Acquisition catalogs"
 msgstr "Catálogos de adquisiciones"
 
@@ -3939,25 +3943,33 @@ msgid "Contract manager"
 msgstr "Administrador de contratos"
 
 msgid ""
-"Administers suppliers, contracts, contractual reviews and contractual "
+"Administers suppliers, contracts, execution monitoring and contractual "
 "imports."
 msgstr ""
-"Administra proveedores, contratos, revisiones contractuales e importaciones "
-"contractuales."
+"Administra proveedores, contratos, seguimiento de la ejecución e "
+"importaciones contractuales."
 
 msgid "Contract reviewer"
 msgstr "Revisor contractual"
 
-msgid ""
-"Registers contractual reviews, instruments and contractual measurements."
+msgid "Registers monitoring records, instruments and contractual measurements."
 msgstr ""
-"Registra exámenes contractuales, instrumentos y mediciones contractuales."
+"Registra registros de seguimiento, instrumentos y mediciones contractuales."
 
 msgid "Project manager"
 msgstr "Gestor de proyecto"
 
 msgid "Coordinates projects, programs, management portfolios and tasks."
 msgstr "Coordina proyectos, programas, portafolios de gestión y tareas."
+
+# | msgid "Identity and access management"
+msgid "Budget and finance manager"
+msgstr "Gestor de presupuesto y finanzas"
+
+msgid "Manages IT appropriations, financial entries and spending projections."
+msgstr ""
+"Gestiona las partidas presupuestarias de TIC, los registros financieros y "
+"las proyecciones de gasto."
 
 msgid "Editor"
 msgstr "Editor"
@@ -4414,8 +4426,8 @@ msgstr "Contratos de gestión"
 msgid "Supervise contracts"
 msgstr "Contratos de supervisión"
 
-msgid "Review contractual reviews"
-msgstr "Examen de los exámenes contractuales"
+msgid "Review monitoring records"
+msgstr "Revisar registros de seguimiento"
 
 msgid "Managing strategy and governance"
 msgstr "Gestión de la estrategia y la gobernanza"
@@ -4461,6 +4473,10 @@ msgstr "Administrar opiniones de los proveedores"
 
 msgid "Review supplier reviews"
 msgstr "Reseña de los proveedores"
+
+# | msgid "IT management and governance"
+msgid "Manage budget and finance"
+msgstr "Gestionar presupuesto y finanzas"
 
 msgid "Manage organizational pages"
 msgstr "Gestionar páginas de organización"
@@ -4610,11 +4626,12 @@ msgstr "Crear y cambiar proveedores."
 msgid "Create and amend contracts."
 msgstr "Crear y enmendar contratos."
 
-msgid "Register instruments, guardians, measurements and contractual review."
-msgstr "Registro de instrumentos, tutores, mediciones y revisión contractual."
+msgid "Register instruments, guardians, measurements and monitoring records."
+msgstr ""
+"Registrar instrumentos, responsables, mediciones y registros de seguimiento."
 
-msgid "Review and approve contractual reviews."
-msgstr "Examinar y aprobar exámenes contractuales."
+msgid "Review and approve monitoring records."
+msgstr "Revisar y aprobar registros de seguimiento."
 
 msgid "Manage objectives, decisions, risks and governance instances."
 msgstr "Gestionar objetivos, decisiones, riesgos y casos de gobernanza."
@@ -4667,6 +4684,11 @@ msgstr "Elaborar revisiones de proveedores."
 
 msgid "Review supplier reviews."
 msgstr "Revisar las reseñas de los proveedores."
+
+msgid "Manage appropriations, financial entries and spending projections."
+msgstr ""
+"Gestionar partidas presupuestarias, registros financieros y proyecciones de "
+"gasto."
 
 msgid "Manage organizational pages."
 msgstr "Gestione las páginas de organización."
@@ -5234,6 +5256,10 @@ msgstr "Idioma predeterminado"
 msgid "Time zone"
 msgstr "Zona horaria"
 
+# | msgid "Cycle time (days)"
+msgid "Payment term (days)"
+msgstr "Plazo de pago (días)"
+
 msgid "Require tax id"
 msgstr "Require impuesto id"
 
@@ -5249,11 +5275,11 @@ msgstr "Requiere el revisor administrativo"
 msgid "Require procurement planning documents"
 msgstr "Exigir documentos de planificación de la contratación"
 
-msgid "Start renewal days"
-msgstr "Días de renovación"
+msgid "Renewal decision window opens (days before end)"
+msgstr "Apertura de la ventana de decisión de renovación (días antes del fin)"
 
-msgid "Urgent renewal days"
-msgstr "Días de renovación urgente"
+msgid "Renewal decision deadline (days before end)"
+msgstr "Plazo de la decisión de renovación (días antes del fin)"
 
 msgid "Alert days"
 msgstr "Días de alerta"
@@ -5275,8 +5301,8 @@ msgstr "Programas y carteras"
 msgid "Cycles and plans"
 msgstr "Ciclos y planes"
 
-msgid "Contract reviews"
-msgstr "Revisiones contractuales"
+msgid "Contract execution monitoring"
+msgstr "Seguimiento de la ejecución contractual"
 
 msgid "Prepare content"
 msgstr "Prepare el contenido"
@@ -5629,6 +5655,60 @@ msgstr "Nuevo ejercicio"
 msgid "Exercise"
 msgstr "Ejercicio"
 
+# | msgid "Applications"
+msgid "Appropriations"
+msgstr "Partidas presupuestarias"
+
+# | msgid "New application"
+msgid "New appropriation"
+msgstr "Nueva partida presupuestaria"
+
+# | msgid "· position"
+# | msgid "Edit position"
+msgid "Edit appropriation"
+msgstr "Editar partida presupuestaria"
+
+# | msgid "Application"
+msgid "Appropriation"
+msgstr "Partida presupuestaria"
+
+# | msgid "Needs improvement"
+msgid "New budget movement"
+msgstr "Nueva modificación presupuestaria"
+
+msgid "Financial entries"
+msgstr "Registros financieros"
+
+msgid "New expense without a contract"
+msgstr "Nuevo gasto sin contrato"
+
+msgid "Edit expense without a contract"
+msgstr "Editar gasto sin contrato"
+
+# | msgid "Financial entries"
+msgid "Import financial entries"
+msgstr "Importar registros financieros"
+
+# | msgid "Projected / actual"
+msgid "Projected accrual budget"
+msgstr "Presupuesto devengado proyectado"
+
+# | msgid "Projected / actual"
+msgid "Projected cash flow"
+msgstr "Flujo de caja proyectado"
+
+# | msgid "Supplier commitments"
+msgid "Carried-over commitments"
+msgstr "Compromisos de ejercicios anteriores"
+
+# | msgid "Report forecast"
+msgid "New forecast"
+msgstr "Nueva previsión"
+
+# | msgid "Report forecast"
+msgid "Edit forecast"
+msgstr "Editar previsión"
+
 msgid "New evaluation"
 msgstr "Nueva evaluación"
 
@@ -5727,17 +5807,17 @@ msgstr "Editar registro financiero"
 msgid "Updating compliance with obligation"
 msgstr "Actualización del cumplimiento de la obligación"
 
-msgid "New monthly contract review"
-msgstr "Nuevo examen mensual del contrato"
+msgid "New monitoring record"
+msgstr "Nuevo registro de seguimiento"
 
-msgid "Edit Monthly Contract Review"
-msgstr "Editar la revisión mensual del contrato"
+msgid "Edit monitoring record"
+msgstr "Editar registro de seguimiento"
 
 msgid "Export contracts"
 msgstr "Contratos de exportación"
 
-msgid "Contract review"
-msgstr "Revisión contractual"
+msgid "Monitoring record"
+msgstr "Registro de seguimiento"
 
 msgid "Exports"
 msgstr "Exportaciones"
@@ -6523,25 +6603,33 @@ msgstr "Un servicio vinculado está fuera de su alcance de unidad."
 msgid "Suppliers require global scope."
 msgstr "Los proveedores requieren un alcance global."
 
+msgid "Closed contracts are read-only; reopen it to make changes."
+msgstr ""
+"Los contratos cerrados son de solo lectura; reábralo para realizar cambios."
+
 msgid "The contract is outside the scope of your unit."
 msgstr "El contrato está fuera de su alcance de unidad."
 
+msgid "An entry with reversals cannot be deleted."
+msgstr "No se puede eliminar un asiento con reversiones."
+
 msgid ""
-"A linked measurement is outside the visible scope of the contractual review."
+"A linked measurement is outside the visible scope of the monitoring record."
 msgstr ""
-"Una medición vinculada está fuera del alcance visible del examen contractual."
+"Una medición vinculada está fuera del ámbito visible del registro de "
+"seguimiento."
 
-msgid "Only editable contractual revisions can be changed."
-msgstr "Sólo se pueden cambiar las revisiones contractuales editables."
+msgid "Only editable monitoring records can be changed."
+msgstr "Solo se pueden modificar registros de seguimiento editables."
 
-msgid "Only those who have prepared the contractual review can change it."
-msgstr "Sólo los que han preparado la revisión contractual pueden cambiarla."
+msgid "Only those who prepared the monitoring record can change it."
+msgstr "Solo quien preparó el registro de seguimiento puede modificarlo."
 
-msgid "Only editable contractual revisions can be deleted."
-msgstr "Sólo se pueden eliminar revisiones contractuales editables."
+msgid "Only editable monitoring records can be deleted."
+msgstr "Solo se pueden eliminar registros de seguimiento editables."
 
-msgid "Only those who have prepared the contractual review can delete it."
-msgstr "Sólo los que han preparado el examen contractual pueden eliminarlo."
+msgid "Only those who prepared the monitoring record can delete it."
+msgstr "Solo quien preparó el registro de seguimiento puede eliminarlo."
 
 msgid "Only pending decisions can be deleted."
 msgstr "Sólo se pueden eliminar decisiones pendientes."
@@ -6615,6 +6703,12 @@ msgstr "El tema de seguimiento está restringido."
 
 msgid "Report measurement or current_value, not both."
 msgstr "Informar la medición o el valor actual, no ambos."
+
+msgid ""
+"Budget execution comes from the financial entries in Budget and finance."
+msgstr ""
+"La ejecución presupuestaria proviene de los registros financieros en "
+"Presupuesto y Finanzas."
 
 msgid "Documents with history cannot be deleted."
 msgstr "Los documentos con la historia no pueden ser eliminados."
@@ -7065,8 +7159,17 @@ msgstr "El escenario debe pertenecer a esta revisión del plan."
 msgid "The assessment identity is immutable."
 msgstr "La identidad del dictamen es inmutable."
 
+msgid "Budget item"
+msgstr "Presupuesto"
+
+msgid "Projected amount"
+msgstr "Importe proyectado"
+
 msgid "Authorized procurement scope"
 msgstr "Alcance autorizado de la contratación"
+
+msgid "Select a budget item of a plan action."
+msgstr "Seleccione un ítem presupuestario de una acción del plan."
 
 msgid "The assessment and action must belong to the same revision."
 msgstr "El dictamen y la acción deben pertenecer a la misma revisión."
@@ -7732,11 +7835,164 @@ msgid "Enter an expense nature code such as 3.3.90.40 or 4.4.90.52."
 msgstr ""
 "Introduzca un código de naturaleza del gasto, como 3.3.90.40 o 4.4.90.52."
 
+# | msgid "The record is outside the scope of your unit."
+msgid "The receiving appropriation is outside the scope of your unit."
+msgstr "La partida receptora está fuera del ámbito de su unidad."
+
+msgid "Fiscal year"
+msgstr "Ejercicio fiscal"
+
+msgid "Budget line identifier used by the organization."
+msgstr "Identificador de la línea presupuestaria que usa la organización."
+
+msgid "Source of resources"
+msgstr "Fuente de recursos"
+
+msgid "Expense nature"
+msgstr "Naturaleza del gasto"
+
+msgid ""
+"Budget code such as 3.3.90.40; its prefix sets the economic class (CAPEX/"
+"OPEX)."
+msgstr ""
+"Código presupuestario, como 3.3.90.40; el prefijo define la clase económica "
+"(CAPEX/OPEX)."
+
+# | msgid "Unauthorized module"
+msgid "Initial authorized amount"
+msgstr "Importe autorizado inicial"
+
+# | msgid "Budget and capacity position"
+msgid "Budget appropriation"
+msgstr "Partida presupuestaria"
+
+# | msgid "Budget and capacity position"
+msgid "Budget appropriations"
+msgstr "Partidas presupuestarias"
+
+msgid "An appropriation with entries cannot change its fiscal year."
+msgstr "Una partida con registros no puede cambiar de ejercicio fiscal."
+
+# | msgid "The executed amount cannot exceed the committed amount."
+msgid "The authorized amount cannot fall below what is committed."
+msgstr "El importe autorizado no puede quedar por debajo de lo comprometido."
+
+# | msgid "Implement"
+msgid "Supplement"
+msgstr "Suplemento"
+
+# | msgid "Deduction"
+msgid "Reduction"
+msgstr "Reducción"
+
+# | msgid "Transfer / share"
+msgid "Transfer"
+msgstr "Transferencia"
+
+# | msgid "Pending authorizations"
+msgid "Receiving appropriation"
+msgstr "Partida receptora"
+
+msgid "Transfers only: the appropriation that receives the credit."
+msgstr "Solo transferencias: la partida que recibe el crédito."
+
+msgid "Amount"
+msgstr "Importe"
+
+msgid "Date of occurrence"
+msgstr "Fecha de ocurrencia"
+
+# | msgid "Budget item"
+msgid "Budget movement"
+msgstr "Modificación presupuestaria"
+
+# | msgid "Open improvements"
+msgid "Budget movements"
+msgstr "Modificaciones presupuestarias"
+
+# | msgid "Enter part of the name"
+msgid "Enter a positive amount."
+msgstr "Indique un importe positivo."
+
+# | msgid "Select the organizational review to adopt."
+msgid "Select the appropriation that receives the credit."
+msgstr "Seleccione la partida que recibe el crédito."
+
+# | msgid "This record belongs to a different project."
+msgid "Transfer to a different appropriation."
+msgstr "Transfiera a otra partida."
+
+msgid "Transfer within the same fiscal year."
+msgstr "Transfiera dentro del mismo ejercicio fiscal."
+
+# | msgid "Only the drafter may submit a report in preparation."
+msgid "Only a transfer has a receiving appropriation."
+msgstr "Solo una transferencia tiene partida receptora."
+
+#, python-brace-format
+msgid ""
+"The authorized amount cannot fall below what is committed. Available: "
+"{value0}."
+msgstr ""
+"El importe autorizado no puede quedar por debajo de lo comprometido. "
+"Disponible: {value0}."
+
+msgid "A budget movement cannot be changed; record an opposite movement."
+msgstr ""
+"Una modificación presupuestaria no puede cambiarse; registre una "
+"modificación opuesta."
+
+msgid "A budget movement cannot be deleted; record an opposite movement."
+msgstr ""
+"Una modificación presupuestaria no puede eliminarse; registre una "
+"modificación opuesta."
+
+# | msgid "Actual end"
+msgid "Accrual month"
+msgstr "Mes de devengo"
+
+msgid "Month in which the service or goods are expected to be delivered."
+msgstr "Mes en que se espera la entrega del servicio o de los bienes."
+
+# | msgid "Projected amount"
+msgid "Expected amount"
+msgstr "Importe previsto"
+
+# | msgid "Financial entries"
+msgid "Financial forecast"
+msgstr "Previsión financiera"
+
+# | msgid "Financial entries"
+msgid "Financial forecasts"
+msgstr "Previsiones financieras"
+
+msgid "A contract month forecast has no appropriation or supplier."
+msgstr "La previsión mensual de un contrato no tiene partida ni proveedor."
+
+# | msgid "Select the applications related to this record."
+msgid "Select the appropriation that will be charged."
+msgstr "Seleccione la partida que se imputará."
+
+# | msgid "Select a supplier category."
+msgid "Select the supplier."
+msgstr "Seleccione el proveedor."
+
+# | msgid "Describe the authorized execution scope."
+msgid "Describe the expected expense."
+msgstr "Describa el gasto previsto."
+
+# | msgid "The target must be within the duration of the plan."
+msgid "The month must fall within the appropriation's fiscal year."
+msgstr "El mes debe estar dentro del ejercicio fiscal de la partida."
+
 msgid "Procurement"
 msgstr "Adquisiciones"
 
 msgid "Contract renewal"
 msgstr "Renovación contractual"
+
+msgid "The term has ended; an expired contract cannot be renewed."
+msgstr "La vigencia terminó; un contrato vencido no puede renovarse."
 
 msgid "Instrument"
 msgstr "Instrumento"
@@ -7749,9 +8005,6 @@ msgstr "Estimación de personas-día"
 
 msgid "Initiative type"
 msgstr "Tipo de iniciativa"
-
-msgid "Expense nature"
-msgstr "Naturaleza del gasto"
 
 msgid "Available budget"
 msgstr "Presupuesto disponible"
@@ -7788,9 +8041,6 @@ msgstr "Costo estimado"
 
 msgid "Estimated number of people"
 msgstr "Número estimado de personas"
-
-msgid "Source of resources"
-msgstr "Fuente de recursos"
 
 msgid "Target"
 msgstr "Meta"
@@ -7857,9 +8107,6 @@ msgstr "Criterios de activación"
 
 msgid "Value determined"
 msgstr "Valor determinado"
-
-msgid "Amount"
-msgstr "Importe"
 
 msgid "API Version"
 msgstr "Versión API"
@@ -7942,9 +8189,6 @@ msgstr "Tipo de ejercicio"
 msgid "Change reference"
 msgstr "Referencia del cambio"
 
-msgid "Fiscal year"
-msgstr "Ejercicio fiscal"
-
 msgid "Frequency"
 msgstr "Frecuencia"
 
@@ -8010,9 +8254,6 @@ msgstr "OAuth Usuario"
 
 msgid "Subject matter of the contract"
 msgstr "Asunto del contrato"
-
-msgid "Date of occurrence"
-msgstr "Fecha de ocurrencia"
 
 msgid "Approving body"
 msgstr "Cuerpo aprobado"
@@ -8152,9 +8393,6 @@ msgstr "Límite de atención"
 
 msgid "Webhook Secret"
 msgstr "Secreto del webhook"
-
-msgid "Budget item"
-msgstr "Presupuesto"
 
 msgid "Compromised value"
 msgstr "Valor comprometido"
@@ -8527,6 +8765,13 @@ msgstr ""
 "Moneda utilizada a lo largo de la instalación. No puede cambiar después de "
 "que se registran los valores financieros."
 
+msgid ""
+"Days between a recognized obligation and its expected payment; drives the "
+"projected cash flow."
+msgstr ""
+"Días entre la obligación reconocida y su pago previsto; orienta el flujo de "
+"caja proyectado."
+
 msgid "Mark contracts incomplete when the supplier has no tax identifier."
 msgstr ""
 "Marca contratos incompletos cuando el proveedor no tiene identificador de "
@@ -8717,9 +8962,9 @@ msgstr "Seleccione la etapa actual del ciclo de vida de servicio."
 msgid "Evaluate the probability of failure or impact of change from 1 to 5."
 msgstr "Evaluar la probabilidad de fracaso o impacto del cambio de 1 a 5."
 
-msgid "Select the approved measurements that support the contractual review."
+msgid "Select the approved measurements that support the monitoring record."
 msgstr ""
-"Seleccione las mediciones aprobadas que apoyen la revisión contractual."
+"Seleccione las mediciones aprobadas que sustentan el registro de seguimiento."
 
 msgid "Rate the use of the indicator as strategic, tactical or operational."
 msgstr "Calcule el uso del indicador como estratégico, táctico o operativo."
@@ -8824,8 +9069,9 @@ msgid "Describe, in order, the activities necessary to recover the service."
 msgstr ""
 "Describir, en orden, las actividades necesarias para recuperar el servicio."
 
-msgid "Select the month and year to which the contractual review refers."
-msgstr "Seleccione el mes y el año a que se refiere la revisión contractual."
+msgid "Select the month and year to which the monitoring record refers."
+msgstr ""
+"Seleccione el mes y el año a los que se refiere el registro de seguimiento."
 
 msgid ""
 "Please inform the functional registration or other organizational identifier "
@@ -9404,6 +9650,19 @@ msgstr ""
 msgid "Procurement and renewal"
 msgstr "Contratación y renovación"
 
+#, python-brace-format
+msgid "{value0} to {value1} · score {value2}"
+msgstr "{value0} a {value1} · nota {value2}"
+
+msgid "Will not renew"
+msgstr "No renovar"
+
+msgid "With new procurement"
+msgstr "Con nueva adquisición"
+
+msgid "Without new procurement"
+msgstr "Sin nueva adquisición"
+
 msgid "Period and value"
 msgstr "Período e importe"
 
@@ -9433,6 +9692,10 @@ msgstr "Informe el nombre de la persona sin usuario en el sistema."
 msgid "Financial entry"
 msgstr "Registro financiero"
 
+# | msgid "Accrued"
+msgid "Accrual"
+msgstr "Devengo"
+
 msgid "Release date"
 msgstr "Fecha de lanzamiento"
 
@@ -9442,28 +9705,51 @@ msgstr "Indique la fecha en que ocurrió el registro financiero."
 msgid "Leave blank to use the year of the release date."
 msgstr "Déjelo en blanco para usar el año de la fecha del asiento."
 
+msgid ""
+"Use Reversal to undo an identified entry. Adjustments change the available "
+"balance only."
+msgstr ""
+"Use Reversión para deshacer un asiento identificado. Los ajustes solo "
+"modifican el saldo disponible."
+
+#, python-brace-format
+msgid "{value0} · {value1} · {value2} · available {value3}"
+msgstr "{value0} · {value1} · {value2} · disponible {value3}"
+
+# | msgid "{value0} · revision {value1}"
+#, python-brace-format
+msgid "{value0} · available {value1}"
+msgstr "{value0} · disponible {value1}"
+
 msgid "Obligation"
 msgstr "Obligación"
 
 msgid "Follow-up"
 msgstr "Seguimiento"
 
-msgid "Report of the contractual review"
-msgstr "Informe del examen por contrata"
+msgid "Monitoring analysis"
+msgstr "Análisis del seguimiento"
 
 msgid ""
-"Record the analysis of the contractual review, the results obtained and the "
-"occurrences of the period."
+"Record the monitoring analysis, the results obtained and the occurrences of "
+"the period."
 msgstr ""
-"Recordar el análisis del examen contractual, los resultados obtenidos y los "
-"acontecimientos del período."
+"Registre el análisis del seguimiento, los resultados obtenidos y las "
+"incidencias del período."
 
 msgid ""
-"Select measurements ending in the reference month and have not yet been used "
-"in another contractual review submitted or approved."
+"Select measurements ending within the period that were not used in another "
+"submitted or approved monitoring record."
 msgstr ""
-"Seleccione las mediciones que finalizan en el mes de referencia y aún no se "
-"han utilizado en otro examen contractual presentado o aprobado."
+"Seleccione mediciones que terminen dentro del período y no se hayan usado en "
+"otro registro de seguimiento presentado o aprobado."
+
+msgid ""
+"Periodic records cover each stretch of the term once; one-off and on-demand "
+"deliveries may share dates."
+msgstr ""
+"Los registros periódicos cubren cada tramo de la vigencia una sola vez; las "
+"entregas puntuales y a demanda pueden compartir fechas."
 
 msgid ""
 "Required when a measurement's deduction differs from the amount its "
@@ -9923,6 +10209,13 @@ msgstr "Seleccione una medición aprobada o informe un nuevo valor, no ambos."
 
 msgid "Select an approved measurement or report the new value."
 msgstr "Seleccione una medición aprobada o reporte el nuevo valor."
+
+msgid ""
+"Replaces the amount generated for this month until a recognized obligation "
+"records the actual one."
+msgstr ""
+"Sustituye el importe generado para este mes hasta que una obligación "
+"reconocida registre el real."
 
 msgid "Unknown field or read only."
 msgstr "Campo desconocido o leído solamente."
@@ -10499,8 +10792,8 @@ msgstr "Contratos que requieren acción"
 msgid "Critical contracts requiring action"
 msgstr "Contratos críticos que requieren acción"
 
-msgid "Renewal situation"
-msgstr "Situación de la renovación"
+msgid "Term and renewal"
+msgstr "Plazo y renovación"
 
 msgid "Term of validity"
 msgstr "Mandato de validez"
@@ -10540,10 +10833,6 @@ msgstr "Completado a partir del lote {value0} de {value1}."
 msgid "Reopen"
 msgstr "Reabrir"
 
-msgid "Closed contracts are read-only; reopen it to make changes."
-msgstr ""
-"Los contratos cerrados son de solo lectura; reábralo para realizar cambios."
-
 msgid "Contract up-to-date."
 msgstr "Contrato actualizado."
 
@@ -10561,16 +10850,16 @@ msgid "Add {value0}"
 msgstr "Agregar {value0}"
 
 #, python-brace-format
-msgid "Review {value0}"
-msgstr "Revisión {value0}"
+msgid "Monitoring {value0}"
+msgstr "Seguimiento {value0}"
 
 #, python-brace-format
 msgid ""
-"Recognized from the approved monthly review of {value0}: gross {value1}, "
-"deduction {value2}."
+"Recognized from the approved execution monitoring of {value0}: gross "
+"{value1}, deduction {value2}."
 msgstr ""
-"Reconocida a partir de la revisión mensual aprobada de {value0}: valor bruto "
-"{value1}, deducción {value2}."
+"Reconocida a partir del seguimiento de ejecución aprobado de {value0}: valor "
+"bruto {value1}, deducción {value2}."
 
 msgid "Recognized obligations exceed the committed amount."
 msgstr "Las obligaciones reconocidas superan el importe comprometido."
@@ -10582,27 +10871,23 @@ msgstr "Los pagos superan las obligaciones reconocidas."
 msgid "Commitments exceed the contract value."
 msgstr "Los compromisos superan el valor del contrato."
 
-msgid "Contract review saved as draft."
-msgstr "Revisión de contrato guardada como borrador."
+msgid "Select a valid monitoring period."
+msgstr "Seleccione un período de seguimiento válido."
 
-msgid "Monthly contractual review"
-msgstr "Examen por contrata mensual"
+msgid "Monitoring record saved as draft."
+msgstr "Registro de seguimiento guardado como borrador."
 
-#, python-brace-format
-msgid "Contract revision {value0}"
-msgstr "Revisión del contrato {value0}"
+msgid "Monitoring record sent to the responsible reviewer."
+msgstr "Registro de seguimiento enviado al revisor responsable."
 
-msgid "Contract revision sent to the responsible reviewer."
-msgstr "Revisión del contrato enviada al revisor responsable."
+msgid "Monitoring record returned for correction."
+msgstr "Registro de seguimiento devuelto para corrección."
 
-msgid "Contract revision returned for correction."
-msgstr "Revisión del contrato devuelta para corrección."
+msgid "Monitoring record approved and calculation memory frozen."
+msgstr "Registro de seguimiento aprobado y memoria de cálculo congelada."
 
-msgid "Approved contractual review and frozen calculation memory."
-msgstr "Examen contractual aprobado y memoria de cálculo congelado."
-
-msgid "Reviewer of the amended contractual review."
-msgstr "Revisor de la revisión contractual modificada."
+msgid "Monitoring record reviewer changed."
+msgstr "Revisor del registro de seguimiento modificado."
 
 msgid "scf catalog scf catalog scf secure controls framework"
 msgstr "catálogo scf catálogo scf marco de control seguro"
@@ -10692,6 +10977,73 @@ msgstr "Meta anual (KR) del objetivo organizativo {value0}"
 
 msgid "Annual indicator target removed."
 msgstr "Se ha eliminado el objetivo del indicador anual."
+
+# | msgid "Code or text"
+msgid "Code or name"
+msgstr "Código o nombre"
+
+# | msgid "Current remark:"
+msgid "Current year"
+msgstr "Año actual"
+
+# | msgid "Initial cost"
+msgid "Initial"
+msgstr "Inicial"
+
+# | msgid "Comments"
+msgid "Movements"
+msgstr "Modificaciones"
+
+msgid "Authorized"
+msgstr "Autorizados"
+
+msgid "Committed"
+msgstr "Comprometido"
+
+# | msgid "Realized"
+msgid "Recognized"
+msgstr "Reconocido"
+
+msgid "Paid"
+msgstr "Pagado"
+
+msgid "Available"
+msgstr "Disponible"
+
+# | msgid "Support and contracts"
+msgid "Without a contract"
+msgstr "Sin contrato"
+
+# | msgid "Reference, title or program"
+msgid "Reference, contract, supplier or appropriation"
+msgstr "Referencia, contrato, proveedor o partida"
+
+# | msgid "All types"
+msgid "All years"
+msgstr "Todos los años"
+
+# | msgid "{value0} needs imported as drafts."
+#, python-brace-format
+msgid "{value0} entries imported."
+msgstr "{value0} registros importados."
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Item"
+msgstr "Elemento"
+
+# | msgid "Set unit of {value0}"
+#, python-brace-format
+msgid "Adjust month of {value0}"
+msgstr "Ajustar mes de {value0}"
+
+# | msgid "Executed outside contracts"
+msgid "Expected expense without a contract"
+msgstr "Gasto previsto sin contrato"
+
+msgid "Forecast removed; the generated amount applies again."
+msgstr "Previsión eliminada; vuelve a aplicarse el importe generado."
 
 msgid "No measurement approved"
 msgstr "No se ha aprobado ninguna medida"
@@ -11502,10 +11854,6 @@ msgstr "Unidad salvada."
 msgid "Organizational unit"
 msgstr "Unidad organizacional"
 
-# | msgid "Code or text"
-msgid "Code or name"
-msgstr "Código o nombre"
-
 # | msgid "All lines"
 msgid "All kinds"
 msgstr "Todos los tipos"
@@ -11689,8 +12037,8 @@ msgstr "Evaluaciones aprobadas pendientes de adopción de medidas"
 msgid "overdue supplier actions"
 msgstr "acciones de proveedores vencidas"
 
-msgid "last assessment approved by supplier and unit"
-msgstr "última evaluación aprobada por proveedor y unidad"
+msgid "last assessment approved by supplier, unit and contract"
+msgstr "última evaluación aprobada por proveedor, unidad y contrato"
 
 msgid "Supplier, unit or appraiser"
 msgstr "Proveedor, unidad o evaluador"
@@ -11701,8 +12049,8 @@ msgstr "Medidas pendientes"
 msgid "Deferred Action"
 msgstr "Acción diferida"
 
-msgid "Last approved by supplier and unit"
-msgstr "Última aprobación por proveedor y unidad"
+msgid "Last approved by supplier, unit and contract"
+msgstr "Última aprobada por proveedor, unidad y contrato"
 
 msgid "Average score of the set"
 msgstr "Promedio de puntuación del conjunto"
@@ -11993,29 +12341,48 @@ msgstr ""
 "{value0} está impedido{value1} y no puede recibir nuevos contratos ni "
 "adjudicaciones."
 
+msgid "Not decided"
+msgstr "Sin decisión"
+
+msgid "Renew"
+msgstr "Renovar"
+
+msgid "Will not renew – new procurement"
+msgstr "No renovar – nueva adquisición"
+
+msgid "Will not renew – no new procurement"
+msgstr "No renovar – sin nueva adquisición"
+
+msgid "Outside renewal window"
+msgstr "Fuera del período de renovación"
+
+msgid "Renewal decision due"
+msgstr "Decisión de renovación pendiente"
+
+msgid "Renewal decision overdue"
+msgstr "Decisión de renovación atrasada"
+
 msgid "Renewal"
 msgstr "Renovación"
-
-msgid "New procurement"
-msgstr "Nuevas adquisiciones"
-
-msgid "Will not renew"
-msgstr "No se renovará"
-
-msgid "On track"
-msgstr "En plazo"
-
-msgid "Start renewal"
-msgstr "Iniciar renovación"
-
-msgid "Urgent renewal"
-msgstr "Renovación urgente"
 
 msgid "No date"
 msgstr "No hay fecha"
 
 msgid "No renewal"
 msgstr "No hay renovación"
+
+msgid "Renewal decision"
+msgstr "Decisión de renovación"
+
+msgid "Supporting performance evaluation"
+msgstr "Evaluación de desempeño que fundamenta la decisión"
+
+msgid ""
+"Approved performance evaluation of this contract on which the decision is "
+"based."
+msgstr ""
+"Evaluación de desempeño aprobada de este contrato en la que se basa la "
+"decisión."
 
 msgid "Procurement process"
 msgstr "Proceso de contratación"
@@ -12025,6 +12392,15 @@ msgstr "Valor actual"
 
 msgid "Current end date"
 msgstr "Fecha final actual"
+
+msgid "Achievement of objectives"
+msgstr "Logro de los objetivos"
+
+msgid "Lessons learned"
+msgstr "Lecciones aprendidas"
+
+msgid "Final report document"
+msgstr "Documento del informe final"
 
 msgid "No number"
 msgstr "Sin número"
@@ -12058,6 +12434,21 @@ msgstr "Technical reviewer"
 
 msgid "Administrative reviewer"
 msgstr "Revisor administrativo"
+
+#, python-brace-format
+msgid ""
+"The renewal decision can only be recorded from {value0} days before the end "
+"of the term."
+msgstr ""
+"La decisión de renovación solo puede registrarse a partir de {value0} días "
+"antes del fin de la vigencia."
+
+msgid ""
+"Base the decision on an approved performance evaluation of this contract "
+"covering the last 12 months."
+msgstr ""
+"Fundamente la decisión en una evaluación de desempeño aprobada de este "
+"contrato referida a los últimos 12 meses."
 
 msgid "Manager"
 msgstr "Gestor"
@@ -12119,18 +12510,201 @@ msgstr "Pago"
 msgid "Adjustment"
 msgstr "Ajuste"
 
-msgid "Financial entries"
-msgstr "Registros financieros"
+msgid "Reversal"
+msgstr "Reversión"
+
+msgid "Expenses without a contract only."
+msgstr "Solo gastos sin contrato."
+
+msgid "Entry to reverse"
+msgstr "Asiento a revertir"
+
+msgid "For a reversal, select the original entry and enter a positive amount."
+msgstr ""
+"Para una reversión, seleccione el asiento original e introduzca un importe "
+"positivo."
+
+msgid "Plan budget item"
+msgstr "Ítem presupuestario del plan"
 
 msgid ""
-"Enter a positive amount. Record reversals as an adjustment with a negative "
-"amount."
+"Annual budget of the plan action that this entry charges. A reversal follows "
+"its original entry."
 msgstr ""
-"Introduzca un importe positivo. Registre las reversiones como ajuste con "
-"importe negativo."
+"Presupuesto anual de la acción del plan al que se imputa este asiento. Una "
+"reversión sigue a su asiento original."
+
+msgid ""
+"Authorized credit that this entry charges. It follows the plan budget item "
+"when the item has one."
+msgstr ""
+"Crédito autorizado al que se imputa este registro. Sigue el ítem "
+"presupuestario del plan cuando este tiene partida."
+
+msgid ""
+"Recognized obligations only: month in which the service or goods were "
+"delivered. Defaults to the monitored period or the date of occurrence."
+msgstr ""
+"Solo obligaciones reconocidas: mes en que se entregaron el servicio o los "
+"bienes. Por defecto, el periodo supervisado o la fecha del hecho."
+
+msgid ""
+"Recognized obligations only: the approved monitoring that accepted the "
+"delivery."
+msgstr ""
+"Solo obligaciones reconocidas: el seguimiento aprobado que aceptó la entrega."
+
+msgid ""
+"Enter a positive amount. To reverse an entry, choose Reversal and its "
+"original entry."
+msgstr ""
+"Introduzca un importe positivo. Para revertir un asiento, elija Reversión y "
+"su asiento original."
 
 msgid "An adjustment cannot be zero."
 msgstr "Un ajuste no puede ser cero."
+
+msgid "Select an original commitment, recognized obligation or payment."
+msgstr ""
+"Seleccione un compromiso, una obligación reconocida o un pago original."
+
+msgid "The original entry must belong to this contract."
+msgstr "El asiento original debe pertenecer a este contrato."
+
+msgid "The reversal exceeds the remaining amount of the original entry."
+msgstr "La reversión supera el importe restante del asiento original."
+
+msgid ""
+"The reversal would leave less committed than recognized, or less recognized "
+"than paid. Reverse the later entries first."
+msgstr ""
+"La reversión dejaría lo comprometido por debajo de lo reconocido, o lo "
+"reconocido por debajo de lo pagado. Revierta primero los asientos "
+"posteriores."
+
+msgid "Only a reversal can refer to an original entry."
+msgstr "Solo una reversión puede referirse a un asiento original."
+
+msgid ""
+"An entry with reversals cannot change its contract, type, amount, budget "
+"item, fiscal year or accrual month."
+msgstr ""
+"Un asiento con reversiones no puede cambiar su contrato, tipo, importe, "
+"ítem presupuestario, ejercicio fiscal o mes de devengo."
+
+msgid "Fill in: {value0}."
+msgstr "Complete: {value0}."
+
+# | msgid "Select an indicator in this unit."
+msgid "Select a monitoring of this contract."
+msgstr "Seleccione un seguimiento de este contrato."
+
+msgid "Only an approved monitoring supports a recognized obligation."
+msgstr "Solo un seguimiento aprobado respalda una obligación reconocida."
+
+# | msgid ""
+# | "The commitment exceeds what the contract's procurement projected on this "
+# | "budget item. Available: {value0}."
+#, python-brace-format
+msgid "The amount exceeds what the monitoring accepted. Available: {value0}."
+msgstr "El importe excede lo aceptado en el seguimiento. Disponible: {value0}."
+
+# | msgid "An adjustment changes the contract balance, not a plan budget."
+msgid "An adjustment changes a contract balance; choose a contract."
+msgstr "Un ajuste modifica el saldo de un contrato; elija un contrato."
+
+msgid "An adjustment changes the contract balance, not a plan budget."
+msgstr "Un ajuste cambia el saldo del contrato, no un presupuesto del plan."
+
+# | msgid "Optional: evaluate the supplier on one contract."
+msgid "Select the supplier of an expense without a contract."
+msgstr "Seleccione el proveedor del gasto sin contrato."
+
+# | msgid "Describe the authorized execution scope."
+msgid "Describe the expense."
+msgstr "Describa el gasto."
+
+# | msgid "Select the plan budget item that this entry charges."
+msgid "Select the appropriation that this expense charges."
+msgstr "Seleccione la partida a la que se imputa este gasto."
+
+# | msgid "Optional: evaluate the supplier on one contract."
+msgid "A contract entry takes its supplier from the contract."
+msgstr "Un registro de contrato toma el proveedor del contrato."
+
+msgid ""
+"Select a budget item in force, for this fiscal year, of an action served by "
+"the contract."
+msgstr ""
+"Seleccione un ítem presupuestario vigente, de este ejercicio, de una acción "
+"atendida por el contrato."
+
+# | msgid ""
+# | "Select a budget item in force, for this fiscal year, of an action served "
+# | "by the contract."
+msgid "Select a budget item in force for this fiscal year."
+msgstr "Seleccione un ítem presupuestario vigente en este ejercicio fiscal."
+
+# | msgid "The change has no recorded authorization."
+msgid "The plan budget item charges another appropriation."
+msgstr "El ítem presupuestario del plan se imputa a otra partida."
+
+msgid "Select the plan budget item that this entry charges."
+msgstr ""
+"Seleccione el ítem presupuestario del plan al que se imputa este asiento."
+
+# | msgid "Only an approved revision of the plan can be prepared."
+msgid "Select an appropriation of the entry's fiscal year."
+msgstr "Seleccione una partida del ejercicio fiscal del registro."
+
+msgid "Select an appropriation of the contract's unit."
+msgstr "Seleccione una partida de la unidad del contrato."
+
+# | msgid ""
+# | "The commitment exceeds the annual limit of the plan budget item. "
+# | "Available: {value0}."
+#, python-brace-format
+msgid ""
+"The commitment exceeds the available credit of the appropriation. Available: "
+"{value0}."
+msgstr ""
+"El compromiso excede el crédito disponible de la partida. Disponible: "
+"{value0}."
+
+#, python-brace-format
+msgid ""
+"The commitment exceeds the annual limit of the plan budget item. Available: "
+"{value0}."
+msgstr ""
+"El compromiso excede el límite anual del ítem presupuestario del plan. "
+"Disponible: {value0}."
+
+#, python-brace-format
+msgid ""
+"The commitment exceeds what the contract's procurement projected on this "
+"budget item. Available: {value0}."
+msgstr ""
+"El compromiso excede lo que la contratación del contrato proyectó en este "
+"ítem presupuestario. Disponible: {value0}."
+
+msgid "The amount exceeds what this contract has committed on the budget item."
+msgstr ""
+"El importe excede lo que este contrato comprometió en el ítem presupuestario."
+
+msgid ""
+"The payment exceeds what this contract has recognized on the budget item."
+msgstr ""
+"El pago excede lo que este contrato reconoció en el ítem presupuestario."
+
+# | msgid ""
+# | "The amount exceeds what this contract has committed on the budget item."
+msgid "The amount exceeds what this expense has committed."
+msgstr "El importe excede lo comprometido en este gasto."
+
+# | msgid ""
+# | "The payment exceeds what this contract has recognized on the budget item."
+msgid "The payment exceeds what this expense has recognized."
+msgstr "El pago excede lo reconocido en este gasto."
 
 msgid "Chair"
 msgstr "Presidente"
@@ -13181,11 +13755,11 @@ msgid "Select a capability from the diagnosis that grounds this plan."
 msgstr "Seleccione una capacidad del diagnóstico que fundamenta este plan."
 
 msgid ""
-"Budget code such as 3.3.90.40; its prefix sets the economic class (CAPEX/"
-"OPEX)."
+"Authorized credit that funds this item; the planned amounts it funds cannot "
+"exceed it."
 msgstr ""
-"Código presupuestario, como 3.3.90.40; el prefijo define la clase económica "
-"(CAPEX/OPEX)."
+"Crédito autorizado que financia este ítem; los importes planificados que "
+"financia no pueden superarlo."
 
 msgid "Planning budget item"
 msgstr "Tema del presupuesto de planificación"
@@ -13195,6 +13769,15 @@ msgstr "Temas presupuestarios de planificación"
 
 msgid "The financial year shall be in force of the plan."
 msgstr "El ejercicio financiero estará en vigor del plan."
+
+# | msgid "Select a contract of this supplier."
+msgid "Select an appropriation of the item's fiscal year."
+msgstr "Seleccione una partida del ejercicio fiscal del ítem."
+
+# | msgid ""
+# | "Create another tactical plan within the shared strategic authorization"
+msgid "Link appropriations in the tactical plan, not the strategic one."
+msgstr "Vincule partidas en el plan táctico, no en el estratégico."
 
 msgid "Planning critical success factor"
 msgstr "Factor de éxito crítico de la planificación"
@@ -13316,9 +13899,6 @@ msgstr "Los artefactos de planificación no pueden eliminarse."
 
 msgid "In deliberation"
 msgstr "En deliberación"
-
-msgid "Lessons learned"
-msgstr "Lecciones aprendidas"
 
 msgid "Planning monitoring period"
 msgstr "Período de supervisión de la planificación"
@@ -13968,8 +14548,14 @@ msgstr "Aceptar con deducción"
 msgid "Do not accept"
 msgstr "No aceptar"
 
-msgid "Please inform the first day of the reference month."
-msgstr "Informar el primer día del mes de referencia."
+msgid "Periodic (e.g. monthly)"
+msgstr "Periódico (p. ej., mensual)"
+
+msgid "One-off delivery"
+msgstr "Entrega puntual"
+
+msgid "Monitoring type"
+msgstr "Tipo de seguimiento"
 
 msgid "Total deduction decided"
 msgstr "Deducción total decidida"
@@ -13990,26 +14576,31 @@ msgstr ""
 msgid "Evidence snapshot"
 msgstr "Evidencia instantánea"
 
-msgid "Contract performance review"
-msgstr "Examen del desempeño de los contratos"
+msgid "Execution monitoring record"
+msgstr "Registro de seguimiento de la ejecución"
 
-msgid "Contract performance reviews"
-msgstr "Examen del desempeño de los contratos"
+msgid "Execution monitoring records"
+msgstr "Registros de seguimiento de la ejecución"
 
-msgid "Use the first day of the reference month."
-msgstr "Utilice el primer día del mes de referencia."
+msgid "The end of the period cannot precede its start."
+msgstr "El fin del período no puede preceder a su inicio."
+
+msgid "Another periodic monitoring record of this contract covers these dates."
+msgstr ""
+"Otro registro de seguimiento periódico de este contrato ya cubre estas "
+"fechas."
 
 msgid "The deduction cannot exceed the gross value."
 msgstr "La deducción no puede superar el valor bruto."
 
-msgid "An approved contractual review shall record the approval holder."
-msgstr "Un examen contractual aprobado registrará al titular de la aprobación."
+msgid "An approved monitoring record shall identify the approver."
+msgstr "Un registro de seguimiento aprobado debe identificar al aprobador."
 
-msgid "Approved contractual revisions are immutable."
-msgstr "Las revisiones contractuales aprobadas son inmutables."
+msgid "Approved monitoring records are immutable."
+msgstr "Los registros de seguimiento aprobados son inmutables."
 
-msgid "Approved contractual reviews cannot be deleted."
-msgstr "Los exámenes contractuales aprobados no pueden eliminarse."
+msgid "Approved monitoring records cannot be deleted."
+msgstr "Los registros de seguimiento aprobados no pueden eliminarse."
 
 msgid "Fulfilled"
 msgstr "Cumplido"
@@ -14282,9 +14873,6 @@ msgstr "Regularizar hasta"
 msgid "Evidence of deliberation"
 msgstr "Pruebas de deliberación"
 
-msgid "Authorized"
-msgstr "Autorizados"
-
 msgid "Denied"
 msgstr "Denegado"
 
@@ -14487,6 +15075,9 @@ msgstr "Verificación de la mejora registrada."
 msgid "Check result of improvement"
 msgstr "Resultado de la mejora"
 
+msgid "On track"
+msgstr "En plazo"
+
 msgid "Off track"
 msgstr "Atrasado"
 
@@ -14541,6 +15132,13 @@ msgstr "Analizar solución y alternativas"
 
 msgid "Assessment completed."
 msgstr "Evaluación completada."
+
+msgid ""
+"Project the disbursement of this procurement on each budget item it will "
+"use: one allocation per fiscal year and category."
+msgstr ""
+"Proyecte el desembolso de esta contratación en cada ítem presupuestario que "
+"usará: una asignación por ejercicio y categoría."
 
 msgid "Allocation saved."
 msgstr "Asignación guardada."
@@ -14732,6 +15330,14 @@ msgstr "Contratado el"
 
 msgid "Cancelled on"
 msgstr "Cancelado el"
+
+# | msgid "Execute contractual imports"
+msgid "Expected contract start"
+msgstr "Inicio previsto del contrato"
+
+msgid "Spreads the projected disbursement over the months of the fiscal year."
+msgstr ""
+"Distribuye el desembolso proyectado entre los meses del ejercicio fiscal."
 
 msgid "Record the demand request document."
 msgstr "Registre el documento de solicitud de la necesidad."
@@ -15143,9 +15749,6 @@ msgstr "Pendiente de confirmación"
 msgid "Implanted — Waits Accepted"
 msgstr "Implantados — Se aceptan las esperas"
 
-msgid "Available"
-msgstr "Disponible"
-
 msgid "Reverted"
 msgstr "Revertido"
 
@@ -15203,9 +15806,6 @@ msgstr "Los pasos realizados son inmutables; añadir otro paso."
 
 msgid "Stage"
 msgstr "Etapa"
-
-msgid "Item"
-msgstr "Elemento"
 
 msgid "Stage item"
 msgstr "Tema de la etapa"
@@ -15477,6 +16077,12 @@ msgstr "Uno o más servicios informados no existen."
 msgid "A block needs its legal basis and reason (Lei 14.133, art. 156)."
 msgstr ""
 "El impedimento necesita su base legal y su motivo (Ley 14.133, art. 156)."
+
+msgid "Use the close action to close the contract."
+msgstr "Use la acción de cierre para cerrar el contrato."
+
+msgid "The contract phase follows its signature."
+msgstr "La fase del contrato se determina por su firma."
 
 msgid ""
 "Use the close action to close the contract, so the reason and warnings are "
@@ -15879,8 +16485,8 @@ msgstr "Aprobar revisión"
 msgid "Revoke policy"
 msgstr "Revocar política"
 
-msgid "Prepare contractual review"
-msgstr "Preparar evaluación contractual"
+msgid "Prepare monitoring record"
+msgstr "Preparar registro de seguimiento"
 
 msgid "Verify effectiveness"
 msgstr "Verificar eficacia"
@@ -16623,24 +17229,12 @@ msgid "Active"
 msgstr "Activos"
 
 msgctxt "contract status tab"
-msgid "Renewal"
-msgstr "En renovación"
-
-msgctxt "contract status tab"
-msgid "New procurement"
-msgstr "Nuevas adquisiciones"
-
-msgctxt "contract status tab"
-msgid "Will not renew"
-msgstr "No se renovarán"
+msgid "Suspended"
+msgstr "Suspendidos"
 
 msgctxt "contract status tab"
 msgid "Closed"
 msgstr "Cerrados"
-
-msgctxt "contract status tab"
-msgid "Suspended"
-msgstr "Suspendidos"
 
 msgctxt "contract status tab"
 msgid "All"
@@ -16653,10 +17247,10 @@ msgstr[0] "Hay {value0} obligación pendiente."
 msgstr[1] "Hay {value0} obligaciones pendientes."
 
 #, python-brace-format
-msgid "There is {value0} open performance review."
-msgid_plural "There are {value0} open performance reviews."
-msgstr[0] "Hay {value0} examen de desempeño abierto."
-msgstr[1] "Hay {value0} exámenes de desempeño abiertos."
+msgid "There is {value0} open monitoring record."
+msgid_plural "There are {value0} open monitoring records."
+msgstr[0] "Hay {value0} registro de seguimiento abierto."
+msgstr[1] "Hay {value0} registros de seguimiento abiertos."
 
 #, python-brace-format
 msgid "There is an unsettled amount of {value0}."
@@ -16670,6 +17264,12 @@ msgstr "El contrato ya está cerrado."
 
 msgid "Please state the reason for closing the contract."
 msgstr "Indique el motivo del cierre del contrato."
+
+msgid ""
+"The final report needs the achievement of objectives and the lessons learned."
+msgstr ""
+"El informe final necesita el logro de los objetivos y las lecciones "
+"aprendidas."
 
 msgid "Only a closed contract can be reopened."
 msgstr "Solo se puede reabrir un contrato cerrado."
@@ -16907,6 +17507,22 @@ msgstr "Acciones de proveedores vencidas"
 msgid "Average supplier score"
 msgstr "Puntuación media de los proveedores"
 
+# | msgid "Plan approval authority"
+msgid "Planned above authorized"
+msgstr "Planificado por encima de lo autorizado"
+
+# | msgid "Commitment / action"
+msgid "Commitment short of the projection"
+msgstr "Compromiso inferior a la proyección"
+
+# | msgid "Payment procedure"
+msgid "Payment overdue"
+msgstr "Pago vencido"
+
+# | msgid "Budget and capacity limits"
+msgid "Budget and finance alerts"
+msgstr "Alertas de presupuesto y finanzas"
+
 #, python-brace-format
 msgid "{value0} and subordinated units"
 msgstr "{value0} unidades subordinadas"
@@ -17007,14 +17623,8 @@ msgstr "Procedimientos"
 msgid "Outstanding items"
 msgstr "Pendientes"
 
-msgid "Committed"
-msgstr "Comprometido"
-
 msgid "Recognized obligations"
 msgstr "Obligaciones reconocidas"
-
-msgid "Paid"
-msgstr "Pagado"
 
 msgid "Available balance"
 msgstr "Saldo disponible"
@@ -17051,6 +17661,170 @@ msgstr "El PDF es inválido o dañado."
 
 msgid "PDFs with active content or embedded files are not accepted."
 msgstr "PDFs con contenido activo o archivos incrustados no son aceptados."
+
+#, python-brace-format
+msgid ""
+"Planned amounts exceed appropriation {value0}: authorized {value1}, planned "
+"{value2}."
+msgstr ""
+"Los importes planificados exceden la partida {value0}: autorizado {value1}, "
+"planificado {value2}."
+
+# | msgid "Export contracts"
+msgid "Expenses without a contract"
+msgstr "Gastos sin contrato"
+
+# | msgid "Procurement process"
+msgid "Procurements in progress"
+msgstr "Adquisiciones en curso"
+
+# | msgid "The {value0} line has {value1} fields; {value2} were expected."
+#, python-brace-format
+msgid "Appropriation {value0} plans {value1} against {value2} authorized."
+msgstr "La partida {value0} planifica {value1} frente a {value2} autorizado."
+
+#, python-brace-format
+msgid ""
+"Contract {value0} expects {value1} this year but committed {value2}; "
+"reinforce the commitment."
+msgstr ""
+"El contrato {value0} prevé {value1} este año pero comprometió {value2}; "
+"refuerce el compromiso."
+
+# | msgid "{value0} {value1} Review before saving."
+#, python-brace-format
+msgid "{value0}: {value1} recognized and overdue for payment."
+msgstr "{value0}: {value1} reconocido y con pago vencido."
+
+msgid "COMMITMENT, SETTLEMENT, PAYMENT or REVERSAL."
+msgstr ""
+"COMMITMENT (compromiso), SETTLEMENT (obligación reconocida), PAYMENT (pago) "
+"o REVERSAL (reversión)."
+
+msgid "Document number in the accounting system."
+msgstr "Número del documento en el sistema contable."
+
+# | msgid "Invalid date; use YYYY-MM-DD."
+msgid "Date as YYYY-MM-DD."
+msgstr "Fecha en formato AAAA-MM-DD."
+
+msgid "Positive amount with a dot as decimal separator."
+msgstr "Importe positivo con punto como separador decimal."
+
+# | msgid "Leave blank to use the year of the release date."
+msgid "Optional; defaults to the year of the date."
+msgstr "Opcional; por defecto, el año de la fecha."
+
+msgid ""
+"Contract number as NUMBER/YEAR; leave blank for an expense without a "
+"contract."
+msgstr ""
+"Número del contrato como NÚMERO/AÑO; déjelo en blanco para un gasto sin "
+"contrato."
+
+msgid "Without a contract: tax identifier of a registered supplier."
+msgstr "Sin contrato: identificador fiscal de un proveedor registrado."
+
+msgid "Without a contract: what was bought."
+msgstr "Sin contrato: lo que se adquirió."
+
+# | msgid "Supply conditions require a contract."
+msgid "Appropriation code; required without a contract."
+msgstr "Código de la partida; obligatorio sin contrato."
+
+msgid "Optional: plan action code of the budget item."
+msgstr "Opcional: código de la acción del plan del ítem presupuestario."
+
+msgid "Optional: budget line detail of the budget item."
+msgstr "Opcional: detalle de la línea del ítem presupuestario."
+
+# | msgid "Recognized obligations"
+msgid "Recognized obligations: month as YYYY-MM."
+msgstr "Obligaciones reconocidas: mes en formato AAAA-MM."
+
+# | msgid "Only a reversal can refer to an original entry."
+msgid "Reversals: reference of the original entry."
+msgstr "Reversiones: referencia del registro original."
+
+# | msgid "Case reference"
+msgid "Optional case reference."
+msgstr "Referencia del expediente, opcional."
+
+# | msgid "Operational events"
+msgid "Optional notes."
+msgstr "Notas, opcional."
+
+#, python-brace-format
+msgid "The {value0} line has {value1} fields; {value2} were expected."
+msgstr "La línea {value0} tiene {value1} campos; se esperaba {value2}."
+
+# | msgid "Import at most {value0} needs at a time."
+#, python-brace-format
+msgid "Import at most {value0} entries at a time."
+msgstr "Importe como máximo {value0} registros a la vez."
+
+#, python-brace-format
+msgid "Structurally invalid CSV near line {value0}."
+msgstr "Structurally invalid CSV cerca de la línea {value0}."
+
+# | msgid "The file has no need to import."
+msgid "The file has no entries to import."
+msgstr "El archivo no tiene registros para importar."
+
+#, python-brace-format
+msgid "The CSV header must contain the columns: {value0}."
+msgstr "La cabecera del CSV debe contener las columnas: {value0}."
+
+# | msgid "Need {value0}: {value1}"
+#, python-brace-format
+msgid "Invalid {value0}: {value1}."
+msgstr "{value0} no válido: {value1}."
+
+# | msgid "Invalid note for {value0}."
+#, python-brace-format
+msgid "Invalid entry type: {value0}."
+msgstr "Tipo de registro no válido: {value0}."
+
+# | msgid "Invalid note for {value0}."
+#, python-brace-format
+msgid "Invalid amount: {value0}."
+msgstr "Importe no válido: {value0}."
+
+# | msgid "Update"
+msgid "date"
+msgstr "fecha"
+
+msgid "accrual month"
+msgstr "mes de devengo"
+
+# | msgid "Contract {value0}"
+#, python-brace-format
+msgid "Contract not found: {value0}."
+msgstr "Contrato no encontrado: {value0}."
+
+# | msgid "Invalid note for {value0}."
+#, python-brace-format
+msgid "Supplier not found: {value0}."
+msgstr "Proveedor no encontrado: {value0}."
+
+# | msgid "Publication returned: {value0}"
+#, python-brace-format
+msgid "Appropriation not found: {value0}."
+msgstr "Partida no encontrada: {value0}."
+
+# | msgid "Set unit of {value0}"
+#, python-brace-format
+msgid "Budget item not found: {value0}."
+msgstr "Ítem presupuestario no encontrado: {value0}."
+
+# | msgid "Original instrument value."
+#, python-brace-format
+msgid "Original entry not found: {value0}."
+msgstr "Registro original no encontrado: {value0}."
+
+# | msgid "The contract is outside the scope of your unit."
+msgid "The appropriation is outside the scope of your unit."
+msgstr "La partida está fuera del ámbito de su unidad."
 
 msgid "Risk Event"
 msgstr "Acto de riesgo"
@@ -17471,14 +18245,6 @@ msgstr "Este archivo ya ha sido enviado antes."
 msgid "The CSV header contains duplicate columns."
 msgstr "El encabezado CSV contiene columnas duplicadas."
 
-#, python-brace-format
-msgid "The {value0} line has {value1} fields; {value2} were expected."
-msgstr "La línea {value0} tiene {value1} campos; se esperaba {value2}."
-
-#, python-brace-format
-msgid "Structurally invalid CSV near line {value0}."
-msgstr "Structurally invalid CSV cerca de la línea {value0}."
-
 msgid "The CSV header does not contain the expected contractual columns."
 msgstr "El encabezado CSV no contiene las columnas contractuales previstas."
 
@@ -17670,17 +18436,14 @@ msgstr "Sólo se puede reasignar una medición de revisión."
 msgid "Measurement allocated for revision: {value0}"
 msgstr "Medición asignada para la revisión: {value0}"
 
-msgid ""
-"Measurements shall be terminated in the reference month of the contractual "
-"review."
-msgstr ""
-"Las medidas se terminarán en el mes de referencia del examen contractual."
+msgid "Measurements shall end within the monitoring period."
+msgstr "Las mediciones deben terminar dentro del período de seguimiento."
 
 msgid ""
-"A measurement is already linked to another contractual review submitted or "
-"approved."
+"A measurement is already linked to another submitted or approved monitoring "
+"record."
 msgstr ""
-"Una medición ya está vinculada a otro examen contractual presentado o "
+"Una medición ya está vinculada a otro registro de seguimiento presentado o "
 "aprobado."
 
 msgid "All connected measurements shall be approved."
@@ -17695,14 +18458,17 @@ msgstr ""
 "Justifique las deducciones que difieren de los rangos de los indicadores: "
 "{codes}."
 
-msgid "Justify the total deduction decided for the review."
-msgstr "Justifique la deducción total decidida para la revisión."
+msgid "Justify the total deduction decided for the monitoring record."
+msgstr ""
+"Justifique la deducción total decidida para el registro de seguimiento."
 
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "La suma de las deducciones no puede exceder el valor bruto."
 
-msgid "A review with deductions cannot recommend full acceptance."
-msgstr "Una revisión con deducciones no puede recomendar la aceptación total."
+msgid "A monitoring record with deductions cannot recommend full acceptance."
+msgstr ""
+"Un registro de seguimiento con deducciones no puede recomendar la aceptación "
+"total."
 
 msgid ""
 "The recommendation to accept with deduction requires a deduction amount."
@@ -17710,46 +18476,46 @@ msgstr ""
 "La recomendación de aceptar con deducción requiere el importe de la "
 "deducción."
 
-msgid "Only an editable contractual review can be submitted."
-msgstr "Sólo se puede presentar una revisión contractual editable."
+msgid "Only an editable monitoring record can be submitted."
+msgstr "Solo se puede presentar un registro de seguimiento editable."
 
-msgid "Only those who have prepared the contractual review can submit it."
-msgstr "Sólo los que han preparado el examen contractual pueden presentarlo."
+msgid "Only those who prepared the monitoring record can submit it."
+msgstr "Solo quien preparó el registro de seguimiento puede presentarlo."
 
-msgid "The user cannot submit contractual revisions in this scope."
-msgstr "El usuario no puede presentar revisiones contractuales en este ámbito."
-
-#, python-brace-format
-msgid "Contract revision pending review: {value0}"
-msgstr "Revisión del contrato pendiente de revisión: {value0}"
+msgid "The user cannot submit monitoring records in this scope."
+msgstr "El usuario no puede presentar registros de seguimiento en este ámbito."
 
 #, python-brace-format
-msgid "{value0} submitted the monthly contractual review."
-msgstr "{value0} presentaron el examen mensual por contrata."
-
-msgid "Only a contractual review under review can be returned."
-msgstr "Sólo se puede devolver un examen contractual en examen."
+msgid "Monitoring record pending review: {value0}"
+msgstr "Registro de seguimiento pendiente de revisión: {value0}"
 
 #, python-brace-format
-msgid "Returned contractual revision: {value0}"
-msgstr "Revisión contractual devuelta: {value0}"
+msgid "{value0} submitted the monitoring record."
+msgstr "{value0} presentó el registro de seguimiento."
 
-msgid "Only a contractual review under review can be approved."
-msgstr "Sólo se puede aprobar un examen contractual en examen."
+msgid "Only a monitoring record under review can be returned."
+msgstr "Solo se puede devolver un registro de seguimiento en revisión."
 
 #, python-brace-format
-msgid "Approved contractual revision: {value0}"
-msgstr "Revisión contractual aprobada: {value0}"
+msgid "Monitoring record returned: {value0}"
+msgstr "Registro de seguimiento devuelto: {value0}"
+
+msgid "Only a monitoring record under review can be approved."
+msgstr "Solo se puede aprobar un registro de seguimiento en revisión."
+
+#, python-brace-format
+msgid "Monitoring record approved: {value0}"
+msgstr "Registro de seguimiento aprobado: {value0}"
 
 msgid "The calculation memory was approved and frozen."
 msgstr "La memoria de cálculo fue aprobada y congelada."
 
-msgid "Only a contractual review under review can be reassigned."
-msgstr "Sólo se puede reasignar un examen contractual en examen."
+msgid "Only a monitoring record under review can be reassigned."
+msgstr "Solo se puede reasignar un registro de seguimiento en revisión."
 
 #, python-brace-format
-msgid "Contract revision allocated for review: {value0}"
-msgstr "Revisión del contrato asignada para su examen: {value0}"
+msgid "Monitoring record assigned for review: {value0}"
+msgstr "Registro de seguimiento asignado para revisión: {value0}"
 
 msgid "Only an editable plan can be submitted."
 msgstr "Sólo se puede presentar un plan editable."
@@ -18973,6 +19739,31 @@ msgstr ""
 msgid "Consolidate the current technical assessment before proceeding."
 msgstr "Consolide el dictamen técnico actual antes de continuar."
 
+#, python-format
+msgid ""
+"The budget of action %(action)s for %(year)s is below the %(amount)s already "
+"committed."
+msgstr ""
+"El presupuesto de la acción %(action)s para %(year)s está por debajo de los "
+"%(amount)s ya comprometidos."
+
+#, python-format
+msgid ""
+"The budget of action %(action)s for %(year)s is below the %(amount)s "
+"projected by procurements in supplier selection or contracted."
+msgstr ""
+"El presupuesto de la acción %(action)s para %(year)s está por debajo de los "
+"%(amount)s proyectados por contrataciones en selección de proveedor o "
+"contratadas."
+
+#, python-format
+msgid ""
+"Keep the budget of action %(action)s for %(year)s: contracts or procurements "
+"use it."
+msgstr ""
+"Mantenga el presupuesto de la acción %(action)s para %(year)s: contratos o "
+"contrataciones lo utilizan."
+
 msgid "Annual planning allocations cannot be negative."
 msgstr "Las asignaciones anuales de planificación no pueden ser negativas."
 
@@ -19073,9 +19864,21 @@ msgstr "La acción no cubre la necesidad de esta adquisición."
 msgid "Specify the authorized scope and positive annual amount."
 msgstr "Indique el alcance autorizado y el importe anual positivo."
 
-msgid "Procurement allocations exceed the action's annual authorization."
+#, python-format
+msgid ""
+"Distribute the allocation of action %(action)s for %(year)s among its budget "
+"items."
 msgstr ""
-"Las asignaciones de adquisiciones superan la autorización anual de la acción."
+"Distribuya la asignación de la acción %(action)s para %(year)s entre sus "
+"ítems presupuestarios."
+
+#, python-format
+msgid ""
+"Procurement allocations exceed the %(category)s budget of action %(action)s "
+"for %(year)s."
+msgstr ""
+"Las asignaciones de contrataciones superan el presupuesto de %(category)s de "
+"la acción %(action)s para %(year)s."
 
 msgid "Every participating need requires an authorized allocation."
 msgstr "Toda necesidad participante requiere una asignación autorizada."
@@ -19260,10 +20063,6 @@ msgstr "Importe como máximo {value0} necesidades a la vez."
 
 msgid "The file has no need to import."
 msgstr "El archivo no tiene necesidades para importar."
-
-#, python-brace-format
-msgid "The CSV header must contain the columns: {value0}."
-msgstr "La cabecera del CSV debe contener las columnas: {value0}."
 
 #, python-brace-format
 msgid "Line {value0}: unit {value1} is not one you can contribute for."
@@ -20253,12 +21052,12 @@ msgstr "Complete y envíe"
 msgid "Measurement · {value0} · {value1}"
 msgstr "Medición · {value0} · {value1}"
 
-msgid "Review contractual review"
-msgstr "Examen por contrata"
+msgid "Review monitoring record"
+msgstr "Revisar registro de seguimiento"
 
 #, python-brace-format
-msgid "Contract revision · {value0} · {value1}"
-msgstr "Revisión del contrato · {value0} · {value1}"
+msgid "Monitoring record · {value0} · {value1}"
+msgstr "Registro de seguimiento · {value0} · {value1}"
 
 msgid "Decide Change"
 msgstr "Decidir cambios"
@@ -20514,18 +21313,18 @@ msgstr ""
 "importe bruto y la justificación de la evaluación."
 
 msgid ""
-"Approve contract-linked service measurements before preparing the "
-"contractual review."
+"Approve contract-linked service measurements before preparing the monitoring "
+"record."
 msgstr ""
 "Apruebe las mediciones de servicio vinculadas al contrato antes de preparar "
-"la evaluación contractual."
+"el registro de seguimiento."
 
 msgid ""
-"A review already exists for this contract and month. Open the existing "
-"review."
+"A monitoring record already exists for this contract and month. Open the "
+"existing record."
 msgstr ""
-"Ya existe una evaluación para este contrato y mes. Abra la evaluación "
-"existente."
+"Ya existe un registro de seguimiento para este contrato y mes. Abra el "
+"registro existente."
 
 msgid "Planning review"
 msgstr "Evaluación de la planificación"
@@ -20550,10 +21349,9 @@ msgid "The scope of an evaluated change is unchangeable."
 msgstr "El alcance de un cambio evaluado es invariable."
 
 msgid ""
-"Measurements of a contractual review submitted or approved shall be "
-"immutable."
+"Measurements of a submitted or approved monitoring record are immutable."
 msgstr ""
-"Las mediciones de un examen contractual presentado o aprobado serán "
+"Las mediciones de un registro de seguimiento presentado o aprobado son "
 "inmutables."
 
 msgid "The SCF mapping of a submitted review is unchangeable."
@@ -23431,9 +24229,6 @@ msgstr "Presupuesto anual"
 msgid "Planned budget by economic class"
 msgstr "Presupuesto previsto por clase económica"
 
-msgid "Total"
-msgstr "Total"
-
 msgid "Contract renewal schedule"
 msgstr "Calendario de renovaciones contractuales"
 
@@ -24351,6 +25146,14 @@ msgid_plural "found"
 msgstr[0] "encontrados"
 msgstr[1] "encontrados"
 
+# | msgid "Operational projection unit"
+msgid "Accrual projection"
+msgstr "Devengo"
+
+# | msgid "Last flow"
+msgid "Cash flow"
+msgstr "Flujo de caja"
+
 #, python-format
 msgid "%(label)s flow"
 msgstr "Flujo de %(label)s"
@@ -24422,6 +25225,9 @@ msgstr "Nueva etapa"
 msgid "reason required"
 msgstr "motivo obligatorio"
 
+msgid "Final report"
+msgstr "Informe final"
+
 msgid ""
 "Retiring requires ending agreements, rules, improvements, projects and "
 "dependencies that still rely on this item."
@@ -24478,6 +25284,10 @@ msgstr "Ejecución presupuestaria"
 
 msgid "Executed"
 msgstr "Ejecutados"
+
+# | msgid "Of which by contracts (committed / recognized)"
+msgid "Of which in the ledger (committed / recognized)"
+msgstr "De los cuales registrados (comprometido / reconocido)"
 
 #, python-format
 msgid "Executed (%%)"
@@ -26328,9 +27138,6 @@ msgstr "Mostrar"
 msgid "Reason / evidence"
 msgstr "Motivo / evidencia"
 
-msgid "Reversal"
-msgstr "Reversión"
-
 msgid "Reversed"
 msgstr "Revertido"
 
@@ -27240,8 +28047,14 @@ msgstr "Pendientes del registro:"
 msgid "Balance available"
 msgstr "Saldo disponible"
 
+msgid "Open document"
+msgstr "Abrir documento"
+
 msgid "Subject matter and proceedings"
 msgstr "Asunto: asuntos y procedimientos"
+
+msgid "Based on the performance evaluation"
+msgstr "Con base en la evaluación de desempeño"
 
 msgid "Renewal initiated"
 msgstr "Renovación iniciada"
@@ -27263,6 +28076,59 @@ msgstr "Nadie responsable."
 
 msgid "No entries."
 msgstr "Sin registros."
+
+# | msgid "Locate in schedule: %(value0)s"
+#, python-format
+msgid "Monthly schedule %(year)s"
+msgstr "Cronograma mensual %(year)s"
+
+msgid ""
+"Expected accrual per month: recognized obligations replace the contract's "
+"monthly rate or an adjusted month."
+msgstr ""
+"Devengo previsto por mes: las obligaciones reconocidas sustituyen la cuota "
+"mensual del contrato o un mes ajustado."
+
+# | msgid "Adjustment"
+msgid "Adjust month"
+msgstr "Ajustar mes"
+
+# | msgid "Actual"
+msgid "actual"
+msgstr "real"
+
+# | msgid "Adjustment"
+msgid "adjusted month"
+msgstr "mes ajustado"
+
+# | msgid "Report forecast"
+msgid "forecast"
+msgstr "previsto"
+
+# | msgid "changes awaiting decision"
+msgid "past month awaiting recognition"
+msgstr "mes pasado pendiente de reconocimiento"
+
+msgid "Plan budget charged"
+msgstr "Presupuesto del plan imputado"
+
+msgid ""
+"Annual budget of the plan actions served by this contract. Commitments "
+"cannot exceed the limit, which all contracts of the action share."
+msgstr ""
+"Presupuesto anual de las acciones del plan atendidas por este contrato. Los "
+"compromisos no pueden exceder el límite, que comparten todos los contratos "
+"de la acción."
+
+msgid "Limit"
+msgstr "Límite"
+
+# | msgid "Committed"
+msgid "Committed (all contracts)"
+msgstr "Comprometido (todos los contratos)"
+
+msgid "Committed by this contract"
+msgstr "Comprometido por este contrato"
 
 msgid "Accrued"
 msgstr "Devengado"
@@ -27289,18 +28155,12 @@ msgstr "· peso"
 msgid "No contractual indicator."
 msgstr "No hay indicador contractual."
 
-msgid "Monthly contractual revisions"
-msgstr "Resoluciones contractuales mensuales"
-
 msgid ""
 "Consolidation of measurements, deductions and recommendation of acceptance."
 msgstr "Consolidación de medidas, deducciones y recomendación de aceptación."
 
 msgid "See in the consolidated list"
 msgstr "Véase en la lista consolidada"
-
-msgid "New contractual review"
-msgstr "Nuevo examen contractual"
 
 msgid "Ready by"
 msgstr "Listo"
@@ -27329,8 +28189,8 @@ msgstr "Deducciones distintas de los rangos de los indicadores:"
 msgid "evidence"
 msgstr "pruebas"
 
-msgid "No contractual revisions registered."
-msgstr "No se registraron revisiones contractuales."
+msgid "No monitoring records registered."
+msgstr "No hay registros de seguimiento."
 
 msgid "This contract comprises the lots awarded to it."
 msgstr "Este contrato comprende los lotes que se le adjudicaron."
@@ -27359,9 +28219,6 @@ msgstr "No se encontraron contratos para los filtros activos."
 msgid "No contract found."
 msgstr "No hay contrato encontrado."
 
-msgid "Contractual reviews"
-msgstr "Exámenes contractuales"
-
 msgid ""
 "Follow measurements, deductions, recommendations and approvals among all "
 "contracts of your scope."
@@ -27373,10 +28230,11 @@ msgid "Choose the contract"
 msgstr "Elija el contrato"
 
 msgid ""
-"The contractual review will be created in the context of the selected "
+"The monitoring record will be created in the context of the selected "
 "contract."
 msgstr ""
-"El examen contractual se creará en el contexto del contrato seleccionado."
+"El registro de seguimiento se creará en el contexto del contrato "
+"seleccionado."
 
 msgid "My acting"
 msgstr "Mi actuación"
@@ -27387,8 +28245,8 @@ msgstr "Todas las unidades"
 msgid "All contracts"
 msgstr "Todos los contratos"
 
-msgid "No contractual revision matches the selected filters."
-msgstr "Ninguna revisión contractual coincide con los filtros seleccionados."
+msgid "No monitoring record matches the selected filters."
+msgstr "Ningún registro de seguimiento coincide con los filtros seleccionados."
 
 msgid "Panel context"
 msgstr "Contexto del Grupo Especial"
@@ -27474,6 +28332,207 @@ msgstr "Gastos"
 
 msgid "No exports match the filters."
 msgstr "No hay exportaciones que coincidan con los filtros."
+
+msgid "Recognized (accrued)"
+msgstr "Reconocido (devengado)"
+
+# | msgid "Effective"
+msgid "Effect"
+msgstr "Efecto"
+
+# | msgid "No events."
+msgid "No movements."
+msgstr "Sin modificaciones."
+
+# | msgid "Plan budget item"
+msgid "Plan budget items funded"
+msgstr "Ítems presupuestarios del plan financiados"
+
+# | msgid "No undecided need is ranked below this position."
+msgid "No plan budget item in force is linked to this appropriation."
+msgstr "Ningún ítem presupuestario vigente está vinculado a esta partida."
+
+# | msgid "Contracts and suppliers"
+msgid "Contract or supplier"
+msgstr "Contrato o proveedor"
+
+# | msgid "Executed outside contracts"
+msgid "Expected expenses without a contract"
+msgstr "Gastos previstos sin contrato"
+
+# | msgid "No recorded exercise."
+msgid "No expected expenses."
+msgstr "Sin gastos previstos."
+
+# | msgid "· expected return"
+msgid "Add expected expense"
+msgstr "Añadir gasto previsto"
+
+msgid ""
+"Credit authorized per fiscal year: what plans may plan and commitments may "
+"consume."
+msgstr ""
+"Crédito autorizado por ejercicio fiscal: lo que los planes pueden planificar "
+"y los compromisos consumir."
+
+# | msgid "Export SVG"
+msgid "Export XLSX"
+msgstr "Exportar XLSX"
+
+# | msgid "No training action recorded in the staff plan."
+msgid "No appropriation recorded for this fiscal year."
+msgstr "No hay partidas registradas para este ejercicio fiscal."
+
+msgid ""
+"Commitments of earlier fiscal years still unpaid on 1 January: what was "
+"already recognized, what was paid or cancelled during the year, and what "
+"remains."
+msgstr ""
+"Compromisos de ejercicios anteriores aún impagos el 1 de enero: lo ya "
+"reconocido, lo pagado o cancelado durante el año y lo pendiente."
+
+# | msgid "Pending acceptance"
+msgid "Opening balance"
+msgstr "Saldo inicial"
+
+msgid "Of which recognized"
+msgstr "De los cuales reconocidos"
+
+# | msgid "Of which by contracts (committed / recognized)"
+msgid "Of which not recognized"
+msgstr "De los cuales no reconocidos"
+
+# | msgid "Recorded with the operation"
+msgid "Recognized in the year"
+msgstr "Reconocido en el año"
+
+# | msgid "Open the gear"
+msgid "Paid in the year"
+msgstr "Pagado en el año"
+
+# | msgid "Cancelled by"
+msgid "Cancelled in the year"
+msgstr "Cancelado en el año"
+
+# | msgid "Closing note"
+msgid "Closing balance"
+msgstr "Saldo final"
+
+msgid "No commitment carried over into this fiscal year."
+msgstr "Ningún compromiso de ejercicios anteriores en este ejercicio fiscal."
+
+msgid ""
+"Commitments, recognized obligations and payments of contracts and of "
+"expenses without a contract. Contract entries are recorded on the contract."
+msgstr ""
+"Compromisos, obligaciones reconocidas y pagos de contratos y de gastos sin "
+"contrato. Los registros de contrato se registran en el contrato."
+
+# | msgid "Financial entries"
+msgid "Export financial entries"
+msgstr "Exportar registros financieros"
+
+# | msgid "Export CSV"
+msgid "Import CSV"
+msgstr "Importar CSV"
+
+# | msgid "Return for adjustments"
+msgid "Remove adjustment"
+msgstr "Eliminar ajuste"
+
+# | msgid "Report forecast"
+msgid "Remove forecast"
+msgstr "Eliminar previsión"
+
+msgid ""
+"Load commitments, recognized obligations, payments and reversals exported by "
+"the accounting system. Every row follows the same rules as the form; the "
+"file is imported only when all rows are accepted."
+msgstr ""
+"Cargue compromisos, obligaciones reconocidas, pagos y reversiones exportados "
+"por el sistema contable. Cada fila sigue las mismas reglas que el "
+"formulario; el archivo solo se importa cuando se aceptan todas las filas."
+
+# | msgid "CSV file"
+msgid "Check file"
+msgstr "Verificar archivo"
+
+msgid "Nothing was imported. Correct the rows below and send the file again."
+msgstr ""
+"No se importó nada. Corrija las filas siguientes y envíe el archivo de nuevo."
+
+msgid "All rows are valid. Send the file with Import to record them."
+msgstr ""
+"Todas las filas son válidas. Envíe el archivo con Importar para registrarlas."
+
+msgid ""
+"UTF-8 CSV separated by semicolons or commas. Required: entry_type, "
+"reference, occurred_on and amount."
+msgstr ""
+"CSV en UTF-8 separado por punto y coma o coma. Obligatorias: entry_type, "
+"reference, occurred_on y amount."
+
+msgid ""
+"IT appropriations, their execution from commitment to payment, and the "
+"projected accrual and cash flow. Personnel costs are managed elsewhere."
+msgstr ""
+"Partidas presupuestarias de TIC, su ejecución del compromiso al pago y las "
+"proyecciones de devengo y de caja. Los gastos de personal se gestionan "
+"aparte."
+
+# | msgid "Available quantity"
+msgid "Available to commit"
+msgstr "Disponible para comprometer"
+
+# | msgid "Executioner disabled."
+msgid "Execution of the fiscal year"
+msgstr "Ejecución del ejercicio fiscal"
+
+# | msgid "Planning template"
+msgid "Planned in the plans in force"
+msgstr "Planificado en los planes vigentes"
+
+msgid "Record the authorized credit to follow its commitment and payment."
+msgstr "Registre el crédito autorizado para seguir su compromiso y pago."
+
+msgid "Attention"
+msgstr "Atención"
+
+msgid "No overdue payments, commitment shortfalls or appropriations exceeded."
+msgstr "Sin pagos vencidos, compromisos insuficientes ni partidas excedidas."
+
+#, python-format
+msgid ""
+"Expenses in the month the payment leaves: actual payments in past months; "
+"recognized obligations awaiting payment and forecast accruals %(days)s days "
+"after recognition in the coming months."
+msgstr ""
+"Gastos en el mes en que sale el pago: pagos reales en los meses pasados; "
+"obligaciones reconocidas pendientes de pago y devengos previstos %(days)s "
+"días después del reconocimiento en los próximos meses."
+
+msgid ""
+"Expenses in the month the service or goods are delivered: recognized "
+"obligations by accrual month, otherwise the contract's monthly rate or its "
+"adjusted month, and procurements in progress from their expected start."
+msgstr ""
+"Gastos en el mes en que se entregan el servicio o los bienes: obligaciones "
+"reconocidas por mes de devengo; en su defecto, la cuota mensual del contrato "
+"o el mes ajustado, y las adquisiciones en curso desde su inicio previsto."
+
+msgid "Legend:"
+msgstr "Leyenda:"
+
+# | msgid "No projects on this page."
+msgid "Nothing projected for this fiscal year."
+msgstr "Nada proyectado para este ejercicio fiscal."
+
+# | msgid "Simulate"
+msgid "Cumulative"
+msgstr "Acumulado"
+
+msgid "Add expected expense without a contract"
+msgstr "Añadir gasto previsto sin contrato"
 
 msgid ""
 "Holidays and other non-working days (or exceptional working days) used by "
@@ -27636,6 +28695,19 @@ msgstr ""
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Los campos obligatorios están marcados con un asterisco (*)."
+
+msgid "Choose the reference month to load its eligible approved measurements."
+msgstr ""
+"Elija el mes de referencia para cargar las mediciones aprobadas disponibles."
+
+msgid "Load measurements for the month"
+msgstr "Cargar mediciones del mes"
+
+msgid ""
+"Could not load measurements. Check the month and try again before saving."
+msgstr ""
+"No se pudieron cargar las mediciones. Compruebe el mes e inténtelo de nuevo "
+"antes de guardar."
 
 msgid "Deductions by measurement (saved values)"
 msgstr "Deducciones por medición (valores guardados)"
@@ -27822,8 +28894,8 @@ msgstr "Proyectos y tareas"
 msgid "Decisions and risks"
 msgstr "Decisiones y riesgos"
 
-msgid "Indicators, IMR and contractual review"
-msgstr "Indicadores, IMR y examen contractual"
+msgid "Indicators, IMR and execution monitoring"
+msgstr "Indicadores, IMR y seguimiento de la ejecución"
 
 msgid "Changes and impact"
 msgstr "Cambios e impactos"
@@ -28092,10 +29164,10 @@ msgstr ""
 "los valores y la vigencia después de los cambios contractuales."
 
 msgid ""
-"Follow obligations and contractual review. To evaluate the supplier, open"
+"Follow obligations and execution monitoring. To evaluate the supplier, open"
 msgstr ""
-"Seguir las obligaciones y el examen contractual. Para evaluar al proveedor, "
-"abrir"
+"Siga las obligaciones y la ejecución contractual. Para evaluar al proveedor, "
+"abra"
 
 msgid "Management → Performance of suppliers"
 msgstr "Gestión → Decommitimiento de proveedores"
@@ -28596,8 +29668,11 @@ msgstr ""
 "Consolidar las mediciones, los casos, las deducciones y la recomendación "
 "aprobadas de aceptar y remitir para su examen."
 
-msgid "measurements and approved contractual review, preserved for monitoring."
-msgstr "medición y examen contractual aprobado, preservado para la vigilancia."
+msgid ""
+"measurements and approved monitoring records, preserved for later reference."
+msgstr ""
+"mediciones y registros de seguimiento aprobados, conservados para consulta "
+"posterior."
 
 msgid "If a measurement is missing:"
 msgstr "Si falta una medición:"
@@ -30347,6 +31422,12 @@ msgstr ""
 "Repite el último estado y avance aprobados de cada acción pendiente que "
 "puede actualizar. Edite las que cambiaron."
 
+#, python-format
+msgid "Ledger: %(committed)s committed, %(settled)s recognized, %(paid)s paid"
+msgstr ""
+"Registros: %(committed)s comprometido, %(settled)s reconocido, %(paid)s "
+"pagado"
+
 msgid ""
 "Updates are available to authorized item owners and cycle team members. "
 "Contact the responsible person below."
@@ -30410,6 +31491,14 @@ msgid ""
 msgstr ""
 "Registrado en los proyectos vinculados: %(logged)s días-persona (la acción "
 "no tiene estimación)"
+
+#, python-format
+msgid ""
+"Budget %(year)s · %(category)s: %(planned)s planned, %(committed)s committed "
+"and %(settled)s recognized by contracts"
+msgstr ""
+"Presupuesto %(year)s · %(category)s: %(planned)s planificado, %(committed)s "
+"comprometido y %(settled)s reconocido por contratos"
 
 msgid "Operational execution:"
 msgstr "Ejecución operacional:"
@@ -30791,14 +31880,17 @@ msgstr ""
 "No hay referencias de contratación. Una demanda puede satisfacerse sin "
 "contratación."
 
-msgid "Approved scope and annual allocations"
-msgstr "Alcance aprobado y asignaciones anuales"
+msgid "Approved scope and projected disbursement"
+msgstr "Alcance aprobado y desembolso proyectado"
 
 msgid ""
 "Authorization conditions met. They will be checked again before advancement."
 msgstr ""
 "Condiciones de autorización cumplidas. Se verificarán nuevamente antes de "
 "avanzar."
+
+msgid "pending distribution among budget items"
+msgstr "pendiente de distribución entre ítems presupuestarios"
 
 msgid "No approved allocation linked."
 msgstr "No hay asignaciones aprobadas vinculadas."
@@ -31367,9 +32459,6 @@ msgstr "Esperando en"
 
 msgid "Any activity"
 msgstr "Cualquier actividad"
-
-msgid "Attention"
-msgstr "Atención"
 
 msgid "With returns"
 msgstr "Con devoluciones"
@@ -33102,18 +34191,18 @@ msgstr ""
 
 #, python-format
 msgid ""
-"Contract %(contract)s: approved contract reviews and obligations due in the "
-"period."
+"Contract %(contract)s: approved monitoring records and obligations due in "
+"the period."
 msgstr ""
-"Contrato %(contract)s: revisiones contractuales aprobadas y obligaciones con "
-"vencimiento en el periodo."
+"Contrato %(contract)s: registros de seguimiento aprobados y obligaciones "
+"vencidas en el período."
 
 msgid ""
-"The supplier's contracts you can see: approved contract reviews and "
+"The supplier's contracts you can see: approved monitoring records and "
 "obligations due in the period."
 msgstr ""
-"Contratos del proveedor que puede ver: revisiones contractuales aprobadas y "
-"obligaciones con vencimiento en el periodo."
+"Contratos del proveedor que puede ver: registros de seguimiento aprobados y "
+"obligaciones vencidas en el período."
 
 #, python-format
 msgid "%(met)s of %(total)s met the target"
@@ -36652,10 +37741,8 @@ msgid "Select an approved organizational objective within your access."
 msgstr ""
 "Seleccione un objetivo institucional aprobado dentro de su ámbito de acceso."
 
-msgid "The lead owner needs permission to manage projects in this unit."
-msgstr ""
-"El responsable principal necesita permiso para gestionar proyectos en esta "
-"unidad."
+msgid "The lead owner needs access to projects in this unit."
+msgstr "El responsable principal necesita acceso a proyectos en esta unidad."
 
 msgid "Preview tokens apply to existing project edits."
 msgstr ""
@@ -38005,13 +39092,3 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
-
-msgid "Term and renewal"
-msgstr "Plazo y renovación"
-
-msgid "Outside renewal window"
-msgstr "Fuera del período de renovación"
-
-msgctxt "contract renewal state"
-msgid "New procurement"
-msgstr "Nueva contratación"

@@ -352,6 +352,12 @@ class PlanningProcurement(ValidatedRecord):
     )
     contracted_on = models.DateField(gettext_lazy("Contracted on"), null=True, blank=True, editable=False)
     cancelled_on = models.DateField(gettext_lazy("Cancelled on"), null=True, blank=True, editable=False)
+    expected_start = models.DateField(
+        gettext_lazy("Expected contract start"),
+        null=True,
+        blank=True,
+        help_text=gettext_lazy("Spreads the projected disbursement over the months of the fiscal year."),
+    )
 
     class Meta:
         ordering = ["fiscal_year", "title"]

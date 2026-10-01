@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from core.localization import format_money
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance import models as m
@@ -103,6 +104,8 @@ def can_read_evidence(actor, revision):
 
 
 def related(actor, model):
+    if model is m.PlanningBudgetItem:
+        return model.objects.filter(action__in=related(actor, m.PlanningAction))
     if model is m.PlanningOperationalHandover:
         rows = model.objects.filter(action__in=related(actor, m.PlanningAction))
         return rows.exclude(service__in=m.Service.objects.exclude(pk__in=related(actor, m.Service)))
@@ -501,12 +504,59 @@ def complete_assessment(actor, item):
     return item
 
 
+def committed_budget_issues(revision):
+    """A revision cannot cut, or drop, plan budget already committed by contracts or projected by
+    procurements past supplier selection."""
+    from governance.services.contracts import budget_item_lineage, item_totals, projected_amount
+
+    issues, covered = [], set()
+    for item in revision.planningbudgetitems.filter(action__isnull=False).select_related("action"):
+        covered |= set(budget_item_lineage(item).values_list("pk", flat=True))
+        values = {"action": item.action.code, "year": item.fiscal_year}
+        committed = item_totals(item)["committed"]
+        if committed > item.planned_amount:
+            issues.append(
+                _("The budget of action %(action)s for %(year)s is below the %(amount)s already committed.")
+                % {**values, "amount": format_money(committed)}
+            )
+        projected = projected_amount(item)
+        if projected > item.planned_amount:
+            issues.append(
+                _(
+                    "The budget of action %(action)s for %(year)s is below the %(amount)s projected by "
+                    "procurements in supplier selection or contracted."
+                )
+                % {**values, "amount": format_money(projected)}
+            )
+    used = (
+        m.PlanningBudgetItem.objects.filter(plan_revision__plan=revision.plan)
+        .filter(
+            Q(financial_entries__entry_type="COMMITMENT")
+            | Q(procurement_allocations__procurement__state__in=["SELECTION", "CONTRACTED"])
+        )
+        .exclude(pk__in=covered)
+        .select_related("action")
+        .distinct()
+    )
+    for item in used:
+        if item_totals(item)["committed"] > 0 or projected_amount(item) > 0:
+            issues.append(
+                _("Keep the budget of action %(action)s for %(year)s: contracts or procurements use it.")
+                % {"action": item.action.code if item.action_id else "—", "year": item.fiscal_year}
+            )
+    return issues
+
+
 def plan_issues(revision):
     from governance.services import planning_solutions
 
     issues = planning_solutions.plan_issues(revision)
     if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
         issues.append(_("Annual planning allocations cannot be negative."))
+    issues += committed_budget_issues(revision)
+    from governance.services.finance import appropriation_issues
+
+    issues += appropriation_issues(revision)
     if not revision.plan.cycle.appraisal_body_id:
         issues.append(_("Configure the committee responsible for appraising this plan."))
     if not revision.plan.approval_body_id:
@@ -630,6 +680,8 @@ def action_lineage(action):
 
 
 def procurement_issues(procurement):
+    from governance.services.contracts import budget_item_lineage, current_budget_item
+
     issues = []
     allocations = list(
         procurement.allocations.select_related(
@@ -690,16 +742,27 @@ def procurement_issues(procurement):
             issues.append(_("The action does not cover this procurement need."))
         if not row.scope.strip() or row.amount <= 0:
             issues.append(_("Specify the authorized scope and positive annual amount."))
-        authorized = row.action.budget_items.filter(fiscal_year=row.fiscal_year).aggregate(
-            total=Sum("planned_amount")
-        )["total"] or Decimal(0)
+        if not row.budget_item_id:
+            # Allocations recorded per action and year before budget items; procurements already
+            # in supplier selection keep them as authorized.
+            if procurement.state in {"PLANNED", "PREPARATION"}:
+                issues.append(
+                    _("Distribute the allocation of action %(action)s for %(year)s among its budget items.")
+                    % {"action": row.action.code, "year": row.fiscal_year}
+                )
+            continue
+        # Every procurement past supplier selection, and this one, share each budget item's amount.
+        item = current_budget_item(row.budget_item)
         used = m.PlanningProcurementAllocation.objects.filter(
-            action_id__in=action_lineage(row.action), fiscal_year=row.fiscal_year
+            budget_item__in=budget_item_lineage(item)
         ).filter(
             Q(procurement__state__in=["SELECTION", "CONTRACTED"]) | Q(procurement=procurement)
         ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
-        if used > authorized:
-            issues.append(_("Procurement allocations exceed the action's annual authorization."))
+        if used > item.planned_amount:
+            issues.append(
+                _("Procurement allocations exceed the %(category)s budget of action %(action)s for %(year)s.")
+                % {"category": item.category, "action": row.action.code, "year": item.fiscal_year}
+            )
     covered = set()
     for row in allocations:
         covered.update(

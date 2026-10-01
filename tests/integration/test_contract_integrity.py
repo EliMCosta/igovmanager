@@ -1,0 +1,399 @@
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import AccessRole, Role, RoleAssignment
+from core.permissions import has_action_capability
+from governance.models import (
+    Contract,
+    ContractAssignment,
+    ContractPerformanceReview,
+    FinancialEntry,
+    Supplier,
+    SupplierEvaluation,
+)
+from governance.services.contracts import close_contract, schedule_renewal_alerts
+from governance.services.exports import _contract_rows
+from governance.services.supplier_evidence import latest_approved_evaluations
+from tests.support.contract_integrity import contract_case as _contract_case
+from tests.support.contract_integrity import financial_entry, month_period
+from tests.support.contract_integrity import measured_contract as _measured_contract
+
+contract_case = _contract_case
+measured_contract = _measured_contract
+
+pytestmark = pytest.mark.django_db
+
+
+def evaluation(case, **kwargs):
+    actor, supplier, contract = case
+    result = SupplierEvaluation(
+        supplier=supplier,
+        unit=contract.unit,
+        evaluator=actor,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 6, 30),
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=3,
+        findings="Original findings",
+        **kwargs,
+    )
+    result.full_clean()
+    result.save()
+    return result
+
+
+def test_supplier_evaluation_authorization_uses_original_author(client, contract_case, user_factory):
+    actor, supplier, contract = contract_case
+    item = evaluation(contract_case)
+    role = AccessRole.objects.create(code="EVALUATION_EDITOR_NO_REASSIGN", name="Evaluation editor")
+    role.capabilities.add(
+        "governance.supplier-evaluations.read",
+        "governance.supplier-evaluations.update",
+        "contracts.suppliers.read",
+    )
+    editor = user_factory(role=None)
+    RoleAssignment.objects.create(user=editor, role=role, unit=contract.unit)
+    assert not has_action_capability(
+        editor, "governance.supplier-evaluations.manage", "reassign", unit_id=str(contract.unit_id)
+    )
+    client.force_login(editor)
+    response = client.patch(
+        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        {"evaluator": editor.pk, "findings": "Changed without authorization"},
+        content_type="application/json",
+    )
+    assert response.status_code == 403
+    item.refresh_from_db()
+    assert item.evaluator == actor and item.findings == "Original findings"
+    # An authorized reassignment remains possible, but cannot also rewrite the evaluation.
+    role.capabilities.add("governance.supplier-evaluations.reassign")
+    response = client.patch(
+        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        {"evaluator": editor.pk, "findings": "Changed with reassignment"},
+        content_type="application/json",
+    )
+    assert response.status_code == 403
+    response = client.patch(
+        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        {"evaluator": editor.pk},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+
+
+def test_supplier_evaluation_cannot_link_hidden_contract(client, contract_case, other_unit):
+    actor, supplier, contract = contract_case
+    hidden = Contract.objects.create(
+        number="INTEGRITY-HIDDEN", year=2026, object="Hidden", supplier=supplier, unit=other_unit
+    )
+    item = evaluation(contract_case)
+    client.force_login(actor)
+    assert client.get(f"/api/v1/portfolio/contracts/{hidden.pk}/").status_code == 404
+    response = client.patch(
+        f"/api/v1/management/supplier-evaluations/{item.pk}/",
+        {"contract": str(hidden.pk)},
+        content_type="application/json",
+    )
+    assert response.status_code == 403
+    item.refresh_from_db()
+    assert item.contract_id is None
+
+
+@pytest.mark.parametrize("changes", [{"object": "Changed"}, {"phase": "EXECUTION"}])
+def test_closed_contract_rejects_plain_api_edits(client, contract_case, changes):
+    actor, supplier, contract = contract_case
+    close_contract(
+        actor=actor, contract=contract, reason="Completed", objectives="Delivered.", lessons_learned="None."
+    )
+    client.force_login(actor)
+    response = client.patch(
+        f"/api/v1/portfolio/contracts/{contract.pk}/", changes, content_type="application/json"
+    )
+    assert response.status_code == 400
+    contract.refresh_from_db()
+    assert (contract.object, contract.status, contract.phase) == ("Service", "CLOSED", "CLOSED")
+
+
+def test_api_cannot_close_only_the_contract_phase(client, contract_case):
+    actor, supplier, contract = contract_case
+    client.force_login(actor)
+    response = client.patch(
+        f"/api/v1/portfolio/contracts/{contract.pk}/", {"phase": "CLOSED"}, content_type="application/json"
+    )
+    assert response.status_code == 400
+    contract.refresh_from_db()
+    assert contract.phase == "EXECUTION" and contract.active
+
+
+@pytest.mark.parametrize("initial", ["ACTIVE", "BLOCKED"])
+def test_supplier_api_requires_block_basis_and_reason(client, user_factory, initial):
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    supplier = Supplier.objects.create(
+        legal_name="Sanction checks",
+        status=initial,
+        sanction="BARRED" if initial == "BLOCKED" else "",
+        sanction_reason="Reason" if initial == "BLOCKED" else "",
+    )
+    url = f"/api/v1/portfolio/suppliers/{supplier.pk}/"
+    changes = {"status": "BLOCKED"} if initial == "ACTIVE" else {"sanction_reason": ""}
+    assert client.patch(url, changes, content_type="application/json").status_code == 400
+    response = client.patch(
+        url,
+        {
+            "status": "BLOCKED",
+            "sanction": "BARRED",
+            "sanction_reason": "Reason",
+            "blocked_until": "2027-01-01",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    assert client.patch(url, {"status": "ACTIVE"}, content_type="application/json").status_code == 200
+    supplier.refresh_from_db()
+    assert (
+        supplier.sanction,
+        supplier.sanction_reason,
+        supplier.sanction_reference,
+        supplier.blocked_until,
+    ) == ("", "", "", None)
+    assert client.patch(url, {"status": "BLOCKED"}, content_type="application/json").status_code == 400
+
+
+@pytest.mark.parametrize(
+    "active,starts,ends,current",
+    [
+        (False, None, None, False),
+        (True, -30, -1, False),
+        (True, 1, 30, False),
+        (True, None, None, True),
+        (True, 0, 0, True),
+        (True, -1, 1, True),
+    ],
+)
+def test_assignment_validity_drives_quality_alerts_and_exports(contract_case, active, starts, ends, current):
+    actor, supplier, contract = contract_case
+    today = timezone.localdate()
+    assignment = ContractAssignment.objects.create(
+        contract=contract,
+        role="MANAGER",
+        user=actor,
+        name="Designated manager",
+        active=active,
+        starts_on=today + timedelta(days=starts) if starts is not None else None,
+        ends_on=today + timedelta(days=ends) if ends is not None else None,
+    )
+    assert assignment.is_current() == current
+    assert contract.assignments.current().exists() == current
+    assert ("manager" not in contract.quality_issues()) == current
+    prefetched = Contract.objects.prefetch_related("assignments").get(pk=contract.pk)
+    assert ("manager" not in prefetched.quality_issues()) == current
+    assert schedule_renewal_alerts()["created"] == int(current)
+    assert (list(_contract_rows([prefetched]))[0][12] == "Designated manager") == current
+
+
+def test_blocked_supplier_metric_and_drilldown_exclude_expired_sanctions(client, user_factory):
+    for days in (-1, 0, 30):
+        Supplier.objects.create(
+            legal_name=f"Supplier {days}",
+            status="BLOCKED",
+            sanction="BARRED",
+            sanction_reason="Reason",
+            blocked_until=timezone.localdate() + timedelta(days=days),
+        )
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    response = client.get(reverse("management:supplier-list"), {"focus": "blocked", "status": "BLOCKED"})
+    assert response.context["filter_total"] == Supplier.objects.currently_blocked().count() == 2
+    history = client.get(reverse("management:supplier-list"), {"status": "BLOCKED"})
+    assert history.context["filter_total"] == 3
+
+
+def test_evaluations_and_latest_scores_are_separate_per_contract(contract_case):
+    actor, supplier, contract = contract_case
+    second = Contract.objects.create(
+        number="INTEGRITY-2", year=2026, object="Other contract", supplier=supplier, unit=contract.unit
+    )
+    items = [
+        evaluation(contract_case, contract=target, state="APPROVED", approved_by=actor)
+        for target in (None, contract, second)
+    ]
+    for target in (None, contract, second):
+        with pytest.raises(ValidationError):
+            evaluation(contract_case, contract=target)
+    assert set(
+        latest_approved_evaluations(SupplierEvaluation.objects.all()).values_list("pk", flat=True)
+    ) == {item.pk for item in items}
+
+
+@pytest.mark.parametrize(
+    "kind,property_name",
+    [("COMMITMENT", "committed_amount"), ("SETTLEMENT", "settled_amount"), ("PAYMENT", "paid_amount")],
+)
+def test_reversal_updates_only_the_original_entry_total(contract_case, kind, property_name):
+    actor, supplier, contract = contract_case
+    original = financial_entry(contract, kind, "400", "ORIGINAL")
+    financial_entry(contract, "REVERSAL", "100", "REVERSAL-1", reversal_of=original)
+    assert getattr(contract, property_name) == Decimal("300")
+    assert contract.available_balance == (Decimal("700") if kind == "COMMITMENT" else Decimal("1000"))
+    with pytest.raises(ValidationError, match="remaining amount"):
+        financial_entry(contract, "REVERSAL", "301", "REVERSAL-2", reversal_of=original)
+    original.amount = Decimal("50")
+    with pytest.raises(ValidationError, match="cannot change"):
+        original.save()
+
+
+def test_reversal_keeps_commitment_over_recognized_over_paid(contract_case):
+    actor, supplier, contract = contract_case
+    commitment = financial_entry(contract, "COMMITMENT", "400", "COMMITMENT")
+    settlement = financial_entry(contract, "SETTLEMENT", "300", "SETTLEMENT")
+    payment = financial_entry(contract, "PAYMENT", "200", "PAYMENT")
+    with pytest.raises(ValidationError, match="less committed than recognized"):
+        financial_entry(contract, "REVERSAL", "101", "REV-COMMITMENT", reversal_of=commitment)
+    with pytest.raises(ValidationError, match="less recognized than paid"):
+        financial_entry(contract, "REVERSAL", "101", "REV-SETTLEMENT", reversal_of=settlement)
+    # Unwinding from the payment back to the commitment is allowed.
+    financial_entry(contract, "REVERSAL", "200", "REV-PAYMENT", reversal_of=payment)
+    financial_entry(contract, "REVERSAL", "300", "REV-SETTLEMENT", reversal_of=settlement)
+    financial_entry(contract, "REVERSAL", "400", "REV-COMMITMENT", reversal_of=commitment)
+    assert contract.committed_amount == contract.settled_amount == contract.paid_amount == 0
+
+
+def test_reversal_api_and_form_scope_source_and_validate_remaining_amount(client, contract_case, other_unit):
+    from governance.forms import FinancialEntryForm
+
+    actor, supplier, contract = contract_case
+    other = Contract.objects.create(number="OTHER", supplier=supplier, unit=other_unit, object="Other")
+    original = financial_entry(contract, "COMMITMENT", "400", "SOURCE")
+    foreign = financial_entry(other, "COMMITMENT", "400", "FOREIGN")
+    assert list(
+        FinancialEntryForm(instance=FinancialEntry(contract=contract)).fields["reversal_of"].queryset
+    ) == [original]
+    client.force_login(actor)
+    data = {
+        "contract": str(contract.pk),
+        "entry_type": "REVERSAL",
+        "amount": "100",
+        "reference": "REV",
+        "occurred_on": str(timezone.localdate()),
+        "reversal_of": str(foreign.pk),
+    }
+    url = "/api/v1/portfolio/financial-entries/"
+    assert client.post(url, data, content_type="application/json").status_code == 400
+    data["reversal_of"] = str(original.pk)
+    response = client.post(url, data, content_type="application/json")
+    assert response.status_code == 201, response.content
+    assert contract.available_balance == Decimal("700")
+    assert client.delete(f"{url}{original.pk}/").status_code == 400
+    assert (
+        client.patch(
+            f"{url}{response.json()['id']}/", {"amount": "401"}, content_type="application/json"
+        ).status_code
+        == 400
+    )
+
+
+def test_legacy_adjustments_preserve_their_balance_effect(contract_case):
+    actor, supplier, contract = contract_case
+    financial_entry(contract, "ADJUSTMENT", "-100", "LEGACY")
+    assert contract.available_balance == Decimal("900")
+    assert contract.committed_amount == contract.settled_amount == contract.paid_amount == 0
+
+
+def test_review_offers_current_month_and_reloads_without_saving(client, measured_contract):
+    actor, contract, current, previous = measured_contract
+    client.force_login(actor)
+    url = reverse("management:contract-review-create", args=[contract.pk])
+    form = client.get(url).context["form"]
+    assert list(form.fields["measurements"].queryset) == [current]
+    period = {key: value.isoformat() for key, value in month_period(previous.period_end).items()}
+    params = {"measurement_options": "1", **period}
+    assert [row["value"] for row in client.get(url, params).json()["options"]] == [str(previous.pk)]
+    response = client.post(
+        url,
+        {
+            "action": "load_measurements",
+            "kind": "PERIODIC",
+            **period,
+            "summary": "Keep this draft text",
+            "gross_amount": "1000",
+            "recommendation": "ACCEPT",
+        },
+    )
+    assert response.context["form"].initial["summary"] == "Keep this draft text"
+    assert list(response.context["form"].fields["measurements"].queryset) == [previous]
+    assert not contract.performance_reviews.exists()
+
+
+def test_review_month_change_validates_against_posted_month(client, measured_contract):
+    actor, contract, current, previous = measured_contract
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        prepared_by=actor,
+        **month_period(current.period_start),
+        summary="Draft",
+        gross_amount=Decimal("1000"),
+        recommendation="ACCEPT",
+    )
+    client.force_login(actor)
+    response = client.post(
+        reverse("management:contract-review-edit", args=[contract.pk, review.pk]),
+        {
+            "kind": "PERIODIC",
+            **{key: value.isoformat() for key, value in month_period(previous.period_start).items()},
+            "summary": "Previous month",
+            "gross_amount": "1000",
+            "recommendation": "ACCEPT",
+            "measurements": [str(previous.pk)],
+        },
+    )
+    assert response.status_code == 302, (
+        response.context["form"].errors if response.context else response.content
+    )
+    review.refresh_from_db()
+    assert review.period_start == previous.period_start.replace(day=1)
+    assert list(review.measurements.all()) == [previous]
+
+
+def test_review_options_require_contract_scope_and_valid_month(
+    client, measured_contract, user_factory, other_unit
+):
+    actor, contract, current, previous = measured_contract
+    url = reverse("management:contract-review-create", args=[contract.pk])
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit))
+    period = {"period_start": "2026-01-01", "period_end": "2026-01-31"}
+    assert client.get(url, {"measurement_options": "1", **period}).status_code == 403
+    client.force_login(actor)
+    assert client.get(url, {"measurement_options": "1", "period_start": "0000-01-01"}).status_code == 400
+    reversed_period = {"period_start": "2026-02-01", "period_end": "2026-01-01"}
+    assert client.get(url, {"measurement_options": "1", **reversed_period}).status_code == 400
+
+
+def test_periodic_monitoring_cannot_overlap_but_deliveries_may(measured_contract):
+    actor, contract, current, previous = measured_contract
+
+    def record(kind, start, end):
+        return ContractPerformanceReview(
+            contract=contract,
+            prepared_by=actor,
+            kind=kind,
+            period_start=start,
+            period_end=end,
+            summary="Monitoring",
+            gross_amount=Decimal("100"),
+            recommendation="ACCEPT",
+        )
+
+    month = month_period(current.period_start)
+    record("PERIODIC", month["period_start"], month["period_end"]).save()
+    with pytest.raises(ValidationError, match="covers these dates"):
+        record("PERIODIC", month["period_end"], month["period_end"] + timedelta(days=30)).full_clean()
+    with pytest.raises(ValidationError, match="precede"):
+        record("ONE_OFF", month["period_end"], month["period_start"]).full_clean()
+    for kind in ("ONE_OFF", "ON_DEMAND"):
+        record(kind, month["period_start"], month["period_start"]).full_clean()

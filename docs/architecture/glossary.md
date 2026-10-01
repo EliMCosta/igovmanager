@@ -28,6 +28,12 @@
 | Guardrail | A KPI of the services, products, applications, configuration items, or processes linked to an IT objective, shown beside its KRs so that a KR does not advance by degrading operations. |
 | Monitoring period | Execution reporting and decision records separate from changes to approved planning content. |
 | PDCA | Plan, Do, Check, Act: planning annexes/commitments, execution authorization, management review, and improvements. |
+| Appropriation | `BudgetAppropriation`: credit authorized for one fiscal year and unit; plan budget items fit within it and commitments consume it. Changed only by `BudgetMovement` records (supplement, reduction, transfer). |
+| Commitment, recognized obligation, payment | `FinancialEntry` types `COMMITMENT`, `SETTLEMENT`, `PAYMENT`: reserving credit for a supplier, recognizing what was delivered, and paying it. Each cannot exceed the previous step for the same contract, or supplier and appropriation. |
+| Expense without a contract | A `FinancialEntry` with a supplier, description, and appropriation instead of a contract. |
+| Accrual month | `FinancialEntry.accrual_period`: the month in which what a recognized obligation pays for was delivered; the basis of the projected accrual budget. |
+| Payment term | `GovernanceSettings.payment_term_days`: days between recognition and expected payment in the projected cash flow. |
+| Carried-over commitment | A commitment of an earlier fiscal year still unpaid on 1 January of the year shown. |
 | PPM | Project portfolio management, including project relationships, planning alignment, costs, and delivery views. |
 | BPM / BPMN | Business process management and its modeling notation. Approved process model revisions and operational cycles are separate records. |
 | GRC | Governance, risk, and compliance; related domains with separate authority and evidence requirements. |

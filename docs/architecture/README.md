@@ -152,7 +152,7 @@ GLPI 10 uses App-Token, User-Token, and legacy API sessions. GLPI 11 uses config
 
 GLPI remains the transactional ticket source. GovTIC indicators and performance reviews consume consolidated governance measurements and evidence rather than replicating tickets for calculation. Change assessments retain the GLPI reference and the impact snapshot used for the decision.
 
-Measurement creators cannot approve their own measurements; approved measurements are immutable. Monthly contract reviews freeze approved measurements, deductions, and acceptance recommendations. Change requesters/assessors cannot decide the same change. Editing approved continuity plans returns them to review. Supplier assessors cannot approve their own assessments. Referenced list values can be disabled while historical references remain intact.
+Measurement creators cannot approve their own measurements; approved measurements are immutable. Approved contract execution monitoring records freeze measurements, deductions, and acceptance recommendations. Change requesters/assessors cannot decide the same change. Editing approved continuity plans returns them to review. Supplier assessors cannot approve their own assessments. Referenced list values can be disabled while historical references remain intact.
 
 ## Security and operational limits
 

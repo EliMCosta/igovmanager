@@ -43,7 +43,7 @@ When a flow starts:
 
 1. Every step becomes a task. The task gets the planned start and due dates, its assignee, role or capability, and a link to the run.
 2. The planned dates of each step become the step's baseline.
-3. For contract renewal, the contract's renewal start date is set, which moves its renewal state to "Renewing".
+3. For contract renewal, the contract's renewal start date is set, which moves its renewal state to "Renewing" (the lifecycle status stays "Active").
 
 Only one flow can run per record at a time.
 

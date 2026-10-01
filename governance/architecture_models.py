@@ -474,24 +474,47 @@ class PlanningProcurementAllocation(ValidatedRecord):
         "governance.PlanningProcurement", on_delete=models.PROTECT, related_name="allocations"
     )
     assessment = models.ForeignKey(PlanningSolutionAssessment, on_delete=models.PROTECT)
-    action = models.ForeignKey(
-        "governance.PlanningAction", on_delete=models.PROTECT, related_name="procurement_allocations"
+    # Projected disbursement of the procurement on one budget item: an action, fiscal year and category.
+    # Blank only on allocations recorded per action and year, pending their distribution among items.
+    budget_item = models.ForeignKey(
+        "governance.PlanningBudgetItem",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="procurement_allocations",
+        verbose_name=_("Budget item"),
     )
-    fiscal_year = models.PositiveSmallIntegerField()
-    amount = MoneyField(max_digits=20, decimal_places=4, validators=[MinValueValidator(0)])
+    action = models.ForeignKey(
+        "governance.PlanningAction",
+        on_delete=models.PROTECT,
+        related_name="procurement_allocations",
+        editable=False,
+    )
+    fiscal_year = models.PositiveSmallIntegerField(editable=False)
+    amount = MoneyField(
+        _("Projected amount"), max_digits=20, decimal_places=4, validators=[MinValueValidator(0)]
+    )
     scope = models.TextField(_("Authorized procurement scope"))
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=["procurement", "action", "fiscal_year"], name="procurement_action_year"
-            )
+            models.UniqueConstraint(fields=["procurement", "budget_item"], name="procurement_budget_item")
         ]
 
     def __str__(self):
         return f"{self.procurement} · {self.fiscal_year}"
 
+    def _follow_budget_item(self):
+        if self.budget_item_id:
+            self.action_id, self.fiscal_year = self.budget_item.action_id, self.budget_item.fiscal_year
+
+    def save(self, *args, **kwargs):
+        self._follow_budget_item()
+        return super().save(*args, **kwargs)
+
     def clean(self):
+        self._follow_budget_item()
+        if self.budget_item_id and not self.budget_item.action_id:
+            raise ValidationError(_("Select a budget item of a plan action."))
         if (
             self.assessment_id
             and self.action_id

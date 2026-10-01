@@ -26,8 +26,12 @@ from governance.models import (
     ReferenceValueKind,
     RenewalState,
 )
+from governance.models import (
+    ContractRenewalDecision as Decision,
+)
 from governance.services.contracts import dashboard_summary, schedule_renewal_alerts
 from governance.services.oversight import approve_contract_review, submit_contract_review
+from tests.support.contract_integrity import month_period
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as supplier
 from tests.support.governance_oversight import reference
@@ -103,24 +107,25 @@ def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("days", "status", "started", "expected"),
+    ("days", "status", "decision", "started", "expected"),
     [
-        (-1, ContractStatus.NORMAL, False, RenewalState.EXPIRED),
-        (30, ContractStatus.NORMAL, False, RenewalState.URGENT),
-        (150, ContractStatus.NORMAL, False, RenewalState.START),
-        (300, ContractStatus.NORMAL, False, RenewalState.ON_TRACK),
-        (30, ContractStatus.RENEWING, False, RenewalState.RENEWING),
-        (30, ContractStatus.NORMAL, True, RenewalState.RENEWING),
-        (30, ContractStatus.NEW_PROCUREMENT, False, RenewalState.NEW_PROCUREMENT),
-        (300, ContractStatus.NEW_PROCUREMENT, False, RenewalState.NEW_PROCUREMENT),
-        (30, ContractStatus.NEW_PROCUREMENT, True, RenewalState.NEW_PROCUREMENT),
-        (-1, ContractStatus.NEW_PROCUREMENT, True, RenewalState.EXPIRED),
-        (None, ContractStatus.NEW_PROCUREMENT, True, RenewalState.NO_DATE),
-        (30, ContractStatus.WILL_NOT_RENEW, True, RenewalState.NO_RENEWAL),
-        (30, ContractStatus.CLOSED, True, RenewalState.NO_RENEWAL),
+        (-1, ContractStatus.NORMAL, Decision.UNDECIDED, False, RenewalState.EXPIRED),
+        (30, ContractStatus.NORMAL, Decision.UNDECIDED, False, RenewalState.URGENT),
+        (150, ContractStatus.NORMAL, Decision.UNDECIDED, False, RenewalState.START),
+        (300, ContractStatus.NORMAL, Decision.UNDECIDED, False, RenewalState.ON_TRACK),
+        (30, ContractStatus.NORMAL, Decision.RENEW, False, RenewalState.RENEWING),
+        (30, ContractStatus.NORMAL, Decision.UNDECIDED, True, RenewalState.RENEWING),
+        (30, ContractStatus.SUSPENDED, Decision.RENEW, False, RenewalState.RENEWING),
+        (30, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, False, RenewalState.NEW_PROCUREMENT),
+        (300, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, False, RenewalState.NEW_PROCUREMENT),
+        (30, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, True, RenewalState.NEW_PROCUREMENT),
+        (-1, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, True, RenewalState.EXPIRED),
+        (None, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, True, RenewalState.NO_DATE),
+        (30, ContractStatus.NORMAL, Decision.WILL_NOT_RENEW, True, RenewalState.NO_RENEWAL),
+        (30, ContractStatus.CLOSED, Decision.RENEW, True, RenewalState.NO_RENEWAL),
     ],
 )
-def test_renewal_rules(contract, days, status, started, expected):
+def test_renewal_rules(contract, days, status, decision, started, expected):
     from governance.services.attention import _with_contract_renewal_state
 
     GovernanceSettings.objects.update_or_create(
@@ -129,8 +134,11 @@ def test_renewal_rules(contract, days, status, started, expected):
     today = timezone.localdate()
     contract.current_end_date = today + timedelta(days=days) if days is not None else None
     contract.status = status
+    contract.renewal_decision = decision
     contract.renewal_started_at = today if started else None
-    contract.save(update_fields=["current_end_date", "status", "renewal_started_at", "updated_at"])
+    contract.save(
+        update_fields=["current_end_date", "status", "renewal_decision", "renewal_started_at", "updated_at"]
+    )
     assert contract.renewal_state == expected
     annotated = _with_contract_renewal_state(
         Contract.objects.filter(pk=contract.pk), today=today, settings=GovernanceSettings.load()
@@ -160,14 +168,16 @@ def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
 @pytest.mark.django_db
 @pytest.mark.locale("pt-br")
 @pytest.mark.parametrize(
-    ("status", "state", "label"),
+    ("decision", "state", "label"),
     [
-        (ContractStatus.NORMAL, RenewalState.ON_TRACK, "Fora da janela de renovação"),
-        (ContractStatus.RENEWING, RenewalState.RENEWING, "Em renovação"),
-        (ContractStatus.NEW_PROCUREMENT, RenewalState.NEW_PROCUREMENT, "Nova contratação"),
+        (Decision.UNDECIDED, RenewalState.ON_TRACK, "Fora da janela de renovação"),
+        (Decision.RENEW, RenewalState.RENEWING, "Em renovação"),
+        (Decision.NEW_PROCUREMENT, RenewalState.NEW_PROCUREMENT, "Não renovar – nova aquisição"),
     ],
 )
-def test_contract_term_state_in_list_detail_and_export(client, contract, user_factory, status, state, label):
+def test_contract_term_state_in_list_detail_and_export(
+    client, contract, user_factory, decision, state, label
+):
     import csv
     import io
 
@@ -176,11 +186,12 @@ def test_contract_term_state_in_list_detail_and_export(client, contract, user_fa
     from governance.services.exports import generate_export
 
     actor = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
-    contract.status = status
-    contract.current_end_date = timezone.localdate() + timedelta(days=300)
-    contract.save(update_fields=["current_end_date", "status", "updated_at"])
+    contract.renewal_decision = decision
+    contract.current_end_date = timezone.localdate() + timedelta(days=400)
+    contract.save(update_fields=["current_end_date", "renewal_decision", "updated_at"])
     client.force_login(actor)
-    response = client.get(reverse("management:contract-list"), {"status": "", "state": state})
+    # Any renewal situation stays under the default "Active" lifecycle tab.
+    response = client.get(reverse("management:contract-list"), {"state": state})
     assert response.status_code == 200
     assert list(response.context["page"].object_list) == [contract]
     assert "<th>Prazo e renovação</th>" in response.content.decode()
@@ -194,8 +205,8 @@ def test_contract_term_state_in_list_detail_and_export(client, contract, user_fa
         export = ExportRequest.objects.create(requested_by=actor, format="CSV")
     generate_export(export)
     rows = list(csv.reader(io.StringIO(bytes(export.content).decode("utf-8-sig")), delimiter=";"))
-    assert rows[0][10] == "Prazo e renovação"
-    assert rows[1][10] == label
+    assert rows[0][11] == "Prazo e renovação"
+    assert rows[1][11] == label
 
 
 @pytest.mark.django_db
@@ -214,13 +225,27 @@ def test_close_contract_requires_reason_warns_and_derives_active_and_phase(contr
     assert any("pending obligation" in str(issue) for issue in warnings)
 
     with pytest.raises(ValidationError, match="reason for"):
-        close_contract(actor=manager, contract=contract, reason="")
+        close_contract(
+            actor=manager, contract=contract, reason="", objectives="Delivered.", lessons_learned="None."
+        )
+    with pytest.raises(ValidationError, match="final report"):
+        close_contract(
+            actor=manager, contract=contract, reason="Done.", objectives=" ", lessons_learned="None."
+        )
 
-    closed = close_contract(actor=manager, contract=contract, reason="Deliverable delivered and accepted.")
+    closed = close_contract(
+        actor=manager,
+        contract=contract,
+        reason="Deliverable delivered and accepted.",
+        objectives="Delivered.",
+        lessons_learned="None.",
+    )
     assert (closed.status, closed.active, closed.phase) == (ContractStatus.CLOSED, False, "CLOSED")
 
     with pytest.raises(ValidationError, match="is already closed"):
-        close_contract(actor=manager, contract=closed, reason="Again.")
+        close_contract(
+            actor=manager, contract=closed, reason="Again.", objectives="Delivered.", lessons_learned="None."
+        )
 
     with pytest.raises(ValidationError, match="reason for"):
         reopen_contract(actor=manager, contract=closed, reason="")
@@ -239,7 +264,13 @@ def test_reopen_contract_restores_the_phase_it_had_before_closing(contract, unit
     contract.phase = ContractPhase.PROCUREMENT
     contract.save(update_fields=["phase", "updated_at"])
 
-    closed = close_contract(actor=manager, contract=contract, reason="Deliverable delivered and accepted.")
+    closed = close_contract(
+        actor=manager,
+        contract=contract,
+        reason="Deliverable delivered and accepted.",
+        objectives="Delivered.",
+        lessons_learned="None.",
+    )
     assert closed.phase == ContractPhase.CLOSED
 
     reopened = reopen_contract(actor=manager, contract=closed, reason="Execution resumed.")
@@ -268,12 +299,30 @@ def test_contract_api_rejects_status_bypass_and_close_reopen_actions_require_rea
     missing_reason = client.post(close_url, {}, content_type="application/json")
     assert missing_reason.status_code == 400
 
+    without_report = client.post(close_url, {"reason": "Delivered."}, content_type="application/json")
+    assert without_report.status_code == 400
     closed = client.post(
-        close_url, {"reason": "Deliverable delivered and accepted."}, content_type="application/json"
+        close_url,
+        {
+            "reason": "Deliverable delivered and accepted.",
+            "final_objectives": "All services delivered.",
+            "final_lessons_learned": "Plan the transition earlier.",
+            "final_report_url": "https://docs.example.invalid/final-report",
+        },
+        content_type="application/json",
     )
     assert closed.status_code == 200, closed.content
     body = closed.json()
     assert (body["status"], body["active"]) == (ContractStatus.CLOSED, False)
+    assert (body["final_objectives"], body["final_report_url"]) == (
+        "All services delivered.",
+        "https://docs.example.invalid/final-report",
+    )
+    from governance.serializers import ContractSerializer
+
+    assert all(
+        ContractSerializer().fields[name].read_only for name in ("final_objectives", "final_report_url")
+    )
     assert "warnings" in body
     contract.refresh_from_db()
     assert contract.status == ContractStatus.CLOSED
@@ -374,8 +423,11 @@ def test_alerts_catch_up_after_a_missed_milestone(contract, user_factory):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("status", [ContractStatus.CLOSED, ContractStatus.WILL_NOT_RENEW])
-def test_alerts_skip_contracts_without_renewal(contract, user_factory, status):
+@pytest.mark.parametrize(
+    ("status", "decision"),
+    [(ContractStatus.CLOSED, Decision.UNDECIDED), (ContractStatus.NORMAL, Decision.WILL_NOT_RENEW)],
+)
+def test_alerts_skip_contracts_without_renewal(contract, user_factory, status, decision):
     ContractAssignment.objects.create(
         contract=contract,
         role=ContractAssignmentRole.MANAGER,
@@ -384,7 +436,8 @@ def test_alerts_skip_contracts_without_renewal(contract, user_factory, status):
     )
     contract.current_end_date = timezone.localdate() + timedelta(days=30)
     contract.status = status
-    contract.save(update_fields=["current_end_date", "status", "updated_at"])
+    contract.renewal_decision = decision
+    contract.save(update_fields=["current_end_date", "status", "renewal_decision", "updated_at"])
 
     assert schedule_renewal_alerts()["created"] == 0
 
@@ -426,7 +479,7 @@ def test_weighted_attainment_math_and_zero_weight_case(contract, unit, user_fact
 
     review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=timezone.localdate().replace(day=1),
+        **month_period(timezone.localdate().replace(day=1)),
         prepared_by=owner,
         summary="Test review.",
         gross_amount=Decimal("1000.00"),
@@ -455,7 +508,7 @@ def test_weighted_attainment_frozen_on_approval(contract, unit, user_factory):
 
     review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=timezone.localdate().replace(day=1),
+        **month_period(timezone.localdate().replace(day=1)),
         prepared_by=inspector,
         summary="Test review.",
         gross_amount=Decimal("1000.00"),
@@ -581,3 +634,89 @@ def test_commitment_above_contract_value_is_flagged(contract):
     )
     contract.refresh_from_db()
     assert "Commitments exceed the contract value." in financial_consistency_warnings(contract)
+
+
+@pytest.mark.django_db
+def test_renewal_decision_needs_window_and_recent_approved_evaluation(contract, user_factory):
+    from django.core.exceptions import ValidationError
+
+    from governance.models import SupplierEvaluation
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    today = timezone.localdate()
+    ContractInstrument.objects.create(  # ends in 90 days: the decision is overdue
+        contract=contract, instrument_type=InstrumentType.ORIGINAL, end_date=today + timedelta(days=90)
+    )
+    contract.refresh_from_db()
+
+    def evaluation(ends, state="APPROVED"):
+        return SupplierEvaluation.objects.create(
+            supplier=contract.supplier,
+            unit=contract.unit,
+            contract=contract,
+            evaluator=actor,
+            period_start=ends - timedelta(days=180),
+            period_end=ends,
+            quality_score=4,
+            timeliness_score=4,
+            support_score=4,
+            compliance_score=4,
+            state=state,
+            approved_by=actor if state == "APPROVED" else None,
+        )
+
+    contract.renewal_decision = Decision.RENEW
+    for basis in (None, evaluation(today - timedelta(days=400)), evaluation(today, state="DRAFT")):
+        contract.renewal_evaluation = basis
+        with pytest.raises(ValidationError) as error:
+            contract.full_clean()
+        assert "renewal_evaluation" in error.value.message_dict
+    contract.renewal_evaluation = evaluation(today - timedelta(days=10))
+    contract.full_clean()  # a late decision is allowed; the missing one was flagged as overdue
+    contract.save()
+
+    # Extending the term opens a new cycle, and it is too early to decide on it.
+    ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type=InstrumentType.ADDENDUM,
+        sequence=1,
+        end_date=today + timedelta(days=400),
+    )
+    contract.refresh_from_db()
+    assert (contract.renewal_decision, contract.renewal_evaluation) == (Decision.UNDECIDED, None)
+    assert contract.renewal_state == RenewalState.ON_TRACK
+    contract.renewal_decision = Decision.WILL_NOT_RENEW
+    contract.renewal_evaluation = SupplierEvaluation.objects.get(period_end=today - timedelta(days=10))
+    with pytest.raises(ValidationError) as error:
+        contract.full_clean()
+    assert list(error.value.message_dict) == ["renewal_decision"]
+
+    # An ended term cannot be renewed, though not renewing can still be recorded.
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=today - timedelta(days=1))
+    contract.refresh_from_db()
+    contract.renewal_evaluation = SupplierEvaluation.objects.get(period_end=today - timedelta(days=10))
+    contract.renewal_decision = Decision.RENEW
+    with pytest.raises(ValidationError, match="expired contract cannot be renewed"):
+        contract.full_clean()
+    contract.renewal_decision = Decision.NEW_PROCUREMENT
+    contract.full_clean()
+
+
+@pytest.mark.django_db
+def test_renewal_window_migration_moves_start_and_deadline_together():
+    import importlib
+
+    from django.apps import apps
+
+    from core.models import GovernanceSettings
+
+    migration = importlib.import_module("core.migrations.0011_renewal_decision_window")
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(
+        start_renewal_days=150, urgent_renewal_days=120, alert_days=migration.OLD["alert_days"]
+    )
+    migration.replace_defaults(migration.OLD, migration.NEW)(apps, None)
+    settings = GovernanceSettings.objects.get()
+    # A customized start keeps the old deadline instead of ending up before the new one.
+    assert (settings.start_renewal_days, settings.urgent_renewal_days) == (150, 120)
+    assert settings.alert_days == migration.NEW["alert_days"]

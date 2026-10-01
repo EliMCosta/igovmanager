@@ -1,8 +1,9 @@
 """Governance records that run configurable flows (see work.flow_types)."""
 
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
@@ -79,13 +80,16 @@ class ContractRenewalFlow:
         return scope_queryset(self.model.objects.filter(pk=subject.pk), user).exists()
 
     def is_open(self, subject):
-        from governance.models import ContractStatus
+        from governance.models import ContractRenewalDecision
 
-        return subject.active and subject.status not in {ContractStatus.CLOSED, ContractStatus.WILL_NOT_RENEW}
+        return subject.active and subject.renewal_decision != ContractRenewalDecision.WILL_NOT_RENEW
 
     def on_start(self, run, *, actor):
         # The existing renewal state reads this date: the contract shows as "Renewal" from now on.
         contract = self.model.objects.get(pk=run.subject_id)
+        # Checked at start only: running flows survive a late-recorded extension.
+        if contract.current_end_date and contract.current_end_date < run.started_on:
+            raise ValidationError(gettext("The term has ended; an expired contract cannot be renewed."))
         if contract.renewal_started_at is None:
             contract.renewal_started_at = run.started_on
             contract.save(update_fields=["renewal_started_at", "updated_at"])
@@ -121,22 +125,16 @@ class ContractRenewalFlow:
         }
 
     def pending_start(self, until):
-        from governance.models import ContractStatus
+        from governance.models import ContractRenewalDecision
 
+        # active=True already excludes closed contracts; any recorded decision means no start alert.
         return (
             self.model.objects.filter(
                 active=True,
                 renewal_started_at__isnull=True,
+                renewal_decision=ContractRenewalDecision.UNDECIDED,
                 current_end_date__gte=timezone.localdate(),
                 current_end_date__lte=until,
-            )
-            .exclude(
-                status__in=[
-                    ContractStatus.CLOSED,
-                    ContractStatus.WILL_NOT_RENEW,
-                    ContractStatus.NEW_PROCUREMENT,
-                    ContractStatus.RENEWING,
-                ]
             )
             .select_related("supplier")
             .order_by("current_end_date", "pk")

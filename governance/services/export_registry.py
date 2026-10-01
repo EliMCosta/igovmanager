@@ -171,6 +171,50 @@ def _finding_rows(findings):
         ]
 
 
+# Financial entries --------------------------------------------------------------------------
+
+
+def _can_export_entries(user) -> bool:
+    return has_action_capability(user, CapabilityCode.BUDGET_MANAGE, "export")
+
+
+def _entry_records(user, parameters=None) -> QuerySet:
+    from governance.models import FinancialEntryType
+    from governance.services.finance import entries_for, filter_entries
+
+    filters = _filters(parameters)
+    queryset = filter_entries(
+        entries_for(user, "export"),
+        year=filters.get("year", ""),
+        entry_type=filters.get("type", "") if filters.get("type") in FinancialEntryType.values else "",
+        query=filters.get("q", ""),
+    )
+    return queryset.select_related(
+        "contract__supplier", "supplier", "appropriation", "budget_item__action"
+    ).order_by("-occurred_on", "reference")
+
+
+def _entry_rows(entries):
+    from core.localization import format_money
+
+    for entry in entries:
+        yield [
+            format_date(entry.occurred_on),
+            entry.get_entry_type_display(),
+            entry.reference,
+            entry.contract.display_number if entry.contract_id else "",
+            entry.payee.legal_name if entry.payee else "",
+            entry.description,
+            entry.appropriation.code if entry.appropriation_id else "",
+            f"{entry.budget_item.action.code if entry.budget_item.action_id else ''} · {entry.budget_item.category}"
+            if entry.budget_item_id
+            else "",
+            entry.fiscal_year,
+            entry.accrual_period.strftime("%Y-%m") if entry.accrual_period else "",
+            format_money(entry.amount),
+        ]
+
+
 RESOURCES = {
     resource.key: resource
     for resource in (
@@ -236,6 +280,28 @@ RESOURCES = {
             rows=_finding_rows,
             filter_keys=frozenset({"q"}),
         ),
+        ExportResource(
+            key="FINANCIAL_ENTRIES",
+            label=gettext_lazy("Financial entries"),
+            filename="financial-entries",
+            headers=(
+                gettext_lazy("Date"),
+                gettext_lazy("Type"),
+                gettext_lazy("Reference"),
+                gettext_lazy("Contract"),
+                gettext_lazy("Supplier"),
+                gettext_lazy("Description"),
+                gettext_lazy("Appropriation"),
+                gettext_lazy("Plan budget item"),
+                gettext_lazy("Fiscal year"),
+                gettext_lazy("Accrual month"),
+                gettext_lazy("Amount"),
+            ),
+            can_export=_can_export_entries,
+            records=_entry_records,
+            rows=_entry_rows,
+            filter_keys=frozenset({"q", "year", "type"}),
+        ),
     )
 }
 
@@ -246,6 +312,7 @@ RESOURCE_MODULES = {
     "TASKS": ("tasks",),
     "RISKS": ("risks",),
     "FINDINGS": ("compliance", "compliance-findings"),
+    "FINANCIAL_ENTRIES": ("finance",),
 }
 
 

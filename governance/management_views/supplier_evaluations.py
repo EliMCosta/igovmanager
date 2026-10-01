@@ -4,9 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import (
-    OuterRef,
     Q,
-    Subquery,
 )
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -53,7 +51,7 @@ from governance.services.oversight import (
     submit_supplier_evaluation,
 )
 from governance.services.review_support import reviewer_queryset
-from governance.services.supplier_evidence import supplier_period_evidence
+from governance.services.supplier_evidence import latest_approved_evaluations, supplier_period_evidence
 
 SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
 
@@ -94,15 +92,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     if state:
         queryset = queryset.filter(state=state)
     if focus == "latest-approved":
-        latest = SupplierEvaluation.objects.filter(
-            supplier_id=OuterRef("supplier_id"),
-            unit_id=OuterRef("unit_id"),
-            state=EvaluationState.APPROVED,
-        ).order_by("-period_end", "-approved_at", "-pk")
-        queryset = queryset.filter(
-            state=EvaluationState.APPROVED,
-            pk=Subquery(latest.values("pk")[:1]),
-        )
+        queryset = latest_approved_evaluations(queryset)
     elif focus in {"action-required", "overdue"}:
         queryset = queryset.filter(
             state=EvaluationState.APPROVED,
@@ -128,7 +118,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     labels = {
         "action-required": gettext("Approved evaluations pending action"),
         "overdue": gettext("overdue supplier actions"),
-        "latest-approved": gettext("last assessment approved by supplier and unit"),
+        "latest-approved": gettext("last assessment approved by supplier, unit and contract"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:supplier-evaluation-list"),
@@ -148,7 +138,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
                 [
                     ("action-required", gettext("Pending action")),
                     ("overdue", gettext("Deferred Action")),
-                    ("latest-approved", gettext("Last approved by supplier and unit")),
+                    ("latest-approved", gettext("Last approved by supplier, unit and contract")),
                 ],
                 empty_label=gettext("Full History"),
             ),

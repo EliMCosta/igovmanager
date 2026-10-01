@@ -139,6 +139,7 @@ from governance.services.publication import (
 )
 from governance.services.responsibilities import collect_open_responsibilities
 from tests.support.client import institutional_url, without_analysis_html
+from tests.support.contract_integrity import month_period
 from tests.support.frontend import Elements as Elements
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _approved_foundation as _approved_foundation
@@ -2334,7 +2335,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     approved_measurement.refresh_from_db()
     contract_review = ContractPerformanceReview.objects.create(
         contract=contract,
-        reference_month=period.period_end.replace(day=1),
+        **month_period(period.period_end.replace(day=1)),
         prepared_by=manager,
         summary="Oversight based on restricted monitoring.",
         gross_amount=Decimal("1000"),

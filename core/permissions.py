@@ -236,6 +236,9 @@ DEFAULT_SCOPE_CAPABILITIES = {
     "governance.continuityplan": (CapabilityCode.CONTINUITY_MANAGE, CapabilityCode.CONTINUITY_REVIEW),
     "governance.changeassessment": (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
     "governance.supplier": (CapabilityCode.SUPPLIERS_MANAGE,),
+    "governance.budgetappropriation": (CapabilityCode.BUDGET_MANAGE,),
+    "governance.budgetmovement": (CapabilityCode.BUDGET_MANAGE,),
+    "governance.financialforecast": (CapabilityCode.BUDGET_MANAGE,),
     "governance.supplierevaluation": (
         CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
         CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
