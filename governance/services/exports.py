@@ -138,9 +138,105 @@ def _csv(rows: list[list], headers=HEADERS) -> bytes:
     return b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
 
 
-def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
+EXPIRY_HORIZONS = [
+    (None, gettext_lazy("No end date")),
+    (-1, gettext_lazy("Expired")),
+    (30, gettext_lazy("Ends within 30 days")),
+    (90, gettext_lazy("Ends in 31 to 90 days")),
+    (180, gettext_lazy("Ends in 91 to 180 days")),
+    (float("inf"), gettext_lazy("Ends in more than 180 days")),
+]
+
+
+def _expiry_horizon(contract, today):
+    if contract.current_end_date is None:
+        return EXPIRY_HORIZONS[0][1]
+    days = (contract.current_end_date - today).days
+    return next(label for limit, label in EXPIRY_HORIZONS[1:] if days <= limit)
+
+
+def _contract_dashboard(workbook, contracts, scope_label) -> None:
+    """First sheet of the contract XLSX: headline figures, breakdowns and their charts."""
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.chart import BarChart, Reference
+    from openpyxl.styles import Font
+
+    from governance.models import ContractRenewalDecision, ContractStatus, RenewalState
+    from governance.services.contracts import dashboard_summary
+
+    summary = dashboard_summary(contracts)
+    states = summary["renewal_states"]
+    today = timezone.localdate()
+    sheet = workbook.create_sheet(gettext("Dashboard")[:31])
+    for column, width in zip("ABC", (44, 14, 20), strict=True):
+        sheet.column_dimensions[column].width = width
+    rows = 0
+
+    def append(*values, bold=False, money_column=None):
+        nonlocal rows
+        cells = []
+        for index, value in enumerate(neutralize_spreadsheet_row(values)):
+            cell = WriteOnlyCell(sheet, value)
+            cell.font = Font(bold=bool(bold), size=14 if bold == "title" else 11)
+            if index == money_column:
+                cell.number_format = "#,##0.00"
+            cells.append(cell)
+        sheet.append(cells)
+        rows += 1
+        return rows
+
+    append(gettext("Contract dashboard"), bold="title")
+    append(gettext("Scope"), scope_label or gettext("All authorized contracts"))
+    append(gettext("Reference date"), format_date(today))
+    append()
+    append(gettext("Summary"), bold=True)
+    append(gettext("Contracts"), summary["count"])
+    append(gettext("Current value"), summary["current_value"], money_column=1)
+    append(gettext("Contracts requiring action"), summary["action_required"])
+    append(gettext("Value of contracts requiring action"), summary["value_at_risk"], money_column=1)
+    append(gettext("Expired"), summary["expired"])
+    append(gettext("Contracts with record pending items"), summary["quality_issues"])
+
+    sections = [
+        (gettext("Term and renewal"), RenewalState.choices, lambda item: RenewalState(states[item.pk]).label),
+        (gettext("Status"), ContractStatus.choices, lambda item: item.get_status_display()),
+        (
+            gettext("Renewal decision"),
+            ContractRenewalDecision.choices,
+            lambda item: item.get_renewal_decision_display(),
+        ),
+        (
+            gettext("Expiry horizon (open contracts)"),
+            [(None, label) for _, label in EXPIRY_HORIZONS],
+            lambda item: None if item.status == ContractStatus.CLOSED else _expiry_horizon(item, today),
+        ),
+    ]
+    chart_row = 1
+    for title, choices, label_of in sections:
+        totals = {str(label): [0, 0] for _, label in choices}
+        for contract in contracts:
+            label = label_of(contract)
+            if label is not None:
+                totals[str(label)][0] += 1
+                totals[str(label)][1] += contract.current_value or 0
+        append()
+        header = append(title, gettext("Contracts"), gettext("Current value"), bold=True)
+        for label, (count, value) in totals.items():
+            append(label, count, value, money_column=2)
+        chart = BarChart()
+        chart.type, chart.title, chart.legend = "bar", title, None
+        chart.height, chart.width = 7, 16
+        chart.add_data(Reference(sheet, min_col=2, min_row=header, max_row=rows), titles_from_data=True)
+        chart.set_categories(Reference(sheet, min_col=1, min_row=header + 1, max_row=rows))
+        sheet.add_chart(chart, f"E{chart_row}")
+        chart_row += 15
+
+
+def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None, dashboard=None) -> bytes:
     workbook = Workbook(write_only=True)
     workbook.properties.description = scope_label
+    if dashboard is not None:
+        _contract_dashboard(workbook, dashboard, scope_label)
     sheet = workbook.create_sheet(str(title or gettext("Contracts"))[:31])
     sheet.append(neutralize_spreadsheet_row(str(header) for header in headers))
     for row in rows:
@@ -165,7 +261,7 @@ def generate_export(export: ExportRequest) -> ExportRequest:
         return _generate_export(export)
 
 
-def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts"):
+def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts", dashboard=None):
     stamp = timezone.localdate().isoformat()
     label = export.parameters.get("analysis_scope", {}).get("label", "")
     # Contract files keep the original call shape; other resources pass their own columns.
@@ -174,7 +270,7 @@ def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts"):
         content = _csv(rows, **({"headers": headers} if layout else {}))
         extension, content_type = "csv", "text/csv; charset=utf-8"
     elif export.format == ExportFormat.XLSX:
-        content = _xlsx(rows, label, **layout)
+        content = _xlsx(rows, label, dashboard=dashboard, **layout)
         extension = "xlsx"
         content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     else:
@@ -236,7 +332,7 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
             "contract_ids": [str(contract.pk) for contract in contracts],
             "unit_ids": sorted({str(contract.unit_id or "") for contract in contracts}),
         }
-        _encode(export, list(_contract_rows(contracts)))
+        _encode(export, list(_contract_rows(contracts)), dashboard=contracts)
     except Exception as exc:
         export.status = ExportStatus.FAILED
         export.error = str(exc)[:8000]

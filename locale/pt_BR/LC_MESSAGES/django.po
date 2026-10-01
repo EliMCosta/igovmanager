@@ -38890,3 +38890,33 @@ msgid "{count} working day"
 msgid_plural "{count} working days"
 msgstr[0] "{count} dia útil"
 msgstr[1] "{count} dias úteis"
+
+msgid "Dashboard"
+msgstr "Painel"
+
+msgid "Ends within 30 days"
+msgstr "Termina em até 30 dias"
+
+msgid "Ends in 31 to 90 days"
+msgstr "Termina em 31 a 90 dias"
+
+msgid "Ends in 91 to 180 days"
+msgstr "Termina em 91 a 180 dias"
+
+msgid "Ends in more than 180 days"
+msgstr "Termina em mais de 180 dias"
+
+msgid "Contract dashboard"
+msgstr "Painel de contratos"
+
+msgid "All authorized contracts"
+msgstr "Todos os contratos autorizados"
+
+msgid "Value of contracts requiring action"
+msgstr "Valor dos contratos que exigem ação"
+
+msgid "Contracts with record pending items"
+msgstr "Contratos com pendências no cadastro"
+
+msgid "Expiry horizon (open contracts)"
+msgstr "Horizonte de vencimento (contratos não encerrados)"

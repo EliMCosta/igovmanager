@@ -525,3 +525,41 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
     batch = stage_csv(header + b"LC-1;2026;Supplier B;Service;TIC;\n", "d.csv", admin)
     with pytest.raises(ValidationError, match="supplier cannot change"):
         confirm_import(batch)
+
+
+@pytest.mark.django_db
+def test_contract_xlsx_opens_on_a_status_and_renewal_dashboard(user_factory, unit):
+    import zipfile
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from openpyxl import load_workbook
+
+    from governance.models import ContractInstrument, Supplier
+
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    supplier = Supplier.objects.create(legal_name="Supplier")
+    dated = Contract.objects.create(number="DATED", year=2026, object="Dated", supplier=supplier, unit=unit)
+    Contract.objects.create(number="UNDATED", year=2026, object="Undated", supplier=supplier, unit=unit)
+    today = timezone.localdate()
+    ContractInstrument.objects.create(
+        contract=dated,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=today - timedelta(days=300),
+        end_date=today + timedelta(days=10),
+        value=1000,
+    )
+
+    export = generate_export(ExportRequest.objects.create(requested_by=user, format=ExportFormat.XLSX))
+    workbook = load_workbook(io.BytesIO(bytes(export.content)))
+    assert workbook.sheetnames == ["Dashboard", "Contracts"]
+    sheet = workbook["Dashboard"]
+    values = {row[0]: row[1:3] for row in sheet.iter_rows(values_only=True) if row and row[0]}
+    assert values["Contracts"][0] == 2
+    assert values["No date"] == (1, 0)
+    assert values["Ends within 30 days"] == (1, 1000)
+    assert values["Active"][0] == 2
+    with zipfile.ZipFile(io.BytesIO(bytes(export.content))) as archive:
+        assert sum(name.startswith("xl/charts/chart") for name in archive.namelist()) == 4
+    assert workbook["Contracts"].max_row == 3
