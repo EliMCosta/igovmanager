@@ -7,10 +7,10 @@ from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
+from core.review import record_transition
 from governance import process_reference as reference
 from governance.models import ITProcess, ReferenceValue, ReferenceValueKind
 from governance.services import architecture, bpm
-from governance.services.review_support import record_transition
 
 
 @transaction.atomic

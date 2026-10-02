@@ -247,8 +247,8 @@ def observed_source_event(instance):
     """Record a deviation for an already-observed external fact without rejecting synchronization."""
     from django.core.exceptions import ValidationError
 
+    from core.review import record_transition
     from governance.services.pdca import require_actions
-    from governance.services.review_support import record_transition
     from work.execution import task_actions
 
     for task in source_tasks(instance):

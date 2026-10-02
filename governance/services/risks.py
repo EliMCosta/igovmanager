@@ -15,6 +15,7 @@ from compliance.models import (
 from compliance.services.dashboard import effective_control_rows
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability, scope_queryset
+from core.review import notify, reviewer_queryset
 from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
@@ -25,7 +26,6 @@ from governance.models import (
     RiskResponse,
     RiskStatus,
 )
-from governance.services.review_support import notify, reviewer_queryset
 
 RISK_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
 RISK_TREATMENT_FIELDS = frozenset(

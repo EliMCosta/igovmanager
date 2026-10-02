@@ -12,10 +12,10 @@ from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.review import record_transition
 from governance import models as m
 from governance.performance import MET, evaluate
 from governance.services import planning
-from governance.services.review_support import record_transition
 from governance.services.scoped_records import apply_scoped_values
 
 RESOURCES = {

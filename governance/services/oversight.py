@@ -11,6 +11,12 @@ from django.utils.translation import gettext, gettext_lazy
 from core.localization import localized_choice_label
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability, scope_queryset
+from core.review import (
+    notify,
+    record_transition,
+    require_assigned_reviewer,
+    validate_reviewer,
+)
 from governance.models import (
     AcceptanceRecommendation,
     ChangeAssessment,
@@ -29,12 +35,6 @@ from governance.models import (
     NodeKind,
     SupplierEvaluation,
     TopologyReachability,
-)
-from governance.services.review_support import (
-    notify,
-    record_transition,
-    require_assigned_reviewer,
-    validate_reviewer,
 )
 from governance.services.topology import impacted_business_services, impacted_it_processes
 

@@ -385,8 +385,8 @@ def correspondence_download(request, pk):
 
 @login_required
 def profile_edit(request, pk):
+    from core.review import record_transition
     from governance.grc_forms import GRCReportProfileForm
-    from governance.services.review_support import record_transition
 
     profile = get_object_or_404(GRCReportProfile, pk=pk)
     reports.ensure_report_access(request.user, profile)

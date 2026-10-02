@@ -13,10 +13,10 @@ from django.utils.translation import gettext_lazy
 from core.localization import format_money
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from core.review import notify, record_transition
 from governance import models as m
 from governance.services import architecture as arch
 from governance.services import planning
-from governance.services.review_support import notify, record_transition
 from governance.services.scoped_records import apply_scoped_values
 
 DIMENSIONS = {

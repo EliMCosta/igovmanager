@@ -315,7 +315,7 @@ def running_run(flow_type_code: str, subject_id) -> FlowRun | None:
 
 
 def _record(run, actor, action, **metadata):
-    from governance.services.review_support import record_transition
+    from core.review import record_transition
 
     record_transition(run, actor, action, metadata=metadata)
 
@@ -513,7 +513,7 @@ def _recipients(run):
 
 
 def _notify_status(run):
-    from governance.services.review_support import notify
+    from core.review import notify
 
     late = run.schedule_status == ScheduleStatus.LATE
     title = format_lazy(
@@ -659,7 +659,7 @@ def start_deadline(flow_type, template, subject, calendar) -> date | None:
 def start_alerts(*, today=None) -> dict:
     """Warn the people responsible for subjects that must start a flow soon (or already should have)."""
     from core.models import Notification
-    from governance.services.review_support import notify
+    from core.review import notify
 
     today = today or timezone.localdate()
     calendar = WorkCalendar.institutional()

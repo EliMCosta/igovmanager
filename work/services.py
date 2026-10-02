@@ -118,7 +118,7 @@ def _notify(
     severity: str = NotificationSeverity.INFO,
     actor=None,
 ) -> Notification | None:
-    from governance.services.review_support import notify as _review_support_notify
+    from core.review import notify as _review_support_notify
 
     return _review_support_notify(
         recipient,

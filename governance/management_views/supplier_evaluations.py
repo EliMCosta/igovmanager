@@ -20,6 +20,7 @@ from core.permissions import (
     has_action_capability,
     scope_queryset,
 )
+from core.review import reviewer_queryset
 from governance.forms import (
     SupplierActionCompletionForm,
     SupplierEvaluationForm,
@@ -50,7 +51,6 @@ from governance.services.oversight import (
     return_supplier_evaluation,
     submit_supplier_evaluation,
 )
-from governance.services.review_support import reviewer_queryset
 from governance.services.supplier_evidence import latest_approved_evaluations, supplier_period_evidence
 
 SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)

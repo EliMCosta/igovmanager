@@ -36,7 +36,7 @@ from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_choice_label, localized_date
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
-from governance.services.review_support import notify, record_transition, reviewer_queryset
+from core.review import notify, record_transition, reviewer_queryset
 
 
 def _reviewers(program):

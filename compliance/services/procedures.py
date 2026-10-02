@@ -7,7 +7,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import ControlTest, ControlTestRevision
 from compliance.permissions import can_manage_program, can_review_program
-from governance.services.review_support import notify, record_transition
+from core.review import notify, record_transition
 
 CONTENT = ("name", "objective", "procedure", "expected_result")
 

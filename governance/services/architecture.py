@@ -17,8 +17,8 @@ from django.utils.translation import gettext_lazy
 from core.models import CapabilityCode, ModuleConfiguration, OrganizationUnit
 from core.module_access import ModuleAvailability
 from core.permissions import has_action_capability, scope_queryset
+from core.review import record_transition
 from governance import architecture_models as m
-from governance.services.review_support import record_transition
 from governance.services.scoped_records import apply_scoped_values
 
 CAP = CapabilityCode.ARCHITECTURE_MANAGE

@@ -33,6 +33,7 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
+from core.review import notify, record_transition
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     Contract,
@@ -104,7 +105,6 @@ from governance.models import (
 )
 from governance.services import pdca
 from governance.services.files import inspect_safe_pdf
-from governance.services.review_support import notify, record_transition
 
 AUTOMATIC_RANK_REASON = gettext_lazy("Classification calculated automatically.")
 

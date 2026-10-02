@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
+from core.review import notify, overdue_milestone, record_transition, reviewer_queryset
 from governance.service_management_models import (
     CapacityMetric,
     CapacityObservation,
@@ -28,7 +29,6 @@ from governance.service_management_models import (
     ServiceImprovement,
     ServiceObservation,
 )
-from governance.services.review_support import notify, overdue_milestone, record_transition, reviewer_queryset
 from integrations.operational_models import OperationalRecord, OperationalRule
 
 CAPABILITIES = {

@@ -6,8 +6,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from core.review import record_transition
 from governance.models import PlanningAction
-from governance.services.review_support import record_transition
 
 from .models import PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
 from .permissions import task_queryset_for_user

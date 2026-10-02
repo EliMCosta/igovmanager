@@ -726,7 +726,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         before={"state": BaselineState.DRAFT},
         after={"state": BaselineState.ACTIVE, "snapshot_hash": baseline.snapshot_hash},
     )
-    from governance.services.review_support import notify
+    from core.review import notify
 
     recipients = {}
     for item in items:

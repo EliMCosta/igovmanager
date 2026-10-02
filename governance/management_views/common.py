@@ -21,6 +21,7 @@ from core.permissions import (
     permitted_unit_ids,
     scope_queryset,
 )
+from core.review import reviewer_queryset
 from governance.forms import (
     ReviewerAssignmentForm,
     WorkflowReasonForm,
@@ -39,7 +40,6 @@ from governance.models import (
     Service,
 )
 from governance.services.objectives import objective_catalog
-from governance.services.review_support import reviewer_queryset
 
 
 def _error_message(exc: ValidationError) -> str:

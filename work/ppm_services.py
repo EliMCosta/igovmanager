@@ -11,7 +11,7 @@ from django.utils.translation import gettext
 from core.audit import audit_actor_id
 from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
-from governance.services.review_support import record_transition
+from core.review import record_transition
 
 from .models import (
     PROJECT_TRANSITIONS,

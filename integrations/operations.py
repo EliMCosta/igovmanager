@@ -11,8 +11,8 @@ from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from core.review import record_transition
 from governance.service_management_models import ServiceImprovement
-from governance.services.review_support import record_transition
 from governance.services.service_management import digest
 from integrations.operational_models import OperationalRecord, OperationalReferral, OperationalRule
 

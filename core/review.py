@@ -8,7 +8,16 @@ from django.db.models import Q, QuerySet
 from django.utils.translation import gettext
 
 from core.audit import audit_request_id, audit_source
-from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity
+from core.models import (
+    AuditEvent,
+    BackgroundJob,
+    EmailDelivery,
+    EmailState,
+    Notification,
+    NotificationPreference,
+    NotificationSeverity,
+    notification_category,
+)
 from core.permissions import action_capability_candidates, has_action_capability
 
 
@@ -97,8 +106,6 @@ def notify(
         return None
     if actor is not None and recipient.pk == actor.pk:
         return None
-    from core.models import EmailDelivery, EmailState, NotificationPreference, notification_category
-
     category = notification_category(key)
     delivery = (
         NotificationPreference.objects.filter(user=recipient, category=category)

@@ -620,7 +620,7 @@ def profile(request, pk):
     )
     form = form_class(request.POST or None, instance=template)
     if request.method == "POST" and form.is_valid():
-        from governance.services.review_support import record_transition
+        from core.review import record_transition
 
         template = form.save()
         record_transition(template, request.user, "PLANNING_PROFILE_UPDATED")

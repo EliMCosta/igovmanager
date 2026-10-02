@@ -77,7 +77,7 @@ def link_project(*, actor, action, project, remove=False):
             gettext("Planning link removed.") if remove else gettext("Planning link created."),
             metadata={"action_id": str(action.pk)},
         )
-        from governance.services.review_support import record_transition
+        from core.review import record_transition
 
         record_transition(
             action,
@@ -206,7 +206,7 @@ def link_plan_portfolio(*, actor, plan, portfolio):
         )
     portfolio.planning_plan = plan
     save_audited(actor, portfolio)
-    from governance.services.review_support import record_transition
+    from core.review import record_transition
 
     record_transition(plan, actor, "PLANNING_PORTFOLIO_LINK", metadata={"portfolio_id": str(portfolio.pk)})
     return portfolio

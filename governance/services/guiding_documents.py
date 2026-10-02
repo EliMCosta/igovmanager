@@ -20,6 +20,13 @@ from core.models import (
     RoleAssignment,
 )
 from core.permissions import action_capability_candidates, has_action_capability
+from core.review import (
+    notify,
+    record_transition,
+    require_assigned_reviewer,
+    reviewer_queryset,
+    validate_reviewer,
+)
 from governance.models import (
     GuidingDocument,
     GuidingDocumentKind,
@@ -34,13 +41,6 @@ from governance.models import (
     PublicationState,
 )
 from governance.services.files import MAX_SAFE_PDF_SIZE, inspect_safe_pdf
-from governance.services.review_support import (
-    notify,
-    record_transition,
-    require_assigned_reviewer,
-    reviewer_queryset,
-    validate_reviewer,
-)
 
 MAX_GUIDING_DOCUMENT_SIZE = MAX_SAFE_PDF_SIZE
 GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)

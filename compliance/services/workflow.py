@@ -55,7 +55,7 @@ from core.models import (
     NotificationSeverity,
 )
 from core.permissions import action_capability_candidates, has_action_capability
-from governance.services.review_support import notify, overdue_milestone, record_transition, reviewer_queryset
+from core.review import notify, overdue_milestone, record_transition, reviewer_queryset
 
 # ponytail: fixed recurrence window; upgrade to a per-program cadence setting if programs ever need
 # their own recurrence lead time.

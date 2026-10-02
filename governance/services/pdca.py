@@ -479,8 +479,8 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
     from compliance.models import BaselineDirectControl, BaselineRevision, SCFControl
     from compliance.permissions import can_manage_program
     from compliance.services.programs import rebuild_baseline_controls
+    from core.review import record_transition
     from governance.services.planning import ensure_cycle_manager
-    from governance.services.review_support import record_transition
 
     revision = m.ICTPlanRevision.objects.select_for_update().get(pk=revision.pk)
     baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
@@ -517,10 +517,10 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
 
 @transaction.atomic
 def request_authorization(*, actor, action, justification, scope, regularize_by):
+    from core.review import notify, record_transition
     from governance.services.grc_work import pending_task
     from governance.services.planning import ensure_cycle_manager
     from governance.services.planning_workspace import recorders
-    from governance.services.review_support import notify, record_transition
 
     action = (
         m.PlanningAction.objects.select_for_update()
@@ -569,9 +569,9 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
 def decide_authorization(
     *, actor, authorization, approve, reference, evidence_url="", decided_on=None, opinion="", evidence=None
 ):
+    from core.review import record_transition
     from governance.services.grc_work import finish_task
     from governance.services.planning import _validate_decision_recorder, apply_deliberation_evidence
-    from governance.services.review_support import record_transition
 
     item = (
         m.PlanningExecutionAuthorization.objects.select_for_update()
@@ -739,8 +739,8 @@ def validate_monitoring(period):
 
 @transaction.atomic
 def create_improvement(*, actor, review, description, owner, due_date, task=None):
+    from core.review import notify
     from governance.services.planning import ensure_cycle_monitor
-    from governance.services.review_support import notify
 
     ensure_cycle_monitor(actor, review.action.plan_revision.plan.cycle)
     item = m.PlanningImprovement(
@@ -782,8 +782,8 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
 
 @transaction.atomic
 def verify_improvement(*, actor, improvement, verification):
+    from core.review import record_transition
     from governance.services.planning import ensure_cycle_monitor
-    from governance.services.review_support import record_transition
 
     item = (
         m.PlanningImprovement.objects.select_for_update()
@@ -806,9 +806,9 @@ def verify_improvement(*, actor, improvement, verification):
 
 
 def schedule_authorization_alerts():
+    from core.review import record_transition
     from governance.services.grc_work import finish_task
     from governance.services.planning import notify
-    from governance.services.review_support import record_transition
 
     today = timezone.localdate()
     for item in m.PlanningExecutionAuthorization.objects.filter(

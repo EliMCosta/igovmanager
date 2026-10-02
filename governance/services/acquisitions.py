@@ -24,6 +24,7 @@ from django.utils.translation import gettext as _
 from core.models import BackgroundJob, CapabilityCode
 from core.module_access import current_availability
 from core.permissions import has_action_capability, scope_queryset
+from core.review import record_transition
 from governance.acquisition_models import (
     BOUND_FIELDS,
     QUALIFICATION_FIELDS,
@@ -52,7 +53,6 @@ from governance.services.planning import (
     ensure_cycle_manager,
     scoped_planning_cycles,
 )
-from governance.services.review_support import record_transition
 
 CAPABILITY = "management.acquisition-catalogs.read"
 BATCH_SIZE = 1000

@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
+from core.review import record_transition
 from governance.acquisition_models import (
     AcquisitionAcceptance,
     AcquisitionConsumption,
@@ -24,7 +25,6 @@ from governance.acquisition_models import (
 )
 from governance.models import Contract
 from governance.services import acquisitions as catalog
-from governance.services.review_support import record_transition
 
 CAPABILITIES = {
     "terms": "management.acquisition-conditions.update",

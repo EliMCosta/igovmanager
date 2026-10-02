@@ -13,6 +13,7 @@ from core.issues import Issue
 from core.localization import format_money
 from core.models import AuditEvent, CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
+from core.review import notify, record_transition
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     CONTRACT_EXPIRED_STATUS,
@@ -30,7 +31,6 @@ from governance.models import (
     contract_expired_q,
 )
 from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
-from governance.services.review_support import notify, record_transition
 
 
 def suppliers_for_units(unit_ids, scope):

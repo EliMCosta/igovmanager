@@ -19,6 +19,7 @@ from core.models import (
     Role,
     RoleAssignment,
 )
+from core.review import notify
 from governance.forms import ServiceForm
 from governance.models import (
     AcceptanceRecommendation,
@@ -75,7 +76,6 @@ from governance.services.oversight import (
     submit_supplier_evaluation,
 )
 from governance.services.responsibilities import collect_open_responsibilities
-from governance.services.review_support import notify
 from tests.support.client import without_analysis, without_analysis_html
 from tests.support.contract_integrity import month_period
 from tests.support.governance_oversight import reference as reference

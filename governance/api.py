@@ -37,6 +37,7 @@ from core.permissions import (
     permitted_unit_ids,
     scope_queryset,
 )
+from core.review import reviewer_queryset
 from core.sod import assignment_conflicts, users_with_activation_conflict, users_with_conflict
 from governance.models import (
     ChangeAssessment,
@@ -303,7 +304,6 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
-from governance.services.review_support import reviewer_queryset
 from governance.services.risks import (
     approve_risk_policy,
     assess_risk,

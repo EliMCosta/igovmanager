@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
-from governance.services.review_support import record_transition
+from core.review import record_transition
 
 from .models import Routine, RoutineOccurrence, RoutinePause, RoutineSchedule, Task
 

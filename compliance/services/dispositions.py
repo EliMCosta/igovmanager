@@ -5,7 +5,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import FindingDisposition
 from compliance.permissions import can_create_finding_action, can_manage_program
-from governance.services.review_support import notify, record_transition
+from core.review import notify, record_transition
 
 
 def _pending_task(item, finding):

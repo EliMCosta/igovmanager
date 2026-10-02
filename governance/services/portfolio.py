@@ -70,7 +70,7 @@ def allowed_lifecycle_targets(item) -> list[tuple[str, str, bool]]:
 
 @transaction.atomic
 def transition_lifecycle(item, actor, target: str, *, reason: str = ""):
-    from governance.services.review_support import record_transition
+    from core.review import record_transition
 
     model = type(item)
     item = model.objects.select_for_update(of=("self",)).get(pk=item.pk)

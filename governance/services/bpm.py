@@ -21,6 +21,7 @@ from core.permissions import (
     has_action_capability,
     scope_queryset,
 )
+from core.review import notify, record_transition, reviewer_queryset
 from governance import models as m
 from governance.bpm_models import (
     BPM_TARGETS,
@@ -31,7 +32,6 @@ from governance.bpm_models import (
 )
 from governance.performance import MET, evaluate
 from governance.services import architecture, planning_value, service_management
-from governance.services.review_support import notify, record_transition, reviewer_queryset
 
 CAP = CapabilityCode.PROCESSES_MANAGE
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"

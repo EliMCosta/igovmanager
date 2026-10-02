@@ -43,6 +43,7 @@ from compliance.models import (
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import action_capability_candidates
+from core.review import reviewer_queryset
 from core.semver_forms import SemVerField
 from governance.models import (
     GovernanceRisk,
@@ -50,7 +51,6 @@ from governance.models import (
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
 )
-from governance.services.review_support import reviewer_queryset
 
 
 def _active_users_for_program(program):

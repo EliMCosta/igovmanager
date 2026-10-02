@@ -17,6 +17,12 @@ from django.utils.translation import gettext, gettext_lazy
 from core.audit import json_value
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
+from core.review import (
+    notify,
+    record_transition,
+    require_assigned_reviewer,
+    validate_reviewer,
+)
 from core.unit_scope import active_unit_scope, apply_analysis_scope, remember_collection
 from governance.models import (
     Application,
@@ -43,12 +49,6 @@ from governance.models import (
     Supplier,
 )
 from governance.services.planning import preferred_public_artifact
-from governance.services.review_support import (
-    notify,
-    record_transition,
-    require_assigned_reviewer,
-    validate_reviewer,
-)
 from governance.services.topology import process_services
 
 PUBLICATION_REVIEW_ROLES = (CapabilityCode.PUBLICATIONS_REVIEW,)

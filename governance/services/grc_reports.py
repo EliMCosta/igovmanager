@@ -20,10 +20,10 @@ from weasyprint import HTML
 from core.localization import localized_date
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
+from core.review import notify, record_transition
 from core.spreadsheets import safe_csv_writer
 from governance.models import GovernanceRisk, GRCReport, GRCReportCorrespondence, GRCReportProfile
 from governance.services.institutional_risks import central_manager
-from governance.services.review_support import notify, record_transition
 
 RISK_COLUMNS = {
     "event": gettext_lazy("Risk Event"),

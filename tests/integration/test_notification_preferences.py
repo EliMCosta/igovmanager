@@ -3,8 +3,8 @@ from django.core import mail
 from django.urls import reverse
 
 from core.models import BackgroundJob, Notification, NotificationPreference, Role
+from core.review import notify
 from governance.jobs import send_notification_digests
-from governance.services.review_support import notify
 
 pytestmark = pytest.mark.django_db
 

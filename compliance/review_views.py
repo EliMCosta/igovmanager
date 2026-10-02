@@ -167,7 +167,7 @@ def baseline_procedures(request, pk):
     from compliance.models import BaselineRevision
     from core.bulk import report_bulk, run_bulk, selected_ids
     from core.models import CapabilityCode
-    from governance.services.review_support import reviewer_queryset
+    from core.review import reviewer_queryset
 
     baseline = get_object_or_404(BaselineRevision.objects.select_related("program"), pk=pk)
     program = baseline.program

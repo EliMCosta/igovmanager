@@ -14,6 +14,7 @@ from core.audit import json_value
 from core.issues import Issue
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability, scope_queryset
+from core.review import notify, record_transition
 from governance.models import Application, ChangeAssessment, ConfigurationItem, Product, Service
 from governance.release_models import (
     TARGET_FIELDS,
@@ -26,7 +27,6 @@ from governance.release_models import (
     TechnicalDocument,
     VersionDependency,
 )
-from governance.services.review_support import notify, record_transition
 
 from .artifacts import ArtifactIntegrityError, audit_artifact_failures
 

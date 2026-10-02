@@ -8,9 +8,9 @@ from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from core.review import record_transition
 from governance import models as m
 from governance.services import planning
-from governance.services.review_support import record_transition
 
 
 def visible(actor):

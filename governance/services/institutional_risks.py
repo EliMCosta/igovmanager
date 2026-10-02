@@ -13,6 +13,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
+from core.review import notify, record_transition, reviewer_queryset
 from governance.models import (
     GovernanceRisk,
     RiskInstitutionalOrigin,
@@ -21,7 +22,6 @@ from governance.models import (
     RiskTreatmentReferral,
 )
 from governance.services.files import inspect_safe_pdf
-from governance.services.review_support import notify, record_transition, reviewer_queryset
 
 
 def central_manager(user):

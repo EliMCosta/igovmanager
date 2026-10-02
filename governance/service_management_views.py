@@ -16,11 +16,11 @@ from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
+from core.review import record_transition
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
 from governance.service_management_api import RESOURCES, related_queryset, serializer_for
 from governance.services import service_management as services
-from governance.services.review_support import record_transition
 
 
 def definition(kind):

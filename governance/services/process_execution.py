@@ -410,7 +410,7 @@ def ingest(event: AuditEvent, *, ingestion: str) -> ProcessEvent | None:
 @transaction.atomic
 def correct_event(event: ProcessEvent, actor, *, occurred_at: datetime, reason: str) -> ProcessEvent:
     """Record when an event really happened, e.g. a decision registered after the meeting."""
-    from governance.services.review_support import record_transition
+    from core.review import record_transition
 
     execution = ProcessExecution.objects.select_for_update().get(pk=event.execution_id)
     if not can_correct(actor, execution):
