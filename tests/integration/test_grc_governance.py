@@ -1153,6 +1153,24 @@ def test_normative_api_enforces_source_and_segregated_approval(
         content_type="application/json",
     )
     assert invalid_metadata.status_code == 400
+    # The API follows the web form's rules: at least one control, and an approval body in scope.
+    without_controls = client.post(
+        "/api/v1/governance/guiding-documents/revisions/",
+        {**payload, "controls": []},
+        content_type="application/json",
+    )
+    assert without_controls.status_code == 400
+    assert "Select at least one SCF control." in without_controls.content.decode()
+    foreign_body = GovernanceBody.objects.create(
+        code="CGOV-OTHER", name="Other unit committee", unit=other_unit, mandate="Oversee another unit."
+    )
+    out_of_scope = client.post(
+        "/api/v1/governance/guiding-documents/revisions/",
+        {**payload, "approval_body": str(foreign_body.pk)},
+        content_type="application/json",
+    )
+    assert out_of_scope.status_code == 400
+    assert "approval_body" in out_of_scope.json()["error"]["detail"]
     created = client.post(
         "/api/v1/governance/guiding-documents/revisions/",
         payload,

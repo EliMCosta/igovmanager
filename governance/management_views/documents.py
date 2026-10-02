@@ -47,12 +47,11 @@ from governance.management_views.common import (
     _posted_reason,
     _posted_reassignment,
     _posted_reviewer,
-    _scoped_governance_records,
     _workflow_actions,
     capabilities_required,
+    scoped_governance_records,
 )
 from governance.models import (
-    GovernanceBody,
     GuidingDocument,
     GuidingDocumentKind,
     GuidingDocumentRevision,
@@ -66,18 +65,22 @@ from governance.models import (
     MeasurementState,
 )
 from governance.services.guiding_documents import (
+    EDITABLE_REVISION_STATES,
+    approval_body_choices,
     approve_revision,
-    clone_institutional_content,
-    inspect_guiding_document_pdf,
+    create_revision,
+    has_review_in_progress,
+    next_revision_number,
     reassign_revision,
     return_revision,
     revoke_revision,
     submit_revision,
+    update_revision,
 )
 
 
 def _scoped_guiding_document_records(queryset, user):
-    scoped = _scoped_governance_records(queryset, user)
+    scoped = scoped_governance_records(queryset, user)
     authorized = queryset.filter(pk__in=scoped.values("pk")).distinct()
     return apply_active_unit_scope(authorized, user)
 
@@ -533,19 +536,9 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         action="create" if creating else "update",
     )
     revision = None if creating else get_object_or_404(document.revisions, pk=pk)
-    editable_states = {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
-    if revision and revision.state not in editable_states:
+    if revision and revision.state not in EDITABLE_REVISION_STATES:
         raise PermissionDenied(gettext("Only editable revisions can be changed."))
-    if (
-        revision is None
-        and document.revisions.filter(
-            state__in=[
-                GuidingDocumentRevisionState.DRAFT,
-                GuidingDocumentRevisionState.REVIEW,
-                GuidingDocumentRevisionState.RETURNED,
-            ]
-        ).exists()
-    ):
+    if revision is None and has_review_in_progress(document):
         messages.error(request, gettext("The document already has a review in progress."))
         return redirect("management:guiding-document-detail", pk=document.pk)
     initial = {}
@@ -570,12 +563,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         }
     if revision is None:
         revision = GuidingDocumentRevision(
-            document=document,
-            revision=(
-                document.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
-            )
-            + 1,
-            created_by=request.user,
+            document=document, revision=next_revision_number(document), created_by=request.user
         )
     form = GuidingDocumentRevisionForm(
         request.POST or None,
@@ -583,84 +571,23 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         instance=revision,
         initial=initial,
     )
-    form.fields["approval_body"].queryset = _scoped_governance_records(
-        GovernanceBody.objects.filter(
-            Q(unit__isnull=True) | Q(unit_id=document.unit_id),
-            active=True,
-        ),
-        request.user,
-        roles=(CapabilityCode.GOVERNANCE_MANAGE,),
-    )
+    form.fields["approval_body"].queryset = approval_body_choices(document, request.user)
     if request.method == "POST" and form.is_valid():
-        upload = request.FILES.get("file")
-        inspected_pdf = None
-        if upload:
-            try:
-                inspected_pdf = inspect_guiding_document_pdf(upload)
-            except ValidationError as exc:
-                form.add_error("file", exc)
-        if not form.errors:
-            with transaction.atomic():
-                if creating:
-                    document = GuidingDocument.objects.select_for_update().get(pk=document.pk)
-                    if document.revisions.filter(
-                        state__in=[
-                            GuidingDocumentRevisionState.DRAFT,
-                            GuidingDocumentRevisionState.REVIEW,
-                            GuidingDocumentRevisionState.RETURNED,
-                        ]
-                    ).exists():
-                        messages.error(request, gettext("The document already has a review in progress."))
-                        return redirect("management:guiding-document-detail", pk=document.pk)
-                else:
-                    locked_state = (
-                        GuidingDocumentRevision.objects.select_for_update()
-                        .values_list("state", flat=True)
-                        .get(pk=revision.pk)
-                    )
-                    if locked_state not in editable_states:
-                        raise PermissionDenied(gettext("Only editable revisions can be changed."))
-                saved = form.save(commit=False)
-                if creating:
-                    saved.document = document
-                    saved.revision = (
-                        document.revisions.order_by("-revision").values_list("revision", flat=True).first()
-                        or 0
-                    ) + 1
-                previous_file = (
-                    document.revisions.filter(pk=revision.pk).values_list("file", flat=True).first()
-                    if not creating
-                    else ""
-                )
-                previous_storage = GuidingDocumentRevision._meta.get_field("file").storage
-                if saved.source_kind == GuidingDocumentSourceKind.FILE:
-                    if inspected_pdf:
-                        name, size, mime_type, digest = inspected_pdf
-                        saved.original_name = name
-                        saved.size = size
-                        saved.mime_type = mime_type
-                        saved.source_sha256 = digest
-                    saved.url = ""
-                else:
-                    import hashlib
-
-                    saved.file = ""
-                    saved.original_name = ""
-                    saved.size = 0
-                    saved.mime_type = "text/uri-list"
-                    saved.source_sha256 = hashlib.sha256(saved.url.encode()).hexdigest()
-                saved.content_hash = ""
-                saved.full_clean(exclude=["content_hash", "controls"])
-                saved.save()
-                form.save_m2m()
-                if (
-                    creating
-                    and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN
-                    and document.current_revision_id
-                ):
-                    clone_institutional_content(document.current_revision, saved)
-                if previous_file and saved.file.name != previous_file:
-                    transaction.on_commit(lambda: previous_storage.delete(previous_file))
+        saved = form.save(commit=False)
+        save = create_revision if creating else update_revision
+        try:
+            save(
+                saved,
+                request.user,
+                controls=form.cleaned_data.get("controls", () if creating else None),
+                source_kind=saved.source_kind,
+                upload=request.FILES.get("file"),
+                # A stale link in the hidden field does not count against a PDF revision.
+                url=saved.url if saved.source_kind == GuidingDocumentSourceKind.LINK else "",
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
             messages.success(request, gettext("Review of the document saved as draft."))
             return redirect("management:guiding-document-detail", pk=document.pk)
     return render(

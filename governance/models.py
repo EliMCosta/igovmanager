@@ -1099,6 +1099,10 @@ class Contract(TimeStampedUUIDModel):
     def active_indicator_weight_total(self) -> Decimal:
         return sum((item.weight for item in self.indicators.all() if item.active), Decimal("0"))
 
+    @property
+    def is_closed(self) -> bool:
+        return self.status == ContractStatus.CLOSED
+
     def quality_issues(self, profile=None) -> list[str]:
         profile = profile or GovernanceSettings.load()
         issues: list[str] = []

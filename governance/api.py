@@ -50,7 +50,6 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
-    ContractStatus,
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
@@ -63,6 +62,7 @@ from governance.models import (
     GuidingDocumentKind,
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
+    GuidingDocumentSourceKind,
     ICTObjectiveAlignment,
     ICTPlan,
     ICTPlanRevision,
@@ -213,17 +213,18 @@ from governance.serializers import (
 from governance.services.contracts import (
     close_contract,
     close_contract_warnings,
+    ensure_contract_open,
     reopen_contract,
     scoped_suppliers,
 )
 from governance.services.guiding_documents import (
     approve_revision,
-    clone_institutional_content,
-    inspect_guiding_document_pdf,
+    create_revision,
     reassign_revision,
     return_revision,
     revoke_revision,
     submit_revision,
+    update_revision,
 )
 from governance.services.imports import create_import_upload
 from governance.services.objectives import objective_catalog
@@ -557,11 +558,6 @@ def _planning_recorder(value):
     return recorder
 
 
-def _raise_planning_validation(exc: DjangoValidationError):
-    detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-    raise serializers.ValidationError(detail) from exc
-
-
 def _planning_decision_payload(request) -> dict:
     input_serializer = PlanningDecisionInputSerializer(data=request.data)
     input_serializer.is_valid(raise_exception=True)
@@ -749,43 +745,30 @@ class ContractViewSet(ScopedModelViewSet):
     @transaction.atomic
     def perform_update(self, serializer):
         serializer.instance = Contract.objects.select_for_update().get(pk=serializer.instance.pk)
-        if serializer.instance.status == ContractStatus.CLOSED:
-            raise serializers.ValidationError(
-                gettext("Closed contracts are read-only; reopen it to make changes.")
-            )
+        ensure_contract_open(serializer.instance)
         super().perform_update(serializer)
 
     @decorators.action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         contract = self.get_object()
         warnings = [str(issue) for issue in close_contract_warnings(contract)]
-        try:
-            contract = close_contract(
-                actor=request.user,
-                contract=contract,
-                reason=_request_reason(request),
-                objectives=str(request.data.get("final_objectives") or ""),
-                lessons_learned=str(request.data.get("final_lessons_learned") or ""),
-                report_url=str(request.data.get("final_report_url") or ""),
-            )
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+        contract = close_contract(
+            actor=request.user,
+            contract=contract,
+            reason=_request_reason(request),
+            objectives=str(request.data.get("final_objectives") or ""),
+            lessons_learned=str(request.data.get("final_lessons_learned") or ""),
+            report_url=str(request.data.get("final_report_url") or ""),
+        )
         data = self.get_serializer(contract).data
         data["warnings"] = warnings
         return response.Response(data)
 
     @decorators.action(detail=True, methods=["post"])
     def reopen(self, request, pk=None):
-        try:
-            contract = reopen_contract(
-                actor=request.user, contract=self.get_object(), reason=_request_reason(request)
-            )
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+        contract = reopen_contract(
+            actor=request.user, contract=self.get_object(), reason=_request_reason(request)
+        )
         return response.Response(self.get_serializer(contract).data)
 
 
@@ -824,10 +807,8 @@ class ContractChildViewSet(viewsets.ModelViewSet):
 
     def _check_open(self, contract):
         # The ledger keeps settling a closed contract; FinancialEntry.clean() limits what it takes.
-        if contract.status == ContractStatus.CLOSED and self.queryset.model is not FinancialEntry:
-            raise serializers.ValidationError(
-                gettext("Closed contracts are read-only; reopen it to make changes.")
-            )
+        if self.queryset.model is not FinancialEntry:
+            ensure_contract_open(contract)
 
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
@@ -1038,24 +1019,14 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def implement(self, request, pk=None):
-        try:
-            decision = implement_decision(
-                self.get_object(), request.user, evidence_url=request.data.get("evidence_url", "")
-            )
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+        decision = implement_decision(
+            self.get_object(), request.user, evidence_url=request.data.get("evidence_url", "")
+        )
         return response.Response(self.get_serializer(decision).data)
 
     @decorators.action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        try:
-            decision = cancel_decision(self.get_object(), request.user, reason=_request_reason(request))
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+        decision = cancel_decision(self.get_object(), request.user, reason=_request_reason(request))
         return response.Response(self.get_serializer(decision).data)
 
 
@@ -1112,11 +1083,8 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        try:
-            cycle = serializer.save(created_by=self.request.user)
-            initialize_cycle(cycle, self.request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        cycle = serializer.save(created_by=self.request.user)
+        initialize_cycle(cycle, self.request.user)
 
     @transaction.atomic
     def perform_update(self, serializer):
@@ -1132,12 +1100,9 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
             requested_owner=requested_owner,
         )
         serializer.instance = locked
-        try:
-            mode = serializer.validated_data.pop("mode", locked.mode)
-            serializer.instance = configure_plan_organization(locked, self.request.user, mode)
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        mode = serializer.validated_data.pop("mode", locked.mode)
+        serializer.instance = configure_plan_organization(locked, self.request.user, mode)
+        serializer.save()
 
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Planning cycles preserve history and cannot be deleted."))
@@ -1158,14 +1123,11 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
     def clone_annual(self, request, pk=None):
         input_serializer = PlanningAnnualCloneInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        try:
-            foundation, revisions = clone_annual_cycle(
-                self.get_object(),
-                request.user,
-                **input_serializer.validated_data,
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        foundation, revisions = clone_annual_cycle(
+            self.get_object(),
+            request.user,
+            **input_serializer.validated_data,
+        )
         return response.Response(
             {
                 "foundation": str(foundation.pk),
@@ -1188,17 +1150,11 @@ class PlanningTeamMemberViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         cycle = serializer.validated_data["cycle"]
         ensure_cycle_manager(self.request.user, cycle, action="create")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         ensure_cycle_manager(self.request.user, serializer.instance.cycle, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         raise PermissionDenied(
@@ -1223,37 +1179,25 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
         ensure_cycle_manager(self.request.user, cycle, action="create")
         predecessor = cycle.current_foundation
         revision = (cycle.foundation_revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
-        try:
-            serializer.save(
-                predecessor=predecessor,
-                revision=revision,
-                created_by=self.request.user,
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save(
+            predecessor=predecessor,
+            revision=revision,
+            created_by=self.request.user,
+        )
 
     def perform_update(self, serializer):
         ensure_cycle_manager(self.request.user, serializer.instance.cycle, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         ensure_cycle_manager(self.request.user, instance.cycle, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
     def _submit(self, request, service):
         input_serializer = PlanningRecorderInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
         recorder = _planning_recorder(input_serializer.validated_data["recorder"])
-        try:
-            item = service(self.get_object(), request.user, recorder)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = service(self.get_object(), request.user, recorder)
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="submit-work-plan")
@@ -1262,10 +1206,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="decide-work-plan")
     def decide_work_plan_action(self, request, pk=None):
-        try:
-            item = decide_work_plan(self.get_object(), request.user, **_planning_decision_payload(request))
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = decide_work_plan(self.get_object(), request.user, **_planning_decision_payload(request))
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="open-campaign")
@@ -1275,24 +1216,18 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             campaign = open_need_campaign(foundation.need_campaign, request.user)
         except (DjangoValidationError, ObjectDoesNotExist) as exc:
             if isinstance(exc, DjangoValidationError):
-                _raise_planning_validation(exc)
+                raise
             raise serializers.ValidationError(gettext("Register the campaign before you open it.")) from exc
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
     @decorators.action(detail=True, methods=["post"], url_path="close-campaign")
     def close_campaign(self, request, pk=None):
-        try:
-            campaign = close_need_campaign(self.get_object().need_campaign, request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        campaign = close_need_campaign(self.get_object().need_campaign, request.user)
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
     @decorators.action(detail=True, methods=["post"], url_path="consolidate-campaign")
     def consolidate_campaign(self, request, pk=None):
-        try:
-            campaign = consolidate_need_campaign(self.get_object().need_campaign, request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        campaign = consolidate_need_campaign(self.get_object().need_campaign, request.user)
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
     @decorators.action(detail=True, methods=["post"], url_path="submit-inventory")
@@ -1301,10 +1236,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="decide-inventory")
     def decide_inventory_action(self, request, pk=None):
-        try:
-            item = decide_inventory(self.get_object(), request.user, **_planning_decision_payload(request))
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = decide_inventory(self.get_object(), request.user, **_planning_decision_payload(request))
         return response.Response(self.get_serializer(item).data)
 
 
@@ -1319,19 +1251,13 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
         ensure_cycle_manager(self.request.user, foundation.cycle, action="create")
-        try:
-            serializer.save(created_by=self.request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save(created_by=self.request.user)
 
     def perform_update(self, serializer):
         ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle, action="update")
         if serializer.instance.state != PlanningNeedCampaignState.DRAFT:
             raise serializers.ValidationError(gettext("Only a draft campaign can be edited."))
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         ensure_cycle_manager(self.request.user, instance.foundation.cycle, action="delete")
@@ -1357,24 +1283,15 @@ class PlanningFoundationContentViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         foundation = serializer.validated_data["foundation"]
         ensure_cycle_manager(self.request.user, foundation.cycle, action="create")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         ensure_cycle_manager(self.request.user, serializer.instance.foundation.cycle, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         ensure_cycle_manager(self.request.user, instance.foundation.cycle, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class PlanningReferenceDocumentViewSet(PlanningFoundationContentViewSet):
@@ -1443,10 +1360,7 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
         command.is_valid(raise_exception=True)
         values = dict(command.validated_data)
         values.pop("plan")
-        try:
-            revision = create_plan_revision(plan, request.user, **values)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        revision = create_plan_revision(plan, request.user, **values)
         return response.Response(
             ICTPlanRevisionSerializer(revision, context={"request": request}).data, status=201
         )
@@ -1456,10 +1370,7 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
     def next_tactical_plan(self, request, pk=None):
         command = PlanningNextTacticalInputSerializer(data=request.data)
         command.is_valid(raise_exception=True)
-        try:
-            revision = create_next_tactical_plan(self.get_object(), request.user, **command.validated_data)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        revision = create_next_tactical_plan(self.get_object(), request.user, **command.validated_data)
         return response.Response(
             ICTPlanRevisionSerializer(revision, context={"request": request}).data, status=201
         )
@@ -1496,18 +1407,15 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
                 ICTPlanRevision,
                 pk=strategic_id,
             )
-        try:
-            revision = register_legacy_plan(
-                self.get_object(),
-                request.user,
-                recorder=_planning_recorder(values.pop("recorder")),
-                strategic_plan_revision=strategic,
-                signed_upload=values.pop("signed_pdf"),
-                decision_upload=values.pop("decision_evidence", None),
-                **values,
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        revision = register_legacy_plan(
+            self.get_object(),
+            request.user,
+            recorder=_planning_recorder(values.pop("recorder")),
+            strategic_plan_revision=strategic,
+            signed_upload=values.pop("signed_pdf"),
+            decision_upload=values.pop("decision_evidence", None),
+            **values,
+        )
         return response.Response(
             ICTPlanRevisionSerializer(revision, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
@@ -1529,39 +1437,27 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         plan = serializer.validated_data["plan"]
         ensure_cycle_manager(self.request.user, plan.cycle, action="create")
-        try:
-            values = dict(serializer.validated_data)
-            values.pop("plan")
-            serializer.instance = create_plan_revision(plan, self.request.user, **values)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        values = dict(serializer.validated_data)
+        values.pop("plan")
+        serializer.instance = create_plan_revision(plan, self.request.user, **values)
 
     def perform_update(self, serializer):
         ensure_cycle_manager(self.request.user, serializer.instance.plan.cycle, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         ensure_cycle_manager(self.request.user, instance.plan.cycle, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_revision_action(self, request, pk=None):
         input_serializer = PlanningRecorderInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        try:
-            item = submit_plan_revision(
-                self.get_object(),
-                request.user,
-                _planning_recorder(input_serializer.validated_data["recorder"]),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = submit_plan_revision(
+            self.get_object(),
+            request.user,
+            _planning_recorder(input_serializer.validated_data["recorder"]),
+        )
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="decide")
@@ -1572,12 +1468,9 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
         )
         if expected_state not in {"APPRAISAL", "REVIEW"}:
             raise serializers.ValidationError(gettext("Specify the committee or final approval stage."))
-        try:
-            item = decide_plan_revision(
-                revision, request.user, expected_state=expected_state, **_planning_decision_payload(request)
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = decide_plan_revision(
+            revision, request.user, expected_state=expected_state, **_planning_decision_payload(request)
+        )
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="appraise")
@@ -1597,15 +1490,12 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
         upload = request.FILES.get("file")
         if upload is None:
             raise serializers.ValidationError({"file": gettext("Send the signed PDF.")})
-        try:
-            artifact = upload_signed_artifact(
-                self.get_object(),
-                request.user,
-                kind=request.data.get("kind", PlanningArtifactKind.SIGNED_INTERNAL),
-                upload=upload,
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        artifact = upload_signed_artifact(
+            self.get_object(),
+            request.user,
+            kind=request.data.get("kind", PlanningArtifactKind.SIGNED_INTERNAL),
+            upload=upload,
+        )
         return response.Response(
             {"id": artifact.pk, "kind": artifact.kind, "sha256": artifact.sha256},
             status=status.HTTP_201_CREATED,
@@ -1618,14 +1508,11 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
             pk=request.data.get("artifact"),
             plan_revision=self.get_object(),
         )
-        try:
-            artifact = withdraw_artifact(
-                artifact,
-                request.user,
-                reason=_request_reason(request),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        artifact = withdraw_artifact(
+            artifact,
+            request.user,
+            reason=_request_reason(request),
+        )
         return response.Response({"id": artifact.pk, "state": artifact.state})
 
 
@@ -1660,11 +1547,8 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         unit = serializer.validated_data["unit"]
         ensure_need_contributor(self.request.user, campaign, unit)
         self._validate_relations(serializer, campaign)
-        try:
-            ensure_need_campaign_collecting(campaign)
-            serializer.save(requester=self.request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        ensure_need_campaign_collecting(campaign)
+        serializer.save(requester=self.request.user)
 
     def perform_update(self, serializer):
         item = serializer.instance
@@ -1677,11 +1561,8 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             PlanningNeedState.RETURNED,
         }:
             raise PermissionDenied(gettext("The need is not editable by you."))
-        try:
-            ensure_need_campaign_collecting(campaign, need=item)
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        ensure_need_campaign_collecting(campaign, need=item)
+        serializer.save()
 
     def perform_destroy(self, instance):
         ensure_need_contributor(self.request.user, instance.campaign, instance.unit)
@@ -1690,17 +1571,11 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             PlanningNeedState.RETURNED,
         }:
             raise PermissionDenied(gettext("Need cannot be deleted by you."))
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_need_action(self, request, pk=None):
-        try:
-            item = submit_need(self.get_object(), request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = submit_need(self.get_object(), request.user)
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="triage")
@@ -1708,23 +1583,20 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         merged_into = None
         if request.data.get("merged_into"):
             merged_into = get_object_or_404(PlanningNeed, pk=request.data["merged_into"])
-        try:
-            item = triage_need(
-                self.get_object(),
-                request.user,
-                outcome=serializers.ChoiceField(
-                    choices=[
-                        PlanningNeedState.RETURNED,
-                        PlanningNeedState.ACCEPTED,
-                        PlanningNeedState.MERGED,
-                        PlanningNeedState.REJECTED,
-                    ]
-                ).run_validation(request.data.get("outcome")),
-                reason=serializers.CharField(allow_blank=True).run_validation(request.data.get("reason", "")),
-                merged_into=merged_into,
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = triage_need(
+            self.get_object(),
+            request.user,
+            outcome=serializers.ChoiceField(
+                choices=[
+                    PlanningNeedState.RETURNED,
+                    PlanningNeedState.ACCEPTED,
+                    PlanningNeedState.MERGED,
+                    PlanningNeedState.REJECTED,
+                ]
+            ).run_validation(request.data.get("outcome")),
+            reason=serializers.CharField(allow_blank=True).run_validation(request.data.get("reason", "")),
+            merged_into=merged_into,
+        )
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="score")
@@ -1742,24 +1614,18 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
                 serializers.IntegerField(min_value=0, max_value=5).run_validation(item["value"]),
                 serializers.CharField(allow_blank=True).run_validation(item.get("rationale", "")),
             )
-        try:
-            item = score_need(self.get_object(), request.user, values)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = score_need(self.get_object(), request.user, values)
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="override-rank")
     def override_rank(self, request, pk=None):
-        try:
-            rank = serializers.IntegerField(min_value=1).run_validation(request.data.get("rank"))
-            item = override_need_rank(
-                self.get_object(),
-                request.user,
-                rank=rank,
-                reason=_request_reason(request),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        rank = serializers.IntegerField(min_value=1).run_validation(request.data.get("rank"))
+        item = override_need_rank(
+            self.get_object(),
+            request.user,
+            rank=rank,
+            reason=_request_reason(request),
+        )
         return response.Response(self.get_serializer(item).data)
 
 
@@ -1784,31 +1650,19 @@ class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
         )
 
     def _ensure_need(self, need):
-        try:
-            ensure_need_alignment_editor(self.request.user, need)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        ensure_need_alignment_editor(self.request.user, need)
 
     def perform_create(self, serializer):
         self._ensure_need(serializer.validated_data["need"])
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         self._ensure_need(serializer.instance.need)
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         self._ensure_need(instance.need)
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class PlanningActionViewSet(viewsets.ModelViewSet):
@@ -1831,12 +1685,9 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             targets = linked_targets if operation == "remove" else eligible_targets
             field = serializers.PrimaryKeyRelatedField(queryset=targets(request.user, item, kind))
             target = field.run_validation(request.data.get(name))
-            try:
-                link_execution(
-                    actor=request.user, action=item, target=target, kind=kind, remove=operation == "remove"
-                )
-            except DjangoValidationError as exc:
-                _raise_planning_validation(exc)
+            link_execution(
+                actor=request.user, action=item, target=target, kind=kind, remove=operation == "remove"
+            )
         return response.Response(execution_summary(request.user, item)[kind])
 
     @extend_schema(
@@ -1890,24 +1741,15 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         self._ensure_editable(serializer.validated_data["plan_revision"], action="create")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         self._ensure_editable(serializer.instance.plan_revision, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         self._ensure_editable(instance.plan_revision, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
     @extend_schema(
         responses=inline_serializer(
@@ -1944,10 +1786,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             operation = serializers.ChoiceField(choices=["link", "remove"]).run_validation(
                 request.data.get("operation", "link")
             )
-            try:
-                link_project(actor=request.user, action=action, project=project, remove=operation == "remove")
-            except DjangoValidationError as exc:
-                _raise_planning_validation(exc)
+            link_project(actor=request.user, action=action, project=project, remove=operation == "remove")
         return response.Response(
             [
                 {
@@ -1977,12 +1816,9 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
 
         serializer = ProjectSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        try:
-            project = create_linked_project(
-                actor=request.user, action=self.get_object(), **serializer.validated_data
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        project = create_linked_project(
+            actor=request.user, action=self.get_object(), **serializer.validated_data
+        )
         return response.Response({"id": str(project.pk), "code": project.code}, status=201)
 
 
@@ -2005,24 +1841,15 @@ class PlanningPlanContentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         self._ensure_revision(serializer.validated_data["plan_revision"], action="create")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         self._ensure_revision(serializer.instance.plan_revision, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         self._ensure_revision(instance.plan_revision, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class PlanningStrategicThemeViewSet(PlanningPlanContentViewSet):
@@ -2090,24 +1917,15 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         self._ensure_objective(serializer.validated_data["ict_objective_version"], action="create")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         self._ensure_objective(serializer.instance.ict_objective_version, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         self._ensure_objective(instance.ict_objective_version, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
@@ -2118,10 +1936,7 @@ class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="sync")
     def sync_definition(self, request, pk=None):
-        try:
-            commitment = sync_indicator_commitment(self.get_object(), request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        commitment = sync_indicator_commitment(self.get_object(), request.user)
         return response.Response(self.get_serializer(commitment).data)
 
 
@@ -2219,10 +2034,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         payload["period"] = str(period.pk)
         serializer = PlanningObjectiveUpdateSerializer(instance, data=payload)
         serializer.is_valid(raise_exception=True)
-        try:
-            item = serializer.save(updated_by=request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = serializer.save(updated_by=request.user)
         return response.Response(PlanningObjectiveUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-action")
@@ -2238,10 +2050,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         payload["period"] = str(period.pk)
         serializer = PlanningActionUpdateSerializer(instance, data=payload)
         serializer.is_valid(raise_exception=True)
-        try:
-            item = serializer.save(updated_by=request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = serializer.save(updated_by=request.user)
         return response.Response(PlanningActionUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-personnel")
@@ -2259,10 +2068,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         payload["period"] = str(period.pk)
         serializer = PlanningPersonnelUpdateSerializer(instance, data=payload)
         serializer.is_valid(raise_exception=True)
-        try:
-            item = serializer.save(updated_by=request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = serializer.save(updated_by=request.user)
         return response.Response(PlanningPersonnelUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-indicator")
@@ -2281,21 +2087,18 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             "",
         }:
             raise serializers.ValidationError(gettext("Report measurement or current_value, not both."))
-        try:
-            item = set_planning_indicator_measurement(
-                period,
-                request.user,
-                commitment=commitment,
-                existing_measurement=existing_measurement,
-                actual_value=request.data.get("actual_value"),
-                deduction_amount=request.data.get("deduction_amount", 0),
-                source_reference=request.data.get("source_reference", ""),
-                evidence_url=request.data.get("evidence_url", ""),
-                notes=request.data.get("notes", ""),
-                narrative=request.data.get("narrative", ""),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = set_planning_indicator_measurement(
+            period,
+            request.user,
+            commitment=commitment,
+            existing_measurement=existing_measurement,
+            actual_value=request.data.get("actual_value"),
+            deduction_amount=request.data.get("deduction_amount", 0),
+            source_reference=request.data.get("source_reference", ""),
+            evidence_url=request.data.get("evidence_url", ""),
+            notes=request.data.get("notes", ""),
+            narrative=request.data.get("narrative", ""),
+        )
         return response.Response(PlanningIndicatorMeasurementSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-budget")
@@ -2317,35 +2120,26 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             instance, data=payload, context=self.get_serializer_context()
         )
         serializer.is_valid(raise_exception=True)
-        try:
-            item = serializer.save(updated_by=request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = serializer.save(updated_by=request.user)
         return response.Response(PlanningRiskUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_period(self, request, pk=None):
         input_serializer = PlanningMonitoringSubmitInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
-        try:
-            item = submit_monitoring_period(
-                self.get_object(),
-                request.user,
-                _planning_recorder(input_serializer.validated_data["recorder"]),
-                lessons_learned=input_serializer.validated_data.get("lessons_learned"),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = submit_monitoring_period(
+            self.get_object(),
+            request.user,
+            _planning_recorder(input_serializer.validated_data["recorder"]),
+            lessons_learned=input_serializer.validated_data.get("lessons_learned"),
+        )
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="decide")
     def decide_period(self, request, pk=None):
-        try:
-            item = decide_monitoring_period(
-                self.get_object(), request.user, **_planning_decision_payload(request)
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        item = decide_monitoring_period(
+            self.get_object(), request.user, **_planning_decision_payload(request)
+        )
         return response.Response(self.get_serializer(item).data)
 
 
@@ -2412,138 +2206,32 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
-        document = data.pop("document")
         controls = data.pop("controls", [])
-        upload = data.pop("file", None)
-        url = data.pop("url", "")
-        source_kind = data.pop("source_kind")
-        self._ensure_manageable(document, action="create")
-        with transaction.atomic():
-            document = GuidingDocument.objects.select_for_update().get(pk=document.pk)
-            if document.revisions.filter(
-                state__in=[
-                    GuidingDocumentRevisionState.DRAFT,
-                    GuidingDocumentRevisionState.REVIEW,
-                    GuidingDocumentRevisionState.RETURNED,
-                ]
-            ).exists():
-                raise serializers.ValidationError(gettext("The document already has a review in progress."))
-            revision = GuidingDocumentRevision(
-                document=document,
-                revision=(
-                    document.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0
-                )
-                + 1,
-                created_by=request.user,
-                **data,
-            )
-            if source_kind == "FILE" and upload and not url:
-                try:
-                    name, size, mime, digest = inspect_guiding_document_pdf(upload)
-                except DjangoValidationError as exc:
-                    raise serializers.ValidationError(exc.messages) from exc
-                revision.source_kind = "FILE"
-                revision.file = upload
-                revision.original_name = name
-                revision.size = size
-                revision.mime_type = mime
-                revision.source_sha256 = digest
-            elif source_kind == "LINK" and url and not upload:
-                import hashlib
-
-                revision.source_kind = "LINK"
-                revision.url = url
-                revision.mime_type = "text/uri-list"
-                revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
-            else:
-                raise serializers.ValidationError(
-                    gettext("Report exactly a source consistent with the type: PDF or official link.")
-                )
-            try:
-                revision.full_clean(exclude=["content_hash", "controls"])
-            except DjangoValidationError as exc:
-                raise serializers.ValidationError(
-                    exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-                ) from exc
-            revision.save()
-            revision.controls.set(controls)
-            if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN and document.current_revision_id:
-                clone_institutional_content(document.current_revision, revision)
+        source = {
+            "source_kind": data.pop("source_kind"),
+            "upload": data.pop("file", None),
+            "url": data.pop("url", ""),
+        }
+        self._ensure_manageable(data["document"], action="create")
+        revision = create_revision(GuidingDocumentRevision(**data), request.user, controls=controls, **source)
         return response.Response(
             self.get_serializer(revision).data,
             status=status.HTTP_201_CREATED,
         )
 
     def perform_update(self, serializer):
-        with transaction.atomic():
-            revision = (
-                GuidingDocumentRevision.objects.select_for_update()
-                .select_related("document")
-                .get(pk=serializer.instance.pk)
-            )
-            serializer.instance = revision
-            self._ensure_manageable(revision.document, action="update")
-            if revision.state not in {
-                GuidingDocumentRevisionState.DRAFT,
-                GuidingDocumentRevisionState.RETURNED,
-            }:
-                raise serializers.ValidationError(gettext("Only editable revisions can be changed."))
-            data = dict(serializer.validated_data)
-            document = data.pop("document", revision.document)
-            if document.pk != revision.document_id:
-                raise serializers.ValidationError(
-                    {"document": gettext("A revision cannot be moved to another document.")}
-                )
-            controls = data.pop("controls", None)
-            upload = data.pop("file", None)
-            source_kind = data.pop("source_kind", revision.source_kind)
-            url = data.pop("url", revision.url if source_kind == "LINK" else "")
-            previous_file = revision.file.name if revision.file else ""
-            previous_storage = revision.file.storage if previous_file else None
-            for field, value in data.items():
-                setattr(revision, field, value)
-            revision.source_kind = source_kind
-            if source_kind == "FILE":
-                if url:
-                    raise serializers.ValidationError(gettext("A file revision cannot have official link."))
-                if upload:
-                    try:
-                        name, size, mime, digest = inspect_guiding_document_pdf(upload)
-                    except DjangoValidationError as exc:
-                        raise serializers.ValidationError(exc.messages) from exc
-                    revision.file = upload
-                    revision.original_name = name
-                    revision.size = size
-                    revision.mime_type = mime
-                    revision.source_sha256 = digest
-                if not revision.file:
-                    raise serializers.ValidationError(gettext("Send the PDF file."))
-                revision.url = ""
-            elif source_kind == "LINK":
-                if upload or not url:
-                    raise serializers.ValidationError(gettext("Please inform only the official link."))
-                import hashlib
-
-                revision.file = ""
-                revision.url = url
-                revision.original_name = ""
-                revision.size = 0
-                revision.mime_type = "text/uri-list"
-                revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
-            else:
-                raise serializers.ValidationError(gettext("Invalid font type."))
-            revision.content_hash = ""
-            try:
-                revision.full_clean(exclude=["content_hash", "controls"])
-            except DjangoValidationError as exc:
-                raise serializers.ValidationError(
-                    exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-                ) from exc
-            revision.save()
-            if controls is not None:
-                revision.controls.set(controls)
-            if previous_file and revision.file.name != previous_file:
-                transaction.on_commit(lambda: previous_storage.delete(previous_file))
+        revision = serializer.instance
+        self._ensure_manageable(revision.document, action="update")
+        data = dict(serializer.validated_data)
+        controls = data.pop("controls", None)
+        upload = data.pop("file", None)
+        source_kind = data.pop("source_kind", revision.source_kind)
+        url = data.pop("url", revision.url if source_kind == GuidingDocumentSourceKind.LINK else "")
+        for field, value in data.items():
+            setattr(revision, field, value)
+        update_revision(
+            revision, self.request.user, controls=controls, source_kind=source_kind, upload=upload, url=url
+        )
 
     def perform_destroy(self, instance):
         with transaction.atomic():
@@ -2696,24 +2384,15 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         self._ensure_revision(serializer.validated_data["document_revision"], action="create")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         self._ensure_revision(serializer.instance.document_revision, action="update")
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         self._ensure_revision(instance.document_revision, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class InstitutionalThemeViewSet(viewsets.ModelViewSet):
@@ -2735,10 +2414,7 @@ class InstitutionalThemeViewSet(viewsets.ModelViewSet):
             serializer.validated_data["document_revision"],
             action="create",
         )
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         _ensure_institutional_revision(
@@ -2746,10 +2422,7 @@ class InstitutionalThemeViewSet(viewsets.ModelViewSet):
             serializer.instance.document_revision,
             action="update",
         )
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         _ensure_institutional_revision(
@@ -2757,10 +2430,7 @@ class InstitutionalThemeViewSet(viewsets.ModelViewSet):
             instance.document_revision,
             action="delete",
         )
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
@@ -2792,27 +2462,18 @@ class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
             serializer.validated_data["institutional_objective_version"],
             action="create",
         )
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_update(self, serializer):
         self._ensure_version(
             serializer.instance.institutional_objective_version,
             action="update",
         )
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.save()
 
     def perform_destroy(self, instance):
         self._ensure_version(instance.institutional_objective_version, action="delete")
-        try:
-            instance.delete()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        instance.delete()
 
 
 class RiskPolicyViewSet(viewsets.ModelViewSet):
@@ -2833,11 +2494,8 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
             **serializer.validated_data,
             created_by=self.request.user,
         )
-        try:
-            policy.full_clean()
-            policy.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        policy.full_clean()
+        policy.save()
         AuditEvent.append(
             action="RISK_POLICY_CREATED",
             object_type="governance.riskpolicy",
@@ -2858,13 +2516,8 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
         ):
             raise PermissionDenied
         if policy.state != "DRAFT":
-            _raise_planning_validation(
-                DjangoValidationError(gettext("Approved or replaced policies are immutable."))
-            )
-        try:
-            serializer.save()
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+            raise DjangoValidationError(gettext("Approved or replaced policies are immutable."))
+        serializer.save()
 
     def perform_destroy(self, instance):
         if not has_action_capability(
@@ -2880,10 +2533,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        try:
-            policy = approve_risk_policy(self.get_object(), request.user)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        policy = approve_risk_policy(self.get_object(), request.user)
         return response.Response(self.get_serializer(policy).data)
 
 
@@ -2909,10 +2559,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         form = TreatmentTaskForm(request.data)
         if not form.is_valid():
             raise serializers.ValidationError(form.errors)
-        try:
-            task = add_treatment_task(self.get_object(), request.user, **form.cleaned_data)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        task = add_treatment_task(self.get_object(), request.user, **form.cleaned_data)
         return response.Response({"task": str(task.pk)}, status=201)
 
     def _check_relations(self, serializer):
@@ -2949,20 +2596,17 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
     def perform_create(self, serializer):
         self._check_write_scope(serializer)
         self._check_relations(serializer)
-        try:
-            with transaction.atomic():
-                item = serializer.save()
-                controls = getattr(serializer, "_program_controls", None)
-                if controls is not None:
-                    set_risk_controls(item, self.request.user, controls)
-                record_risk_snapshot(
-                    item,
-                    self.request.user,
-                    rationale=getattr(serializer, "_rationale", ""),
-                    accepted_until=getattr(serializer, "_accepted_until", None),
-                )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        with transaction.atomic():
+            item = serializer.save()
+            controls = getattr(serializer, "_program_controls", None)
+            if controls is not None:
+                set_risk_controls(item, self.request.user, controls)
+            record_risk_snapshot(
+                item,
+                self.request.user,
+                rationale=getattr(serializer, "_rationale", ""),
+                accepted_until=getattr(serializer, "_accepted_until", None),
+            )
         serializer.instance = item
 
     def perform_update(self, serializer):
@@ -2977,23 +2621,20 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 or hasattr(serializer, "_rationale"),
             },
         )
-        try:
-            with transaction.atomic():
-                item = serializer.save()
-                controls = getattr(serializer, "_program_controls", None)
-                if controls is not None:
-                    set_risk_controls(item, self.request.user, controls)
-                accepted_until = getattr(serializer, "_accepted_until", None)
-                if accepted_until is None and item.response == "ACCEPT":
-                    accepted_until = item.assessments.values_list("accepted_until", flat=True).first()
-                record_risk_snapshot(
-                    item,
-                    self.request.user,
-                    rationale=getattr(serializer, "_rationale", ""),
-                    accepted_until=accepted_until,
-                )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        with transaction.atomic():
+            item = serializer.save()
+            controls = getattr(serializer, "_program_controls", None)
+            if controls is not None:
+                set_risk_controls(item, self.request.user, controls)
+            accepted_until = getattr(serializer, "_accepted_until", None)
+            if accepted_until is None and item.response == "ACCEPT":
+                accepted_until = item.assessments.values_list("accepted_until", flat=True).first()
+            record_risk_snapshot(
+                item,
+                self.request.user,
+                rationale=getattr(serializer, "_rationale", ""),
+                accepted_until=accepted_until,
+            )
         serializer.instance = item
 
     @decorators.action(detail=True, methods=["get"])
@@ -3013,10 +2654,7 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         input_serializer = GovernanceRiskAssessmentInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
         values = input_serializer.validated_data
-        try:
-            assessment = assess_risk(risk, request.user, **values)
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        assessment = assess_risk(risk, request.user, **values)
         return response.Response(
             GovernanceRiskAssessmentSerializer(assessment).data, status=status.HTTP_201_CREATED
         )
@@ -3913,9 +3551,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
             detail = self._conflict_detail(user, role) if user and role else None
             if detail:
                 raise SegregationConflict(detail) from exc
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+            raise
         AuditEvent.append(
             action="settings.role-assignment.created",
             object_type="RoleAssignment",
@@ -3937,9 +3573,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
             detail = self._conflict_detail(user, role) if user and role else None
             if detail:
                 raise SegregationConflict(detail) from exc
-            raise serializers.ValidationError(
-                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
-            ) from exc
+            raise
         AuditEvent.append(
             action="settings.role-assignment.updated",
             object_type="RoleAssignment",
@@ -4462,28 +4096,22 @@ class PlanningNeedDispositionViewSet(PlanningPlanContentViewSet):
     def perform_create(self, serializer):
         from governance.services.planning import set_need_disposition
 
-        try:
-            serializer.instance = set_need_disposition(
-                serializer.validated_data["plan_revision"],
-                serializer.validated_data["need"],
-                self.request.user,
-                state=serializer.validated_data.get("state", "PENDING"),
-                reason=serializer.validated_data.get("reason", ""),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.instance = set_need_disposition(
+            serializer.validated_data["plan_revision"],
+            serializer.validated_data["need"],
+            self.request.user,
+            state=serializer.validated_data.get("state", "PENDING"),
+            reason=serializer.validated_data.get("reason", ""),
+        )
 
     def perform_update(self, serializer):
         from governance.services.planning import set_need_disposition
 
         item = serializer.instance
-        try:
-            serializer.instance = set_need_disposition(
-                item.plan_revision,
-                item.need,
-                self.request.user,
-                state=serializer.validated_data.get("state", item.state),
-                reason=serializer.validated_data.get("reason", item.reason),
-            )
-        except DjangoValidationError as exc:
-            _raise_planning_validation(exc)
+        serializer.instance = set_need_disposition(
+            item.plan_revision,
+            item.need,
+            self.request.user,
+            state=serializer.validated_data.get("state", item.state),
+            reason=serializer.validated_data.get("reason", item.reason),
+        )

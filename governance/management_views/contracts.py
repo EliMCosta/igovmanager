@@ -71,6 +71,7 @@ from governance.services import planning_value
 from governance.services.contracts import (
     close_contract,
     close_contract_warnings,
+    ensure_contract_open,
     reopen_contract,
 )
 from governance.services.dashboard import (
@@ -196,6 +197,14 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         },
         status=400 if status_tabs["status_filter_invalid"] else 200,
     )
+
+
+def _require_open(contract) -> None:
+    # Web pages answer 403 for a closed contract; the API answers 400 from the same rule.
+    try:
+        ensure_contract_open(contract)
+    except ValidationError as exc:
+        raise PermissionDenied(exc.messages[0]) from exc
 
 
 def _lot_for_contract(request: HttpRequest):
@@ -332,11 +341,11 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
             ),
             # Closed contracts are read-only, apart from settling their ledger.
-            "can_create_records": contract.status != ContractStatus.CLOSED
+            "can_create_records": not contract.is_closed
             and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=str(contract.unit_id)
             ),
-            "can_update_records": contract.status != ContractStatus.CLOSED
+            "can_update_records": not contract.is_closed
             and has_action_capability(
                 request.user, CapabilityCode.CONTRACTS_INSPECT, "update", unit_id=str(contract.unit_id)
             ),
@@ -356,9 +365,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "procurement_lots": planning_value.visible(request.user, ProcurementLot)
             .filter(contract=contract)
             .select_related("procurement"),
-            "close_warnings": close_contract_warnings(contract)
-            if contract.status != ContractStatus.CLOSED
-            else [],
+            "close_warnings": close_contract_warnings(contract) if not contract.is_closed else [],
             "close_targets": [(ContractStatus.CLOSED, gettext("Close contract"), True)],
             "close_url": reverse("management:contract-close", args=[contract.pk]),
             "reopen_targets": [(ContractStatus.NORMAL, gettext("Reopen"), True)],
@@ -376,8 +383,7 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
         "update",
         CapabilityCode.CONTRACTS_MANAGE,
     )
-    if contract.status == ContractStatus.CLOSED:
-        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
+    _require_open(contract)
     form = ContractForm(request.POST or None, instance=contract)
     _limit_form_units(
         form,
@@ -450,8 +456,8 @@ def _contract_child(
     _check_action_unit(request.user, contract.unit_id, action, *capabilities)
     model = form_class._meta.model
     # The ledger keeps settling a closed contract; FinancialEntry.clean() limits what it takes.
-    if contract.status == ContractStatus.CLOSED and model is not FinancialEntry:
-        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
+    if model is not FinancialEntry:
+        _require_open(contract)
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
     form = form_class(request.POST or None, instance=child, initial=None if child_pk else initial)
     if request.method == "POST" and form.is_valid():
@@ -592,13 +598,13 @@ def _attach_contract_review_workflows(user, reviews) -> None:
                 review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and review.prepared_by_id == user.pk
                 and can_write
-                and review.contract.status != ContractStatus.CLOSED
+                and not review.contract.is_closed
             ),
             can_submit=(
                 review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
                 and review.prepared_by_id == user.pk
                 and can_write
-                and review.contract.status != ContractStatus.CLOSED
+                and not review.contract.is_closed
             ),
             exclude_user_ids={review.prepared_by_id},
         )
@@ -722,8 +728,7 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
         if review_pk
         else None
     )
-    if contract.status == ContractStatus.CLOSED:
-        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
+    _require_open(contract)
     if review:
         if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
             raise PermissionDenied(gettext("Only editable monitoring records can be changed."))
@@ -851,8 +856,7 @@ def contract_review_delete(request: HttpRequest, pk) -> HttpResponse:
     """Like the API: the preparer discards a draft or returned record, with the grant at the contract's unit."""
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
     _check_action_unit(request.user, review.contract.unit_id, "delete", CapabilityCode.CONTRACTS_INSPECT)
-    if review.contract.status == ContractStatus.CLOSED:
-        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
+    _require_open(review.contract)
     if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
         raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
     if review.prepared_by_id != request.user.pk:

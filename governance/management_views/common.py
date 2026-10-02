@@ -13,9 +13,7 @@ from django.http import HttpRequest
 from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.permissions import (
-    GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
-    apply_active_unit_scope,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
@@ -40,6 +38,7 @@ from governance.models import (
     Service,
 )
 from governance.services.objectives import objective_catalog
+from governance.services.scoped_records import scoped_governance_records
 
 
 def _error_message(exc: ValidationError) -> str:
@@ -204,18 +203,6 @@ def _scoped(queryset, request: HttpRequest, unit_field: str = "unit_id"):
     return scope_queryset(queryset, request.user, unit_field)
 
 
-def _scoped_governance_records(queryset, user, *, roles=None):
-    selected_roles = roles or GOVERNANCE_READ_CAPABILITIES
-    if not any(has_action_capability(user, role, "read") for role in selected_roles):
-        return queryset.none()
-    if globally_scoped(user, selected_roles):
-        authorized = queryset
-    else:
-        unit_ids = permitted_unit_ids(user, selected_roles)
-        authorized = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
-    return apply_active_unit_scope(authorized, user)
-
-
 def _process_creation_context(form, request, *capabilities):
     """Bind a contextual related record to an authorized process."""
     if not request.GET.get("process"):
@@ -274,7 +261,7 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
         ).order_by("document__code", "code")
     if "decision_body" in form.fields:
         current_body_id = getattr(form.instance, "decision_body_id", None)
-        form.fields["decision_body"].queryset = _scoped_governance_records(
+        form.fields["decision_body"].queryset = scoped_governance_records(
             GovernanceBody.objects.filter(Q(active=True) | Q(pk=current_body_id)),
             request.user,
             roles=(CapabilityCode.GOVERNANCE_MANAGE,),

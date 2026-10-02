@@ -36,6 +36,7 @@ from governance.models import (
     SupplierEvaluation,
     TopologyReachability,
 )
+from governance.services.contracts import ensure_contract_open
 from governance.services.topology import impacted_business_services, impacted_it_processes
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
@@ -772,6 +773,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         raise ValidationError(gettext("Only those who prepared the monitoring record can submit it."))
     if not _can_action(actor, CONTRACT_WRITE_ROLES, "update", review.contract.unit_id):
         raise ValidationError(gettext("The user cannot submit monitoring records in this scope."))
+    ensure_contract_open(review.contract)
     validate_reviewer(
         reviewer,
         roles=CONTRACT_REVIEW_ROLES,

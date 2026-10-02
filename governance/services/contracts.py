@@ -319,6 +319,12 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
     return warnings
 
 
+def ensure_contract_open(contract: Contract) -> None:
+    """Closed contracts are read-only until reopened; only their ledger keeps settling (FinancialEntry.clean)."""
+    if contract.is_closed:
+        raise ValidationError(gettext("Closed contracts are read-only; reopen it to make changes."))
+
+
 @transaction.atomic
 def close_contract(
     *, actor, contract: Contract, reason: str, objectives: str, lessons_learned: str, report_url: str = ""

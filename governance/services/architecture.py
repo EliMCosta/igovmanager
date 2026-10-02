@@ -19,7 +19,7 @@ from core.module_access import ModuleAvailability
 from core.permissions import has_action_capability, scope_queryset
 from core.review import record_transition
 from governance import architecture_models as m
-from governance.services.scoped_records import apply_scoped_values
+from governance.services.scoped_records import apply_scoped_values, scoped_governance_records
 
 CAP = CapabilityCode.ARCHITECTURE_MANAGE
 REVIEW = CapabilityCode.ARCHITECTURE_REVIEW
@@ -235,11 +235,9 @@ def related(actor, model):
             pk__in=[r.pk for r in rows if can_view_cycle(actor, r.plan.cycle, restricted=True)]
         )
     if model is InstitutionalObjective:
-        from governance.management_views.common import _scoped_governance_records
-
         # Objectives have no unit; they follow their guiding document's visibility.
         return model.objects.filter(
-            document__in=_scoped_governance_records(GuidingDocument.objects.all(), actor)
+            document__in=scoped_governance_records(GuidingDocument.objects.all(), actor)
         )
     if model is ValueStream:
         from governance.services.planning_value import visible as value_visible

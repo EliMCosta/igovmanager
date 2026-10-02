@@ -42,7 +42,6 @@ from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
     GuidingDocument,
-    GuidingDocumentKind,
     GuidingDocumentRevision,
     ICTObjectiveAlignment,
     ICTPlan,
@@ -1148,10 +1147,6 @@ class ContractSerializer(ValidatedModelSerializer):
     def validate(self, attrs):
         from governance.models import ContractPhase, InstrumentType
 
-        if self.instance and self.instance.status == ContractStatus.CLOSED:
-            raise serializers.ValidationError(
-                gettext("Closed contracts are read-only; reopen it to make changes.")
-            )
         if attrs.get("phase") == ContractPhase.CLOSED:
             raise serializers.ValidationError(
                 {"phase": gettext("Use the close action to close the contract.")}
@@ -1701,24 +1696,7 @@ class GuidingDocumentRevisionSerializer(ValidatedModelSerializer):
         return request.build_absolute_uri(path) if request else path
 
     def validate(self, attrs):
-        document = attrs.get("document", getattr(self.instance, "document", None))
-        release = attrs.get("catalog_release", getattr(self.instance, "catalog_release", None))
-        controls = attrs.get("controls")
-        if controls is None and self.instance is not None:
-            controls = self.instance.controls.all()
-        if release and controls and any(item.release_id != release.pk for item in controls):
-            raise serializers.ValidationError(
-                {"controls": gettext("All controls must belong to the selected catalog.")}
-            )
-        if document and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
-            if release or controls:
-                raise serializers.ValidationError(
-                    gettext("Organizational plans do not use catalogs or SCF controls.")
-                )
-        elif document and not release:
-            raise serializers.ValidationError(
-                {"catalog_release": gettext("Select the SCF catalog applicable to the document.")}
-            )
+        # create_revision/update_revision validate the whole revision once its number and source are set.
         return attrs
 
     class Meta:

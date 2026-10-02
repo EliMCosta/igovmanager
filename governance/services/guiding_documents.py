@@ -28,6 +28,7 @@ from core.review import (
     validate_reviewer,
 )
 from governance.models import (
+    GovernanceBody,
     GuidingDocument,
     GuidingDocumentKind,
     GuidingDocumentRevision,
@@ -41,6 +42,7 @@ from governance.models import (
     PublicationState,
 )
 from governance.services.files import MAX_SAFE_PDF_SIZE, inspect_safe_pdf
+from governance.services.scoped_records import scoped_governance_records
 
 MAX_GUIDING_DOCUMENT_SIZE = MAX_SAFE_PDF_SIZE
 GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)
@@ -112,33 +114,157 @@ def revision_content_hash(revision: GuidingDocumentRevision) -> str:
     ).hexdigest()
 
 
+EDITABLE_REVISION_STATES = (GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED)
+OPEN_REVISION_STATES = (*EDITABLE_REVISION_STATES, GuidingDocumentRevisionState.REVIEW)
+
+
+def has_review_in_progress(document: GuidingDocument) -> bool:
+    return document.revisions.filter(state__in=OPEN_REVISION_STATES).exists()
+
+
+def next_revision_number(document: GuidingDocument) -> int:
+    return (document.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0) + 1
+
+
+def approval_body_choices(document: GuidingDocument, actor):
+    """Active bodies with no unit or in the document's unit, within the actor's governance scope."""
+    return scoped_governance_records(
+        GovernanceBody.objects.filter(Q(unit__isnull=True) | Q(unit_id=document.unit_id), active=True),
+        actor,
+        roles=(CapabilityCode.GOVERNANCE_MANAGE,),
+    )
+
+
+def _source_fields(*, source_kind, upload=None, url: str = "") -> dict:
+    """The fields a PDF or official link sets; a PDF revision without an upload keeps its current file."""
+    if source_kind == GuidingDocumentSourceKind.LINK:
+        if upload:
+            raise ValidationError({"file": gettext("A link revision cannot have a file.")})
+        if not url:
+            raise ValidationError({"url": gettext("Report the official link.")})
+        return {
+            "source_kind": source_kind,
+            "file": "",
+            "url": url,
+            "original_name": "",
+            "size": 0,
+            "mime_type": "text/uri-list",
+            "source_sha256": hashlib.sha256(url.encode()).hexdigest(),
+        }
+    if url:
+        raise ValidationError({"url": gettext("A file revision cannot have official link.")})
+    if not upload:
+        return {"source_kind": GuidingDocumentSourceKind.FILE, "url": ""}
+    try:
+        name, size, mime_type, digest = inspect_guiding_document_pdf(upload)
+    except ValidationError as exc:
+        raise ValidationError({"file": exc.messages}) from exc
+    return {
+        "source_kind": GuidingDocumentSourceKind.FILE,
+        "file": upload,
+        "url": "",
+        "original_name": name,
+        "size": size,
+        "mime_type": mime_type,
+        "source_sha256": digest,
+    }
+
+
+def _validate_revision_inputs(revision: GuidingDocumentRevision, actor, controls) -> None:
+    if revision.source_kind == GuidingDocumentSourceKind.FILE and not revision.file:
+        raise ValidationError({"file": gettext("Select the PDF file.")})
+    if (
+        revision.approval_body_id
+        and not approval_body_choices(revision.document, actor).filter(pk=revision.approval_body_id).exists()
+    ):
+        raise ValidationError(
+            {
+                "approval_body": gettext(
+                    "Select a valid choice. That choice is not one of the available choices."
+                )
+            }
+        )
+    if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        if revision.catalog_release_id or controls:
+            raise ValidationError(gettext("Organizational plans do not use catalogs or SCF controls."))
+        return
+    if not revision.catalog_release_id:
+        raise ValidationError(
+            {"catalog_release": gettext("Select the SCF catalog applicable to the document.")}
+        )
+    if not controls:
+        raise ValidationError({"controls": gettext("Select at least one SCF control.")})
+    if any(control.release_id != revision.catalog_release_id for control in controls):
+        raise ValidationError({"controls": gettext("All controls must belong to the selected catalog.")})
+    if deprecated := [control.code for control in controls if control.deprecated]:
+        raise ValidationError(
+            {
+                "controls": gettext("Select a valid choice. %(value)s is not one of the available choices.")
+                % {"value": deprecated[0]}
+            }
+        )
+
+
+def _save_revision(revision, actor, controls, source: dict) -> None:
+    for field, value in source.items():
+        setattr(revision, field, value)
+    _validate_revision_inputs(revision, actor, controls)
+    revision.content_hash = ""
+    revision.full_clean(exclude=["content_hash", "controls"])
+    revision.save()
+    revision.controls.set(controls)
+
+
 @transaction.atomic
-def save_revision_source(
-    revision: GuidingDocumentRevision,
-    *,
-    upload=None,
-    url: str = "",
+def create_revision(
+    revision: GuidingDocumentRevision, actor, *, controls=(), source_kind, upload=None, url: str = ""
 ) -> GuidingDocumentRevision:
-    if revision.state != GuidingDocumentRevisionState.DRAFT:
+    """Save an unsaved revision of its document as the next draft; the caller checks the actor's grant."""
+    source = _source_fields(source_kind=source_kind, upload=upload, url=url)
+    document = GuidingDocument.objects.select_for_update().get(pk=revision.document_id)
+    if has_review_in_progress(document):
+        raise ValidationError(gettext("The document already has a review in progress."))
+    revision.document = document
+    revision.revision = next_revision_number(document)
+    revision.created_by = actor
+    _save_revision(revision, actor, list(controls), source)
+    if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN and document.current_revision_id:
+        clone_institutional_content(document.current_revision, revision)
+    return revision
+
+
+@transaction.atomic
+def update_revision(
+    revision: GuidingDocumentRevision, actor, *, controls=None, source_kind, upload=None, url: str = ""
+) -> GuidingDocumentRevision:
+    """Save the changed fields of a draft or returned revision; controls=None keeps the mapped ones."""
+    source = _source_fields(source_kind=source_kind, upload=upload, url=url)
+    state, document_id, previous_file = (
+        GuidingDocumentRevision.objects.select_for_update()
+        .values_list("state", "document_id", "file")
+        .get(pk=revision.pk)
+    )
+    if state not in EDITABLE_REVISION_STATES:
+        raise ValidationError(gettext("Only editable revisions can be changed."))
+    if revision.document_id != document_id:
+        raise ValidationError({"document": gettext("A revision cannot be moved to another document.")})
+    if controls is None:
+        controls = revision.controls.all()
+    _save_revision(revision, actor, list(controls), source)
+    if previous_file and revision.file.name != previous_file:
+        storage = GuidingDocumentRevision._meta.get_field("file").storage
+        transaction.on_commit(lambda: storage.delete(previous_file))
+    return revision
+
+
+@transaction.atomic
+def save_revision_source(revision: GuidingDocumentRevision, *, upload=None, url: str = ""):
+    if revision.state not in EDITABLE_REVISION_STATES:
         raise ValidationError(gettext("Only drafts accept change of source."))
-    if upload:
-        original_name, size, mime_type, digest = inspect_guiding_document_pdf(upload)
-        revision.source_kind = GuidingDocumentSourceKind.FILE
-        revision.file = upload
-        revision.url = ""
-        revision.original_name = original_name
-        revision.size = size
-        revision.mime_type = mime_type
-        revision.source_sha256 = digest
-    elif url:
-        revision.source_kind = GuidingDocumentSourceKind.LINK
-        revision.file = ""
-        revision.url = url
-        revision.original_name = ""
-        revision.size = 0
-        revision.mime_type = "text/uri-list"
-        revision.source_sha256 = hashlib.sha256(url.encode()).hexdigest()
-    else:
+    kind = GuidingDocumentSourceKind.LINK if url and not upload else GuidingDocumentSourceKind.FILE
+    for field, value in _source_fields(source_kind=kind, upload=upload, url=url).items():
+        setattr(revision, field, value)
+    if not revision.file and not revision.url:
         raise ValidationError(gettext("Inform a PDF file or official link."))
     revision.full_clean(exclude=["content_hash"])
     revision.save()

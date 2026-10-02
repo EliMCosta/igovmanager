@@ -2210,23 +2210,10 @@ class GuidingDocumentRevisionForm(StyledModelForm):
 
     def clean(self):
         data = super().clean()
-        source_kind = data.get("source_kind")
-        upload = data.get("file")
-        url = data.get("url")
-        if source_kind == GuidingDocumentSourceKind.LINK:
-            if self.files.get(self.add_prefix("file")):
-                self.add_error("file", gettext("A link revision cannot have a file."))
+        # Switching to a link drops the stored PDF before the model checks the source; the other
+        # source, catalog and control rules live in guiding_documents.create_revision/update_revision.
+        if data.get("source_kind") == GuidingDocumentSourceKind.LINK:
             data["file"] = False
-        if source_kind == GuidingDocumentSourceKind.FILE and not upload and not self.instance.file:
-            self.add_error("file", gettext("Select the PDF file."))
-        if source_kind == GuidingDocumentSourceKind.LINK and not url:
-            self.add_error("url", gettext("Report the official link."))
-        release = data.get("catalog_release")
-        controls = data.get("controls")
-        if release and controls and controls.exclude(release=release).exists():
-            self.add_error("controls", gettext("All controls must belong to the selected catalog."))
-        if not self.is_institutional_plan and not controls:
-            self.add_error("controls", gettext("Select at least one SCF control."))
         return data
 
 

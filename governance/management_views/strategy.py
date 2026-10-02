@@ -44,9 +44,9 @@ from governance.management_views.common import (
     _page,
     _posted_reason,
     _scoped,
-    _scoped_governance_records,
     capabilities_required,
     global_capabilities_required,
+    scoped_governance_records,
 )
 from governance.models import (
     DecisionStatus,
@@ -92,7 +92,7 @@ def organization(request: HttpRequest) -> HttpResponse:
             append_branch(str(unit.pk), depth + 1)
 
     append_branch(None, 0)
-    bodies = _scoped_governance_records(
+    bodies = scoped_governance_records(
         GovernanceBody.objects.select_related("unit", "chair").prefetch_related("members"),
         request.user,
     )

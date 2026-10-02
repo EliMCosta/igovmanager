@@ -19,6 +19,7 @@ from governance.models import (
 )
 from governance.services.contracts import close_contract, schedule_renewal_alerts
 from governance.services.exports import _contract_rows
+from governance.services.oversight import submit_contract_review
 from governance.services.supplier_evidence import latest_approved_evaluations
 from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.contract_integrity import financial_entry, month_period
@@ -444,6 +445,8 @@ def test_closed_contract_takes_no_new_records(client, contract_case):
     assert client.post(reverse("management:contract-review-delete", args=[draft.pk])).status_code == 403
     assert client.delete(f"/api/v1/portfolio/contract-performance-reviews/{draft.pk}/").status_code == 400
     assert ContractPerformanceReview.objects.filter(pk=draft.pk).exists()
+    with pytest.raises(ValidationError, match="Closed contracts are read-only"):
+        submit_contract_review(draft, actor, actor)
 
 
 def test_contract_supplier_is_fixed_once_it_has_history(contract_case):
