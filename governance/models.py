@@ -16,7 +16,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
 from core.localization import format_date, format_money
@@ -874,7 +874,32 @@ class ContractStatus(models.TextChoices):
     # Lifecycle only; the renewal decision is a separate axis (ContractRenewalDecision).
     NORMAL = "NORMAL", gettext_lazy("Active")
     SUSPENDED = "SUSPENDED", gettext_lazy("Suspended")
-    CLOSED = "CLOSED", gettext_lazy("Closed")
+    # Closed means formally closed with the final report, not merely past the end date.
+    CLOSED = "CLOSED", pgettext_lazy("contract status", "Closed")
+
+
+# Effective status, derived and never stored: an active contract past its end date is no longer
+# active, but it stays open until it is formally closed with the final report. Extending the term
+# brings it back to active; suspended contracts keep their status.
+CONTRACT_EXPIRED_STATUS = "EXPIRED"
+CONTRACT_EFFECTIVE_STATUSES = [
+    (ContractStatus.NORMAL, ContractStatus.NORMAL.label),
+    (CONTRACT_EXPIRED_STATUS, gettext_lazy("Expired, closure pending")),
+    (ContractStatus.SUSPENDED, ContractStatus.SUSPENDED.label),
+    (ContractStatus.CLOSED, ContractStatus.CLOSED.label),
+]
+
+
+def contract_expired_q(today) -> models.Q:
+    return models.Q(status=ContractStatus.NORMAL, current_end_date__lt=today)
+
+
+def contract_effective_status(today) -> models.Case:
+    return models.Case(
+        models.When(contract_expired_q(today), then=models.Value(CONTRACT_EXPIRED_STATUS)),
+        default=models.F("status"),
+        output_field=models.CharField(),
+    )
 
 
 class ContractRenewalDecision(models.TextChoices):
@@ -1010,6 +1035,19 @@ class Contract(TimeStampedUUIDModel):
         number = self.number or gettext("No number")
         return f"{number}/{self.year}" if self.year else number
 
+    def effective_status_on(self, today) -> str:
+        if self.status == ContractStatus.NORMAL and self.current_end_date and self.current_end_date < today:
+            return CONTRACT_EXPIRED_STATUS
+        return self.status
+
+    @property
+    def effective_status(self) -> str:
+        return self.effective_status_on(timezone.localdate())
+
+    @property
+    def effective_status_label(self) -> str:
+        return str(dict(CONTRACT_EFFECTIVE_STATUSES)[self.effective_status])
+
     @property
     def days_to_expiry(self) -> int | None:
         if not self.current_end_date:
@@ -1061,8 +1099,8 @@ class Contract(TimeStampedUUIDModel):
     def active_indicator_weight_total(self) -> Decimal:
         return sum((item.weight for item in self.indicators.all() if item.active), Decimal("0"))
 
-    def quality_issues(self) -> list[str]:
-        profile = GovernanceSettings.load()
+    def quality_issues(self, profile=None) -> list[str]:
+        profile = profile or GovernanceSettings.load()
         issues: list[str] = []
         if not self.number:
             issues.append(gettext("Contract number"))

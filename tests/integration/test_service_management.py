@@ -453,6 +453,57 @@ def test_glpi_projection_retains_local_governance_and_ignores_old_events(release
     assert OperationalRecord.objects.count() == 1
 
 
+def test_glpi_sync_reads_operational_records_incrementally(release_setup, unit, monkeypatch):
+    from integrations import jobs
+    from integrations.glpi import LegacyGLPIClient
+    from integrations.models import ExternalMapping, SyncState
+
+    s = release_setup
+    watermark = timezone.now() - timedelta(minutes=15)
+    connection = GLPIConnection.objects.create(
+        name="Operational GLPI",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+        operational_synced_at=watermark,
+    )
+    ticket = {"type": 1, "status": 2, "priority": 3}
+    import_record(connection, "Ticket", {**ticket, "id": 1, "date_mod": watermark.isoformat()})
+    ExternalMapping.objects.create(
+        connection=connection,
+        entity_type="TICKET",
+        external_type="Ticket",
+        external_id="2",
+        state=SyncState.ERROR,
+    )
+    remote = {
+        2: {**ticket, "id": 2, "date_mod": (watermark - timedelta(days=10)).isoformat()},
+        3: {**ticket, "id": 3, "date_mod": (watermark - timedelta(minutes=30)).isoformat()},
+        4: {**ticket, "id": 4, "date_mod": (watermark - timedelta(days=1)).isoformat()},
+    }
+    listed = []
+
+    def raw_list(item_type, *, start, limit, is_deleted, newest_first):
+        listed.append((item_type, newest_first))
+        return [remote[3], remote[4]] if item_type == "Ticket" and not is_deleted else []
+
+    client = LegacyGLPIClient(connection)
+    monkeypatch.setattr(client, "_raw_list", raw_list)
+    monkeypatch.setattr(client, "get", lambda item_type, external_id: remote[int(external_id)])
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+
+    jobs.sync_connection({"connection_id": str(connection.pk)})
+
+    # 3 is within the overlap, 4 is older than the watermark, 2 is a failed record retried directly.
+    assert set(OperationalRecord.objects.values_list("external_id", flat=True)) == {"1", "2", "3"}
+    assert all((item_type, True) in listed for item_type in ("Ticket", "Problem", "Change"))
+    assert ("Computer", False) in listed
+    assert ExternalMapping.objects.get(external_type="Ticket", external_id="2").state == SyncState.SYNCED
+
+
 def test_service_management_views_and_api_are_scoped(client, release_setup, unit, other_unit, user_factory):
     s = release_setup
     policy = make_policy(s, unit)

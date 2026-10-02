@@ -83,6 +83,7 @@ class ExportFormat(models.TextChoices):
     CSV = "CSV", "CSV"
     XLSX = "XLSX", "XLSX"
     PDF = "PDF", "PDF"
+    HTML = "HTML", "HTML"
 
 
 class ExportStatus(models.TextChoices):

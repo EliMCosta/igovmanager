@@ -115,7 +115,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
     page = _page(request, queryset)
     focus_labels = {
         "active": gettext("active contracts"),
-        "renewals": gettext("Active and recently expired contracts"),
+        "renewals": gettext("Contracts not closed"),
         "action-required": gettext("active contracts requiring renewal action"),
         "critical-action": gettext("critical contracts requiring action"),
     }
@@ -534,16 +534,11 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
 
 
 def financial_consistency_warnings(contract) -> list[str]:
-    committed, settled, paid = contract.committed_amount, contract.settled_amount, contract.paid_amount
-    warnings = []
-    if settled > committed:
-        warnings.append(gettext("Recognized obligations exceed the committed amount."))
-    if paid > settled:
-        warnings.append(gettext("Payments exceed the recognized obligations."))
-    balance = contract.available_balance
-    if balance is not None and balance < 0:
-        warnings.append(gettext("Commitments exceed the contract value."))
-    return warnings
+    from governance.services.contracts import financial_warnings
+
+    return financial_warnings(
+        contract.committed_amount, contract.settled_amount, contract.paid_amount, contract.available_balance
+    )
 
 
 # Contract inspectors and the budget and finance office both record the contract ledger.

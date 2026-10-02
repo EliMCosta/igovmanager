@@ -57,6 +57,8 @@ from core.unit_scope import (
     unit_scope_query,
 )
 from governance.models import (
+    CONTRACT_EFFECTIVE_STATUSES,
+    CONTRACT_EXPIRED_STATUS,
     ChangeAssessment,
     ChangeStatus,
     ContinuityPlan,
@@ -86,6 +88,7 @@ from governance.models import (
     SupplierEvaluation,
     SupplierStatus,
     TopologyReachability,
+    contract_effective_status,
 )
 from governance.services.attention import (
     ATTENTION_HORIZON_DAYS,
@@ -557,19 +560,24 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         settings=renewal_settings,
     )
     money_field = DecimalField(max_digits=20, decimal_places=4)
-    renewal_rows = active_contract_queryset.values("_dashboard_renewal_state").annotate(
-        total=Count("pk"),
-        value=Coalesce(Sum("current_value"), Value(Decimal("0")), output_field=money_field),
+    renewal_rows = (
+        active_contract_queryset.annotate(_effective_status=contract_effective_status(today))
+        .values("_dashboard_renewal_state", "_effective_status")
+        .annotate(
+            total=Count("pk"),
+            value=Coalesce(Sum("current_value"), Value(Decimal("0")), output_field=money_field),
+        )
     )
     renewal_counts = Counter()
-    renewal_values = defaultdict(lambda: Decimal("0"))
+    status_counts = Counter()
+    # Active means in force: expired contracts pending closure are not counted.
+    contract_metrics = {"in_force": 0, "in_force_value": Decimal("0")}
     for row in renewal_rows:
-        renewal_counts[row["_dashboard_renewal_state"]] = row["total"]
-        renewal_values[row["_dashboard_renewal_state"]] = row["value"]
-    contract_metrics = {
-        "total": sum(renewal_counts.values()),
-        "portfolio_value": sum(renewal_values.values(), Decimal("0")),
-    }
+        renewal_counts[row["_dashboard_renewal_state"]] += row["total"]
+        status_counts[row["_effective_status"]] += row["total"]
+        if row["_effective_status"] != CONTRACT_EXPIRED_STATUS:
+            contract_metrics["in_force"] += row["total"]
+            contract_metrics["in_force_value"] += row["value"]
     critical_action_contract_queryset = _critical_contracts_requiring_action(
         active_contract_queryset,
         services=service_queryset,
@@ -596,7 +604,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         if sum(renewal_counts[state] for state in CONTRACT_ACTION_STATES)
         else []
     )
-    current_value = contract_metrics["portfolio_value"]
 
     contract_ids = contract_queryset.order_by().values("pk")
     obligation_queryset = ContractObligation.objects.filter(contract_id__in=contract_ids)
@@ -851,24 +858,19 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         assessment_candidates = []
         compliance_state = "restricted"
         rasci_gaps = None
-    # Contracts that expired recently get their own slice, even once closed or not renewed.
+    # Open contracts that expired recently get their own slice; closed ones stay off the dashboard.
     chart_counts = Counter(renewal_counts)
     recently_expired = 0
-    for active, state, count in (
-        _with_contract_renewal_state(
-            contract_queryset.filter(
-                current_end_date__gte=today - timedelta(days=RECENT_EXPIRY_DAYS), current_end_date__lt=today
-            ),
-            today=today,
-            settings=renewal_settings,
+    for state, count in (
+        active_contract_queryset.filter(
+            current_end_date__gte=today - timedelta(days=RECENT_EXPIRY_DAYS), current_end_date__lt=today
         )
-        .values("active", "_dashboard_renewal_state")
+        .values("_dashboard_renewal_state")
         .annotate(total=Count("pk"))
-        .values_list("active", "_dashboard_renewal_state", "total")
+        .values_list("_dashboard_renewal_state", "total")
     ):
         recently_expired += count
-        if active:
-            chart_counts[state] -= count
+        chart_counts[state] -= count
     renewal_segments = _segments(
         [
             (
@@ -904,7 +906,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     for segment in renewal_segments:
         if segment["key"] == "EXPIRED_RECENT":
-            segment["url"] = _filtered_url("management:contract-list", status="", horizon="expired-recent")
+            segment["url"] = _filtered_url(
+                "management:contract-list", focus="renewals", status="", horizon="expired-recent"
+            )
         else:
             segment["url"] = _filtered_url(
                 "management:contract-list",
@@ -1541,13 +1545,13 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 },
                 {
                     "label": gettext("Active contracts"),
-                    "value": contract_metrics["total"],
-                    "detail": current_value,
+                    "value": contract_metrics["in_force"],
+                    "detail": contract_metrics["in_force_value"],
                     "detail_format": "currency",
                     "url": _filtered_url("management:contract-list", focus="active", status=""),
                     "details": [
                         {
-                            "value": current_value,
+                            "value": contract_metrics["in_force_value"],
                             "format": "currency",
                             "label": gettext("under management"),
                             "url": _filtered_url("management:contract-list", focus="active", status=""),
@@ -1721,12 +1725,16 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 **(
                     {
                         "contract_status": _status_donut(
-                            dict(contract_queryset.values_list("status").annotate(total=Count("pk"))),
-                            ContractStatus.choices,
+                            status_counts,
+                            [
+                                choice
+                                for choice in CONTRACT_EFFECTIVE_STATUSES
+                                if choice[0] != ContractStatus.CLOSED
+                            ],
                             {
                                 ContractStatus.NORMAL: "success",
-                                ContractStatus.SUSPENDED: "danger",
-                                ContractStatus.CLOSED: "neutral",
+                                CONTRACT_EXPIRED_STATUS: "danger",
+                                ContractStatus.SUSPENDED: "warning",
                             },
                             route="management:contract-list",
                             parameter="status",

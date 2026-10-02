@@ -2,7 +2,7 @@
 <section class="panel mb-4" id="reference-documentation">
   <h2>{% translate "Workflow documentation" %}</h2>
   <p class="text-muted">{% translate "GovTIC reference" %} {{ reference_document.catalog_version }} · {% translate "Describes platform behavior; institutional approval is recorded separately." %}</p>
-  {% if process.reference_key %}<p><a href="{% scope_link %}{% url 'management:process-reference-detail' process.reference_key %}{% endscope_link %}">{% translate "View current platform reference" %}</a>{% if reference_newer %} · {% translate "A different reference version is available. This adopted copy is preserved." %}{% endif %}</p>{% endif %}
+  {% if process.reference_key and reference_current %}<p><a href="{% scope_link %}{% url 'management:process-reference-detail' process.reference_key %}{% endscope_link %}">{% translate "View current platform reference" %}</a>{% if reference_newer %} · {% translate "A different reference version is available. This adopted copy is preserved." %}{% endif %}</p>{% endif %}
   <dl class="detail-grid mt-4"><div><dt>{% translate "Trigger" %}</dt><dd>{{ reference_document.trigger|default:reference_document.inputs }}</dd></div><div><dt>{% translate "Outcome" %}</dt><dd>{{ reference_document.outputs }}</dd></div></dl>
   {% if reference_document.level == "TASK" %}
   <dl class="detail-grid mt-4">

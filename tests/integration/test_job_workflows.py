@@ -1,3 +1,4 @@
+from datetime import UTC
 from unittest.mock import Mock, patch
 
 import pytest
@@ -112,6 +113,168 @@ def test_sync_contains_one_bad_record_and_keeps_the_rest(glpi_connection, monkey
     monkeypatch.setattr(jobs, "sync_external_item", Mock(side_effect=ValueError("broken")))
     with pytest.raises(GLPIError):
         jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+
+def test_sync_failure_of_one_item_type_keeps_the_others(glpi_connection, monkeypatch):
+    from integrations import jobs
+
+    def listing(item_type, **_):
+        if item_type == "Computer":
+            raise GLPIError("The Computer listing exceeded the item limit.")
+        return [{"id": 1}] if item_type == "Supplier" else []
+
+    client = Mock()
+    client.list.side_effect = listing
+    sync, push = Mock(), Mock(return_value=0)
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "sync_external_item", sync)
+    monkeypatch.setattr(jobs, "push_unmapped", push)
+    with pytest.raises(GLPIError, match="Computer"):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+    assert [call.args[3] for call in sync.call_args_list] == ["Supplier"]
+    push.assert_called_once()
+    glpi_connection.refresh_from_db()
+    assert "Computer" in glpi_connection.last_error and glpi_connection.last_sync_at is None
+
+
+def test_operational_watermark_advances_only_after_a_complete_read(glpi_connection, unit, monkeypatch):
+    from integrations import jobs
+    from integrations.models import ExternalMapping, SyncState
+
+    glpi_connection.operational_unit = unit
+    glpi_connection.save(update_fields=["operational_unit"])
+    listed = {}
+
+    def listing(item_type, *, start, limit, modified_since=None):
+        listed[item_type] = modified_since
+        if item_type == "Ticket" and broken:
+            raise GLPIError("The Ticket listing exceeded the page limit.")
+        return []
+
+    client = Mock()
+    client.legacy = client
+    client.list.side_effect = listing
+    client.get.side_effect = GLPIError("GLPI legacy API returned HTTP 404.")
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(jobs, "sync_external_item", Mock())
+
+    broken = True
+    with pytest.raises(GLPIError, match="Ticket"):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.operational_synced_at is None
+
+    broken = False
+    jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+    glpi_connection.refresh_from_db()
+    watermark = glpi_connection.operational_synced_at
+    assert watermark and listed["Ticket"] is None
+
+    # A failed record purged in GLPI keeps failing its retry without failing the run.
+    ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type="TICKET",
+        external_type="Ticket",
+        external_id="42",
+        state=SyncState.ERROR,
+    )
+    result = jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+    assert listed["Ticket"] == watermark - jobs.INCREMENTAL_OVERLAP
+    assert result["failed"] == 1
+
+
+@pytest.mark.parametrize("retry_fails", [False, True])
+@pytest.mark.parametrize("retry_type", ["Ticket", "Change"])
+def test_operational_retries_share_the_global_item_budget(
+    glpi_connection, unit, monkeypatch, settings, retry_fails, retry_type
+):
+    from integrations import jobs
+    from integrations.models import ExternalMapping, SyncState
+
+    watermark = timezone.now()
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_synced_at = watermark
+    glpi_connection.save(update_fields=["operational_unit", "operational_synced_at"])
+    for external_id in ("1", "2"):
+        ExternalMapping.objects.create(
+            connection=glpi_connection,
+            entity_type=retry_type.upper(),
+            external_type=retry_type,
+            external_id=external_id,
+            state=SyncState.ERROR,
+        )
+    client = Mock()
+    client.legacy = client
+    client.list.side_effect = lambda item_type, **_: [{"id": 10}] if item_type == "Computer" else []
+    client.get.side_effect = GLPIError("Gone") if retry_fails else None
+    client.get.return_value = {"id": 1}
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "sync_external_item", Mock())
+    push = Mock(return_value=0)
+    monkeypatch.setattr(jobs, "push_unmapped", push)
+    settings.GLPI_SYNC_MAX_ITEMS = 2
+
+    with pytest.raises(GLPIError, match="total limit of items"):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+    # One listed record and one retry exhaust the same budget, even when the retry fails.
+    assert client.get.call_count == 1
+    push.assert_called_once()
+    assert push.call_args.kwargs["max_items"] == 0
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.operational_synced_at == watermark
+    assert glpi_connection.last_sync_at is None
+    assert "total limit of items" in glpi_connection.last_error
+
+
+def test_failed_retry_consumes_budget_before_the_next_resource(glpi_connection, unit, monkeypatch, settings):
+    from integrations import jobs
+    from integrations.models import ExternalMapping, SyncState
+
+    glpi_connection.operational_unit = unit
+    glpi_connection.save(update_fields=["operational_unit"])
+    ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type="TICKET",
+        external_type="Ticket",
+        external_id="1",
+        state=SyncState.ERROR,
+    )
+    client = Mock()
+    client.legacy = client
+    client.list.side_effect = lambda item_type, **_: [{"id": 2}] if item_type == "Problem" else []
+    client.get.side_effect = GLPIError("Gone")
+    sync, push = Mock(), Mock(return_value=0)
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "sync_external_item", sync)
+    monkeypatch.setattr(jobs, "push_unmapped", push)
+    settings.GLPI_SYNC_MAX_ITEMS = 1
+
+    with pytest.raises(GLPIError, match="total limit of items"):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+    client.get.assert_called_once_with("Ticket", "1")
+    sync.assert_not_called()
+    assert push.call_args.kwargs["max_items"] == 0
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.operational_synced_at is None
+
+
+def test_modified_since_listing_keeps_items_with_unreadable_dates(glpi_connection, monkeypatch):
+    from datetime import datetime
+
+    from integrations.glpi import LegacyGLPIClient
+
+    since = datetime(2026, 1, 1, tzinfo=UTC)
+    page = [
+        {"id": 3, "date_mod": "2026-02-01 10:00:00"},
+        {"id": 2, "date_mod": "0000-00-00 00:00:00"},
+        {"id": 1, "date_mod": "2025-12-01 10:00:00"},
+    ]
+    client = LegacyGLPIClient(glpi_connection)
+    monkeypatch.setattr(client, "_raw_list", lambda *args, **kwargs: page)
+    assert [item["id"] for item in client._all_raw("Ticket", modified_since=since)] == [3, 2]
 
 
 def test_work_handlers_reconcile_and_deduplicate_deadline_notifications(user_factory):
@@ -481,7 +644,7 @@ def test_failed_export_records_error_refuses_download_and_recovers_on_retry(
     export, job = request_export(actor=user, format=ExportFormat.PDF)
     monkeypatch.setattr(runworker, "schedule_periodic_jobs", lambda: None)
     monkeypatch.setattr(
-        "governance.services.exports._pdf", Mock(side_effect=RuntimeError("Rendering failed"))
+        "governance.services.exports._report_pdf", Mock(side_effect=RuntimeError("Rendering failed"))
     )
     runworker.Command().handle(once=True)
     export.refresh_from_db()
@@ -492,7 +655,7 @@ def test_failed_export_records_error_refuses_download_and_recovers_on_retry(
     download = reverse("management:export-download", args=[export.pk])
     assert client.get(download).status_code == 404
 
-    monkeypatch.setattr("governance.services.exports._pdf", lambda rows, scope_label="": b"%PDF-stub")
+    monkeypatch.setattr("governance.services.exports._report_pdf", lambda report: b"%PDF-stub")
     BackgroundJob.objects.filter(pk=job.pk).update(run_at=timezone.now())
     runworker.Command().handle(once=True)
     export.refresh_from_db()

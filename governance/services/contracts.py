@@ -15,6 +15,7 @@ from core.models import AuditEvent, CapabilityCode, Notification, NotificationSe
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
+    CONTRACT_EXPIRED_STATUS,
     Contract,
     ContractAssignmentRole,
     ContractPhase,
@@ -25,6 +26,8 @@ from governance.models import (
     ObligationStatus,
     RenewalState,
     Supplier,
+    contract_effective_status,
+    contract_expired_q,
 )
 from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
 from governance.services.review_support import notify, record_transition
@@ -77,6 +80,18 @@ def contract_renewal_state(contract, settings=None, today=None) -> str:
     if days <= settings.start_renewal_days:
         return RenewalState.START
     return RenewalState.ON_TRACK
+
+
+def financial_warnings(committed, settled, paid, balance) -> list[str]:
+    """Breaks of the commitment, recognized obligation and payment order on one contract's totals."""
+    warnings = []
+    if settled > committed:
+        warnings.append(gettext("Recognized obligations exceed the committed amount."))
+    if paid > settled:
+        warnings.append(gettext("Payments exceed the recognized obligations."))
+    if balance is not None and balance < 0:
+        warnings.append(gettext("Commitments exceed the contract value."))
+    return warnings
 
 
 def dashboard_summary(queryset=None) -> dict:
@@ -163,6 +178,7 @@ def schedule_renewal_alerts() -> dict:
 # Tab labels agree with the plural "contracts" noun in gendered languages.
 CONTRACT_STATUS_TABS = [
     (ContractStatus.NORMAL, pgettext_lazy("contract status tab", "Active")),
+    (CONTRACT_EXPIRED_STATUS, pgettext_lazy("contract status tab", "Expired, closure pending")),
     (ContractStatus.SUSPENDED, pgettext_lazy("contract status tab", "Suspended")),
     (ContractStatus.CLOSED, pgettext_lazy("contract status tab", "Closed")),
 ]
@@ -220,9 +236,13 @@ def filter_contracts(queryset, actor, params, *, today=None):
     if status_tabs["status_filter_invalid"]:
         queryset = queryset.none()
     elif contract_status:
-        queryset = queryset.filter(status=contract_status)
+        queryset = queryset.annotate(_effective_status=contract_effective_status(today)).filter(
+            _effective_status=contract_status
+        )
     if focus in {"active", "action-required", "critical-action"}:
         queryset = queryset.filter(active=True)
+    if focus == "active":
+        queryset = queryset.exclude(contract_expired_q(today))
     if focus == "action-required":
         queryset = queryset.filter(
             _dashboard_renewal_state__in=[
@@ -240,9 +260,9 @@ def filter_contracts(queryset, actor, params, *, today=None):
     recent_start = today - timedelta(days=RECENT_EXPIRY_DAYS)
     recently_expired = Q(current_end_date__gte=recent_start, current_end_date__lt=today)
     if focus == "renewals":
-        queryset = queryset.filter(Q(active=True) | recently_expired)
+        queryset = queryset.filter(active=True)
         if state:
-            queryset = queryset.filter(active=True).exclude(recently_expired)
+            queryset = queryset.exclude(recently_expired)
     if state:
         queryset = queryset.filter(_dashboard_renewal_state=state)
     if horizon == "expired-recent":

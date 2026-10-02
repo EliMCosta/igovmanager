@@ -1130,6 +1130,8 @@ class ContractSerializer(ValidatedModelSerializer):
     supplier_name = serializers.CharField(source="supplier.legal_name", read_only=True)
     unit_name = serializers.CharField(source="unit.name", read_only=True)
     renewal_state = serializers.CharField(read_only=True)
+    effective_status = serializers.CharField(read_only=True)
+    effective_status_label = serializers.CharField(read_only=True)
     days_to_expiry = serializers.IntegerField(read_only=True)
     value_at_risk = serializers.DecimalField(max_digits=20, decimal_places=4, read_only=True)
     quality_issues = serializers.SerializerMethodField()

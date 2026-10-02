@@ -149,11 +149,11 @@ References: [publication](../../governance/services/publication.py), [tests](../
 
 ### HU-14 — Integrate GLPI data
 
-As an integration administrator, I want to synchronize inventory, suppliers, and contracts between GovTIC and GLPI.
+As an integration administrator, I want to synchronize inventory and suppliers between GovTIC and GLPI. Contracts are managed only in GovTIC.
 
 - Connections define API version, direction, and interval; mappings preserve external/local identity.
 - Webhooks require valid signatures/timestamps and deduplicate repeated deliveries.
-- Supplier/contract conflicts preserve baselines until explicit reconciliation. Tickets stay in GLPI.
+- Supplier conflicts preserve baselines until explicit reconciliation. Tickets stay in GLPI.
 
 References: [synchronization](../../integrations/sync.py), [tests](../../tests/integration/test_glpi_sync.py), [webhooks](../../tests/integration/test_webhook_glpi.py), [workflow 12](../workflows/publication-jobs-integrations.md#12-glpi-synchronization-and-webhooks).
 

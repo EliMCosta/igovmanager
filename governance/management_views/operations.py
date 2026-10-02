@@ -343,7 +343,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
             resource=resource,
         )
     except AdmissionLimited as exc:
-        return limited_response(exc)
+        return limited_response(request, exc, "management:export-list")
     messages.success(
         request,
         format_html(
@@ -428,6 +428,8 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     response = HttpResponse(bytes(export.content), content_type=export.content_type)
     response["Content-Disposition"] = f'attachment; filename="{export.filename}"'
     response["Cache-Control"] = "private, no-store"
+    # An HTML report runs its script once saved; never on this origin if a browser renders it inline.
+    response["Content-Security-Policy"] = "sandbox; default-src 'none'"
     return response
 
 

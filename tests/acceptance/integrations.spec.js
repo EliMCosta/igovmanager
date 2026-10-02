@@ -31,7 +31,7 @@ async function glpiContext(playwright) {
   });
 }
 
-test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, and change", async ({
+test("GLPI 10 contains synchronized assets, supplier, ticket, and change", async ({
   page,
   playwright,
 }) => {
@@ -54,35 +54,9 @@ test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, an
       `${itemType}: ${name}`,
     ).toBeTruthy();
   }
-  const contracts = await (
-    await glpi.get("/apirest.php/Contract?range=0-499")
-  ).json();
-  await login(page, "operator.local");
-  const localResponse = await page.request.get("/api/v1/portfolio/contracts/");
-  expect(localResponse.status()).toBe(200);
-  const localContract = paginatedResults(await localResponse.json()).find(item => item.number === "ACE-001");
-  expect(localContract).toBeTruthy();
-  const contractNumber = `${localContract.number}/${localContract.year}`;
-  const contract = contracts.find((item) => item.num === contractNumber);
-  expect(contract).toBeTruthy();
-  expect(contract.name).toContain("[ACE]");
-  for (const relationType of [
-    "ContractCost",
-    "Contract_Item",
-    "Contract_Supplier",
-  ]) {
-    const response = await glpi.get(`/apirest.php/${relationType}?range=0-499`);
-    expect(response.status(), relationType).toBe(200);
-    const relations = await response.json();
-    expect(
-      relations.some(
-        (item) => String(item.contracts_id) === String(contract.id),
-      ),
-      `${relationType}: contract ${contractNumber}`,
-    ).toBeTruthy();
-  }
   await glpi.dispose();
 
+  await login(page, "operator.local");
   await page.goto("/manage/settings/integrations/");
   await expect(
     page.getByRole("heading", { name: /GLPI 10/ }),
@@ -157,8 +131,6 @@ test("Ticket and Change webhooks require signatures, deduplicate, and update map
       new Set([
         "CHANGE",
         "CI",
-        "CONTRACT",
-        "CONTRACT_CI",
         "SUPPLIER",
         "TICKET",
       ]),

@@ -136,7 +136,7 @@ def integration_test(request: HttpRequest, pk) -> HttpResponse:
     try:
         test_connection(connection, actor=request.user)
     except AdmissionLimited as exc:
-        return limited_response(exc)
+        return limited_response(request, exc, "management:integration-list")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
@@ -161,7 +161,7 @@ def integration_sync(request: HttpRequest, pk) -> HttpResponse:
     try:
         job = request_connection_sync(connection, request_id=request.request_id)
     except AdmissionLimited as exc:
-        return limited_response(exc)
+        return limited_response(request, exc, "management:integration-list")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
         return redirect("management:integration-list")
@@ -224,7 +224,7 @@ def integration_reconcile(request: HttpRequest, pk, choice: str) -> HttpResponse
     try:
         job = request_mapping_reconciliation(mapping, choice=choice)
     except AdmissionLimited as exc:
-        return limited_response(exc)
+        return limited_response(request, exc, reverse("management:integration-mapping-detail", args=[pk]))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
         return redirect("management:integration-mapping-detail", pk=pk)

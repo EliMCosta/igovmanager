@@ -53,7 +53,8 @@ def export_contract_queryset(user, *, unit_id="", parameters=None):
 
     parameters = parameters or {}
     queryset = authorized_queryset(
-        Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"), user
+        Contract.objects.select_related("supplier", "unit").prefetch_related("assignments", "instruments"),
+        user,
     )
     snapshot = parameters.get("analysis_scope")
     if snapshot is not None:
@@ -98,35 +99,32 @@ def can_download_export(export, user):
 
 
 def _contract_rows(contracts):
-    for contract in contracts:
-        managers = [
-            item.name for item in contract.assignments.all() if item.is_current() and item.role == "MANAGER"
-        ]
-        inspectors = [
-            item.name for item in contract.assignments.all() if item.is_current() and item.role != "MANAGER"
-        ]
+    from governance.services.contract_report import contract_rows
+
+    rows, closed_rows, _ = contract_rows(contracts)
+    for row in [*rows, *closed_rows]:
         yield [
-            contract.display_number,
-            contract.supplier.legal_name,
-            contract.supplier.tax_id,
-            contract.supplier.tax_country,
-            contract.object,
-            contract.unit.code,
-            contract.get_status_display(),
-            contract.get_phase_display(),
-            contract.get_renewal_decision_display(),
-            format_date(contract.current_end_date),
-            format_money(contract.current_value),
-            contract.renewal_state.label,
-            "; ".join(managers),
-            "; ".join(inspectors),
-            contract.procurement_process,
-            contract.payment_process,
-            "; ".join(contract.quality_issues()),
-            format_money(contract.committed_amount),
-            format_money(contract.settled_amount),
-            format_money(contract.paid_amount),
-            format_money(contract.available_balance),
+            row["number"],
+            row["supplier"],
+            row["tax_id"],
+            row["tax_country"],
+            row["object"],
+            row["unit"],
+            row["status_label"],
+            row["phase_label"],
+            row["decision_label"],
+            format_date(row["end_date"]),
+            format_money(row["value"]),
+            row["state_label"],
+            "; ".join(row["managers"]),
+            "; ".join(row["reviewers"]),
+            row["procurement_process"],
+            row["payment_process"],
+            "; ".join(row["issues"]),
+            format_money(row["committed"]),
+            format_money(row["settled"]),
+            format_money(row["paid"]),
+            format_money(row["balance"]),
         ]
 
 
@@ -138,105 +136,9 @@ def _csv(rows: list[list], headers=HEADERS) -> bytes:
     return b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
 
 
-EXPIRY_HORIZONS = [
-    (None, gettext_lazy("No end date")),
-    (-1, gettext_lazy("Expired")),
-    (30, gettext_lazy("Ends within 30 days")),
-    (90, gettext_lazy("Ends in 31 to 90 days")),
-    (180, gettext_lazy("Ends in 91 to 180 days")),
-    (float("inf"), gettext_lazy("Ends in more than 180 days")),
-]
-
-
-def _expiry_horizon(contract, today):
-    if contract.current_end_date is None:
-        return EXPIRY_HORIZONS[0][1]
-    days = (contract.current_end_date - today).days
-    return next(label for limit, label in EXPIRY_HORIZONS[1:] if days <= limit)
-
-
-def _contract_dashboard(workbook, contracts, scope_label) -> None:
-    """First sheet of the contract XLSX: headline figures, breakdowns and their charts."""
-    from openpyxl.cell import WriteOnlyCell
-    from openpyxl.chart import BarChart, Reference
-    from openpyxl.styles import Font
-
-    from governance.models import ContractRenewalDecision, ContractStatus, RenewalState
-    from governance.services.contracts import dashboard_summary
-
-    summary = dashboard_summary(contracts)
-    states = summary["renewal_states"]
-    today = timezone.localdate()
-    sheet = workbook.create_sheet(gettext("Dashboard")[:31])
-    for column, width in zip("ABC", (44, 14, 20), strict=True):
-        sheet.column_dimensions[column].width = width
-    rows = 0
-
-    def append(*values, bold=False, money_column=None):
-        nonlocal rows
-        cells = []
-        for index, value in enumerate(neutralize_spreadsheet_row(values)):
-            cell = WriteOnlyCell(sheet, value)
-            cell.font = Font(bold=bool(bold), size=14 if bold == "title" else 11)
-            if index == money_column:
-                cell.number_format = "#,##0.00"
-            cells.append(cell)
-        sheet.append(cells)
-        rows += 1
-        return rows
-
-    append(gettext("Contract dashboard"), bold="title")
-    append(gettext("Scope"), scope_label or gettext("All authorized contracts"))
-    append(gettext("Reference date"), format_date(today))
-    append()
-    append(gettext("Summary"), bold=True)
-    append(gettext("Contracts"), summary["count"])
-    append(gettext("Current value"), summary["current_value"], money_column=1)
-    append(gettext("Contracts requiring action"), summary["action_required"])
-    append(gettext("Value of contracts requiring action"), summary["value_at_risk"], money_column=1)
-    append(gettext("Expired"), summary["expired"])
-    append(gettext("Contracts with record pending items"), summary["quality_issues"])
-
-    sections = [
-        (gettext("Term and renewal"), RenewalState.choices, lambda item: RenewalState(states[item.pk]).label),
-        (gettext("Status"), ContractStatus.choices, lambda item: item.get_status_display()),
-        (
-            gettext("Renewal decision"),
-            ContractRenewalDecision.choices,
-            lambda item: item.get_renewal_decision_display(),
-        ),
-        (
-            gettext("Expiry horizon (open contracts)"),
-            [(None, label) for _, label in EXPIRY_HORIZONS],
-            lambda item: None if item.status == ContractStatus.CLOSED else _expiry_horizon(item, today),
-        ),
-    ]
-    chart_row = 1
-    for title, choices, label_of in sections:
-        totals = {str(label): [0, 0] for _, label in choices}
-        for contract in contracts:
-            label = label_of(contract)
-            if label is not None:
-                totals[str(label)][0] += 1
-                totals[str(label)][1] += contract.current_value or 0
-        append()
-        header = append(title, gettext("Contracts"), gettext("Current value"), bold=True)
-        for label, (count, value) in totals.items():
-            append(label, count, value, money_column=2)
-        chart = BarChart()
-        chart.type, chart.title, chart.legend = "bar", title, None
-        chart.height, chart.width = 7, 16
-        chart.add_data(Reference(sheet, min_col=2, min_row=header, max_row=rows), titles_from_data=True)
-        chart.set_categories(Reference(sheet, min_col=1, min_row=header + 1, max_row=rows))
-        sheet.add_chart(chart, f"E{chart_row}")
-        chart_row += 15
-
-
-def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None, dashboard=None) -> bytes:
+def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
     workbook = Workbook(write_only=True)
     workbook.properties.description = scope_label
-    if dashboard is not None:
-        _contract_dashboard(workbook, dashboard, scope_label)
     sheet = workbook.create_sheet(str(title or gettext("Contracts"))[:31])
     sheet.append(neutralize_spreadsheet_row(str(header) for header in headers))
     for row in rows:
@@ -246,12 +148,21 @@ def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None, dashboa
     return output.getvalue()
 
 
-def _pdf(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
-    html = render_to_string(
+def _table_html(rows: list[list], scope_label="", headers=HEADERS, title=None) -> str:
+    return render_to_string(
         "exports/contracts_pdf.html",
         {"headers": headers, "rows": rows, "scope_label": scope_label, "title": title},
     )
-    return HTML(string=html).write_pdf()
+
+
+def _report_pdf(report) -> bytes:
+    from governance.services.contract_report import render_report
+
+    return HTML(string=render_report(report, interactive=False)).write_pdf()
+
+
+def _pdf(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
+    return HTML(string=_table_html(rows, scope_label, headers, title)).write_pdf()
 
 
 def generate_export(export: ExportRequest) -> ExportRequest:
@@ -261,18 +172,25 @@ def generate_export(export: ExportRequest) -> ExportRequest:
         return _generate_export(export)
 
 
-def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts", dashboard=None):
+def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts", report=None):
+    """Write the file; contract exports pass their ``report`` for the overview and detail layout."""
+    from governance.services.contract_report import render_report, report_xlsx
+
     stamp = timezone.localdate().isoformat()
     label = export.parameters.get("analysis_scope", {}).get("label", "")
-    # Contract files keep the original call shape; other resources pass their own columns.
-    layout = {} if headers is HEADERS else {"headers": headers, "title": title}
+    layout = {"headers": headers, "title": title}
     if export.format == ExportFormat.CSV:
-        content = _csv(rows, **({"headers": headers} if layout else {}))
+        content = _csv(rows, headers=headers)
         extension, content_type = "csv", "text/csv; charset=utf-8"
     elif export.format == ExportFormat.XLSX:
-        content = _xlsx(rows, label, dashboard=dashboard, **layout)
+        content = report_xlsx(report) if report else _xlsx(rows, label, **layout)
         extension = "xlsx"
         content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    elif export.format == ExportFormat.HTML:
+        html = render_report(report, interactive=True) if report else _table_html(rows, label, **layout)
+        content, extension, content_type = html.encode("utf-8"), "html", "text/html; charset=utf-8"
+    elif report:
+        content, extension, content_type = _report_pdf(report), "pdf", "application/pdf"
     else:
         content, extension, content_type = _pdf(rows, label, **layout), "pdf", "application/pdf"
     export.content = content
@@ -327,12 +245,20 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
             export.requested_by, unit_id=export.parameters.get("unit_id", ""), parameters=export.parameters
         )
         export.parameters["excluded_count"] = excluded
+        from governance.services.contract_report import build_contract_report
+
         contracts = list(queryset)
         export.parameters["exported_scope"] = {
             "contract_ids": [str(contract.pk) for contract in contracts],
             "unit_ids": sorted({str(contract.unit_id or "") for contract in contracts}),
         }
-        _encode(export, list(_contract_rows(contracts)), dashboard=contracts)
+        if export.format == ExportFormat.CSV:
+            _encode(export, list(_contract_rows(contracts)))
+        else:
+            report = build_contract_report(
+                contracts, scope_label=export.parameters.get("analysis_scope", {}).get("label", "")
+            )
+            _encode(export, [], report=report)
     except Exception as exc:
         export.status = ExportStatus.FAILED
         export.error = str(exc)[:8000]

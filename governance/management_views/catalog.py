@@ -54,6 +54,7 @@ from governance.models import (
     Service,
     Supplier,
     SupplierStatus,
+    contract_expired_q,
 )
 from governance.services import process_execution
 from governance.services.contracts import scoped_suppliers
@@ -499,6 +500,8 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
                 if process.reference_key
                 else {"reference_templates": template_links(request.user, process=process)}
             ),
+            # A reference later dropped from the platform catalog keeps only its frozen snapshot.
+            "reference_current": process.reference_key in process_reference.entries(),
             "reference_newer": bool(
                 process.reference_key and process.reference_version != process_reference.catalog()["version"]
             ),
@@ -658,7 +661,9 @@ def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
             "supplier": supplier,
             "contracts": contracts,
             "evaluations": evaluations,
-            "active_contracts": contracts.filter(active=True).count(),
+            "active_contracts": contracts.filter(active=True)
+            .exclude(contract_expired_q(timezone.localdate()))
+            .count(),
             "ledger": _supplier_ledger(request, supplier),
         },
     )

@@ -3087,14 +3087,13 @@ class GLPIConnectionForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if self.instance and self.instance.pk:
-            from integrations.security import ENDPOINT_FIELDS, required_secret_fields
+            from integrations.security import ENDPOINT_FIELDS, required_secret_fields, source_access_changed
 
             endpoint_changed = any(
                 cleaned.get(field) != self.initial.get(field)
                 for field in ENDPOINT_FIELDS
                 if field in self.fields
             )
-            self._endpoint_changed = endpoint_changed
             if endpoint_changed:
                 required = required_secret_fields(cleaned.get("version", self.instance.version))
                 if self.instance.webhook_secret:
@@ -3111,13 +3110,16 @@ class GLPIConnectionForm(StyledModelForm):
                 for field in self.secret_fields:
                     if not cleaned.get(field):
                         cleaned[field] = getattr(self.instance, field)
+            # ModelForm updates the instance during _post_clean; compare before that happens.
+            self._source_access_changed = source_access_changed(self.instance, cleaned)
         return cleaned
 
     def save(self, commit=True):
-        if getattr(self, "_endpoint_changed", False):
+        if getattr(self, "_source_access_changed", False):
             self.instance.access_token = ""
             self.instance.refresh_token = ""
             self.instance.token_expires_at = None
+            self.instance.operational_synced_at = None
         instance = super().save(commit=commit)
         return instance
 

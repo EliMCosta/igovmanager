@@ -382,7 +382,7 @@ def _with_indicator_result(queryset, user, visible_cycle_unit_ids):
     )
 
 
-# Expired contracts stay on the renewal chart this long, even once closed.
+# Open contracts that expired this recently get their own renewal chart slice.
 RECENT_EXPIRY_DAYS = 30
 
 

@@ -7,6 +7,14 @@ from django.utils.translation import gettext
 from core.outbound import normalized_origin, resolve_destination
 
 ENDPOINT_FIELDS = ("base_url", "version", "api_version", "verify_tls")
+AUTHENTICATION_FIELDS = (
+    "app_token",
+    "user_token",
+    "client_id",
+    "client_secret",
+    "oauth_username",
+    "oauth_password",
+)
 
 
 def validate_configured_base_url(value: str) -> str:
@@ -48,6 +56,13 @@ def endpoint_identity_from_values(connection, values: dict) -> tuple[object, ...
 
 def endpoint_identity_changed(connection, values: dict) -> bool:
     return endpoint_identity(connection) != endpoint_identity_from_values(connection, values)
+
+
+def source_access_changed(connection, values: dict) -> bool:
+    """Compare validated values after blank secrets have been resolved to their stored values."""
+    return endpoint_identity_changed(connection, values) or any(
+        field in values and values[field] != getattr(connection, field) for field in AUTHENTICATION_FIELDS
+    )
 
 
 def required_secret_fields(version: str) -> set[str]:

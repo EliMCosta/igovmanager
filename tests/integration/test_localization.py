@@ -464,11 +464,11 @@ def test_all_template_module_routes_remain_valid():
             html_requirements(*route.split(":"))
 
 
-def test_glpi_keeps_locally_confirmed_tax_country_and_stable_money():
+def test_glpi_keeps_locally_confirmed_tax_country():
     from unittest.mock import Mock
 
     from integrations.models import GLPIConnection
-    from integrations.sync import _decimal, sync_external_item
+    from integrations.sync import sync_external_item
 
     connection = GLPIConnection.objects.create(
         name="Review", base_url="https://glpi.example/", supplier_tax_country="BR"
@@ -481,7 +481,6 @@ def test_glpi_keeps_locally_confirmed_tax_country_and_stable_money():
     sync_external_item(connection, Mock(), "SUPPLIER", "Supplier", {**remote, "name": "Updated supplier"})
     supplier.refresh_from_db()
     assert supplier.tax_country == "US"
-    assert _decimal("123.4500") == _decimal("123.45") == "123.45"
 
 
 @pytest.mark.parametrize("language", ["en", "es", "pt-br"])

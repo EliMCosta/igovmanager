@@ -34,8 +34,6 @@ def destination_allowed(actor, route):
     if route == "compliance:program-list":
         return can_access_compliance(actor)
     navigation_keys = {
-        "management:export-list": "exports",
-        "management:import-list": "imports",
         "management:guiding-document-list": "guiding_documents",
         "management:organization": "organization",
         "management:decision-list": "decisions",
@@ -61,8 +59,6 @@ def destination_allowed(actor, route):
         "management:contract-review-list": (cap.CONTRACTS_INSPECT, cap.CONTRACTS_INSPECT_REVIEW),
         "management:grc-report-list": (cap.GOVERNANCE_MANAGE, cap.COMPLIANCE_VIEW),
         "management:indicator-list": (cap.INDICATORS_MANAGE, cap.INDICATORS_REVIEW),
-        "management:integration-list": (cap.SETTINGS_INTEGRATIONS_VIEW, cap.SETTINGS_INTEGRATIONS_MANAGE),
-        "management:job-list": (cap.JOBS_VIEW, cap.JOBS_RETRY),
         "management:planning-list": planning,
         "management:planning-tactical-list": planning,
         "management:planning-value-list": planning,
@@ -87,9 +83,7 @@ def destination_allowed(actor, route):
     }
     global_routes = {
         "management:access-role-list",
-        "management:integration-list",
         "management:audit-list",
-        "management:job-list",
         "management:flow-template-list",
     }
     return any(

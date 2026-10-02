@@ -224,44 +224,14 @@
       "implementation": "core/access_control.py"
     },
     {
-      "workflow": "imports-exports",
-      "task": "imports-exports-apply-apply",
-      "implementation": "governance/services/imports.py"
-    },
-    {
-      "workflow": "job-processing",
-      "task": "job-processing-run-1",
-      "implementation": "core/jobs.py"
-    },
-    {
-      "workflow": "glpi-sync",
-      "task": "glpi-sync-apply-1",
-      "implementation": "integrations/sync.py#sync_external_item"
-    },
-    {
-      "workflow": "glpi-webhooks",
-      "task": "glpi-webhooks-process-1",
-      "implementation": "integrations/jobs.py#process_webhook"
-    },
-    {
       "workflow": "project-changes",
       "task": "project-changes-apply-1",
       "implementation": "work/project_services.py#decide_change"
     },
     {
-      "workflow": "process-reference-adoption",
-      "task": "process-reference-adoption-adopt-1",
-      "implementation": "governance/services/process_reference.py#adopt"
-    },
-    {
       "workflow": "routine-lifecycle",
       "task": "routine-lifecycle-generate-generate",
       "implementation": "work/routines.py#generate"
-    },
-    {
-      "workflow": "configurable-flow-administration",
-      "task": "configurable-flow-administration-configure-define",
-      "implementation": "work/flows.py#save_template"
     },
     {
       "workflow": "procurement-flow",
@@ -440,7 +410,7 @@
     "indicators": "measurement-approval-prepare-2",
     "changes": "change-control-execute-1",
     "plans": "continuity-plans-prepare-1",
-    "processes": "process-reference-adoption-manage-1",
+    "processes": "process-improvement-analyze-1",
     "contracts": "contract-renewal-prepare-prepare",
     "obligations": "contract-administration-track-1",
     "guiding_documents": "guiding-documents-review-1",
@@ -481,12 +451,6 @@
     "work.deadline_alerts": "task-execution-alerts-alerts",
     "work.routines": "routine-lifecycle-generate-generate",
     "work.flows": "contract-renewal-project-project",
-    "glpi.sync_connection": "glpi-sync-fetch-1",
-    "glpi.governance_update": "glpi-sync-apply-1",
-    "glpi.process_webhook": "glpi-webhooks-process-1",
-    "glpi.reconcile_mapping": "glpi-sync-apply-1",
-    "compliance.catalog.validate": "imports-exports-validate-1",
-    "compliance.catalog.import": "imports-exports-apply-apply",
     "compliance.schedule": "control-assessment-campaign-schedule",
     "compliance.report.generate": "compliance-reports-generate-1",
     "service_management.reviews": "service-practices-schedule-schedule",
@@ -497,9 +461,6 @@
     "guiding_document.schedule_alerts": "guiding-documents-maintain-alerts",
     "planning.schedule_alerts": "planning-monitoring-alerts-alerts",
     "planning.generate_artifacts": "strategic-plan-freeze-1",
-    "contract.import_batch": "imports-exports-apply-apply",
-    "contract.stage_import": "imports-exports-validate-1",
-    "export.generate": "imports-exports-render-generate",
     "grc.report.generate": "compliance-reports-generate-1",
     "grc.report.schedule": "compliance-reports-schedule-schedule",
     "acquisition.import": "acquisition-catalogs-validate-1",
@@ -509,8 +470,17 @@
     "release.dispatch": "release-delivery-execute-dispatch"
   },
   "excluded_handlers": {
-    "notification.email": "Transport of domain notifications; the originating business task and durable-job process document responsibility and recovery.",
-    "notification.digest": "Notification batching and delivery infrastructure; no independent business decision or workflow task."
+    "notification.email": "Transport of domain notifications; the originating business task documents responsibility.",
+    "notification.digest": "Notification batching and delivery infrastructure; no independent business decision or workflow task.",
+    "glpi.sync_connection": "Platform integration mechanics with GLPI; no independent business decision or workflow task.",
+    "glpi.governance_update": "Platform integration mechanics with GLPI; no independent business decision or workflow task.",
+    "glpi.process_webhook": "Platform integration mechanics with GLPI; no independent business decision or workflow task.",
+    "glpi.reconcile_mapping": "Platform integration mechanics with GLPI; no independent business decision or workflow task.",
+    "compliance.catalog.validate": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
+    "compliance.catalog.import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
+    "contract.import_batch": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
+    "contract.stage_import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
+    "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records."
   },
   "internal_exclusions": [
     {
@@ -519,7 +489,7 @@
     },
     {
       "scope": "Database locks, audit hashing, cache invalidation and scheduler admission",
-      "reason": "Infrastructure controls of the documented domain operation and durable-job lifecycle."
+      "reason": "Infrastructure controls of the documented domain operation."
     },
     {
       "scope": "HTTP CRUD wrappers and formatting",

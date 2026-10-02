@@ -86,6 +86,8 @@ class GLPIConnection(TimeStampedUUIDModel):
         max_length=255, blank=True, verbose_name=gettext_lazy("Webhook Secret")
     )
     last_sync_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last sync at"))
+    # Start of the last run that read every operational type completely; the incremental watermark.
+    operational_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
 
     class Meta:
@@ -161,8 +163,6 @@ class ExternalEntityType(models.TextChoices):
     TICKET = "TICKET", gettext_lazy("Ticket")
     CHANGE = "CHANGE", gettext_lazy("Change")
     SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")
-    CONTRACT = "CONTRACT", gettext_lazy("Contract")
-    CONTRACT_CI = "CONTRACT_CI", gettext_lazy("Contract-CI Association")
 
 
 class ExternalMapping(TimeStampedUUIDModel):
@@ -248,8 +248,6 @@ class GLPIWebhookSubscription(TimeStampedUUIDModel):
                 "Appliance",
                 "Software",
                 "Supplier",
-                "Contract",
-                "Contract_Item",
                 "Ticket",
                 "Change",
                 "Problem",

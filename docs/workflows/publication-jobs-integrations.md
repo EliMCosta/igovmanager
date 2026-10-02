@@ -113,9 +113,9 @@ flowchart TB
 
 GLPI webhooks require valid HMAC and a timestamp within five minutes. Duplicate deliveries are acknowledged without reprocessing. Synchronization runs by connection interval or explicit request.
 
-Normalize configuration items, suppliers, contracts, and links. Existing conflicts remain until explicit reconciliation. CIs/Contract_Item links apply the external version; supplier/contract changes compare local and external baselines and record simultaneous-change conflicts. Authorized administrators choose the winning version and refresh baselines.
+Normalize configuration items and suppliers. Contracts are not synchronized: they are managed only in GovTIC. Existing conflicts remain until explicit reconciliation. CIs apply the external version; supplier changes compare local and external baselines and record simultaneous-change conflicts. Authorized administrators choose the winning version and refresh baselines.
 
-Ticket/Change webhooks do not create local ticket/change objects. Bidirectional mode also pushes unmapped local objects through push_unmapped.
+Tickets, problems and changes are only read, and only when the connection has an operational unit and owner: they become read-only operational records, never local tickets or changes, and nothing is written back to GLPI. Synchronization reads them incrementally, from one hour before the start of the last complete operational read recorded in `operational_synced_at`, and retries records in error directly. Changing the connection endpoint or authentication credentials clears this cursor and cached OAuth tokens so the next run reads all history visible with the new access. Blank or unchanged secrets and webhook secret changes preserve the cursor. Listed records and direct retries, including failed attempts, consume the same item budget; supplier pushes receive only the remaining budget. A failing item type does not stop the others or the supplier push, but the run ends failed and keeps the previous `last_sync_at`. Bidirectional mode also pushes unmapped local objects through push_unmapped.
 
 ```mermaid
 flowchart TB
@@ -149,13 +149,13 @@ flowchart TB
 
   TimerS{{"Connection interval"}}:::timer
   TaskAuth["Authenticate and fetch<br/>external data"]:::svc
-  TaskNorm["Normalize CI, supplier,<br/>contract, and links"]:::svc
+  TaskNorm["Normalize CI<br/>and supplier"]:::svc
   GwConf{"Already in CONFLICT?"}
   EndSkip(("Preserve conflict"))
   GwLocal{"Has local_id?"}
   TaskCreate["Link or create<br/>local object"]:::svc
   GwKind{"Item type"}
-  TaskCI["CI / Contract_Item:<br/>apply external version"]:::svc
+  TaskCI["CI:<br/>apply external version"]:::svc
   GwChg{"Where did it change?"}
   TaskExt["Apply external version"]:::svc
   TaskLoc["Send local version if<br/>bidirectional"]:::svc
@@ -170,8 +170,8 @@ flowchart TB
   GwConf -->|"No"| GwLocal
   GwLocal -->|"No"| TaskCreate --> GwKind
   GwLocal -->|"Yes"| GwKind
-  GwKind -->|"CI / link"| TaskCI --> EndSyn
-  GwKind -->|"Supplier / contract"| GwChg
+  GwKind -->|"CI"| TaskCI --> EndSyn
+  GwKind -->|"Supplier"| GwChg
   GwChg -->|"External"| TaskExt --> EndSyn
   GwChg -->|"Local"| TaskLoc --> EndSyn
   GwChg -->|"Both"| TaskBoth --> TaskRec --> TaskRes --> EndSyn

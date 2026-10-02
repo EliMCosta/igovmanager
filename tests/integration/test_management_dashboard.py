@@ -416,7 +416,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
 
     assert response.context["charts"]["risk_matrix"]["total"] == 1
     # The closed contract stays on the renewal chart while its expiry is recent.
-    assert response.context["charts"]["renewals"]["total"] == 2
+    assert response.context["charts"]["renewals"]["total"] == 1
     portfolio = client.get(reverse("management:portfolio-overview"))
     contract_kpi = _kpi(portfolio, "Critical contracts requiring action")
     assert contract_kpi["value"] == 1
@@ -456,8 +456,9 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
 
     renewal_segments = {item["key"]: item for item in response.context["charts"]["renewals"]["segments"]}
     recent_contracts = client.get(renewal_segments["EXPIRED_RECENT"]["url"])
-    assert recent_contracts.context["filter_total"] == renewal_segments["EXPIRED_RECENT"]["count"] == 2
-    assert recent_contracts.context["filter_summary"] == Decimal("200.00")
+    # The closed contract that expired with it stays off the dashboard.
+    assert recent_contracts.context["filter_total"] == renewal_segments["EXPIRED_RECENT"]["count"] == 1
+    assert recent_contracts.context["filter_summary"] == Decimal("100.00")
     older_contracts = client.get(renewal_segments["EXPIRED"]["url"])
     assert older_contracts.context["filter_total"] == renewal_segments["EXPIRED"]["count"] == 0
 
@@ -485,20 +486,31 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
     Contract.objects.create(
         number="outside", year=2026, object="Outside scope", supplier=supplier, unit=other_unit
     )
+    # Past its end date and not formally closed: no longer active, still open.
+    expired = Contract.objects.create(
+        number="expired", year=2026, object="Expired", supplier=supplier, unit=unit
+    )
     Contract.objects.filter(pk__in=[contract.pk for contract in contracts]).update(
         current_end_date=timezone.localdate() + timedelta(days=100), current_value=Decimal("100.00")
+    )
+    Contract.objects.filter(pk=expired.pk).update(
+        current_end_date=timezone.localdate() - timedelta(days=1), current_value=Decimal("100.00")
     )
     client.force_login(owner)
     response = client.get(reverse("management:portfolio-overview"))
     chart = response.context["charts"]["renewals"]
-    assert chart["total"] == len(contracts)
+    assert chart["total"] == len(contracts) + 1
+    assert {contract.pk for contract in client.get(chart["url"]).context["page"]} == {
+        contract.pk for contract in [*contracts, expired]
+    }
     contract_metric = next(
         metric
         for domain in response.context["domain_overview"]
         for metric in domain["items"]
         if metric["label"] == "Active contracts"
     )
-    for url in (chart["url"], contract_metric["url"], contract_metric["details"][0]["url"]):
+    assert contract_metric["value"] == len(contracts)
+    for url in (contract_metric["url"], contract_metric["details"][0]["url"]):
         listing = client.get(url)
         assert listing.status_code == 200
         assert {contract.pk for contract in listing.context["page"]} == {
@@ -511,9 +523,17 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
         assert listing.context["filter_total"] == segment["count"]
     statuses = response.context["charts"]["contract_status"]
     assert statuses["total"] == len(contracts) + 1
-    assert {item["key"]: item["count"] for item in statuses["segments"]} == dict.fromkeys(ContractStatus, 1)
+    assert {item["key"]: item["count"] for item in statuses["segments"]} == {
+        **{contract.status: 1 for contract in contracts},
+        "EXPIRED": 1,
+    }
     for segment in statuses["segments"]:
-        assert client.get(segment["url"]).context["filter_total"] == 1
+        listing = client.get(segment["url"])
+        assert listing.context["filter_total"] == 1
+        if segment["key"] == "EXPIRED":
+            listed = listing.context["page"].object_list[0]
+            assert listed.pk == expired.pk
+            assert listed.effective_status_label == "Expired, closure pending"
     assert "conic-gradient" in chart["style"]
     assert response.content.decode().count('class="dashboard-donut"') == 2
 
@@ -2123,7 +2143,7 @@ def test_renewal_chart_links_match_recent_expiry_partition(client, unit, other_u
         for status, decision in combinations:
             for days in (None, -31, -30, -1, 0, 100):
                 contract = Contract.objects.create(
-                    number=f"{scope.pk}-{status}-{decision}-{days}",
+                    number=f"{scope.code}-{status}-{decision}-{days}",
                     year=2026,
                     object="Renewal boundary",
                     supplier=supplier,
@@ -2134,7 +2154,8 @@ def test_renewal_chart_links_match_recent_expiry_partition(client, unit, other_u
                 Contract.objects.filter(pk=contract.pk).update(
                     current_end_date=today + timedelta(days=days) if days is not None else None
                 )
-                if scope == unit and (contract.active or days in (-30, -1)):
+                # Closed contracts stay off the chart, even when they expired recently.
+                if scope == unit and contract.active:
                     expected_ids.add(contract.pk)
     client.force_login(user)
     response = client.get(reverse("management:portfolio-overview"))

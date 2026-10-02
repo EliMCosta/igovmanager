@@ -11,7 +11,7 @@ playwright-report/
 test-results/
 *.py[cod]
 __pycache__/
-.test.sqlite3
+.test.sqlite3*
 *.log
 backups/
 /secure-controls-framework-scf-*.csv

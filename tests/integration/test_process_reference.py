@@ -256,41 +256,6 @@ def test_reference_pages_search_download_and_adopt(client, actors, unit):
     assert process.reference_key == key and process.purpose == "Locally managed purpose"
 
 
-@pytest.mark.parametrize(
-    "permissions,global_scope,allowed",
-    [
-        ((), True, False),
-        (("operation.contract-imports.read",), False, False),
-        (("operation.contract-imports.read",), True, True),
-        (("compliance.catalog.read",), True, False),
-        (("compliance.catalog.read", "compliance.catalog.import"), False, False),
-        (("compliance.catalog.read", "compliance.catalog.import"), True, True),
-    ],
-)
-def test_reference_import_link_matches_destination_access(
-    client, unit, user_factory, permissions, global_scope, allowed
-):
-    from core.models import AccessRole, Capability, RoleAssignment
-
-    role = AccessRole.objects.create(code="REFERENCE_IMPORT_READER", name="Reference import reader")
-    role.capabilities.add(
-        *[Capability.objects.get(pk=code) for code in ("portfolio.processes.read", *permissions)]
-    )
-    actor = user_factory(role=None)
-    RoleAssignment.objects.create(user=actor, role=role, unit=None if global_scope else unit)
-    client.force_login(actor)
-
-    response = client.get(reverse("management:process-reference-detail", args=["imports-exports"]))
-    assert response.status_code == 200
-    destination = next(
-        item
-        for item in response.context["reference_destinations"]
-        if item["route"] == "management:import-list"
-    )
-    assert destination["allowed"] is allowed
-    assert client.get(destination["url"]).status_code == (200 if allowed else 403)
-
-
 def test_improvement_starts_from_frozen_reference_and_approved_baseline(actors, unit):
     process, _ = adoption(actors[0], unit)
     cycle = start(actors[0], process)
@@ -451,3 +416,19 @@ def test_task_documentation_controls_are_localized(client, actors, expected):
     assert expected in response.content.decode()
     # Canonical process instructions stay in English even when interface controls are translated.
     assert reference.get("task-execution-assign-claim")["instructions"] in response.content.decode()
+
+
+def test_process_adopted_from_a_dropped_reference_keeps_its_snapshot_without_a_dead_link(
+    client, actors, unit
+):
+    process, _ = adoption(actors[0], unit)
+    # A reference dropped from the catalog after adoption, such as the former platform-mechanics processes.
+    ITProcess.objects.filter(pk=process.pk).update(reference_key="imports-exports")
+    client.force_login(actors[0])
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    assert response.status_code == 200
+    assert response.context["reference_document"]
+    assert (
+        reverse("management:process-reference-detail", args=["imports-exports"])
+        not in response.content.decode()
+    )

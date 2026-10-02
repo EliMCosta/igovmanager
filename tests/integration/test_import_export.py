@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -10,12 +10,19 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
-from core.models import AccessRole, Capability, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, Role, RoleAssignment
 from governance.forms import ImportUploadForm
-from governance.models import Contract, ExportFormat, ExportRequest, ImportBatch, ImportRowStatus
+from governance.models import (
+    Contract,
+    ContractStatus,
+    ExportFormat,
+    ExportRequest,
+    ImportBatch,
+    ImportRowStatus,
+)
 from governance.services.exports import generate_export
 from governance.services.imports import (
     confirm_import,
@@ -287,6 +294,7 @@ def test_contract_import_manager_can_read_batches_without_separate_view_capabili
         (ExportFormat.CSV, b"\xef\xbb\xbf"),
         (ExportFormat.XLSX, b"PK"),
         (ExportFormat.PDF, b"%PDF"),
+        (ExportFormat.HTML, b"<!doctype html>"),
     ],
 )
 def test_export_generation(format, magic, user_factory):
@@ -527,39 +535,290 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
         confirm_import(batch)
 
 
-@pytest.mark.django_db
-def test_contract_xlsx_opens_on_a_status_and_renewal_dashboard(user_factory, unit):
-    import zipfile
+@pytest.fixture
+def reported_contracts(unit, other_unit):
+    """Two units, an expired, a dated and an undated contract, with a ledger that has a reversal.
+
+    A just-closed contract with a value stays out of every figure and is only listed as recently closed.
+    """
     from datetime import timedelta
+    from decimal import Decimal
 
     from django.utils import timezone
-    from openpyxl import load_workbook
 
-    from governance.models import ContractInstrument, Supplier
+    from governance.models import ContractInstrument, FinancialEntry, Supplier
 
-    user = user_factory(role=Role.CONTRACT_MANAGER)
-    supplier = Supplier.objects.create(legal_name="Supplier")
-    dated = Contract.objects.create(number="DATED", year=2026, object="Dated", supplier=supplier, unit=unit)
-    Contract.objects.create(number="UNDATED", year=2026, object="Undated", supplier=supplier, unit=unit)
     today = timezone.localdate()
-    ContractInstrument.objects.create(
-        contract=dated,
-        instrument_type="ORIGINAL",
-        sequence=0,
-        start_date=today - timedelta(days=300),
-        end_date=today + timedelta(days=10),
-        value=1000,
+    supplier = Supplier.objects.create(legal_name='=HYPERLINK("x") </script><script>alert(1)</script>')
+    dated = Contract.objects.create(number="DATED", year=2026, object="Dated", supplier=supplier, unit=unit)
+    expired = Contract.objects.create(
+        number="OLD", year=2026, object="Old", supplier=supplier, unit=other_unit
+    )
+    Contract.objects.create(number="UNDATED", year=2026, object="Undated", supplier=supplier, unit=unit)
+    closed = Contract.objects.create(
+        number="CLOSED", year=2026, object="Closed", supplier=supplier, unit=unit
+    )
+    for contract, end, value in [
+        (dated, today + timedelta(days=10), 1000),
+        (expired, today - timedelta(days=5), 500),
+        (closed, today - timedelta(days=20), 900),
+    ]:
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type="ORIGINAL",
+            sequence=0,
+            start_date=today - timedelta(days=300),
+            end_date=end,
+            value=value,
+        )
+
+    def entry(entry_type, amount, reference, **extra):
+        return FinancialEntry.objects.create(
+            contract=dated,
+            entry_type=entry_type,
+            amount=Decimal(amount),
+            reference=reference,
+            occurred_on=today,
+            fiscal_year=today.year,
+            **extra,
+        )
+
+    entry("COMMITMENT", "600", "C1")
+    entry("SETTLEMENT", "400", "S1")
+    payment = entry("PAYMENT", "300", "P1")
+    entry("REVERSAL", "100", "R1", reversal_of=payment)
+    entry("ADJUSTMENT", "50", "A1")
+    Contract.objects.filter(pk=closed.pk).update(status=ContractStatus.CLOSED, active=False)
+    AuditEvent.append(action="WORKFLOW_CLOSE", object_type="governance.contract", object_id=str(closed.pk))
+    return dated, expired
+
+
+@pytest.mark.django_db
+def test_contract_report_figures_agree_with_contract_records(reported_contracts, user_factory):
+    from decimal import Decimal
+
+    from governance.services.contract_report import build_contract_report
+    from governance.services.contracts import dashboard_summary
+
+    dated, _ = reported_contracts
+    contracts = list(
+        Contract.objects.select_related("supplier", "unit").prefetch_related("assignments", "instruments")
+    )
+    report = build_contract_report(contracts)
+    row = next(item for item in report["rows"] if item["number"] == "DATED/2026")
+    dated.refresh_from_db()
+    assert (
+        (row["committed"], row["settled"], row["paid"], row["balance"])
+        == (
+            dated.committed_amount,
+            dated.settled_amount,
+            dated.paid_amount,
+            dated.available_balance,
+        )
+        == (Decimal("600"), Decimal("400"), Decimal("200"), Decimal("450"))
     )
 
+    summary = dashboard_summary(Contract.objects.exclude(status=ContractStatus.CLOSED))
+    kpis = {kpi["key"]: kpi["value"] for kpi in report["kpis"]}
+    assert kpis["count"] == summary["count"] == 3
+    assert kpis["value"] == summary["current_value"] == 1500
+    assert kpis["action"] == summary["action_required"]
+    horizons = {item["key"]: item["count"] for item in report["breakdowns"][1]["slices"]}
+    assert kpis["expired"] == horizons["expired"] == summary["expired"] == 1
+    assert kpis["pending"] == len(report["pending"])
+    assert kpis["paid"] == 200
+    for chart in report["breakdowns"]:
+        measure = chart["measure"]
+        assert sum(item[measure] for item in chart["slices"]) == chart["total"]
+        if chart["key"] in {"state", "status", "decision"}:
+            assert chart["total"] == 3
+    execution = {item["key"]: item["value"] for item in report["breakdowns"][4]["slices"]}
+    # 1050 (value + adjustment) for DATED and 500 for OLD: 200 paid, 200 recognized unpaid, 200 committed only.
+    assert execution == {"paid": 200, "unpaid": 200, "unrecognized": 200, "uncommitted": 950}
+    this_month = report["finance_months"][-1]
+    assert (this_month["committed"], this_month["settled"], this_month["paid"]) == (600, 400, 200)
+    assert sum(month["count"] for month in report["expiry_months"]) == 1
+    assert [row["number"] for row in report["recently_closed"]] == ["CLOSED/2026"]
+    later = build_contract_report(contracts, today=timezone.localdate() + timedelta(days=181))
+    assert later["recently_closed"] == [] and len(later["closed_rows"]) == 1
+
+
+@pytest.mark.django_db
+def test_contract_report_counts_past_ends_as_expired_and_leaves_unvalued_payments_out_of_the_share(
+    reported_contracts,
+):
+    from decimal import Decimal
+
+    from governance.models import FinancialEntry
+    from governance.services.contract_report import build_contract_report
+
+    _, expired = reported_contracts
+    today = date(2026, 10, 15)
+    Contract.objects.filter(number="DATED").update(current_end_date=date(2026, 12, 1))
+    # Ended earlier in the reference month and not to be renewed: expired, not ending.
+    Contract.objects.filter(pk=expired.pk).update(
+        current_end_date=date(2026, 10, 1), renewal_decision="WILL_NOT_RENEW"
+    )
+    FinancialEntry.objects.create(
+        contract=Contract.objects.get(number="UNDATED"),
+        entry_type="PAYMENT",
+        amount=Decimal("5000"),
+        reference="P2",
+        occurred_on=today,
+        fiscal_year=today.year,
+    )
+    contracts = Contract.objects.select_related("supplier", "unit").prefetch_related(
+        "assignments", "instruments"
+    )
+    report = build_contract_report(contracts, today=today)
+    assert [row["number"] for row in report["expiring"]] == ["DATED/2026"]
+    assert {kpi["key"]: kpi["value"] for kpi in report["kpis"]}["expired"] == 1
+    assert sum(month["count"] for month in report["expiry_months"]) == len(report["expiring"])
+    # 200 paid on DATED over its 1050 and OLD's 500; the unvalued contract's payment has no base.
+    assert report["totals"]["paid_share"] == pytest.approx(Decimal("200") * 100 / 1550)
+
+
+@pytest.mark.django_db
+def test_contract_xlsx_opens_on_an_overview_with_pie_charts(reported_contracts, user_factory):
+    import zipfile
+
+    from openpyxl import load_workbook
+
+    user = user_factory(role=Role.CONTRACT_MANAGER)
     export = generate_export(ExportRequest.objects.create(requested_by=user, format=ExportFormat.XLSX))
     workbook = load_workbook(io.BytesIO(bytes(export.content)))
-    assert workbook.sheetnames == ["Dashboard", "Contracts"]
-    sheet = workbook["Dashboard"]
-    values = {row[0]: row[1:3] for row in sheet.iter_rows(values_only=True) if row and row[0]}
-    assert values["Contracts"][0] == 2
-    assert values["No date"] == (1, 0)
-    assert values["Ends within 30 days"] == (1, 1000)
-    assert values["Active"][0] == 2
+    assert workbook.sheetnames == [
+        "Overview",
+        "Monthly follow-up",
+        "Requiring action",
+        "Ending in 12 months",
+        "Financial execution",
+        "By unit",
+        "By supplier",
+        "Pending items",
+        "Contracts",
+        "Recently closed",
+    ]
+    values = {row[0]: row[1:4] for row in workbook["Overview"].iter_rows(values_only=True) if row and row[0]}
+    assert values["Contracts"][0] == 3
+    assert values["Current value"][1] == 1500
+    assert values["No date"][:2] == (1, 0)
+    assert values["Ends within 30 days"][:2] == (1, 1000)
     with zipfile.ZipFile(io.BytesIO(bytes(export.content))) as archive:
-        assert sum(name.startswith("xl/charts/chart") for name in archive.namelist()) == 4
-    assert workbook["Contracts"].max_row == 3
+        charts = [archive.read(name) for name in archive.namelist() if name.startswith("xl/charts/chart")]
+    assert sum(b"pieChart>" in chart for chart in charts) == 6
+    assert sum(b"barChart>" in chart for chart in charts) == 2
+    register = list(workbook["Contracts"].iter_rows(values_only=True))
+    header = register[0]
+    dated = next(row for row in register if row[0] == "DATED/2026")
+    assert dated[header.index("Paid")] == 200 and "Available balance" not in header
+    # Untrusted text stays literal.
+    assert dated[1].startswith("'=")
+    finance = list(workbook["Financial execution"].iter_rows(values_only=True))
+    assert finance[-1][0] == "Total" and finance[-1][finance[0].index("Paid")] == 200
+
+
+@pytest.mark.django_db
+def test_contract_html_export_is_an_offline_interactive_report(reported_contracts, user_factory, client):
+    import json
+    import re
+
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    export = generate_export(ExportRequest.objects.create(requested_by=user, format=ExportFormat.HTML))
+    html = bytes(export.content).decode()
+    assert export.filename.endswith(".html") and export.content_type.startswith("text/html")
+    assert "default-src 'none'" in html
+    assert "<script>alert(1)" not in html
+    assert html.count('<svg class="pie"') == 6
+    data = json.loads(
+        re.search(r'<script id="report-data" type="application/json">(.*?)</script>', html).group(1)
+    )
+    assert sorted(contract["unit"] for contract in data["contracts"]) == ["ADM", "TIC", "TIC"]
+    assert html.count('<tr data-id="') >= 3 * 3  # finance, register and pending lists cover every contract
+    assert html.count("CLOSED/2026") == 1  # only in the recently closed list
+    client.force_login(user)
+    response = client.get(reverse("management:export-download", args=[export.pk]))
+    assert response["Content-Disposition"] == f'attachment; filename="{export.filename}"'
+    assert response["Content-Security-Policy"].startswith("sandbox")
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["en", "pt-br", "es"])
+def test_contract_html_filters_recalculate_financial_totals(
+    reported_contracts, user_factory, tmp_path, language
+):
+    import json
+    import subprocess
+
+    from core.localization import organization_locale
+    from governance.models import FinancialEntry
+
+    # Its payments contribute to the total, but have no base for the paid percentage.
+    FinancialEntry.objects.create(
+        contract=Contract.objects.get(number="UNDATED"),
+        entry_type="PAYMENT",
+        amount=5000,
+        reference="UNVALUED",
+        occurred_on=timezone.localdate(),
+        fiscal_year=timezone.localdate().year,
+    )
+    with organization_locale(language=language):
+        export = ExportRequest.objects.create(
+            requested_by=user_factory(role=Role.CONTRACT_MANAGER),
+            format=ExportFormat.HTML,
+        )
+    export = generate_export(export)
+    assert export.status == "READY", export.error
+    path = tmp_path / "report.html"
+    path.write_bytes(bytes(export.content))
+    result = subprocess.run(
+        ["node", "tests/acceptance/contract-report.browser.cjs"],
+        input=json.dumps({"url": path.as_uri(), "language": language}),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.django_db
+def test_contract_report_chart_geometry_ignores_decimal_comma_locales(reported_contracts):
+    import re
+
+    from governance.services.contract_report import build_contract_report, render_report
+
+    contracts = Contract.objects.select_related("supplier", "unit").prefetch_related(
+        "assignments", "instruments"
+    )
+    with translation.override("pt-br"):
+        html = render_report(build_contract_report(contracts), interactive=True)
+    assert "Relatório de gestão de contratos" in html
+    numbers = re.findall(r'\b(?:x|y|width|height|x1|x2|y1|y2|data-v)="([^"]*)"', html)
+    assert numbers and all(re.fullmatch(r"-?[\d.]*|\d{4}-\d{2}-\d{2}", value) for value in numbers)
+
+
+@pytest.mark.django_db
+def test_export_limit_sends_the_user_back_with_a_translated_wait(client, user_factory):
+    from django.contrib.messages import get_messages
+
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    for _ in range(5):
+        ExportRequest.objects.create(requested_by=user, format=ExportFormat.CSV)
+    client.force_login(user)
+    contracts = reverse("management:contract-list")
+    response = client.post(
+        reverse("management:export-create", args=["HTML"]),
+        {"resource": "CONTRACTS"},
+        HTTP_REFERER=f"http://testserver{contracts}",
+    )
+    assert response.status_code == 302 and response["Location"].endswith(contracts)
+    assert [str(message) for message in get_messages(response.wsgi_request)] == [
+        "Too many requests in progress. Try again in 10 minutes."
+    ]
+    outside = client.post(
+        reverse("management:export-create", args=["HTML"]),
+        {"resource": "CONTRACTS"},
+        HTTP_REFERER="https://attacker.example/",
+    )
+    assert outside["Location"].startswith(reverse("management:export-list"))

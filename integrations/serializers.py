@@ -8,6 +8,7 @@ from integrations.models import ExternalMapping, GLPIConnection, GLPIWebhookSubs
 from integrations.security import (
     endpoint_identity_changed,
     required_secret_fields,
+    source_access_changed,
 )
 
 
@@ -82,14 +83,14 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
-        self._endpoint_changed = endpoint_changed
         return attrs
 
     def update(self, instance, validated_data):
-        if getattr(self, "_endpoint_changed", False):
+        if source_access_changed(instance, validated_data):
             instance.access_token = ""
             instance.refresh_token = ""
             instance.token_expires_at = None
+            instance.operational_synced_at = None
         return super().update(instance, validated_data)
 
 

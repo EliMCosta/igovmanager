@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import (
     AccessRole,
@@ -14,7 +16,7 @@ from core.models import (
     Role,
     RoleAssignment,
 )
-from governance.models import Contract, RelationKind, Supplier, TopologyEdge, TopologyNode
+from governance.models import Supplier, TopologyNode
 from integrations.models import (
     ExternalEntityType,
     ExternalMapping,
@@ -23,30 +25,13 @@ from integrations.models import (
     SyncDirection,
     SyncState,
 )
-from integrations.sync import reconcile_mapping, sync_external_item, to_glpi_payload
+from integrations.sync import reconcile_mapping, sync_external_item
 
 
 @pytest.mark.parametrize(
     ("start", "end", "duration"),
     [(None, None, 0), ("2026-01-01", None, 0), ("2026-01-01", "2027-01-01", 12)],
 )
-def test_contract_payload_uses_glpi_zero_duration_for_unspecified_term(start, end, duration):
-    mapping = ExternalMapping(entity_type=ExternalEntityType.CONTRACT)
-    payload = to_glpi_payload(
-        mapping,
-        {
-            "status": "NORMAL",
-            "object": "Support",
-            "number": "42",
-            "year": 2026,
-            "start_date": start,
-            "end_date": end,
-        },
-    )
-    assert payload["duration"] == duration
-    assert payload["begin_date"] == start
-
-
 def grant_synced_data_operation(user) -> None:
     role, _ = AccessRole.objects.get_or_create(
         code="SYNCED_DATA_OPERATOR_TEST",
@@ -89,58 +74,6 @@ def test_ci_item_types_with_same_external_id_do_not_collide(glpi_connection):
     )
     assert computer.local_id != network.local_id
     assert TopologyNode.objects.filter(external_source=f"GLPI:{glpi_connection.pk}").count() == 2
-
-
-@pytest.mark.django_db
-def test_glpi_supplier_contract_and_ci_association_are_applied(glpi_connection):
-    client = Mock()
-    supplier_mapping = sync_external_item(
-        glpi_connection,
-        client,
-        ExternalEntityType.SUPPLIER,
-        "Supplier",
-        {"id": 7, "name": "Integrated Supplier", "registration_number": "11222333000181"},
-    )
-    ci_mapping = sync_external_item(
-        glpi_connection,
-        client,
-        ExternalEntityType.CI,
-        "Computer",
-        {"id": 3, "name": "Application server"},
-    )
-    contract_mapping = sync_external_item(
-        glpi_connection,
-        client,
-        ExternalEntityType.CONTRACT,
-        "Contract",
-        {
-            "id": 9,
-            "num": "42/2026",
-            "name": "Integrated support",
-            "begin_date": "2026-01-01",
-            "duration": 12,
-            "cost": "1500.00",
-            "suppliers_id": 7,
-            "entities_id": 2,
-        },
-    )
-    association = sync_external_item(
-        glpi_connection,
-        client,
-        ExternalEntityType.CONTRACT_CI,
-        "Contract_Item",
-        {"id": 55, "contracts_id": 9, "items_id": 3, "itemtype": "Computer"},
-    )
-
-    supplier = Supplier.objects.get(pk=supplier_mapping.local_id)
-    contract = Contract.objects.get(pk=contract_mapping.local_id)
-    edge = TopologyEdge.objects.get(pk=association.local_id)
-    assert contract.supplier == supplier
-    assert contract.current_value == 1500
-    assert contract.current_end_date.isoformat() == "2027-01-01"
-    assert edge.source_id == ci_mapping.local_id
-    assert edge.target.contract_id == contract.pk
-    assert edge.relation == RelationKind.SUPPORTED_BY
 
 
 @pytest.mark.django_db
@@ -286,101 +219,6 @@ def test_silent_remote_field_rejection_creates_conflict(glpi_connection):
     assert mapping.state == SyncState.CONFLICT
     assert "did not persist" in mapping.conflict["reason"]
     assert mapping.baseline_external["trade_name"] == "Initial trade name"
-
-
-@pytest.mark.django_db
-def test_contract_supplier_relation_changes_are_applied(glpi_connection):
-    remote = Mock()
-    first_supplier = sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.SUPPLIER,
-        "Supplier",
-        {"id": 7, "name": "Initial supplier"},
-    )
-    second_supplier = sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.SUPPLIER,
-        "Supplier",
-        {"id": 8, "name": "Replacement supplier"},
-    )
-    initial = {
-        "id": 9,
-        "num": "42/2026",
-        "name": "Contract",
-        "suppliers_id": 7,
-    }
-    mapping = sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.CONTRACT,
-        "Contract",
-        initial,
-    )
-
-    mapping = sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.CONTRACT,
-        "Contract",
-        {**initial, "suppliers_id": 8},
-    )
-
-    contract = Contract.objects.get(pk=mapping.local_id)
-    assert contract.supplier_id == second_supplier.local_id
-    assert contract.supplier_id != first_supplier.local_id
-    assert mapping.baseline_external["supplier_external_id"] == "8"
-
-
-@pytest.mark.django_db
-def test_bidirectional_contract_ci_removal_is_deleted_remotely(glpi_connection):
-    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
-    glpi_connection.save(update_fields=["direction", "updated_at"])
-    remote = Mock()
-    sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.SUPPLIER,
-        "Supplier",
-        {"id": 7, "name": "Supplier"},
-    )
-    sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.CI,
-        "Computer",
-        {"id": 3, "name": "Server"},
-    )
-    sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.CONTRACT,
-        "Contract",
-        {"id": 9, "num": "42/2026", "name": "Contract", "suppliers_id": 7},
-    )
-    relation = {"id": 55, "contracts_id": 9, "items_id": 3, "itemtype": "Computer"}
-    mapping = sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.CONTRACT_CI,
-        "Contract_Item",
-        relation,
-    )
-    TopologyEdge.objects.get(pk=mapping.local_id).delete()
-
-    mapping = sync_external_item(
-        glpi_connection,
-        remote,
-        ExternalEntityType.CONTRACT_CI,
-        "Contract_Item",
-        relation,
-    )
-
-    remote.delete.assert_called_once_with("Contract_Item", "55")
-    assert mapping.local_id is None
-    assert mapping.state == SyncState.SYNCED
-    assert mapping.baseline_external["active"] is False
 
 
 @pytest.mark.django_db
@@ -567,93 +405,124 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
 
 @pytest.mark.django_db
 @override_settings(GLPI_ALLOWED_ORIGINS={"https://glpi.example", "https://new-glpi.example"})
-def test_glpi_endpoint_change_requires_new_secrets_and_clears_cached_tokens(
-    client, glpi_connection, user_factory
+@pytest.mark.parametrize("surface", ["api", "web"])
+@pytest.mark.parametrize(
+    "changed_field",
+    ["base_url", "app_token", "user_token", "client_id", "client_secret", "oauth_username", "oauth_password"],
+)
+def test_glpi_access_change_backfills_history_and_preserves_unchanged_credentials(
+    client, glpi_connection, user_factory, unit, monkeypatch, surface, changed_field
 ):
+    from integrations import jobs
+    from integrations.glpi import LegacyGLPIClient
+    from integrations.operational_models import OperationalRecord
+
     administrator = user_factory(role=Role.ADMIN)
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    watermark = timezone.now() - timedelta(minutes=15)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.operational_synced_at = watermark
     glpi_connection.access_token = "old-access"
     glpi_connection.refresh_token = "old-refresh"
+    glpi_connection.token_expires_at = timezone.now() + timedelta(hours=1)
+    if changed_field in {"client_id", "client_secret", "oauth_username", "oauth_password"}:
+        glpi_connection.version = GLPIVersion.V11
+        glpi_connection.client_id = "old-client"
+        glpi_connection.client_secret = "old-secret"
+        glpi_connection.oauth_username = "old-user"
+        glpi_connection.oauth_password = "old-password"
     glpi_connection.save()
-    url = f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/"
     client.force_login(administrator)
 
-    rejected = client.patch(
-        url,
-        {"base_url": "https://new-glpi.example/"},
-        content_type="application/json",
-    )
-    assert rejected.status_code == 400
+    def edit(values):
+        if surface == "api":
+            return client.patch(
+                f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/",
+                values,
+                content_type="application/json",
+            )
+        return client.post(
+            reverse("management:integration-edit", args=[glpi_connection.pk]),
+            {
+                "name": glpi_connection.name,
+                "base_url": glpi_connection.base_url,
+                "version": glpi_connection.version,
+                "api_version": glpi_connection.api_version,
+                "client_id": glpi_connection.client_id,
+                "oauth_username": glpi_connection.oauth_username,
+                "direction": glpi_connection.direction,
+                "enabled": "on",
+                "supplier_tax_country": glpi_connection.supplier_tax_country,
+                "sync_interval_minutes": glpi_connection.sync_interval_minutes,
+                "operational_unit": str(unit.pk),
+                "operational_owner": str(owner.pk),
+                **values,
+            },
+        )
+
+    # Blank/unchanged credentials, metadata and webhook secrets do not change source access.
+    accepted_status = 200 if surface == "api" else 302
+    for values in (
+        {"name": "Renamed GLPI"},
+        {"app_token": "", "user_token": "", "client_secret": "", "oauth_password": ""},
+        {"user_token": glpi_connection.user_token},
+        {"webhook_secret": "new-webhook-secret"},
+    ):
+        assert edit(values).status_code == accepted_status
+        glpi_connection.refresh_from_db()
+        assert glpi_connection.operational_synced_at == watermark
+        assert glpi_connection.access_token == "old-access"
+        assert glpi_connection.refresh_token == "old-refresh"
+        assert glpi_connection.token_expires_at is not None
+    rejected = edit({"base_url": "https://new-glpi.example/"})
+    assert rejected.status_code == (400 if surface == "api" else 200)
     glpi_connection.refresh_from_db()
     assert glpi_connection.base_url == "https://glpi.example/"
     assert glpi_connection.access_token == "old-access"
+    assert glpi_connection.operational_synced_at == watermark
 
-    accepted = client.patch(
-        url,
+    updates = (
         {
             "base_url": "https://new-glpi.example/",
             "app_token": "new-app",
             "user_token": "new-user",
-        },
-        content_type="application/json",
+            "webhook_secret": "new-webhook-secret",
+        }
+        if changed_field == "base_url"
+        else {changed_field: "new-credential"}
     )
-    assert accepted.status_code == 200
+    accepted = edit(updates)
+    assert accepted.status_code == accepted_status
     glpi_connection.refresh_from_db()
-    assert glpi_connection.base_url == "https://new-glpi.example/"
-    assert glpi_connection.app_token == "new-app"
-    assert glpi_connection.user_token == "new-user"
+    for field, value in updates.items():
+        assert getattr(glpi_connection, field) == value
     assert glpi_connection.access_token == ""
     assert glpi_connection.refresh_token == ""
     assert glpi_connection.token_expires_at is None
+    assert glpi_connection.operational_synced_at is None
 
+    remote = LegacyGLPIClient(glpi_connection)
 
-@pytest.mark.django_db
-def test_second_glpi_connection_cannot_claim_an_existing_contract(glpi_connection):
-    first_client = Mock()
-    sync_external_item(
-        glpi_connection,
-        first_client,
-        ExternalEntityType.SUPPLIER,
-        "Supplier",
-        {"id": 7, "name": "Supplier from the first connection"},
-    )
-    first_mapping = sync_external_item(
-        glpi_connection,
-        first_client,
-        ExternalEntityType.CONTRACT,
-        "Contract",
-        {"id": 9, "num": "42/2026", "name": "Contract", "suppliers_id": 7},
-    )
-    second = GLPIConnection.objects.create(
-        name="Secondary GLPI",
-        base_url="https://glpi.example/",
-        version=GLPIVersion.V10,
-        app_token="second-app",
-        user_token="second-user",
-    )
-    second_client = Mock()
-    sync_external_item(
-        second,
-        second_client,
-        ExternalEntityType.SUPPLIER,
-        "Supplier",
-        {"id": 7, "name": "Supplier from the second connection"},
-    )
+    def listing(item_type, **options):
+        if item_type == "Ticket" and not options["is_deleted"]:
+            return [
+                {
+                    "id": 42,
+                    "type": 1,
+                    "status": 2,
+                    "date_mod": (watermark - timedelta(days=10)).isoformat(),
+                }
+            ]
+        return []
 
-    with pytest.raises(ValidationError):
-        sync_external_item(
-            second,
-            second_client,
-            ExternalEntityType.CONTRACT,
-            "Contract",
-            {"id": 9, "num": "42/2026", "name": "Intruding contract", "suppliers_id": 7},
-        )
-
-    assert Contract.objects.get(pk=first_mapping.local_id).object == "Contract"
-    assert not ExternalMapping.objects.filter(
-        connection=second,
-        entity_type=ExternalEntityType.CONTRACT,
-        local_id=first_mapping.local_id,
-    ).exists()
+    monkeypatch.setattr(remote, "_raw_list", listing)
+    monkeypatch.setattr(jobs, "client_for", lambda _: remote)
+    result = jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+    assert result == {"processed": 1, "pushed": 0, "failed": 0}
+    assert OperationalRecord.objects.get(connection=glpi_connection).external_id == "42"
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.operational_synced_at > watermark
 
 
 @pytest.mark.django_db
@@ -727,38 +596,3 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
         AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count()
         == 1
     )
-
-
-@pytest.mark.django_db
-def test_english_sync_reuses_legacy_pending_supplier_without_rewriting(glpi_connection):
-    from integrations.sync import LEGACY_PENDING_SUPPLIER_NOTE, _contract_supplier
-
-    mapping = ExternalMapping.objects.create(
-        connection=glpi_connection,
-        entity_type=ExternalEntityType.CONTRACT,
-        external_type="Contract",
-        external_id="legacy-contract",
-    )
-    legacy_name = f"Fornecedor pendente do GLPI {str(glpi_connection.pk)[:8]} legacy-contract"
-    legacy = Supplier.objects.create(legal_name=legacy_name, notes=LEGACY_PENDING_SUPPLIER_NOTE)
-    assert _contract_supplier(mapping, {}).pk == legacy.pk
-    legacy.refresh_from_db()
-    assert legacy.legal_name == legacy_name
-    assert legacy.notes == LEGACY_PENDING_SUPPLIER_NOTE
-    assert Supplier.objects.count() == 1
-
-
-@pytest.mark.django_db
-def test_new_pending_supplier_uses_english_source_text(glpi_connection):
-    from integrations.sync import PENDING_SUPPLIER_NOTE, _contract_supplier
-
-    mapping = ExternalMapping.objects.create(
-        connection=glpi_connection,
-        entity_type=ExternalEntityType.CONTRACT,
-        external_type="Contract",
-        external_id="new-contract",
-    )
-    supplier = _contract_supplier(mapping, {})
-    assert supplier.legal_name.startswith("Pending GLPI supplier ")
-    assert supplier.notes == PENDING_SUPPLIER_NOTE
-    assert _contract_supplier(mapping, {}).pk == supplier.pk

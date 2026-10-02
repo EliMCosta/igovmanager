@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-30 23:59-0300\n"
+"POT-Creation-Date: 2026-10-01 21:47-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -3963,6 +3963,17 @@ msgstr "Consulta dados no escopo atribuído."
 msgid "The record is outside the scope of your unit."
 msgstr "O registro está fora do seu escopo de unidade."
 
+msgid "Too many outstanding requests. Try again later."
+msgstr "Há muitas solicitações em andamento. Tente novamente mais tarde."
+
+#, python-brace-format
+msgid "Too many requests in progress. Try again in {minutes} minute."
+msgid_plural "Too many requests in progress. Try again in {minutes} minutes."
+msgstr[0] ""
+"Há muitas solicitações em andamento. Tente novamente em {minutes} minuto."
+msgstr[1] ""
+"Há muitas solicitações em andamento. Tente novamente em {minutes} minutos."
+
 msgid "This record has protected links and cannot be deleted."
 msgstr "Este registro possui vínculos protegidos e não pode ser excluído."
 
@@ -6573,6 +6584,9 @@ msgstr "Somente registros de acompanhamento editáveis podem ser excluídos."
 
 msgid "Only those who prepared the monitoring record can delete it."
 msgstr "Somente quem preparou o registro de acompanhamento pode excluí-lo."
+
+msgid "Implemented or cancelled decisions are closed records."
+msgstr "Decisões implementadas ou canceladas são registros encerrados."
 
 msgid "Only pending decisions can be deleted."
 msgstr "Somente decisões pendentes podem ser excluídas."
@@ -10709,16 +10723,6 @@ msgstr ""
 "Liquidação do acompanhamento de execução aprovado de {value0}: valor bruto "
 "{value1}, dedução {value2}."
 
-msgid "Recognized obligations exceed the committed amount."
-msgstr "As liquidações excedem o valor empenhado."
-
-msgid "Payments exceed the recognized obligations."
-msgstr "Os pagamentos excedem as liquidações."
-
-# | msgid "Commitment / action"
-msgid "Commitments exceed the contract value."
-msgstr "Os empenhos excedem o valor do contrato."
-
 msgid "Select a valid monitoring period."
 msgstr "Selecione um período de acompanhamento válido."
 
@@ -11861,9 +11865,6 @@ msgstr "Decisões abertas vencidas"
 msgid "Reference, decision, body or responsible"
 msgstr "Referência, decisão, instância ou responsável"
 
-msgid "Implemented or cancelled decisions are closed records."
-msgstr "Decisões implementadas ou canceladas são registros encerrados."
-
 msgid "Governance decision"
 msgstr "Decisão de governança"
 
@@ -12246,7 +12247,7 @@ msgid "Lessons learned"
 msgstr "Lições aprendidas"
 
 msgid "Final report document"
-msgstr "Documento do relatório final"
+msgstr "Documento do relatório de encerramento contratual"
 
 msgid "No number"
 msgstr "Sem número"
@@ -12413,9 +12414,21 @@ msgstr ""
 "do pago. Estorne primeiro os lançamentos posteriores."
 
 msgid ""
-"Deleting this reversal would exceed the ledger order, the available credit "
-"or the plan budget limit. Record a new entry instead."
-msgstr "Excluir este estorno romperia a ordem dos lançamentos, o crédito disponível ou o limite do orçamento do plano. Registre um novo lançamento."
+"A closed contract only takes recognized obligations, payments and reversals. "
+"Reopen it to commit more."
+msgstr ""
+"Um contrato encerrado só aceita liquidações, pagamentos e estornos. Reabra-o "
+"para empenhar mais."
+
+# | msgid ""
+# | "The commitment exceeds the annual limit of the plan budget item. "
+# | "Available: {value0}."
+#, python-brace-format
+msgid ""
+"The commitment exceeds the available credit of the appropriation. Available: "
+"{value0}."
+msgstr ""
+"O empenho excede o crédito disponível da dotação. Disponível: {value0}."
 
 msgid ""
 "Enter a positive amount. To reverse an entry, choose Reversal and its "
@@ -12466,13 +12479,6 @@ msgstr "Apenas um acompanhamento aprovado fundamenta uma liquidação."
 #, python-brace-format
 msgid "The amount exceeds what the monitoring accepted. Available: {value0}."
 msgstr "O valor excede o aceito no acompanhamento. Disponível: {value0}."
-
-msgid ""
-"A closed contract only takes recognized obligations, payments and reversals. "
-"Reopen it to commit more."
-msgstr ""
-"Um contrato encerrado só aceita liquidações, pagamentos e estornos. Reabra-o "
-"para empenhar mais."
 
 # | msgid "An adjustment changes the contract balance, not a plan budget."
 msgid "An adjustment changes a contract balance; choose a contract."
@@ -12531,16 +12537,6 @@ msgstr "Selecione uma dotação do exercício do lançamento."
 msgid "Select an appropriation of the contract's unit."
 msgstr "Selecione uma dotação da unidade do contrato."
 
-# | msgid ""
-# | "The commitment exceeds the annual limit of the plan budget item. "
-# | "Available: {value0}."
-#, python-brace-format
-msgid ""
-"The commitment exceeds the available credit of the appropriation. Available: "
-"{value0}."
-msgstr ""
-"O empenho excede o crédito disponível da dotação. Disponível: {value0}."
-
 #, python-brace-format
 msgid ""
 "The commitment exceeds the annual limit of the plan budget item. Available: "
@@ -12553,7 +12549,9 @@ msgstr ""
 msgid ""
 "The commitment exceeds what the plan budget item has left after procurements "
 "in supplier selection or contracted. Available: {value0}."
-msgstr "O empenho excede o que resta no item orçamentário do plano após as contratações em seleção de fornecedor ou contratadas. Disponível: {value0}."
+msgstr ""
+"O empenho excede o que resta no item orçamentário do plano após as "
+"contratações em seleção de fornecedor ou contratadas. Disponível: {value0}."
 
 #, python-brace-format
 msgid ""
@@ -12579,6 +12577,13 @@ msgstr "O valor excede o empenhado nesta despesa."
 # | "The payment exceeds what this contract has recognized on the budget item."
 msgid "The payment exceeds what this expense has recognized."
 msgstr "O pagamento excede o liquidado nesta despesa."
+
+msgid ""
+"Deleting this reversal would exceed the ledger order, the available credit "
+"or the plan budget limit. Record a new entry instead."
+msgstr ""
+"Excluir este estorno romperia a ordem dos lançamentos, o crédito disponível "
+"ou o limite do orçamento do plano. Registre um novo lançamento."
 
 msgid "Chair"
 msgstr "Presidente"
@@ -17038,6 +17043,206 @@ msgstr "Campo de processo não suportado."
 msgid "Unknown referral type."
 msgstr "Tipo de encaminhamento desconhecido."
 
+msgid "Ends within 30 days"
+msgstr "Termina em até 30 dias"
+
+msgid "Ends in 31 to 90 days"
+msgstr "Termina em 31 a 90 dias"
+
+msgid "Ends in 91 to 180 days"
+msgstr "Termina em 91 a 180 dias"
+
+msgid "Ends in more than 180 days"
+msgstr "Termina em mais de 180 dias"
+
+msgid "No end date"
+msgstr "Sem data de fim"
+
+# | msgid "Recorded with the operation"
+msgid "Recognized, not paid"
+msgstr "Liquidado, não pago"
+
+# | msgid "Of which by contracts (committed / recognized)"
+msgid "Committed, not recognized"
+msgstr "Empenhado, não liquidado"
+
+msgid "Not committed"
+msgstr "Não empenhado"
+
+msgid "Recognized obligations"
+msgstr "Liquidações"
+
+# | msgid "Executioner disabled."
+msgid "Execution of the contract value"
+msgstr "Execução do valor contratado"
+
+#, python-brace-format
+msgid "{count} contract without a value is not included."
+msgid_plural "{count} contracts without a value are not included."
+msgstr[0] "{count} contrato sem valor não está incluído."
+msgstr[1] "{count} contratos sem valor não estão incluídos."
+
+msgid "Term and renewal situation"
+msgstr "Situação de prazo e renovação"
+
+msgid "Expiry horizon (open contracts)"
+msgstr "Horizonte de vencimento (contratos não encerrados)"
+
+msgid "Expired, closure pending"
+msgstr "Vencido, encerramento pendente"
+
+msgctxt "contract status tab"
+msgid "Expired, closure pending"
+msgstr "Vencidos, encerramento pendente"
+
+msgid "Contracts not closed"
+msgstr "Contratos não encerrados"
+
+msgid "Recently closed"
+msgstr "Encerrados recentemente"
+
+msgid "Closed on"
+msgstr "Encerrado em"
+
+#, python-format
+msgid "No contract closed in the last %(days)s days."
+msgstr "Nenhum contrato encerrado nos últimos %(days)s dias."
+
+#, python-format
+msgid "Closed in the last %(days)s days"
+msgstr "Encerrados nos últimos %(days)s dias"
+
+msgid "Closed contracts are not part of the figures above."
+msgstr "Contratos encerrados não entram nos números acima."
+
+msgid "Contracts by status"
+msgstr "Contratos por status"
+
+msgid "Contract value by unit"
+msgstr "Valor contratado por unidade"
+
+msgid "Other units"
+msgstr "Outras unidades"
+
+#, python-brace-format
+msgid "{count} active"
+msgstr "{count} ativos"
+
+#, python-brace-format
+msgid "{share} of the value"
+msgstr "{share} do valor"
+
+msgid "Available balance"
+msgstr "Saldo disponível"
+
+msgid "Ending within 90 days"
+msgstr "Terminam em até 90 dias"
+
+msgid "Past the end date and not closed"
+msgstr "Vigência vencida, encerramento pendente"
+
+msgid "Contracts with record pending items"
+msgstr "Contratos com pendências no cadastro"
+
+#, python-brace-format
+msgid "{count} with financial inconsistencies"
+msgstr "{count} com inconsistências financeiras"
+
+msgid "All authorized contracts"
+msgstr "Todos os contratos autorizados"
+
+msgid "By unit"
+msgstr "Por unidade"
+
+msgid "By supplier"
+msgstr "Por fornecedor"
+
+msgid "Days to end"
+msgstr "Dias para o término"
+
+msgid "Contract management report"
+msgstr "Relatório de gestão de contratos"
+
+msgid "Analysis scope"
+msgstr "Escopo de análise"
+
+msgid "Key figures"
+msgstr "Indicadores principais"
+
+msgid "Monthly follow-up"
+msgstr "Acompanhamento mensal"
+
+msgid "Contract ends by month (open contracts, next 12 months)"
+msgstr "Términos de contratos por mês (contratos em aberto, próximos 12 meses)"
+
+msgid "Month"
+msgstr "Mês"
+
+msgid "Contract ends by month"
+msgstr "Términos de contratos por mês"
+
+msgid "Financial movements by month (last 12 months, net of reversals)"
+msgstr ""
+"Movimentação financeira por mês (últimos 12 meses, líquida de estornos)"
+
+msgid "Financial movements by month"
+msgstr "Movimentação financeira por mês"
+
+msgid "Requiring action"
+msgstr "Exigem ação"
+
+msgid "Managers"
+msgstr "Gestores"
+
+msgid "No contract requires action."
+msgstr "Nenhum contrato exige ação."
+
+msgid "Ending in 12 months"
+msgstr "Terminam em 12 meses"
+
+msgid "No open contract ends in the next 12 months."
+msgstr "Nenhum contrato em aberto termina nos próximos 12 meses."
+
+msgid "Adjustments"
+msgstr "Ajustes"
+
+msgid "Financial execution"
+msgstr "Execução financeira"
+
+msgid "Paid (%)"
+msgstr "Pago (%)"
+
+msgid "Financial inconsistencies"
+msgstr "Inconsistências financeiras"
+
+msgid "Pending items"
+msgstr "Pendências"
+
+msgid "Outstanding items"
+msgstr "Pendências"
+
+msgid "No pending items in the records."
+msgstr "Nenhuma pendência nos registros."
+
+msgid "Amendments"
+msgstr "Termos aditivos"
+
+msgid "Reviewers"
+msgstr "Revisores"
+
+msgid "Procedures"
+msgstr "Processo contratação"
+
+msgid "Recognized obligations exceed the committed amount."
+msgstr "As liquidações excedem o valor empenhado."
+
+msgid "Payments exceed the recognized obligations."
+msgstr "Os pagamentos excedem as liquidações."
+
+# | msgid "Commitment / action"
+msgid "Commitments exceed the contract value."
+msgstr "Os empenhos excedem o valor do contrato."
+
 #, python-brace-format
 msgid "Contract {value0} expired {value1} days ago"
 msgstr "Contrato {value0} está vencido há {value1} dias"
@@ -17056,7 +17261,11 @@ msgstr "Suspensos"
 
 msgctxt "contract status tab"
 msgid "Closed"
-msgstr "Encerrados"
+msgstr "Encerrados com relatório"
+
+msgctxt "contract status"
+msgid "Closed"
+msgstr "Encerrado com relatório"
 
 msgctxt "contract status tab"
 msgid "All"
@@ -17090,7 +17299,8 @@ msgstr "Informe o motivo do encerramento do contrato."
 msgid ""
 "The final report needs the achievement of objectives and the lessons learned."
 msgstr ""
-"O relatório final precisa do alcance dos objetivos e das lições aprendidas."
+"O relatório de encerramento contratual precisa do alcance dos objetivos e "
+"das lições aprendidas."
 
 msgid "Only a closed contract can be reopened."
 msgstr "Somente um contrato encerrado pode ser reaberto."
@@ -17357,9 +17567,6 @@ msgstr "contratos"
 msgid "No active contract in this scope."
 msgstr "Nenhum contrato ativo neste escopo."
 
-msgid "Contracts by status"
-msgstr "Contratos por status"
-
 msgid "Contract portfolio"
 msgstr "Portfólio contratual"
 
@@ -17431,24 +17638,6 @@ msgstr "Prazo da resposta"
 
 msgid "Remediation due"
 msgstr "Prazo da correção"
-
-msgid "Managers"
-msgstr "Gestores"
-
-msgid "Reviewers"
-msgstr "Revisores"
-
-msgid "Procedures"
-msgstr "Processo contratação"
-
-msgid "Outstanding items"
-msgstr "Pendências"
-
-msgid "Recognized obligations"
-msgstr "Liquidações"
-
-msgid "Available balance"
-msgstr "Saldo disponível"
 
 msgid "The user does not have permission to export these records."
 msgstr "O usuário não tem permissão para exportar estes registros."
@@ -17858,6 +18047,10 @@ msgstr "Somente rascunhos aceitam alteração da fonte."
 
 msgid "Inform a PDF file or official link."
 msgstr "Informe um arquivo PDF ou link oficial."
+
+msgid "Indicator targets must fall within the plan's validity period."
+msgstr ""
+"As metas dos indicadores devem estar dentro do período de vigência do plano."
 
 msgid ""
 "List at least one organizational goal before submitting the organizational "
@@ -19565,7 +19758,10 @@ msgid ""
 "The budget of action %(action)s for %(year)s is below the %(amount)s "
 "projected by procurements in supplier selection or contracted and committed "
 "outside them."
-msgstr "O orçamento da ação %(action)s para %(year)s está abaixo dos %(amount)s projetados por contratações em seleção de fornecedor ou contratadas e empenhados fora delas."
+msgstr ""
+"O orçamento da ação %(action)s para %(year)s está abaixo dos %(amount)s "
+"projetados por contratações em seleção de fornecedor ou contratadas e "
+"empenhados fora delas."
 
 #, python-format
 msgid ""
@@ -21364,57 +21560,8 @@ msgid "The {value0} listing exceeded the page limit."
 msgstr "A listagem de {value0} excedeu o limite de páginas."
 
 #, python-brace-format
-msgid "The GLPI returned an invalid monetary value in {value0}."
-msgstr "O GLPI retornou um valor monetário inválido em {value0}."
-
-#, python-brace-format
-msgid ""
-"The GLPI {value0} contract has {value1} suppliers; the GovTIC contract model "
-"accepts exactly one."
-msgstr ""
-"O contrato GLPI {value0} possui {value1} fornecedores; o modelo de contratos "
-"do GovTIC aceita exatamente um."
-
-#, python-brace-format
 msgid "The GLPI returned one {value0}  invalid."
 msgstr "O GLPI retornou um {value0} inválido."
-
-#, python-brace-format
-msgid "The GLPI did not return the created {value0} identifier."
-msgstr "O GLPI não retornou o identificador de {value0} criado."
-
-#, python-brace-format
-msgid ""
-"The GLPI {value0} contract has multiple suppliers and cannot be overwritten "
-"by the unique GovTIC model."
-msgstr ""
-"O contrato GLPI {value0} possui múltiplos fornecedores e não pode ser "
-"sobrescrito pelo modelo singular do GovTIC."
-
-#, python-brace-format
-msgid "The GLPI {value0} contract has duplicate costs managed by GovTIC."
-msgstr ""
-"O contrato GLPI {value0} possui custos duplicados gerenciados pelo GovTIC."
-
-#, python-brace-format
-msgid ""
-"The GLPI {value0} contract has external costs that prevent defining the "
-"current value as void."
-msgstr ""
-"O contrato GLPI {value0} possui custos externos que impedem definir o valor "
-"vigente como vazio."
-
-#, python-brace-format
-msgid "contract {value0}"
-msgstr "contrato {value0}"
-
-#, python-brace-format
-msgid ""
-"The amount requested for the GLPI {value0} contract is less than the sum of "
-"external costs not managed by GovTIC."
-msgstr ""
-"O valor solicitado para o contrato GLPI {value0} é menor que a soma dos "
-"custos externos não gerenciados pelo GovTIC."
 
 #, python-brace-format
 msgid "GLPI 11 OAuth2 returned HTTP {value0}."
@@ -21537,9 +21684,6 @@ msgstr "Problema"
 
 msgid "Ticket"
 msgstr "Chamado"
-
-msgid "Contract-CI Association"
-msgstr "Associação contrato–CI"
 
 msgid "Entity type"
 msgstr "Tipo de entidade"
@@ -21798,35 +21942,13 @@ msgstr "Informe local ou external para um mapeamento em conflito."
 msgid "Read-only connections cannot send data to GLPI."
 msgstr "Conexões somente leitura não podem enviar dados ao GLPI."
 
-msgid "Invalid monetary amount received from GLPI."
-msgstr "Montante monetário inválido recebido do GLPI."
-
 #, python-brace-format
 msgid "GLPI {value0} Supplier"
 msgstr "Fornecedor GLPI {value0}"
 
 #, python-brace-format
-msgid "GLPI {value0} contract"
-msgstr "Contrato GLPI {value0}"
-
-#, python-brace-format
-msgid "The GLPI Supplier:{value0} identifier already has an incompatible type."
-msgstr "O identificador GLPI Supplier:{value0} já possui um tipo incompatível."
-
-#, python-brace-format
-msgid "GLPI entity {value0}"
-msgstr "Entidade GLPI {value0}"
-
-msgid "Contract–CI association references items not yet reconciled."
-msgstr "Associação contrato–CI referencia itens ainda não conciliados."
-
-#, python-brace-format
 msgid "The local supplier status {value0} has no GLPI equivalent."
 msgstr "O estado local de fornecedor {value0} não possui equivalente no GLPI."
-
-#, python-brace-format
-msgid "The local contract status {value0} has no equivalent in GLPI."
-msgstr "O estado local de contrato {value0} não possui equivalente no GLPI."
 
 #, python-brace-format
 msgid "Type {value0} is read-only in GLPI."
@@ -23801,6 +23923,9 @@ msgstr "Prazo de providências"
 msgid "No record matches the applied filters."
 msgstr "Nenhum registro corresponde aos filtros aplicados."
 
+msgid "No information for the selected filters."
+msgstr "Sem informação para os filtros selecionados."
+
 msgid ""
 "SCF content is attributed to the Secure Controls Framework, licensed under "
 "CC BY-ND 4.0."
@@ -23835,20 +23960,66 @@ msgstr "Manifesto de provas"
 msgid "Evidence files are not included in this report."
 msgstr "Os arquivos de evidência não estão incluídos neste relatório."
 
-msgid "Restricted report on ICT contracts"
-msgstr "Relatório restrito de contratos de TIC"
-
-msgid "Generated by the Open Platform for ICT Governance."
-msgstr "Gerado pela Plataforma Aberta de Governança de TIC."
-
-msgid "Analysis scope"
-msgstr "Escopo de análise"
-
 msgid "Page"
 msgstr "Página"
 
 msgid "GovTIC · IT Management"
 msgstr "GovTIC · Gestão de TI"
+
+msgid "Restricted report on ICT contracts"
+msgstr "Relatório restrito de contratos de TIC"
+
+msgid "Contents"
+msgstr "Sumário"
+
+msgid "Ending in the next 12 months"
+msgstr "Terminam nos próximos 12 meses"
+
+msgid "By unit and supplier"
+msgstr "Por unidade e fornecedor"
+
+msgid "Record pending items"
+msgstr "Pendências de cadastro"
+
+msgid "Contract register"
+msgstr "Cadastro de contratos"
+
+msgid "Search contract, supplier, subject or manager"
+msgstr "Pesquisar contrato, fornecedor, objeto ou gestor"
+
+msgid "All units"
+msgstr "Todas as unidades"
+
+msgid "all"
+msgstr "todos"
+
+msgid "Clear filters"
+msgstr "Limpar filtros"
+
+#, python-brace-format
+msgid "{shown} of {total} contracts · {value}"
+msgstr "{shown} de {total} contratos · {value}"
+
+msgid ""
+"Click a chart slice to filter the detail lists. The overview always covers "
+"the whole scope."
+msgstr ""
+"Clique em uma fatia do gráfico para filtrar as listas detalhadas. A visão "
+"geral sempre cobre todo o escopo."
+
+msgid ""
+"Renewal decision due or overdue, expired without closing, or without an end "
+"date."
+msgstr ""
+"Decisão de renovação pendente ou atrasada, vigência vencida sem encerramento "
+"ou sem data de término."
+
+#, python-format
+msgid "Paid (%%)"
+msgstr "Pago (%%)"
+
+msgid "Generated by the Open Platform for ICT Governance."
+msgstr "Gerado pela Plataforma Aberta de Governança de TIC."
 
 msgid "Addressees:"
 msgstr "Destinatários:"
@@ -23864,9 +24035,6 @@ msgstr "· Consolidação:"
 
 msgid "· Emission:"
 msgstr "· Emissão:"
-
-msgid "No information for the selected filters."
-msgstr "Sem informação para os filtros selecionados."
 
 msgid "Public version"
 msgstr "Versão pública"
@@ -24833,9 +25001,6 @@ msgstr "Resumo por área"
 msgid "No data"
 msgstr "Sem dados"
 
-msgid "By unit"
-msgstr "Por unidade"
-
 msgid ""
 "Rows include subordinate units; units without counts are hidden. Select a "
 "unit to analyze it."
@@ -24995,7 +25160,7 @@ msgid "reason required"
 msgstr "motivo obrigatório"
 
 msgid "Final report"
-msgstr "Relatório final"
+msgstr "Relatório de encerramento contratual"
 
 msgid ""
 "Retiring requires ending agreements, rules, improvements, projects and "
@@ -25830,6 +25995,56 @@ msgstr "Processos gerenciados"
 msgid "Originating process improvements"
 msgstr "Melhorias de processo de origem"
 
+msgid "Model ready."
+msgstr "Modelo pronto."
+
+msgid ""
+"Could not open the diagram. The BPMN file and text view remain available "
+"below."
+msgstr ""
+"Não foi possível abrir o diagrama. O arquivo BPMN e a visualização textual "
+"continuam disponíveis abaixo."
+
+msgid "BPMN 2.0 diagram"
+msgstr "Diagrama BPMN 2.0"
+
+msgid "Fit diagram"
+msgstr "Ajustar diagrama"
+
+msgid "Zoom in"
+msgstr "Aumentar zoom"
+
+msgid "Zoom out"
+msgstr "Diminuir zoom"
+
+msgid "Download BPMN"
+msgstr "Baixar BPMN"
+
+msgid "Export SVG"
+msgstr "Exportar SVG"
+
+msgid "Read the steps"
+msgstr "Ler as etapas"
+
+msgid "Loading diagram…"
+msgstr "Carregando diagrama…"
+
+msgid ""
+"The saved steps, responsibilities and dependencies remain available below "
+"without JavaScript."
+msgstr ""
+"As etapas, responsabilidades e dependências salvas permanecem disponíveis "
+"abaixo sem JavaScript."
+
+msgid ""
+"The BPMN download and textual workflow remain available without JavaScript."
+msgstr ""
+"O arquivo BPMN e a descrição textual do fluxo de trabalho estão disponíveis "
+"sem JavaScript."
+
+msgid "BPMN diagram"
+msgstr "Diagrama BPMN"
+
 msgid "Operational baseline"
 msgstr "Linha de base operacional"
 
@@ -25992,6 +26207,34 @@ msgstr ""
 msgid "Trigger"
 msgstr "Evento inicial"
 
+msgid "Documented performer"
+msgstr "Responsável pela tarefa documentada"
+
+msgid "Task type"
+msgstr "Tipo de tarefa"
+
+msgid "Automated task"
+msgstr "Tarefa automatizada"
+
+msgid "Human task"
+msgstr "Tarefa humana"
+
+msgid "Prerequisites"
+msgstr "Pré-requisitos"
+
+msgid "Completion evidence"
+msgstr "Evidência de conclusão"
+
+msgid "Task instructions"
+msgstr "Instruções da tarefa"
+
+msgid ""
+"The documented performer describes this task's responsibility. The managed "
+"process owner remains accountable for the institutional process."
+msgstr ""
+"O responsável documentado indica quem executa esta tarefa. O proprietário do "
+"processo gerenciado continua responsável pelo processo institucional."
+
 msgid "Responsibilities and controls"
 msgstr "Responsabilidades e controles"
 
@@ -26000,49 +26243,6 @@ msgstr "Executar na plataforma"
 
 msgid "Module disabled"
 msgstr "Módulo desabilitado"
-
-msgid "Model ready."
-msgstr "Modelo pronto."
-
-msgid ""
-"Could not open the diagram. The BPMN file and text view remain available "
-"below."
-msgstr ""
-"Não foi possível abrir o diagrama. O arquivo BPMN e a visualização textual "
-"continuam disponíveis abaixo."
-
-msgid "BPMN 2.0 diagram"
-msgstr "Diagrama BPMN 2.0"
-
-msgid "Fit diagram"
-msgstr "Ajustar diagrama"
-
-msgid "Zoom in"
-msgstr "Aumentar zoom"
-
-msgid "Zoom out"
-msgstr "Diminuir zoom"
-
-msgid "Download BPMN"
-msgstr "Baixar BPMN"
-
-msgid "Export SVG"
-msgstr "Exportar SVG"
-
-msgid "Read the steps"
-msgstr "Ler as etapas"
-
-msgid "Loading diagram…"
-msgstr "Carregando diagrama…"
-
-msgid ""
-"The BPMN download and textual workflow remain available without JavaScript."
-msgstr ""
-"O arquivo BPMN e a descrição textual do fluxo de trabalho estão disponíveis "
-"sem JavaScript."
-
-msgid "BPMN diagram"
-msgstr "Diagrama BPMN"
 
 msgid "Activities and tasks"
 msgstr "Atividades e tarefas"
@@ -26065,6 +26265,9 @@ msgstr "Periodicidade e responsabilidade"
 
 msgid "Measurement limits"
 msgstr "Limitações da medição"
+
+msgid "Configured flow templates"
+msgstr "Modelos de fluxo configurados"
 
 msgid "Project timing"
 msgstr "Cronograma do projeto"
@@ -26090,9 +26293,6 @@ msgstr "Dia"
 
 msgid "Week"
 msgstr "Semana"
-
-msgid "Month"
-msgstr "Mês"
 
 msgid "Today"
 msgstr "Hoje"
@@ -26997,9 +27197,6 @@ msgstr "Detalhes e histórico"
 msgid "No acquisition items match these filters."
 msgstr "Nenhum item de aquisição corresponde a estes filtros."
 
-msgid "Clear filters"
-msgstr "Limpar filtros"
-
 msgid "No acquisition items registered."
 msgstr "Nenhum item de aquisição registrado."
 
@@ -27810,7 +28007,7 @@ msgid "Balance available"
 msgstr "Saldo disponível"
 
 msgid "Final report of the previous closure"
-msgstr "Relatório final do encerramento anterior"
+msgstr "Relatório de encerramento contratual anterior"
 
 msgid "Open document"
 msgstr "Abrir documento"
@@ -27980,6 +28177,9 @@ msgstr "XLSX completo"
 msgid "Full PDF"
 msgstr "PDF completo"
 
+msgid "Interactive HTML report"
+msgstr "Relatório HTML interativo"
+
 msgid "No contracts found for the active filters."
 msgstr "Nenhum contrato encontrado para os filtros ativos."
 
@@ -28004,9 +28204,6 @@ msgstr ""
 
 msgid "My acting"
 msgstr "Minha atuação"
-
-msgid "All units"
-msgstr "Todas as unidades"
 
 msgid "All contracts"
 msgstr "Todos os contratos"
@@ -30482,10 +30679,10 @@ msgstr "No GLPI 11, substitua"
 
 msgid ""
 "by the type configured in webhook: NetworkEquipment, Appliance, Software, "
-"Supplier, Contract, Contract_Item, Ticket or Change."
+"Supplier, Ticket or Change."
 msgstr ""
 "pelo tipo configurado no webhook: NetworkEquipment, Appliance, Software, "
-"Supplier, Contract, Contract_Item, Ticket ou Change."
+"Supplier, Ticket ou Change."
 
 msgid "No GLPI connection configured."
 msgstr "Nenhuma conexão GLPI configurada."
@@ -32626,6 +32823,13 @@ msgstr "Adotar processo"
 
 msgid "Hierarchy to adopt"
 msgstr "Hierarquia a adotar"
+
+msgid ""
+"This former composite task is now documented as separate responsibilities. "
+"Existing adopted copies retain their original documentation."
+msgstr ""
+"Esta antiga tarefa composta agora está documentada em responsabilidades "
+"separadas. As cópias adotadas existentes preservam a documentação original."
 
 msgid "Managed copies in your scope"
 msgstr "Cópias gerenciadas no seu escopo"
@@ -35160,6 +35364,18 @@ msgstr ""
 "A execução exige plano vigente ou autorização de urgência. Contate a gestão "
 "do planejamento."
 
+msgid "Flow started"
+msgstr "Fluxo iniciado"
+
+#, python-brace-format
+msgid "{count} working day"
+msgid_plural "{count} working days"
+msgstr[0] "{count} dia útil"
+msgstr[1] "{count} dias úteis"
+
+msgid "Flow completed"
+msgstr "Fluxo concluído"
+
 msgid ""
 "Step codes separated by commas. Blank: previous step. \"-\": starts with the "
 "flow."
@@ -35428,9 +35644,6 @@ msgstr "Requisitos de atribuição"
 
 msgid "Project (optional)"
 msgstr "Projeto (opcional)"
-
-msgid "Task type"
-msgstr "Tipo de tarefa"
 
 msgid "Scheduled start"
 msgstr "Início programado"
@@ -38323,9 +38536,6 @@ msgstr "%(value0)s selecionada(s) · Ctrl + clique para selecionar"
 msgid "No start date"
 msgstr "Sem data inicial"
 
-msgid "No end date"
-msgstr "Sem data de fim"
-
 msgid "Dates calculated by the children."
 msgstr "Datas calculadas pelos filhos."
 
@@ -38847,76 +39057,12 @@ msgstr "Movimentação indisponível para esta situação."
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
 
-msgid "Indicator targets must fall within the plan's validity period."
-msgstr "As metas dos indicadores devem estar dentro do período de vigência do plano."
+#: governance/services/contract_report.py
+msgid "{count} contract with financial inconsistencies is not included."
+msgid_plural "{count} contracts with financial inconsistencies are not included."
+msgstr[0] "{count} contrato com inconsistências financeiras não está incluído."
+msgstr[1] "{count} contratos com inconsistências financeiras não estão incluídos."
 
-msgid "Documented performer"
-msgstr "Responsável pela tarefa documentada"
-
-msgid "Automated task"
-msgstr "Tarefa automatizada"
-
-msgid "Human task"
-msgstr "Tarefa humana"
-
-msgid "Prerequisites"
-msgstr "Pré-requisitos"
-
-msgid "Completion evidence"
-msgstr "Evidência de conclusão"
-
-msgid "Task instructions"
-msgstr "Instruções da tarefa"
-
-msgid "The documented performer describes this task's responsibility. The managed process owner remains accountable for the institutional process."
-msgstr "O responsável documentado indica quem executa esta tarefa. O proprietário do processo gerenciado continua responsável pelo processo institucional."
-
-msgid "Configured flow templates"
-msgstr "Modelos de fluxo configurados"
-
-msgid "This former composite task is now documented as separate responsibilities. Existing adopted copies retain their original documentation."
-msgstr "Esta antiga tarefa composta agora está documentada em responsabilidades separadas. As cópias adotadas existentes preservam a documentação original."
-
-msgid "The saved steps, responsibilities and dependencies remain available below without JavaScript."
-msgstr "As etapas, responsabilidades e dependências salvas permanecem disponíveis abaixo sem JavaScript."
-
-msgid "Flow started"
-msgstr "Fluxo iniciado"
-
-msgid "Flow completed"
-msgstr "Fluxo concluído"
-
-msgid "{count} working day"
-msgid_plural "{count} working days"
-msgstr[0] "{count} dia útil"
-msgstr[1] "{count} dias úteis"
-
-msgid "Dashboard"
-msgstr "Painel"
-
-msgid "Ends within 30 days"
-msgstr "Termina em até 30 dias"
-
-msgid "Ends in 31 to 90 days"
-msgstr "Termina em 31 a 90 dias"
-
-msgid "Ends in 91 to 180 days"
-msgstr "Termina em 91 a 180 dias"
-
-msgid "Ends in more than 180 days"
-msgstr "Termina em mais de 180 dias"
-
-msgid "Contract dashboard"
-msgstr "Painel de contratos"
-
-msgid "All authorized contracts"
-msgstr "Todos os contratos autorizados"
-
-msgid "Value of contracts requiring action"
-msgstr "Valor dos contratos que exigem ação"
-
-msgid "Contracts with record pending items"
-msgstr "Contratos com pendências no cadastro"
-
-msgid "Expiry horizon (open contracts)"
-msgstr "Horizonte de vencimento (contratos não encerrados)"
+#: governance/services/contract_report.py
+msgid "Negative values cannot be shown in a pie chart. See the amounts in the table."
+msgstr "Valores negativos não podem ser representados em um gráfico de setores. Consulte os valores na tabela."

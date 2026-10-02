@@ -1,0 +1,15 @@
+{% load i18n govtic l10n %}{% localize off %}<figure class="card pie-card"{% if chart.facet %} data-facet="{{ chart.facet }}"{% endif %}>
+  <figcaption><h3>{{ chart.title }}</h3><span class="card-total">{% translate "Total" %}: {{ chart.total_label }}</span></figcaption>
+  {% if chart.slices %}
+    <div{% if chart.has_pie %} class="pie-body"{% endif %}>
+      {% if chart.has_pie %}<svg class="pie" viewBox="-2 -2 124 124" role="img" aria-label="{{ chart.title }}">{% for slice in chart.slices %}{% if slice.path %}<path d="{{ slice.path }}" fill="{{ slice.color }}" stroke="#fff" stroke-width="1.5" data-key="{{ slice.key }}" data-tip="{{ slice.label }}: {% if slice.count != None %}{{ slice.count }} · {% endif %}{{ slice.value|money }} · {{ slice.share_label }}"><title>{{ slice.label }}: {{ slice.share_label }}</title></path>{% endif %}{% endfor %}</svg>{% endif %}
+      <table class="legend">
+        <thead><tr><th></th>{% if chart.key != "execution" %}<th class="num">{% translate "Contracts" %}</th>{% endif %}<th class="num">%</th><th class="num">{% if chart.key == "execution" %}{% translate "Amount" %}{% else %}{% translate "Value" %}{% endif %}</th></tr></thead>
+        <tbody>{% for slice in chart.slices %}<tr data-key="{{ slice.key }}"><td><span class="swatch" style="background:{{ slice.color }}"></span>{{ slice.label }}</td>{% if chart.key != "execution" %}<td class="num">{{ slice.count }}</td>{% endif %}<td class="num">{{ slice.share_label }}</td><td class="num" title="{{ slice.value|money }}">{{ slice.value_short }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty">{% translate "No information for the selected filters." %}</p>
+  {% endif %}
+  {% if chart.note %}<p class="note">{{ chart.note }}</p>{% endif %}
+</figure>{% endlocalize %}

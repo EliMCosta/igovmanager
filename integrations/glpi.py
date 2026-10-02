@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import logging
 import ssl
-from collections import defaultdict
-from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from datetime import datetime, timedelta
+from itertools import takewhile
 from typing import Any
 from urllib.parse import urljoin
 
@@ -20,7 +19,6 @@ from integrations.security import validate_outbound_url
 
 logger = logging.getLogger(__name__)
 
-GOVTIC_CONTRACT_COST_NAME = "GovTIC — valor vigente"  # Stable name of existing remote cost records.
 _MISSING = object()
 COMPATIBILITY_ITEM_TYPES = (
     "Computer",
@@ -28,8 +26,6 @@ COMPATIBILITY_ITEM_TYPES = (
     "Appliance",
     "Software",
     "Supplier",
-    "Contract",
-    "Contract_Item",
     "Ticket",
     "Change",
 )
@@ -37,6 +33,16 @@ COMPATIBILITY_ITEM_TYPES = (
 
 class GLPIError(RuntimeError):
     pass
+
+
+def _modified_at_or_after(item: dict, since: datetime) -> bool:
+    from integrations.operations import source_date
+
+    try:
+        modified = source_date(item.get("date_mod"))
+    except (ValidationError, ValueError):
+        return True  # Unreadable date: keep the item so its own sync reports the error.
+    return modified is None or modified >= since
 
 
 def _bounded_request(
@@ -135,7 +141,6 @@ class LegacyGLPIClient(BaseGLPIClient):
         "Appliance",
         "Software",
         "Supplier",
-        "Contract",
         "Ticket",
         "Change",
         "Problem",
@@ -144,9 +149,7 @@ class LegacyGLPIClient(BaseGLPIClient):
     def __init__(self, connection: GLPIConnection):
         super().__init__(connection)
         self._token: str | None = None
-        self._contract_suppliers: dict[str, list[dict]] | None = None
-        self._contract_costs: dict[str, list[dict]] | None = None
-        self._item_lists: dict[str, list[dict]] = {}
+        self._item_lists: dict[tuple[str, datetime | None], list[dict]] = {}
 
     @property
     def api_root(self) -> str:
@@ -232,10 +235,13 @@ class LegacyGLPIClient(BaseGLPIClient):
         start: int = 0,
         limit: int = 200,
         is_deleted: bool | None = None,
+        newest_first: bool = False,
     ) -> list[dict]:
         params: dict[str, Any] = {"range": f"{start}-{start + limit - 1}"}
         if is_deleted is not None:
             params["is_deleted"] = int(is_deleted)
+        if newest_first:
+            params.update(sort="date_mod", order="DESC")
         result = self.request(
             "GET",
             item_type,
@@ -247,7 +253,14 @@ class LegacyGLPIClient(BaseGLPIClient):
             return [item for item in result["data"] if isinstance(item, dict)]
         return []
 
-    def _all_raw(self, item_type: str, *, is_deleted: bool | None = None) -> list[dict]:
+    def _all_raw(
+        self,
+        item_type: str,
+        *,
+        is_deleted: bool | None = None,
+        modified_since: datetime | None = None,
+    ) -> list[dict]:
+        """List every item, or only those modified at or after ``modified_since`` (newest first)."""
         result: list[dict] = []
         start = 0
         limit = 200
@@ -258,6 +271,7 @@ class LegacyGLPIClient(BaseGLPIClient):
                 start=start,
                 limit=limit,
                 is_deleted=is_deleted,
+                newest_first=modified_since is not None,
             )
             fingerprint = tuple(str(item.get("id") or "") for item in page)
             if page and fingerprint in seen_pages:
@@ -265,6 +279,12 @@ class LegacyGLPIClient(BaseGLPIClient):
                     gettext("The pagination of {value0} did not advance.").format(value0=f"{item_type}")
                 )
             seen_pages.add(fingerprint)
+            if modified_since is not None:
+                # Pages arrive newest first: stop at the first older item. GLPI sorts undated items last,
+                # so they are only read by full listings; any later edit dates them.
+                recent = list(takewhile(lambda item: _modified_at_or_after(item, modified_since), page))
+                if len(recent) < len(page):
+                    return result + recent
             result.extend(page)
             if len(result) > settings.GLPI_SYNC_MAX_ITEMS:
                 raise GLPIError(
@@ -277,90 +297,32 @@ class LegacyGLPIClient(BaseGLPIClient):
             gettext("The {value0} listing exceeded the page limit.").format(value0=f"{item_type}")
         )
 
-    @staticmethod
-    def _group_by_contract(rows: list[dict]) -> dict[str, list[dict]]:
-        grouped: defaultdict[str, list[dict]] = defaultdict(list)
-        for row in rows:
-            contract_id = str(row.get("contracts_id") or "")
-            if contract_id:
-                grouped[contract_id].append(row)
-        return dict(grouped)
-
-    def _supplier_rows(self) -> dict[str, list[dict]]:
-        if self._contract_suppliers is None:
-            self._contract_suppliers = self._group_by_contract(self._all_raw("Contract_Supplier"))
-        return self._contract_suppliers
-
-    def _cost_rows(self) -> dict[str, list[dict]]:
-        if self._contract_costs is None:
-            self._contract_costs = self._group_by_contract(self._all_raw("ContractCost"))
-        return self._contract_costs
-
-    def _invalidate_contract_relations(self) -> None:
-        self._contract_suppliers = None
-        self._contract_costs = None
-
     def _invalidate_item_list(self, item_type: str) -> None:
-        self._item_lists.pop(item_type, None)
+        self._item_lists = {key: items for key, items in self._item_lists.items() if key[0] != item_type}
 
-    @staticmethod
-    def _decimal(value: Any, *, context: str) -> Decimal:
-        try:
-            return Decimal(str(value))
-        except (InvalidOperation, TypeError, ValueError) as exc:
-            raise GLPIError(
-                gettext("The GLPI returned an invalid monetary value in {value0}.").format(
-                    value0=f"{context}"
-                )
-            ) from exc
-
-    def _enrich_contract(self, item: dict) -> dict:
-        item = dict(item)
-        contract_id = str(item.get("id") or "")
-        suppliers = self._supplier_rows().get(contract_id, [])
-        if len(suppliers) > 1:
-            raise GLPIError(
-                gettext(
-                    "The GLPI {value0} contract has {value1} suppliers; the GovTIC contract model accepts exactly one."
-                ).format(value0=f"{contract_id}", value1=f"{len(suppliers)}")
-            )
-        item["suppliers_id"] = suppliers[0].get("suppliers_id") if suppliers else None
-
-        costs = self._cost_rows().get(contract_id, [])
-        item["cost"] = (
-            str(
-                sum(
-                    (
-                        self._decimal(row.get("cost"), context=f"ContractCost {row.get('id')}")
-                        for row in costs
-                    ),
-                    Decimal("0"),
-                )
-            )
-            if costs
-            else None
-        )
-        return item
-
-    def list(self, item_type: str, *, start: int = 0, limit: int = 200) -> list[dict]:
+    def list(
+        self,
+        item_type: str,
+        *,
+        start: int = 0,
+        limit: int = 200,
+        modified_since: datetime | None = None,
+    ) -> list[dict]:
         if item_type in self.TRASHABLE_TYPES:
-            if item_type not in self._item_lists:
-                active = self._all_raw(item_type, is_deleted=False)
-                deleted = self._all_raw(item_type, is_deleted=True)
-                self._item_lists[item_type] = active + deleted
-            items = self._item_lists[item_type][start : start + limit]
+            key = (item_type, modified_since)
+            if key not in self._item_lists:
+                active = self._all_raw(item_type, is_deleted=False, modified_since=modified_since)
+                deleted = self._all_raw(item_type, is_deleted=True, modified_since=modified_since)
+                self._item_lists[key] = active + deleted
+            items = self._item_lists[key][start : start + limit]
         else:
             items = self._raw_list(item_type, start=start, limit=limit)
-        if item_type == "Contract":
-            return [self._enrich_contract(item) for item in items]
         return items
 
     def get(self, item_type: str, external_id: str) -> dict:
         result = self.request("GET", f"{item_type}/{external_id}")
         if not isinstance(result, dict):
             raise GLPIError(gettext("The GLPI returned one {value0}  invalid.").format(value0=f"{item_type}"))
-        if item_type == "Contract":
-            return self._enrich_contract(result)
         return result
 
     @staticmethod
@@ -371,161 +333,18 @@ class LegacyGLPIClient(BaseGLPIClient):
             translated["comment"] = commercial_name
         return translated
 
-    @staticmethod
-    def _created_id(result: Any, item_type: str) -> str:
-        if isinstance(result, dict):
-            value = result.get("id")
-        elif isinstance(result, list) and result and isinstance(result[0], dict):
-            value = result[0].get("id")
-        else:
-            value = None
-        if not value:
-            raise GLPIError(
-                gettext("The GLPI did not return the created {value0} identifier.").format(
-                    value0=f"{item_type}"
-                )
-            )
-        return str(value)
-
-    def _sync_contract_supplier(self, contract_id: str, desired: Any) -> None:
-        if desired is _MISSING:
-            return
-        rows = self._supplier_rows().get(contract_id, [])
-        if len(rows) > 1:
-            raise GLPIError(
-                gettext(
-                    "The GLPI {value0} contract has multiple suppliers and cannot be overwritten by the unique GovTIC model."
-                ).format(value0=f"{contract_id}")
-            )
-        desired_id = str(desired or "")
-        current_id = str(rows[0].get("suppliers_id") or "") if rows else ""
-        if desired_id == current_id:
-            return
-
-        if desired_id:
-            self.request(
-                "POST",
-                "Contract_Supplier",
-                json={
-                    "input": {
-                        "contracts_id": contract_id,
-                        "suppliers_id": desired_id,
-                    }
-                },
-            )
-        if rows:
-            self.delete("Contract_Supplier", str(rows[0]["id"]))
-        self._contract_suppliers = None
-
-    def _sync_contract_cost(self, contract_id: str, desired: Any) -> None:
-        if desired is _MISSING:
-            return
-        rows = self._cost_rows().get(contract_id, [])
-        managed = [row for row in rows if row.get("name") == GOVTIC_CONTRACT_COST_NAME]
-        if len(managed) > 1:
-            raise GLPIError(
-                gettext("The GLPI {value0} contract has duplicate costs managed by GovTIC.").format(
-                    value0=f"{contract_id}"
-                )
-            )
-
-        other_rows = [row for row in rows if row not in managed]
-        if len(rows) == 1 and not managed:
-            managed = rows
-            other_rows = []
-
-        if desired in (None, ""):
-            if other_rows:
-                raise GLPIError(
-                    gettext(
-                        "The GLPI {value0} contract has external costs that prevent defining the current value as void."
-                    ).format(value0=f"{contract_id}")
-                )
-            if managed:
-                self.delete("ContractCost", str(managed[0]["id"]))
-                self._contract_costs = None
-            return
-
-        target = self._decimal(desired, context=gettext("contract {value0}").format(value0=f"{contract_id}"))
-        other_total = sum(
-            (self._decimal(row.get("cost"), context=f"ContractCost {row.get('id')}") for row in other_rows),
-            Decimal("0"),
-        )
-        managed_value = target - other_total
-        if managed_value < 0:
-            raise GLPIError(
-                gettext(
-                    "The amount requested for the GLPI {value0} contract is less than the sum of external costs not managed by GovTIC."
-                ).format(value0=f"{contract_id}")
-            )
-
-        if managed:
-            if managed_value == 0 and other_rows:
-                self.delete("ContractCost", str(managed[0]["id"]))
-            else:
-                self.request(
-                    "PUT",
-                    f"ContractCost/{managed[0]['id']}",
-                    json={"input": {"cost": str(managed_value)}},
-                )
-        elif managed_value != 0 or not other_rows:
-            self.request(
-                "POST",
-                "ContractCost",
-                json={
-                    "input": {
-                        "contracts_id": contract_id,
-                        "name": GOVTIC_CONTRACT_COST_NAME,
-                        "cost": str(managed_value),
-                    }
-                },
-            )
-        self._contract_costs = None
-
-    @staticmethod
-    def _contract_payload(payload: dict) -> tuple[dict, Any, Any]:
-        core = dict(payload)
-        supplier_id = core.pop("suppliers_id", _MISSING)
-        cost = core.pop("cost", _MISSING)
-        return core, supplier_id, cost
-
-    def _write_contract(
-        self,
-        external_id: str | None,
-        payload: dict,
-    ) -> dict:
-        core, supplier_id, cost = self._contract_payload(payload)
-        if external_id is None:
-            result = self.request("POST", "Contract", json={"input": core})
-            external_id = self._created_id(result, "Contract")
-        else:
-            self.request("PUT", f"Contract/{external_id}", json={"input": core})
-        self._invalidate_item_list("Contract")
-        self._sync_contract_supplier(external_id, supplier_id)
-        self._sync_contract_cost(external_id, cost)
-        self._invalidate_contract_relations()
-        return self.get("Contract", external_id)
-
     def update(self, item_type: str, external_id: str, payload: dict) -> Any:
-        if item_type == "Contract":
-            return self._write_contract(external_id, payload)
         if item_type == "Supplier":
             payload = self._supplier_payload(payload)
         result = self.request("PUT", f"{item_type}/{external_id}", json={"input": payload})
         self._invalidate_item_list(item_type)
-        if item_type in {"ContractCost", "Contract_Supplier"}:
-            self._invalidate_contract_relations()
         return result
 
     def create(self, item_type: str, payload: dict) -> Any:
-        if item_type == "Contract":
-            return self._write_contract(None, payload)
         if item_type == "Supplier":
             payload = self._supplier_payload(payload)
         result = self.request("POST", item_type, json={"input": payload})
         self._invalidate_item_list(item_type)
-        if item_type in {"ContractCost", "Contract_Supplier"}:
-            self._invalidate_contract_relations()
         return result
 
     def delete(self, item_type: str, external_id: str) -> Any:
@@ -535,8 +354,6 @@ class LegacyGLPIClient(BaseGLPIClient):
             params={"force_purge": "true"},
         )
         self._invalidate_item_list(item_type)
-        if item_type in {"ContractCost", "Contract_Supplier"}:
-            self._invalidate_contract_relations()
         return result
 
     def test_connection(self) -> None:
@@ -556,13 +373,7 @@ class V11GLPIClient(BaseGLPIClient):
         "Change": "Assistance/Change",
         "Problem": "Assistance/Problem",
     }
-    LEGACY_TYPES = {
-        "Supplier",
-        "Contract",
-        "ContractCost",
-        "Contract_Supplier",
-        "Contract_Item",
-    }
+    LEGACY_TYPES = {"Supplier"}
 
     def __init__(self, connection: GLPIConnection):
         super().__init__(connection)

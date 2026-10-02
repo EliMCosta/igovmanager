@@ -1,0 +1,280 @@
+{% load i18n govtic l10n %}{% get_current_language as LANGUAGE_CODE %}{% localize off %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+{% if interactive %}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">{% endif %}
+<title>{% translate "Contract management report" %} · {{ report.today|localized_date }}</title>
+<style>
+:root { color-scheme: light; --brand:#176b61; --ink:#172b4d; --ink-2:#52514e; --muted:#6b6a65; --line:#e1e0d9; --surface:#fcfcfb; --plane:#f4f6f5; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--plane); font-size:13px; line-height:1.4; }
+h1 { font-size:22px; margin:2px 0 4px; } h2 { font-size:17px; margin:0 0 10px; color:var(--brand); border-bottom:2px solid var(--brand); padding-bottom:4px; } h3 { font-size:13px; margin:0; }
+.report-header { background:var(--brand); color:#fff; padding:14px 24px; }
+.report-header .brand { letter-spacing:2px; font-size:11px; font-weight:bold; opacity:.85; }
+.report-header .meta { display:flex; flex-wrap:wrap; gap:4px 22px; font-size:12px; opacity:.95; }
+main { padding:16px 24px 40px; }
+section { margin-bottom:28px; }
+.lead { color:var(--ink-2); margin:-4px 0 12px; }
+.kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:14px; }
+.kpi { background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--brand); border-radius:6px; padding:8px 12px; }
+.kpi span { display:block; color:var(--ink-2); font-size:12px; } .kpi strong { display:block; font-size:20px; } .kpi small { color:var(--muted); }
+.kpi.tone-critical { border-left-color:#d03b3b; } .kpi.tone-warning { border-left-color:#eda100; }
+.pies { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.duo { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:12px; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin:0; break-inside:avoid; }
+figcaption { margin-bottom:6px; }
+.card-total { color:var(--ink-2); font-size:12px; }
+.pie-body { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:12px; align-items:start; }
+.pie { width:118px; height:118px; }
+.legend { width:100%; border-collapse:collapse; font-size:11.5px; }
+.legend th { font-weight:normal; color:var(--muted); font-size:10.5px; text-align:right; padding:0 4px 2px; }
+.legend td { padding:2px 4px; border-top:1px solid var(--line); vertical-align:top; }
+.swatch { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.note, .empty { color:var(--muted); font-size:11.5px; margin:6px 0 0; }
+.bars { width:100%; height:auto; }
+.series-legend { margin:4px 0 0; font-size:11.5px; color:var(--ink-2); } .series-legend > span { margin-right:14px; }
+table.data { width:100%; border-collapse:collapse; background:var(--surface); font-size:12px; }
+table.data th { background:var(--brand); color:#fff; text-align:left; padding:5px 6px; font-weight:600; }
+table.data th.num { text-align:right; }
+table.data td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+table.data tbody tr:nth-child(even) { background:#f4f7f6; }
+table.data tfoot td { font-weight:bold; border-top:2px solid var(--brand); }
+.flag { color:#9b2226; font-weight:600; }
+.chip { display:inline-block; padding:0 6px; border-radius:9px; background:#eef2f1; font-size:11px; white-space:nowrap; }
+.chip.critical { background:#fbe3e3; color:#9b2226; } .chip.warning { background:#fdf0cf; color:#6b4a00; }
+{% if interactive %}
+body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+nav.toc { display:flex; flex-wrap:wrap; gap:6px 16px; padding:8px 24px; background:#fff; border-bottom:1px solid var(--line); }
+nav.toc a { color:var(--brand); text-decoration:none; font-weight:600; }
+.topbar { position:sticky; top:0; z-index:5; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+section { scroll-margin-top:calc(var(--topbar, 0px) + 8px); }
+.filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 24px; background:#fff; border-bottom:1px solid var(--line); }
+.filters input, .filters select, .filters button { font:inherit; padding:4px 8px; border:1px solid #c3c2b7; border-radius:4px; background:#fff; max-width:220px; }
+.filters button { cursor:pointer; } .filters output { margin-left:auto; font-weight:600; }
+.filters .hint { width:100%; color:var(--muted); font-size:11.5px; }
+[data-facet] path, [data-facet] .legend tbody tr { cursor:pointer; }
+.pie path.dim { opacity:.25; } .legend tr.dim { opacity:.45; }
+th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]::after { content:" ↕"; opacity:.6; } th[aria-sort="ascending"]::after { content:" ↑"; opacity:1; } th[aria-sort="descending"]::after { content:" ↓"; opacity:1; }
+#tip { position:fixed; pointer-events:none; background:#172b4d; color:#fff; padding:4px 8px; border-radius:4px; font-size:12px; z-index:10; max-width:320px; }
+@media (max-width: 1100px) { .pies { grid-template-columns:repeat(2, 1fr); } .kpis { grid-template-columns:repeat(2, 1fr); } .duo { grid-template-columns:1fr; } }
+@media print { .topbar { position:static; box-shadow:none; } nav.toc, .filters, #tip { display:none !important; } body { background:#fff; } section { break-inside:auto; } }
+{% else %}
+@page { size: A4 landscape; margin: 9mm 10mm 12mm; @bottom-left { content: string(scope); font: 8pt sans-serif; color:#6b6a65; } @bottom-right { content: "{% translate 'Page' %} " counter(page) " {% translate 'of' %} " counter(pages); font: 8pt sans-serif; color:#6b6a65; } }
+body { font-size:9pt; background:#fff; }
+.report-header { padding:8px 14px; } .report-header .scope { string-set: scope content(); } h1 { font-size:16pt; } main { padding:8px 0 0; }
+section { margin:0; } section + section { break-before: page; }
+.kpis { grid-template-columns:repeat(7, 1fr); gap:6px; } .kpi { padding:5px 7px; } .kpi strong { font-size:12pt; } .kpi span, .kpi small { font-size:7.5pt; }
+.pies { gap:6px; } .card { padding:5px 7px; } h3 { font-size:9pt; } .card-total { font-size:7.5pt; } figcaption { margin-bottom:3px; }
+.pie-body { gap:6px; } .pie { width:74px; height:74px; } .legend { font-size:7pt; line-height:1.2; } .legend th { font-size:6.5pt; } .legend td { padding:1px 3px; } .swatch { width:8px; height:8px; margin-right:4px; }
+.kpis { margin-bottom:8px; } .kpi small { line-height:1.2; display:block; }
+table.data { font-size:7.5pt; } table.data thead { display:table-header-group; } table.data tr { break-inside:avoid; }
+{% endif %}
+</style>
+</head>
+<body>
+{% if interactive %}<div class="topbar">{% endif %}<header class="report-header">
+  <div class="brand">{% translate "GovTIC · IT Management" %}</div>
+  <h1>{% translate "Contract management report" %}</h1>
+  <div class="meta"><span class="scope">{% translate "Analysis scope" %}: {{ report.scope_label }} · {% translate "Reference date" %}: {{ report.today|localized_date }}</span><span>{% translate "Generated at" %}: {{ report.generated_at|localized_date }}</span><span>{% translate "Restricted report on ICT contracts" %}</span></div>
+</header>
+{% if interactive %}
+<nav class="toc" aria-label="{% translate 'Contents' %}"><a href="#overview">{% translate "Overview" %}</a><a href="#monthly">{% translate "Monthly follow-up" %}</a><a href="#attention">{% translate "Contracts requiring action" %}</a><a href="#expiring">{% translate "Ending in the next 12 months" %}</a><a href="#finance">{% translate "Financial execution" %}</a><a href="#groups">{% translate "By unit and supplier" %}</a><a href="#pending">{% translate "Record pending items" %}</a><a href="#register">{% translate "Contract register" %}</a><a href="#closed">{% translate "Recently closed" %}</a></nav>
+<div class="filters" role="search">
+  <input type="search" data-filter="q" placeholder="{% translate 'Search contract, supplier, subject or manager' %}" aria-label="{% translate 'Search' %}">
+  <select data-filter="unit" aria-label="{% translate 'Unit' %}"><option value="">{% translate "All units" %}</option>{% for group in report.by_unit %}<option value="{{ group.name }}">{{ group.name }} — {{ group.detail }}</option>{% endfor %}{% for group in report.unit_groups %}<option value="{{ group.key }}">{{ group.label }}</option>{% endfor %}</select>
+  {% for chart in report.breakdowns %}{% if chart.facet and chart.facet != "unit" %}<select data-filter="{{ chart.facet }}" aria-label="{{ chart.title }}"><option value="">{{ chart.title }}: {% translate "all" %}</option>{% for slice in chart.slices %}<option value="{{ slice.key }}">{{ slice.label }}</option>{% endfor %}</select>{% endif %}{% endfor %}
+  <button type="button" data-clear>{% translate "Clear filters" %}</button>
+  <output id="selection" data-template="{% translate '{shown} of {total} contracts · {value}' %}"></output>
+  <span class="hint">{% translate "Click a chart slice to filter the detail lists. The overview always covers the whole scope." %}</span>
+</div>
+</div>
+{% endif %}
+<main>
+<section id="overview">
+  <h2>{% translate "Overview" %}</h2>
+  <div class="kpis">{% for kpi in report.kpis %}<div class="kpi{% if kpi.tone %} tone-{{ kpi.tone }}{% endif %}"><span>{{ kpi.label }}</span><strong>{{ kpi.display }}</strong><small>{% if kpi.note %}{{ kpi.note }}{% else %}&nbsp;{% endif %}</small></div>{% endfor %}</div>
+  <div class="pies">{% for chart in report.breakdowns %}{% include "exports/_report_pie.html" %}{% endfor %}</div>
+</section>
+
+<section id="monthly">
+  <h2>{% translate "Monthly follow-up" %}</h2>
+  <div class="duo">
+    {% translate "Contract ends by month (open contracts, next 12 months)" as expiry_title %}{% include "exports/_report_bars.html" with chart=report.expiry_chart title=expiry_title %}
+    {% translate "Financial movements by month (last 12 months, net of reversals)" as finance_title %}{% include "exports/_report_bars.html" with chart=report.finance_chart title=finance_title %}
+  </div>
+  <div class="duo">
+    <table class="data"><thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Contracts" %}</th><th class="num">{% translate "Current value" %}</th></tr></thead>
+      <tbody>{% for month in report.expiry_months %}<tr><td>{{ month.label }}</td><td class="num">{{ month.count }}</td><td class="num">{{ month.value|money }}</td></tr>{% endfor %}</tbody></table>
+    <table class="data"><thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Committed" %}</th><th class="num">{% translate "Recognized obligations" %}</th><th class="num">{% translate "Paid" %}</th></tr></thead>
+      <tbody>{% for month in report.finance_months %}<tr><td>{{ month.label }}</td><td class="num">{{ month.committed|money }}</td><td class="num">{{ month.settled|money }}</td><td class="num">{{ month.paid|money }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+</section>
+
+<section id="attention">
+  <h2>{% translate "Contracts requiring action" %} (<span data-count>{{ report.attention|length }}</span>)</h2>
+  <p class="lead">{% translate "Renewal decision due or overdue, expired without closing, or without an end date." %}</p>
+  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="text">{% translate "Term and renewal" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num" class="num">{% translate "Days to end" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="text">{% translate "Renewal decision" %}</th><th data-sort="text">{% translate "Managers" %}</th></tr></thead>
+    <tbody>{% for row in report.attention %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.unit }}</td><td><span class="chip {% if row.state == 'EXPIRED' or row.state == 'URGENT' %}critical{% else %}warning{% endif %}">{{ row.state_label }}</span></td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td class="num" data-v="{{ row.days_to_end|default_if_none:'' }}">{{ row.days_to_end|default_if_none:"—" }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td>{{ row.decision_label }}</td><td>{{ row.managers|join:"; "|default:"—" }}</td></tr>{% empty %}<tr><td colspan="9">{% translate "No contract requires action." %}</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<section id="expiring">
+  <h2>{% translate "Ending in the next 12 months" %} (<span data-count>{{ report.expiring|length }}</span>)</h2>
+  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Subject matter" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num" class="num">{% translate "Days to end" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="text">{% translate "Term and renewal" %}</th><th data-sort="text">{% translate "Renewal decision" %}</th></tr></thead>
+    <tbody>{% for row in report.expiring %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.object|truncatechars:90 }}</td><td>{{ row.unit }}</td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td class="num" data-v="{{ row.days_to_end }}">{{ row.days_to_end }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td>{{ row.state_label }}</td><td>{{ row.decision_label }}</td></tr>{% empty %}<tr><td colspan="9">{% translate "No open contract ends in the next 12 months." %}</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<section id="finance">
+  <h2>{% translate "Financial execution" %} (<span data-count>{{ report.rows|length }}</span>)</h2>
+  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="num" class="num">{% translate "Adjustments" %}</th><th data-sort="num" class="num">{% translate "Committed" %}</th><th data-sort="num" class="num">{% translate "Recognized obligations" %}</th><th data-sort="num" class="num">{% translate "Paid" %}</th><th data-sort="num" class="num">{% translate "Paid (%)" %}</th><th>{% translate "Financial inconsistencies" %}</th></tr></thead>
+    <tbody>{% for row in report.rows %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.unit }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td class="num" data-v="{{ row.adjustments }}">{{ row.adjustments|money }}</td><td class="num" data-v="{{ row.committed }}">{{ row.committed|money }}</td><td class="num" data-v="{{ row.settled }}">{{ row.settled|money }}</td><td class="num" data-v="{{ row.paid }}">{{ row.paid|money }}</td><td class="num" data-v="{{ row.paid_share|default_if_none:'' }}">{{ row.paid_share_label }}</td><td class="flag">{{ row.finance_warnings|join:" " }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="3">{% translate "Total" %}</td><td class="num" data-total="value">{{ report.totals.value|money }}</td><td class="num" data-total="adjustments">{{ report.totals.adjustments|money }}</td><td class="num" data-total="committed">{{ report.totals.committed|money }}</td><td class="num" data-total="settled">{{ report.totals.settled|money }}</td><td class="num" data-total="paid">{{ report.totals.paid|money }}</td><td class="num" data-paid-share>{{ report.totals.paid_share_label }}</td><td></td></tr></tfoot></table>
+</section>
+
+<section id="groups">
+  <h2>{% translate "By unit and supplier" %}</h2>
+  {% for table in report.group_tables %}
+  <h3 style="margin:8px 0 4px">{{ table.title }}</h3>
+  <table class="data"><thead><tr><th data-sort="text">{{ table.label }}</th><th data-sort="num" class="num">{% translate "Contracts" %}</th><th data-sort="num" class="num">{% translate "Active" %}</th><th data-sort="num" class="num">{% translate "Requiring action" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="num" class="num">{% translate "Committed" %}</th><th data-sort="num" class="num">{% translate "Recognized obligations" %}</th><th data-sort="num" class="num">{% translate "Paid" %}</th></tr></thead>
+    <tbody>{% for group in table.rows %}<tr><td>{{ group.name }}{% if group.detail %} — {{ group.detail }}{% endif %}</td><td class="num" data-v="{{ group.count }}">{{ group.count }}</td><td class="num" data-v="{{ group.active }}">{{ group.active }}</td><td class="num" data-v="{{ group.action }}">{{ group.action }}</td><td class="num" data-v="{{ group.value }}">{{ group.value|money }}</td><td class="num" data-v="{{ group.committed }}">{{ group.committed|money }}</td><td class="num" data-v="{{ group.settled }}">{{ group.settled|money }}</td><td class="num" data-v="{{ group.paid }}">{{ group.paid|money }}</td></tr>{% endfor %}</tbody></table>
+  {% endfor %}
+</section>
+
+<section id="pending">
+  <h2>{% translate "Record pending items" %} (<span data-count>{{ report.pending|length }}</span>)</h2>
+  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th>{% translate "Outstanding items" %}</th><th>{% translate "Financial inconsistencies" %}</th></tr></thead>
+    <tbody>{% for row in report.pending %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.unit }}</td><td>{{ row.supplier }}</td><td>{{ row.issues|join:"; " }}</td><td class="flag">{{ row.finance_warnings|join:" " }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No pending items in the records." %}</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<section id="register">
+  <h2>{% translate "Contract register" %} (<span data-count>{{ report.rows|length }}</span>)</h2>
+  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Subject matter" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="text">{% translate "Status" %}</th><th data-sort="text">{% translate "Phase" %}</th><th data-sort="num">{% translate "Start date" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num" class="num">{% translate "Amendments" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="text">{% translate "Managers" %}</th><th data-sort="text">{% translate "Reviewers" %}</th><th data-sort="text">{% translate "Procedures" %}</th></tr></thead>
+    <tbody>{% for row in report.rows %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}{% if row.tax_id %}<br><small>{{ row.tax_id }}</small>{% endif %}</td><td>{{ row.object }}</td><td>{{ row.unit }}</td><td>{{ row.status_label }}</td><td>{{ row.phase_label }}</td><td data-v="{{ row.start_date|date:'Y-m-d' }}">{{ row.start_date|localized_date }}</td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td class="num" data-v="{{ row.amendments }}">{{ row.amendments }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td>{{ row.managers|join:"; "|default:"—" }}</td><td>{{ row.reviewers|join:"; "|default:"—" }}</td><td>{{ row.procurement_process|default:"—" }}{% if row.payment_process %}<br><small>{{ row.payment_process }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="13">{% translate "No information for the selected filters." %}</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<section id="closed">
+  <h2>{% blocktranslate with days=report.recently_closed_days %}Closed in the last {{ days }} days{% endblocktranslate %} ({{ report.recently_closed|length }})</h2>
+  <p class="lead">{% translate "Closed contracts are not part of the figures above." %}</p>
+  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Subject matter" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num">{% translate "Closed on" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="num" class="num">{% translate "Paid" %}</th></tr></thead>
+    <tbody>{% for row in report.recently_closed %}<tr><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.object|truncatechars:90 }}</td><td>{{ row.unit }}</td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td data-v="{{ row.closed_on|date:'Y-m-d' }}">{{ row.closed_on|localized_date }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td class="num" data-v="{{ row.paid }}">{{ row.paid|money }}</td></tr>{% empty %}<tr><td colspan="8">{% blocktranslate with days=report.recently_closed_days %}No contract closed in the last {{ days }} days.{% endblocktranslate %}</td></tr>{% endfor %}</tbody></table>
+</section>
+</main>
+{% if interactive %}
+<div id="tip" hidden></div>
+{{ facets|json_script:"report-data" }}
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("report-data").textContent);
+  const controls = [...document.querySelectorAll("[data-filter]")];
+  const unitGroups = new Map(Object.entries(data.unit_groups));
+  // Group every thousand, as the server's formatting does even where the locale skips 4-digit grouping (es).
+  const money = new Intl.NumberFormat(document.documentElement.lang || "en", { style: "currency", currency: data.currency, useGrouping: "always" });
+  const share = new Intl.NumberFormat(document.documentElement.lang || "en", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: "always" });
+  const selection = document.getElementById("selection");
+  const value = (name) => document.querySelector(`[data-filter="${name}"]`)?.value || "";
+  // Monetary JSON values are integer minor units, carried as strings to preserve every cent.
+  const sum = (contracts, key) => contracts.reduce((total, contract) => total + BigInt(contract[key] ?? "0"), 0n);
+  function decimal(amount, digits) {
+    const sign = amount < 0n ? "-" : "";
+    const text = (amount < 0n ? -amount : amount).toString().padStart(digits + 1, "0");
+    return sign + (digits ? `${text.slice(0, -digits)}.${text.slice(-digits)}` : text);
+  }
+  const formatMoney = (amount) => money.format(decimal(amount, data.currency_digits));
+  function formatShare(paid, base) {
+    if (base === 0n) return "—";
+    const numerator = (paid < 0n ? -paid : paid) * 1000n;
+    const denominator = base < 0n ? -base : base;
+    const tenths = (2n * numerator + denominator) / (2n * denominator);
+    const signed = (paid < 0n) !== (base < 0n) ? -tenths : tenths;
+    return `${share.format(decimal(signed, 1))}%`;
+  }
+
+  function matches(contract) {
+    const query = value("q").trim().toLowerCase();
+    if (query && !contract.text.includes(query)) return false;
+    return controls.every((control) => {
+      const key = control.dataset.filter;
+      if (key === "q" || !control.value) return true;
+      if (key === "unit" && unitGroups.has(control.value)) return unitGroups.get(control.value).includes(contract.unit);
+      return contract[key] === control.value;
+    });
+  }
+
+  function apply() {
+    const shown = data.contracts.filter(matches);
+    const visible = new Set(shown.map((contract) => contract.id));
+    document.querySelectorAll("tr[data-id]").forEach((row) => { row.hidden = !visible.has(row.dataset.id); });
+    document.querySelectorAll("section").forEach((section) => {
+      const counter = section.querySelector("[data-count]");
+      if (counter) counter.textContent = section.querySelectorAll("tr[data-id]:not([hidden])").length;
+    });
+    const total = sum(shown, "value");
+    selection.textContent = selection.dataset.template.replace("{shown}", shown.length).replace("{total}", data.contracts.length).replace("{value}", formatMoney(total));
+    document.querySelectorAll("#finance [data-total]").forEach((cell) => {
+      cell.textContent = formatMoney(sum(shown, cell.dataset.total));
+    });
+    // As in the report's overview, payments on unvalued contracts have no percentage base.
+    const valued = shown.filter((contract) => contract.value !== null);
+    const base = sum(valued, "value") + sum(valued, "adjustments");
+    document.querySelector("#finance [data-paid-share]").textContent = formatShare(sum(valued, "paid"), base);
+    document.querySelectorAll("[data-facet]").forEach((card) => {
+      const active = value(card.dataset.facet);
+      card.querySelectorAll("[data-key]").forEach((mark) => {
+        const includesUnit = card.dataset.facet === "unit" && unitGroups.get(mark.dataset.key)?.includes(active);
+        mark.classList.toggle("dim", Boolean(active) && mark.dataset.key !== active && !includesUnit);
+      });
+    });
+  }
+
+  document.querySelectorAll("[data-facet] [data-key]").forEach((mark) => mark.addEventListener("click", () => {
+    const control = document.querySelector(`[data-filter="${mark.closest("[data-facet]").dataset.facet}"]`);
+    const key = mark.dataset.key;
+    if (!control || ![...control.options].some((option) => option.value === key)) return;
+    control.value = control.value === key ? "" : key;
+    apply();
+  }));
+  controls.forEach((control) => control.addEventListener("input", apply));
+  document.querySelector("[data-clear]").addEventListener("click", () => { controls.forEach((control) => { control.value = ""; }); apply(); });
+
+  const tip = document.getElementById("tip");
+  document.addEventListener("mousemove", (event) => {
+    const mark = event.target.closest?.("[data-tip]");
+    if (!mark) { tip.hidden = true; return; }
+    tip.textContent = mark.dataset.tip;
+    tip.hidden = false;
+    tip.style.left = `${Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${event.clientY + 14}px`;
+  });
+
+  document.querySelectorAll("th[data-sort]").forEach((header) => header.addEventListener("click", () => {
+    const table = header.closest("table");
+    const index = [...header.parentNode.children].indexOf(header);
+    const ascending = header.getAttribute("aria-sort") !== "ascending";
+    table.querySelectorAll("th[aria-sort]").forEach((other) => other.removeAttribute("aria-sort"));
+    header.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+    const key = (row) => {
+      const cell = row.children[index];
+      const raw = cell?.dataset.v ?? cell?.textContent.trim() ?? "";
+      return header.dataset.sort === "num" ? (raw === "" ? null : raw) : raw.toLowerCase();
+    };
+    const body = table.tBodies[0];
+    const rows = [...body.rows].filter((row) => row.children.length === header.parentNode.children.length);
+    rows.sort((left, right) => {
+      const a = key(left), b = key(right);
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      const order = header.dataset.sort === "num" && !isNaN(a) && !isNaN(b) ? Number(a) - Number(b) : String(a).localeCompare(String(b));
+      return ascending ? order : -order;
+    });
+    rows.forEach((row) => body.appendChild(row));
+  }));
+  // Section titles land just below the frozen bar, whatever height it wraps to.
+  const topbar = document.querySelector(".topbar");
+  const fitTopbar = () => document.documentElement.style.setProperty("--topbar", `${topbar.offsetHeight}px`);
+  new ResizeObserver(fitTopbar).observe(topbar);
+  apply();
+})();
+</script>
+{% endif %}
+</body>
+</html>{% endlocalize %}
