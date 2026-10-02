@@ -254,8 +254,8 @@ def export_appropriations(request: HttpRequest) -> HttpResponse:
             row["appropriation"].unit.code,
             row["appropriation"].funding_source,
             row["appropriation"].expense_nature,
-            *(float(row[key]) for key in ("initial", "movements", "authorized", "planned")),
-            *(float(row[key]) for key in ("committed", "settled", "paid", "available")),
+            *(row[key] for key in ("initial", "movements", "authorized", "planned")),
+            *(row[key] for key in ("committed", "settled", "paid", "available")),
         ]
         for row in rows
     ]
@@ -469,12 +469,12 @@ def export_projection(request: HttpRequest) -> HttpResponse:
         [
             groups[row["group"]],
             row["label"],
-            *(float(cell["value"]) for cell in row["cells"]),
-            float(row["total"]),
+            *(cell["value"] for cell in row["cells"]),
+            row["total"],
         ]
         for row in data["rows"]
     ]
-    rows.append([gettext("Total"), "", *(float(total) for total in data["totals"]), float(data["total"])])
+    rows.append([gettext("Total"), "", *data["totals"], data["total"]])
     headers = [
         gettext("Origin"),
         gettext("Item"),

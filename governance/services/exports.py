@@ -18,7 +18,7 @@ from core.permissions import (
     authorized_queryset,
     has_action_capability,
 )
-from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
+from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer, xlsx_cell
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
 HEADERS = [
@@ -142,7 +142,7 @@ def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None) -> byte
     sheet = workbook.create_sheet(str(title or gettext("Contracts"))[:31])
     sheet.append(neutralize_spreadsheet_row(str(header) for header in headers))
     for row in rows:
-        sheet.append(neutralize_spreadsheet_row(row))
+        sheet.append([xlsx_cell(value) for value in row])
     output = io.BytesIO()
     workbook.save(output)
     return output.getvalue()

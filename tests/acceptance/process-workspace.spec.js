@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { PASSWORD, reveal } = require('./helpers');
+const { PASSWORD, endsWith, expectPage, hrefTo, reveal } = require('./helpers');
 
 for (const [language, createLabel, childLabel] of [
   ['en', 'New process', 'Add child'],
@@ -16,7 +16,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('[name=username]').fill('bruno.governanca');
       await page.locator('[name=password]').fill(PASSWORD);
       await page.locator('.login-card button[type=submit]').click();
-      await expect(page).toHaveURL(/\/manage\/tasks\/$/);
+      await expectPage(page, '/manage/tasks/');
       originalLanguage = await page.locator('#language-select').inputValue();
       // Capture the original selection before changing the authenticated preference.
       const languageMenu = page.locator('details').filter({ has: page.locator('#language-select') });
@@ -24,7 +24,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('#language-select').selectOption(language);
       await page.locator('.language-selector button[type=submit]').click();
       await expect(page.locator('html')).toHaveAttribute('lang', language);
-      const catalogLink = page.locator('a[href="/manage/portfolio/processes/"]').first();
+      const catalogLink = page.locator(`a${hrefTo('/manage/portfolio/processes/')}`).first();
       if (!(await catalogLink.isVisible())) {
         await page.locator('details').filter({ has: catalogLink }).locator('summary').first().click();
       }
@@ -56,7 +56,7 @@ for (const [language, createLabel, childLabel] of [
       await fill(`PR-${suffix}`, `Child process ${suffix}`);
       await page.locator('.form-actions-sticky button[type=submit]').click();
       await expect(page.locator('h1')).toHaveText(`Child process ${suffix}`);
-      await expect(page.locator('nav a').filter({ hasText: `Process group ${suffix}` })).toHaveAttribute('href', new URL(groupUrl).pathname);
+      await expect(page.locator(`nav a${hrefTo(new URL(groupUrl).pathname)}`).filter({ hasText: `Process group ${suffix}` })).toHaveCount(1);
       for (const width of [1440, 768, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         const report = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
@@ -69,7 +69,7 @@ for (const [language, createLabel, childLabel] of [
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
-      await page.locator('#improvement a[href$="/start/"]').click();
+      await page.locator(`#improvement a${endsWith("href", "/start/")}`).click();
       await expect(page.locator('[name=title]')).toHaveValue(`Child process ${suffix}`);
       await page.locator('.form-actions-sticky button[type=submit]').click();
       await expect(page.locator('nav[aria-label]').filter({ has: page.locator('[aria-current="step"]') })).toBeVisible();

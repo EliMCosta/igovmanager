@@ -145,6 +145,22 @@ def pytest_collection_modifyitems(config, items):
                 )
             unavailable.add("postgres")
         (deselected if unavailable else selected).append(item)
+    if connection.vendor != "sqlite":
+        from tests.support.planning_workspace import _transactional
+
+        # No migrated template outside SQLite: a transactional test's flush would leave the next
+        # one without data-migration rows (reference values), and mixing serialized and plain
+        # flushes duplicates content types. Reload the serialized migrated state before every
+        # transactional test instead; pytest-django runs them after the rest.
+        for item in selected:
+            if _transactional(item):
+                marker = item.get_closest_marker("django_db")
+                options = {
+                    **(marker.kwargs if marker else {}),
+                    "transaction": True,
+                    "serialized_rollback": True,
+                }
+                item.add_marker(pytest.mark.django_db(**options), append=False)
     items[:] = selected
     config.hook.pytest_deselected(items=deselected)
 

@@ -31,14 +31,14 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.locator('#id_level_1_code').fill('level_1_code');
   await page.locator('#id_level_1_name').fill('level_1_name');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page).toHaveURL(/acquisition-catalogs\/$/);
+  await expect(page).toHaveURL(url => url.pathname === "/manage/acquisition-catalogs/");
   await uploadAndPublish(`Original browser item ${suffix}`);
   await page.goto(`/manage/acquisition-items/new/?contract=${contractId}&q=${encodeURIComponent(`Original browser item ${suffix}`)}`);
   await page.getByRole('link', { name: 'Select 001', exact: true }).click();
   await page.locator('#id_reference_date').fill('2026-09-16');
   await page.locator('#id_description').fill(`Acquisition browser ${suffix}`);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page).toHaveURL(/acquisition-items\/\?contract=/);
+  await expect(page).toHaveURL(url => url.pathname === "/manage/acquisition-items/" && url.searchParams.get("contract") === contractId);
   await expect(page.getByText(`Original browser item ${suffix}`, { exact: false }).first()).toBeVisible();
   const versionUrl = await uploadAndPublish(`Replacement browser item ${suffix}`);
   await page.getByRole('link', { name: 'Reconcile classifications', exact: true }).click();

@@ -2,14 +2,17 @@ from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from tests.support.project_workspace import project_setup as project_setup
+from tests.support.project_workspace import project_setup as _project_setup
 from tests.support.project_workspace import task_for
-from work.models import Task, TaskDependency
-from work.msproject import export_project, import_project
+from work.models import ProjectMember, Task, TaskDependency
+from work.msproject import NAMESPACE, export_project, import_project
+from work.services import create_task
 
+project_setup = _project_setup
 pytestmark = pytest.mark.django_db
 
 
@@ -101,3 +104,127 @@ def test_automatic_root_delivery_reads_in_the_viewer_language(project_setup):  #
     assert root.title in _main_delivery_titles()
     with translation.override("en"):
         assert root.display_title == "Main delivery"
+
+
+def _xml(tasks, resources="", assignments=""):
+    return (
+        f'<Project xmlns="{NAMESPACE}"><Title>Imported schedule</Title><Tasks>{tasks}</Tasks>'
+        f"<Resources>{resources}</Resources><Assignments>{assignments}</Assignments></Project>"
+    ).encode()
+
+
+@pytest.mark.parametrize("uid", ["1", " 1 ", "", None])
+def test_xml_rejects_duplicate_or_missing_task_uids_without_changing_the_project(project_setup, client, uid):
+    actor, project = project_setup
+    task_for(actor, project, "Existing task")
+    content = _xml(
+        "<Task><UID>1</UID><Name>First task</Name></Task>"
+        f"<Task>{'<UID>' + uid + '</UID>' if uid is not None else ''}<Name>Second task</Name></Task>"
+        "<Task><UID>2</UID><Name>Dependent task</Name>"
+        "<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type></PredecessorLink></Task>"
+    )
+    before = set(project.tasks.values_list("pk", flat=True))
+    client.force_login(actor)
+    response = client.post(
+        reverse("management:project-msproject-import", args=[project.pk]),
+        {"file": SimpleUploadedFile("ambiguous.xml", content, content_type="application/xml")},
+    )
+    assert response.status_code == 200
+    assert "missing or duplicate UID" in response.content.decode()
+    assert set(project.tasks.values_list("pk", flat=True)) == before
+    assert not TaskDependency.objects.filter(successor__project=project).exists()
+
+
+@pytest.mark.parametrize("field", ["PercentComplete", "LinkLag"])
+@pytest.mark.parametrize("value", ["INF", "-INF", "NaN", "1e309"])
+def test_xml_nonfinite_numbers_are_form_errors_and_leave_tasks_unchanged(project_setup, client, field, value):
+    actor, project = project_setup
+    content = _xml(
+        "<Task><UID>1</UID><Name>Predecessor</Name></Task>"
+        "<Task><UID>2</UID><Name>Invalid numeric</Name>"
+        + (f"<PercentComplete>{value}</PercentComplete>" if field == "PercentComplete" else "")
+        + "<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type>"
+        + (f"<LinkLag>{value}</LinkLag>" if field == "LinkLag" else "")
+        + "</PredecessorLink></Task>"
+    )
+    before = set(project.tasks.values_list("pk", flat=True))
+    client.force_login(actor)
+    response = client.post(
+        reverse("management:project-msproject-import", args=[project.pk]),
+        {"file": SimpleUploadedFile("invalid.xml", content, content_type="application/xml")},
+    )
+    assert response.status_code == 200
+    assert "Invalid numeric has invalid values" in response.content.decode()
+    assert set(project.tasks.values_list("pk", flat=True)) == before
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_xml_roundtrip_preserves_homonymous_assignees_or_rejects_ambiguous_legacy_names(
+    project_setup, user_factory, legacy
+):
+    from xml.etree.ElementTree import fromstring, tostring
+
+    actor, project = project_setup
+    second = user_factory(role=actor.role_assignments.get().role)
+    for person in (actor, second):
+        person.first_name, person.last_name = "Common", "Name"
+        person.save(update_fields=["first_name", "last_name"])
+    ProjectMember.objects.create(project=project, user=second, added_by=actor)
+    first = task_for(actor, project, "First person's work")
+    other = create_task(
+        actor=actor,
+        project=project,
+        title="Second person's work",
+        assignee=second,
+        parent=first.parent,
+        start_date=first.start_date,
+        due_date=first.due_date,
+    )
+    content = export_project(actor=actor, project=project)
+    before = set(project.tasks.values_list("pk", flat=True))
+    if legacy:
+        root = fromstring(content)
+        for resource in root.iter(f"{{{NAMESPACE}}}Resource"):
+            code = resource.find(f"{{{NAMESPACE}}}Code")
+            if code is not None:
+                resource.remove(code)
+        with pytest.raises(ValidationError, match="matches more than one project member"):
+            import_project(actor=actor, project=project, content=tostring(root))
+        assert set(project.tasks.values_list("pk", flat=True)) == before
+    else:
+        result = import_project(actor=actor, project=project, content=content)
+        imported = project.tasks.exclude(pk__in=before)
+        assert imported.get(title=first.title).assignee_id == actor.pk
+        assert imported.get(title=other.title).assignee_id == second.pk
+        assert result["tasks"] == imported.count()
+
+
+def test_xml_resource_codes_cannot_assign_an_inactive_or_outside_project_user(project_setup, user_factory):
+    actor, project = project_setup
+    outsider = user_factory(role=actor.role_assignments.get().role)
+    content = _xml(
+        "<Task><UID>1</UID><Name>Outside assignment</Name></Task>",
+        f"<Resource><UID>1</UID><Name>{actor.username}</Name><Code>govtic:{outsider.username}</Code></Resource>",
+        "<Assignment><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID></Assignment>",
+    )
+    before = set(project.tasks.values_list("pk", flat=True))
+    for member in (False, True):
+        if member:
+            ProjectMember.objects.create(project=project, user=outsider, added_by=actor)
+            outsider.is_active = False
+            outsider.save(update_fields=["is_active"])
+        with pytest.raises(ValidationError, match="not an active project member"):
+            import_project(actor=actor, project=project, content=content)
+        assert set(project.tasks.values_list("pk", flat=True)) == before
+
+
+def test_external_xml_with_an_unrelated_resource_code_keeps_unique_name_matching(project_setup):
+    actor, project = project_setup
+    content = _xml(
+        "<Task><UID>1</UID><Name>External task</Name></Task>",
+        f"<Resource><UID>1</UID><Name>{actor.username}</Name><Code>EXT-001</Code></Resource>",
+        "<Assignment><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID></Assignment>",
+    )
+    result = import_project(actor=actor, project=project, content=content)
+    assert project.tasks.get(title="External task").assignee_id == actor.pk
+    assert result["tasks"] == 2

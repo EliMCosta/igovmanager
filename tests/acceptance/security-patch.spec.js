@@ -10,7 +10,11 @@ async function login(page, name, password='SecurityBrowser!2026') {
   await page.goto('/account/login/');
   await page.locator('[name=username]').fill(`security.${name}`);
   await page.locator('[name=password]').fill(password);
-  await page.getByRole('button', {name:'Sign in', exact:true}).click();
+  // Wait for the login POST so a following navigation cannot abort it.
+  await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/account/login/'),
+    page.getByRole('button', {name:'Sign in', exact:true}).click(),
+  ]);
 }
 async function csrf(page) {
   return (await page.context().cookies()).find(cookie => cookie.name === 'csrftoken').value;
@@ -78,14 +82,14 @@ test('imports render and export admission rejects a third pending job', async ({
   await login(page, 'operator');
   await page.goto('/manage/operation/imports/create/');
   await expect(page.locator('input[type=file]')).toBeVisible();
+  // security.seed.py leaves two exports pending; HTML admission warns and redirects to the list.
   const headers = {'X-CSRFToken':await csrf(page)};
-  for(let i=0;i<2;i++) {
-    const response = await page.request.post('/manage/operation/exports/create/CSV/', {headers, maxRedirects:0});
-    expect(response.status()).toBe(302);
-  }
   const blocked = await page.request.post('/manage/operation/exports/create/CSV/', {headers, maxRedirects:0});
-  expect(blocked.status()).toBe(429);
-  expect(blocked.headers()['retry-after']).toBeTruthy();
+  expect(blocked.status()).toBe(302);
+  expect(new URL(blocked.headers().location, page.url()).pathname).toBe('/manage/operation/exports/');
+  await page.goto('/manage/operation/exports/');
+  await expect(page.getByRole('alert').filter({hasText:'Too many requests in progress. Try again in 1 minute.'})).toBeVisible();
+  await expect(page.locator('main tbody tr')).toHaveCount(2);
 });
 
 test('CSV import commits through staging and worker confirmation', async ({page}) => {

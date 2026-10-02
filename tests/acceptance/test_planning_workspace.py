@@ -22,6 +22,39 @@ from work.models import PlanningActionProjectLink
 planning_case = _fixture_planning_case
 
 
+def _record_ledger_execution(cycle, unit, today):
+    """Commit and recognize 25,000 of the approved 50,000 tactical budget item, as finance would."""
+    from decimal import Decimal
+
+    from governance.models import BudgetAppropriation, FinancialEntry, PlanningBudgetItem, Supplier
+
+    item = PlanningBudgetItem.objects.get(
+        plan_revision__plan__cycle=cycle,
+        plan_revision__state="APPROVED",
+        category="Sustainment",
+    )
+    appropriation = BudgetAppropriation.objects.create(
+        fiscal_year=item.fiscal_year,
+        unit_id=unit,
+        code="IT-SUSTAINMENT",
+        name="IT sustainment",
+        initial_amount=Decimal("100000"),
+    )
+    supplier = Supplier.objects.create(legal_name="Redundancy support supplier")
+    for entry_type, reference in (("COMMITMENT", "NE-BROWSER"), ("SETTLEMENT", "NL-BROWSER")):
+        FinancialEntry.objects.create(
+            supplier=supplier,
+            appropriation=appropriation,
+            budget_item=item,
+            description="Redundancy support services",
+            entry_type=entry_type,
+            amount=Decimal("25000"),
+            reference=reference,
+            occurred_on=today,
+            fiscal_year=item.fiscal_year,
+        )
+
+
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
 @pytest.mark.parametrize("mode", ["CONSOLIDATED", "SEPARATE"])
@@ -105,6 +138,10 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
     result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     cycle = PlanningCycle.objects.get(code=payload["code"])
+    _record_ledger_execution(cycle, payload["unit"], today)
+    payload.update(stage="monitoring", **json.loads(result.stdout.strip().splitlines()[-1]))
+    result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
     approved = ICTPlanRevision.objects.get(
         plan__cycle=cycle, plan__kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED"
     )

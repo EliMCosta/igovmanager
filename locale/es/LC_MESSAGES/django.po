@@ -39446,3 +39446,18 @@ msgstr[1] "{count} contratos con inconsistencias financieras no están incluidos
 #: governance/services/contract_report.py
 msgid "Negative values cannot be shown in a pie chart. See the amounts in the table."
 msgstr "Los valores negativos no se pueden representar en un gráfico circular. Consulte los importes en la tabla."
+
+
+#, python-format
+msgid "Task %(task)s has a missing or duplicate UID."
+msgstr "La tarea %(task)s tiene un UID ausente o duplicado."
+
+
+#, python-format
+msgid "Resource %(resource)s is not an active project member."
+msgstr "El recurso %(resource)s no es un integrante activo del proyecto."
+
+
+#, python-format
+msgid "Resource %(resource)s matches more than one project member. Use the resource code from a GovTIC export."
+msgstr "El recurso %(resource)s corresponde a más de un integrante del proyecto. Use el código del recurso de una exportación de GovTIC."

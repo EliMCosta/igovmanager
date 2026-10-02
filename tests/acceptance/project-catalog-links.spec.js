@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { hrefTo } = require('./helpers');
 
 for (const width of [1440, 768, 390]) {
   for (const theme of ['light', 'dark']) {
@@ -45,8 +46,8 @@ for (const width of [1440, 768, 390]) {
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
         await page.goto(`${base}/`);
-        await expect(page.locator(`a[href="/manage/management/releases/${fixture.releases[0]}/"]`)).toBeVisible();
-        await expect(page.locator(`a[href="/manage/management/releases/${fixture.releases[1]}/"]`)).toHaveCount(0);
+        await expect(page.locator(`a${hrefTo(`/manage/management/releases/${fixture.releases[0]}/`)}`)).toBeVisible();
+        await expect(page.locator(`a${hrefTo(`/manage/management/releases/${fixture.releases[1]}/`)}`)).toHaveCount(0);
         await page.screenshot({ path: testInfo.outputPath('catalog-overview.png'), fullPage: true });
         await page.goto(`${base}/edit/`);
         await version.uncheck();

@@ -3,11 +3,14 @@ from __future__ import annotations
 import csv
 import unicodedata
 from collections.abc import Iterable
+from decimal import Decimal
 from typing import Any
 
 from django.utils.functional import Promise
 
 FORMULA_PREFIXES = ("=", "+", "-", "@")
+# Spreadsheet applications keep numbers as doubles and show at most 15 significant digits.
+XLSX_EXACT_DIGITS = 15
 
 
 def neutralize_spreadsheet_cell(value: Any) -> Any:
@@ -30,6 +33,15 @@ def neutralize_spreadsheet_cell(value: Any) -> Any:
 
 def neutralize_spreadsheet_row(row: Iterable[Any]) -> list[Any]:
     return [neutralize_spreadsheet_cell(value) for value in row]
+
+
+def xlsx_cell(value: Any) -> Any:
+    """Neutralize an XLSX value; decimals a spreadsheet number can't hold exactly stay text."""
+    if isinstance(value, Decimal) and value.is_finite():
+        if len(value.normalize().as_tuple().digits) > XLSX_EXACT_DIGITS:
+            return str(value)
+        return float(value)
+    return neutralize_spreadsheet_cell(value)
 
 
 class CsvEcho:

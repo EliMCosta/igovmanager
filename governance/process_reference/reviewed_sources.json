@@ -158,7 +158,7 @@
   },
   "financial-reporting": {
     "governance/finance_models.py#FinancialForecast": "d7a5d4d7060d7923748fc638e6ed4d4cb5f0a37d04262f8118d9cb27a3575803",
-    "governance/management_views/finance.py#export_projection": "65d4b3cd225814c0d26f11c7268d238826b13c57ff8a6e79ff0ae86182859440",
+    "governance/management_views/finance.py#export_projection": "1798dea38e253408b599605ac0e820cfb996e807063c4c7272a53d9bf2cfb77f",
     "governance/services/finance.py#carried_over": "11f979c1867d62fa9fb48ea8da1e0bb6436d98700e4f30dc355e8adf5298d3d5",
     "governance/services/finance.py#projection": "c024584917f454cfaaacf89524a8f5e803c42b559dcbe77079f60615d1599041"
   },

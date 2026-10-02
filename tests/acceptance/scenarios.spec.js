@@ -3,6 +3,7 @@ const { expect, test } = require("@playwright/test");
 const {
   apiList,
   csrfToken,
+  endsWith,
   login,
   paginatedResults,
   resetSession,
@@ -52,7 +53,8 @@ test("dataset exposes valid states across all core workflows", async ({
     ["/manage/portfolio/processes/", "ACE-OPS"],
     ["/manage/portfolio/contracts/", "ACE-001"],
     ["/manage/management/strategy/ict-objectives/", "Improve digital service reliability"],
-    ["/manage/management/strategy/", "ACE-PLAN-2026"],
+    // The consolidated plan is institutional, listed apart from unit-scoped records.
+    ["/manage/management/strategy/?scope_content=institutional", "ACE-PLAN-2026"],
     ["/manage/management/risks/", "ACE-RISK-01"],
     ["/manage/governance/guiding-documents/", "PAD-ARQ-ACE-02"],
     ["/manage/management/changes/", "CHG-ACE-001"],
@@ -123,7 +125,7 @@ test("publication supports submission, return, and approval with segregation", a
   await row.getByRole("button", { name: "Prepare publication" }).click();
   const publicationUrl = page.url();
   const submission = page.locator(".workflow-action").filter({
-    has: page.locator('form[action$="/send/"]'),
+    has: page.locator(`form${endsWith("action", "/send/")}`),
   });
   const reviewer = submission.locator('select[name="reviewer"]');
   await expect(reviewer).not.toContainText("Gina Editorial");
@@ -179,7 +181,7 @@ test("approved planning passes editorial publication in the browser", async ({ p
   await page.locator(`form[action*="/PLAN/${plan.id}/"] button`).click();
   await expect(page.getByRole("heading", { name: "Public preview", exact: true })).toBeVisible();
   const submission = page.locator(".workflow-action").filter({
-    has: page.locator('form[action$="/send/"]'),
+    has: page.locator(`form${endsWith("action", "/send/")}`),
   });
   await submission.locator("summary").click();
   await submission.locator('select[name="reviewer"]').selectOption(String(publisher.id));

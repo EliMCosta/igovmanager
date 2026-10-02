@@ -198,6 +198,7 @@ from governance.models import (
     ServiceType,
     Supplier,
     SupplierEvaluation,
+    SupplierSanction,
     SupplierStatus,
     TopologyEdge,
 )
@@ -792,6 +793,7 @@ def _seed_contracts(context: SyntheticContext) -> None:
         ),
     )
     for key, legal_name, trade_name, root, status in supplier_definitions:
+        blocked = status == SupplierStatus.BLOCKED
         context.suppliers[key] = _checked(
             Supplier,
             legal_name=legal_name,
@@ -799,6 +801,8 @@ def _seed_contracts(context: SyntheticContext) -> None:
             tax_id=_cnpj(root),
             tax_country="BR",
             status=status,
+            sanction=SupplierSanction.BARRED if blocked else "",
+            sanction_reason="Synthetic sanction for the reconciliation scenario." if blocked else "",
             category=supplier_category,
             service_contact=f"atendimento.{key}@example.invalid",
             escalation_contact=f"gestao.{key}@example.invalid",

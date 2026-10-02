@@ -165,10 +165,15 @@ def snapshot():
                 "SELECT count(*) FROM core_backgroundjob WHERE status IN ('PENDING','RUNNING','RETRY') AND run_at <= now()"
             )
         )
+        # The seed's DEAD performance.fixture rows are deliberate history, not failures.
+        if int(
+            sql(
+                "SELECT count(*) FROM core_backgroundjob WHERE status='DEAD' AND job_type<>'performance.fixture'"
+            )
+        ):
+            raise RuntimeError("Resolve failed fixture jobs before taking a snapshot")
         if pending == 0:
             break
-        if int(sql("SELECT count(*) FROM core_backgroundjob WHERE status='DEAD'")):
-            raise RuntimeError("Resolve failed fixture jobs before taking a snapshot")
         print(f"Waiting for {pending} fixture jobs", flush=True)
         time.sleep(5)
     else:
@@ -257,7 +262,7 @@ def sample():
         result["containers"][service] = fields
     result["database"] = json.loads(
         sql(
-            "SELECT json_build_object('connections',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()),'waiting_locks',(SELECT count(*) FROM pg_locks WHERE NOT granted),'pending',(SELECT count(*) FROM core_backgroundjob WHERE status IN ('PENDING','RUNNING','RETRY')),'dead',(SELECT count(*) FROM core_backgroundjob WHERE status='DEAD'),'oldest_due_seconds',(SELECT coalesce(extract(epoch FROM now()-min(run_at)),0) FROM core_backgroundjob WHERE status IN ('PENDING','RETRY') AND run_at<=now()))"
+            "SELECT json_build_object('connections',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()),'waiting_locks',(SELECT count(*) FROM pg_locks WHERE NOT granted),'pending',(SELECT count(*) FROM core_backgroundjob WHERE status IN ('PENDING','RUNNING','RETRY')),'dead',(SELECT count(*) FROM core_backgroundjob WHERE status='DEAD' AND job_type<>'performance.fixture'),'oldest_due_seconds',(SELECT coalesce(extract(epoch FROM now()-min(run_at)),0) FROM core_backgroundjob WHERE status IN ('PENDING','RETRY') AND run_at<=now()))"
         )
     )
     return result

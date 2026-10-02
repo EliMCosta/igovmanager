@@ -365,6 +365,54 @@ def test_pipeline_spreads_from_the_expected_start_until_awarded(planning_case):
     assert finance._pipeline_rows(manager, year) == []
 
 
+@pytest.mark.parametrize("currency", ["JPY", "BRL", "KWD", "CLF"])
+@pytest.mark.parametrize("start_month", [1, 7, 12])
+@pytest.mark.parametrize("amount", [1, 100])
+def test_pipeline_reconciles_allocations_in_currency_units(planning_case, currency, start_month, amount):
+    from core.localization import money_quantum, organization_locale
+    from core.models import GovernanceSettings
+    from tests.support.planning_value import investment, procurement
+
+    manager, *_ = planning_case
+    profile = GovernanceSettings.load()
+    profile.currency = currency
+    with organization_locale(profile, language="en"):
+        _, assessment, *_ = investment(planning_case)
+        record = procurement(planning_case, assessment, amount=amount)
+        year = record.allocations.get().fiscal_year
+        m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year, start_month, 10))
+        [row] = finance._pipeline_rows(manager, year)
+        assert all(cell["value"] == 0 for cell in row["cells"][: start_month - 1])
+        values = [cell["value"] for cell in row["cells"][start_month - 1 :]]
+        assert sum(values) == record.allocations.get().amount == Decimal(amount)
+        assert all(value >= 0 and value % money_quantum() == 0 for value in values)
+        assert max(values) - min(values) <= money_quantum()
+
+
+def test_pipeline_projection_and_xlsx_keep_the_allocated_total(planning_case, client):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from tests.support.planning_value import investment, procurement
+
+    manager, *_ = planning_case
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment, amount=100)
+    year = record.allocations.get().fiscal_year
+    m.PlanningProcurement.objects.filter(pk=record.pk).update(expected_start=date(year, 1, 1))
+    data = finance.projection(manager, year, finance.ACCRUAL)
+    row = next(row for row in data["rows"] if row["key"] == ("pipeline", record.pk))
+    assert row["total"] == Decimal("100")
+    client.force_login(manager)
+    response = client.get(reverse("management:finance-export-projection"), {"year": year, "basis": "accrual"})
+    assert response.status_code == 200
+    sheet = load_workbook(BytesIO(response.content), data_only=True).worksheets[-1]
+    exported = next(row for row in sheet.iter_rows(values_only=True) if row[1] == record.title)
+    assert sum(Decimal(str(value)) for value in exported[2:14]) == Decimal("100")
+    assert Decimal(str(exported[-1])) == Decimal("100")
+
+
 def test_plan_execution_reads_the_ledger_including_direct_expenses(planning_case, unit):
     from governance.management_views.planning import _MONITORING_FORMS
     from governance.services.contracts import item_totals
@@ -413,6 +461,36 @@ def test_csv_import_previews_then_records_all_rows(unit, user_factory):
     assert appropriation.committed() == Decimal("100")
 
 
+@pytest.mark.parametrize("delimiter", [";", ","])
+@pytest.mark.parametrize("commit", [False, True])
+def test_financial_csv_rejects_normalized_duplicate_headers_without_posting(
+    unit, user_factory, delimiter, commit
+):
+    appropriation = _appropriation(unit)
+    m.Supplier.objects.create(legal_name="Direct supplier", tax_id="TAX-1", tax_country="US")
+    actor = user_factory(role=Role.BUDGET_MANAGER, unit=unit)
+    content = (
+        delimiter.join(
+            [
+                "entry_type",
+                "reference",
+                "occurred_on",
+                "amount",
+                " AMOUNT ",
+                "supplier_tax_id",
+                "description",
+                "appropriation",
+            ]
+        )
+        + "\n"
+        + delimiter.join(["COMMITMENT", "DUP-1", str(TODAY), "100", "999", "TAX-1", "Licences", "IT-01"])
+    ).encode()
+    with pytest.raises(ValidationError, match="duplicate columns"):
+        finance_imports.import_entries(actor, content, commit=commit)
+    assert not m.FinancialEntry.objects.exists()
+    assert appropriation.committed() == 0
+
+
 def test_pages_render_for_the_budget_manager(unit, user_factory, client):
     appropriation = _appropriation(unit)
     contract = _contract(unit)
@@ -448,6 +526,32 @@ def test_pages_render_for_the_budget_manager(unit, user_factory, client):
     )
     assert response.status_code == 302
     assert m.FinancialForecast.objects.get(contract=contract).period == date(YEAR, 5, 1)
+
+
+def test_appropriation_xlsx_keeps_cents_of_amounts_beyond_spreadsheet_precision(unit, user_factory, client):
+    from io import BytesIO
+    from unittest.mock import patch
+
+    from openpyxl import load_workbook
+
+    from governance.services import finance
+
+    # SQLite stores decimals as doubles, so feed the exact amounts PostgreSQL would return.
+    amounts = {"IT-01": "100000000000000.01", "IT-02": "999999999999999.99", "IT-03": "1000.10"}
+    keys = ("initial", "movements", "authorized", "planned", "committed", "settled", "paid", "available")
+    rows = [
+        {"appropriation": _appropriation(unit, code=code), **dict.fromkeys(keys, Decimal(amount))}
+        for code, amount in amounts.items()
+    ]
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    with patch.object(finance, "appropriation_rows", return_value=rows):
+        workbook = client.get(reverse("management:finance-export-appropriations") + f"?year={YEAR}")
+    sheet = list(load_workbook(BytesIO(workbook.content)).active.values)
+    initial = sheet[0].index("Initial")
+    assert {row[0]: Decimal(str(row[initial])) for row in sheet[1:]} == {
+        code: Decimal(amount) for code, amount in amounts.items()
+    }
+    assert isinstance(sheet[3][initial], float)
 
 
 def test_entry_export_keeps_the_origin_and_finance_off_hides_the_schedule(unit, user_factory, client):

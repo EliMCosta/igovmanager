@@ -10,8 +10,12 @@ async function loadTranslations(page) {
   expect(home.status()).toBe(200);
   const locale = (await home.text()).match(/<script id="locale-config"[^>]*>([\s\S]*?)<\/script>/);
   expect(locale).not.toBeNull();
-  const config = JSON.stringify(JSON.parse(locale[1]));
-  const content = `${await response.text()}\nwindow.govticLocale = Object.freeze(${config});`;
+  const service = await page.request.get("/static/js/localization.js");
+  expect(service.status()).toBe(200);
+  // Run the real localization service against the page's locale-config payload.
+  const config = JSON.stringify(JSON.stringify(JSON.parse(locale[1])));
+  const element = `{ getElementById: () => ({ textContent: ${config} }) }`;
+  const content = `${await response.text()}\n((document) => {${await service.text()}})(${element});`;
   await page.addInitScript({ content });
   await page.addScriptTag({ content });
 }
@@ -34,8 +38,32 @@ async function login(page, username, { totp = "" } = {}) {
   await response.finished();
 }
 
+// Scoped pages carry the analysis context in the querystring (core/unit_scope.py).
+const DEFAULT_SCOPE = { scope_unit: "all", scope_mode: "subtree", scope_content: "local" };
+
+// Compare the path (string or RegExp) and the complete set of query parameters, in any order.
+async function expectPage(page, pathname, params = DEFAULT_SCOPE) {
+  await expect(page).toHaveURL(url => {
+    const entries = [...url.searchParams];
+    const path = typeof pathname === "string" ? url.pathname === pathname : pathname.test(url.pathname);
+    return path && entries.length === Object.keys(params).length &&
+      entries.every(([key, value]) => params[key] === value);
+  });
+}
+
+// Attribute selectors for scope links, which may append the analysis context querystring.
+const hrefTo = path => `:is([href="${path}"], [href^="${path}?"])`;
+const endsWith = (attribute, suffix) => `:is([${attribute}$="${suffix}"], [${attribute}*="${suffix}?"])`;
+
+// Unit-less (institutional) records are listed under the "Institutional context" tab of collection pages.
+async function showInstitutionalContext(page) {
+  await page.getByRole("navigation", { name: "Information coverage" })
+    .getByRole("link", { name: /^Institutional context/ }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("scope_content") === "institutional");
+}
+
 async function expectManagementHome(page, { settings = false } = {}) {
-  await expect(page).toHaveURL(url => url.pathname === (settings ? "/manage/settings/" : "/manage/tasks/"));
+  await expectPage(page, settings ? "/manage/settings/" : "/manage/tasks/");
   await expect(
     page.getByRole("heading", { name: settings ? "Settings" : "Tasks", exact: true }),
   ).toBeVisible();
@@ -86,9 +114,14 @@ module.exports = {
   loadTranslations,
   PASSWORD,
   csrfToken,
+  DEFAULT_SCOPE,
+  endsWith,
   expectManagementHome,
+  expectPage,
+  hrefTo,
   login,
   paginatedResults,
   resetSession,
   reveal,
+  showInstitutionalContext,
 };

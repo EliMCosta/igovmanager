@@ -386,7 +386,10 @@ def _pipeline_rows(user, year: int) -> list[dict]:
             if procurement.expected_start.year > year:
                 continue
             first = max(first, procurement.expected_start.replace(day=1))
-        share = (totals[procurement.pk] / (13 - first.month)).quantize(money_quantum())
+        # Divide whole currency units and spread the remainder without changing the annual total.
+        quantum = money_quantum()
+        monthly_units, extra_months = divmod(totals[procurement.pk] / quantum, 13 - first.month)
+        share = monthly_units * quantum
         rows.append(
             {
                 "group": "pipeline",
@@ -396,7 +399,11 @@ def _pipeline_rows(user, year: int) -> list[dict]:
                 "cells": [
                     {
                         "month": month,
-                        "value": share if month >= first else ZERO,
+                        "value": (
+                            share + (quantum if month.month - first.month < extra_months else ZERO)
+                            if month >= first
+                            else ZERO
+                        ),
                         "kind": "generated" if month >= first else "",
                         "pending": False,
                     }

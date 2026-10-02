@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const {test, expect} = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const {hrefTo} = require('./helpers');
 
 test('catalog items own their version navigation and the global index is read-only', async ({page}, testInfo) => {
   test.skip(!process.env.RELEASE_FIXTURE, 'Requires the release acceptance fixture');
@@ -34,7 +35,7 @@ test('catalog items own their version navigation and the global index is read-on
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/records/versions/${fixture.version}/`));
   await expect(page.locator('[data-context-tabs] [aria-current="page"]')).toHaveText('Versions');
-  await page.locator(`main a[href="/manage/management/releases/records/releases/${fixture.release}/"]`).click();
+  await page.locator(`main a${hrefTo(`/manage/management/releases/records/releases/${fixture.release}/`)}`).click();
   await expect(page).toHaveURL(new RegExp(`/records/releases/${fixture.release}/`));
   await page.goto('/manage/management/releases/catalog/versions/');
   await expect(page.getByRole('heading', {name: 'All versions', exact: true})).toBeVisible();

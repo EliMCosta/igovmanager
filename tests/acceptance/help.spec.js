@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { expectManagementHome, login } = require("./helpers");
+const { expectManagementHome, expectPage, login } = require("./helpers");
 
 for (const width of [320, 390, 768, 1024, 1440]) {
   test(`help center requires login and provides an accessible index at ${width}px`, async ({ page }, testInfo) => {
@@ -19,7 +19,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await help.focus();
     await expect(help).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/manage\/help\/$/);
+    await expectPage(page, "/manage/help/");
     await expect(page.getByRole("heading", { name: "Help Center", exact: true })).toBeVisible();
     await expect(help).toHaveAttribute("aria-current", "page");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

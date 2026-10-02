@@ -573,8 +573,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     "priorities": [],
                     "workspace_summary": {"total": 0, "done": 0, "overdue": 0, "blocked": 0},
                     "columns": [
-                        ("TODO", "To do", Paginator([], 10).page(1)),
-                        ("DONE", "Completed", Paginator([], 10).page(1)),
+                        ("TODO", "To do", Paginator([], 10).page(1), None),
+                        ("DONE", "Completed", Paginator([], 10).page(1), None),
                     ],
                 },
                 request=request,

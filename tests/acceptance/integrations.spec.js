@@ -183,7 +183,10 @@ test("notifications reach Mailpit and jobs remain auditable", async ({
     page.getByText("notification.email", { exact: false }).first(),
   ).toBeVisible();
   await page.goto("/manage/operation/audit/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
-  await expect(
-    page.getByRole("cell", { name: "ACCEPTANCE_SYNTHETIC_DATA_LOADED", exact: true }),
-  ).toBeVisible();
+  // The action cell shows a readable label above the stored action code.
+  const action = page.getByRole("cell").filter({
+    has: page.locator("code", { hasText: /^ACCEPTANCE_SYNTHETIC_DATA_LOADED$/ }),
+  }).first();
+  await expect(action).toBeVisible();
+  await expect(action).toContainText("Acceptance synthetic data loaded");
 });

@@ -63,6 +63,8 @@ def parse(content: bytes) -> list[tuple[int, dict[str, str]]]:
             continue
         if not set(REQUIRED).issubset(headers):
             continue
+        if len(set(headers)) != len(headers):
+            raise ValidationError(gettext("The CSV header contains duplicate columns."))
         rows = []
         try:
             for number, values in enumerate(reader, start=2):

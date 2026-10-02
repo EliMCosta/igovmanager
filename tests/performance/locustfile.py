@@ -6,6 +6,7 @@ import os
 import random
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import gevent
 from locust import HttpUser, between, events, task
@@ -47,11 +48,11 @@ class GovticUser(HttpUser):
         # operation validates its response, including unexpected login redirects.
 
     def read(self, path, name):
-        with self.client.get(
-            path, name=name, catch_response=True, allow_redirects=False, timeout=60
-        ) as response:
+        # Pages may redirect to add the institutional context querystring; the final path must match.
+        with self.client.get(path, name=name, catch_response=True, timeout=60) as response:
             if (
                 response.status_code != 200
+                or urlsplit(response.url).path != path
                 or "text/html" not in response.headers.get("Content-Type", "")
                 or b"</html>" not in response.content
             ):
@@ -85,7 +86,7 @@ class GovticUser(HttpUser):
             allow_redirects=False,
             timeout=60,
         ) as response:
-            if response.status_code != 302 or response.headers.get("Location") != path:
+            if response.status_code != 302 or urlsplit(response.headers.get("Location", "")).path != path:
                 response.failure(f"Comment rejected: HTTP {response.status_code}")
         # Content verification is a separate read, excluded from the write latency.
         with self.client.get(path, name="verify/comment", catch_response=True, timeout=60) as response:
@@ -95,10 +96,12 @@ class GovticUser(HttpUser):
     @task(10)
     def public_read(self):
         path = self.random.choice(["/", "/services/", "/processes/"])
-        with self.public.get(
-            path, name="read/public" + path, catch_response=True, allow_redirects=False, timeout=60
-        ) as response:
-            if response.status_code != 200 or b"</html>" not in response.content:
+        with self.public.get(path, name="read/public" + path, catch_response=True, timeout=60) as response:
+            if (
+                response.status_code != 200
+                or urlsplit(response.url).path != path
+                or b"</html>" not in response.content
+            ):
                 response.failure(f"Invalid public page: HTTP {response.status_code}")
 
     @task(5)
@@ -130,6 +133,7 @@ class GovticUser(HttpUser):
             location = response.headers.get("Location", "")
             if response.status_code != 302 or not location.startswith("/manage/operation/exports/"):
                 raise ValueError(f"Report submission: HTTP {response.status_code}")
+            location = urlsplit(location).path
             self.last_report = started
             while time.perf_counter() - started < 60:
                 page = self.client.get(location, name="report-http/poll", timeout=60)

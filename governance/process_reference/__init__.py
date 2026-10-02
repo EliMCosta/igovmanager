@@ -59,4 +59,3 @@ def snapshot(key):
     entry["schema_version"] = catalog().get("schema_version", 1)
     entry["catalog_version"] = catalog()["version"]
     return entry
-

@@ -375,7 +375,8 @@ test("each group has an overview and preserves the selected unit", async ({ page
     for (const section of ["governance", "management", "portfolio", "operation"]) {
       const url = `/manage/${section}/overview/`;
       const response = await page.goto(url);
-      expect(response.status()).toBe(200);
+      // Firefox may revalidate the cached overview and receive 304 Not Modified.
+      expect([200, 304], url).toContain(response.status());
       await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
       await expect(scope).toHaveValue(selectedUnit);
       const overviewLink = page.locator(`[data-navigation-section="${section}"] a`).first();

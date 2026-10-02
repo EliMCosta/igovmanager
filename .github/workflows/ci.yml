@@ -1,0 +1,49 @@
+# Fast gates from deploy/release_check.sh. Postgres, slow, browser, SAST and
+# image audits still run there before a release.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DJANGO_SETTINGS_MODULE: tests.settings.sqlite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+      - name: Install WeasyPrint system libraries
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpango-1.0-0 libpangoft2-1.0-0
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run python manage.py check
+      - run: uv run python manage.py spectacular --validate --file "$RUNNER_TEMP/openapi.yaml"
+      - run: uv run pytest -n auto
+
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Committed assets must match a fresh build of the frontend sources.
+      - run: git diff --exit-code -- static/

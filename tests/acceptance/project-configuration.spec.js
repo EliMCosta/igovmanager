@@ -37,7 +37,8 @@ for (const width of [1440, 768, 390]) {
       if (width === 768) {
         await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
-        await page.screenshot({ path: testInfo.outputPath('settings-enlarged.png'), fullPage: true });
+        // At 200% the page is ~16,400 CSS px tall; CSS scale keeps WebKit's 2x device pixels under its 32,767 px limit.
+        await page.screenshot({ path: testInfo.outputPath('settings-enlarged.png'), fullPage: true, scale: 'css' });
         await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
@@ -56,7 +57,8 @@ for (const width of [1440, 768, 390]) {
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();
       await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
       await page.goto(`${base}/views/team/`);
-      await expect(page.locator('table').last().locator('tr').filter({ hasText: fixture.owner_name })).toHaveCount(1);
+      const team = page.locator('table').filter({ has: page.getByRole('columnheader', { name: 'Unit represented', exact: true }) });
+      await expect(team.locator('tr').filter({ hasText: fixture.owner_name })).toHaveCount(1);
       await page.screenshot({ path: testInfo.outputPath('team.png'), fullPage: true });
       expect(errors).toEqual([]);
       const ownerContext = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, locale: 'en-US', reducedMotion: 'reduce' });

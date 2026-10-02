@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { login } = require("./helpers");
+const { hrefTo, login } = require("./helpers");
 
 for (const width of [1440, 390]) {
   test(`administrator selects modules and submenus at ${width}px`, async ({ page }, testInfo) => {
@@ -45,9 +45,9 @@ for (const width of [1440, 390]) {
       expect((await page.request.get("/api/v1/portfolio/services/")).status()).toBe(403);
       expect((await page.goto("/manage/portfolio/services/")).status()).toBe(403);
       expect((await page.goto("/manage/management/compliance/assessments/")).status()).toBe(200);
-      await expect(page.locator('.sidebar a[href="/manage/portfolio/services/"]')).toHaveCount(0);
-      await expect(page.locator('.sidebar a[href="/manage/management/compliance/assessments/"]')).toHaveCount(1);
-      await expect(page.locator('.module-navigation a[href="/manage/management/compliance/campaigns/"]')).toHaveCount(0);
+      await expect(page.locator(`.sidebar a${hrefTo("/manage/portfolio/services/")}`)).toHaveCount(0);
+      await expect(page.locator(`.sidebar a${hrefTo("/manage/management/compliance/assessments/")}`)).toHaveCount(1);
+      await expect(page.locator(`.module-navigation a${hrefTo("/manage/management/compliance/campaigns/")}`)).toHaveCount(0);
       await expect(page.locator(width < 600 ? ".module-navigation-mobile" : ".module-navigation-desktop")).toBeVisible();
     } finally {
       await page.goto("/manage/settings/modules/");

@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { login } = require('./helpers');
+const { login, showInstitutionalContext } = require('./helpers');
 
 async function language(page, code) {
   await page.locator('[data-preferences] summary').click();
@@ -87,6 +87,7 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   await login(page, 'bruno.governanca');
   await language(page, 'en');
   await page.goto('/manage/management/strategy/');
+  await showInstitutionalContext(page);
   await page.locator('main h2 a[href*="/management/strategy/plans/"]').first().click();
   const period = page.locator('main a[href*="/planning/monitoring/"]').first();
   await period.click();

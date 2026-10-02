@@ -28,6 +28,8 @@ SUITES = {
     "service-management": ("service-management", "SERVICE_MANAGEMENT_FIXTURE"),
     "security-patch": ("security", "SECURITY_FIXTURE"),
     "gantt-editor": ("gantt-editor", "GANTT_EDITOR_FIXTURE"),
+    "acquisition-catalogs": ("acquisition-catalogs", "ACQUISITION_FIXTURE"),
+    "acquisition-execution": ("acquisition-catalogs", "ACQUISITION_FIXTURE"),
 }
 
 
@@ -111,6 +113,8 @@ def main():
                         "DJANGO_CSRF_TRUSTED_ORIGINS": f"http://127.0.0.1:{port}",
                         "PLAYWRIGHT_HTML_OUTPUT_DIR": str(folder / "report"),
                     }
+                    if suite == "acquisition-execution":
+                        case_env["ACQUISITION_EXECUTION_FIXTURE"] = "1"
                     source = f"import django,runpy; django.setup(); runpy.run_path('tests/acceptance/{seed}.seed.py',run_name='__main__')"
                     with (folder / "seed.log").open("w") as log:
                         execute([sys.executable, "-c", source], case_env, log)
@@ -147,7 +151,7 @@ def main():
                             time.sleep(0.5)
                         else:
                             raise RuntimeError("Fixture server did not become ready")
-                        if suite == "security-patch":
+                        if suite in {"security-patch", "acquisition-catalogs", "acquisition-execution"}:
                             worker_log = (folder / "worker.log").open("w")
                             worker = subprocess.Popen(
                                 [sys.executable, "manage.py", "runworker"],

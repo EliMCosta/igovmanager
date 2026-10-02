@@ -3,7 +3,7 @@ from django.urls import reverse
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
-from governance.models import ContractStatus, Lifecycle, SupplierStatus
+from governance.models import CONTRACT_EFFECTIVE_STATUSES, ContractStatus, Lifecycle, SupplierStatus
 from work.models import ProjectStatus
 
 pytestmark = pytest.mark.django_db
@@ -46,7 +46,7 @@ def portfolio_reader(user_factory):
         ("configuration-item-list", "lifecycle", Lifecycle.choices, Lifecycle.ACTIVE),
         ("process-list", "lifecycle", Lifecycle.choices, Lifecycle.ACTIVE),
         ("supplier-list", "status", SupplierStatus.choices, SupplierStatus.ACTIVE),
-        ("contract-list", "status", ContractStatus.choices, ContractStatus.NORMAL),
+        ("contract-list", "status", CONTRACT_EFFECTIVE_STATUSES, ContractStatus.NORMAL),
     ],
 )
 def test_portfolio_lists_expose_every_status_and_active_default(

@@ -29,7 +29,7 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
     await page.getByRole('button',{name:'Save',exact:true}).click();
     const row=page.getByRole('row').filter({hasText:description});
     const href=await row.getByRole('link',{name:'Details and history'}).getAttribute('href');
-    return href.split('/').filter(Boolean).at(-1);
+    return new URL(href, page.url()).pathname.split('/').filter(Boolean).at(-1);
   }
   const needItem=await create('need',fixture.need,'Execution need');
   const planned=await create('action',fixture.action,'Execution plan',needItem);
@@ -88,19 +88,19 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.locator('#id_evidence').fill('Acceptance term 001');
   await common('Conforming delivery');
   await page.getByRole('button',{name:'Save',exact:true}).click();
-  await expect(page.getByText('Definitive acceptance',{exact:false}).first()).toBeVisible();
+  await expect(page.getByRole('region', {name:'History'}).getByText('Definitive acceptance',{exact:false})).toBeVisible();
   await page.goto('/manage/acquisition-items/?view=accepted');
-  await expect(page.locator(`a[href="${detail}"]`)).toBeVisible();
+  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
   await page.goto(detail);
   await page.getByRole('link',{name:'Reverse',exact:true}).click();
   await common('Correct the recorded receipt');
   await page.getByRole('button',{name:'Save',exact:true}).click();
-  await expect(page.getByText('Reversed',{exact:false}).first()).toBeVisible();
+  await expect(page.getByRole('region', {name:'History'}).getByText('Reversed',{exact:false}).first()).toBeVisible();
   await page.goto('/manage/acquisition-items/?view=consumed');
-  await expect(page.locator(`a[href="${detail}"]`)).toHaveCount(0);
+  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
   await page.goto('/manage/acquisition-items/?view=accepted');
-  await expect(page.locator(`a[href="${detail}"]`)).toHaveCount(0);
+  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
   await page.goto('/manage/acquisition-items/?view=contracted');
-  await expect(page.locator(`a[href="${detail}"]`)).toBeVisible();
+  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
   expect(errors).toEqual([]);
 });

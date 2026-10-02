@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { login, PASSWORD } = require("./helpers");
+const { endsWith, expectPage, hrefTo, login, PASSWORD } = require("./helpers");
 
 test("API discovery and resources use the same groups as the pages", async ({ page }) => {
   await login(page, "operator.local");
@@ -36,7 +36,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
   await expect(page.locator('a[href="/manage/"]')).toBeVisible();
   await login(page, "operator.local");
   await page.goto("/manage/?tab=planning");
-  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
+  await expectPage(page, "/manage/tasks/");
 
   for (const path of [
     "/manage/tasks/",
@@ -47,13 +47,13 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
     "/manage/settings/",
     "/manage/governance/overview/",
   ]) {
-    const link = page.locator(`#managementSidebar a[href="${path}"]:not(.sidebar-brand)`);
+    const link = page.locator(`#managementSidebar a${hrefTo(path)}:not(.sidebar-brand)`);
     const group = link.locator("xpath=ancestor::details");
     if (await group.count() && await group.getAttribute("open") === null) {
       await group.locator("summary").click();
     }
     await link.click();
-    await expect(page).toHaveURL(new URL(path, page.url()).href);
+    await expectPage(page, path);
     await expect(link).toHaveAttribute("aria-current", "page");
     if (path !== "/manage/governance/overview/") {
       await expect(page.locator(".management-breadcrumbs")).toBeVisible();
@@ -66,8 +66,8 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
 
   await page.locator('[data-dialog-open="command-palette"]').click();
   await page.locator("#command-palette-input").fill("Tasks");
-  await page.locator('#command-palette-results [href="/manage/tasks/"]').click();
-  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
+  await page.locator(`#command-palette-results ${hrefTo("/manage/tasks/")}`).click();
+  await expectPage(page, "/manage/tasks/");
   await page.screenshot({ path: testInfo.outputPath("manage-hierarchy.png"), fullPage: true });
 
   for (const path of ["/manage/help/", "/manage/notifications/"]) {
@@ -76,7 +76,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
   }
 
   await page.goto("/manage/operation/exports/");
-  const fileLink = page.locator('main a[href^="/manage/operation/exports/"][href$="/download/"]').first();
+  const fileLink = page.locator(`main a[href^="/manage/operation/exports/"]${endsWith("href", "/download/")}`).first();
   await expect(fileLink).toBeVisible();
   const downloadReady = page.waitForEvent("download");
   await fileLink.click();
@@ -106,9 +106,10 @@ for (const language of ["en", "pt-br", "es"]) {
       await page.locator("[name=username]").fill("admin.local");
       await page.locator("[name=password]").fill(PASSWORD);
       await page.locator(".login-card button[type=submit]").click();
-      await expect(page).toHaveURL(/\/manage\/tasks\/$/);
+      // Administrators land on Settings.
+      await expectPage(page, "/manage/settings/");
       await expect(page.locator("html")).toHaveAttribute("lang", language);
-      await expect(page.locator('a[href="/manage/settings/"]').first()).toBeAttached();
+      await expect(page.locator(`a${hrefTo("/manage/settings/")}`).first()).toBeAttached();
       expect(await page.locator('a[href^="/gestao/"], form[action^="/conta/"]').count()).toBe(0);
       if (language === "en") {
         await expect(page.locator("main")).not.toContainText("vencida(s)");

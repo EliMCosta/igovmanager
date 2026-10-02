@@ -27,6 +27,7 @@ MINUTES_PER_DAY = 480  # MS Project's default 8-hour working day
 # MSPDI PredecessorLink/Type codes.
 LINK_TYPES = {"FF": 0, "FS": 1, "SF": 2, "SS": 3}
 SNET = 4  # ConstraintType "Start No Earlier Than"
+RESOURCE_CODE_PREFIX = "govtic:"
 
 
 def _hours(value):
@@ -127,14 +128,17 @@ def export_project(*, actor, project) -> bytes:
             SubElement(link, "LinkLag").text = str(dep["lag"] * MINUTES_PER_DAY * 10)
             SubElement(link, "LagFormat").text = "7"
         if row["assignee"] and not row["group"]:
-            resources.setdefault(row["assignee"], (len(resources) + 1, row["assignee_name"]))
+            resources.setdefault(
+                row["assignee"], (len(resources) + 1, row["assignee_name"], task.assignee.username)
+            )
     resource_list = SubElement(root, "Resources")
-    for uid, name in resources.values():
+    for uid, name, username in resources.values():
         resource = SubElement(resource_list, "Resource")
         SubElement(resource, "UID").text = str(uid)
         SubElement(resource, "ID").text = str(uid)
         SubElement(resource, "Name").text = name
         SubElement(resource, "Type").text = "1"  # work
+        SubElement(resource, "Code").text = f"{RESOURCE_CODE_PREFIX}{username}"
     assignments = SubElement(root, "Assignments")
     for index, row in enumerate(
         (row for row in rows if row["assignee"] in resources and not row["group"]), 1
@@ -176,12 +180,17 @@ def _parse(content):
         raise ValidationError(gettext("The file is not a valid Microsoft Project XML schedule.")) from exc
     if root.tag != f"{{{NAMESPACE}}}Project":
         raise ValidationError(gettext("The file is not a valid Microsoft Project XML schedule."))
-    rows = []
+    rows, uids = [], set()
     for element in root.iterfind(f"{{{NAMESPACE}}}Tasks/{{{NAMESPACE}}}Task"):
         uid, name = _text(element, "UID"), _text(element, "Name")
         # UID 0 is the project summary task; blank rows have no name.
         if not name or uid == "0" or _text(element, "IsNull") == "1":
             continue
+        if not uid or uid in uids:
+            raise ValidationError(
+                gettext("Task %(task)s has a missing or duplicate UID.") % {"task": name[:80]}
+            )
+        uids.add(uid)
         try:
             level = int(_text(element, "OutlineLevel") or 1)
             percent = int(float(_text(element, "PercentComplete") or 0))
@@ -211,7 +220,7 @@ def _parse(content):
                 "percent": min(max(percent, 0), 100),
                 "links": links,
             }
-        except (ValueError, KeyError, InvalidOperation) as exc:
+        except (ValueError, KeyError, InvalidOperation, OverflowError) as exc:
             raise ValidationError(gettext("Task %(task)s has invalid values.") % {"task": name[:80]}) from exc
         rows.append(row)
         if len(rows) > MAX_IMPORT_TASKS:
@@ -223,11 +232,11 @@ def _parse(content):
         for item in root.iterfind(f"{{{NAMESPACE}}}Assignments/{{{NAMESPACE}}}Assignment")
     }
     resources = {
-        _text(item, "UID"): _text(item, "Name")
+        _text(item, "UID"): (_text(item, "Name"), _text(item, "Code"))
         for item in root.iterfind(f"{{{NAMESPACE}}}Resources/{{{NAMESPACE}}}Resource")
     }
     for row in rows:
-        row["resource"] = resources.get(assignments.get(row["uid"], ""), "")
+        row["resource"], row["resource_code"] = resources.get(assignments.get(row["uid"], ""), ("", ""))
     return _text(root, "Title") or _text(root, "Name"), rows
 
 
@@ -253,10 +262,33 @@ def import_project(*, actor, project, content) -> dict:
     if not rows:
         raise ValidationError(gettext("The file has no tasks to import."))
     members = {project.manager_id, *project.memberships.values_list("user_id", flat=True)}
-    people = {}
+    people, accounts = {}, {}
     for user in get_user_model().objects.filter(pk__in=members, is_active=True):
-        people.setdefault((user.get_full_name() or "").casefold(), user)
-        people.setdefault(user.username.casefold(), user)
+        accounts[user.username] = user
+        for name in (user.get_full_name(), user.username):
+            if name:
+                people.setdefault(name.casefold(), set()).add(user)
+    # Resolve every resource before creating tasks; legacy names must identify a single member.
+    for row in rows:
+        if row["resource_code"].startswith(RESOURCE_CODE_PREFIX):
+            assignee = accounts.get(row["resource_code"][len(RESOURCE_CODE_PREFIX) :])
+            if assignee is None:
+                raise ValidationError(
+                    gettext("Resource %(resource)s is not an active project member.")
+                    % {"resource": row["resource"] or row["resource_code"]}
+                )
+        else:
+            matches = people.get(row["resource"].casefold(), set())
+            if len(matches) > 1:
+                raise ValidationError(
+                    gettext(
+                        "Resource %(resource)s matches more than one project member. "
+                        "Use the resource code from a GovTIC export."
+                    )
+                    % {"resource": row["resource"]}
+                )
+            assignee = next(iter(matches), actor)
+        row["assignee"] = assignee
     calendar = WorkCalendar(project)
     created, stack, root_delivery, warnings = {}, [], None, []
     for index, row in enumerate(rows):
@@ -296,7 +328,6 @@ def import_project(*, actor, project, content) -> dict:
                 else max(1, calendar.duration(row["start"], finish)),
                 "earliest_start": row["constraint"],
             }
-        assignee = people.get(row["resource"].casefold()) if row["resource"] else None
         try:
             task = create_task(
                 actor=actor,
@@ -305,7 +336,7 @@ def import_project(*, actor, project, content) -> dict:
                 description=row["notes"],
                 structure_type=structure,
                 parent=parent,
-                assignee=assignee or actor,
+                assignee=row["assignee"],
                 position=index,
                 deadline=row["deadline"] if structure != TaskStructure.PACKAGE else None,
                 estimated_hours=row["work"].quantize(Decimal("0.01"))

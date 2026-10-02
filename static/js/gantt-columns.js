@@ -64,7 +64,7 @@
     const columns = definitions.filter(([id]) => selected.has(id));
     const extra = columns.some(([id]) => id !== "progress");
     list.classList.toggle("gantt-columns-expanded", extra);
-    list.style.setProperty("--gantt-columns-grid", `${extra ? "minmax(16rem, 1fr)" : "minmax(0, 1fr)"} ${columns.map(([, , width]) => width).join(" ")}`);
+    list.style.setProperty("--gantt-columns-grid", `${extra ? "minmax(16rem, 1fr)" : "minmax(min-content, 1fr)"} ${columns.map(([, , width]) => width).join(" ")}`);
     list.style.setProperty("--gantt-columns-width", extra ? `calc(16rem + ${columns.map(([, , width]) => width).join(" + ")})` : "100%");
     const heading = list.querySelector(".project-gantt-list-heading");
     if (heading) {

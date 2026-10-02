@@ -26,6 +26,7 @@ def action_pages():
     task = SimpleNamespace(
         pk=key,
         title="Review the inventory of institutional services and dependencies",
+        display_title="Review the inventory of institutional services and dependencies",
         status="IN_PROGRESS",
         is_terminal=False,
         source_managed=False,

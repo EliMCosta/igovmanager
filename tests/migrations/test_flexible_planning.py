@@ -86,6 +86,11 @@ def test_routine_data_blocks_lossy_downgrade(unit, user_factory):
             "frequency": "DAILY",
         },
     )
-    with pytest.raises(RuntimeError, match="would be lost"):
-        MigrationExecutor(connection).migrate([("work", "0008_remove_project_okrs")])
-    assert Routine.objects.filter(pk=routine.pk).exists()
+    leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
+    try:
+        with pytest.raises(RuntimeError, match="would be lost"):
+            MigrationExecutor(connection).migrate([("work", "0008_remove_project_okrs")])
+        assert Routine.objects.filter(pk=routine.pk).exists()
+    finally:
+        # Later migrations may already have reversed before the guard refuses.
+        MigrationExecutor(connection).migrate(leaves)

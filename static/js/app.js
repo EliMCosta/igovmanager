@@ -724,7 +724,10 @@ document.querySelectorAll("select[data-searchable]").forEach(select => {
   const options = Array.from(select.options);
   query.addEventListener("input", () => {
     const term = query.value.trim().toLocaleLowerCase();
-    // Keep already-selected options so multi-selects don't drop hidden selections.
-    select.replaceChildren(...options.filter(option => !option.value || option.selected || option.textContent.toLocaleLowerCase().includes(term)));
+    // Keep already-selected options so multi-selects don't drop hidden selections; re-inserting
+    // options resets selectedness in some engines, so restore the chosen ones afterwards.
+    const chosen = options.filter(option => option.selected);
+    select.replaceChildren(...options.filter(option => !option.value || chosen.includes(option) || option.textContent.toLocaleLowerCase().includes(term)));
+    options.forEach(option => { option.selected = chosen.includes(option); });
   });
 });

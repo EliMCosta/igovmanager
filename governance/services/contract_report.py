@@ -746,7 +746,7 @@ def report_xlsx(report) -> bytes:
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    from core.spreadsheets import neutralize_spreadsheet_cell
+    from core.spreadsheets import xlsx_cell
 
     brand = PatternFill("solid", fgColor="176B61")
     workbook = Workbook()
@@ -754,7 +754,7 @@ def report_xlsx(report) -> bytes:
     money_format = "#,##0" + ("." + "0" * digits if digits else "")
 
     def write(sheet, row, column, value, *, number_format=None, bold=False, size=None, color=None, fill=None):
-        cell = sheet.cell(row=row, column=column, value=neutralize_spreadsheet_cell(value))
+        cell = sheet.cell(row=row, column=column, value=xlsx_cell(value))
         if number_format:
             cell.number_format = number_format
         if bold or size or color:

@@ -2,12 +2,15 @@
 
 import json
 import os
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 
 from core.models import (
     AccessRole,
+    BackgroundJob,
     Capability,
     OrganizationUnit,
     RoleAssignment,
@@ -16,6 +19,7 @@ from core.models import (
 )
 from governance.release_api import upload_artifact
 from governance.release_models import TechnicalDocument
+from governance.services.exports import request_export
 from governance.services.releases import create_version
 from integrations.models import GLPIConnection
 
@@ -56,4 +60,9 @@ upload_artifact(
     version=version,
     upload=SimpleUploadedFile("manual.txt", b"Verified browser artifact"),
 )
+# Two exports already wait behind a busy queue; deferring them keeps the worker from finishing
+# them, so the admission check sees two outstanding jobs.
+for _ in range(2):
+    _export, job = request_export(actor=people["operator"], format="CSV")
+    BackgroundJob.objects.filter(pk=job.pk).update(run_at=timezone.now() + timedelta(days=1))
 print(json.dumps({"connection": str(connection.pk), "version": str(version.pk)}))

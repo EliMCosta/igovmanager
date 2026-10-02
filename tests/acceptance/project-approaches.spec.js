@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
+const { endsWith, expectPage } = require('./helpers');
 
 // Each browser gets its own disposable projects because Settings and tasks are mutated.
 test('approach defaults, optional views and lightweight Agile execution', async ({ browser, browserName }, testInfo) => {
@@ -33,12 +34,12 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     await page.locator('input[name=title]').fill('Unscheduled team task');
     await page.getByRole('button', { name: 'Save', exact: true }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/manage\/tasks\/[^/]+\/$/);
+    await expectPage(page, /^\/manage\/tasks\/[^/]+\/$/);
     await expect(page.locator('.detail-header-meta')).toContainText('Unassigned');
-    const taskId = page.url().split('/').filter(Boolean).at(-1);
+    const taskId = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1);
     let data = await (await page.request.get(`/api/v1/tasks/${taskId}/`)).json();
     expect(data.parent).toBeNull(); expect(data.start_date).toBeNull(); expect(data.due_date).toBeNull();
-    await page.locator('form[action$="/claim/"] button[type=submit]').click();
+    await page.locator(`form${endsWith('action', '/claim/')} button[type=submit]`).click();
     await expect(page.locator('.detail-header-meta')).not.toContainText('Unassigned');
     await page.goto(`${base}/views/kanban/`);
     const card = page.locator(`[data-task="${taskId}"]`);

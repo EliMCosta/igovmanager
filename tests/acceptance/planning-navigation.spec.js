@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { login } = require("./helpers");
+const { login, showInstitutionalContext } = require("./helpers");
 
 for (const width of [1440, 390]) {
   test(`strategy and tactics share consolidated history at ${width}px`, async ({ page }) => {
@@ -9,6 +9,7 @@ for (const width of [1440, 390]) {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto("/manage/management/strategy/");
     await expect(page.getByRole("heading", { name: "IT strategy", exact: true })).toBeVisible();
+    await showInstitutionalContext(page);
     const plan = page.locator('main h2 a[href*="/management/strategy/plans/"]').first();
     await expect(plan).toBeVisible();
     await plan.click();
@@ -23,7 +24,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('[aria-label="Content of the plan"]')).toHaveCount(0);
     if (width < 600) await page.locator("#planning-phase").selectOption("plan");
     else await page.getByRole("navigation", { name: "Planning Phases" }).getByRole("link", { name: "Plan", exact: true }).click();
-    await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Goals and actions");
+    await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Actions and delivery");
     await page.goto("/manage/management/planning/");
     await expect(page.getByRole("heading", { name: "Tactical planning", exact: true })).toBeVisible();
     const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);

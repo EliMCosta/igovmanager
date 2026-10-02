@@ -79,7 +79,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.getByLabel(/Code/).fill(`REV-${suffix}`);
   await page.getByLabel(/Title/).fill(projectTitle);
   await page.getByLabel(/Description/).fill("Delivery with verified acceptance.");
-  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "operator.local" });
+  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "Acceptance Operator" });
   await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Information and Communication Technology" });
   const service = page.locator('[data-catalog-kind="services"]').filter({ hasText: "Citizen Service Portal" });
   await (await reveal(service)).locator('summary').click();

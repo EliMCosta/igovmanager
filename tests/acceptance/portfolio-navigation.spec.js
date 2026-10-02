@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { login } = require("./helpers");
+const { DEFAULT_SCOPE, expectPage, login } = require("./helpers");
 
 const portfolioLists = [
   "/manage/portfolio/projects/",
@@ -84,6 +84,6 @@ test("portfolio lists share responsive status navigation and Projects owns the o
   }
 
   await page.goto("/manage/portfolio/portfolio-management/?view=gantt&health=ATTENTION");
-  await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/\?view=gantt&report_health=ATTENTION$/);
+  await expectPage(page, "/manage/portfolio/projects/", { view: "gantt", report_health: "ATTENTION", ...DEFAULT_SCOPE });
   expect(errors).toEqual([]);
 });

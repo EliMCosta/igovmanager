@@ -101,3 +101,38 @@ def test_import_requires_a_known_category(planning_case):
     campaign = _open_campaign(need)
     with pytest.raises(ValidationError):
         import_draft_needs(campaign, manager, _csv(f"IMP-9;{need.unit.code};;Portal;Desc;Why;Outcome"))
+
+
+@pytest.mark.parametrize("delimiter", [";", ","])
+def test_need_import_rejects_normalized_duplicate_headers_before_creating_needs(
+    planning_case, client, delimiter
+):
+    manager, _approver, _cycle, _foundation, need, _revision, _action = planning_case
+    campaign = _open_campaign(need)
+    content = (
+        delimiter.join(
+            [
+                "code",
+                "unit",
+                "category",
+                "title",
+                "description",
+                "justification",
+                "expected_outcome",
+                " TITLE ",
+            ]
+        )
+        + "\n"
+        + delimiter.join(
+            ["DUP-1", need.unit.code, "SERVICE", "Original", "Desc", "Why", "Outcome", "Replacement"]
+        )
+    ).encode()
+    before = set(PlanningNeed.objects.values_list("pk", flat=True))
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:planning-need-import", args=[campaign.pk]),
+        {"file": SimpleUploadedFile("needs.csv", content, content_type="text/csv")},
+    )
+    assert response.status_code == 200
+    assert "duplicate columns" in response.content.decode()
+    assert set(PlanningNeed.objects.values_list("pk", flat=True)) == before

@@ -32,6 +32,7 @@ from governance.release_models import (
 )
 from governance.services.releases import accept_delivery, approve_version, confirm_baseline, create_version
 from integrations.release_models import ReleaseExecutor
+from tests.support.planning_helpers import plan_source_execution
 from work.release_models import ReleaseDelivery, VersionProject
 from work.services import create_project
 
@@ -134,6 +135,9 @@ release = Release.objects.create(
     rollback_plan="Restore the previous version after the owner decides",
 )
 items = [ReleaseItem.objects.create(release=release, version=v) for v in (new, sv, manual_version)]
+# Like a planning manager would, authorize the change and release coordination tasks through a plan action.
+for source in (change, release):
+    plan_source_execution(source)
 stages = []
 targets = []
 for position, environment, audience, title in [

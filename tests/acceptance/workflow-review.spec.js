@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { login, resetSession, apiList, csrfToken, reveal } = require("./helpers");
+const { login, resetSession, apiList, csrfToken, endsWith, reveal } = require("./helpers");
 
 const TIC = "TIC — Information and Communication Technology";
 
@@ -13,7 +13,7 @@ test("risk acceptance requires rationale and validity and records the assessment
   const field = name => reveal(page.locator(`#id_${name}`));
   await page.locator('[name="category"]').selectOption({ label: "ICT service continuity" });
   await (await field("unit")).selectOption({ label: TIC });
-  await (await field("owner")).selectOption({ label: "operator.local" });
+  await (await field("owner")).selectOption({ label: "Acceptance Operator" });
   for (const name of ["probability", "impact", "residual_probability", "residual_impact"]) {
     await (await field(name)).fill("2");
   }
@@ -119,7 +119,7 @@ test("three personas correct, return, and approve compliance assessments", async
   async function execute(notes) {
     await page.getByRole("link", { name: "Execute evaluation", exact: true }).click();
     await page.locator('#id_result').selectOption("NAO_CONFORME");
-    await page.locator('#id_actual_maturity').fill("1");
+    await page.locator('[name="actual_maturity"][value="1"]').check();
     await page.locator('#id_justification').fill(notes);
     for (const field of await page.locator('select[name$="-result"]').all()) {
       await field.selectOption("FAIL");
@@ -139,7 +139,7 @@ test("three personas correct, return, and approve compliance assessments", async
   await resetSession(page);
   await login(page, "carla.conformidade");
   await page.goto(url);
-  const returnForm = page.locator('form[action$="/return/"]');
+  const returnForm = page.locator(`form${endsWith("action", "/return/")}`);
   await returnForm.locator('[name="notes"]').fill("Clarify the extent of the analyzed sample.");
   await returnForm.getByRole("button", { name: "Return", exact: true }).click();
   await expect(page.locator(".content-heading")).toContainText("Returned");
@@ -150,7 +150,7 @@ test("three personas correct, return, and approve compliance assessments", async
   await resetSession(page);
   await login(page, "carla.conformidade");
   await page.goto(url);
-  const approveForm = page.locator('form[action$="/approve/"]');
+  const approveForm = page.locator(`form${endsWith("action", "/approve/")}`);
   await approveForm.locator('[name="notes"]').fill("Conclusion confirmed by the second line.");
   await approveForm.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.locator(".content-heading")).toContainText("Approved");

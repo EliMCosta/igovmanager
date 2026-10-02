@@ -265,7 +265,7 @@ def action_plan_workbook(revision, user) -> bytes:
             format_date(action.planned_start),
             format_date(action.planned_end),
             float(action.estimated_person_days) if action.estimated_person_days is not None else "",
-            float(action.estimated_cost),
+            action.estimated_cost,
             gettext("Strategic")
             if action.objective_id
             else gettext("Tactical")
@@ -336,7 +336,7 @@ def budget_plan_workbook(revision, user) -> bytes:
             item.funding_source,
             item.expense_nature,
             _class_label(item.expense_nature, classes),
-            float(item.planned_amount),
+            item.planned_amount,
             item.notes,
         ]
         for item in items
@@ -404,6 +404,8 @@ def _import_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
             continue
         if not REQUIRED_IMPORT_COLUMNS.issubset(headers):
             continue
+        if len(set(headers)) != len(headers):
+            raise ValidationError(gettext("The CSV header contains duplicate columns."))
         rows = []
         try:
             for number, values in enumerate(reader, start=2):

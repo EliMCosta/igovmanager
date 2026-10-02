@@ -91,150 +91,157 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       console.log(JSON.stringify({published:true}));
       return;
     }
-    await go(data.createCycleUrl);
-    await save({code:data.code,title:'Browser-driven planning',scope:'INSTITUTIONAL',template:data.template,owner:data.manager,preparation_body:data.body,inventory_body:data.body,appraisal_body:data.body,final_body:data.body,monitoring_cadence:'QUARTERLY'});
-    const cycleUrl = page.url().split('?')[0];
-    if (data.mode === 'CONSOLIDATED') {
-      await go(await page.locator('a[href*="/planning/cycles/"][href*="/edit/"]').first().getAttribute('href'));
-      await save({plan_organization:'CONSOLIDATED'});
-    }
-    await link('Start Preparation');
-    await save({ict_mission:'Enable the institutional objectives',ict_vision:'Be a benchmark in digital government',methodology:'Participatory workshops',organizational_strategies:'Available services',work_plan:'Prepare, prioritize and execute',work_start:data.today,work_end:data.review});
-    await link('Select Document'); await save({document_revision:data.source,visibility:'PUBLIC'});
-    await link('Add principles and guidelines'); await save({code:'VALOR',title:'Public value',description:'Prioritize institutional benefits',visibility:'PUBLIC'});
-    await submit('#recorder-work','Submit Work Plan');
-    await decide();
-    await area('Needs'); await link('Create Campaign');
-    await save({title:'Participatory collection',instructions:'Describe the expected benefit',starts_on:data.today,ends_on:data.collectionEnd});
-    await page.getByRole('button',{name:'Open Collection',exact:true}).click();
-    await link('New Need');
-    await save({code:'NEC-BROWSER',unit:data.unit,category:'SERVICE',title:'Service availability',description:'Reduce outages',justification:'Services essential to the public',expected_outcome:'Higher availability',visibility:'PUBLIC'});
-    await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
-    await page.getByRole('button',{name:'Send Need',exact:true}).click();
-    await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
-    await link('Link organizational goal');
-    await save({institutional_objective_version:data.oei,rationale:'Contribute to institutional continuity',visibility:'PUBLIC'});
-    await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
-    await page.getByRole('button',{name:'Accept in Inventory',exact:true}).click();
-    await link('Add criterion');await save({code:'VALOR',name:'Public value',description:'Institutional benefit',weight:'100',visibility:'PUBLIC'});
-    await page.getByRole('button',{name:'Close Collection',exact:true}).click();
-    await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
-    await page.locator('[name="score_VALOR"]').fill('5');
-    await page.getByRole('button',{name:'Save Score',exact:true}).click();
-    await page.getByRole('button',{name:'Consolidate inventory and classification',exact:true}).click();
-    await submit('#recorder-inventory','Submit Inventory');
-    await decide();
-    async function newRevision(kind) {
-      // Organization-wide separate cycles add one IT tactical plan per unit on demand.
-      if (kind === 'TACTICAL') {
-        await go(cycleUrl); await link('New IT tactical plan');
-        await save({code:data.code+'-TACT',title:'Browser tactical plan',body:data.body,unit:data.unit});
+    // Stage 'plan' approves the plan; the Python test then records ledger entries before 'monitoring'.
+    let cycleUrl = data.cycleUrl;
+    if (data.stage !== 'monitoring') {
+      await go(data.createCycleUrl);
+      await save({code:data.code,title:'Browser-driven planning',scope:'INSTITUTIONAL',template:data.template,owner:data.manager,preparation_body:data.body,inventory_body:data.body,appraisal_body:data.body,final_body:data.body,monitoring_cadence:'QUARTERLY'});
+      cycleUrl = page.url().split('?')[0];
+      if (data.mode === 'CONSOLIDATED') {
+        await go(await page.locator('a[href*="/planning/cycles/"][href*="/edit/"]').first().getAttribute('href'));
+        await save({plan_organization:'CONSOLIDATED'});
       }
-      await area('Overview');
-      const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
-      await card.getByRole('link',{name:'Revise this plan',exact:true}).click();
-      if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});
-      await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Results-oriented plan',introduction:'Integrated strategy and execution',narrative_visibility:'PUBLIC',no_personnel_reason:'',no_budget_reason:''});
-      const returnUrl = page.url();
-      await page.locator('a[href*="/assurance/"]').click();
-      await page.locator('a[href*="/authority/"]').click();
-      await save({body:data.body});
-      await go(returnUrl);
-    }
-    async function chooseSolution() {
-      const workspaceUrl = page.url();
-      const revisionId = new URL(workspaceUrl).searchParams.get('revision');
-      await go('/manage/management/planning/value/solutions/create/?revision='+revisionId);
-      await pick('needs',{index:0}); await pick('goals',{index:0});
-      await save({code:'SOL-BROWSER',title:'Sustaining availability',description:'Keep and assess the existing capability with explicit deliveries.',unit:data.unit,owner:data.manager,analysis_level:'SIMPLIFIED',analysis_reason:'Limited reuse, with no relevant change or acquisition.',reconciliation:'The budget reserves support and training; the comparison uses the existing capability.',visibility:'PUBLIC'});
-      const solutionUrl = page.url();
-      const solutionId = new URL(solutionUrl).pathname.split('/').filter(Boolean).at(-1);
-      await link('Add alternative');
-      await save({title:'Keep current solution under review',approach:'NO_CHANGE',description:'Track existing availability in this cycle.',expected_benefit:'Sustained availability',risks:'Track failures and revisit the decision if needed.',person_days:'2',assumptions:'Existing resources and entitlements confirmed.'});
-      await link('Assess alternatives'); await pick('option',{label:'Keep current solution under review'});
-      await fields({requirements:'Keep availability and assess results quarterly.',catalog_analysis:'Catalog and existing initiatives analyzed; no new purchase needed.',conclusion:'GAP',comparison_years:'1'});
-      for(const name of await page.locator('textarea[name$="_conclusion"],textarea[name$="_evidence"]').evaluateAll(nodes=>nodes.map(n=>n.name))) {
-        await (await reveal(page.locator(`[name="${name}"]`))).fill('Inventory, capacity, cost and risks analyzed; the result will be measured quarterly.');
+      await link('Start Preparation');
+      await save({ict_mission:'Enable the institutional objectives',ict_vision:'Be a benchmark in digital government',methodology:'Participatory workshops',organizational_strategies:'Available services',work_plan:'Prepare, prioritize and execute',work_start:data.today,work_end:data.review});
+      await link('Select Document'); await save({document_revision:data.source,visibility:'PUBLIC'});
+      await link('Add principles and guidelines'); await save({code:'VALOR',title:'Public value',description:'Prioritize institutional benefits',visibility:'PUBLIC'});
+      await submit('#recorder-work','Submit Work Plan');
+      await decide();
+      await area('Needs'); await link('Create Campaign');
+      await save({title:'Participatory collection',instructions:'Describe the expected benefit',starts_on:data.today,ends_on:data.collectionEnd});
+      await page.getByRole('button',{name:'Open Collection',exact:true}).click();
+      await link('New Need');
+      await save({code:'NEC-BROWSER',unit:data.unit,category:'SERVICE',title:'Service availability',description:'Reduce outages',justification:'Services essential to the public',expected_outcome:'Higher availability',visibility:'PUBLIC'});
+      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await page.getByRole('button',{name:'Send Need',exact:true}).click();
+      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await link('Link organizational goal');
+      await save({institutional_objective_version:data.oei,rationale:'Contribute to institutional continuity',visibility:'PUBLIC'});
+      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await page.getByRole('button',{name:'Accept in Inventory',exact:true}).click();
+      await link('Add criterion');await save({code:'VALOR',name:'Public value',description:'Institutional benefit',weight:'100',visibility:'PUBLIC'});
+      await page.getByRole('button',{name:'Close Collection',exact:true}).click();
+      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await page.locator('[name="score_VALOR"]').fill('5');
+      await page.getByRole('button',{name:'Save Score',exact:true}).click();
+      await page.getByRole('button',{name:'Consolidate inventory and classification',exact:true}).click();
+      await submit('#recorder-inventory','Submit Inventory');
+      await decide();
+      async function newRevision(kind) {
+        // Organization-wide separate cycles add one IT tactical plan per unit on demand.
+        if (kind === 'TACTICAL') {
+          await go(cycleUrl); await link('New IT tactical plan');
+          await save({code:data.code+'-TACT',title:'Browser tactical plan',body:data.body,unit:data.unit});
+        }
+        await area('Overview');
+        const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
+        await card.getByRole('link',{name:'Revise this plan',exact:true}).click();
+        if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});
+        await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Results-oriented plan',introduction:'Integrated strategy and execution',narrative_visibility:'PUBLIC',no_personnel_reason:'',no_budget_reason:''});
+        const returnUrl = page.url();
+        await page.locator('a[href*="/assurance/"]').click();
+        await page.locator('a[href*="/authority/"]').click();
+        await save({body:data.body});
+        await go(returnUrl);
       }
-      await save({}); await page.locator('form[action*="/consolidate/"] button').click();
-      await expect(page.locator('.ui-alert-danger')).toHaveCount(0);
-      await link('Choose the solution'); await pick('option',{index:1});
-      await save({reason:'The existing capability meets the scope, with tracked risk and results to verify.'});
-      await go(workspaceUrl);
-      return {solutionId,revisionId,workspaceUrl};
-    }
-    await newRevision(data.mode === 'SEPARATE' ? 'STRATEGIC' : 'CONSOLIDATED');
-    await link('New IT strategic goal');
-    await save({new_code:data.code+'-OBJ',title:'Raise availability',description:'Reduce outages',target_description:'99.9% availability',owner:data.manager,visibility:'PUBLIC'});
-    await page.locator('summary').filter({hasText:data.code+'-OBJ'}).click();
-    await link('Link organizational goal'); await save({institutional_objective_version:data.oei,contribution:'Turn continuity into measurable availability',visibility:'PUBLIC'});
-    await link('Add indicator');
-    await pick('objective',{index:1});
-    await save({indicator:data.indicator,baseline_value:'99',target_value:'99.9',target_date:data.end,visibility:'PUBLIC'});
-    await section('Actions and delivery');
-    await link('Add goals');await pick('strategic_objective',{index:1});
-    await pick('indicator_commitments',{index:0});
-    await save({code:'MACRO-META',title:'Sustain availability',description:'Institutional capability',target_description:'Availability maintained',target_date:data.end,owner:data.manager,visibility:'PUBLIC'});
-    let chosen = await chooseSolution();
-    if(data.mode === 'SEPARATE') {
-      await go('/manage/management/planning/content/action/'+chosen.revisionId+'/create/?solution='+chosen.solutionId);await pick('alignment_level','STRATEGIC');await pick('alignment_objective',{index:1});await pick('goal',{index:1});
+      async function chooseSolution() {
+        const workspaceUrl = page.url();
+        const revisionId = new URL(workspaceUrl).searchParams.get('revision');
+        await go('/manage/management/planning/value/solutions/create/?revision='+revisionId);
+        await pick('needs',{index:0}); await pick('goals',{index:0});
+        await save({code:'SOL-BROWSER',title:'Sustaining availability',description:'Keep and assess the existing capability with explicit deliveries.',unit:data.unit,owner:data.manager,analysis_level:'SIMPLIFIED',analysis_reason:'Limited reuse, with no relevant change or acquisition.',reconciliation:'The budget reserves support and training; the comparison uses the existing capability.',visibility:'PUBLIC'});
+        const solutionUrl = page.url();
+        const solutionId = new URL(solutionUrl).pathname.split('/').filter(Boolean).at(-1);
+        await link('Add alternative');
+        await save({title:'Keep current solution under review',approach:'NO_CHANGE',description:'Track existing availability in this cycle.',expected_benefit:'Sustained availability',risks:'Track failures and revisit the decision if needed.',person_days:'2',assumptions:'Existing resources and entitlements confirmed.'});
+        await link('Assess alternatives'); await pick('option',{label:'Keep current solution under review'});
+        await fields({requirements:'Keep availability and assess results quarterly.',catalog_analysis:'Catalog and existing initiatives analyzed; no new purchase needed.',conclusion:'GAP',comparison_years:'1'});
+        for(const name of await page.locator('textarea[name$="_conclusion"],textarea[name$="_evidence"]').evaluateAll(nodes=>nodes.map(n=>n.name))) {
+          await (await reveal(page.locator(`[name="${name}"]`))).fill('Inventory, capacity, cost and risks analyzed; the result will be measured quarterly.');
+        }
+        await save({}); await page.locator('form[action*="/consolidate/"] button').click();
+        await expect(page.locator('.ui-alert-danger')).toHaveCount(0);
+        await link('Choose the solution'); await pick('option',{index:1});
+        await save({reason:'The existing capability meets the scope, with tracked risk and results to verify.'});
+        await go(workspaceUrl);
+        return {solutionId,revisionId,workspaceUrl};
+      }
+      await newRevision(data.mode === 'SEPARATE' ? 'STRATEGIC' : 'CONSOLIDATED');
+      await link('New IT strategic goal');
+      await save({new_code:data.code+'-OBJ',title:'Raise availability',description:'Reduce outages',target_description:'99.9% availability',owner:data.manager,visibility:'PUBLIC'});
+      await page.locator('summary').filter({hasText:data.code+'-OBJ'}).click();
+      await link('Link organizational goal'); await save({institutional_objective_version:data.oei,contribution:'Turn continuity into measurable availability',visibility:'PUBLIC'});
+      await link('Add indicator');
+      await pick('objective',{index:1});
+      await save({indicator:data.indicator,baseline_value:'99',target_value:'99.9',target_date:data.end,visibility:'PUBLIC'});
+      await section('Actions and delivery');
+      await link('Add goals');await pick('strategic_objective',{index:1});
+      await pick('indicator_commitments',{index:0});
+      await save({code:'MACRO-META',title:'Sustain availability',description:'Institutional capability',target_description:'Availability maintained',target_date:data.end,owner:data.manager,visibility:'PUBLIC'});
+      let chosen = await chooseSolution();
+      if(data.mode === 'SEPARATE') {
+        await go('/manage/management/planning/content/action/'+chosen.revisionId+'/create/?solution='+chosen.solutionId);await pick('alignment_level','STRATEGIC');await pick('alignment_objective',{index:1});await pick('goal',{index:1});
+        await pick('needs',{index:0});
+        await save({execution_unit:data.unit,code:'MACRO',title:'Service continuity',description:'Sustain capability',owner:data.manager,planned_start:data.today,planned_end:data.end,monitoring_method:'Quarterly review by the owner with approved measurements.',preliminary_analysis:'Assess existing resources before investing.',execution_scope:'Continuity direction and capability; tactical detailing required.',execution_mode:'SUSTAIN',visibility:'PUBLIC'});
+        await go(chosen.workspaceUrl);
+        await section('Resources and risks');await link('Add budget');
+        await pick('action',{index:1});
+        await save({fiscal_year:data.today.slice(0,4),category:'Continuity',planned_amount:'100000',visibility:'PUBLIC'});
+        await section('Review and submit');await submit('#recorder-plan','Commit draft');await decide();await decide();
+        await newRevision('TACTICAL');
+        chosen = await chooseSolution();
+      }
+      await section('Actions and delivery');
+      await pick('state','INCLUDED');await page.getByRole('button',{name:'Save Decision',exact:true}).click();
+      // Tactical hierarchy: IT strategic objective → tactical objective → operational objective → action.
+      await link('Add tactical objectives');await pick('strategic_objective',{index:1});
+      await save({code:'OT-BROWSER',title:'Resilient services',description:'Tactical breakdown of the strategic objective',owner:data.manager,visibility:'PUBLIC'});
+      await link('Add operational objectives');await pick('tactical_objective',{index:1});
+      await save({code:'OO-BROWSER',title:'Eliminate single points of failure',description:'Operational result for the period',owner:data.manager,visibility:'PUBLIC'});
+      await go('/manage/management/planning/content/action/'+chosen.revisionId+'/create/?solution='+chosen.solutionId);
+      await pick('contributing_goals',{index:0});
+      await pick('alignment_level','OPERATIONAL');await pick('alignment_objective',{index:1});
       await pick('needs',{index:0});
-      await save({execution_unit:data.unit,code:'MACRO',title:'Service continuity',description:'Sustain capability',owner:data.manager,planned_start:data.today,planned_end:data.end,monitoring_method:'Quarterly review by the owner with approved measurements.',preliminary_analysis:'Assess existing resources before investing.',execution_scope:'Continuity direction and capability; tactical detailing required.',execution_mode:'SUSTAIN',visibility:'PUBLIC'});
-      await go(chosen.workspaceUrl);
-      await section('Resources and risks');await link('Add budget');
+      if(data.mode === 'SEPARATE') await pick('strategic_action',{index:1});
+      await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Deploy redundancy',description:'Assess the existing redundancy and track its sufficiency before investing.',owner:data.manager,planned_start:data.today,planned_end:data.end,execution_scope:'Redundancy, operator training and service availability verification.',execution_mode:'SUSTAIN',estimated_person_days:'2',monitoring_method:'The owner assesses availability quarterly with approved measurements.',handover_requirements:'Owner acceptance, support and operations documentation.',visibility:'PUBLIC'});
+      const actionUrl = chosen.workspaceUrl;
+      await go(actionUrl);
+      await page.locator('a[href*="/assurance/"]').click();
+      const assuranceUrl = page.url();
+      const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
+      await go('/manage/management/planning/content/resource-envelope/'+revisionId+'/create/');
+      await save({unit:data.unit,fiscal_year:data.today.slice(0,4),available_budget:'100000',available_person_days:'100',operating_person_days:'20',assumptions:'Capacity confirmed, with a reserve for operations.',visibility:'PUBLIC'});
+      // A classified budget item and a training action feed the tactical Resources panels.
+      await go('/manage/management/planning/content/budget/'+revisionId+'/create/');
       await pick('action',{index:1});
-      await save({fiscal_year:data.today.slice(0,4),category:'Continuity',planned_amount:'100000',visibility:'PUBLIC'});
-      await section('Review and submit');await submit('#recorder-plan','Commit draft');await decide();await decide();
-      await newRevision('TACTICAL');
-      chosen = await chooseSolution();
+      await save({fiscal_year:data.today.slice(0,4),category:'Sustainment',planned_amount:'50000',expense_nature:'33904006',visibility:'PUBLIC'});
+      await go('/manage/management/planning/content/personnel/'+revisionId+'/create/');
+      await pick('action',{index:1});
+      await pick('training_track',{label:'DevOps and SRE'});
+      await save({code:'CAP-DEVOPS',title:'DevOps training',competency_gap:'Manual deployment automation',planned_response:'Training class',owner:data.manager,due_date:data.end,estimated_people:'4',kind:'TRAINING',unit:data.unit,visibility:'PUBLIC'});
+      await go(actionUrl);
+      await section('Resources and risks');await link('Add risks');
+      await save({code:'RISCO-BROWSER',title:'Delivery delay',description:'Risk to availability',probability:'2',impact:'3',response:'MITIGATE',treatment:'Track deliveries',risk_register_justification:'Risk limited to the schedule, below escalation thresholds; tracked in this plan.',owner:data.manager,due_date:data.end,visibility:'PUBLIC'});
+      await link('Add critical success factors');await save({title:'Management support',description:'Timely decisions',visibility:'PUBLIC'});
+      await section('Review and submit');await expect(page.locator('body')).toContainText('Content ready for submission');
+      await submit('#recorder-plan','Commit draft');await decide();await decide();
+      console.log(JSON.stringify({resumeUrl:page.url(),cycleUrl}));
+      return;
     }
-    await section('Actions and delivery');
-    await pick('state','INCLUDED');await page.getByRole('button',{name:'Save Decision',exact:true}).click();
-    // Tactical hierarchy: IT strategic objective → tactical objective → operational objective → action.
-    await link('Add tactical objectives');await pick('strategic_objective',{index:1});
-    await save({code:'OT-BROWSER',title:'Resilient services',description:'Tactical breakdown of the strategic objective',owner:data.manager,visibility:'PUBLIC'});
-    await link('Add operational objectives');await pick('tactical_objective',{index:1});
-    await save({code:'OO-BROWSER',title:'Eliminate single points of failure',description:'Operational result for the period',owner:data.manager,visibility:'PUBLIC'});
-    await go('/manage/management/planning/content/action/'+chosen.revisionId+'/create/?solution='+chosen.solutionId);
-    await pick('contributing_goals',{index:0});
-    await pick('alignment_level','OPERATIONAL');await pick('alignment_objective',{index:1});
-    await pick('needs',{index:0});
-    if(data.mode === 'SEPARATE') await pick('strategic_action',{index:1});
-    await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Deploy redundancy',description:'Assess the existing redundancy and track its sufficiency before investing.',owner:data.manager,planned_start:data.today,planned_end:data.end,execution_scope:'Redundancy, operator training and service availability verification.',execution_mode:'SUSTAIN',estimated_person_days:'2',monitoring_method:'The owner assesses availability quarterly with approved measurements.',handover_requirements:'Owner acceptance, support and operations documentation.',visibility:'PUBLIC'});
-    const actionUrl = chosen.workspaceUrl;
-    await go(actionUrl);
-    await page.locator('a[href*="/assurance/"]').click();
-    const assuranceUrl = page.url();
-    const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
-    await go('/manage/management/planning/content/resource-envelope/'+revisionId+'/create/');
-    await save({unit:data.unit,fiscal_year:data.today.slice(0,4),available_budget:'100000',available_person_days:'100',operating_person_days:'20',assumptions:'Capacity confirmed, with a reserve for operations.',visibility:'PUBLIC'});
-    // A classified budget item and a training action feed the tactical Resources panels.
-    await go('/manage/management/planning/content/budget/'+revisionId+'/create/');
-    await pick('action',{index:1});
-    await save({fiscal_year:data.today.slice(0,4),category:'Sustainment',planned_amount:'50000',expense_nature:'33904006',visibility:'PUBLIC'});
-    await go('/manage/management/planning/content/personnel/'+revisionId+'/create/');
-    await pick('action',{index:1});
-    await pick('training_track',{label:'DevOps and SRE'});
-    await save({code:'CAP-DEVOPS',title:'DevOps training',competency_gap:'Manual deployment automation',planned_response:'Training class',owner:data.manager,due_date:data.end,estimated_people:'4',kind:'TRAINING',unit:data.unit,visibility:'PUBLIC'});
-    await go(actionUrl);
-    await section('Resources and risks');await link('Add risks');
-    await save({code:'RISCO-BROWSER',title:'Delivery delay',description:'Risk to availability',probability:'2',impact:'3',response:'MITIGATE',treatment:'Track deliveries',risk_register_justification:'Risk limited to the schedule, below escalation thresholds; tracked in this plan.',owner:data.manager,due_date:data.end,visibility:'PUBLIC'});
-    await link('Add critical success factors');await save({title:'Management support',description:'Timely decisions',visibility:'PUBLIC'});
-    await section('Review and submit');await expect(page.locator('body')).toContainText('Content ready for submission');
-    await submit('#recorder-plan','Commit draft');await decide();await decide();
+    await go(data.resumeUrl);
     await area('Plan');await section('Actions and delivery');await page.locator('#group-action summary').first().click();await link('Action execution');await link('Create project from action');await save({code:data.code+'-PROJ'});
     await expect(page.getByRole('heading',{name:'Links with ICT planning'})).toBeVisible();
     await page.getByRole('link',{name:'ACAO-BROWSER — Deploy redundancy',exact:true}).click();
     await area('Monitoring');await page.locator('a.version-row').first().click();
     const periodUrl = page.url();
-    for(const name of ['Indicators','Objectives','Actions','Staff','Budget']) {
+    // Budget execution comes from the finance ledger; periods no longer take manual budget reports.
+    for(const name of ['Indicators','Objectives','Actions','Staff']) {
       await go(periodUrl);
       const panel = page.locator('section.panel').filter({has:page.getByRole('heading',{name,exact:true})});
       if(!(await panel.getByRole('link',{name:'Update',exact:true}).count())) continue;
       await panel.getByRole('link',{name:'Update',exact:true}).first().click();
       if(name==='Indicators') await save({actual_value:'99.9',narrative:'Value measured in the period'});
       else if(name==='Staff') {await pick('status',{index:1});await save({progress_percent:'50',people_reached:'3',narrative:'First class completed'});}
-      else if(name==='Budget') await save({committed_amount:'30000',executed_amount:'25000',narrative:'Support commitment and settlement'});
       else if(name==='Objectives') {
         // The key results already show 100%; a different progress needs a justification.
         await pick('status',{index:1});await fields({progress_percent:'40',narrative:'Execution confirmed by the team'});

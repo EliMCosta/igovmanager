@@ -41,7 +41,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await expect(blocked.locator("[data-dependency-trigger]")).toBeVisible();
   await blocked.locator("summary").click();
   await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toBeDisabled();
-  await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toContainText("Dependence pending");
+  await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toContainText("Pending dependency");
   const independent = page.locator(`[data-task="${fixture.c}"]`);
   await page.getByLabel("Compact cards").check();
   await expect(page.locator("[data-project-board]")).toHaveClass(/is-compact/);
@@ -52,7 +52,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await independent.locator("[data-action-submit]").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Move applied.");
+  await expect(page.locator('[data-board-announcement][role=status]')).toHaveText("Move applied.");
   const handle = page.locator(`[data-task="${fixture.c}"] [data-card-handle]`);
   await handle.dragTo(page.locator("[data-status=BLOCKED] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -63,7 +63,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.getByLabel("Reason for moving").fill("Blocker found during acceptance testing");
   await page.getByRole("button", { name: "Confirm move" }).click();
   await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Move applied.");
+  await expect(page.locator('[data-board-announcement][role=status]')).toHaveText("Move applied.");
   await page.goto(`${projectURL}/schedule/`);
   await page.getByLabel(/^Task\b/).selectOption(fixture.a);
   const start = new Date(`${fixture.start}T12:00:00Z`);
@@ -237,4 +237,45 @@ test("filters preserve package roles and hide overlays without visible tasks", a
   await expect(page.locator(".bar-wrapper")).toHaveCount(1);
   await expect(page.locator(".project-work-package")).toHaveCount(1);
   await expect(page.locator(".project-delivery-summary, [data-package-shadow]")).toHaveCount(0);
+});
+
+test("MS Project imports show validation errors and accept a valid schedule", async ({ page }, testInfo) => {
+  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requires a project fixture in an isolated database");
+  const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, "utf8"));
+  await page.context().addCookies([
+    { name: "sessionid", value: fixture.session, url: process.env.ACCEPTANCE_BASE_URL },
+  ]);
+  const projectURL = `/manage/portfolio/projects/${fixture.project}`;
+  await page.goto(`${projectURL}/views/gantt/?q=`);
+  const before = await page.locator("[data-gantt-row]").count();
+  expect(before).toBeGreaterThan(0);
+  const cases = [
+    ["<Task><UID>1</UID><Name>Invalid numeric</Name><PercentComplete>INF</PercentComplete></Task>", "Invalid numeric has invalid values"],
+    ["<Task><UID>1</UID><Name>First task</Name></Task><Task><UID>1</UID><Name>Second task</Name></Task>", "missing or duplicate UID"],
+  ];
+  for (const [tasks, message] of cases) {
+    await page.goto(`${projectURL}/msproject/import/`);
+    await page.locator("#id_file").setInputFiles({
+      name: "invalid.xml", mimeType: "application/xml",
+      buffer: Buffer.from(`<Project xmlns="http://schemas.microsoft.com/project"><Tasks>${tasks}</Tasks></Project>`),
+    });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("main")).toContainText(message);
+    await expect(page).toHaveURL(url => url.pathname === `${projectURL}/msproject/import/`);
+    await page.screenshot({ path: testInfo.outputPath(`msproject-${message.startsWith("missing") ? "uid" : "numeric"}-validation.png`), fullPage: true });
+    await page.goto(`${projectURL}/views/gantt/?q=`);
+    await expect(page.locator("[data-gantt-row]")).toHaveCount(before);
+  }
+  const download = await page.request.get(`${projectURL}/msproject/export/`);
+  expect(download.ok()).toBeTruthy();
+  expect(await download.text()).toContain("<Code>govtic:");
+  await page.goto(`${projectURL}/msproject/import/`);
+  await page.locator("#id_file").setInputFiles({
+    name: "valid.xml", mimeType: "application/xml",
+    buffer: Buffer.from('<Project xmlns="http://schemas.microsoft.com/project"><Tasks><Task><UID>1</UID><Name>Valid import</Name></Task></Tasks></Project>'),
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === `${projectURL}/views/gantt/`);
+  await page.goto(`${projectURL}/views/gantt/?q=`);
+  await expect(page.locator("[data-gantt-row]")).toHaveCount(before + 2);
 });

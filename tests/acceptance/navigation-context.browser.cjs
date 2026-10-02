@@ -85,7 +85,8 @@ const unscoped = href => {
           else await control.fill(String(value ?? ''));
         }
         await save();
-        await expect(page).toHaveURL(index ? /\/management\/planning\/plans\// : /\/management\/strategy\/plans\//);
+        // Institutional cycles start without tactical plans, so both lists open the strategic plan.
+        await expect(page).toHaveURL(/\/management\/strategy\/plans\//);
         await selected('Cycles and plans');
       }
       for (const form of data.forms) {
