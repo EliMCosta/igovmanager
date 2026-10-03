@@ -1,6 +1,6 @@
 # Flexible planning and recurring execution — validation
 
-Implementation: [workflow and operations guide](workflows/flexible-execution.md).
+Implementation: [workflow and operations guide](../workflows/flexible-execution.md).
 
 ## Coverage
 

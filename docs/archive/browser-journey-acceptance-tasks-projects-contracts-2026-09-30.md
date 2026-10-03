@@ -16,7 +16,7 @@ Seis achados: três P2 (impacto funcional/clareza operacional) e três P3 (texto
 - Reprodução: Contratos → Revisões contratuais, em português.
 - Observado: título “Revisões contratuais contratuais”. Esperado: “Revisões contratuais”.
 - URL: `/manage/portfolio/contracts/performance-reviews/`.
-- Evidência: [A01.png](../artifacts/tests/browser-journey-acceptance-2026-09-30/A01.png).
+- Evidência: [A01.png](../../artifacts/tests/browser-journey-acceptance-2026-09-30/A01.png).
 
 ### A03 — Texto interno exposto na identificação da pessoa revisora (P2)
 
@@ -25,7 +25,7 @@ Seis achados: três P2 (impacto funcional/clareza operacional) e três P3 (texto
 - Observado: “Elena Contratos == sync, corrected by elderman == Joao Multifuncao” na coluna de responsável.
 - Esperado: rótulo institucional “Reviewer”/“Revisor(a)”; o texto interno deixa ambígua a responsabilidade pela decisão.
 - URL: `/manage/portfolio/contracts/performance-reviews/`.
-- Evidência: [A03.png](../artifacts/tests/browser-journey-acceptance-2026-09-30/A03.png).
+- Evidência: [A03.png](../../artifacts/tests/browser-journey-acceptance-2026-09-30/A03.png).
 
 ### A04 — Filtro Focus usa termos incorretos para contratos em inglês (P3)
 
@@ -34,7 +34,7 @@ Seis achados: três P2 (impacto funcional/clareza operacional) e três P3 (texto
 - Observado: “Assets”, “Assets requiring action” e “Critics That Require Action”.
 - Esperado: “Active contracts”, “Contracts requiring action” e “Critical contracts requiring action”. Os rótulos atuais não descrevem o conjunto filtrado.
 - URL: `/manage/portfolio/contracts/`.
-- Evidência: [A04.png](../artifacts/tests/browser-journey-acceptance-2026-09-30/A04.png).
+- Evidência: [A04.png](../../artifacts/tests/browser-journey-acceptance-2026-09-30/A04.png).
 
 ### A05 — Consulta avançada ativa não aparece entre os filtros e não pode ser limpa pela ação usual (P2)
 
@@ -43,7 +43,7 @@ Seis achados: três P2 (impacto funcional/clareza operacional) e três P3 (texto
 - Observado: lista sem resultados, opções recolhidas, sem chip da consulta e sem “Clear Filters”.
 - Esperado: mostrar a consulta aplicada e disponibilizar limpeza. Sem isso, a ausência de tarefas não tem explicação visível e exige reabrir as opções e apagar o campo.
 - URL: `/manage/tasks/?query=priority%20%3D%20LOW`.
-- Evidência: [A05.png](../artifacts/tests/browser-journey-acceptance-2026-09-30/A05.png).
+- Evidência: [A05.png](../../artifacts/tests/browser-journey-acceptance-2026-09-30/A05.png).
 
 ### A02 — Abas de situação com gênero e número inconsistentes em português (P3)
 
@@ -51,7 +51,7 @@ Seis achados: três P2 (impacto funcional/clareza operacional) e três P3 (texto
 - Reprodução: abrir Projetos e Contratos em português.
 - Projetos: “Ativo”, “Planejada”, “Pausado”, “Concluída”, “Cancelada”, “Todas”; Contratos usa “Encerrada” e “Todas”.
 - Esperado: rótulos coerentes com os substantivos de cada módulo.
-- Evidência: [A02.png](../artifacts/tests/browser-journey-acceptance-2026-09-30/A02.png).
+- Evidência: [A02.png](../../artifacts/tests/browser-journey-acceptance-2026-09-30/A02.png).
 
 ### A06 — Tarefa manual criada sem caminho para atender ao requisito de planejamento (P2)
 
@@ -59,7 +59,7 @@ Seis achados: três P2 (impacto funcional/clareza operacional) e três P3 (texto
 - Reprodução: New Task → preencher título e responsável padrão → Save → Start/resume.
 - Observado: criação aceita sem vínculo; execução recusada com “Link this activity or its routine to an authorized plan action before starting.” O formulário Edit não possui campo de ação de plano; o detalhe não oferece ação/link para estabelecer o vínculo.
 - Esperado: informar o requisito antes da criação e oferecer o caminho autorizado para vincular a tarefa. A validação de planejamento deve permanecer; o problema é o impasse na jornada.
-- Registro: `ee0c7b79-0108-4bcf-950c-81abc5de0999`. Evidência: [A06.png](../artifacts/tests/browser-journey-acceptance-2026-09-30/A06.png).
+- Registro: `ee0c7b79-0108-4bcf-950c-81abc5de0999`. Evidência: [A06.png](../../artifacts/tests/browser-journey-acceptance-2026-09-30/A06.png).
 
 ## Cobertura e resultados
 

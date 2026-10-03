@@ -11,7 +11,7 @@ We reviewed five areas separately — planning, work execution, governance and o
 Dropped during verification:
 
 - The crawl showed the "Exports and reports" menu entry for a user the page then refused with 403. Current code uses one rule for both (`_can_export_contracts` → `can_read_navigation`), so this is already fixed.
-- Public indicator routes that no page links to are intentional: `public_views.indicators` raises 404, as the [architecture](architecture/README.md) documents.
+- Public indicator routes that no page links to are intentional: `public_views.indicators` raises 404, as the [architecture](../architecture/README.md) documents.
 
 Effort: **S** ≤ 1 day, **M** a few days, **L** a week or more.
 
@@ -27,7 +27,7 @@ Most findings are instances of a small number of patterns. Fixing the pattern on
 | **Missing hand-offs between modules** (users re-type data from another screen) | Lot → contract (G9), review → settlement (G8), release stage → change (G2), contract evidence → supplier evaluation (G11), project progress → action update (PL5), finding → control verification (C11), linked action → need disposition (PL4) | "Create X from this Y" actions with prefilled data; derive values instead of asking for them. |
 | **Operations that must be done one record at a time** | Tasks (W2, X13), campaign scope (C4), test procedures (C3), need dispositions (PL4), need scoring (PL9), period updates (PL8), project cancel (W2) | A shared selection + bulk-action pattern that calls the existing per-record service function for each row, with partial-failure reporting. |
 | **Notifications reach the wrong people or too many** | Item owners never told a period is open (PL1), contributors not told a campaign opened (PL2), delegators not told on completion (W7), D+1 not escalated (W6), daily per-control nag (C5), self-notification (X3), no digest or preferences (X3) | Review recipients per event; add a notification category and per-user email mode (immediate/digest/off). |
-| **English source strings look like literal translations from Portuguese** | "Fonts"/"Fields" (C14), URL fields labelled "E-mail" (C14), "Directed" for actual cost (W14), "Yeah, no." (X4), "Blend", "Review" for revision, "colleges" (PL11), "Definitive error" (X4), `'Entrega'` compared in a template (W14) | A glossary pass over msgids, checked against [glossary](architecture/glossary.md). Because es is translated from the English source, each wrong msgid also produces a wrong Spanish translation. |
+| **English source strings look like literal translations from Portuguese** | "Fonts"/"Fields" (C14), URL fields labelled "E-mail" (C14), "Directed" for actual cost (W14), "Yeah, no." (X4), "Blend", "Review" for revision, "colleges" (PL11), "Definitive error" (X4), `'Entrega'` compared in a template (W14) | A glossary pass over msgids, checked against [glossary](../architecture/glossary.md). Because es is translated from the English source, each wrong msgid also produces a wrong Spanish translation. |
 | **Export and reporting only for contracts** | Tasks/projects/PPM (W10), planning inventory and action plan (PL13), risks/findings/suppliers/audit (X8), public open data (X12) | Generalize `ExportRequest` to a (queryset filter, column spec) registry. |
 
 ## Cross-cutting UX (X)

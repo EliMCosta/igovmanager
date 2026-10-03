@@ -19,7 +19,7 @@ Evidências: `artifacts/tests/browser-journey-2026-09-30-r2/` (ignorado pelo Git
 - Observado: `== sync, corrected by elderman ==` entre autor e revisor.
 - Esperado: identificação institucional clara do revisor. Reconfirma A03 do relatório anterior na versão servida.
 - URL: `/manage/portfolio/contracts/performance-reviews/`.
-- Evidência: [R01.png](../artifacts/tests/browser-journey-2026-09-30-r2/R01.png).
+- Evidência: [R01.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R01.png).
 
 Registrado em: 2026-09-30T11:58:15.892Z.
 
@@ -28,7 +28,7 @@ Registrado em: 2026-09-30T11:58:15.892Z.
 - Perfil: `elena.contratos`. Contratos → Filters → Focus.
 - Observado: `Assets`, `Assets requiring action`, `Critics That Require Action`.
 - Esperado: termos que descrevam contratos ativos e contratos críticos que exigem ação. Reconfirma A04.
-- Evidência: [R02.png](../artifacts/tests/browser-journey-2026-09-30-r2/R02.png).
+- Evidência: [R02.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R02.png).
 
 Registrado em: 2026-09-30T11:59:31.486Z.
 
@@ -36,7 +36,7 @@ Registrado em: 2026-09-30T11:59:31.486Z.
 
 - Perfil: `operator.local`. Contratos → Revisões contratuais.
 - Observado: título `Revisões contratuais contratuais`. Esperado: `Revisões contratuais`. Reconfirma A01.
-- Evidência: [R03.png](../artifacts/tests/browser-journey-2026-09-30-r2/R03.png).
+- Evidência: [R03.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R03.png).
 
 Registrado em: 2026-09-30T11:59:45.248Z.
 
@@ -45,7 +45,7 @@ Registrado em: 2026-09-30T11:59:45.248Z.
 - Perfil: `operator.local`, interface em português.
 - Projetos: `Ativo`, `Planejada`, `Pausado`, `Concluída`, `Cancelada`, `Todas`. Contratos: `Encerrada`, `Todas`.
 - Esperado: concordância com projetos/contratos. Reconfirma A02.
-- Evidência: [R04.png](../artifacts/tests/browser-journey-2026-09-30-r2/R04.png), `operator.local.json`.
+- Evidência: [R04.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R04.png), `operator.local.json`.
 
 Registrado em: 2026-09-30T11:59:45.661Z.
 
@@ -54,7 +54,7 @@ Registrado em: 2026-09-30T11:59:45.661Z.
 - Perfil: `elena.contratos`. Tasks → Filters → Query = `priority = LOW` → Filter.
 - Observado: lista vazia, filtros recolhidos, sem chip da consulta nem Clear Filters.
 - Esperado: exibir consulta ativa e permitir removê-la pela ação usual. Reconfirma A05.
-- Evidência: [R05.png](../artifacts/tests/browser-journey-2026-09-30-r2/R05.png).
+- Evidência: [R05.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R05.png).
 
 Registrado em: 2026-09-30T11:59:56.680Z.
 
@@ -64,7 +64,7 @@ Registrado em: 2026-09-30T11:59:56.680Z.
 - A pendência pede vínculo com ação planejada e oferece `Fix`; clicar retorna à própria página `edit/`, sem campo para associar ação de plano.
 - Esperado: destino que permita resolver o vínculo ou explicação de quem deve fazê-lo. O gerente fica sem caminho útil para liberar o início.
 - URL: `/manage/portfolio/projects/fdb7f4f7-5bc1-4516-8f5a-b522954f11da/edit/`.
-- Evidência: [R06.png](../artifacts/tests/browser-journey-2026-09-30-r2/R06.png) e project-settings.json.
+- Evidência: [R06.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R06.png) e project-settings.json.
 
 Registrado em: 2026-09-30T12:01:14.605Z.
 
@@ -74,7 +74,7 @@ Registrado em: 2026-09-30T12:01:14.605Z.
 - Caminho: planejamento institucional → Plan → Actions and delivery → ACE-ACAO-01 → Action execution → selecionar `JRN-R2-0930` → Link Project.
 - Observado: `Define the chosen solution and authorized execution scope before linking work.` O projeto continua com Start Project desabilitado.
 - Impacto: cenário de aceitação não oferece o pré-requisito necessário para percorrer criação → vinculação → execução. O bloqueio de integridade é esperado; o problema é a fixture incompleta para essa jornada.
-- Evidência: [R07.png](../artifacts/tests/browser-journey-2026-09-30-r2/R07.png), planning-link-rejected.json. Nenhum vínculo foi fabricado no banco.
+- Evidência: [R07.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R07.png), planning-link-rejected.json. Nenhum vínculo foi fabricado no banco.
 
 Registrado em: 2026-09-30T12:03:34.360Z.
 
@@ -84,7 +84,7 @@ Registrado em: 2026-09-30T12:03:34.360Z.
 - Observado: erro `Link this activity or its routine to an authorized plan action before starting.` O detalhe não orienta como associar o plano; Edit não oferece vínculo.
 - Esperado: informar requisito e encaminhar para vínculo autorizado. Reconfirma A06 do relatório anterior.
 - Registro: `ebae9b76-1217-4672-9495-014abb817940`.
-- Evidência: [R08.png](../artifacts/tests/browser-journey-2026-09-30-r2/R08.png), manual-task-edit.json.
+- Evidência: [R08.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R08.png), manual-task-edit.json.
 
 Registrado em: 2026-09-30T12:04:20.381Z.
 
@@ -95,7 +95,7 @@ Registrado em: 2026-09-30T12:04:20.381Z.
 - Rotina ativa `JRN-R2 rotina semanal` mantém uma ocorrência de 30/09 aguardando geração e Last successful generation sem valor.
 - Diagnóstico local: `podman ps -a --filter name=govtic-acceptance_worker` não retorna container; web executa somente Gunicorn.
 - Esperado: worker de aceitação operacional, geração de ocorrência e download do CSV; comunicar indisponibilidade quando não há processamento. Não atribuído defeito ao algoritmo gerador.
-- Evidência: [R09.png](../artifacts/tests/browser-journey-2026-09-30-r2/R09.png), export-requested.json e routine.json.
+- Evidência: [R09.png](../../artifacts/tests/browser-journey-2026-09-30-r2/R09.png), export-requested.json e routine.json.
 
 Registrado em: 2026-09-30T12:06:31.238Z.
 

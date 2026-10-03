@@ -79,7 +79,7 @@ In-process benchmark on PostgreSQL 15 over the same seed: 11,447 tasks (472 sour
 | Service API list | 400 | 18 | 108 | 10 |
 | Gantt page / Gantt data API | 287 / 215 | 286 / 229 | 40 / 31 | 45 / 38 |
 
-Tradeoffs: the task API adds a fixed batch of about 3 queries for small global pages. The Gantt pages were not changed: their time is per-row permission and transition checks plus model loading for a 735-task component, not SQL. The project API list no longer returns `tasks`, `outcomes` and `release_summary` (read them from the detail; see the [API reference](reference/api.md)).
+Tradeoffs: the task API adds a fixed batch of about 3 queries for small global pages. The Gantt pages were not changed: their time is per-row permission and transition checks plus model loading for a 735-task component, not SQL. The project API list no longer returns `tasks`, `outcomes` and `release_summary` (read them from the detail; see the [API reference](../reference/api.md)).
 
 ---
 
