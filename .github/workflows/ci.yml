@@ -5,16 +5,21 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Nightly runs share the default branch ref; keep them from cancelling push runs.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   python:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -35,6 +40,7 @@ jobs:
       - run: uv run pytest -n auto
 
   assets:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -47,3 +53,45 @@ jobs:
       - run: npm run build
       # Committed assets must match a fresh build of the frontend sources.
       - run: git diff --exit-code -- static/
+
+  # Specs that stub their own pages and only need /jsi18n/, / and static files from a
+  # local runserver; specs needing the seeded acceptance stack are not run here.
+  browser:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      DJANGO_SETTINGS_MODULE: tests.settings.browser
+      ACCEPTANCE_BASE_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install WeasyPrint system libraries
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpango-1.0-0 libpangoft2-1.0-0
+      - run: uv sync --frozen
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: uv run python manage.py migrate --noinput
+      - name: Start runserver
+        run: |
+          uv run python manage.py runserver 127.0.0.1:8000 --noreload > "$RUNNER_TEMP/runserver.log" 2>&1 &
+          for _ in $(seq 60); do curl -sf -o /dev/null "$ACCEPTANCE_BASE_URL/jsi18n/" && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/runserver.log"; exit 1
+      - run: >-
+          npx playwright test --config tests/acceptance/playwright.config.js --project=${{ matrix.browser }}
+          work-boards.spec.js kanban-drag.spec.js project-view-modes.spec.js
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-${{ matrix.browser }}
+          path: artifacts/tests/acceptance
