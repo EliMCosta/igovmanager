@@ -224,7 +224,12 @@ def main():
                     "-m",
                     "pytest",
                     "--ds=tests.settings.postgres",
-                    "tests/integration/test_compliance.py",
+                    "tests/integration/test_compliance_baselines.py",
+                    "tests/integration/test_compliance_campaigns.py",
+                    "tests/integration/test_compliance_assessments.py",
+                    "tests/integration/test_compliance_external_audits.py",
+                    "tests/integration/test_compliance_reports.py",
+                    "tests/integration/test_compliance_views.py",
                     "tests/integration/test_compliance_review.py",
                 ]
             )

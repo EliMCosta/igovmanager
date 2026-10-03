@@ -186,7 +186,7 @@ def link_project_product(project, owner=None):
 def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None, task=None):
     """Seed an approved commitment for tests of downstream domain behavior.
 
-    Approval itself is exercised through the real workflow in test_pdca.py.
+    Approval itself is exercised through the real workflow in test_pdca_authorization.py.
     This factory does not change, disable or mock the execution gates.
     """
     from governance import models as m

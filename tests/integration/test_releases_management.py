@@ -1,0 +1,720 @@
+import hashlib
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
+from django.utils import timezone
+
+from core.models import Capability, Notification, RoleAssignment
+from governance.models import Product, Service
+from governance.release_models import (
+    DeploymentState,
+    DeploymentTarget,
+    ItemVersion,
+    Release,
+    ReleaseEvent,
+    ReleaseItem,
+    ReleaseStage,
+    StageItem,
+    VersionDependency,
+)
+from governance.services.releases import (
+    accept_stage,
+    approve_release,
+    approve_version,
+    confirm_baseline,
+    create_version,
+    event,
+    reassign_release_owner,
+    replan_release,
+    start_execution,
+)
+from integrations.release_models import ReleaseExecution, ReleaseExecutor
+from tests.support.client import without_analysis_html
+from tests.support.releases import callback as callback
+from tests.support.releases import dispatch as dispatch
+from tests.support.releases import release_actor as _fixture_release_actor
+from tests.support.releases import release_reviewer as _fixture_release_reviewer
+from tests.support.releases import release_setup as _fixture_release_setup
+
+release_actor = _fixture_release_actor
+
+release_reviewer = _fixture_release_reviewer
+
+release_setup = _fixture_release_setup
+
+pytestmark = pytest.mark.django_db
+
+
+def test_versions_are_immutable_and_unique(release_setup):
+    v = ItemVersion.objects.get(pk=release_setup["new"].pk)
+    v.content["description"] = "Changed"
+    with pytest.raises(ValidationError, match="immutable"):
+        v.save()
+    with pytest.raises(ValidationError):
+        create_version(actor=release_setup["actor"], target=v.target, label="2.0.0")
+    with pytest.raises(ValidationError, match="immutable"):
+        VersionDependency.objects.create(source=v, accepted_version=release_setup["service"])
+
+
+def test_approved_dependency_cannot_be_deleted(release_setup):
+    dep = VersionDependency.objects.get(source=release_setup["service"])
+    with pytest.raises(ValidationError, match="immutable"):
+        VersionDependency.objects.filter(pk=dep.pk).delete()
+
+
+def test_dependency_cycle_is_rejected_between_development_versions(release_setup):
+    s = release_setup
+    left = Service.objects.create(
+        name="Left", description="Technical service", unit=s["target"].unit, service_type="TECHNICAL"
+    )
+    right = Service.objects.create(
+        name="Right", description="Technical service", unit=s["target"].unit, service_type="TECHNICAL"
+    )
+    lv = create_version(actor=s["actor"], target=left, label="0.1.0-alpha.1")
+    rv = create_version(actor=s["actor"], target=right, label="0.1.0-alpha.1")
+    VersionDependency.objects.create(source=lv, accepted_version=rv)
+    with pytest.raises(ValidationError, match="cycle"):
+        VersionDependency.objects.create(source=rv, accepted_version=lv)
+
+
+def test_release_read_permission_does_not_expose_executor_or_results(release_setup, client):
+    from rest_framework.test import APIRequestFactory
+
+    from governance.release_api import ReleaseSerializer, scoped
+
+    s = release_setup
+    role = s["actor"].role_assignments.get().role
+    role.capabilities.remove(*Capability.objects.filter(code__startswith="operation.release_executors."))
+    role.capabilities.remove(*Capability.objects.filter(code__startswith="governance.release_execution."))
+    # Permissions are evaluated from a fresh user, as on an HTTP request.
+    actor = type(s["actor"]).objects.get(pk=s["actor"].pk)
+    assert not scoped(actor, ReleaseExecutor).exists()
+    assert not scoped(actor, ReleaseExecution).exists()
+    request = APIRequestFactory().get("/")
+    request.user = actor
+    assert ReleaseSerializer(s["release"], context={"request": request}).data["id"] == str(s["release"].pk)
+    client.force_login(actor)
+    response = client.get(f"/manage/management/releases/records/stages/{s['stage'].pk}/")
+    assert response.status_code == 200
+    assert "No log access" in without_analysis_html(response.content.decode())
+    assert "x" * 40 not in without_analysis_html(response.content.decode())
+
+
+def test_full_release_separates_installed_from_available(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    op = dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    assert op.state == "RUNNING"
+    callback(op)
+    assert DeploymentState.objects.filter(installed=s["new"], available__isnull=True).exists()
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Criteria met")
+    assert DeploymentState.objects.filter(available=s["new"]).exists()
+    s["release"].refresh_from_db()
+    assert s["release"].state == "COMPLETED"
+
+
+def test_changed_executor_endpoint_invalidates_release_approval(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    s["executor"].endpoint = "https://executor.example/other"
+    s["executor"].save()
+    with pytest.raises(ValidationError, match="Planning changed"):
+        start_execution(actor=s["actor"], stage=s["stage"])
+
+
+def test_cancel_and_retire_keep_records_and_reject_active_versions(release_setup):
+    from governance.services.releases import cancel_release, retire_version
+
+    s = release_setup
+    with pytest.raises(ValidationError, match="open release"):
+        retire_version(actor=s["actor"], version=s["new"])
+    cancel_release(actor=s["actor"], release=s["release"], notes="Replaced during planning")
+    assert retire_version(actor=s["actor"], version=s["new"]).state == "RETIRED"
+    assert Release.objects.filter(pk=s["release"].pk, state="CANCELLED").exists()
+
+
+def test_native_document_revocation_blocks_availability(release_setup, client):
+    from compliance.models import SCFCatalogRelease
+    from governance.models import GuidingDocument, GuidingDocumentRevision
+    from governance.services.guiding_documents import revoke_revision
+
+    s = release_setup
+    catalog = SCFCatalogRelease.objects.create(
+        version="release-norma", source_hash="a" * 64, source_name="fixture.csv", imported_by=s["actor"]
+    )
+    document = GuidingDocument.objects.create(
+        code="NORMA", kind="POLICY", unit=s["target"].unit, owner=s["actor"]
+    )
+    revision = GuidingDocumentRevision.objects.create(
+        document=document,
+        revision=1,
+        title="Standard",
+        summary="Rules",
+        issuer="Agency",
+        reference="STD-1",
+        catalog_release=catalog,
+        source_kind="FILE",
+        file=ContentFile(b"Rules", name="standard.txt"),
+        size=5,
+        source_sha256=hashlib.sha256(b"Rules").hexdigest(),
+        created_by=s["actor"],
+        effective_from=timezone.localdate(),
+        effective_to=timezone.localdate() + timedelta(days=30),
+    )
+    from django.urls import reverse
+
+    client.force_login(s["actor"])
+    downloads = [
+        reverse("management:guiding-document-revision-download", args=[revision.pk]),
+        f"/api/v1/governance/guiding-documents/revisions/{revision.pk}/download/",
+    ]
+    for url in downloads:
+        response = client.get(url)
+        assert response.status_code == 200
+        assert b"".join(response.streaming_content) == b"Rules"
+    with revision.file.open("wb") as stored:
+        stored.write(b"wrong")
+    for url in downloads:
+        response = client.get(url)
+        assert response.status_code == 409 and b"wrong" not in response.content
+    with revision.file.open("wb") as stored:
+        stored.write(b"Rules")
+    version = create_version(
+        actor=s["actor"], target=document, label=revision.semver, guiding_revision=revision
+    )
+    with pytest.raises(ValidationError, match="approved"):
+        approve_version(actor=s["reviewer"], version=version)
+    # Native review/segregation is covered in test_grc_governance; reuse its approved state here.
+    GuidingDocumentRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    version = approve_version(actor=s["reviewer"], version=version)
+    item = ReleaseItem.objects.create(release=s["release"], version=version)
+    StageItem.objects.create(stage=s["stage"], item=item)
+    approve_release(actor=s["actor"], release=s["release"])
+    callback(dispatch(start_execution(actor=s["actor"], stage=s["stage"])))
+    revoke_revision(revision, s["actor"], reason="Standard withdrawn")
+    with pytest.raises(ValidationError, match="duration"):
+        accept_stage(actor=s["actor"], stage=s["stage"], notes="Accept")
+    assert not DeploymentState.objects.filter(available=version).exists()
+
+
+def test_replanning_clears_approval(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    s["stage"].planned_end += timedelta(days=1)
+    with pytest.raises(ValidationError, match="Replan"):
+        s["stage"].save()
+    result = replan_release(actor=s["actor"], release=s["release"], notes="New schedule")
+    assert result.state == "DRAFT"
+    assert result.approved_at is None
+
+
+def test_incompatible_dependency_blocks_release(release_setup):
+    s = release_setup
+    StageItem.objects.filter(stage=s["stage"], item__version=s["new"]).delete()
+    with pytest.raises(ValidationError, match="Dependency"):
+        approve_release(actor=s["actor"], release=s["release"])
+
+
+def test_scope_is_required(release_setup, user_factory, other_unit):
+    s = release_setup
+    user = user_factory(role="GOVERNANCE_MANAGER", unit=other_unit)
+    with pytest.raises(PermissionDenied):
+        approve_release(actor=user, release=s["release"])
+
+
+def test_release_pages_and_api_are_available(release_setup, client):
+    from django.urls import reverse
+
+    s = release_setup
+    client.force_login(s["actor"])
+    for url in [
+        reverse("management:release-list"),
+        reverse("management:release-workspace", args=["versions"]),
+        reverse("management:release-record", args=["releases", s["release"].pk]),
+        reverse("management:release-record", args=["stages", s["stage"].pk]),
+        reverse("management:release-record", args=["versions", s["new"].pk]),
+        reverse("management:release-create", args=["stages"]),
+        reverse("management:release-version-create") + f"?target={s['new'].target_key}",
+        "/api/v1/releasestub/",
+    ][:-1]:
+        response = client.get(url)
+        assert response.status_code == 200, (url, response.content[:1000])
+    response = client.get("/api/v1/management/versions/")
+    assert response.status_code == 200
+    response = client.get("/api/v1/management/release-executors/")
+    assert response.status_code == 200
+    assert b"xxxxxxxx" not in response.content
+
+
+@pytest.mark.parametrize("field", ["release", "target", "executor"])
+@pytest.mark.parametrize("value", ["", "invalid-id"])
+def test_stage_form_reports_invalid_relationships(release_setup, client, field, value):
+    from django.urls import reverse
+
+    s = release_setup
+    client.force_login(s["actor"])
+    data = {
+        "release": str(s["release"].pk),
+        "target": str(s["target"].pk),
+        "executor": str(s["executor"].pk),
+        "title": "New stage",
+        "position": 2,
+        "planned_start": s["stage"].planned_start.isoformat(),
+        "planned_end": s["stage"].planned_end.isoformat(),
+        field: value,
+    }
+    response = client.post(reverse("management:release-create", args=["stages"]), data)
+    assert response.status_code == 200
+    assert field in response.context["form"].errors
+    assert s["release"].stages.count() == 1
+
+
+def test_edit_release_through_ui(release_setup, client):
+    from django.urls import reverse
+
+    s = release_setup
+    client.force_login(s["actor"])
+    release = s["release"]
+    data = {
+        name: getattr(release, name)
+        for name in (
+            "code",
+            "title",
+            "justification",
+            "notes",
+            "acceptance_criteria",
+            "communication",
+            "deployment_plan",
+            "rollback_plan",
+        )
+    }
+    data.update(unit=str(release.unit_id), owner=release.owner_id, title="Edited title")
+    response = client.post(reverse("management:release-edit", args=["releases", release.pk]), data)
+    assert response.status_code == 302, response.content[:2000]
+    release.refresh_from_db()
+    assert release.title == "Edited title"
+
+
+@pytest.mark.parametrize(
+    ("kind", "field"),
+    [
+        ("items", "release"),
+        ("items", "version"),
+        ("stage-items", "stage"),
+        ("stage-items", "item"),
+        ("dependencies", "source"),
+        ("dependencies", "accepted_version"),
+        ("deliveries", "contribution"),
+        ("deliveries", "task"),
+    ],
+)
+@pytest.mark.parametrize("value", ["", "invalid-id"])
+def test_release_forms_report_invalid_relationships(release_setup, client, kind, field, value):
+    from django.urls import reverse
+
+    from governance.release_views import RESOURCES
+    from work.release_models import VersionProject
+    from work.services import create_project
+
+    s = release_setup
+    draft = create_version(actor=s["actor"], target=s["service"].target, label="3.0.0-alpha.1")
+    item = s["release"].items.get(version=s["new"])
+    data = {
+        "items": {"release": s["release"].pk, "version": draft.pk},
+        "stage-items": {"stage": s["stage"].pk, "item": item.pk},
+        "dependencies": {"source": draft.pk, "accepted_version": s["new"].pk, "relation": "DEPENDS_ON"},
+    }
+    if kind == "deliveries":
+        project = create_project(
+            actor=s["actor"],
+            code="FORM",
+            title="Deliveries",
+            description="Validate form",
+            manager=s["actor"],
+            unit=s["target"].unit,
+            planned_start=timezone.localdate(),
+            planned_end=timezone.localdate() + timedelta(days=1),
+        )
+        contribution = VersionProject.objects.create(version=s["new"], project=project)
+        data[kind] = {"contribution": contribution.pk, "task": project.tasks.get(structure_type="PACKAGE").pk}
+    model = RESOURCES[kind][0]
+    count = model.objects.count()
+    client.force_login(s["actor"])
+    response = client.post(reverse("management:release-create", args=[kind]), {**data[kind], field: value})
+    assert response.status_code == 200
+    assert field in response.context["form"].errors
+    assert model.objects.count() == count
+
+
+def test_guiding_document_links_to_its_versions(release_actor, unit, client):
+    from django.urls import reverse
+
+    from governance.models import GuidingDocument
+
+    document = GuidingDocument.objects.create(code="LINK", kind="POLICY", unit=unit, owner=release_actor)
+    client.force_login(release_actor)
+    response = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
+    assert response.status_code == 200
+    url = reverse("management:guiding-document-detail", args=[document.pk]) + "?tab=versions"
+    assert f'href="{url}"' in without_analysis_html(response.content.decode())
+    assert client.get(url).status_code == 200
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+@pytest.mark.parametrize("object_type", ["work.project", "governance.changeassessment"])
+def test_release_relations_respect_module_availability(disabled, object_type):
+    from types import SimpleNamespace
+
+    from django.template import Context, Template
+    from django.test import RequestFactory
+
+    from core.module_access import ModuleAvailability
+
+    request = RequestFactory().get("/manage/governance/overview/")
+    request.user = object()
+    request.module_availability = ModuleAvailability(["releases"] if disabled else [])
+    obj = SimpleNamespace(pk="record-id", _meta=SimpleNamespace(label_lower=object_type))
+    stage = ReleaseStage(pk="00000000-0000-0000-0000-000000000001", planned_start=timezone.now())
+    stage.release = Release(code="LINK", title="Linked release")
+    stage.title = "Linked stage"
+    with (
+        patch("work.release_services.project_release_rows", return_value=[{"title": "Linked stage"}]),
+        patch("governance.release_api.scoped") as scoped,
+    ):
+        scoped.return_value.filter.return_value.select_related.return_value = [stage]
+        body = Template("{% load release_links %}{% release_relations obj %}").render(
+            Context({"request": request, "obj": obj})
+        )
+    assert ("Linked stage" in body) is not disabled
+
+
+def test_api_rejects_cross_scope_references(release_setup, other_unit, client):
+    s = release_setup
+    hidden = Product.objects.create(
+        name="Hidden",
+        description="Confidential",
+        purpose="Internal",
+        expected_results="Result",
+        unit=other_unit,
+        owner=s["actor"],
+    )
+    client.force_login(s["actor"])
+    response = client.post(
+        "/api/v1/management/versions/",
+        {"product": str(hidden.pk), "label": "1.0.0"},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert not ItemVersion.objects.filter(product=hidden).exists()
+
+
+def test_scheduler_and_responsibilities(release_setup):
+    from governance.services.releases import schedule_releases
+    from work.models import Task
+
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(s["release"])
+    schedule_releases()
+    schedule_releases()
+    assert ReleaseExecution.objects.filter(stage=s["stage"]).count() == 1
+    assert Task.objects.filter(source_type="release", source_object_id=str(s["release"].pk)).count() == 1
+
+
+@pytest.mark.parametrize("language", ["en", "pt-br", "es"])
+@pytest.mark.parametrize("audience", ["General", "Geral"])
+def test_two_production_audiences_keep_independent_versions(release_setup, client, language, audience):
+    s = release_setup
+    general = DeploymentTarget.objects.create(
+        unit=s["target"].unit, environment="PRODUCTION", audience=audience
+    )
+    pilot = DeploymentTarget.objects.create(unit=s["target"].unit, environment="PRODUCTION", audience="Pilot")
+    confirm_baseline(actor=s["actor"], target=general, version=s["old"], notes="General inventory")
+    confirm_baseline(actor=s["actor"], target=pilot, version=s["new"], notes="Pilot inventory")
+    assert DeploymentState.objects.get(target_environment=general).installed_id == s["old"].pk
+    assert DeploymentState.objects.get(target_environment=pilot).installed_id == s["new"].pk
+    client.force_login(s["actor"])
+    response = client.get("/api/v1/management/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
+    assert response.status_code == 200
+    assert [row["available"] for row in response.json()["results"]] == [str(s["old"].pk)]
+    response = client.get(
+        "/api/v1/management/deployment-states/?audience=Pilot", HTTP_ACCEPT_LANGUAGE=language
+    )
+    assert [row["available"] for row in response.json()["results"]] == [str(s["new"].pk)]
+
+
+def test_catalog_changes_require_a_version_after_confirmation(release_setup):
+    from django.forms.models import model_to_dict
+
+    from governance.forms import ProductForm
+
+    s = release_setup
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
+    product = Product.objects.get(pk=s["old"].product_id)
+    product.description = "Bypass"
+    with pytest.raises(ValidationError, match="new version"):
+        product.save()
+    product.refresh_from_db()
+    product.criticality = "HIGH"
+    product.save()
+    values = model_to_dict(product)
+    values["description"] = "Direct change"
+    form = ProductForm(data=values, instance=product)
+    assert not form.is_valid()
+    assert "new version" in str(form.errors)
+
+
+def test_release_milestones_roll_up_to_program_portfolio_and_gantt(release_setup):
+    from work.ppm_queries import ManagementData
+    from work.ppm_services import associate, save_group
+    from work.release_models import VersionProject
+    from work.services import create_project
+
+    s = release_setup
+    values = dict(
+        title="Improvement",
+        description="Digital services",
+        unit=s["target"].unit,
+        manager=s["actor"],
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=10),
+    )
+    project = create_project(actor=s["actor"], code="PROJ-REL", **values)
+    contribution = VersionProject.objects.create(project=project, version=s["new"])
+    from work.release_models import ProjectReleaseLink
+
+    ProjectReleaseLink.objects.create(
+        contribution=contribution, item=ReleaseItem.objects.get(release=s["release"], version=s["new"])
+    )
+    program = save_group(
+        actor=s["actor"],
+        kind="program",
+        values={**values, "code": "PROG-REL", "objective": "Deliver new versions"},
+    )
+    portfolio = save_group(
+        actor=s["actor"],
+        kind="portfolio",
+        values={**values, "code": "PORT-REL", "objective": "Coordinate services"},
+    )
+    associate(actor=s["actor"], parent=program, child=project)
+    associate(actor=s["actor"], parent=portfolio, child=program)
+    data = ManagementData(s["actor"])
+    for obj in (project, program, portfolio):
+        assert [row["id"] for row in data.row(obj)["releases"]] == [str(s["stage"].pk)]
+    rows = data.gantt_rows([data.row(project)])
+    assert any(row["kind"] == "release" and str(s["stage"].pk) in row["key"] for row in rows)
+
+
+def test_technical_document_file_and_executor_download(release_setup, client, tmp_path, settings):
+    import time
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.urls import reverse
+
+    from governance.release_api import upload_artifact
+    from governance.release_models import TechnicalDocument
+    from integrations.release_transport import signature
+
+    settings.MEDIA_ROOT = tmp_path
+    s = release_setup
+    document = TechnicalDocument.objects.create(
+        code="MANUAL", title="Service manual", unit=s["target"].unit, owner=s["actor"]
+    )
+    version = create_version(actor=s["actor"], target=document, label="2.0.0")
+    version = upload_artifact(
+        actor=s["actor"], version=version, upload=SimpleUploadedFile("manual.txt", b"Version 2 manual")
+    )
+    approve_version(actor=s["reviewer"], version=version)
+    item = ReleaseItem.objects.create(release=s["release"], version=version)
+    StageItem.objects.create(stage=s["stage"], item=item)
+    approve_release(actor=s["actor"], release=s["release"])
+    op = dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    url = reverse("release-artifact", args=[op.pk, version.pk])
+    stamp = str(int(time.time()))
+    assert client.get(url).status_code == 401
+    response = client.get(
+        url,
+        HTTP_X_GOVTIC_TIMESTAMP=stamp,
+        HTTP_X_GOVTIC_SIGNATURE=signature(s["executor"].secret, url.encode(), stamp),
+    )
+    assert response.status_code == 200
+    assert b"".join(response.streaming_content) == b"Version 2 manual"
+    assert response["Content-Disposition"].startswith("attachment")
+    with version.file.open("wb") as stored:
+        stored.write(b"corrupted")
+    assert (
+        client.get(
+            url,
+            HTTP_X_GOVTIC_TIMESTAMP=stamp,
+            HTTP_X_GOVTIC_SIGNATURE=signature(s["executor"].secret, url.encode(), stamp),
+        ).status_code
+        == 409
+    )
+    client.force_login(s["actor"])
+    assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 409
+    response = client.get(f"/api/v1/management/versions/{version.pk}/download/")
+    assert response.status_code == 400 and b"corrupted" not in response.content
+
+
+@pytest.mark.postgres
+def test_postgresql_freezes_version_content(release_setup):
+    from django.db import IntegrityError, connection, transaction
+
+    if connection.vendor != "postgresql":
+        pytest.skip("Production database protection")
+    s = release_setup
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ItemVersion.objects.filter(pk=s["new"].pk).update(content={"name": "Changed"})
+
+
+@pytest.mark.locale("en")
+def test_creator_and_current_owner_cannot_approve_after_reassignment(release_setup, user_factory):
+    s = release_setup
+    version = create_version(actor=s["actor"], target=s["new"].product, label="3.0.0")
+    version.owner = s["reviewer"]
+    version.save()
+    for disqualified in (s["actor"], s["reviewer"]):
+        with pytest.raises(ValidationError, match="creator and owner"):
+            approve_version(actor=disqualified, version=version)
+    independent = user_factory(role=None)
+    RoleAssignment.objects.create(user=independent, role_id="RELEASE_TEST", unit=s["target"].unit)
+    assert approve_version(actor=independent, version=version).state == "READY"
+    unattributed = ItemVersion.objects.create(
+        product=s["new"].product,
+        label="0.0.1",
+        owner=s["actor"],
+        unit=s["target"].unit,
+        content=s["new"].content,
+    )
+    with pytest.raises(ValidationError, match="attributable"):
+        approve_version(actor=independent, version=unattributed)
+
+
+def test_corrupt_artifact_blocks_approval_and_preserves_security_audit(release_actor, release_reviewer, unit):
+    from core.models import AuditEvent
+    from governance.release_models import TechnicalDocument
+    from governance.services.artifacts import ArtifactIntegrityError
+
+    document = TechnicalDocument.objects.create(
+        code="INTEGRITY", title="Integrity", unit=unit, owner=release_actor
+    )
+    version = create_version(actor=release_actor, target=document, label="1.0.0")
+    version.file.save("integrity.txt", ContentFile(b"original"), save=False)
+    version.sha256 = hashlib.sha256(b"original").hexdigest()
+    version.size = 8
+    version.save()
+    with version.file.open("wb") as stored:
+        stored.write(b"tampered")
+    with pytest.raises(ArtifactIntegrityError):
+        approve_version(actor=release_reviewer, version=version)
+    version.refresh_from_db()
+    assert version.state == "DRAFT"
+    assert AuditEvent.objects.filter(action="ARTIFACT_INTEGRITY_FAILED", actor=release_reviewer).exists()
+
+
+def test_url_only_version_is_reference_only(release_actor, release_reviewer, unit):
+    from governance.release_models import TechnicalDocument
+    from governance.services.artifacts import check_artifact
+
+    document = TechnicalDocument.objects.create(
+        code="REFERENCE", title="Reference", unit=unit, owner=release_actor
+    )
+    version = create_version(actor=release_actor, target=document, label="1.0.0")
+    version.url = "https://example.org/manual"
+    version.save()
+    assert version.sha256 == ""
+    assert approve_version(actor=release_reviewer, version=version).state == "READY"
+    with pytest.raises(ValidationError, match="uploaded, verified"):
+        check_artifact(version, actor=release_actor, automatic=True)
+
+
+def test_version_comparison_keeps_selected_version(release_setup, client):
+    from django.urls import reverse
+
+    from tests.support.frontend import Elements
+
+    setup = release_setup
+    version = create_version(
+        actor=setup["actor"], target=setup["new"].target, label="3.0.0", origin=setup["new"]
+    )
+    client.force_login(setup["actor"])
+    url = reverse("management:release-record", args=["versions", version.pk])
+    initial = client.get(url)
+    assert initial.status_code == 200
+    # Choose a non-default option; a reload must not silently reset it to the first.
+    other = list(initial.context["comparison_choices"])[-1]
+    response = client.get(url, {"other": str(other.pk)})
+    assert response.status_code == 200
+    assert response.context["compared"].pk == other.pk
+    html = (
+        without_analysis_html(response.content.decode())
+        .split('id="compare-version"', 1)[1]
+        .split("</select>", 1)[0]
+    )
+    selected = [
+        attrs["value"] for tag, attrs in Elements(html).elements if tag == "option" and "selected" in attrs
+    ]
+    assert selected == [str(other.pk)]
+
+
+def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_setup, user_factory):
+    setup = release_setup
+    release, stage, owner = setup["release"], setup["stage"], setup["actor"]
+    acceptance_owner = setup["reviewer"]
+    stage.acceptance_owner = acceptance_owner
+    stage.save(update_fields=["acceptance_owner"])
+    deployer = user_factory()
+
+    event(release, deployer, "ACCEPTED", "Ready for acceptance", stage=stage)
+
+    release_event = ReleaseEvent.objects.get(release=release, action="ACCEPTED")
+    notifications = Notification.objects.filter(dedup_key__startswith=f"release-event:{release_event.pk}:")
+    assert notifications.count() == 2
+    assert set(notifications.values_list("recipient_id", flat=True)) == {owner.pk, acceptance_owner.pk}
+    assert not Notification.objects.filter(recipient=deployer).exists()
+
+    # Owner and acceptance owner are the same user: dedupe to a single notification.
+    stage.acceptance_owner = owner
+    stage.save(update_fields=["acceptance_owner"])
+    event(release, deployer, "DEPLOY", "", stage=stage)
+    deploy_event = ReleaseEvent.objects.get(release=release, action="DEPLOY")
+    assert Notification.objects.filter(dedup_key=f"release-event:{deploy_event.pk}:{owner.pk}").count() == 1
+    assert Notification.objects.filter(dedup_key__startswith=f"release-event:{deploy_event.pk}:").count() == 1
+
+
+def test_reassign_release_owner_notifies_and_records_transition(release_setup, user_factory):
+    from core.models import AccessRole, AuditEvent
+
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    new_owner = user_factory(role=None)
+    RoleAssignment.objects.create(
+        user=new_owner, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=s["target"].unit
+    )
+
+    result = reassign_release_owner(s["release"], s["actor"], new_owner, reason="Owner went on leave")
+
+    assert result.owner_id == new_owner.pk
+    assert Notification.objects.filter(
+        recipient=new_owner, dedup_key__startswith=f"release-owner-reassigned:{s['release'].pk}:"
+    ).exists()
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_REASSIGN", object_id=str(s["release"].pk), metadata__to=new_owner.pk
+    ).exists()
+    with pytest.raises(ValidationError):
+        reassign_release_owner(s["release"], s["actor"], new_owner, reason="")
+
+
+def test_reassign_release_owner_rejects_ineligible_assignee(release_setup, other_unit, user_factory):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    outsider = user_factory(role="GOVERNANCE_MANAGER", unit=other_unit)
+    with pytest.raises(PermissionDenied):
+        reassign_release_owner(s["release"], s["actor"], outsider, reason="Out-of-scope attempt")
+    s["release"].refresh_from_db()
+    assert s["release"].owner_id == s["actor"].pk

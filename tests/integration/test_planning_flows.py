@@ -1,0 +1,791 @@
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+from urllib.parse import urlsplit
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.urls import resolve, reverse
+from django.utils import timezone
+
+from core.models import Notification, Role
+from governance.models import (
+    ICTObjectiveAlignment,
+    ICTPlanKind,
+    ICTPlanRevision,
+    ICTPlanRevisionState,
+    ICTStrategicObjective,
+    ICTStrategicObjectiveVersion,
+    IndicatorDirection,
+    IndicatorManagementLevel,
+    IndicatorNature,
+    PerformanceIndicator,
+    PlanningAction,
+    PlanningActionStatus,
+    PlanningActionUpdate,
+    PlanningArtifactKind,
+    PlanningArtifactState,
+    PlanningDecisionOutcome,
+    PlanningFoundationState,
+    PlanningIndicatorCommitment,
+    PlanningMode,
+    PlanningMonitoringState,
+    PlanningObjectiveUpdate,
+    PlanningStrategicTheme,
+    PlanningTacticalObjective,
+    PlanningVisibility,
+    PublicationResource,
+    Service,
+)
+from governance.services.files import inspect_safe_pdf
+from governance.services.planning import (
+    _plan_content_hash,
+    clone_annual_cycle,
+    close_need_campaign,
+    consolidate_need_campaign,
+    decide_monitoring_period,
+    generate_plan_artifacts,
+    open_need_campaign,
+    register_legacy_plan,
+    score_need,
+    set_planning_indicator_measurement,
+    submit_inventory,
+    submit_monitoring_period,
+    submit_plan_revision,
+    submit_work_plan,
+    upload_signed_artifact,
+)
+from governance.services.publication import approve, prepare_draft, submit_for_review
+from governance.services.responsibilities import collect_open_responsibilities
+from tests.support.client import without_analysis_html
+from tests.support.frontend import Elements as Elements
+from tests.support.planning import _approve_plan as _approve_plan
+from tests.support.planning import _approved_foundation as _approved_foundation
+from tests.support.planning import _blank_pdf as _blank_pdf
+from tests.support.planning import _cycle as _cycle
+from tests.support.planning import _decision as _decision
+from tests.support.planning import _future_year as _future_year
+from tests.support.planning import _revision as _revision
+from tests.support.planning import _strategic_content as _strategic_content
+from tests.support.planning import _tactical_content as _tactical_content
+from tests.support.planning import _tactical_plan as _tactical_plan
+
+
+@pytest.mark.django_db
+def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
+    client, unit, user_factory, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    manager = user_factory(superuser=True, username="planning.manager")
+    approver = user_factory(superuser=True, username="planning.approver")
+    editor = user_factory(role=Role.EDITOR, username="planning.editor")
+    publisher = user_factory(role=Role.PUBLISHER, username="planning.publisher")
+    reader = user_factory(role=Role.VIEWER, username="planning.reader")
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver)
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
+    revision = _revision(plan, foundation, manager)
+    objective, indicator = _strategic_content(revision, manager)
+    linked_service = Service.objects.create(
+        name="Service linked to the objective",
+        service_type="BUSINESS",
+        description="Service used to validate the immutability of the link.",
+        unit=unit,
+    )
+    objective.services.add(linked_service)
+    action, _budget, _risk = _tactical_content(revision, objective, need, manager)
+    goal = action.goal
+    kpi = goal.indicator_commitments.get()
+    hash_with_indicator_mapping = _plan_content_hash(revision)
+    goal.indicator_commitments.clear()
+    assert _plan_content_hash(revision) != hash_with_indicator_mapping
+    goal.indicator_commitments.add(kpi)
+    restricted_action = PlanningAction.objects.create(
+        execution_unit=need.unit,
+        plan_revision=revision,
+        operational_objective=action.operational_objective,
+        goal=goal,
+        solution=action.solution,
+        execution_scope=action.execution_scope,
+        code="ACAO-RESTRITA",
+        estimated_person_days=1,
+        monitoring_method="Restricted monthly monitoring",
+        handover_requirements="Documented operational acceptance",
+        title="Restricted action",
+        description="Restricted action details.",
+        owner=manager,
+        planned_start=revision.start_date,
+        planned_end=revision.start_date + timedelta(days=90),
+        visibility=PlanningVisibility.RESTRICTED,
+    )
+    restricted_action.needs.add(need)
+    PlanningStrategicTheme.objects.create(
+        plan_revision=revision,
+        code="SECRET",
+        title="Theme that must not reach the portal",
+        description="RESTRICTED-CONTENT-DO-NOT-PUBLISH",
+        visibility=PlanningVisibility.RESTRICTED,
+    )
+
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-MINUTA"))
+    revision.refresh_from_db()
+    assert revision.state == ICTPlanRevisionState.APPROVED
+    assert len(revision.snapshot_sha256) == 64
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" in str(revision.snapshot["restricted"])
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in str(revision.snapshot["public"])
+    assert revision.snapshot["restricted"]["indicators"]
+    assert revision.snapshot["public"]["indicators"] == []
+    assert all(goal["indicators"] for goal in revision.snapshot["public"]["goals"])
+    client.force_login(editor)
+    # Editors publish through the publication workflow, not the planning area.
+    assert client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/").status_code == 404
+    client.force_login(reader)
+    api_revision = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
+    assert api_revision.status_code == 200
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in str(api_revision.json()["snapshot"])
+    for tab in (
+        "overview",
+        "preparation",
+        "needs",
+        "plan",
+        "execution",
+        "versions",
+    ):
+        management_page = client.get(
+            reverse("management:planning-cycle-detail", args=[cycle.pk]),
+            {"tab": tab},
+        )
+        assert management_page.status_code == 200, tab
+        body = without_analysis_html(management_page.content.decode())
+        phase_start = body.index("planning-phase-tabs")
+        phase_end = body.index("</nav>", phase_start)
+        assert body[phase_start:phase_end].count('aria-current="page"') == 1
+        assert any(
+            tag == "form"
+            and "planning-phase-select" in attrs.get("class", "").split()
+            and attrs.get("method") == "get"
+            for tag, attrs in Elements(body).elements
+        )
+        assert f'<option value="{tab}" selected>' in body
+        if tab == "plan":
+            assert reverse("management:objective-detail", args=[objective.objective_id]) in body
+    client.logout()
+    with pytest.raises(ValidationError, match="immutable"):
+        revision.presentation = "Tampering attempt"
+        revision.save()
+    with pytest.raises(ValidationError, match="immutable"):
+        with transaction.atomic():
+            objective.services.clear()
+    with pytest.raises(ValidationError, match="immutable"):
+        score_need(need, manager, {"VALOR": (0, "Late attempt")})
+
+    first_generation = generate_plan_artifacts(revision)
+    second_generation = generate_plan_artifacts(revision)
+    assert first_generation == second_generation
+    public_artifact = revision.artifacts.get(
+        kind=PlanningArtifactKind.GENERATED_PUBLIC,
+        state=PlanningArtifactState.READY,
+    )
+    assert public_artifact.sha256 == first_generation[PlanningArtifactKind.GENERATED_PUBLIC]
+    assert public_artifact.file.read(4) == b"%PDF"
+
+    publication = prepare_draft(plan, editor)
+    assert publication.resource_type == PublicationResource.PLAN
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    detail = client.get(reverse("public:planning-detail", args=[plan.slug]))
+    assert detail.status_code == 200
+    assert "RESTRICTED-CONTENT-DO-NOT-PUBLISH" not in without_analysis_html(detail.content.decode())
+    assert (
+        client.get(
+            reverse("public:planning-detail", args=[plan.slug]),
+            HTTP_IF_NONE_MATCH=detail["ETag"],
+        ).status_code
+        == 304
+    )
+    download = client.get(reverse("public:planning-download", args=[plan.slug]))
+    assert download.status_code == 200
+    assert download["ETag"] == f'"{public_artifact.sha256}"'
+    assert download["Cache-Control"] == "no-store"
+    signed_artifact = upload_signed_artifact(
+        revision,
+        manager,
+        kind=PlanningArtifactKind.SIGNED_PUBLIC,
+        upload=_blank_pdf("signed-plan.pdf"),
+    )
+    assert signed_artifact.sha256 != public_artifact.sha256
+    pinned_download = client.get(reverse("public:planning-download", args=[plan.slug]))
+    assert pinned_download.status_code == 200
+    assert pinned_download["ETag"] == f'"{public_artifact.sha256}"'
+
+    period = revision.monitoring_periods.order_by("period_start").first()
+    update = PlanningActionUpdate.objects.create(
+        period=period,
+        action=action,
+        status=PlanningActionStatus.ACTIVE,
+        progress_percent=25,
+        narrative="Provisional execution in progress.",
+        evidence_url="https://evidencias.example.invalid/execucao",
+        updated_by=manager,
+    )
+    PlanningActionUpdate.objects.create(
+        period=period,
+        action=restricted_action,
+        status=PlanningActionStatus.ACTIVE,
+        progress_percent=10,
+        narrative="RESTRICTED-MONITORING-DO-NOT-SHOW",
+        updated_by=manager,
+    )
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    objective_update_api = client.post(
+        f"/api/v1/management/planning/periods/{period.pk}/update-objective/",
+        {
+            "objective_version": str(objective.pk),
+            "status": "ACTIVE",
+            "progress_percent": 25,
+            "deviation_reason": "Delivery not yet reflected in the official measurement.",
+            "narrative": "Objective monitored in the period.",
+            "evidence_url": "https://evidencias.example.invalid/objetivo",
+        },
+    )
+    assert objective_update_api.status_code == 200, objective_update_api.json()
+    objective.objective.refresh_from_db()
+    assert objective.objective.status == "PLANNED"
+    assert objective.objective.progress_percent == 0
+    indicator_measurement = set_planning_indicator_measurement(
+        period,
+        manager,
+        commitment=indicator,
+        actual_value=Decimal("99.7500"),
+        narrative="Availability measured in the period.",
+    )
+    set_planning_indicator_measurement(
+        period, manager, commitment=kpi, actual_value=Decimal("80"), narrative="Redundancy measured."
+    )
+    submit_monitoring_period(period, manager, approver)
+    indicator_measurement.measurement.refresh_from_db()
+    assert indicator_measurement.measurement.state == "REVIEW"
+    assert not collect_open_responsibilities(
+        approver,
+        raw_domain="indicadores",
+    )["tasks"]
+    period.refresh_from_db()
+    assert "RESTRICTED-MONITORING-DO-NOT-SHOW" in str(period.snapshot["restricted"])
+    assert "RESTRICTED-MONITORING-DO-NOT-SHOW" not in str(period.snapshot["internal"])
+    client.force_login(reader)
+    monitoring_api = client.get(f"/api/v1/management/planning/periods/{period.pk}/")
+    assert monitoring_api.status_code == 200
+    assert "RESTRICTED-MONITORING-DO-NOT-SHOW" not in str(monitoring_api.json()["snapshot"])
+    monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
+    assert monitoring_page.status_code == 200
+    assert b"RESTRICTED-MONITORING-DO-NOT-SHOW" not in monitoring_page.content
+    decide_monitoring_period(period, approver, **_decision("ATA-MONITORAMENTO"))
+    indicator_measurement.measurement.refresh_from_db()
+    assert indicator_measurement.measurement.state == "APPROVED"
+    period.refresh_from_db()
+    assert period.state == "APPROVED"
+    objective.objective.refresh_from_db()
+    assert objective.objective.status == "ACTIVE"
+    assert objective.objective.progress_percent == 25
+    assert objective.objective.last_monitoring_period == period
+    with pytest.raises(ValidationError, match="does not accept updates"):
+        update.narrative = "Later tampering"
+        update.save()
+    with pytest.raises(ValidationError, match="does not accept deletions"):
+        update.delete()
+
+    remaining_periods = list(revision.monitoring_periods.order_by("period_start")[1:4])
+
+    def fill_monitoring(candidate, *, status, progress):
+        for monitored_action in (action, restricted_action):
+            PlanningActionUpdate.objects.create(
+                period=candidate,
+                action=monitored_action,
+                status=PlanningActionStatus.ACTIVE,
+                progress_percent=progress,
+                narrative="Complete update for the period.",
+                updated_by=manager,
+            )
+        PlanningObjectiveUpdate.objects.create(
+            period=candidate,
+            objective_version=objective,
+            status=status,
+            progress_percent=progress,
+            narrative="Chronological update of the objective.",
+            deviation_reason="Deliveries not yet reflected in the official measurement.",
+            updated_by=manager,
+        )
+        for commitment in (indicator, kpi):
+            set_planning_indicator_measurement(
+                candidate,
+                manager,
+                commitment=commitment,
+                actual_value=Decimal("99.8000"),
+                narrative="Complete update of the indicator.",
+            )
+
+    later_period = remaining_periods[1]
+    fill_monitoring(later_period, status="AT_RISK", progress=70)
+    submit_monitoring_period(later_period, manager, approver)
+    objective.objective.refresh_from_db()
+    assert objective.objective.progress_percent == 25
+    decide_monitoring_period(
+        later_period,
+        approver,
+        **_decision("ATA-MONITORAMENTO-POSTERIOR"),
+    )
+    objective.objective.refresh_from_db()
+    assert objective.objective.status == "AT_RISK"
+    assert objective.objective.progress_percent == 70
+    assert objective.objective.last_monitoring_period == later_period
+
+    earlier_period = remaining_periods[0]
+    fill_monitoring(earlier_period, status="ACTIVE", progress=50)
+    submit_monitoring_period(earlier_period, manager, approver)
+    decide_monitoring_period(
+        earlier_period,
+        approver,
+        **_decision("ATA-MONITORAMENTO-ANTERIOR"),
+    )
+    objective.objective.refresh_from_db()
+    assert objective.objective.status == "AT_RISK"
+    assert objective.objective.progress_percent == 70
+    assert objective.objective.last_monitoring_period == later_period
+
+    returned_period = remaining_periods[2]
+    fill_monitoring(returned_period, status="ACHIEVED", progress=100)
+    submit_monitoring_period(returned_period, manager, approver)
+    returned_decision = _decision("ATA-MONITORAMENTO-DEVOLVIDO")
+    returned_decision["outcome"] = PlanningDecisionOutcome.RETURNED
+    decide_monitoring_period(returned_period, approver, **returned_decision)
+    objective.objective.refresh_from_db()
+    assert objective.objective.status == "AT_RISK"
+    assert objective.objective.progress_percent == 70
+    assert objective.objective.last_monitoring_period == later_period
+
+    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager, coordinated=True)
+    cloned_revision = cloned_revisions[0]
+    cloned_action = PlanningAction.objects.get(plan_revision=cloned_revision, code=action.code)
+    cloned_objective = ICTStrategicObjectiveVersion.objects.get(
+        plan_revision=cloned_revision,
+        objective=objective.objective,
+    )
+    assert cloned_foundation.predecessor == foundation
+    assert cloned_revision.predecessor == revision
+    assert cloned_action.predecessor_action == action
+    assert cloned_objective.objective_id == objective.objective_id
+    assert _plan_content_hash(cloned_revision) != revision.content_hash
+    assert cloned_action.solution.predecessor_id == action.solution_id
+    assert cloned_action.solution.state == "DRAFT"
+    assert cloned_action.solution.selected_option_id is None
+
+    submit_work_plan(cloned_foundation, manager, approver)
+    cloned_campaign = cloned_foundation.need_campaign
+    open_need_campaign(cloned_campaign, manager)
+    close_need_campaign(cloned_campaign, manager)
+    consolidate_need_campaign(cloned_campaign, manager)
+    submit_inventory(cloned_foundation, manager, approver)
+    cloned_foundation.refresh_from_db()
+    assert cloned_foundation.state == PlanningFoundationState.READY
+
+    incomplete_period_ids = list(
+        revision.monitoring_periods.filter(
+            state__in=[
+                PlanningMonitoringState.OPEN,
+                PlanningMonitoringState.REVIEW,
+                PlanningMonitoringState.RETURNED,
+            ]
+        ).values_list("pk", flat=True)
+    )
+    assert incomplete_period_ids
+    from governance.services import planning_assurance, planning_solutions
+
+    for solution in cloned_revision.planningsolutions.all():
+        assessment = solution.assessment
+        planning_assurance.complete_assessment(manager, assessment)
+        planning_solutions.select_option(
+            manager, solution, assessment.option, "Reassessed for the new planning period"
+        )
+    submit_plan_revision(cloned_revision, manager, approver)
+    cloned_revision.refresh_from_db()
+    revision.refresh_from_db()
+    assert cloned_revision.state == ICTPlanRevisionState.APPRAISAL
+    assert cloned_revision.approval_carried_from is None
+    _approve_plan(cloned_revision, approver, **_decision("REASSESSED"))
+    cloned_revision.refresh_from_db()
+    revision.refresh_from_db()
+    assert cloned_revision.state == ICTPlanRevisionState.APPROVED
+    assert revision.state == ICTPlanRevisionState.SUPERSEDED
+    assert set(
+        revision.monitoring_periods.filter(state=PlanningMonitoringState.CANCELLED).values_list(
+            "pk", flat=True
+        )
+    ) == set(incomplete_period_ids)
+
+    for notification in Notification.objects.filter(dedup_key__startswith="planning-").exclude(link=""):
+        resolve(urlsplit(notification.link).path)
+
+
+@pytest.mark.django_db
+def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(client, unit, user_factory):
+    manager = user_factory(superuser=True, username="separate.manager")
+    approver = user_factory(superuser=True, username="separate.approver")
+    cycle = _cycle(
+        mode=PlanningMode.SEPARATE,
+        manager=manager,
+        approver=approver,
+        suffix="SEPARATE",
+    )
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    tactical_plan = _tactical_plan(cycle)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
+
+    with pytest.raises(ValidationError, match="shall be approved"):
+        _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
+
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("ATA-STRAT-1"))
+    strategic_v1.refresh_from_db()
+    tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
+    _tactical_content(tactical_v1, objective_v1, need, manager)
+    submit_plan_revision(tactical_v1, manager, approver)
+    _approve_plan(tactical_v1, approver, **_decision("ATA-TACT-1"))
+    tactical_plan.refresh_from_db()
+    assert tactical_plan.current_revision == tactical_v1
+
+    strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)
+    objective_v2, indicator_v2 = _strategic_content(strategic_v2, manager, changed=True)
+    duplicate_code_objective = ICTStrategicObjective.objects.create(
+        code=objective_v2.code,
+        unit=unit,
+    )
+    duplicate_code_objective_version = ICTStrategicObjectiveVersion.objects.create(
+        objective=duplicate_code_objective,
+        plan_revision=strategic_v2,
+        title="Same-code objective from another unit",
+        description="Proves that realignment uses the objective identity.",
+        target_description="Keep the link to the correct canonical objective.",
+        start_date=strategic_v2.start_date,
+        target_date=strategic_v2.end_date,
+        owner=manager,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    ICTObjectiveAlignment.objects.create(
+        ict_objective_version=duplicate_code_objective_version,
+        institutional_objective_version=(
+            objective_v2.institutional_alignments.get().institutional_objective_version
+        ),
+        contribution="The same-code objective keeps its own institutional alignment.",
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    duplicate_code_indicator = PerformanceIndicator.objects.create(
+        code=indicator_v2.indicator.code,
+        name="Same-code indicator from another unit",
+        description="Proves that realignment uses the canonical identity.",
+        unit=unit,
+        owner=manager,
+        objective=duplicate_code_objective,
+        unit_of_measure=indicator_v2.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("95"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Calculation of the same-code indicator.",
+    )
+    duplicate_code_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=strategic_v2,
+        objective=duplicate_code_objective_version,
+        indicator=duplicate_code_indicator,
+        baseline_value=Decimal("80"),
+        target_value=Decimal("95"),
+        target_date=strategic_v2.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    tactical_v2 = _revision(
+        tactical_plan,
+        foundation,
+        manager,
+        strategic=strategic_v1,
+        predecessor=tactical_v1,
+    )
+    goal_v2 = objective_v1
+    _tactical_content(tactical_v2, goal_v2, need, manager)
+    tactical_indicator = PerformanceIndicator.objects.create(
+        code="IND-TACT-LOCAL",
+        name="Tactical indicator owned by the tactical plan",
+        description="Indicator used to validate the annual revision of the tactical plan.",
+        unit=unit,
+        owner=manager,
+        objective=objective_v1.objective,
+        unit_of_measure=indicator_v1.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.TACTICAL,
+        nature=IndicatorNature.PROCESS,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("85"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Tactical execution percentage.",
+    )
+    tactical_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=tactical_v2,
+        tactical_objective=PlanningTacticalObjective.objects.get(plan_revision=tactical_v2),
+        indicator=tactical_indicator,
+        baseline_value=Decimal("80"),
+        target_value=Decimal("85"),
+        target_date=tactical_v2.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    tactical_v2.presentation = "Tactical planning revised for the new period."
+    tactical_v2.save()
+    submit_plan_revision(tactical_v2, manager, approver)
+    tactical_v2.refresh_from_db()
+    assert tactical_v2.state == ICTPlanRevisionState.APPRAISAL
+
+    submit_plan_revision(strategic_v2, manager, approver)
+    _approve_plan(strategic_v2, approver, **_decision("ATA-STRAT-2"))
+    tactical_plan.refresh_from_db()
+    tactical_v1.refresh_from_db()
+    tactical_v2.refresh_from_db()
+    retargeted = PlanningTacticalObjective.objects.get(plan_revision=tactical_v2, code="OT-001")
+    assert tactical_plan.current_revision is None
+    assert tactical_v1.state == ICTPlanRevisionState.SUPERSEDED
+    assert tactical_v2.state == ICTPlanRevisionState.RETURNED
+    assert tactical_v2.strategic_plan_revision == strategic_v2
+    # Remapped by objective identity, not by the (duplicated) code.
+    assert retargeted.strategic_objective == objective_v2
+    assert retargeted.strategic_objective != duplicate_code_commitment.objective
+    tactical_commitment.refresh_from_db()
+    assert tactical_commitment.tactical_objective == retargeted
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    strategy_page = client.get(
+        reverse("management:planning-cycle-detail", args=[cycle.pk]),
+        {"tab": "plan", "section": "strategy", "revision": str(tactical_v2.pk)},
+    )
+    assert strategy_page.status_code == 200
+    assert reverse(
+        "management:planning-content-create",
+        args=["indicator", tactical_v2.pk],
+    ) in without_analysis_html(strategy_page.content.decode())
+
+    submit_plan_revision(tactical_v2, manager, approver)
+    _approve_plan(tactical_v2, approver, **_decision("ATA-TACT-2"))
+    tactical_plan.refresh_from_db()
+    strategic_v2.refresh_from_db()
+    assert tactical_plan.current_revision == tactical_v2
+
+    strategic_v3 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v2)
+    objective_v3, indicator_v3 = _strategic_content(
+        strategic_v3,
+        manager,
+        changed=True,
+        code="OBJ-NEW",
+    )
+    tactical_v3 = _revision(
+        tactical_plan,
+        foundation,
+        manager,
+        strategic=strategic_v2,
+        predecessor=tactical_v2,
+    )
+    _tactical_content(tactical_v3, objective_v2, need, manager)
+
+    submit_plan_revision(strategic_v3, manager, approver)
+    _approve_plan(strategic_v3, approver, **_decision("ATA-STRAT-3"))
+    strategic_v3.refresh_from_db()
+    tactical_v3.refresh_from_db()
+    stale = PlanningTacticalObjective.objects.get(plan_revision=tactical_v3, code="OT-001")
+    assert tactical_v3.strategic_plan_revision == strategic_v2
+    assert stale.strategic_objective == objective_v2
+
+    tactical_v3.strategic_plan_revision = strategic_v3
+    tactical_v3.save()
+    with pytest.raises(ValidationError, match="invalid IT strategic objective"):
+        submit_plan_revision(tactical_v3, manager, approver)
+
+
+@pytest.mark.django_db
+def test_annual_clone_preserves_tactical_commitment_under_strategic_objective(
+    unit,
+    user_factory,
+):
+    manager = user_factory(superuser=True, username="tactical_plan.clone.manager")
+    approver = user_factory(superuser=True, username="tactical_plan.clone.approver")
+    cycle = _cycle(
+        mode=PlanningMode.SEPARATE,
+        manager=manager,
+        approver=approver,
+        suffix="TACT-CLONE",
+    )
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    strategic_revision = _revision(strategic_plan, foundation, manager)
+    objective, strategic_commitment = _strategic_content(strategic_revision, manager)
+    submit_plan_revision(strategic_revision, manager, approver)
+    _approve_plan(strategic_revision, approver, **_decision("ATA-STRAT-CLONE"))
+    strategic_revision.refresh_from_db()
+
+    tactical_plan = _tactical_plan(cycle)
+    tactical_revision = _revision(
+        tactical_plan,
+        foundation,
+        manager,
+        strategic=strategic_revision,
+    )
+    _tactical_content(
+        tactical_revision,
+        objective,
+        need,
+        manager,
+    )
+    tactical_indicator = PerformanceIndicator.objects.create(
+        code="IND-TACT-CLONE",
+        name="Cloned tactical indicator",
+        description="Indicator used to validate the annual revision of the tactical plan.",
+        unit=unit,
+        owner=manager,
+        objective=objective.objective,
+        unit_of_measure=strategic_commitment.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.TACTICAL,
+        nature=IndicatorNature.PROCESS,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("85"),
+        periodicity=cycle.monitoring_cadence,
+        calculation_method="Tactical execution percentage.",
+    )
+    PlanningIndicatorCommitment.objects.create(
+        plan_revision=tactical_revision,
+        tactical_objective=PlanningTacticalObjective.objects.get(plan_revision=tactical_revision),
+        indicator=tactical_indicator,
+        baseline_value=Decimal("80"),
+        target_value=Decimal("85"),
+        target_date=tactical_revision.end_date,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    submit_plan_revision(tactical_revision, manager, approver)
+    _approve_plan(tactical_revision, approver, **_decision("ATA-TACT-CLONE"))
+
+    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager, coordinated=True)
+    cloned_tactical = next(item for item in cloned_revisions if item.plan.kind == ICTPlanKind.TACTICAL)
+    cloned_tactical_commitment = PlanningIndicatorCommitment.objects.get(
+        plan_revision=cloned_tactical,
+        indicator=tactical_indicator,
+    )
+    assert cloned_foundation.predecessor == foundation
+    assert cloned_tactical.predecessor == tactical_revision
+    assert cloned_tactical.strategic_plan_revision == strategic_revision
+    assert cloned_tactical_commitment.tactical_objective.plan_revision == cloned_tactical
+    assert cloned_tactical_commitment.tactical_objective.strategic_objective == objective
+
+
+@pytest.mark.django_db
+def test_legacy_plan_is_immutable_publishable_and_not_monitored(unit, user_factory, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    manager = user_factory(superuser=True, username="legacy.manager")
+    approver = user_factory(superuser=True, username="legacy.approver")
+    cycle = _cycle(
+        mode=PlanningMode.CONSOLIDATED,
+        manager=manager,
+        approver=approver,
+        suffix="LEGACY",
+    )
+    plan = cycle.plans.get()
+    start = timezone.localdate()
+    revision = register_legacy_plan(
+        plan,
+        manager,
+        recorder=approver,
+        start_date=start,
+        end_date=_future_year(start, 3),
+        next_review=start + timedelta(days=300),
+        presentation="Plan approved before adopting GovTIC.",
+        introduction="Historical record without retroactive structure.",
+        reference="ATA-HISTORICAL",
+        decided_on=start,
+        opinion="Historical decision recorded.",
+        decision_evidence_url="https://atas.example.invalid/historical",
+        signed_upload=_blank_pdf("historical-plan.pdf"),
+        public=True,
+    )
+    assert revision.state == ICTPlanRevisionState.APPROVED
+    assert not revision.monitoring_periods.exists()
+    assert revision.artifacts.get().kind == PlanningArtifactKind.SIGNED_PUBLIC
+    with pytest.raises(ValidationError, match="immutable"):
+        revision.introduction = "Improper change"
+        revision.save()
+
+
+def test_safe_pdf_rejects_active_and_encrypted_content():
+    with pytest.raises(ValidationError, match="active content"):
+        inspect_safe_pdf(_blank_pdf(javascript=True), document_label="minutes")
+    with pytest.raises(ValidationError, match="Encrypted PDFs"):
+        inspect_safe_pdf(_blank_pdf(encrypted=True), document_label="minutes")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("missing_macro", [False, True])
+def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
+    unit, user_factory, missing_macro, monkeypatch
+):
+    from governance.services.planning import _retarget_dependent_tactical
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="RETARGET")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    tactical_plan = _tactical_plan(cycle)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("STRAT-RETARGET"))
+    strategic_v1.refresh_from_db()
+    tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
+    _tactical_content(tactical_v1, objective_v1, need, manager)
+    # An imported legacy approval has no committee/final decision pair.
+    ICTPlanRevision.objects.filter(pk=tactical_v1.pk).update(state=ICTPlanRevisionState.APPROVED)
+    tactical_v1.refresh_from_db()
+    tactical_v2 = _revision(
+        tactical_plan, foundation, manager, strategic=strategic_v1, predecessor=tactical_v1
+    )
+    action, _, _ = _tactical_content(tactical_v2, objective_v1, need, manager)
+    old_macro_id = action.strategic_action_id
+    assert old_macro_id is not None
+    strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)
+    _strategic_content(strategic_v2, manager)
+    macro = strategic_v2.planningactions.get()
+    if missing_macro:
+        PlanningAction.objects.filter(pk=macro.pk).update(predecessor_action=None)
+    # Isolate approval evidence eligibility from the content equivalence calculation.
+    ICTPlanRevision.objects.filter(pk=tactical_v1.pk).update(content_hash="a" * 64)
+    hash_calls = []
+
+    def unchanged_content(item):
+        hash_calls.append(item.pk)
+        return "a" * 64
+
+    monkeypatch.setattr("governance.services.planning._plan_content_hash", unchanged_content)
+
+    ICTPlanRevision.objects.filter(pk=strategic_v1.pk).update(state=ICTPlanRevisionState.SUPERSEDED)
+    ICTPlanRevision.objects.filter(pk=strategic_v2.pk).update(state=ICTPlanRevisionState.APPROVED)
+    strategic_v2.refresh_from_db()
+    _retarget_dependent_tactical(strategic_v2, manager, carry_unchanged=not missing_macro)
+
+    tactical_v2.refresh_from_db()
+    action.refresh_from_db()
+    assert tactical_v2.state == ICTPlanRevisionState.DRAFT
+    assert not tactical_v2.decisions.exists()
+    assert hash_calls == ([] if missing_macro else [tactical_v2.pk])
+    assert action.strategic_action_id == (old_macro_id if missing_macro else macro.pk)
+    assert tactical_v2.strategic_plan_revision_id == (strategic_v1.pk if missing_macro else strategic_v2.pk)
+    assert action.strategic_objective.plan_revision_id == (
+        strategic_v1.pk if missing_macro else strategic_v2.pk
+    )

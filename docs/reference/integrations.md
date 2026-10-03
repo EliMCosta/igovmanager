@@ -72,7 +72,7 @@ def release_signature(secret, body, timestamp):
     ).hexdigest()
 ```
 
-Use the callback schema in [release transport](../../integrations/release_transport.py), including execution/state and item preconditions. Callback digest and state validation govern replay handling; do not transfer GLPI assumptions to this protocol. Artifact access requires an active execution, membership in its payload, a valid signature, authorized source, and verified artifact integrity. See [release coverage](../../tests/integration/test_releases.py).
+Use the callback schema in [release transport](../../integrations/release_transport.py), including execution/state and item preconditions. Callback digest and state validation govern replay handling; do not transfer GLPI assumptions to this protocol. Artifact access requires an active execution, membership in its payload, a valid signature, authorized source, and verified artifact integrity. See [release coverage](../../tests/integration/test_releases_deployment.py).
 
 ## Object storage
 

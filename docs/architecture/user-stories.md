@@ -59,7 +59,7 @@ As a planning team, we want to prioritize needs and derive ICT objectives, goals
 - Decision recorders differ from submitters and satisfy governing-body requirements.
 - Approval freezes content/hashes and schedules PDFs; publication requires a separate editorial review.
 
-References: [planning](../../governance/services/planning.py), [tests](../../tests/integration/test_planning.py), [workflow 13](../workflows/planning-and-work.md#13-it-strategic-and-tactical-planning).
+References: [planning](../../governance/services/planning.py), [tests](../../tests/integration/test_planning_flows.py), [workflow 13](../workflows/planning-and-work.md#13-it-strategic-and-tactical-planning).
 
 ### HU-06 — Monitor plans and projects
 
@@ -69,7 +69,7 @@ As an execution owner, I want to record periodic progress and link projects to a
 - Official dashboards use the latest approved period; provisional data does not replace it.
 - Operational action/project links do not rewrite approved document snapshots.
 
-References: [planning](../../governance/services/planning.py), [project links](../../work/planning.py), [planning workspace tests](../../tests/integration/test_planning_workspace.py).
+References: [planning](../../governance/services/planning.py), [project links](../../work/planning.py), [planning workspace tests](../../tests/integration/test_planning_workspace_projects.py).
 
 ### HU-07 — Organize projects and tasks
 
@@ -93,7 +93,7 @@ As a contract manager or inspector, I want to record instruments, obligations, f
 - Measurements require independent review; performance reviews consolidate approved measurements, deductions, and acceptance recommendations.
 - Supplier assessments also require review and support improvement tracking.
 
-References: [contracts](../../governance/services/contracts.py), [oversight](../../governance/services/oversight.py), [tests](../../tests/integration/test_governance_oversight.py), [workflow 4](../workflows/governance.md#4-indicators-and-contract-performance-reviews).
+References: [contracts](../../governance/services/contracts.py), [oversight](../../governance/services/oversight.py), [tests](../../tests/integration/test_governance_oversight_indicators.py), [workflow 4](../workflows/governance.md#4-indicators-and-contract-performance-reviews).
 
 ### HU-09 — Assess risks, changes, and continuity
 
@@ -113,7 +113,7 @@ As a compliance manager, I want to select controls and normative requirements fo
 - Baselines combine requirements, direct controls, applicable inheritance, owners, and readiness conditions.
 - Activation freezes composition; changes require a new revision.
 
-References: [programs](../../compliance/services/programs.py), [tests](../../tests/integration/test_compliance.py), [workflow 8](../workflows/compliance.md#8-compliance-programs-and-baselines).
+References: [programs](../../compliance/services/programs.py), [tests](../../tests/integration/test_compliance_baselines.py), [workflow 8](../workflows/compliance.md#8-compliance-programs-and-baselines).
 
 ### HU-11 — Execute control assessments
 
@@ -123,7 +123,7 @@ As a control executor, I want to record tests and evidence and submit a verifiab
 - Executors cannot approve their own assessments; return permits correction before approval.
 - Approved partial/noncompliant results create findings. Evidence is private and requires authorized access.
 
-References: [workflow](../../compliance/services/workflow.py), [evidence](../../compliance/services/evidence.py), [tests](../../tests/integration/test_compliance.py), [workflow 9](../workflows/compliance.md#9-control-campaigns-and-assessments).
+References: [workflow](../../compliance/services/workflow.py), [evidence](../../compliance/services/evidence.py), [campaign tests](../../tests/integration/test_compliance_campaigns.py), [assessment tests](../../tests/integration/test_compliance_assessments.py), [workflow 9](../workflows/compliance.md#9-control-campaigns-and-assessments).
 
 ### HU-12 — Handle findings and external audits
 
@@ -134,7 +134,7 @@ As an audit-response owner, I want to record diligences, findings, actions, and 
 - Findings preserve source observations and have no completion/closure lifecycle. Control assessments complete within campaigns; later assessments demonstrate change.
 - Every finding creates or links central risks. Risk assessment and treatment belong to risk management.
 
-References: [findings](../../compliance/services/findings.py), [diligences](../../compliance/services/diligences.py), [tests](../../tests/integration/test_compliance.py), [workflow 10](../workflows/compliance.md#10-external-audits-diligences-findings-exceptions-and-reports).
+References: [findings](../../compliance/services/findings.py), [diligences](../../compliance/services/diligences.py), [audit tests](../../tests/integration/test_compliance_external_audits.py), [report tests](../../tests/integration/test_compliance_reports.py), [workflow 10](../workflows/compliance.md#10-external-audits-diligences-findings-exceptions-and-reports).
 
 ## Publication and operations
 

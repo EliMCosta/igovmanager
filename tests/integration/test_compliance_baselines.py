@@ -1,0 +1,661 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import (
+    BaselineDirectControl,
+    BaselineRequirementSnapshot,
+    BaselineRevision,
+    BaselineState,
+    CatalogImportStatus,
+    ComplianceProgram,
+    ComplianceReport,
+    ConformityResult,
+    ControlCadence,
+    ControlTest,
+    ExecutionMode,
+    ReferenceSourceKind,
+    ReportFormat,
+    RequirementClass,
+    ResponsibilityKind,
+    SCFCatalogImport,
+    SCFCatalogRelease,
+    SCFControl,
+    SCFDomain,
+)
+from compliance.services import catalog as catalog_service
+from compliance.services.catalog import (
+    CatalogParseError,
+    confirm_catalog_import,
+    create_catalog_import,
+    parse_scf_csv,
+    stage_catalog_import,
+)
+from compliance.services.evidence import create_evidence
+from compliance.services.programs import (
+    activate_baseline,
+    apply_baseline_defaults,
+    create_next_baseline,
+    rebuild_baseline_controls,
+)
+from compliance.services.reports import build_report_snapshot
+from compliance.services.workflow import (
+    add_assessment_test,
+    approve_assessment,
+    inherited_result,
+    start_campaign,
+    submit_assessment,
+)
+from core.models import AuditEvent, BackgroundJob, JobStatus, Role
+from tests.support.client import without_analysis
+from tests.support.compliance import catalog_factory as _fixture_catalog_factory
+from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
+from tests.support.paths import ARTIFACTS
+from tests.support.planning_helpers import plan_execution as plan_execution
+from tests.support.procedure_helpers import approve_test as approve_test
+from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
+
+catalog_factory = _fixture_catalog_factory
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("endpoint", "parameter"),
+    [("domains", "release"), ("controls", "release"), ("sources", "release")],
+)
+def test_catalog_filters_reject_malformed_identifiers(client, user_factory, endpoint, parameter):
+    client.force_login(user_factory(role=Role.VIEWER))
+    response = client.get(f"/api/v1/management/compliance/{endpoint}/", {parameter: "invalid-uuid"})
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_baseline_adoption_rejects_invalid_identifier_without_creating_revision(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="ADOPT", name="Adopt catalog")
+    client.force_login(manager)
+    response = client.post(
+        f"/api/v1/management/compliance/programs/{program.pk}/adopt/", {"release": "invalid"}
+    )
+    assert response.status_code == 400
+    assert not program.baselines.exists()
+
+
+@pytest.mark.django_db
+def test_parser_supports_bom_multiline_dynamic_sources_and_hierarchy():
+    parsed = parse_scf_csv(synthetic_scf_csv(bad_cadence=True))
+    assert parsed.version == "2026.2"
+    assert parsed.summary == {
+        "controls": 2,
+        "domains": 1,
+        "profiles": 1,
+        "external_sources": 1,
+        "active_external_sources": 1,
+        "external_mappings": 4,
+        "profile_mappings": 2,
+        "risk_mappings": 2,
+        "threat_mappings": 2,
+        "erl_mappings": 2,
+        "warnings": 1,
+    }
+    assert parsed.controls[0].description == "Literal\nmultiline description"
+    assert parsed.controls[1].parent_code == "GOV-01"
+    assert parsed.controls[0].cadence == ControlCadence.UNSPECIFIED
+
+    with pytest.raises(CatalogParseError, match="duplicate SCF code"):
+        parse_scf_csv(synthetic_scf_csv(duplicate=True))
+    with pytest.raises(CatalogParseError, match="NUL"):
+        parse_scf_csv(synthetic_scf_csv() + b"\x00")
+    with pytest.raises(CatalogParseError, match="Structurally invalid CSV"):
+        parse_scf_csv(synthetic_scf_csv() + b'"unterminated record')
+
+
+@pytest.mark.external
+def test_provided_scf_2026_2_has_expected_totals():
+    source = ARTIFACTS / "fixtures/scf-2026-2.csv"
+    if not source.exists():
+        pytest.fail("The external SCF CSV fixture is required for this selected test.")
+    parsed = parse_scf_csv(source.read_bytes())
+    assert parsed.version == "2026.2"
+    assert parsed.summary["controls"] == 1_534
+    assert parsed.summary["domains"] == 34
+    assert parsed.summary["external_sources"] == 252
+    assert parsed.summary["active_external_sources"] == 249
+    assert parsed.summary["external_mappings"] == 69_791
+
+
+@pytest.mark.django_db
+def test_catalog_import_rolls_back_and_confirmation_is_idempotent(user_factory, monkeypatch):
+    user = user_factory(role=Role.ADMIN)
+    batch = create_catalog_import(synthetic_scf_csv(), "scf.csv", user)
+    batch = stage_catalog_import(batch)
+    assert batch.status == "VALIDATED"
+    original = catalog_service._bulk_create_catalog
+
+    def fail_after_insert(parsed, target):
+        original(parsed, target)
+        raise RuntimeError("induced failure")
+
+    monkeypatch.setattr(catalog_service, "_bulk_create_catalog", fail_after_insert)
+    with pytest.raises(RuntimeError, match="induced"):
+        confirm_catalog_import(batch)
+    assert SCFCatalogRelease.objects.count() == 0
+    batch.refresh_from_db()
+    assert batch.status == "VALIDATED"
+
+    monkeypatch.setattr(catalog_service, "_bulk_create_catalog", original)
+    release = confirm_catalog_import(batch)
+    assert release.controls.count() == 2
+    assert release.reference_sources.filter(kind=ReferenceSourceKind.EXTERNAL).count() == 1
+    assert confirm_catalog_import(batch).pk == release.pk
+    assert AuditEvent.objects.filter(action="SCF_CATALOG_IMPORTED").count() == 1
+
+
+@pytest.mark.django_db
+def test_catalog_upload_is_started_from_operation_imports(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(manager)
+
+    response = client.post(
+        reverse("management:scf-import-upload"),
+        {"file": SimpleUploadedFile("scf.csv", synthetic_scf_csv(), content_type="text/csv")},
+    )
+
+    batch = SCFCatalogImport.objects.get()
+    assert response.status_code == 302
+    assert without_analysis(response.url) == reverse("management:scf-import-detail", args=[batch.pk])
+
+
+@pytest.mark.django_db
+def test_catalog_detail_polls_while_confirmation_job_is_queued(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    batch = SCFCatalogImport.objects.create(
+        original_name="scf.csv",
+        source_hash="3" * 64,
+        source_content=b"catalog upload",
+        uploaded_by=manager,
+        status=CatalogImportStatus.VALIDATED,
+    )
+    BackgroundJob.enqueue(
+        "compliance.catalog.import",
+        {"batch_id": str(batch.pk)},
+        unique_key=f"compliance-catalog-import:{batch.pk}",
+    )
+    client.force_login(manager)
+
+    response = client.get(reverse("management:scf-import-detail", args=[batch.pk]))
+
+    assert response.status_code == 200
+    assert b'hx-trigger="every 2s"' in response.content
+    assert b"Import is awaiting execution by the worker." in response.content
+    assert b"Confirm import" not in response.content
+
+
+@pytest.mark.django_db
+def test_catalog_confirmation_retries_a_dead_job(client, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    batch = SCFCatalogImport.objects.create(
+        original_name="scf.csv",
+        source_hash="4" * 64,
+        source_content=b"catalog upload",
+        uploaded_by=manager,
+        status=CatalogImportStatus.VALIDATED,
+    )
+    job, _ = BackgroundJob.enqueue(
+        "compliance.catalog.import",
+        {"batch_id": str(batch.pk)},
+        unique_key=f"compliance-catalog-import:{batch.pk}",
+    )
+    job.status = JobStatus.DEAD
+    job.attempts = job.max_attempts
+    job.finished_at = timezone.now()
+    job.save(update_fields=["status", "attempts", "finished_at", "updated_at"])
+    client.force_login(manager)
+
+    response = client.post(reverse("management:scf-import-confirm", args=[batch.pk]))
+
+    job.refresh_from_db()
+    assert response.status_code == 302
+    assert without_analysis(response.url) == reverse("management:scf-import-detail", args=[batch.pk])
+    assert job.status == JobStatus.RETRY
+    assert job.attempts == 0
+    assert job.finished_at is None
+
+
+@pytest.mark.django_db
+def test_mcr_precedes_dsr_and_all_origins_are_preserved(catalog_factory, user_factory):
+    release, control, source = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    baseline = BaselineRevision.objects.create(
+        program=program, release=release, revision=1, created_by=manager
+    )
+    selected_source = BaselineRequirementSnapshot.objects.create(
+        baseline=baseline,
+        source_type="SCF_SOURCE",
+        classification=RequirementClass.DSR,
+        title=source.name,
+        reference=source.key,
+        description=source.raw_header,
+        content_hash="1" * 64,
+    )
+    selected_source.controls.add(control)
+    obligation = BaselineRequirementSnapshot.objects.create(
+        baseline=baseline,
+        source_type="LOCAL",
+        classification=RequirementClass.MCR,
+        title="Obligation",
+        reference="Law 1",
+        description="Mandatory",
+        content_hash="2" * 64,
+    )
+    obligation.controls.add(control)
+    BaselineDirectControl.objects.create(baseline=baseline, control=control, rationale="Choice")
+
+    [item] = rebuild_baseline_controls(baseline)
+    assert item.classification == RequirementClass.MCR
+    assert {origin["type"] for origin in item.origins} == {
+        "SCF_SOURCE",
+        "LOCAL",
+        "DIRECT",
+    }
+
+
+@pytest.mark.django_db
+def test_baseline_activation_validates_configuration_and_becomes_immutable(catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    baseline = BaselineRevision.objects.create(
+        program=program, release=release, revision=1, created_by=manager
+    )
+    BaselineDirectControl.objects.create(baseline=baseline, control=control)
+    obligation = BaselineRequirementSnapshot.objects.create(
+        baseline=baseline,
+        source_type="LOCAL",
+        classification=RequirementClass.MCR,
+        title="Obligation",
+        reference="Law",
+        description="Test",
+        content_hash="3" * 64,
+    )
+    obligation.controls.add(control)
+    rebuild_baseline_controls(baseline)
+    with pytest.raises(ValidationError, match="Define the controller"):
+        activate_baseline(baseline, manager)
+    item = baseline.controls.get()
+    item.owner = manager
+    item.target_maturity = 4
+    item.cadence = ControlCadence.ANNUAL
+    item.save()
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    baseline.refresh_from_db()
+    assert baseline.state == BaselineState.ACTIVE
+    assert baseline.snapshot_hash
+    baseline.notes = "attempt"
+    with pytest.raises(ValidationError, match="immutable"):
+        baseline.save()
+    item.local_title = "Improper change"
+    with pytest.raises(ValidationError, match="unchangeable"):
+        item.save()
+    ControlTest.objects.create(
+        program_control=item,
+        name="Reusable test",
+        objective="Validate",
+        procedure="Inspect",
+        expected_result="Sufficient evidence",
+        default_executor=manager,
+    )
+    next_baseline, warnings = create_next_baseline(program, release, manager)
+    assert warnings == []
+    copied_test = next_baseline.controls.get().tests.get()
+    assert copied_test.name == "Reusable test"
+    assert copied_test.default_executor == manager
+    with pytest.raises(ValidationError, match="cannot be deleted"):
+        item.delete()
+    with pytest.raises(ValidationError, match="immutable"):
+        obligation.controls.clear()
+
+
+@pytest.mark.django_db
+def test_baseline_defaults_rechecks_state_before_bulk_update(
+    client,
+    catalog_factory,
+    user_factory,
+    monkeypatch,
+):
+    release, control, _ = catalog_factory()
+    original_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    replacement_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-LOCK", name="Defaults lock")
+    baseline, item = configured_baseline(program, release, control, original_owner)
+
+    class RacingDefaultsForm:
+        def __init__(self, *args, **kwargs):
+            self.cleaned_data = {
+                "owner": replacement_owner,
+                "target_maturity": 5,
+                "execution_mode": ExecutionMode.CENTRAL,
+                "cadence": ControlCadence.ANNUAL,
+                "only_unset": False,
+                "domains": [],
+            }
+
+        def is_valid(self):
+            BaselineRevision.objects.filter(pk=baseline.pk).update(state=BaselineState.ACTIVE)
+            return True
+
+    monkeypatch.setattr("compliance.views.BaselineDefaultsForm", RacingDefaultsForm)
+    client.force_login(original_owner)
+
+    response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), {"confirm": "1"})
+
+    assert response.status_code == 403
+    item.refresh_from_db()
+    assert item.owner_id == original_owner.pk
+    assert item.target_maturity == 3
+    assert item.execution_mode == ExecutionMode.LOCAL
+
+
+@pytest.mark.django_db
+def test_apply_baseline_defaults_only_unset_and_domain_scope_and_accountable_reassignment(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    other_domain = SCFDomain.objects.create(release=release, code="RSK", name="Risks", sort_order=2)
+    other_control = SCFControl.objects.create(
+        release=release,
+        domain=other_domain,
+        code="RSK-01",
+        source_domain_name="Risk",
+        title="Risk",
+        description="Description",
+        cadence=ControlCadence.ANNUAL,
+        source_cadence="Annual",
+        question="Is it implemented?",
+        weight=5,
+        content_hash="f" * 64,
+    )
+    owner_a = user_factory(role=Role.GOVERNANCE_MANAGER)
+    owner_b = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-SCOPE", name="Defaults scope")
+    baseline, configured_item = configured_baseline(program, release, control, owner_a)
+    BaselineDirectControl.objects.create(baseline=baseline, control=other_control, rationale="DSR")
+    rebuild_baseline_controls(baseline)
+    unset_item = baseline.controls.get(control=other_control)
+    assert unset_item.owner_id is None
+
+    changed = apply_baseline_defaults(
+        baseline,
+        owner_a,
+        owner=owner_b,
+        target_maturity=4,
+        execution_mode=ExecutionMode.LOCAL,
+        cadence=None,
+        only_unset=True,
+        domain_ids=[other_domain.pk],
+    )
+
+    assert changed == 1
+    configured_item.refresh_from_db()
+    unset_item.refresh_from_db()
+    # Already-set control, outside the domain scope, untouched.
+    assert configured_item.owner_id == owner_a.pk
+    assert configured_item.target_maturity == 3
+    assert (
+        configured_item.responsibilities.get(responsibility=ResponsibilityKind.ACCOUNTABLE).user_id
+        == owner_a.pk
+    )
+    # Unset control inside the domain scope received the defaults, including a
+    # freshly created Accountable assignment (owner was actually applied here).
+    assert unset_item.owner_id == owner_b.pk
+    assert unset_item.target_maturity == 4
+    assert (
+        unset_item.responsibilities.get(responsibility=ResponsibilityKind.ACCOUNTABLE).user_id == owner_b.pk
+    )
+
+
+@pytest.mark.django_db
+def test_apply_baseline_defaults_skips_execution_mode_on_inherited_central_controls_and_reassigns_accountable(
+    catalog_factory, user_factory, unit
+):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="INST-DEFAULTS", name="Institutional")
+    parent_baseline, _ = configured_baseline(
+        institutional, release, control, executor, mode=ExecutionMode.CENTRAL
+    )
+    prepare_procedures(institutional)
+
+    unit_program = ComplianceProgram.objects.create(code="UNIT-DEFAULTS", name="Unit", unit=unit)
+    unit_baseline = BaselineRevision.objects.create(
+        program=unit_program,
+        release=release,
+        parent_revision=parent_baseline,
+        revision=1,
+        created_by=executor,
+    )
+    rebuild_baseline_controls(unit_baseline)
+    inherited_item = unit_baseline.controls.get(control=control)
+    assert inherited_item.inherited is True
+    assert inherited_item.execution_mode == ExecutionMode.CENTRAL
+    original_owner_id = inherited_item.owner_id
+
+    new_owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    changed = apply_baseline_defaults(
+        unit_baseline,
+        executor,
+        owner=new_owner,
+        target_maturity=4,
+        execution_mode=ExecutionMode.LOCAL,
+        cadence=None,
+        only_unset=False,
+        domain_ids=None,
+    )
+
+    assert changed == 1
+    inherited_item.refresh_from_db()
+    # execution_mode is left alone: it stays inherited from the CENTRAL parent.
+    assert inherited_item.execution_mode == ExecutionMode.CENTRAL
+    assert inherited_item.target_maturity == 4
+    assert inherited_item.owner_id == new_owner.pk
+    assert original_owner_id != new_owner.pk
+    accountable = inherited_item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE)
+    assert accountable.count() == 1
+    assert accountable.get().user_id == new_owner.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("referrer", ["detail", "", "https://untrusted.example/"])
+@pytest.mark.locale("en")
+def test_baseline_add_validation_error_returns_to_readable_page(
+    client, catalog_factory, user_factory, referrer
+):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="VALIDATION-RETURN", name="Validation return")
+    baseline, item = configured_baseline(program, release, control, owner)
+    values = {
+        field.attname: getattr(control, field.attname)
+        for field in control._meta.concrete_fields
+        if field.name not in {"id", "created_at", "updated_at"}
+    }
+    values.update(code="GOV-02", content_hash="f" * 64)
+    second_control = SCFControl.objects.create(**values)
+    owner.is_active = False
+    owner.save(update_fields=["is_active"])
+    client.force_login(manager)
+    expected = (
+        reverse("compliance:baseline-detail", args=[baseline.pk]) + "?q=GOV"
+        if referrer == "detail"
+        else reverse("management:index")
+    )
+    response = client.post(
+        reverse("compliance:baseline-add-direct", args=[baseline.pk]),
+        {"control": str(second_control.pk), "rationale": "Additional control"},
+        HTTP_REFERER=expected if referrer == "detail" else referrer,
+        follow=True,
+    )
+    assert response.status_code == 200
+    assert without_analysis(response.redirect_chain[0][0]) == expected
+    assert b"The operational manager shall be active." in response.content
+    assert not baseline.direct_controls.filter(control=second_control).exists()
+    assert baseline.controls.get().pk == item.pk
+
+
+@pytest.mark.django_db
+def test_baseline_defaults_view_requires_confirmation_before_applying(client, catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    new_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-CONFIRM", name="Defaults confirm")
+    baseline, item = configured_baseline(program, release, control, owner)
+    client.force_login(owner)
+
+    payload = {
+        "owner": str(new_owner.pk),
+        "target_maturity": "4",
+        "execution_mode": ExecutionMode.LOCAL,
+        "cadence": "",
+    }
+    response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), payload)
+    assert response.status_code == 200
+    from django.utils.translation import ngettext
+
+    expected_preview = ngettext(
+        "This will change %(count)s control.", "This will change %(count)s controls.", 1
+    ) % {"count": 1}
+    assert expected_preview in response.content.decode()
+    item.refresh_from_db()
+    assert item.owner_id == owner.pk  # preview only: nothing applied yet
+
+    response = client.post(
+        reverse("compliance:baseline-defaults", args=[baseline.pk]), {**payload, "confirm": "1"}
+    )
+    assert response.status_code == 302
+    item.refresh_from_db()
+    assert item.owner_id == new_owner.pk
+    assert item.target_maturity == 4
+
+
+@pytest.mark.django_db
+def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_factory, user_factory, unit):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    parent_baseline, parent_item = configured_baseline(
+        institutional, release, control, executor, mode=ExecutionMode.CENTRAL
+    )
+    plan_execution(baseline=parent_baseline)
+    activate_baseline(parent_baseline, executor)
+    prepare_procedures(institutional)
+    campaign = start_campaign(
+        program=institutional,
+        name="Central",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=executor,
+        reviewer=second_line,
+    )
+    assessment = campaign.assessments.get()
+    test = ControlTest.objects.create(
+        program_control=parent_item,
+        name="Institutional test",
+        objective="Standardize the verification",
+        procedure="Review the policy",
+        expected_result="Policy approved",
+    )
+    approve_test(test)
+    assessment.test_runs.update(result="PASS")
+    run = add_assessment_test(assessment, executor, test.pk)
+    run.result = "PASS"
+    run.save()
+    assessment.result = ConformityResult.CONFORMS
+    assessment.actual_maturity = 3
+    assessment.save()
+    create_evidence(
+        actor=executor,
+        program=institutional,
+        assessment=assessment,
+        title="Restricted policy",
+        url="https://example.org/restricted-policy",
+    )
+    shared_evidence = create_evidence(
+        actor=executor,
+        program=institutional,
+        assessment=assessment,
+        title="Shared policy",
+        url="https://example.org/shared-policy",
+        shared=True,
+    )
+    submit_assessment(assessment, executor)
+    approve_assessment(assessment, second_line)
+
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    child = ComplianceProgram.objects.create(code="LOCAL", name="Unit", unit=unit, parent=institutional)
+    child_baseline, warnings = create_next_baseline(
+        child, release, unit_manager, parent_revision=parent_baseline
+    )
+    assert warnings == []
+    child_item = child_baseline.controls.get()
+    assert child_item.inherited and child_item.execution_mode == ExecutionMode.CENTRAL
+    assert child_item.tests.filter(name="Institutional test").exists()
+    plan_execution(baseline=child_baseline)
+    activate_baseline(child_baseline, unit_manager)
+    child.refresh_from_db()
+    assert inherited_result(child_item).pk == assessment.pk
+    assert child.baseline_outdated is False
+    report = ComplianceReport.objects.create(
+        program=child,
+        format=ReportFormat.CSV,
+        requested_by=unit_manager,
+    )
+    snapshot = build_report_snapshot(report)
+    assert snapshot["results"][0]["assessment_id"] == str(assessment.pk)
+    assert snapshot["results"][0]["inherited"] is True
+    assert [item["sha256"] for item in snapshot["evidence_manifest"]] == [shared_evidence.sha256]
+    client.force_login(unit_manager)
+    response = client.get(
+        reverse("compliance:effective-control-list"),
+        {"result": ConformityResult.CONFORMS},
+    )
+    assert response.status_code == 200
+    assert response.context["total"] == 1
+    row = response.context["page"].object_list[0]
+    assert row["program_control"] == child_item
+    assert row["assessment"] == assessment
+    assert row["inherited_assessment"] is True
+    assert response.context["posture"]["coverage"] == 100
+
+
+@pytest.mark.django_db
+def test_direct_control_uses_search_picker_and_preserves_singular_post_field(catalog_factory, user_factory):
+    from django.template.loader import render_to_string
+
+    from compliance.forms import DirectControlForm
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="PICKER", name="Program")
+    baseline = BaselineRevision.objects.create(
+        program=program, release=release, revision=1, created_by=manager
+    )
+    form = DirectControlForm(
+        data={"control": str(control.pk), "rationale": "Justification"}, baseline=baseline
+    )
+    assert form.is_valid(), form.errors
+    body = render_to_string("management/_form_field.html", {"form": form, "field": form["control"]})
+    assert "data-control-picker" in body
+    assert 'data-multiple="false"' in body
+    assert f'name="control" value="{control.pk}"' in body
+    assert "<select" not in body

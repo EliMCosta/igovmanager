@@ -130,7 +130,7 @@ A new project task execution checks project activation and planning coverage thr
 
 Planning management commitments connect actions to assurance baselines and continuity plans. Management reviews record period evidence and improvements without modifying approved planning snapshots. Improvements and later proposals preserve links back to the review and originating revision. Services enforce role/scope, decision segregation, and record-state rules; generic task completion cannot substitute for a formal decision.
 
-Sources: [planning execution](../../governance/services/pdca.py), [task transitions](../../work/services.py), [PDCA coverage](../../tests/integration/test_pdca.py).
+Sources: [planning execution](../../governance/services/pdca.py), [task transitions](../../work/services.py), [PDCA coverage](../../tests/integration/test_pdca_authorization.py), [PDCA monitoring coverage](../../tests/integration/test_pdca_monitoring.py).
 
 ## Flexible execution and routines
 
