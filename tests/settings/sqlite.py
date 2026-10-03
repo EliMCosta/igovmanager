@@ -9,6 +9,12 @@ from config.settings import *  # noqa: F403
 
 PRODUCTION_CHECKS = False
 
+# PDF rendering logs progress and unsupported-CSS notes for every report; keep test output readable.
+LOGGING = {
+    **LOGGING,  # noqa: F405
+    "loggers": {"weasyprint": {"level": "ERROR"}, "fontTools": {"level": "WARNING"}},
+}
+
 # Test assertions match untranslated (English) message strings.
 LANGUAGE_CODE = "en"
 
