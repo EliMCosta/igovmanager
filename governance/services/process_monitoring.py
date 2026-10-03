@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance import models as m
+from governance.models import IndicatorDirection, IndicatorPeriodicity
 from governance.services import bpm, planning_value
 
 MONTHS = {"MONTHLY": 1, "BIMONTHLY": 2, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
@@ -32,16 +33,16 @@ def workspace(actor, process):
         latest = history[0] if history else None
         due = (
             m._add_months(latest.period_end, MONTHS[indicator.periodicity])
-            if latest and indicator.periodicity != "ON_DEMAND"
+            if latest and indicator.periodicity != IndicatorPeriodicity.ON_DEMAND
             else None
         )
         trend = _("Not enough measurements")
         if len(history) > 1:
             previous = history[1]
             delta = latest.actual_value - previous.actual_value
-            if indicator.direction == "AT_MOST":
+            if indicator.direction == IndicatorDirection.AT_MOST:
                 delta = -delta
-            elif indicator.direction == "EXACT":
+            elif indicator.direction == IndicatorDirection.EXACT:
                 delta = abs(previous.actual_value - indicator.target_value) - abs(
                     latest.actual_value - indicator.target_value
                 )

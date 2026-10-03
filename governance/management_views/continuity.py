@@ -44,6 +44,7 @@ from governance.models import (
     ContinuityExercise,
     ContinuityPlan,
     ContinuityPlanStatus,
+    ExerciseOutcome,
 )
 from governance.services.oversight import (
     approve_continuity_plan,
@@ -308,7 +309,7 @@ def continuity_exercise_edit(
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise PermissionDenied(gettext("Plans withdrawn do not receive new exercises."))
     exercise = get_object_or_404(ContinuityExercise, pk=exercise_pk, plan=plan) if exercise_pk else None
-    if exercise and exercise.outcome != "PLANNED":
+    if exercise and exercise.outcome != ExerciseOutcome.PLANNED:
         raise PermissionDenied(gettext("Only planned exercises can be altered."))
     form = ContinuityExerciseForm(request.POST or None, instance=exercise)
     if request.method == "POST" and form.is_valid():
@@ -348,7 +349,7 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         "execute",
         *CONTINUITY_WRITE_ROLES,
     )
-    if exercise.outcome != "PLANNED":
+    if exercise.outcome != ExerciseOutcome.PLANNED:
         raise PermissionDenied(gettext("The exercise has already been terminated."))
     form = ContinuityExerciseCompletionForm(
         request.POST or None,

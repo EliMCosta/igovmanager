@@ -18,6 +18,7 @@ from core.models import CapabilityCode
 from core.permissions import scope_queryset
 from governance import models as m
 from governance.forms import FIELD_LABELS
+from governance.models import ICTPlanKind, PlanningFoundationState, PlanningNeedState
 from governance.services import planning as domain
 from governance.services import planning_access
 from governance.services.planning_spreadsheets import can_export_planning
@@ -190,9 +191,9 @@ def cycle_url(
     if plan:
         perspective = perspective or (
             "tactical"
-            if plan.kind == "TACTICAL"
+            if plan.kind == ICTPlanKind.TACTICAL
             or (
-                plan.kind == "CONSOLIDATED"
+                plan.kind == ICTPlanKind.CONSOLIDATED
                 and (section in {"solutions", "actions", "resources"} or tab == "execution")
             )
             else "strategy"
@@ -237,8 +238,8 @@ def planning_form_return_url(request, *, cycle=None, template=None):
                 revisions = revisions.filter(plan=plan)
             revision = get_object_or_404(revisions, pk=identifiers["revision"])
             plan = revision.plan
-        if plan.kind != "CONSOLIDATED":
-            perspective = "tactical" if plan.kind == "TACTICAL" else "strategy"
+        if plan.kind != ICTPlanKind.CONSOLIDATED:
+            perspective = "tactical" if plan.kind == ICTPlanKind.TACTICAL else "strategy"
     request.planning_perspective = perspective
     if plan is not None:
         return cycle_url(
@@ -378,7 +379,7 @@ def objective_tree(objective, revision, indicators, user, cycle):
         return rows
 
     # Tactical plans list every action aligned to the strategic objective directly.
-    direct = {} if revision.plan.kind == "TACTICAL" else {"goal__isnull": True}
+    direct = {} if revision.plan.kind == ICTPlanKind.TACTICAL else {"goal__isnull": True}
     objective.ui_actions = actions(
         m.PlanningAction.objects.filter(plan_revision=revision, objective=objective, **direct)
     )
@@ -445,12 +446,12 @@ def content_groups(key, parent, user, cycle, editable):
     for kind, model, title in GROUPS.get(key, ()):
         if isinstance(parent, m.ICTPlanRevision):
             if (
-                parent.plan.kind == "STRATEGIC"
+                parent.plan.kind == ICTPlanKind.STRATEGIC
                 and key in {"actions", "resources"}
                 and kind not in {"goal", "action", "budget", "resource-envelope"}
             ):
                 continue
-            if parent.plan.kind == "TACTICAL" and kind == "theme":
+            if parent.plan.kind == ICTPlanKind.TACTICAL and kind == "theme":
                 continue
         field = "foundation" if key in {"preparation", "needs"} else "plan_revision"
         rows = []
@@ -582,10 +583,10 @@ def workspace(request, cycle):
         focused_plan = (
             revision.plan
             if revision
-            else next((p for p in plans if p.kind in {"STRATEGIC", "CONSOLIDATED"}), None)
+            else next((p for p in plans if p.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}), None)
         )
     perspective = getattr(request, "planning_perspective", None) or (
-        "tactical" if focused_plan and focused_plan.kind == "TACTICAL" else "strategy"
+        "tactical" if focused_plan and focused_plan.kind == ICTPlanKind.TACTICAL else "strategy"
     )
     request.planning_perspective = perspective
     related_plans = [p for p in plans if not focused_plan or p.pk != focused_plan.pk]
@@ -627,12 +628,16 @@ def workspace(request, cycle):
         if revision and revision.foundation_id != foundation.pk:
             revision = None
     if not foundation or foundation.state in {
-        "PREPARATION_DRAFT",
-        "PREPARATION_RETURNED",
-        "PREPARATION_REVIEW",
+        PlanningFoundationState.PREPARATION_DRAFT,
+        PlanningFoundationState.PREPARATION_RETURNED,
+        PlanningFoundationState.PREPARATION_REVIEW,
     }:
         current_phase = "preparation"
-    elif foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED", "INVENTORY_REVIEW"}:
+    elif foundation.state in {
+        PlanningFoundationState.DIAGNOSIS_DRAFT,
+        PlanningFoundationState.INVENTORY_RETURNED,
+        PlanningFoundationState.INVENTORY_REVIEW,
+    }:
         current_phase = "needs"
     elif revision and revision.state == "APPROVED":
         current_phase = "execution"
@@ -707,7 +712,7 @@ def workspace(request, cycle):
         # shown for a prior decision while the foundation is back for correction.
         need.ui_can_retriage = bool(
             can_manage
-            and foundation.state == "INVENTORY_RETURNED"
+            and foundation.state == PlanningFoundationState.INVENTORY_RETURNED
             and need.state in {"ACCEPTED", "REJECTED", "MERGED"}
         )
         try:
@@ -791,7 +796,7 @@ def workspace(request, cycle):
     can_reopen_campaign = bool(
         can_manage
         and campaign
-        and foundation.state == "INVENTORY_RETURNED"
+        and foundation.state == PlanningFoundationState.INVENTORY_RETURNED
         and campaign.state in {"CLOSED", "CONSOLIDATED"}
     )
     prep_recorders = recorders(user, cycle, cycle.preparation_body) if can_manage else []
@@ -829,10 +834,10 @@ def workspace(request, cycle):
                         "message": f"{need.code}: "
                         + (
                             gettext("complete triage and alignment")
-                            if need.state == "SUBMITTED"
+                            if need.state == PlanningNeedState.SUBMITTED
                             else gettext("correct and resend need")
                         ),
-                        "owner": cycle.owner if need.state == "SUBMITTED" else need.requester,
+                        "owner": cycle.owner if need.state == PlanningNeedState.SUBMITTED else need.requester,
                         "url": url("needs") + f"#need-{need.pk}",
                     }
                 )
@@ -918,7 +923,7 @@ def workspace(request, cycle):
         "initiative_portfolio": planning_tactical.portfolio_by_initiative(
             revision, restricted=planning_access.can_view_cycle(user, cycle, restricted=True)
         )
-        if revision and section == "actions" and revision.plan.kind != "STRATEGIC"
+        if revision and section == "actions" and revision.plan.kind != ICTPlanKind.STRATEGIC
         else [],
         "tactical_resources": planning_tactical.resources_panels(
             revision,
@@ -974,7 +979,7 @@ def workspace(request, cycle):
             perspective="strategy" if perspective == "tactical" else "tactical",
             filters=request.GET,
         )
-        if focused_plan and focused_plan.kind == "CONSOLIDATED"
+        if focused_plan and focused_plan.kind == ICTPlanKind.CONSOLIDATED
         else None,
         "linked_strategy_url": cycle_url(
             cycle, revision=revision.strategic_plan_revision, filters=request.GET
@@ -1007,12 +1012,14 @@ def workspace(request, cycle):
         "can_score_needs": bool(
             campaign
             and campaign.state in {"CLOSED", "CONSOLIDATED"}
-            and foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            and foundation.state
+            in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_RETURNED}
             and managers(user, cycle, action="execute")
         ),
         "can_add_default_criteria": bool(
             foundation
-            and foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            and foundation.state
+            in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_RETURNED}
             and not foundation.priority_criteria.exists()
             and managers(user, cycle, action="execute")
             and managers(user, cycle, action="create")
@@ -1091,8 +1098,8 @@ def monitoring_owner(item, kind):
 
 def monitoring_context(period, *, perspective=None, mine=False):
     plan = period.plan_revision.plan
-    if plan.kind != "CONSOLIDATED" or perspective not in {"strategy", "tactical"}:
-        perspective = "strategy" if plan.kind == "STRATEGIC" else "tactical"
+    if plan.kind != ICTPlanKind.CONSOLIDATED or perspective not in {"strategy", "tactical"}:
+        perspective = "strategy" if plan.kind == ICTPlanKind.STRATEGIC else "tactical"
     params = {"perspective": perspective, "revision": str(period.plan_revision_id), "plan": str(plan.pk)}
     if mine:
         params["mine"] = "1"

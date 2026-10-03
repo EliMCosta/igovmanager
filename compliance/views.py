@@ -69,6 +69,7 @@ from compliance.models import (
     ControlResponsibility,
     EvidenceArtifact,
     EvidenceKind,
+    ExecutionMode,
     ExternalAuditDiligenceArtifact,
     ExternalAuditDiligenceExtension,
     ExternalAuditDiligenceResponse,
@@ -447,7 +448,9 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
             program_permissions[row["program"].pk]
             and row["program"].status == ProgramStatus.ACTIVE
             and not row["exception"]
-            and (row["program"].unit_id is None or row["program_control"].execution_mode == "LOCAL")
+            and (
+                row["program"].unit_id is None or row["program_control"].execution_mode == ExecutionMode.LOCAL
+            )
         )
     return render(
         request,

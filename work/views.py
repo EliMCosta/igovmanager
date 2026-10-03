@@ -34,6 +34,8 @@ from core.permissions import (
     scope_queryset,
 )
 from core.unit_scope import available_management_units, personal_task_tab
+from governance.models import PlanningScope
+from work.models import TaskStructure
 
 from .forms import (
     AttachmentForm,
@@ -319,7 +321,9 @@ def project_list(request: HttpRequest) -> HttpResponse:
             leaves = [
                 task
                 for task in task_facts
-                if task.structure_type == "ACTIVITY" and task.pk not in parents and task.status != "CANCELLED"
+                if task.structure_type == TaskStructure.ACTIVITY
+                and task.pk not in parents
+                and task.status != "CANCELLED"
             ]
             total, done = (
                 len(leaves),
@@ -929,7 +933,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             unit_id=str(task.unit_id or ""),
         ),
         "can_edit_task": not task.source_managed
-        and (not task.is_terminal or task.structure_type == "PACKAGE")
+        and (not task.is_terminal or task.structure_type == TaskStructure.PACKAGE)
         and (
             has_action_capability(
                 request.user,
@@ -1631,7 +1635,7 @@ def planning_action_project_create(request, pk):
     if len(oei_ids) == 1:
         initial["institutional_objective"] = oei_ids[0]
     form = ProjectForm(request.POST or None, initial=initial, actor=request.user)
-    if cycle.scope != "INSTITUTIONAL":
+    if cycle.scope != PlanningScope.INSTITUTIONAL:
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
             pk__in=cycle.covered_units.values("pk")
         )

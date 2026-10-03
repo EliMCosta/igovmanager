@@ -7,6 +7,8 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from governance.models.indicators import IndicatorDirection
+from governance.models.planning import PlanningScope
 from governance.release_models import ValidatedRecord
 
 
@@ -36,7 +38,7 @@ class ManagedRecord(ValidatedRecord):
                 if field.name == "planning_action":
                     cycle = related.plan_revision.plan.cycle
                     if (
-                        cycle.scope != "INSTITUTIONAL"
+                        cycle.scope != PlanningScope.INSTITUTIONAL
                         and not cycle.covered_units.filter(pk=self.unit_id).exists()
                     ):
                         raise ValidationError({field.name: _("The record belongs to another unit.")})
@@ -252,7 +254,7 @@ class ServiceAgreement(ManagedRecord):
         if self.indicator_id and (
             self.indicator.unit_id != self.unit_id
             or self.indicator.unit_of_measure.code != "PERCENT"
-            or self.indicator.direction != "AT_LEAST"
+            or self.indicator.direction != IndicatorDirection.AT_LEAST
         ):
             raise ValidationError(
                 {

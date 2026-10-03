@@ -13,6 +13,7 @@ from core.permissions import (
     globally_scoped,
     permitted_unit_ids,
 )
+from work.project_models import TaskFieldType
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy, TaskStatus
@@ -592,13 +593,13 @@ class TaskForm(StyledModelForm):
         for definition in definitions(project):
             options = {"label": definition.label, "required": definition.required}
             value = stored.get(definition.key)
-            if definition.field_type == "NUMBER":
+            if definition.field_type == TaskFieldType.NUMBER:
                 field = forms.DecimalField(widget=forms.NumberInput(attrs={"class": "ui-input"}), **options)
-            elif definition.field_type == "DATE":
+            elif definition.field_type == TaskFieldType.DATE:
                 field = forms.DateField(
                     widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}), **options
                 )
-            elif definition.field_type == "CHOICE":
+            elif definition.field_type == TaskFieldType.CHOICE:
                 field = forms.ChoiceField(
                     choices=[("", "—"), *((option, option) for option in definition.option_list)],
                     widget=forms.Select(attrs={"class": "ui-select"}),
@@ -606,7 +607,7 @@ class TaskForm(StyledModelForm):
                 )
             else:
                 field = forms.CharField(widget=forms.TextInput(attrs={"class": "ui-input"}), **options)
-                if definition.field_type == "LABELS":
+                if definition.field_type == TaskFieldType.LABELS:
                     field.help_text = gettext("Separate labels with commas.")
                     value = ", ".join(value or [])
             field.initial = value

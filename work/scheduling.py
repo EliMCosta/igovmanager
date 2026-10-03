@@ -10,6 +10,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
 from django.utils.translation import gettext
 
+from work.models import SchedulingMode, TaskStructure
+
 from .models import Project, Task, TaskDependency
 
 _applying = ContextVar("applying_project_schedule", default=False)
@@ -34,9 +36,9 @@ class SchedulePreviewRequired(ValidationError):
 def normalize_task(task, values, *, creating=False):
     from .project_services import WorkCalendar
 
-    if not task.project_id and task.scheduling_mode == "AUTO":
+    if not task.project_id and task.scheduling_mode == SchedulingMode.AUTO:
         raise ValidationError(gettext("Automatic scheduling requires a project calendar."))
-    if not task.project_id or task.structure_type == "PACKAGE":
+    if not task.project_id or task.structure_type == TaskStructure.PACKAGE:
         task.scheduling_mode = "MANUAL"
         return
     calendar = WorkCalendar(task.project)
@@ -44,22 +46,22 @@ def normalize_task(task, values, *, creating=False):
         raise ValidationError(gettext("Scheduled start cannot precede the project start."))
     start_only = (
         not creating
-        and task.scheduling_mode == "AUTO"
+        and task.scheduling_mode == SchedulingMode.AUTO
         and "start_date" in values
         and "due_date" not in values
     )
     if task.start_date and task.due_date and task.start_date > task.due_date and not start_only:
         raise ValidationError(gettext("Report ordered dates on business days."))
-    if start_only and task.structure_type == "MILESTONE":
+    if start_only and task.structure_type == TaskStructure.MILESTONE:
         task.due_date = task.start_date
     if (
-        task.structure_type == "MILESTONE"
+        task.structure_type == TaskStructure.MILESTONE
         and task.start_date
         and task.due_date
         and task.start_date != task.due_date
     ):
         raise ValidationError(gettext("Milestones need the same start and end date."))
-    if task.structure_type == "MILESTONE":
+    if task.structure_type == TaskStructure.MILESTONE:
         task.working_duration = 0
     elif (
         task.start_date
@@ -74,18 +76,26 @@ def normalize_task(task, values, *, creating=False):
         )
     ):
         task.working_duration = calendar.duration(task.start_date, task.due_date) or (
-            1 if task.scheduling_mode == "AUTO" else None
+            1 if task.scheduling_mode == SchedulingMode.AUTO else None
         )
     task.working_duration = task._meta.get_field("working_duration").clean(task.working_duration, task)
     if start_only and task.start_date and task.working_duration is not None:
         task.due_date = calendar.add(task.start_date, max(0, task.working_duration - 1))
-    if task.scheduling_mode == "AUTO" and "start_date" in values and "earliest_start" not in values:
+    if (
+        task.scheduling_mode == SchedulingMode.AUTO
+        and "start_date" in values
+        and "earliest_start" not in values
+    ):
         task.earliest_start = task.start_date
-    if task.scheduling_mode == "AUTO" and task.working_duration is None:
+    if task.scheduling_mode == SchedulingMode.AUTO and task.working_duration is None:
         raise ValidationError(
             gettext("Automatic scheduling requires a duration or complete scheduled dates.")
         )
-    if task.structure_type != "MILESTONE" and task.working_duration is not None and task.working_duration < 1:
+    if (
+        task.structure_type != TaskStructure.MILESTONE
+        and task.working_duration is not None
+        and task.working_duration < 1
+    ):
         raise ValidationError(gettext("An activity requires at least one working day."))
 
 
@@ -162,7 +172,7 @@ def review_mutation(
     )
     if conflicts:
         raise ValidationError(conflicts)
-    if candidate and candidate.scheduling_mode == "AUTO":
+    if candidate and candidate.scheduling_mode == SchedulingMode.AUTO:
         warnings.append(
             gettext(
                 "Automatic scheduling uses %(duration)s working days and starts no earlier than %(start)s."
@@ -238,7 +248,7 @@ def review_mutation(
             raise ProjectConflict(gettext("The schedule or submitted edit changed; review again."))
     elif force or any(
         (not candidate or c["id"] != str(candidate.pk))
-        and tasks[c["id"]].structure_type != "PACKAGE"
+        and tasks[c["id"]].structure_type != TaskStructure.PACKAGE
         and c["id"] not in parents
         for c in changes
     ):
@@ -279,7 +289,7 @@ def mark_schedule_dirty(task):
         return
     if (
         task.project.is_agile
-        and task.scheduling_mode == "MANUAL"
+        and task.scheduling_mode == SchedulingMode.MANUAL
         and not task.start_date
         and not task.due_date
         and not task.incoming_dependencies.exists()

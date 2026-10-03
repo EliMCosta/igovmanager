@@ -12,6 +12,7 @@ from core.permissions import (
     read_capability_snapshot,
     unit_tree,
 )
+from work.models import TaskStructure
 
 from .adapters import source_can_view, source_visibility_q
 from .models import (
@@ -238,7 +239,7 @@ def task_pool_policy(task: Task) -> TaskPoolPolicy | None:
 
 
 def can_claim_task(user, task: Task) -> bool:
-    if task.structure_type != "ACTIVITY":
+    if task.structure_type != TaskStructure.ACTIVITY:
         return False
     if not has_action_capability(
         user,

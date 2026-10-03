@@ -4,6 +4,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
+from work.models import TaskStructure
+
 
 def default_delivery(project, actor=None):
     candidates = project.tasks.filter(structure_type="PACKAGE", parent__isnull=True, source_managed=False)
@@ -25,7 +27,7 @@ def resolve_parent(task, actor=None):
     if (
         task.project_id
         and not task.project.is_agile
-        and task.structure_type != "PACKAGE"
+        and task.structure_type != TaskStructure.PACKAGE
         and not task.parent_id
         and task._state.adding
     ):
@@ -40,12 +42,12 @@ def resolve_parent(task, actor=None):
 def validate_hierarchy(task):
     from .models import Task
 
-    if task.structure_type != "ACTIVITY" and not task.project_id:
+    if task.structure_type != TaskStructure.ACTIVITY and not task.project_id:
         raise ValidationError(gettext("Packages and milestones require a project."))
     if (
         task.project_id
         and not task.project.is_agile
-        and task.structure_type != "PACKAGE"
+        and task.structure_type != TaskStructure.PACKAGE
         and not task.parent_id
     ):
         raise ValidationError({"parent": gettext("Project tasks and milestones must belong to a delivery.")})
@@ -53,14 +55,14 @@ def validate_hierarchy(task):
         parent = task.parent
         if not task.project_id or parent.project_id != task.project_id:
             raise ValidationError({"parent": gettext("The parent task must belong to the same project.")})
-        if parent.structure_type == "MILESTONE" or parent.source_managed:
+        if parent.structure_type == TaskStructure.MILESTONE or parent.source_managed:
             raise ValidationError(
                 {"parent": gettext("Marks and items of external origin cannot group items.")}
             )
-        if parent.structure_type == "ACTIVITY" and task.structure_type != "ACTIVITY":
+        if parent.structure_type == TaskStructure.ACTIVITY and task.structure_type != TaskStructure.ACTIVITY:
             raise ValidationError({"parent": gettext("Tasks group only subtasks.")})
-        if task.structure_type == "PACKAGE":
-            if parent.structure_type != "PACKAGE" or parent.parent_id:
+        if task.structure_type == TaskStructure.PACKAGE:
+            if parent.structure_type != TaskStructure.PACKAGE or parent.parent_id:
                 raise ValidationError({"parent": gettext("Work packages cannot contain other packages.")})
             if task.children.filter(structure_type="PACKAGE").exists():
                 raise ValidationError(
@@ -74,22 +76,27 @@ def validate_hierarchy(task):
         seen.add(current.pk)
         current = current.parent
     if not task._state.adding:
-        if task.structure_type == "ACTIVITY" and task.children.exclude(structure_type="ACTIVITY").exists():
+        if (
+            task.structure_type == TaskStructure.ACTIVITY
+            and task.children.exclude(structure_type="ACTIVITY").exists()
+        ):
             raise ValidationError(gettext("Tasks group only subtasks."))
-        if task.structure_type == "MILESTONE" and task.children.exists():
+        if task.structure_type == TaskStructure.MILESTONE and task.children.exists():
             raise ValidationError(gettext("A mark cannot possess children."))
         if task.children.exclude(project_id=task.project_id).exists():
             raise ValidationError(gettext("Do not move a parent task to another project."))
     previous = Task.objects.filter(pk=task.pk).first() if not task._state.adding else None
     if (
         previous
-        and previous.structure_type == "PACKAGE"
+        and previous.structure_type == TaskStructure.PACKAGE
         and previous.parent_id is None
         and previous.project_id
         and not previous.project.is_agile
     ):
         loses_delivery = (
-            task.project_id != previous.project_id or task.parent_id or task.structure_type != "PACKAGE"
+            task.project_id != previous.project_id
+            or task.parent_id
+            or task.structure_type != TaskStructure.PACKAGE
         )
         if (
             loses_delivery
@@ -103,9 +110,9 @@ def validate_hierarchy(task):
 
 
 def structure_role(task, *, activity_ids):
-    if task.structure_type == "PACKAGE":
+    if task.structure_type == TaskStructure.PACKAGE:
         return "DELIVERY" if task.parent_id is None else "WORK_PACKAGE"
-    if task.structure_type == "MILESTONE":
+    if task.structure_type == TaskStructure.MILESTONE:
         return "MILESTONE"
     return "SUBTASK" if task.parent_id in activity_ids else "TASK"
 

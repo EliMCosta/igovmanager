@@ -773,7 +773,7 @@ class Task(TimeStampedUUIDModel):
                 predecessor = dep.predecessor
                 finish = (
                     timezone.localtime(predecessor.closed_at).date()
-                    if predecessor.status == "DONE" and predecessor.closed_at
+                    if predecessor.status == TaskStatus.DONE and predecessor.closed_at
                     else predecessor.due_date
                 )
                 bound = dependency_bound(
@@ -888,7 +888,7 @@ class Task(TimeStampedUUIDModel):
     def clean(self, *, dependencies=None) -> None:
         if (
             self.pk
-            and (self.project_id or self.structure_type != "ACTIVITY")
+            and (self.project_id or self.structure_type != TaskStructure.ACTIVITY)
             and self.planning_action_links.exists()
         ):
             raise ValidationError(

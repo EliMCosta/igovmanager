@@ -9,7 +9,10 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.fields import MoneyField
+from governance.models.catalog import ReferenceValueKind
+from governance.models.planning import PlanningScope
 from governance.release_models import ValidatedRecord
+from governance.topology_models import NodeKind
 
 
 class ArchitectureRecord(ValidatedRecord):
@@ -113,7 +116,7 @@ class ArchitectureElement(ArchitectureRecord):
                 raise ValidationError(
                     {field: _("Select exactly the canonical identity required by this element type.")}
                 )
-        if self.capability_id and self.capability.kind != "BUSINESS_CAPABILITY":
+        if self.capability_id and self.capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY:
             raise ValidationError(_("Select an institutional capability reference."))
         if self.resource_id and self.resource.unit_id and self.resource.unit_id != self.unit_id:
             raise ValidationError(_("The catalog resource belongs to another unit."))
@@ -228,10 +231,10 @@ class ArchitectureRelation(ArchitectureRecord):
             endpoints = (self.source, self.target) if self.kind == "INTEGRATES" else (self.source,)
             for endpoint in endpoints:
                 if endpoint.resource_id and endpoint.resource.kind not in {
-                    "APPLICATION",
-                    "PRODUCT",
-                    "BUSINESS_SERVICE",
-                    "TECHNICAL_SERVICE",
+                    NodeKind.APPLICATION,
+                    NodeKind.PRODUCT,
+                    NodeKind.BUSINESS_SERVICE,
+                    NodeKind.TECHNICAL_SERVICE,
                 }:
                     raise ValidationError(_("Invalid enterprise relationship endpoints."))
         if self.source.unit_id != self.unit_id:
@@ -279,7 +282,10 @@ class ArchitectureScenario(ArchitectureRecord):
             raise ValidationError(_("The canonical architecture identity is immutable."))
         if self.plan_revision_id and self.unit_id:
             cycle = self.plan_revision.plan.cycle
-            if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=self.unit_id).exists():
+            if (
+                cycle.scope != PlanningScope.INSTITUTIONAL
+                and not cycle.covered_units.filter(pk=self.unit_id).exists()
+            ):
                 raise ValidationError(_("The catalog resource belongs to another unit."))
         if self.plan_revision_id and self.plan_revision.state not in {"DRAFT", "RETURNED"}:
             raise ValidationError(_("Architecture proposals belong to an editable plan revision."))

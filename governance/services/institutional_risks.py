@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from compliance.models import AssessmentState, ConformityResult
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from core.review import notify, record_transition, reviewer_queryset
@@ -48,9 +49,12 @@ def is_confirmed_mcr(finding):
         return False
     a = finding.assessment
     return (
-        a.state == "APROVADA"
+        a.state == AssessmentState.APPROVED
         and a.snapshot.get("classification") == "MCR"
-        and (a.result in {"PARCIAL", "NAO_CONFORME"} or a.test_runs.filter(result="FAIL").exists())
+        and (
+            a.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
+            or a.test_runs.filter(result="FAIL").exists()
+        )
     )
 
 

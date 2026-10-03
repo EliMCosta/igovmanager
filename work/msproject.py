@@ -14,6 +14,7 @@ from django.utils.translation import gettext
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from work.models import SchedulingMode
 
 from .models import Task, TaskDependency, TaskStatus, TaskStructure
 from .permissions import task_queryset_for_user
@@ -100,7 +101,7 @@ def export_project(*, actor, project) -> bytes:
         SubElement(item, "OutlineLevel").text = str(level)
         SubElement(item, "Summary").text = "1" if row["group"] else "0"
         SubElement(item, "Milestone").text = "1" if row["type"] == TaskStructure.MILESTONE else "0"
-        SubElement(item, "Manual").text = "1" if task.scheduling_mode == "MANUAL" else "0"
+        SubElement(item, "Manual").text = "1" if task.scheduling_mode == SchedulingMode.MANUAL else "0"
         if row["start"] and row["end"]:
             start, end = date.fromisoformat(row["start"]), date.fromisoformat(row["end"])
             SubElement(item, "Start").text = f"{row['start']}T08:00:00"
@@ -298,13 +299,19 @@ def import_project(*, actor, project, content) -> dict:
         has_children = index + 1 < len(rows) and rows[index + 1]["level"] > row["level"]
         if row["summary"] or has_children:
             # Deliveries and work packages are the only packages: deeper summaries group subtasks.
-            package = parent is None or (parent.structure_type == "PACKAGE" and parent.parent_id is None)
+            package = parent is None or (
+                parent.structure_type == TaskStructure.PACKAGE and parent.parent_id is None
+            )
             structure = TaskStructure.PACKAGE if package else TaskStructure.ACTIVITY
         else:
             structure = TaskStructure.MILESTONE if row["milestone"] else TaskStructure.ACTIVITY
-        if parent is not None and structure != TaskStructure.ACTIVITY and parent.structure_type == "ACTIVITY":
+        if (
+            parent is not None
+            and structure != TaskStructure.ACTIVITY
+            and parent.structure_type == TaskStructure.ACTIVITY
+        ):
             # Milestones and packages can't sit under a task: attach them to its package.
-            while parent.structure_type == "ACTIVITY":
+            while parent.structure_type == TaskStructure.ACTIVITY:
                 parent = parent.parent
         if parent is None and structure != TaskStructure.PACKAGE and not project.is_agile:
             if root_delivery is None:
@@ -382,7 +389,11 @@ def import_project(*, actor, project, content) -> dict:
                 ) from exc
             dependency.save()
             dependencies += 1
-        if row["links"] and row["uid"] not in constrained and successor.scheduling_mode == "AUTO":
+        if (
+            row["links"]
+            and row["uid"] not in constrained
+            and successor.scheduling_mode == SchedulingMode.AUTO
+        ):
             # Dependencies drive it now; creation pinned its imported start as a constraint.
             Task.objects.filter(pk=successor.pk).update(earliest_start=None)
     from .scheduling import mark_schedule_dirty

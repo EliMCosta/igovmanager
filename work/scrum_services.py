@@ -11,6 +11,9 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, gettext_lazy
 
+from work.models import ProjectApproach, TaskStructure
+from work.scrum_models import BacklogState
+
 from .models import BacklogItem, Project, Sprint, SprintItem, Task
 from .permissions import can_manage_task, can_view_task
 from .project_services import ProjectConflict, lock_graph, record, require_detail, require_manager
@@ -51,7 +54,7 @@ def validate_backlog_structure(task):
     """Enforce acceptance and allocation rules for every task mutation path."""
     previous = Task.objects.filter(pk=task.pk).first() if not task._state.adding else None
     entry = BacklogItem.objects.filter(delivery_id=task.pk).first()
-    if entry and (task.project_id != entry.project_id or task.structure_type != "PACKAGE"):
+    if entry and (task.project_id != entry.project_id or task.structure_type != TaskStructure.PACKAGE):
         raise ValidationError(gettext("Delivery must remain as a package in the Backlog project."))
     if previous and previous.project_id and previous.project_id != task.project_id:
         previous_parents = dict(
@@ -92,7 +95,7 @@ def validate_backlog_structure(task):
 
 
 def validate_project_scrum(project):
-    if project.scrum_enabled and project.approach != "SCRUM":
+    if project.scrum_enabled and project.approach != ProjectApproach.SCRUM:
         raise ValidationError({"scrum_enabled": gettext("Scrum resources require the Agile approach.")})
     if project._state.adding:
         return
@@ -116,7 +119,7 @@ def validate_project_scrum(project):
 def finish_sprint(sprint, *, cancel, justification=""):
     """Return open items to the backlog; the caller validates and saves the sprint."""
     for entry in sprint.items.filter(allocated=True).select_related("item"):
-        snapshot(entry, "DONE" if entry.item.state == "DONE" else "RETURNED")
+        snapshot(entry, "DONE" if entry.item.state == BacklogState.DONE else "RETURNED")
     sprint.state = "CANCELLED" if cancel else "CLOSED"
     sprint.closed_at = timezone.now()
     sprint.cancellation_reason = justification.strip() if cancel else ""
@@ -139,7 +142,7 @@ def editable_project(actor, project, *, backlog=False):
     require_detail(actor, project)
     if not (backlog and owns_product(actor, project)):
         require_manager(actor, project)
-    if not project.scrum_enabled or project.approach != "SCRUM":
+    if not project.scrum_enabled or project.approach != ProjectApproach.SCRUM:
         raise ValidationError(gettext("Enable Scrum resources to edit these records."))
     if project.status in {"COMPLETED", "CANCELLED"}:
         raise ValidationError(gettext("Closed projects only allow consultation."))
@@ -343,7 +346,7 @@ def scrum_action(
             raise PermissionDenied(gettext("You cannot link this task."))
         if item.state != "PENDING":
             raise ValidationError(gettext("Reopen the item before changing your tasks."))
-        if task.structure_type != "ACTIVITY" or task.source_managed:
+        if task.structure_type != TaskStructure.ACTIVITY or task.source_managed:
             raise ValidationError(gettext("Select an executable manual editing task."))
         if not can_view_task(actor, item.delivery) or not can_manage_task(actor, item.delivery):
             raise PermissionDenied(gettext("You can't change the hierarchy of this delivery."))
@@ -598,7 +601,7 @@ def _sprint_entries(sprint, actor):
             continue
         if sprint.state in {"PLANNED", "ACTIVE"}:
             if entry.allocated:
-                completed = entry.item.completed_at if entry.item.state == "DONE" else None
+                completed = entry.item.completed_at if entry.item.state == BacklogState.DONE else None
                 rows.append(
                     (
                         entry.item.story_points or 0,

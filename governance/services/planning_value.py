@@ -14,9 +14,11 @@ from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset, unit_tree
 from core.review import record_transition
 from governance import models as m
+from governance.models import PlanningScope
 from governance.performance import MET, evaluate
 from governance.services import planning_access
 from governance.services.scoped_records import apply_scoped_values
+from work.models import TaskStatus
 
 RESOURCES = {
     "solutions": (m.PlanningSolution, gettext_lazy("Solutions and goals")),
@@ -338,7 +340,10 @@ def adopt_demand(actor, demand, campaign, code):
     planning_access.ensure_need_campaign_collecting(campaign)
     if demand.state in {"SATISFIED", "WITHDRAWN"}:
         raise ValidationError(_("Reopen this demand before proposing another commitment."))
-    if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=demand.unit_id).exists():
+    if (
+        cycle.scope != PlanningScope.INSTITUTIONAL
+        and not cycle.covered_units.filter(pk=demand.unit_id).exists()
+    ):
         raise ValidationError(_("The requesting unit is outside the campaign."))
     existing = m.PlanningNeed.objects.filter(campaign=campaign, inventory_item=demand).first()
     if existing:
@@ -473,7 +478,7 @@ def transition_demand(actor, demand, state, reason):
         and not (
             demand.triage in {"OPERATION", "IMPROVEMENT"}
             and demand.triage_task_id
-            and demand.triage_task.status == "DONE"
+            and demand.triage_task.status == TaskStatus.DONE
             and demand.operational_benefit_id
             and demand.operational_benefit.handover_evidence.strip()
         )

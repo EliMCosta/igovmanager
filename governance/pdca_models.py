@@ -8,6 +8,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
 from governance.models import ICTPlanRevisionContent, PlanningMonitoringPeriod, planning_decision_upload_path
+from governance.models.planning import ICTPlanKind, PlanningScope, PlanningVisibility
 
 
 class PlanningAnnex(ICTPlanRevisionContent):
@@ -94,17 +95,17 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
             return
         if self.action.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"action": gettext("The action must belong to the same review.")})
-        if self.plan_revision.plan.kind == "STRATEGIC":
+        if self.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
             raise ValidationError(
                 gettext("Implementing commitments are part of the IT Tactical Plan or consolidated plan.")
             )
         unit_id = self.baseline.program.unit_id if self.baseline_id else self.continuity_plan.unit_id
         cycle = self.plan_revision.plan.cycle
-        if cycle.scope != "INSTITUTIONAL" and (
+        if cycle.scope != PlanningScope.INSTITUTIONAL and (
             unit_id is None or not cycle.covered_units.filter(pk=unit_id).exists()
         ):
             raise ValidationError(gettext("The commitment is beyond the scope of the cycle."))
-        if self.visibility == "PUBLIC":
+        if self.visibility == PlanningVisibility.PUBLIC:
             raise ValidationError(
                 {"visibility": gettext("Control detailing and continuity should be internal or restricted.")}
             )
@@ -298,7 +299,7 @@ class PlanningImprovement(TimeStampedUUIDModel):
         if self.task_id and self.review_id:
             cycle = self.review.period.plan_revision.plan.cycle
             if (
-                cycle.scope != "INSTITUTIONAL"
+                cycle.scope != PlanningScope.INSTITUTIONAL
                 and not cycle.covered_units.filter(pk=self.task.unit_id).exists()
             ):
                 raise ValidationError({"task": gettext("The task is beyond the scope of the cycle.")})

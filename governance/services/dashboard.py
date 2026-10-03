@@ -81,6 +81,7 @@ from governance.models import (
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PlanningScope,
     PublicationState,
     RenewalState,
     RiskStatus,
@@ -1075,7 +1076,7 @@ def _attention_priorities(
             urgency=0 if due_date and due_date < today else 1,
             due_date=due_date,
         )
-        if revision.plan.cycle.scope != "INSTITUTIONAL":
+        if revision.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
             item["unit"] = ", ".join(unit.code for unit in revision.plan.cycle.covered_units.all())
         priorities.append(item)
     for item in attention_objectives:

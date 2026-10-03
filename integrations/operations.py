@@ -17,6 +17,7 @@ from core.permissions import authorized_queryset, has_action_capability
 from core.review import record_transition
 from governance.service_management_models import ServiceImprovement
 from governance.services.service_management import digest, ingest_observation
+from integrations.models import SyncDirection
 from integrations.operational_models import (
     OperationalRecord,
     OperationalReferral,
@@ -296,7 +297,7 @@ def send_governance_update(update_id):
             return {"state": "SENT"}
         if (
             not item.record.connection.enabled
-            or item.record.connection.direction != "BIDIRECTIONAL"
+            or item.record.connection.direction != SyncDirection.BIDIRECTIONAL
             or not has_action_capability(
                 item.owner, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(item.unit_id)
             )

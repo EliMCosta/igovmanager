@@ -7,7 +7,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 
-from governance.models import ICTObjectiveAlignment, ICTPlan, PlanningAction
+from governance.models import ICTObjectiveAlignment, ICTPlan, PlanningAction, PlanningScope
 from governance.services.planning_access import (
     can_view_cycle,
     ensure_cycle_manager,
@@ -46,7 +46,7 @@ def eligible_projects(action, user):
     if not module_enabled("projects"):
         return Project.objects.none()
     projects = project_queryset_for_user(user)
-    if action.plan_revision.plan.cycle.scope != "INSTITUTIONAL":
+    if action.plan_revision.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
         projects = projects.filter(unit__in=action.plan_revision.plan.cycle.covered_units.all())
     return projects
 
@@ -172,7 +172,7 @@ def portfolio_plan_for_user(actor, pk):
 def portfolio_unit_id(plan):
     if plan.unit_id:
         return plan.unit_id
-    if plan.cycle.scope == "INSTITUTIONAL":
+    if plan.cycle.scope == PlanningScope.INSTITUTIONAL:
         return None
     units = list(plan.cycle.covered_units.values_list("pk", flat=True)[:2])
     return units[0] if len(units) == 1 else None

@@ -25,6 +25,7 @@ from core.models import (
     RoleAssignment,
 )
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
+from work.models import SchedulingMode, TaskStructure
 
 from .adapters import SourceTaskSpec, apply_source_assignment
 from .models import (
@@ -827,20 +828,25 @@ def create_task(
     values = {"start_date": start_date} if start_date else {}
     if due_date is not None:
         values["due_date"] = due_date
-    if project and task.scheduling_mode == "AUTO" and task.start_date is None and due_date is not None:
+    if (
+        project
+        and task.scheduling_mode == SchedulingMode.AUTO
+        and task.start_date is None
+        and due_date is not None
+    ):
         task.start_date = WorkCalendar(project).next_working(earliest_start or project.planned_start)
     if working_duration is not None:
         values["working_duration"] = working_duration
     if earliest_start is not None:
         values["earliest_start"] = earliest_start
     if (
-        task.scheduling_mode == "AUTO"
+        task.scheduling_mode == SchedulingMode.AUTO
         and working_duration is None
         and not (task.start_date and task.due_date)
     ):
-        task.working_duration = 1 if task.structure_type != "MILESTONE" else 0
+        task.working_duration = 1 if task.structure_type != TaskStructure.MILESTONE else 0
     normalize_task(task, values, creating=True)
-    if project and task.structure_type != "PACKAGE":
+    if project and task.structure_type != TaskStructure.PACKAGE:
         calculated, conflicts, _ = calculate_schedule(
             projects=[project], tasks={str(task.pk): task}, dependencies=[], changes={}
         )
@@ -860,7 +866,7 @@ def create_task(
     _task_activity(task, actor, "CREATED", gettext("Task created."))
     if not assignee or assignee.pk != actor.pk:
         TaskFollower.objects.get_or_create(task=task, user=actor)
-    if task.structure_type == "ACTIVITY" and assignee and assignee.pk != actor.pk:
+    if task.structure_type == TaskStructure.ACTIVITY and assignee and assignee.pk != actor.pk:
         _notify(
             assignee,
             key="work:task:{value0}:assigned:{value1}".format(
@@ -882,7 +888,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     if changes.get("project") is not None:
         # Approach may have changed since the form or serializer loaded its choices.
         changes["project"] = Project.objects.select_for_update().get(pk=changes["project"].pk)
-    if task.is_terminal and task.structure_type != "PACKAGE":
+    if task.is_terminal and task.structure_type != TaskStructure.PACKAGE:
         raise ValidationError(gettext("Closed tasks are immutable."))
     if task.source_managed:
         raise ValidationError(gettext("Fields of this task are controlled by the source module."))
@@ -949,10 +955,10 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     if is_group(task) and dates_changed:
         raise ValidationError(gettext("Group dates are calculated by the children."))
     calculation = None
-    calendar_changed = "project" in actual_changes and task.scheduling_mode == "AUTO"
+    calendar_changed = "project" in actual_changes and task.scheduling_mode == SchedulingMode.AUTO
     scheduling_changed = dates_changed or calendar_changed or any(field in actual_changes for field in FIELDS)
     if scheduling_changed or preview_token:
-        if task.project_id and (task.status != "TODO" or is_group(task)):
+        if task.project_id and (task.status != TaskStatus.TODO or is_group(task)):
             raise ValidationError(gettext("Only uninitiated leaf tasks can be rescheduled."))
         normalize_task(task, actual_changes)
     if (scheduling_changed or preview_token) and task.project_id:
@@ -962,7 +968,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
             candidate=task,
             preview_token=preview_token,
             request_values={"task": str(task.pk), **changes},
-            force=original_mode != task.scheduling_mode and task.scheduling_mode == "AUTO",
+            force=original_mode != task.scheduling_mode and task.scheduling_mode == SchedulingMode.AUTO,
         )
     task.updated_by = actor
     from .hierarchy import resolve_parent

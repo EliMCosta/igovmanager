@@ -36,6 +36,8 @@ from governance.release_models import (
     TechnicalDocument,
     VersionDependency,
 )
+from governance.topology_models import NodeKind
+from work.models import TaskStatus
 
 from .artifacts import ArtifactIntegrityError, audit_artifact_failures
 
@@ -227,14 +229,14 @@ def validate_dependency(dep):
         if source.kind not in allowed_source or target.kind not in allowed_target:
             raise ValidationError(gettext("Combination of types incompatible with the relationship."))
         if (
-            source.kind == "PRODUCT"
+            source.kind == NodeKind.PRODUCT
             and dep.relation == RelationKind.COMPOSED_OF
-            and target.kind not in {"APPLICATION", "CI"}
+            and target.kind not in {NodeKind.APPLICATION, NodeKind.CI}
         ):
             raise ValidationError(gettext("Products are composed of applications and configuration items."))
-        if target.kind == "PRODUCT" and (
+        if target.kind == NodeKind.PRODUCT and (
             dep.relation != RelationKind.DEPENDS_ON
-            or source.kind not in {"BUSINESS_SERVICE", "TECHNICAL_SERVICE"}
+            or source.kind not in {NodeKind.BUSINESS_SERVICE, NodeKind.TECHNICAL_SERVICE}
         ):
             raise ValidationError(gettext("Products can be service dependencies."))
     adjacency = defaultdict(set)
@@ -412,7 +414,7 @@ def delivery_blockers(stage):
     for row in rows:
         if (
             not row.accepted_at
-            or row.task.status != "DONE"
+            or row.task.status != TaskStatus.DONE
             or row.accepted_task_snapshot != task_snapshot(row.task)
         ):
             errors.append(gettext("A mandatory delivery is without valid acceptance."))
@@ -1063,7 +1065,7 @@ def accept_delivery(*, actor, delivery, notes):
     require_version(actor, delivery.contribution.version)
     if not can_manage_project(actor, delivery.contribution.project):
         raise PermissionDenied(gettext("Only an authorized project manager can accept the delivery."))
-    if delivery.task.status != "DONE" or not notes.strip():
+    if delivery.task.status != TaskStatus.DONE or not notes.strip():
         raise ValidationError(gettext("Complete the delivery and register the evidence of the acceptance."))
     delivery.accepted_at, delivery.accepted_by = timezone.now(), actor
     delivery.acceptance_notes = notes

@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.models import AccessRole, BackgroundJob, OrganizationUnit, Position, RoleAssignment
+from work.models import TaskStructure
 
 from .models import (
     TERMINAL_PROJECT_STATUSES,
@@ -393,7 +394,7 @@ def update_project_hierarchy(sender, instance, raw=False, **kwargs):
         if defer_rollup(instance.project):
             return
         rollup(instance.project)
-        if instance.structure_type == "PACKAGE":
+        if instance.structure_type == TaskStructure.PACKAGE:
             instance.refresh_from_db()
 
 

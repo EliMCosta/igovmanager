@@ -32,6 +32,7 @@ from governance.bpm_models import (
 )
 from governance.performance import MET, evaluate
 from governance.services import architecture, planning_value, service_management
+from work.models import TaskStatus
 
 CAP = CapabilityCode.PROCESSES_MANAGE
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -684,7 +685,7 @@ def delivery_ready(row):
     if target is None:
         return False
     if row.kind == "task":
-        return target.status == "DONE"
+        return target.status == TaskStatus.DONE
     if row.kind == "project":
         return target.status == "COMPLETED"
     if row.kind == "change":

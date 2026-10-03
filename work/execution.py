@@ -9,7 +9,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.review import record_transition
-from governance.models import PlanningAction
+from governance.models import PlanningAction, PlanningScope
+from work.models import TaskKind
 
 from .models import PlanningActionRoutineLink, PlanningActionTaskLink, Routine, Task
 from .permissions import task_queryset_for_user
@@ -29,7 +30,7 @@ def eligible_targets(actor, action, kind):
     else:
         rows = visible_routines(actor)
     cycle = action.plan_revision.plan.cycle
-    if cycle.scope != "INSTITUTIONAL":
+    if cycle.scope != PlanningScope.INSTITUTIONAL:
         rows = rows.filter(unit__in=cycle.covered_units.all())
     return rows
 
@@ -41,7 +42,7 @@ def linked_targets(actor, action, kind):
 
 
 def task_link_kind(task):
-    if task.kind not in {"EXECUTE", "ALERT"}:
+    if task.kind not in {TaskKind.EXECUTE, TaskKind.ALERT}:
         return "CONTEXT"
     if task.source_managed:
         from governance.services.execution_authority import source_link_policy
@@ -153,7 +154,7 @@ def require_task_start(task):
         return
     from governance.services.pdca import planning_enforced
 
-    if not actions.exists() and planning_enforced() and task.kind in {"EXECUTE", "ALERT"}:
+    if not actions.exists() and planning_enforced() and task.kind in {TaskKind.EXECUTE, TaskKind.ALERT}:
         raise ValidationError(
             _("Link this activity or its routine to an authorized plan action before starting.")
         )
@@ -261,7 +262,7 @@ def planning_link_required(task):
         not task.planning_started_at
         and not task.source_managed
         and not task.project_id
-        and task.kind in {"EXECUTE", "ALERT"}
+        and task.kind in {TaskKind.EXECUTE, TaskKind.ALERT}
         and not task.is_terminal
         and planning_enforced()
         and not task_actions(task).exists()

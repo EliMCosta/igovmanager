@@ -8,6 +8,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
 from core.models import TimeStampedUUIDModel
+from work.models import TaskStructure
 
 
 class CalendarException(TimeStampedUUIDModel):
@@ -167,7 +168,10 @@ class ProjectCost(TimeStampedUUIDModel):
     )
 
     def clean(self):
-        if self.delivery.project_id != self.project_id or self.delivery.structure_type != "PACKAGE":
+        if (
+            self.delivery.project_id != self.project_id
+            or self.delivery.structure_type != TaskStructure.PACKAGE
+        ):
             raise ValidationError(gettext("Select a delivery or a work package from this project."))
 
     class Meta:

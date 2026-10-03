@@ -16,6 +16,7 @@ from core.localization import format_money
 from core.models import OrganizationUnit
 from governance import models as m
 from governance.forms import StyledModelForm
+from governance.models import ICTPlanKind
 from governance.planning_value_views import CommandForm
 from governance.services import architecture as arch
 from governance.services import planning_access
@@ -347,7 +348,7 @@ def authority(request, pk):
         plan=plan,
         revision=revision,
         filters=request.GET,
-        perspective=request.GET.get("perspective") if plan.kind == "CONSOLIDATED" else None,
+        perspective=request.GET.get("perspective") if plan.kind == ICTPlanKind.CONSOLIDATED else None,
     )
 
     class AuthorityForm(CommandForm):

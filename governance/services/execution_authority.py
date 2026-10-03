@@ -13,7 +13,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from work.models import Task
+from compliance.models import DiligenceResponseStatus
+from work.models import Task, TaskKind
 
 CONTEXT_MODELS = {
     "core.backgroundjob",
@@ -107,7 +108,11 @@ def source_identity(task):
 def source_link_policy(task):
     """Kind a plan link to this responsibility takes."""
     model, _pk, _responsibility = source_identity(task)
-    return "CONTEXT" if task.kind not in {"EXECUTE", "ALERT"} or model in CONTEXT_MODELS else "EXECUTION"
+    return (
+        "CONTEXT"
+        if task.kind not in {TaskKind.EXECUTE, TaskKind.ALERT} or model in CONTEXT_MODELS
+        else "EXECUTION"
+    )
 
 
 def source_policy(task):
@@ -189,7 +194,11 @@ def guard_source_save(sender, instance, raw=False, update_fields=None, **kwargs)
     if label == "compliance.testexecution" and instance.result:
         _prepare_source_start(instance, instance.assessment)
         return
-    if label == "compliance.findingresponse" and instance._state.adding and instance.status == "SUBMITTED":
+    if (
+        label == "compliance.findingresponse"
+        and instance._state.adding
+        and instance.status == DiligenceResponseStatus.SUBMITTED
+    ):
         _prepare_source_start(instance, instance.finding)
         return
     if instance._state.adding:

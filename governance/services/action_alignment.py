@@ -3,6 +3,8 @@
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 
+from governance.models import ICTPlanKind, PlanningVisibility
+
 
 def validate_action_alignment(action):
     if not action.plan_revision_id:
@@ -24,7 +26,7 @@ def validate_action_alignment(action):
     revision = action.plan_revision
     strategic_revision_id = revision.strategic_plan_revision_id or revision.pk
     expected_revision = strategic_revision_id if field == "objective" else revision.pk
-    if revision.plan.kind == "STRATEGIC" and field != "objective":
+    if revision.plan.kind == ICTPlanKind.STRATEGIC and field != "objective":
         raise ValidationError(_("Macro actions of the IT strategic plan have no operational objective."))
     if objective.plan_revision_id != expected_revision:
         raise ValidationError({field: _("Select an objective from the authorizing plan revision.")})
@@ -55,7 +57,7 @@ def alignment_payload(action, *, public=False, restricted=True):
     if action.operational_objective_id:
         return {}
     if (
-        action.plan_revision.plan.kind in {"STRATEGIC", "CONSOLIDATED"}
+        action.plan_revision.plan.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}
         and action.objective_id
         and action.goal_id
         and action.goal.strategic_objective_id == action.objective_id
@@ -64,7 +66,9 @@ def alignment_payload(action, *, public=False, restricted=True):
     field = "objective" if action.objective_id else "tactical_objective"
     target = getattr(action, field)
     visible = target and (
-        target.visibility == "PUBLIC" if public else restricted or target.visibility != "RESTRICTED"
+        target.visibility == PlanningVisibility.PUBLIC
+        if public
+        else restricted or target.visibility != PlanningVisibility.RESTRICTED
     )
     return {
         "alignment": {

@@ -129,6 +129,7 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
+from governance.publication_models import PublicationResource
 from governance.serializers import (
     AccessRoleSerializer,
     CapabilitySerializer,
@@ -1479,7 +1480,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="appraise")
     def appraise_revision(self, request, pk=None):
-        if self.get_object().state != "APPRAISAL":
+        if self.get_object().state != ICTPlanRevisionState.APPRAISAL:
             raise serializers.ValidationError(gettext("The revision is not awaiting committee appraisal."))
         return self.decide_revision_action(request, pk)
 
@@ -3934,7 +3935,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         publication = self.get_object()
-        if publication.resource_type == "PLAN":
+        if publication.resource_type == PublicationResource.PLAN:
             reviewer = (
                 get_user_model().objects.filter(pk=_request_reviewer_id(request), is_active=True).first()
             )
@@ -3988,7 +3989,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def reassign(self, request, pk=None):
         publication = self.get_object()
-        if publication.resource_type == "PLAN":
+        if publication.resource_type == PublicationResource.PLAN:
             reviewer = (
                 get_user_model().objects.filter(pk=_request_reviewer_id(request), is_active=True).first()
             )

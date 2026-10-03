@@ -20,6 +20,7 @@ from core.list_filters import PAGE_SIZE
 from core.localization import localized_date
 from core.permissions import apply_active_unit_scope
 from core.unit_scope import authorization_only
+from work.models import TaskStatus, TaskStructure
 
 from .models import (
     ExecutiveReport,
@@ -270,25 +271,29 @@ class ManagementData:
             leaves = [
                 t
                 for t in tasks
-                if t.structure_type == "ACTIVITY" and t.pk not in parents and t.status != "CANCELLED"
+                if t.structure_type == TaskStructure.ACTIVITY
+                and t.pk not in parents
+                and t.status != "CANCELLED"
             ]
             deliveries = [
                 t
                 for t in tasks
-                if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
+                if t.structure_type == TaskStructure.PACKAGE
+                and t.parent_id is None
+                and t.status != "CANCELLED"
             ]
             # As on the project page (Project.forecast_finish): the latest due date of any
             # task that isn't cancelled; open work already overdue can't finish before today.
             forecast = max(
                 (t.due_date for t in tasks if t.due_date and t.status != "CANCELLED"), default=None
             )
-            if any(t.due_date and t.due_date < today and t.status != "DONE" for t in leaves):
+            if any(t.due_date and t.due_date < today and t.status != TaskStatus.DONE for t in leaves):
                 forecast = max(forecast, today)
             self.project_metrics[pk] = {
                 "deliveries_total": len(deliveries),
-                "deliveries_done": sum(t.status == "DONE" for t in deliveries),
+                "deliveries_done": sum(t.status == TaskStatus.DONE for t in deliveries),
                 "tasks_total": len(leaves),
-                "tasks_done": sum(t.status == "DONE" for t in leaves),
+                "tasks_done": sum(t.status == TaskStatus.DONE for t in leaves),
                 "tasks_progress": leaves_done_share(
                     (t.status, t.estimated_hours, t.percent_complete) for t in leaves
                 ),
@@ -527,9 +532,9 @@ class ManagementData:
                 for task in tasks:
                     if task.pk not in self.visible_task_ids or task.status == "CANCELLED":
                         continue
-                    if task.structure_type == "PACKAGE" and task.parent_id is None:
+                    if task.structure_type == TaskStructure.PACKAGE and task.parent_id is None:
                         parent = project_key
-                    elif task.structure_type == "MILESTONE":
+                    elif task.structure_type == TaskStructure.MILESTONE:
                         root = task
                         while root.parent_id in by_id:
                             root = by_id[root.parent_id]
@@ -537,7 +542,7 @@ class ManagementData:
                             continue
                         parent = (
                             f"{project_key}/{root.pk}"
-                            if root.structure_type == "PACKAGE" and root.parent_id is None
+                            if root.structure_type == TaskStructure.PACKAGE and root.parent_id is None
                             else project_key
                         )
                     else:
@@ -550,13 +555,15 @@ class ManagementData:
                             continue
                         if children[item.pk]:
                             pending.extend(children[item.pk])
-                        elif item.structure_type == "ACTIVITY":
+                        elif item.structure_type == TaskStructure.ACTIVITY:
                             leaves.append((item.status, item.estimated_hours, item.percent_complete))
                     output.append(
                         {
                             "key": f"{project_key}/{task.pk}",
                             "parent": parent,
-                            "kind": "milestone" if task.structure_type == "MILESTONE" else "delivery",
+                            "kind": "milestone"
+                            if task.structure_type == TaskStructure.MILESTONE
+                            else "delivery",
                             "task_id": str(task.pk),
                             "name": task.title,
                             "start": task.start_date.isoformat() if task.start_date else None,
@@ -564,7 +571,7 @@ class ManagementData:
                             "progress": ratio(leaves_done_share(leaves), len(leaves))
                             if leaves
                             else 100
-                            if task.status == "DONE"
+                            if task.status == TaskStatus.DONE
                             else 0,
                             "url": reverse("management:project-workspace", args=[project_id, "gantt"]),
                         }

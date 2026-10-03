@@ -36,6 +36,7 @@ from governance.acquisition_models import (
     AcquisitionItem,
     AcquisitionItemSource,
     AcquisitionOperation,
+    LimitState,
 )
 from governance.expense_nature import normalize_expense_nature
 from governance.models import (
@@ -836,7 +837,7 @@ def _check_sources(actor, item, lot, classification, unit, sources):
             raise ValidationError(_("Consolidate only items with the same current classification and unit."))
         if quantity is None or quantity <= 0:
             raise ValidationError(_("Supply a positive quantity for each planned item."))
-        if source.maximum_state == "DEFINED":
+        if source.maximum_state == LimitState.DEFINED:
             committed = (
                 AcquisitionItemSource.objects.filter(
                     source_id__in=_lineage(source),

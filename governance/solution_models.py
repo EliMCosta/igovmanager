@@ -6,6 +6,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from governance.models import ICTPlanRevisionContent
+from governance.models.planning import PlanningScope
 
 
 class PlanningSolution(ICTPlanRevisionContent):
@@ -70,7 +71,10 @@ class PlanningSolution(ICTPlanRevisionContent):
                 raise ValidationError(_("The solution revision is immutable."))
         if self.unit_id and self.plan_revision_id:
             cycle = self.plan_revision.plan.cycle
-            if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=self.unit_id).exists():
+            if (
+                cycle.scope != PlanningScope.INSTITUTIONAL
+                and not cycle.covered_units.filter(pk=self.unit_id).exists()
+            ):
                 raise ValidationError(_("The coordinating unit must belong to the planning scope."))
 
     def save(self, *args, **kwargs):

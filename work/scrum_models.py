@@ -6,6 +6,7 @@ from django.db import models
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
+from work.models import TaskStructure
 
 
 class BacklogState(models.TextChoices):
@@ -74,7 +75,8 @@ class BacklogItem(TimeStampedUUIDModel):
 
     def clean(self):
         if self.delivery_id and (
-            self.delivery.project_id != self.project_id or self.delivery.structure_type != "PACKAGE"
+            self.delivery.project_id != self.project_id
+            or self.delivery.structure_type != TaskStructure.PACKAGE
         ):
             raise ValidationError(gettext("Backlog requires delivery of the same project."))
 

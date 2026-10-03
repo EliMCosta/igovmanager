@@ -39,6 +39,7 @@ from governance.models import (
     ITProcess,
     Lifecycle,
     PerformanceIndicator,
+    PlanningScope,
     PlanningVisibility,
     Product,
     Publication,
@@ -112,7 +113,7 @@ def _planning_scope(publication: Publication | None = None, resource: ICTPlan | 
         )
     if plan is None:
         return None
-    if plan.cycle.scope == "INSTITUTIONAL":
+    if plan.cycle.scope == PlanningScope.INSTITUTIONAL:
         return set()
     return {str(value) for value in plan.cycle.covered_units.values_list("pk", flat=True)}
 

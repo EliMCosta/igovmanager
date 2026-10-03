@@ -17,6 +17,7 @@ from compliance.models import (
     ComplianceFinding,
     ComplianceReport,
     ControlAssessment,
+    EvidenceKind,
     ProgramControl,
     ReportFormat,
     ReportStatus,
@@ -108,7 +109,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                     "sha256": evidence.sha256,
                     "erl_code": evidence.erl_code,
                     "supersedes": str(evidence.supersedes_id or ""),
-                    "url": evidence.url if evidence.kind == "LINK" else "",
+                    "url": evidence.url if evidence.kind == EvidenceKind.LINK else "",
                 }
             )
     finding_queryset = (
@@ -170,7 +171,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                         "sha256": evidence.sha256,
                         "erl_code": "",
                         "supersedes": str(evidence.supersedes_id or ""),
-                        "url": evidence.url if evidence.kind == "LINK" else "",
+                        "url": evidence.url if evidence.kind == EvidenceKind.LINK else "",
                     }
                 )
     return {
@@ -363,7 +364,7 @@ def create_rta(a, actor):
     from compliance.permissions import can_export_program
     from core.models import BackgroundJob
 
-    if a.state != "APROVADA":
+    if a.state != AssessmentState.APPROVED:
         raise ValidationError(gettext("The RTA requires approved evaluation."))
     if not can_export_program(actor, a.campaign.program):
         raise ValidationError(gettext("The user is not allowed to export in this scope."))

@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
 from governance.release_models import ValidatedRecord
+from work.models import TaskStructure
 
 
 class VersionProject(ValidatedRecord):
@@ -149,8 +150,8 @@ class ReleaseDelivery(ValidatedRecord):
         if not self.task_id or not self.contribution_id:
             return
         if self.task.project_id != self.contribution.project_id or self.task.structure_type not in {
-            "PACKAGE",
-            "MILESTONE",
+            TaskStructure.PACKAGE,
+            TaskStructure.MILESTONE,
         }:
             raise ValidationError(gettext("Select a delivery or milestone of the contributing project."))
         if self.stage_id and not self.stage.items.filter(version=self.contribution.version).exists():

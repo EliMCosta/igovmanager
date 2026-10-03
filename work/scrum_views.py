@@ -8,6 +8,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.module_access import availability_for_request, require_modules
+from work.scrum_models import BacklogState
 
 from .models import BacklogItem, Sprint
 from .permissions import can_manage_project, can_manage_task, can_view_task, task_queryset_for_user
@@ -168,8 +169,8 @@ def detail(request, pk, kind, record_pk):
                 .select_related("delivery")
                 if can_view_task(request.user, item.delivery)
             ],
-            done_count=sum(e.item.state == "DONE" for e in entries if e.allocated),
-            pending_count=sum(e.item.state != "DONE" for e in entries if e.allocated),
+            done_count=sum(e.item.state == BacklogState.DONE for e in entries if e.allocated),
+            pending_count=sum(e.item.state != BacklogState.DONE for e in entries if e.allocated),
             report=(report := sprint_report(obj, request.user)),
             burndown=burndown_chart(report),
         )

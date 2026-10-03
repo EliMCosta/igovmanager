@@ -20,6 +20,7 @@ from core.module_access import ModuleAvailability
 from core.permissions import has_action_capability, scope_queryset
 from core.review import record_transition
 from governance import architecture_models as m
+from governance.models import GuidingDocumentRevisionState
 from governance.services.scoped_records import apply_scoped_values, scoped_governance_records
 
 CAP = CapabilityCode.ARCHITECTURE_MANAGE
@@ -399,7 +400,7 @@ def is_current(record, *, current_definition=None):
             record.state == "RETIRED"
             or not getattr(record, "guiding_revision_id", None)
             or (
-                record.guiding_revision.state != "REVOKED"
+                record.guiding_revision.state != GuidingDocumentRevisionState.REVOKED
                 and record.guiding_revision.document.current_revision_id is not None
             )
         )

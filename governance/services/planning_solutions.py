@@ -11,6 +11,7 @@ from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
 from core.review import record_transition
 from governance import models as m
+from governance.models import ICTPlanKind
 from governance.services import planning, planning_access
 
 
@@ -343,7 +344,7 @@ def payload(revision, *, public=False, restricted=True):
 
 
 def execution_scope_snapshot(action, target):
-    if action.plan_revision.plan.kind == "STRATEGIC":
+    if action.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
         raise ValidationError(
             _("Detail the strategic macro action in a tactical plan before linking execution.")
         )

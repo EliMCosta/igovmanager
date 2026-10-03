@@ -97,6 +97,7 @@ from governance.models import (
     PlanningSWOTItem,
     PlanningTacticalObjective,
     PlanningTeamMember,
+    PlanningVisibility,
     Product,
     Publication,
     PublishedSnapshot,
@@ -195,14 +196,14 @@ class PlanningFoundationRevisionSerializer(ImmutableParentSerializerMixin, seria
         data = super().to_representation(instance)
         request = self.context.get("request")
         if request and not can_view_cycle(request.user, instance.cycle, restricted=True):
-            if instance.preparation_visibility == "RESTRICTED":
+            if instance.preparation_visibility == PlanningVisibility.RESTRICTED:
                 data["ict_mission"] = ""
                 data["ict_vision"] = ""
                 data["value_chain"] = ""
                 data["methodology"] = ""
                 data["organizational_strategies"] = ""
                 data["work_plan"] = ""
-            if instance.diagnosis_visibility == "RESTRICTED":
+            if instance.diagnosis_visibility == PlanningVisibility.RESTRICTED:
                 data["previous_plan_results"] = ""
                 data["ict_organization"] = ""
                 data["execution_capacity"] = ""
@@ -251,7 +252,7 @@ class ICTPlanRevisionSerializer(ImmutableParentSerializerMixin, serializers.Mode
         data = super().to_representation(instance)
         request = self.context.get("request")
         restricted = bool(request and can_view_cycle(request.user, instance.plan.cycle, restricted=True))
-        if instance.narrative_visibility == "RESTRICTED" and not restricted:
+        if instance.narrative_visibility == PlanningVisibility.RESTRICTED and not restricted:
             data["presentation"] = ""
             data["introduction"] = ""
             data["terms_and_abbreviations"] = ""

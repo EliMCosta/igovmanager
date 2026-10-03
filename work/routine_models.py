@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy
 
 from core.localization import default_time_zone
 from core.models import TimeStampedUUIDModel
+from work.models import TaskStructure
 
 
 class Routine(TimeStampedUUIDModel):
@@ -223,7 +224,7 @@ class PlanningActionTaskLink(TimeStampedUUIDModel):
     def clean(self):
         if self.task_id and (
             self.task.project_id
-            or self.task.structure_type != "ACTIVITY"
+            or self.task.structure_type != TaskStructure.ACTIVITY
             or RoutineOccurrence.objects.filter(task_id=self.task_id).exists()
         ):
             raise ValidationError(

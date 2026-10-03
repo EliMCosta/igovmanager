@@ -12,6 +12,8 @@ from django.utils.translation import gettext_lazy
 from core.fields import MoneyField
 from core.models import GovernanceSettings, TimeStampedUUIDModel
 from governance.models import ICTPlanRevisionContent, PlanningNeedCategory, PlanningVisibility
+from governance.models.documents import GuidingDocumentVisibility
+from governance.models.planning import PlanningScope
 from governance.release_models import ValidatedRecord
 
 
@@ -523,7 +525,10 @@ class PlanningResourceEnvelope(ICTPlanRevisionContent):
         if not self.plan_revision_id or not self.unit_id:
             return
         cycle = self.plan_revision.plan.cycle
-        if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=self.unit_id).exists():
+        if (
+            cycle.scope != PlanningScope.INSTITUTIONAL
+            and not cycle.covered_units.filter(pk=self.unit_id).exists()
+        ):
             raise ValidationError(_("The resource envelope must belong to a covered unit."))
         if (
             self.fiscal_year is not None
@@ -567,7 +572,10 @@ class PlanningStrategicReference(ICTPlanRevisionContent):
             return
         if self.document_revision.state not in {"APPROVED", "SUPERSEDED"}:
             raise ValidationError(_("Select an approved guiding document revision."))
-        if self.visibility == "PUBLIC" and self.document_revision.document.visibility != "PUBLISHABLE":
+        if (
+            self.visibility == "PUBLIC"
+            and self.document_revision.document.visibility != GuidingDocumentVisibility.PUBLISHABLE
+        ):
             raise ValidationError(_("A public reference requires a publishable source document."))
         if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
             raise ValidationError(_("Select a goal in this plan revision."))

@@ -79,6 +79,7 @@ from governance.models import (
     GuidingDocumentRevisionState,
     ICTObjectiveAlignment,
     ICTPlan,
+    ICTPlanKind,
     ICTPlanRevision,
     ICTPlanRevisionState,
     ICTStrategicObjective,
@@ -110,6 +111,7 @@ from governance.models import (
     PlanningManagementCommitment,
     PlanningMaturityAssessment,
     PlanningMilestone,
+    PlanningMode,
     PlanningMonitoringPeriod,
     PlanningNeed,
     PlanningNeedAlignment,
@@ -128,6 +130,7 @@ from governance.models import (
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningRiskUpdate,
+    PlanningScope,
     PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
@@ -202,18 +205,18 @@ def _planning_has_scope(
         "approve": "approve",
         "monitor": "read",
     }.get(capability.rsplit(".", 1)[-1], "read")
-    if cycle.scope == "INSTITUTIONAL":
+    if cycle.scope == PlanningScope.INSTITUTIONAL:
         return has_action_capability(user, capability, action, unit_id="")
     unit_ids = cycle.covered_units.values_list("pk", flat=True)
     return all(has_action_capability(user, capability, action, unit_id=str(unit_id)) for unit_id in unit_ids)
 
 
 def _planning_perspective(request, plan, section=None):
-    if plan.kind == "CONSOLIDATED" and request.GET.get("perspective") in {"strategy", "tactical"}:
+    if plan.kind == ICTPlanKind.CONSOLIDATED and request.GET.get("perspective") in {"strategy", "tactical"}:
         request.planning_perspective = request.GET["perspective"]
     else:
-        tactical = plan.kind == "TACTICAL" or (
-            plan.kind == "CONSOLIDATED" and section in {"actions", "resources", "execution"}
+        tactical = plan.kind == ICTPlanKind.TACTICAL or (
+            plan.kind == ICTPlanKind.CONSOLIDATED and section in {"actions", "resources", "execution"}
         )
         request.planning_perspective = "tactical" if tactical else "strategy"
 
@@ -246,7 +249,7 @@ def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundati
             raise Http404 from None
         plan = get_object_or_404(ICTPlan, pk=plan_pk, cycle_id=cycle_pk)
     perspective = None
-    if plan and plan.kind == "CONSOLIDATED":
+    if plan and plan.kind == ICTPlanKind.CONSOLIDATED:
         perspective = request.GET.get("perspective")
     section = None
     if tab in {"strategy", "actions", "resources", "approvals"}:
@@ -332,7 +335,7 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             plan.cycle,
             "overview",
             plan=plan,
-            perspective=perspective if plan.kind == "CONSOLIDATED" else None,
+            perspective=perspective if plan.kind == ICTPlanKind.CONSOLIDATED else None,
             filters=request.GET,
         )
         plan.related_plans = [
@@ -340,7 +343,7 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             for p in related
             if p.cycle_id == plan.cycle_id
             and p.pk != plan.pk
-            and p.kind in (["STRATEGIC"] if plan.kind == "TACTICAL" else ["TACTICAL"])
+            and p.kind in (["STRATEGIC"] if plan.kind == ICTPlanKind.TACTICAL else ["TACTICAL"])
         ]
         for linked in plan.related_plans:
             linked.workspace_url = cycle_url(plan.cycle, "overview", plan=linked, filters=request.GET)
@@ -457,13 +460,15 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 # Organization-wide cycles start without tactical plans; fall back to the strategy.
                 plan = (
                     plans.filter(kind=kind).first() or plans.get(kind="STRATEGIC")
-                    if item.mode == "SEPARATE"
+                    if item.mode == PlanningMode.SEPARATE
                     else plans.get(kind="CONSOLIDATED")
                 )
                 return_url = cycle_url(
                     item,
                     plan=plan,
-                    perspective=request.planning_perspective if plan.kind == "CONSOLIDATED" else None,
+                    perspective=request.planning_perspective
+                    if plan.kind == ICTPlanKind.CONSOLIDATED
+                    else None,
                     filters=request.GET,
                 )
             return redirect(return_url)
@@ -499,7 +504,7 @@ def planning_team_member_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRe
     )
     unit_queryset = (
         cycle.covered_units.filter(active=True)
-        if cycle.scope != "INSTITUTIONAL"
+        if cycle.scope != PlanningScope.INSTITUTIONAL
         else OrganizationUnit.objects.filter(active=True)
     )
     form = PlanningTeamMemberForm(
@@ -777,7 +782,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         if "appropriation" in form.fields:
             from core.module_access import current_availability
 
-            if parent.plan.kind == "STRATEGIC" or not current_availability().enabled("finance"):
+            if parent.plan.kind == ICTPlanKind.STRATEGIC or not current_availability().enabled("finance"):
                 # Tactical items claim the credit; strategic limits only authorize them.
                 del form.fields["appropriation"]
             else:
@@ -797,7 +802,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         form.instance, (PlanningResourceEnvelope, PlanningPersonnelAction)
     ):
         units = OrganizationUnit.objects.filter(active=True)
-        if parent.plan.cycle.scope != "INSTITUTIONAL":
+        if parent.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
             units = units.filter(pk__in=parent.plan.cycle.covered_units.values("pk"))
         form.fields["unit"].queryset = units
     if isinstance(form.instance, PlanningStrategicReference):
@@ -809,7 +814,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         )
     if "execution_unit" in form.fields:
         units = OrganizationUnit.objects.filter(active=True)
-        if parent.plan.cycle.scope != "INSTITUTIONAL":
+        if parent.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
             units = units.filter(pk__in=parent.plan.cycle.covered_units.values("pk"))
         form.fields["execution_unit"].queryset = units
         form.fields["execution_unit"].required = True
@@ -883,16 +888,16 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         indicators = PerformanceIndicator.objects.filter(
             periodicity=parent.plan.cycle.monitoring_cadence,
         ).filter(Q(active=True) | Q(pk=current_indicator_id))
-        if parent.plan.kind == "STRATEGIC":
+        if parent.plan.kind == ICTPlanKind.STRATEGIC:
             indicators = indicators.filter(management_level=IndicatorManagementLevel.STRATEGIC)
-        elif parent.plan.kind == "TACTICAL":
+        elif parent.plan.kind == ICTPlanKind.TACTICAL:
             indicators = indicators.filter(
                 management_level__in=[
                     IndicatorManagementLevel.TACTICAL,
                     IndicatorManagementLevel.OPERATIONAL,
                 ]
             )
-        if parent.plan.cycle.scope != "INSTITUTIONAL":
+        if parent.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
             indicators = indicators.filter(
                 Q(unit__isnull=True) | Q(unit__in=parent.plan.cycle.covered_units.all())
             )
@@ -948,7 +953,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     model, parent_field, title = _PLANNING_CONTENT[kind]
     parent_model = PlanningFoundationRevision if parent_field == "foundation" else ICTPlanRevision
     parent = get_object_or_404(parent_model, pk=parent_pk)
-    if kind in {"tactical-objective", "operational-objective"} and parent.plan.kind == "STRATEGIC":
+    if kind in {"tactical-objective", "operational-objective"} and parent.plan.kind == ICTPlanKind.STRATEGIC:
         raise Http404
     cycle = parent.cycle if parent_field == "foundation" else parent.plan.cycle
     if parent_field == "plan_revision":
@@ -1047,7 +1052,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
         covered_ids = set(parent.plan.cycle.covered_units.values_list("pk", flat=True))
-        if parent.plan.cycle.scope != "INSTITUTIONAL":
+        if parent.plan.cycle.scope != PlanningScope.INSTITUTIONAL:
             available = [
                 objective
                 for objective in available
@@ -1767,7 +1772,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
                     .values_list("code", flat=True)
                 )
             )
-            if revision.plan.kind == "STRATEGIC" and revision.predecessor_id
+            if revision.plan.kind == ICTPlanKind.STRATEGIC and revision.predecessor_id
             else "",
         },
     )
@@ -1822,7 +1827,10 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Annual review initiated with preserved lineage."))
-            strategic = next((r for r in revisions if r.plan.kind in {"STRATEGIC", "CONSOLIDATED"}), None)
+            strategic = next(
+                (r for r in revisions if r.plan.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}),
+                None,
+            )
             return redirect(
                 _planning_cycle_tab_url(
                     request, cycle.pk, "preparation", revision=strategic, foundation=foundation
@@ -1873,7 +1881,7 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
             state=ICTPlanRevisionState.APPROVED,
         ),
     )
-    if plan.kind != "TACTICAL":
+    if plan.kind != ICTPlanKind.TACTICAL:
         form.fields["strategic_plan_revision"].widget = form.fields["strategic_plan_revision"].hidden_widget()
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
@@ -1977,7 +1985,7 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     unit_ids = (
         {""}
-        if cycle.scope == "INSTITUTIONAL"
+        if cycle.scope == PlanningScope.INSTITUTIONAL
         else {str(value) for value in cycle.covered_units.values_list("pk", flat=True)}
     )
     if not unit_ids or not all(
@@ -2026,7 +2034,7 @@ def planning_decision_evidence(request: HttpRequest, pk) -> HttpResponse:
         )
     unit_ids = (
         {""}
-        if cycle.scope == "INSTITUTIONAL"
+        if cycle.scope == PlanningScope.INSTITUTIONAL
         else {str(value) for value in cycle.covered_units.values_list("pk", flat=True)}
     )
     if not unit_ids or not all(
@@ -2661,7 +2669,8 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
             "hidden_needs": accepted.count() - len(needs),
             "editable": campaign.state
             in {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
-            and campaign.foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"},
+            and campaign.foundation.state
+            in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_RETURNED},
             "back_url": _planning_cycle_tab_url(request, cycle.pk, "needs", foundation=campaign.foundation),
             "navigation_cycle": cycle,
         },

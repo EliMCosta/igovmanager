@@ -41,6 +41,7 @@ from governance.models import (
     ITProcess,
     PlanningArtifact,
     PlanningArtifactKind,
+    PlanningScope,
     Publication,
     PublicationResource,
     PublicationState,
@@ -201,7 +202,7 @@ def _publication_source_title(resource) -> str:
 
 def _publication_source_units(resource) -> tuple[list[str], str]:
     if isinstance(resource, ICTPlan):
-        if resource.cycle.scope == "INSTITUTIONAL":
+        if resource.cycle.scope == PlanningScope.INSTITUTIONAL:
             return ["global"], gettext("Organizational")
         units = list(resource.cycle.covered_units.all())
         return [str(unit.pk) for unit in units], ", ".join(unit.code for unit in units)

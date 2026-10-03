@@ -15,6 +15,8 @@ from django.utils.translation import gettext, gettext_lazy
 from core.issues import Issue
 from core.localization import localized_date
 from governance import models as m
+from governance.models import ICTPlanKind
+from work.models import TaskStatus
 
 
 def json_ready(value):
@@ -273,7 +275,7 @@ def action_authorized(action, *, on_date=None):
     on_date = on_date or today
     revision = action.plan_revision
     if (
-        revision.plan.kind == "STRATEGIC"
+        revision.plan.kind == ICTPlanKind.STRATEGIC
         or not action.solution_id
         or action.solution.state != "SELECTED"
         or not action.solution.selected_option_id
@@ -322,7 +324,7 @@ def authorization_reason(action, on_date=None) -> Issue | None:
     from governance.services.planning_solutions import action_issues
 
     issues = action_issues(action)
-    if revision.plan.kind == "STRATEGIC":
+    if revision.plan.kind == ICTPlanKind.STRATEGIC:
         issues.insert(
             0, gettext("Detail the strategic macro action in a tactical plan before linking execution.")
         )
@@ -795,7 +797,7 @@ def verify_improvement(*, actor, improvement, verification):
         raise ValidationError(gettext("The verification requires approved deliberation of the monitoring."))
     if actor.pk == item.owner_id:
         raise ValidationError(gettext("Verification requires an independent reviewer and evidence."))
-    if item.task_id and item.task.status != "DONE":
+    if item.task_id and item.task.status != TaskStatus.DONE:
         raise ValidationError(gettext("Complete the linked task before verifying the improvement."))
     item.verification = verification.strip()
     item.verified_by = actor

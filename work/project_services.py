@@ -835,7 +835,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
         durations[key] = (
             0 if tasks[key].structure_type == TaskStructure.MILESTONE else cal.duration(start, end)
         )
-        if tasks[key].scheduling_mode == "AUTO":
+        if tasks[key].scheduling_mode == SchedulingMode.AUTO:
             constraints[key] = start
     incoming, outgoing = defaultdict(list), defaultdict(list)
     indegree = dict.fromkeys(tasks, 0)
@@ -893,7 +893,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
             if dep.dependency_type[1] == "F":
                 bound = cal.add(bound, -max(0, duration - 1))
             earliest = max(earliest, bound)
-        if task.scheduling_mode == "AUTO" and key not in fixed:
+        if task.scheduling_mode == SchedulingMode.AUTO and key not in fixed:
             if (
                 duration is None
                 or duration < 0

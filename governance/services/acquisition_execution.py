@@ -22,6 +22,7 @@ from governance.acquisition_models import (
     AcquisitionItemSource,
     AcquisitionOperation,
     AcquisitionSupplyTerms,
+    LimitState,
 )
 from governance.models import Contract
 from governance.services import acquisitions as catalog
@@ -110,7 +111,7 @@ def validate_ledger(contract):
         if not current:
             continue
         ceiling = latest(ceilings, day)
-        if not ceiling or ceiling.amount_state == "UNKNOWN":
+        if not ceiling or ceiling.amount_state == LimitState.UNKNOWN:
             raise ValidationError(_("Declare the contract ceiling, including when no ceiling is stipulated."))
         for pk in items:
             rows = [r for r in current if r.item_id == pk]
@@ -125,14 +126,14 @@ def validate_ledger(contract):
             ):
                 raise ValidationError(_("The unit cannot change after consumption."))
             quantity = sum((r.quantity for r in rows), Decimal(0))
-            if term.maximum_state == "DEFINED" and quantity > term.maximum_quantity:
+            if term.maximum_state == LimitState.DEFINED and quantity > term.maximum_quantity:
                 raise ValidationError(_("Consumption exceeds the maximum quantity."))
-            if term.amount_state == "DEFINED":
+            if term.amount_state == LimitState.DEFINED:
                 if any(r.amount is None or r.currency != term.currency for r in rows):
                     raise ValidationError(_("Consumption requires an amount in the limit currency."))
                 if sum((r.amount for r in rows), Decimal(0)) > term.maximum_amount:
                     raise ValidationError(_("Consumption exceeds the item amount ceiling."))
-        if ceiling.amount_state == "DEFINED":
+        if ceiling.amount_state == LimitState.DEFINED:
             if any(r.amount is None or r.currency != ceiling.currency for r in current):
                 raise ValidationError(_("Consumption requires an amount in the contract ceiling currency."))
             if sum((r.amount for r in current), Decimal(0)) > ceiling.maximum_amount:

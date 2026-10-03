@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE
 from core.permissions import has_action_capability
+from work.models import ProjectStatus
 
 from .models import PROJECT_TRANSITIONS, ManagementMembership
 from .ppm_forms import FilterForm, GroupForm, PortfolioForm, ReportForm
@@ -203,7 +204,7 @@ def _group_transitions(group):
         "ACTIVE": gettext("Reopen")
         if group.status == "COMPLETED"
         else gettext("Resume")
-        if group.status == "PAUSED"
+        if group.status == ProjectStatus.PAUSED
         else gettext("Start"),
         "PAUSED": gettext("Pause"),
         "COMPLETED": gettext("Complete"),

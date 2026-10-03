@@ -42,6 +42,7 @@ from compliance.models import (
     FindingDeadlineExtension,
     FindingResponse,
     ProgramControl,
+    ResponsibilityKind,
     SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
@@ -536,7 +537,10 @@ class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet
 
     def perform_destroy(self, instance):
         self._ensure_manageable(instance.program_control, action="assign")
-        if instance.responsibility == "R" and instance.user_id == instance.program_control.owner_id:
+        if (
+            instance.responsibility == ResponsibilityKind.RESPONSIBLE
+            and instance.user_id == instance.program_control.owner_id
+        ):
             raise ValidationError(gettext("The operational manager shall remain with role R."))
         instance.delete()
 

@@ -133,7 +133,7 @@ def start_campaign(
     )
     if not can_manage_program(actor, program, action="create"):
         raise ValidationError(gettext("The user cannot start campaigns in this scope."))
-    if program.status == "ARCHIVED":
+    if program.status == ProgramStatus.ARCHIVED:
         raise ValidationError(gettext("Filed programs don't get new campaigns."))
     baseline = program.current_baseline
     if not baseline or baseline.state != BaselineState.ACTIVE:

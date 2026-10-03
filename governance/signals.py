@@ -18,6 +18,7 @@ from governance.models import (
     Contract,
     ContractInstrument,
     ContractPerformanceReview,
+    ExerciseOutcome,
     GovernanceBody,
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
@@ -25,6 +26,7 @@ from governance.models import (
     ICTPlanRevisionState,
     ICTStrategicObjectiveVersion,
     ITProcess,
+    Lifecycle,
     MeasurementState,
     NodeKind,
     PlanningAction,
@@ -55,7 +57,7 @@ def sync_service_node(sender, instance: Service, raw=False, **kwargs) -> None:
             "kind": SERVICE_NODE_KIND[instance.service_type],
             "label": instance.name,
             "unit": instance.unit,
-            "active": instance.lifecycle != "RETIRED",
+            "active": instance.lifecycle != Lifecycle.RETIRED,
         },
     )
 
@@ -77,7 +79,7 @@ def sync_portfolio_node(sender, instance, raw=False, **kwargs):
             "kind": kind,
             "label": instance.name,
             "unit": instance.unit,
-            "active": instance.lifecycle != "RETIRED",
+            "active": instance.lifecycle != Lifecycle.RETIRED,
         },
     )
 
@@ -92,7 +94,7 @@ def sync_process_node(sender, instance: ITProcess, raw=False, **kwargs) -> None:
             "kind": NodeKind.IT_PROCESS,
             "label": f"{instance.code} — {instance.name}",
             "unit": instance.unit,
-            "active": instance.lifecycle != "RETIRED",
+            "active": instance.lifecycle != Lifecycle.RETIRED,
         },
     )
 
@@ -358,8 +360,11 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
         and (previous is None or previous.status != "TREATING")
     ):
         pdca.require_risk(instance)
-    elif name == "ContinuityExercise" and instance.outcome not in {"PLANNED", "CANCELLED"}:
-        if previous is None or previous.outcome == "PLANNED":
+    elif name == "ContinuityExercise" and instance.outcome not in {
+        ExerciseOutcome.PLANNED,
+        ExerciseOutcome.CANCELLED,
+    }:
+        if previous is None or previous.outcome == ExerciseOutcome.PLANNED:
             pdca.require_continuity(instance.plan)
     elif name == "IndicatorMeasurement" and instance.state in {"REVIEW", "APPROVED"}:
         if previous is None or previous.state in {"DRAFT", "RETURNED"}:

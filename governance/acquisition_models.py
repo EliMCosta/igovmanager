@@ -544,7 +544,7 @@ class AcquisitionContractCeiling(AcquisitionRecord):
         super().clean()
         if self.instrument_id and self.instrument.contract_id != self.contract_id:
             raise ValidationError(_("The instrument must belong to the contract."))
-        if (self.amount_state == "DEFINED") != (self.maximum_amount is not None):
+        if (self.amount_state == LimitState.DEFINED) != (self.maximum_amount is not None):
             raise ValidationError(_("Supply a value only when the ceiling is defined."))
         validate_currency_amount(self.currency, self.maximum_amount)
         if self.maximum_amount is not None and (

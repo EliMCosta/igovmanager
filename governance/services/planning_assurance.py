@@ -15,9 +15,11 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from governance import models as m
+from governance.models import ICTPlanKind, PlanningMode
 from governance.services import architecture as arch
 from governance.services import planning_access
 from governance.services.scoped_records import apply_scoped_values
+from work.models import TaskStatus
 
 DIMENSIONS = {
     "alternative_reuse": gettext_lazy("Alternative: reuse an existing catalog solution"),
@@ -193,7 +195,7 @@ def accept_handover(actor, instance):
         planning_access.ensure_cycle_manager(
             actor, instance.action.plan_revision.plan.cycle, action="execute"
         )
-    if instance.task_id and instance.task.status != "DONE":
+    if instance.task_id and instance.task.status != TaskStatus.DONE:
         raise ValidationError(_("Complete the linked task before accepting delivery."))
     if instance.release_stage_id and instance.release_stage.state != "ACCEPTED":
         raise ValidationError(_("Accept the release before operational handover."))
@@ -245,7 +247,10 @@ def create_tactical_plan(actor, cycle, code, title, body, unit):
     arch.lock()
     cycle = m.PlanningCycle.objects.select_for_update().get(pk=cycle.pk)
     planning_access.ensure_cycle_manager(actor, cycle, action="create")
-    if cycle.mode != "SEPARATE" or not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
+    if (
+        cycle.mode != PlanningMode.SEPARATE
+        or not related(actor, m.GovernanceBody).filter(pk=body.pk).exists()
+    ):
         raise ValidationError(
             _("Additional tactical plans require a separate planning cycle and an accessible authority.")
         )
@@ -573,14 +578,14 @@ def plan_issues(revision):
     if not revision.plan.approval_body_id:
         issues.append(_("Configure the external authority approving this plan."))
     actions = list(revision.planningactions.select_related("strategic_action", "goal"))
-    if revision.plan.kind == "STRATEGIC" and not actions:
+    if revision.plan.kind == ICTPlanKind.STRATEGIC and not actions:
         issues.append(_("Define strategic macro actions and their annual budget limits."))
     for action in actions:
         if not action.monitoring_method.strip():
             issues.append(
                 _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code}
             )
-        if revision.plan.kind == "STRATEGIC":
+        if revision.plan.kind == ICTPlanKind.STRATEGIC:
             if not action.preliminary_analysis.strip():
                 issues.append(
                     _("Record the preliminary reuse analysis for action %(action)s.")
@@ -594,7 +599,7 @@ def plan_issues(revision):
                     % {"action": action.code}
                 )
             continue
-        if revision.plan.kind == "TACTICAL":
+        if revision.plan.kind == ICTPlanKind.TACTICAL:
             if (
                 not action.strategic_action_id
                 or action.strategic_action.plan_revision_id != revision.strategic_plan_revision_id
@@ -611,7 +616,7 @@ def plan_issues(revision):
 
 
 def strategic_budget_issues(revision):
-    if revision.plan.kind != "TACTICAL":
+    if revision.plan.kind != ICTPlanKind.TACTICAL:
         return []
     issues = []
     strategic = revision.strategic_plan_revision
@@ -709,7 +714,7 @@ def procurement_issues(procurement):
         # Authorized by an earlier revision, the action must still be in the revision in force.
         in_force = _action_in_force(row.action).plan_revision
         if (
-            in_force.plan.kind == "STRATEGIC"
+            in_force.plan.kind == ICTPlanKind.STRATEGIC
             or in_force.state != "APPROVED"
             or in_force.plan.current_revision_id != in_force.pk
             or not in_force.start_date <= timezone.localdate() <= in_force.end_date
