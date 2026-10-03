@@ -1,5 +1,36 @@
-(() => {
+// Shared by the task/Scrum boards (work-boards.js) and the project board (project-workspace.js).
+window.GovKanban = (() => {
   "use strict";
+  // Move a card now and keep the column counters in step; the server confirms later.
+  const moveCard = (card, container, next, columnSelector) => {
+    const from = card.closest(columnSelector);
+    const to = container.closest(columnSelector);
+    container.insertBefore(card, next);
+    if (from === to) return;
+    for (const [column, delta] of [[from, -1], [to, 1]]) {
+      const count = column.querySelector(".project-column-count");
+      if (count) count.textContent = Number(count.textContent) + delta;
+    }
+  };
+  // Scroll the board, and optionally a column, while a card is dragged near an edge.
+  const edgeScroll = (board, event, cards = null) => {
+    const bounds = board.getBoundingClientRect();
+    if (event.clientX > bounds.right - 48) board.scrollLeft += 18;
+    else if (event.clientX < bounds.left + 48) board.scrollLeft -= 18;
+    if (!cards) return;
+    const cardBounds = cards.getBoundingClientRect();
+    if (event.clientY > cardBounds.bottom - 40) cards.scrollTop += 14;
+    else if (event.clientY < cardBounds.top + 40) cards.scrollTop -= 14;
+  };
+  // Board and column scroll positions, to restore after the board markup is replaced.
+  const scrollState = board => ({
+    left: board.scrollLeft,
+    tops: [...board.querySelectorAll(".project-column-cards")].map(cards => cards.scrollTop),
+  });
+  const restoreScroll = (board, state) => {
+    board.scrollLeft = state.left;
+    board.querySelectorAll(".project-column-cards").forEach((cards, index) => { cards.scrollTop = state.tops[index] || 0; });
+  };
   let preview = null;
   let frame = 0;
   let offsetX = 0;
@@ -62,4 +93,5 @@
   document.addEventListener("drop", clear, true);
   document.addEventListener("dragend", clear, true);
   window.addEventListener("pagehide", clear);
+  return { moveCard, edgeScroll, scrollState, restoreScroll };
 })();

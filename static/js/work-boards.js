@@ -18,16 +18,7 @@
     });
   };
   // Cards move as soon as they are dropped; the server confirms in the background.
-  const moveCard = (card, container, next) => {
-    const from = card.closest("[data-work-column]");
-    const to = container.closest("[data-work-column]");
-    container.insertBefore(card, next);
-    if (from === to) return;
-    for (const [column, delta] of [[from, -1], [to, 1]]) {
-      const count = column.querySelector(".project-column-count");
-      if (count) count.textContent = Number(count.textContent) + delta;
-    }
-  };
+  const moveCard = (card, container, next) => GovKanban.moveCard(card, container, next, "[data-work-column]");
   const collapsedKey = () => `work-board-collapsed:${root.dataset.workBoard}`;
   const readCollapsed = () => {
     try { return new Set(JSON.parse(localStorage.getItem(collapsedKey()) || "[]")); }
@@ -55,13 +46,11 @@
     const metrics = document.querySelector("[data-work-metrics]");
     const updatedMetrics = doc.querySelector("[data-work-metrics]");
     if (metrics && updatedMetrics) metrics.replaceWith(updatedMetrics);
-    const scroll = root.querySelector(".project-board").scrollLeft;
-    const positions = new Map([...root.querySelectorAll("[data-work-column]")].map(column => [column.dataset.workColumn, column.querySelector(".project-column-cards").scrollTop]));
+    const scroll = GovKanban.scrollState(root.querySelector(".project-board"));
     root.replaceWith(replacement);
     root = replacement;
     initialize();
-    root.querySelector(".project-board").scrollLeft = scroll;
-    root.querySelectorAll("[data-work-column]").forEach(column => { column.querySelector(".project-column-cards").scrollTop = positions.get(column.dataset.workColumn) || 0; });
+    GovKanban.restoreScroll(root.querySelector(".project-board"), scroll);
   }
   async function save(form, data, revert) {
     setBusy(true);
@@ -168,10 +157,7 @@
         column.classList.add("is-drag-over");
         hint?.classList.add("is-drop-before");
       }
-      const board = root.querySelector(".project-board");
-      const bounds = board.getBoundingClientRect();
-      if (event.clientX > bounds.right - 48) board.scrollLeft += 18;
-      if (event.clientX < bounds.left + 48) board.scrollLeft -= 18;
+      GovKanban.edgeScroll(root.querySelector(".project-board"), event);
     });
     root.addEventListener("drop", async event => {
       const card = dragged;

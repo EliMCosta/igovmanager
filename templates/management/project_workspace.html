@@ -171,7 +171,7 @@
 {% endif %}
 {% release_relations project %}
 {% endblock %}
-{% block scripts %}{{ block.super }}{% if tab == 'gantt' %}<script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script>{% endif %}<script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/gantt-groups.js' %}" defer></script><script src="{% static 'js/kanban-drag-preview.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-row-window.js' %}" defer></script>{% endif %}<script src="{% static 'js/project-workspace.js' %}" defer></script><script src="{% static 'js/project-task-dialog.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-columns.js' %}" defer></script><script src="{% static 'js/gantt-editor.js' %}" defer></script>{% endif %}
+{% block scripts %}{{ block.super }}{% if tab == 'gantt' %}<script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script>{% endif %}<script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/gantt-groups.js' %}" defer></script><script src="{% static 'js/kanban.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-row-window.js' %}" defer></script>{% endif %}<script src="{% static 'js/project-workspace.js' %}" defer></script><script src="{% static 'js/project-task-dialog.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-columns.js' %}" defer></script><script src="{% static 'js/gantt-editor.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

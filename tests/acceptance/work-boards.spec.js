@@ -41,7 +41,7 @@ async function setup(page, kind = "tasks") {
       return new Response(html, { headers: { "Content-Type": "text/html" } });
     };
   }, html);
-  await page.addScriptTag({ path: "static/js/kanban-drag-preview.js" });
+  await page.addScriptTag({ path: "static/js/kanban.js" });
   await page.addScriptTag({ path: "static/js/work-boards.js" });
 }
 
