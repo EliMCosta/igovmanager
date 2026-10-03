@@ -58,7 +58,7 @@ TopologyNode may represent a local record or external component; local reference
 
 Instruments track contract amendments; ContractAssignment records responsible people. ContractPerformanceReview links measurements through a many-to-many relation and stores the review calculation record. SupplierEvaluation, ChangeAssessment, ContinuityPlan, and ContinuityExercise preserve oversight lifecycles. Continuity plans target services or processes subject to model validation.
 
-Sources: [governance models](../../governance/models.py), [topology](../../governance/services/topology.py), [contracts](../../governance/services/contracts.py).
+Sources: [governance models](../../governance/models/), [topology](../../governance/services/topology.py), [contracts](../../governance/services/contracts.py).
 
 ## Documents, strategy, and planning
 
@@ -116,7 +116,7 @@ These are structural cardinalities; submission rules impose additional minimums 
 
 Identity, revisions, and monitoring have separate lifecycles. Current-revision/foundation references do not remove history. Approval freezes snapshots/hashes. PlanningActionProjectLink connects execution to projects without modifying approved content.
 
-Sources: [governance models](../../governance/models.py), [planning](../../governance/services/planning.py), [documents](../../governance/services/guiding_documents.py).
+Sources: [governance models](../../governance/models/), [planning](../../governance/services/planning.py), [documents](../../governance/services/guiding_documents.py).
 
 ## Indicators, risks, and compliance
 
@@ -235,7 +235,7 @@ erDiagram
 
 English route/source changes do not rewrite stored identifiers, enum codes, user slugs, historical snapshots, or audit data. Original-value lookup tables remain where historical records require them.
 
-Sources: [governance models](../../governance/models.py), [integration models](../../integrations/models.py), [core models](../../core/models.py). See [data flow](data-flow.md) for read/write paths.
+Sources: [governance models](../../governance/models/), [integration models](../../integrations/models.py), [core models](../../core/models.py). See [data flow](data-flow.md) for read/write paths.
 
 ## Extended domain boundaries
 

@@ -251,7 +251,7 @@
     {
       "workflow": "financial-ledger",
       "task": "financial-ledger-recognize-recognize",
-      "implementation": "governance/models.py#FinancialEntry"
+      "implementation": "governance/models/contracts.py#FinancialEntry"
     },
     {
       "workflow": "financial-reporting",
@@ -316,17 +316,17 @@
     {
       "workflow": "financial-ledger",
       "task": "financial-ledger-commit-commit",
-      "implementation": "governance/models.py#FinancialEntry"
+      "implementation": "governance/models/contracts.py#FinancialEntry"
     },
     {
       "workflow": "financial-ledger",
       "task": "financial-ledger-pay-pay",
-      "implementation": "governance/models.py#FinancialEntry"
+      "implementation": "governance/models/contracts.py#FinancialEntry"
     },
     {
       "workflow": "financial-ledger",
       "task": "financial-ledger-reverse-reverse",
-      "implementation": "governance/models.py#FinancialEntry"
+      "implementation": "governance/models/contracts.py#FinancialEntry"
     },
     {
       "workflow": "control-test-procedures",
@@ -351,7 +351,7 @@
     {
       "workflow": "financial-ledger",
       "task": "financial-ledger-commit-adjust",
-      "implementation": "governance/models.py#FinancialEntry"
+      "implementation": "governance/models/contracts.py#FinancialEntry"
     },
     {
       "workflow": "release-delivery",

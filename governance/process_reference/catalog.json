@@ -28864,7 +28864,7 @@
       "outputs": "Imported financial entries and row results",
       "trigger": "Authorized appropriation and expenditure scope available.",
       "sources": [
-        "governance/models.py#FinancialEntry",
+        "governance/models/contracts.py#FinancialEntry",
         "governance/services/finance_imports.py#import_entries"
       ],
       "destinations": [
@@ -29060,7 +29060,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ]
     },
     {
@@ -29090,7 +29090,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ],
       "element_id": "Activity_financial_ledger_commit_commit",
       "rules": [
@@ -29142,7 +29142,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ]
     },
     {
@@ -29172,7 +29172,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ],
       "element_id": "Activity_financial_ledger_recognize_recognize",
       "rules": [
@@ -29224,7 +29224,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ]
     },
     {
@@ -29254,7 +29254,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ],
       "element_id": "Activity_financial_ledger_pay_pay",
       "rules": [
@@ -29306,7 +29306,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ]
     },
     {
@@ -29336,7 +29336,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ],
       "element_id": "Activity_financial_ledger_reverse_reverse",
       "rules": [
@@ -32497,7 +32497,7 @@
         }
       ],
       "sources": [
-        "governance/models.py#FinancialEntry"
+        "governance/models/contracts.py#FinancialEntry"
       ],
       "element_id": "Activity_financial_ledger_commit_adjust",
       "rules": [

@@ -107,7 +107,7 @@ def _process(files, keep, body, rewritten):
 
 def _code_body(rel, text, old, new, report):
     """.py/.js literal rewrite; model/field labels are reported instead of rewritten (need a migration)."""
-    if rel.name == "models.py":
+    if rel.name == "models.py" or rel.parent.name == "models":
         new_text, label_lines = _label_split(text, code_rules(old, new))
         report["labels"] += [f"{rel}:{n}" for n in label_lines]
         return new_text
