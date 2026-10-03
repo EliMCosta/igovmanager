@@ -48,6 +48,7 @@ body {
 .public-body {
   display: flex;
   flex-direction: column;
+  background: var(--gov-bg);
 }
 
 .public-body > main {
@@ -158,6 +159,8 @@ textarea {
 .ui-button.ui-button-icon.ui-button-small {
   height: 2.125rem;
   padding: .375rem;
+  width: 2.5rem;
+  min-height: 2.5rem;
 }
 .ui-button.ui-button-icon[hidden] { display: none; }
 .ui-button-icon:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -564,6 +567,7 @@ textarea {
   border-top: 1px solid var(--gov-border);
   color: var(--gov-muted);
   font-size: var(--gov-text-sm);
+  background: var(--gov-surface);
 }
 
 .public-footer strong {
@@ -1036,6 +1040,7 @@ dd {
   background: var(--gov-sidebar);
   scrollbar-color: var(--gov-border-strong) transparent;
   scrollbar-width: thin;
+  border-inline-end: 1px solid var(--gov-border);
 }
 
 .sidebar-head {
@@ -1195,6 +1200,8 @@ dd {
   padding: .6rem .75rem;
   border-radius: var(--gov-radius-sm);
   font-weight: 600;
+  color: var(--gov-ink-soft);
+  font-size: .875rem;
 }
 
 .sidebar-section > summary:hover,
@@ -1209,6 +1216,9 @@ dd {
   flex-direction: column;
   gap: .18rem;
   margin-top: .15rem;
+  margin-inline-start: .5rem;
+  padding-inline-start: .5rem;
+  border-inline-start: 1px solid var(--gov-border);
 }
 
 .sidebar-footer {
@@ -1293,11 +1303,6 @@ dd {
   background: var(--gov-surface);
 }
 
-.topbar-context {
-  flex-direction: column;
-  line-height: 1.2;
-}
-
 .topbar-context strong {
   color: var(--gov-ink-soft);
   font-size: .85rem;
@@ -1336,6 +1341,7 @@ dd {
   gap: .25rem .5rem;
   align-items: center;
   margin-left: auto;
+  margin-inline-start: 0;
 }
 
 .management-scope-form label {
@@ -1348,6 +1354,7 @@ dd {
 
 .management-scope-form .ui-select {
   width: min(22rem, 28vw);
+  max-width: 24rem;
 }
 
 .management-scope-form + .topbar-actions {
@@ -1427,10 +1434,6 @@ dd {
   font-size: .6rem;
   font-weight: 760;
   line-height: 1;
-}
-
-.management-content {
-  margin: auto;
 }
 
 .management-breadcrumbs {
@@ -1964,6 +1967,7 @@ dd {
 .content-heading {
   align-items: center;
   gap: .75rem 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .content-heading h1 {
@@ -1971,12 +1975,16 @@ dd {
   margin-top: .2rem;
   letter-spacing: -.025em;
   line-height: 1.25;
+  font-size: 1.75rem;
+  font-weight: 600;
 }
 
 .content-heading p {
   max-width: 75ch;
-  margin: .35rem 0 0;
+  margin: .5rem 0 0;
   color: var(--gov-muted);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 .management-content .eyebrow {
@@ -2019,6 +2027,8 @@ dd {
   font-size: .8125rem;
   font-weight: 550;
   white-space: nowrap;
+  min-height: 2.25rem;
+  padding: .5rem .75rem;
 }
 
 .management-content .ui-tabs-line .ui-tab:hover {
@@ -2266,6 +2276,9 @@ dd {
 /* Integrated management dashboard */
 .dashboard-heading {
   gap: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .dashboard-scope-form {
@@ -2301,7 +2314,7 @@ dd {
   gap: .75rem 1.5rem;
   align-items: center;
   justify-content: space-between;
-  margin: -1rem 0 1.35rem;
+  margin: -.5rem 0 1rem;
   color: var(--gov-muted);
   font-size: .82rem;
 }
@@ -2384,6 +2397,7 @@ dd {
   display: grid;
   gap: 2rem;
   align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .dashboard-stacked-bar {
@@ -2613,10 +2627,6 @@ dd {
   text-align: right;
 }
 
-.dashboard-compliance-grid {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
 .dashboard-coverage-ring {
   background: conic-gradient(
     var(--dashboard-success) 0 var(--chart-value),
@@ -2686,16 +2696,13 @@ dd {
   font-size: 1.35rem;
 }
 
-.dashboard-domain-card {
-  display: flex;
-  flex-direction: column;
-}
-
 .dashboard-domain-heading {
   display: flex;
   gap: .75rem;
   align-items: center;
   margin-bottom: .75rem;
+  padding: 0;
+  background: transparent;
 }
 
 .dashboard-domain-heading h3 {
@@ -2754,6 +2761,7 @@ dd {
 
 .dashboard-domain-card dd strong {
   font-size: 1.05rem;
+  color: var(--gov-ink);
 }
 
 .dashboard-domain-card dd a {
@@ -2767,6 +2775,8 @@ dd {
 .dashboard-domain-card dd span {
   max-width: 10rem;
   color: var(--gov-muted);
+  font-size: .75rem;
+  line-height: 1.4;
 }
 
 /* Compact search and optional criteria, shared by every list. */
@@ -2939,6 +2949,7 @@ dd {
   padding-top: .9rem;
   border-top: 1px solid var(--gov-border);
   font-size: .78rem;
+  color: var(--visual-accent);
 }
 
 .dashboard-count {
@@ -2949,6 +2960,7 @@ dd {
 
 .dashboard-priority-panel {
   padding-bottom: .75rem;
+  margin-bottom: 0;
 }
 
 .dashboard-priority-panel > .ui-table-scroll {
@@ -3619,6 +3631,7 @@ a.panel:focus-visible {
 .ui-table-scroll {
   max-width: 100%;
   overscroll-behavior-x: contain;
+  min-width: 0;
 }
 
 .public-footer .footer-meta {
@@ -3715,11 +3728,6 @@ a.panel:focus-visible {
 
 .management-content .module-navigation-row a {
   padding-block: .5rem;
-}
-
-.management-content .ui-tabs-line .ui-tab {
-  min-height: 2.25rem;
-  padding: .5rem .75rem;
 }
 
 .management-content .metric-card {
@@ -4440,38 +4448,31 @@ a.panel:focus-visible {
 .preferences { position: relative; font-size: .875rem; }
 .preferences > summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .75rem; border-radius: .375rem; border: 1px solid var(--gov-border); white-space: nowrap; }
 .preferences-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .5rem); width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: var(--gov-shadow); z-index: 1050; }
-.sidebar { border-inline-end: 1px solid var(--gov-border); }
 .sidebar nav a.active, .sidebar-settings.active, .sidebar nav a.active:hover { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
 .sidebar nav a.active .icon { color: var(--gov-primary); }
-.sidebar-section > summary { color: var(--gov-ink-soft); font-size: .875rem; }
 .sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }
-.topbar-context { display: none; }
-.management-scope-form { margin-inline-start: 0; }
-.management-scope-form .ui-select { max-width: 24rem; }
+.topbar-context { display: none; flex-direction: column; line-height: 1.2; }
+/* Kept apart from .topbar: merged up, the 575px rule's .55rem gap would apply; merged down, the base padding would beat the narrow-screen padding. */
 .topbar { gap: .5rem 1rem; }
-.management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin-inline: auto; }
+.management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin: auto; }
 .management-content:has(> .form-panel) { max-width: 76rem; }
 .management-content:has([data-project-viewport]) { max-width: none; }
 @media (max-width: 767.98px) {  .management-content .form-panel { --panel-padding: 1rem; } }
-.content-heading { margin-bottom: 1.5rem; }
-.content-heading h1 { font-size: 1.75rem; font-weight: 600; }
-.content-heading p { font-size: 1rem; line-height: 1.5; margin-top: .5rem; }
+/* Kept apart from .module-navigation: it masks the 767px margin-top: -.35rem, while the base border-bottom must stay before that rule's border-bottom: 0. */
 .module-navigation { margin-block: 0 1.5rem; }
+/* Kept after .filter-toolbar .ui-button so icon buttons there keep 2.5rem instead of 2.25rem; the base padding must stay before that rule's padding. */
 .ui-button.ui-button-icon { height: auto; min-height: 2.5rem; }
-.ui-button.ui-button-icon.ui-button-small { width: 2.5rem; min-height: 2.5rem; }
 .ui-button-icon [data-action-label] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .ui-table { line-height: 1.5; }
 .ui-table :is(th, td), .management-content .ui-table :is(th, td) { font-size: .875rem; }
 .ui-table td a:not(.ui-button) { text-decoration: underline; text-underline-offset: .2em; }
-.ui-table-scroll { min-width: 0; }
 .panel.ui-table-scroll { padding: 0; }
 .ui-table-scroll p { margin: 0; }
 .dashboard-metrics { gap: 1rem; }
 .dashboard-metrics .dashboard-kpi { padding: 1rem; min-height: 0; gap: .75rem; background: var(--gov-surface); }
 .management-content .dashboard-metrics .dashboard-kpi > :is(strong, .metric-value-link) { font-size: 2rem; }
 .dashboard-kpi .metric-card-top { font-size: .875rem; }
-.dashboard-priority-panel { margin-bottom: 0; }
-.dashboard-domain-card { border: 0; border-top: 1px solid var(--gov-border); border-radius: 0; background: transparent; padding: 1.25rem 0; }
+.dashboard-domain-card { display: flex; flex-direction: column; border: 0; border-top: 1px solid var(--gov-border); border-radius: 0; background: transparent; padding: 1.25rem 0; }
 
 /* Color signals state; domain identity comes from labels and icons. */
 [data-visual-domain] { --visual-accent: var(--gov-primary); --visual-soft: var(--gov-primary-soft); }
@@ -4483,14 +4484,8 @@ a.panel:focus-visible {
 .dashboard-metrics > * { min-width: 0; }
 .dashboard-metrics .metric-card:not(.dashboard-kpi) { min-height: 0; background: var(--gov-surface); }
 .dashboard-kpi:has(a:hover), .dashboard-kpi:focus-within { border-color: var(--gov-border-strong); }
-.dashboard-heading { padding: 0; border: 0; background: transparent; }
 .dashboard-heading h1 { margin: 0; }
-.dashboard-context { margin-block: -.5rem 1rem; }
-.dashboard-domain-heading { padding: 0; background: transparent; }
-.dashboard-domain-card dd strong { color: var(--gov-ink); }
 .dashboard-domain-card dt a { color: var(--gov-ink-soft); }
-.dashboard-domain-card dd span { font-size: .75rem; line-height: 1.4; }
-.dashboard-domain-link { color: var(--visual-accent); }
 .dashboard-summary-charts, .dashboard-overview-charts, .dashboard-decision-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
 .dashboard-decision-grid > * { min-width: 0; }
 .executive-metrics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
@@ -4524,7 +4519,6 @@ a.panel:focus-visible {
 .dashboard-priority-table tbody tr:hover { background: var(--gov-bg); }
 .sidebar nav > a.active, .sidebar nav > a.active:hover, .sidebar nav > a.active:focus { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
 .sidebar nav > a.active .icon { color: inherit; }
-.sidebar-section-items { margin-inline-start: .5rem; padding-inline-start: .5rem; border-inline-start: 1px solid var(--gov-border); }
 .sidebar [data-navigation-section] a:not(.active) .icon { color: var(--gov-muted); }
 .management-content .ui-table th { background: var(--gov-bg-strong); color: var(--gov-ink-soft); }
 .management-content .ui-table-scroll { border-radius: var(--gov-radius-sm); }
@@ -4571,7 +4565,6 @@ a.panel:focus-visible {
 }
 
 /* Public portal: civic navigation, discovery and published reading surfaces. */
-.public-body { background: var(--gov-bg); }
 .public-body :is(.ui-button, .ui-input, .ui-select, .preferences > summary) { border-radius: var(--gov-radius-sm); min-height: 2.75rem; }
 .public-navigation > .page-container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gov-space-3) var(--gov-space-6); }
 .public-header-tools { display: flex; align-items: center; gap: var(--gov-space-2); margin-inline-start: auto; }
@@ -4639,7 +4632,6 @@ a.panel:focus-visible {
 .public-body .detail-prose { max-width: 70ch; line-height: 1.7; }
 .public-body .public-prose { max-width: 76ch; margin-inline: 0; line-height: 1.75; }
 .public-body .institutional-callout { background: var(--gov-surface); border-radius: var(--gov-radius-lg); }
-.public-footer { background: var(--gov-surface); }
 @media (min-width: 768px) {
   .catalog-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .catalog-comparison .catalog-record { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) minmax(0, 2fr); column-gap: var(--gov-space-8); align-items: start; }
