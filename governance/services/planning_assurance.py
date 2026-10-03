@@ -16,7 +16,7 @@ from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from governance import models as m
 from governance.services import architecture as arch
-from governance.services import planning
+from governance.services import planning_access
 from governance.services.scoped_records import apply_scoped_values
 
 DIMENSIONS = {
@@ -43,27 +43,29 @@ def team(actor, revision, *, consolidate=False, action="update"):
     arch.require_module("planning-cycles")
     cycle = revision.plan.cycle
     membership = cycle.team_memberships.filter(user=actor, active=True)
-    if not membership.exists() or not planning.can_view_cycle(actor, cycle, restricted=True):
+    if not membership.exists() or not planning_access.can_view_cycle(actor, cycle, restricted=True):
         raise PermissionDenied(_("Only the formal cycle team can prepare solution assessments."))
     if consolidate:
         if not membership.filter(role="COORDINATOR").exists():
             raise PermissionDenied(_("Only cycle coordination can consolidate the assessment."))
-        planning.ensure_cycle_manager(actor, cycle, action="execute")
+        planning_access.ensure_cycle_manager(actor, cycle, action="execute")
     elif not (
-        planning._has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
-        or planning._has_cycle_contributor_capability(actor, cycle, action=action)
+        planning_access._has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
+        or planning_access._has_cycle_contributor_capability(actor, cycle, action=action)
     ):
         raise PermissionDenied
 
 
 def visible_assessments(actor):
-    cycles = planning.scoped_planning_cycles(actor)
+    cycles = planning_access.scoped_planning_cycles(actor)
     rows = m.PlanningSolutionAssessment.objects.filter(plan_revision__plan__cycle__in=cycles).select_related(
         "plan_revision__plan__cycle"
     )
     rows = rows.filter(
         pk__in=[
-            r.pk for r in rows if planning.can_view_cycle(actor, r.plan_revision.plan.cycle, restricted=True)
+            r.pk
+            for r in rows
+            if planning_access.can_view_cycle(actor, r.plan_revision.plan.cycle, restricted=True)
         ]
     )
     from governance.services.planning_solutions import visible as visible_solutions
@@ -146,7 +148,7 @@ def save_handover(actor, instance, values):
         .select_related("plan_revision__plan__cycle")
         .get(pk=instance.action_id)
     )
-    planning.ensure_cycle_manager(actor, instance.action.plan_revision.plan.cycle)
+    planning_access.ensure_cycle_manager(actor, instance.action.plan_revision.plan.cycle)
     if instance.action.plan_revision.state != "APPROVED":
         raise ValidationError(_("Operational handover requires an approved action."))
     instance.save()
@@ -188,7 +190,9 @@ def accept_handover(actor, instance):
         ):
             raise PermissionDenied
     else:
-        planning.ensure_cycle_manager(actor, instance.action.plan_revision.plan.cycle, action="execute")
+        planning_access.ensure_cycle_manager(
+            actor, instance.action.plan_revision.plan.cycle, action="execute"
+        )
     if instance.task_id and instance.task.status != "DONE":
         raise ValidationError(_("Complete the linked task before accepting delivery."))
     if instance.release_stage_id and instance.release_stage.state != "ACCEPTED":
@@ -225,7 +229,7 @@ def delivery_issues(demand):
 def configure_authority(actor, plan, body):
     arch.lock()
     plan = m.ICTPlan.objects.select_for_update().get(pk=plan.pk)
-    planning.ensure_cycle_manager(actor, plan.cycle)
+    planning_access.ensure_cycle_manager(actor, plan.cycle)
     if plan.revisions.filter(state__in=["APPRAISAL", "REVIEW"]).exists():
         raise ValidationError(_("Return the submitted revision before changing its decision authority."))
     if not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
@@ -240,7 +244,7 @@ def configure_authority(actor, plan, body):
 def create_tactical_plan(actor, cycle, code, title, body, unit):
     arch.lock()
     cycle = m.PlanningCycle.objects.select_for_update().get(pk=cycle.pk)
-    planning.ensure_cycle_manager(actor, cycle, action="create")
+    planning_access.ensure_cycle_manager(actor, cycle, action="create")
     if cycle.mode != "SEPARATE" or not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
         raise ValidationError(
             _("Additional tactical plans require a separate planning cycle and an accessible authority.")
@@ -254,6 +258,8 @@ def create_tactical_plan(actor, cycle, code, title, body, unit):
 
 @transaction.atomic
 def save_assessment(actor, instance, values):
+    from governance.services import planning_solutions
+
     arch.lock()
     adding = instance._state.adding
     if not adding:
@@ -270,7 +276,6 @@ def save_assessment(actor, instance, values):
     )
     team(actor, revision)
     editable(revision)
-    from governance.services import planning_solutions
 
     if not instance.solution_id:
         raise ValidationError(_("Assess a planning solution with accepted needs."))
@@ -508,7 +513,6 @@ def committed_budget_issues(revision):
     """A revision cannot cut, or drop, plan budget already committed by contracts or projected by
     procurements past supplier selection."""
     from governance.services.contracts import (
-        budget_item_lineage,
         item_totals,
         projected_amount,
         uncovered_committed,
@@ -516,7 +520,7 @@ def committed_budget_issues(revision):
 
     issues, covered = [], set()
     for item in revision.planningbudgetitems.filter(action__isnull=False).select_related("action"):
-        covered |= set(budget_item_lineage(item).values_list("pk", flat=True))
+        covered |= set(m.budget_item_lineage(item).values_list("pk", flat=True))
         values = {"action": item.action.code, "year": item.fiscal_year}
         committed = item_totals(item)["committed"]
         if committed > item.planned_amount:
@@ -675,26 +679,13 @@ def authority_snapshot(body):
     return {"id": str(body.pk), "name": body.name, "mandate": body.mandate} if body else None
 
 
-def action_lineage(action):
-    ids = {action.pk}
-    cursor = action
-    while cursor.predecessor_action_id:
-        if cursor.predecessor_action_id in ids:
-            raise ValidationError(_("The action history contains a cycle."))
-        ids.add(cursor.predecessor_action_id)
-        cursor = cursor.predecessor_action
-    return ids
-
-
 def _action_in_force(action):
     """``action`` or its later revision in the approved plan revision in force."""
-    from governance.services.contracts import _successor_action_ids
-
     if action.plan_revision.state == "APPROVED":
         return action
     return (
         m.PlanningAction.objects.filter(
-            pk__in=_successor_action_ids({action.pk}), plan_revision__state="APPROVED"
+            pk__in=m.successor_action_ids({action.pk}), plan_revision__state="APPROVED"
         )
         .select_related("plan_revision__plan")
         .first()
@@ -703,7 +694,7 @@ def _action_in_force(action):
 
 
 def procurement_issues(procurement):
-    from governance.services.contracts import budget_item_lineage, current_budget_item, uncovered_committed
+    from governance.services.contracts import uncovered_committed
 
     issues = []
     allocations = list(
@@ -777,9 +768,9 @@ def procurement_issues(procurement):
                 )
             continue
         # Every procurement past supplier selection, and this one, share each budget item's amount.
-        item = current_budget_item(row.budget_item)
+        item = m.current_budget_item(row.budget_item)
         sharing = m.PlanningProcurementAllocation.objects.filter(
-            budget_item__in=budget_item_lineage(item)
+            budget_item__in=m.budget_item_lineage(item)
         ).filter(Q(procurement__state__in=["SELECTION", "CONTRACTED"]) | Q(procurement=procurement))
         # Commitments outside these projections (other contracts, direct expenses) use the item too.
         used = (sharing.aggregate(total=Sum("amount"))["total"] or Decimal(0)) + uncovered_committed(

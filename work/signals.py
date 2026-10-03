@@ -8,9 +8,10 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.db.models.signals import post_save, pre_delete, pre_save
 from django.dispatch import receiver
+from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.models import AccessRole, OrganizationUnit, Position, RoleAssignment
+from core.models import AccessRole, BackgroundJob, OrganizationUnit, Position, RoleAssignment
 
 from .models import (
     TERMINAL_PROJECT_STATUSES,
@@ -128,9 +129,6 @@ def capture_source_users(sender, instance, raw=False, **kwargs):
 
 def _retry_reconciliation(label: str) -> None:
     # The business record stays saved; the failing keys were logged and a full run retries them.
-    from django.utils import timezone
-
-    from core.models import BackgroundJob
 
     logger.error("Task synchronization failed after saving %s; reconciliation queued.", label)
     BackgroundJob.enqueue(

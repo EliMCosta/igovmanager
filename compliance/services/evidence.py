@@ -12,6 +12,7 @@ from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext
 from pypdf import PdfReader
@@ -295,8 +296,6 @@ def reusable_evidence(assessment, *, limit: int = 20):
     Evidence of the same SCF control comes first (carry forward), then the rest of the program's
     library (e.g. a policy that supports several controls).
     """
-    from django.db.models import Case, IntegerField, Q, Value, When
-
     today = timezone.localdate()
     already = assessment.evidence.values_list("sha256", flat=True)
     return (

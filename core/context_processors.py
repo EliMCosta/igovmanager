@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 from django.utils.translation import gettext
@@ -191,8 +192,6 @@ def navigation_context(request):
 
 
 def localization_context(request):
-    from django.conf import settings
-
     from core.localization import organization_settings
 
     profile = getattr(request, "organization_settings", None) or organization_settings()

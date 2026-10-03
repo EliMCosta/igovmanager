@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import copy
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -23,7 +24,7 @@ from core.models import (
     NotificationSeverity,
     RoleAssignment,
 )
-from core.permissions import action_capability_candidates, has_action_capability
+from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
 
 from .adapters import SourceTaskSpec, apply_source_assignment
 from .models import (
@@ -196,8 +197,6 @@ def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
 
 
 def _set_project_portfolio(actor, project, name, items):
-    from core.permissions import authorized_queryset
-
     from .catalog_links import module_enabled
 
     relation = getattr(project, name)
@@ -445,7 +444,6 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     elif "task_workflow_version" in changes:
         raise ValidationError(gettext("Supply the workflow with its version."))
     before_manager, before_unit = project.manager_id, project.unit_id
-    from copy import copy
 
     from .scheduling import persist_calculation, review_mutation
 

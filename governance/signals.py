@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connections, transaction
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
@@ -372,7 +372,6 @@ def ensure_institutional_risk_program(sender, using, apps=None, **kwargs):
         return
     if apps is None:
         from django.apps import apps
-    from django.db import connections
 
     if "governance_riskmanagementprogram" not in connections[using].introspection.table_names():
         return

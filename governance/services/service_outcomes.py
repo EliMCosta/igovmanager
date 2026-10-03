@@ -1,13 +1,17 @@
 """Read projections of outcomes and existing improvement workflows."""
 
+from collections import defaultdict
+from datetime import datetime, time, timedelta
+
 from django.db.models import Count, F, Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
-from governance.models import ChangeAssessment, PlanningImprovement
-from governance.service_management_models import ServiceImprovement, ServiceObservation
+from governance.models import ChangeAssessment, GovernanceRisk, PlanningAction, PlanningImprovement
+from governance.service_management_models import ServiceAgreement, ServiceImprovement, ServiceObservation
 from governance.services.service_management import visible
 from integrations.operational_models import OperationalRecord
 
@@ -64,7 +68,7 @@ def outcomes(actor):
 def improvement_queue(actor):
     from compliance.permissions import scoped_findings
     from governance.grc_models import RiskTreatmentAction
-    from governance.services.planning import scoped_planning_cycles
+    from governance.services.planning_access import scoped_planning_cycles
 
     rows = []
     for item in visible(actor, ServiceImprovement).exclude(effective=True).select_related("owner")[:100]:
@@ -79,7 +83,6 @@ def improvement_queue(actor):
                 ),
             }
         )
-    from governance.models import PlanningAction
     from governance.service_management_api import related_queryset
 
     cycles = scoped_planning_cycles(actor)
@@ -108,7 +111,6 @@ def improvement_queue(actor):
                 "url": reverse("compliance:finding-detail", args=[finding.pk]),
             }
         )
-    from governance.models import GovernanceRisk
     from work.permissions import task_queryset_for_user
 
     for action in RiskTreatmentAction.objects.filter(
@@ -128,13 +130,6 @@ def improvement_queue(actor):
 
 
 def agreement_coverage(actor, period_start, period_end):
-    from collections import defaultdict
-    from datetime import datetime, time, timedelta
-
-    from django.utils import timezone
-
-    from governance.service_management_models import ServiceAgreement
-
     agreements = list(
         visible(actor, ServiceAgreement).filter(
             approved_at__isnull=False, valid_from__lte=period_end.date(), valid_until__gte=period_start.date()

@@ -5,6 +5,7 @@ from datetime import date
 from typing import Protocol
 
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db.models import Q
 from django.utils.translation import gettext
 
 
@@ -97,8 +98,6 @@ def source_visibility_q(user, grants):
     Adapters may expose ``visibility_q(user, grants)``; rows of any other type,
     or rows an adapter leaves undecided, still need ``adapter.can_view``.
     """
-    from django.db.models import Q
-
     visible, undecided, decided_types = Q(pk__in=[]), Q(pk__in=[]), []
     for source_type, adapter in _REGISTRY.items():
         if hasattr(adapter, "visibility_q"):

@@ -50,7 +50,7 @@ from governance.models import (
     Supplier,
 )
 from governance.services.contracts import scoped_suppliers
-from governance.services.planning import scoped_planning_cycles
+from governance.services.planning_access import scoped_planning_cycles
 from governance.services.publication import scoped_publications
 from governance.services.topology import scoped_topology_nodes
 from tests.support.contract_integrity import month_period
@@ -80,7 +80,7 @@ def test_management_scope_and_module_enforcement_follow_the_mounted_routes(user_
 
         ModuleConfiguration.objects.create(disabled_keys=["services"])
         middleware = ModuleAvailabilityMiddleware(lambda request: HttpResponse())
-        with patch("django.shortcuts.render", return_value=HttpResponse(status=403)) as render:
+        with patch("core.middleware.render", return_value=HttpResponse(status=403)) as render:
             response = middleware.process_view(request, request.resolver_match.func, (), {})
         assert response.status_code == 403
         assert render.call_args.kwargs["status"] == 403

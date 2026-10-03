@@ -119,7 +119,6 @@ from governance.services.planning import (
     monitoring_payload,
     open_need_campaign,
     register_legacy_plan,
-    scoped_planning_cycles,
     score_need,
     set_planning_indicator_measurement,
     submit_inventory,
@@ -131,6 +130,7 @@ from governance.services.planning import (
     triage_need,
     upload_signed_artifact,
 )
+from governance.services.planning_access import scoped_planning_cycles
 from governance.services.publication import (
     approve,
     prepare_draft,

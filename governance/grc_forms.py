@@ -4,8 +4,14 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.models import OrganizationUnit
 from governance.forms import StyledModelForm
-from governance.models import GRCReport, GRCReportCorrespondence, GRCReportProfile, RiskTreatmentReferral
-from governance.services.grc_reports import DEFAULT_COLUMNS, validate_parameters
+from governance.models import (
+    GRCReport,
+    GRCReportCorrespondence,
+    GRCReportProfile,
+    RiskManagementProgram,
+    RiskTreatmentReferral,
+)
+from governance.services.grc_reports import DEFAULT_COLUMNS, can_report, validate_parameters
 
 
 class ReferralForm(StyledModelForm):
@@ -118,7 +124,6 @@ class GRCReportForm(StyledModelForm):
 
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from governance.services.grc_reports import can_report
 
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(
             pk__in=[
@@ -135,8 +140,6 @@ class GRCReportForm(StyledModelForm):
 
     def clean(self):
         data = super().clean()
-        from governance.models import RiskManagementProgram
-        from governance.services.grc_reports import can_report
 
         kind = data.get("kind", "RISKS")
         if not can_report(self.actor, kind=kind, unit_id=getattr(data.get("unit"), "pk", None)):

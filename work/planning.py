@@ -7,9 +7,14 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 
-from governance.models import PlanningAction
-from governance.services.planning import can_view_cycle, ensure_cycle_manager, scoped_planning_cycles
-from work.models import PlanningActionProjectLink, Project
+from governance.models import ICTObjectiveAlignment, ICTPlan, PlanningAction
+from governance.services.planning_access import (
+    can_view_cycle,
+    ensure_cycle_manager,
+    scoped_planning_cycles,
+    visible_indicator_commitments,
+)
+from work.models import ManagementPortfolio, PlanningActionProjectLink, Project
 from work.permissions import can_view_project_summary, project_queryset_for_user
 from work.services import _project_activity, create_project
 
@@ -108,8 +113,6 @@ def project_references(action, user):
 
 def supported_key_results(project, user):
     """Plan key results the project pursues through its linked actions (initiative -> key result)."""
-    from governance.services.planning import visible_indicator_commitments
-
     rows = {}
     for link in _current_action_links(project).select_related(
         "action__goal__strategic_objective",
@@ -141,8 +144,6 @@ def _current_action_links(project):
 
 
 def aligned_objective_ids(project):
-    from governance.models import ICTObjectiveAlignment
-
     actions = _current_action_links(project).values("action")
     return set(
         ICTObjectiveAlignment.objects.filter(
@@ -155,8 +156,6 @@ def aligned_objective_ids(project):
 
 
 def portfolio_plan_for_user(actor, pk):
-    from governance.models import ICTPlan
-
     try:
         plan = get_object_or_404(
             ICTPlan.objects.select_related("cycle", "current_revision"),
@@ -181,8 +180,6 @@ def portfolio_unit_id(plan):
 
 @transaction.atomic
 def link_plan_portfolio(*, actor, plan, portfolio):
-    from governance.models import ICTPlan
-    from work.models import ManagementPortfolio
     from work.ppm_services import require_manage, save_audited
 
     # Lock the plan first so concurrent requests cannot create two associations.

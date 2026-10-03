@@ -8,7 +8,15 @@ from django.utils.translation import gettext
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
-from governance.models import Application, ConfigurationItem, Lifecycle, Product, Service
+from governance.models import (
+    Application,
+    ConfigurationItem,
+    Lifecycle,
+    Product,
+    Publication,
+    Service,
+    TopologyEdge,
+)
 
 LIFECYCLE_TRANSITIONS = {
     Lifecycle.PLANNED: (Lifecycle.ACTIVE, Lifecycle.RETIRED),
@@ -33,7 +41,6 @@ def lifecycle_reason_required(current, target) -> bool:
 
 def retirement_blockers(item) -> list[str]:
     """Records that still depend on a catalogue item and must end before it retires."""
-    from governance.models import Publication, TopologyEdge
     from work.models import TERMINAL_PROJECT_STATUSES
 
     blockers = []

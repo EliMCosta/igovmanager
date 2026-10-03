@@ -101,7 +101,7 @@ class ManagementData:
         self.portfolio_programs = defaultdict(set)
         self.memberships = []
         self.planning_projects = defaultdict(set)
-        from governance.services.planning import can_view_cycle, scoped_planning_cycles
+        from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
         cycle_ids = {
             obj.planning_plan.cycle_id for obj in self.objects["portfolio"].values() if obj.planning_plan_id
@@ -501,7 +501,6 @@ class ManagementData:
                             "progress": project["metrics"]["progress"] or 0,
                         }
                     )
-                from uuid import UUID
 
                 project_id = UUID(project["id"])
                 for release in project.get("releases", []):

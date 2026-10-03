@@ -102,7 +102,7 @@ from governance.services.attention import (
     _with_indicator_result,
 )
 from governance.services.objectives import objective_catalog
-from governance.services.publication import publications_for_units
+from governance.services.publication import publication_unit_ids, publications_for_units
 
 PERSONAL_TASK_DOMAIN_LABELS = dict(PERSONAL_TASK_DOMAINS)
 # An open monitoring period becomes a task this many days before it ends.
@@ -1093,8 +1093,6 @@ def _workflow_task_candidates(
             urgency=2,
             due_date=latest_review.next_review if latest_review else None,
         )
-
-    from governance.services.publication import publication_unit_ids
 
     publications = list(
         publications_for_units(

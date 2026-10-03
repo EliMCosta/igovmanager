@@ -1,5 +1,7 @@
 """Project-owned catalog relationships shared by HTML, API and release workflows."""
 
+from uuid import UUID
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext
@@ -117,8 +119,6 @@ def link_version(*, actor, project, version):
 
 def replace_links(*, actor, project, links):
     """Called inside the locked project transaction, before validating parent memberships."""
-    from uuid import UUID
-
     require_editor(actor, project)
     try:
         if not isinstance(links, list):

@@ -1,0 +1,329 @@
+"""Planning cycle access and visibility: who may see or act on a cycle and its records."""
+
+from __future__ import annotations
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import F, Q
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from core.models import CapabilityCode
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    globally_scoped,
+    has_action_capability,
+    permitted_unit_ids,
+)
+from core.unit_scope import active_unit_scope, partition_query, remember_collection
+from governance.models import (
+    PlanningCycle,
+    PlanningNeed,
+    PlanningNeedCampaign,
+    PlanningNeedCampaignState,
+    PlanningNeedState,
+    PlanningScope,
+    PlanningTeamMember,
+    PlanningVisibility,
+)
+
+
+def _planning_action(capability: str) -> str:
+    return {
+        "manage": "update",
+        "contribute": "create",
+        "approve": "approve",
+        "monitor": "update",
+    }.get(str(capability).rsplit(".", 1)[-1], "read")
+
+
+def _has_planning_capability(
+    user,
+    capability: str,
+    *,
+    unit_id=None,
+    action: str | None = None,
+) -> bool:
+    return has_action_capability(
+        user,
+        capability,
+        action or _planning_action(capability),
+        unit_id=None if unit_id is None else str(unit_id),
+    )
+
+
+def _visible(queryset, *, public: bool, restricted: bool = True):
+    if public:
+        return queryset.filter(visibility=PlanningVisibility.PUBLIC)
+    if not restricted:
+        return queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
+    return queryset
+
+
+def covered_needs(revision):
+    """Needs met by a plan action or a personnel action of the revision."""
+    return PlanningNeed.objects.filter(
+        Q(planning_actions__plan_revision=revision) | Q(planning_personnel_actions__plan_revision=revision)
+    ).values("pk")
+
+
+def cycle_unit_ids(cycle: PlanningCycle) -> set[str]:
+    if cycle.scope == PlanningScope.INSTITUTIONAL:
+        return set()
+    return {str(pk) for pk in cycle.covered_units.values_list("pk", flat=True)}
+
+
+def _has_cycle_capability(
+    user,
+    cycle: PlanningCycle,
+    capability: str,
+    *,
+    action: str | None = None,
+) -> bool:
+    if not user.is_authenticated:
+        return False
+    if cycle.scope == PlanningScope.INSTITUTIONAL:
+        return _has_planning_capability(user, capability, unit_id="", action=action)
+    unit_ids = cycle_unit_ids(cycle)
+    return bool(unit_ids) and all(
+        _has_planning_capability(user, capability, unit_id=unit_id, action=action) for unit_id in unit_ids
+    )
+
+
+def _is_cycle_team_member(user, cycle: PlanningCycle) -> bool:
+    return PlanningTeamMember.objects.filter(cycle=cycle, user=user, active=True).exists()
+
+
+def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> bool:
+    if not user.is_authenticated:
+        return False
+    if restricted:
+        return bool(
+            any(
+                has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
+            )
+            and (
+                _is_cycle_team_member(user, cycle)
+                or cycle.preparation_body.members.filter(pk=user.pk).exists()
+                or cycle.inventory_body.members.filter(pk=user.pk).exists()
+                or cycle.final_body.members.filter(pk=user.pk).exists()
+                or user.pk
+                in {
+                    cycle.preparation_body.chair_id,
+                    cycle.inventory_body.chair_id,
+                    cycle.final_body.chair_id,
+                }
+            )
+        )
+    if _is_cycle_team_member(user, cycle) and any(
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
+        return True
+    if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
+        return True
+    visible_units = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
+    if cycle.scope == PlanningScope.INSTITUTIONAL:
+        return bool(visible_units)
+    return bool(visible_units.intersection(cycle_unit_ids(cycle)))
+
+
+def scoped_planning_cycles(user):
+    if not user.is_authenticated:
+        return planning_cycles_for_units(user, set(), None)
+    if not any(
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
+        return PlanningCycle.objects.none()
+    unit_ids = (
+        None
+        if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
+        else permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
+    )
+    return planning_cycles_for_units(user, unit_ids, active_unit_scope(user))
+
+
+def planning_cycles_for_units(user, unit_ids, scope):
+    queryset = PlanningCycle.objects.select_related(
+        "template", "owner", "preparation_body", "inventory_body", "final_body", "current_foundation"
+    ).prefetch_related("covered_units", "team_memberships__user")
+    if not user.is_authenticated:
+        return queryset.none()
+    if not any(
+        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
+    ):
+        return queryset.none()
+    if unit_ids is None:
+        authorized = queryset
+    else:
+        authorization = Q(team_memberships__user=user, team_memberships__active=True)
+        if unit_ids:
+            authorization |= Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=unit_ids)
+        authorized = queryset.filter(authorization).distinct()
+    if scope is not None:
+        remember_collection(authorized, "covered_units", "planning")
+        authorized = authorized.filter(
+            partition_query(scope, "covered_units", "planning", scope.content)
+        ).distinct()
+    return authorized
+
+
+def _planning_cycle_visibility_ids(user) -> tuple[set, set]:
+    cycles = list(scoped_planning_cycles(user))
+    visible_ids = {cycle.pk for cycle in cycles}
+    restricted_ids = {cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)}
+    return visible_ids, restricted_ids
+
+
+def visible_indicator_commitments(queryset, user):
+    cycle_ids, restricted_cycle_ids = _planning_cycle_visibility_ids(user)
+    return queryset.filter(plan_revision__plan__cycle_id__in=cycle_ids).filter(
+        Q(
+            visibility__in=[
+                PlanningVisibility.PUBLIC,
+                PlanningVisibility.INTERNAL,
+            ]
+        )
+        | Q(
+            visibility=PlanningVisibility.RESTRICTED,
+            plan_revision__plan__cycle_id__in=restricted_cycle_ids,
+        )
+    )
+
+
+def visible_indicator_measurements(queryset, user):
+    if not user.is_authenticated:
+        return queryset.none()
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in (
+            CapabilityCode.INDICATORS_MANAGE,
+            CapabilityCode.INDICATORS_REVIEW,
+        )
+    ):
+        return queryset.none()
+    visible_unit_ids = (
+        None
+        if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
+        else permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
+    )
+    return visible_indicator_measurements_for_units(queryset, user, visible_unit_ids)
+
+
+def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: set[str] | None):
+    if not user.is_authenticated:
+        return queryset.none()
+    if not any(
+        has_action_capability(user, capability, "read")
+        for capability in (
+            CapabilityCode.INDICATORS_MANAGE,
+            CapabilityCode.INDICATORS_REVIEW,
+        )
+    ):
+        return queryset.none()
+    source_cycle = "source_monitoring_period__plan_revision__plan__cycle"
+    if visible_unit_ids is None:
+        visible_cycle = Q(source_monitoring_period__isnull=False)
+    else:
+        visible_cycle = Q(
+            **{
+                f"{source_cycle}__team_memberships__user": user,
+                f"{source_cycle}__team_memberships__active": True,
+            }
+        )
+        if visible_unit_ids:
+            visible_cycle |= Q(**{f"{source_cycle}__scope": PlanningScope.INSTITUTIONAL})
+            visible_cycle |= Q(**{f"{source_cycle}__covered_units__id__in": visible_unit_ids})
+
+    restricted_cycle = (
+        Q(
+            **{
+                f"{source_cycle}__team_memberships__user": user,
+                f"{source_cycle}__team_memberships__active": True,
+            }
+        )
+        | Q(**{f"{source_cycle}__preparation_body__members": user})
+        | Q(**{f"{source_cycle}__inventory_body__members": user})
+        | Q(**{f"{source_cycle}__final_body__members": user})
+        | Q(**{f"{source_cycle}__preparation_body__chair": user})
+        | Q(**{f"{source_cycle}__inventory_body__chair": user})
+        | Q(**{f"{source_cycle}__final_body__chair": user})
+    )
+
+    return queryset.filter(
+        Q(source_monitoring_period__isnull=True)
+        | (
+            visible_cycle
+            & Q(planning_links__period_id=F("source_monitoring_period_id"))
+            & (
+                Q(
+                    planning_links__commitment__visibility__in=[
+                        PlanningVisibility.PUBLIC,
+                        PlanningVisibility.INTERNAL,
+                    ]
+                )
+                | (
+                    Q(planning_links__commitment__visibility=(PlanningVisibility.RESTRICTED))
+                    & restricted_cycle
+                )
+            )
+        )
+    ).distinct()
+
+
+def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") -> None:
+    if not _has_cycle_capability(
+        user,
+        cycle,
+        CapabilityCode.PLANNING_MANAGE,
+        action=action,
+    ):
+        raise PermissionDenied(gettext("You cannot elaborate planning in this scope."))
+    if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
+        raise PermissionDenied(gettext("You're not part of the team of this cycle."))
+
+
+def ensure_need_campaign_collecting(campaign: PlanningNeedCampaign, *, need=None) -> None:
+    if (
+        need is not None
+        and need.state == PlanningNeedState.RETURNED
+        and need.submitted_at
+        and campaign.state in {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}
+    ):
+        return
+    if campaign.state != PlanningNeedCampaignState.OPEN:
+        raise ValidationError(gettext("The campaign is not open."))
+    if not (campaign.starts_on <= timezone.localdate() <= campaign.ends_on):
+        raise ValidationError(gettext("The deadline for contributing to this campaign is closed."))
+
+
+def _planning_cycle_link(cycle_id, tab: str, revision=None, foundation=None) -> str:
+    from governance.services.planning_workspace import cycle_url
+
+    section = tab if tab in {"strategy", "actions", "resources", "approvals"} else None
+    return cycle_url(
+        cycle_id, "plan" if section else tab, revision=revision, section=section, foundation=foundation
+    )
+
+
+def _has_cycle_contributor_capability(
+    user,
+    cycle: PlanningCycle,
+    *,
+    action: str = "create",
+) -> bool:
+    if not user.is_authenticated:
+        return False
+    if cycle.scope == PlanningScope.INSTITUTIONAL:
+        return _has_planning_capability(
+            user,
+            CapabilityCode.PLANNING_CONTRIBUTE,
+            action=action,
+        )
+    return any(
+        _has_planning_capability(
+            user,
+            CapabilityCode.PLANNING_CONTRIBUTE,
+            unit_id=unit_id,
+            action=action,
+        )
+        for unit_id in cycle_unit_ids(cycle)
+    )

@@ -1,6 +1,8 @@
 from collections import defaultdict
 from decimal import Decimal
+from uuid import UUID
 
+from django.core.exceptions import PermissionDenied
 from django.db.models import Sum
 from django.utils.translation import gettext, gettext_lazy
 
@@ -106,8 +108,6 @@ def _rollup_rows(rows, grouped_ids, children):
 
 def project_outcomes(projects, actor):
     """Batch summary facts without constructing editor rows or transition options."""
-    from django.core.exceptions import PermissionDenied
-
     from .permissions import project_queryset_for_user
 
     projects = {p.pk: p for p in projects}
@@ -420,8 +420,6 @@ def _task_row(
 
 def hydrate_workspace_rows(project, actor, outline, selected):
     """Load display details for the selected rows, retaining full scoped rollups."""
-    from uuid import UUID
-
     from .project_services import dependency_ready
     from .workspace_facts import WorkspaceFacts
 

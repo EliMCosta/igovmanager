@@ -6,7 +6,11 @@ from decimal import Decimal
 from urllib.parse import urlencode
 
 from django import forms, template
+from django.db import DatabaseError
+from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
+from django.utils.formats import date_format, number_format
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
@@ -254,8 +258,6 @@ def money(value) -> str:
 
 @register.filter
 def localized_number(value) -> str:
-    from django.utils.formats import number_format
-
     if value in (None, ""):
         return "—"
     number = Decimal(str(value))
@@ -266,9 +268,6 @@ def localized_number(value) -> str:
 
 @register.filter
 def localized_date(value) -> str:
-    from django.utils import timezone
-    from django.utils.formats import date_format
-
     if value in (None, ""):
         return "—"
     if isinstance(value, str):
@@ -377,10 +376,8 @@ def can_view_ppm(user, project=None):
 
 @register.simple_tag
 def planning_relations(item, user):
-    from django.db.models import Q
-
     from governance.models import PlanningAction, PlanningNeed, PlanningRisk
-    from governance.services.planning import scoped_planning_cycles
+    from governance.services.planning_access import scoped_planning_cycles
     from governance.services.planning_workspace import cycle_url, visible
     from work.models import Project
 
@@ -473,8 +470,6 @@ def planning_relations(item, user):
 
 @register.simple_tag(takes_context=True)
 def portfolio_reference(context, record):
-    from django.urls import reverse
-
     from core.permissions import authorized_queryset
 
     if record is None:
@@ -569,8 +564,6 @@ def audit_history_link(context, record):
 @register.simple_tag
 def organization_profile():
     """The organization settings for the public header and footer; None when unavailable."""
-    from django.db import DatabaseError
-
     from core.localization import organization_settings
 
     try:
@@ -581,8 +574,6 @@ def organization_profile():
 
 @register.simple_tag
 def public_pages():
-    from django.db import DatabaseError
-
     from governance.models import PublicationResource
     from governance.services.publication import published_snapshots
 

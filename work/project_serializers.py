@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from rest_framework import serializers
 
 from .models import Task, TaskDependency
@@ -70,8 +71,6 @@ class DependencySerializer(serializers.ModelSerializer):
     warnings = serializers.SerializerMethodField()
 
     def get_warnings(self, obj) -> list[str]:
-        from django.core.exceptions import ValidationError
-
         from .project_services import validate_executed_dependency
 
         try:
@@ -118,8 +117,6 @@ class TaskTransitionSerializer(serializers.Serializer):
     justification = serializers.CharField(required=False, allow_blank=True, default="")
 
     def validate(self, attrs):
-        from django.core.exceptions import ValidationError
-
         from .task_workflow import resolve_target
 
         try:

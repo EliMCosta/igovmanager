@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import copy
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -35,6 +36,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    ContractPhase,
     ContractStatus,
     FinancialEntry,
     GovernanceBody,
@@ -54,6 +56,7 @@ from governance.models import (
     InstitutionalObjective,
     InstitutionalObjectiveVersion,
     InstitutionalTheme,
+    InstrumentType,
     ITProcess,
     Lifecycle,
     PerformanceIndicator,
@@ -110,7 +113,7 @@ from governance.models import (
 )
 from governance.portfolio_serializers import CatalogueVersionsMixin, PortfolioReferencesMixin
 from governance.services.objectives import resolve_objective_definition
-from governance.services.planning import can_view_cycle
+from governance.services.planning_access import can_view_cycle
 from governance.services.topology import (
     keep_hidden_managed_services,
     process_services,
@@ -383,7 +386,7 @@ class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.Model
         request = self.context.get("request")
         if request and request.user.is_authenticated:
             from governance.services import planning_solutions
-            from governance.services.planning import can_view_cycle, scoped_planning_cycles
+            from governance.services.planning_access import scoped_planning_cycles
 
             fields["solution"].queryset = planning_solutions.visible(request.user)
             fields["contributing_goals"].queryset = planning_solutions.related(request.user, PlanningGoal)
@@ -1145,8 +1148,6 @@ class ContractSerializer(ValidatedModelSerializer):
         return obj.quality_issues()
 
     def validate(self, attrs):
-        from governance.models import ContractPhase, InstrumentType
-
         if attrs.get("phase") == ContractPhase.CLOSED:
             raise serializers.ValidationError(
                 {"phase": gettext("Use the close action to close the contract.")}
@@ -1972,8 +1973,6 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
         return data
 
     def validate(self, attrs):
-        from django.core.exceptions import ValidationError as ModelValidationError
-
         from governance.services.risks import validate_risk_owner
 
         owner = attrs.get("owner", getattr(self.instance, "owner", None))

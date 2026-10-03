@@ -6,6 +6,7 @@ detail lists of one file always agree with each other and with the contract scre
 
 from __future__ import annotations
 
+import io
 import math
 from collections import defaultdict
 from datetime import date, timedelta
@@ -17,6 +18,7 @@ from babel.numbers import (
     format_percent,
     get_currency_precision,
 )
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import get_language, gettext, gettext_lazy, ngettext
@@ -716,8 +718,6 @@ def report_facets(report) -> dict:
 
 
 def render_report(report, *, interactive: bool) -> str:
-    from django.template.loader import render_to_string
-
     context = {"report": report, "interactive": interactive}
     if interactive:
         context["facets"] = report_facets(report)
@@ -737,8 +737,6 @@ def _share(value):
 
 def report_xlsx(report) -> bytes:
     """Overview with pie charts, monthly follow-up with column charts, then one sheet per detail list."""
-    import io
-
     from openpyxl import Workbook
     from openpyxl.chart import BarChart, PieChart, Reference
     from openpyxl.chart.label import DataLabelList

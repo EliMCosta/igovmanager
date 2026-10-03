@@ -11,7 +11,7 @@ import httpx
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import FileResponse, HttpResponseNotAllowed, JsonResponse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -22,7 +22,7 @@ from rest_framework.permissions import AllowAny
 from core.jobs import job_handler
 from core.outbound import pinned_request, resolve_destination
 from core.security_events import security_event
-from governance.release_models import DeploymentState, DeploymentTarget
+from governance.release_models import DeploymentState, DeploymentTarget, ItemVersion
 from governance.services.artifacts import check_artifact, verified_artifact
 from governance.services.releases import (
     EXECUTE_CAP,
@@ -118,7 +118,6 @@ def dispatch_release(payload):
                 stage.unit_id,
             )
             address = validate_endpoint(operation.executor.endpoint)
-            from governance.release_models import ItemVersion
 
             for item in operation.payload.get("items", []):
                 if item.get("version_id"):
@@ -435,10 +434,6 @@ def release_callback(request, execution_id):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def release_artifact(request, execution_id, version_id):
-    from django.http import FileResponse, HttpResponseNotAllowed
-
-    from governance.release_models import ItemVersion
-
     if request.method != "GET":
         return HttpResponseNotAllowed(["GET"])
     operation = (

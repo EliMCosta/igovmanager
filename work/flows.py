@@ -23,7 +23,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from core.models import NotificationSeverity
+from core.models import Notification, NotificationSeverity
 from core.permissions import authorized_queryset, has_action_capability
 
 from .adapters import SourceTaskSpec
@@ -658,7 +658,6 @@ def start_deadline(flow_type, template, subject, calendar) -> date | None:
 
 def start_alerts(*, today=None) -> dict:
     """Warn the people responsible for subjects that must start a flow soon (or already should have)."""
-    from core.models import Notification
     from core.review import notify
 
     today = today or timezone.localdate()

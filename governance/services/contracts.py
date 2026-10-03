@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q, Sum
+from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -12,7 +15,7 @@ from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext, 
 from core.issues import Issue
 from core.localization import format_money
 from core.models import AuditEvent, CapabilityCode, Notification, NotificationSeverity
-from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
+from core.permissions import authorized_queryset, globally_scoped, has_action_capability, permitted_unit_ids
 from core.review import notify, record_transition
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
@@ -22,13 +25,25 @@ from governance.models import (
     ContractPhase,
     ContractRenewalDecision,
     ContractStatus,
+    FinancialEntry,
+    FinancialEntryType,
     GovernanceSettings,
     MeasurementState,
     ObligationStatus,
+    PlanningAction,
+    PlanningBudgetItem,
+    PlanningProcurementAllocation,
+    ProcurementLot,
     RenewalState,
+    Service,
     Supplier,
+    action_lineage,
+    budget_item_lineage,
     contract_effective_status,
     contract_expired_q,
+    current_budget_item,
+    net_financial_amount,
+    successor_action_ids,
 )
 from governance.services.attention import RECENT_EXPIRY_DAYS, _with_contract_renewal_state
 
@@ -186,14 +201,8 @@ CONTRACT_STATUS_TABS = [
 
 def filter_contracts(queryset, actor, params, *, today=None):
     """Shared contract-list/export filters over an already authorized queryset."""
-    from datetime import timedelta
-
-    from django.db.models import Q
-    from django.http import QueryDict
 
     from core.list_filters import status_tabs_context
-    from core.permissions import authorized_queryset
-    from governance.models import Service
     from governance.services.dashboard import _critical_contracts_requiring_action
 
     if not isinstance(params, QueryDict):
@@ -401,68 +410,20 @@ def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
     return contract
 
 
-def _successor_action_ids(action_ids) -> set:
-    """The actions and every later revision of them."""
-    from governance.models import PlanningAction
-
-    seen = frontier = set(action_ids)
-    while frontier:
-        frontier = (
-            set(
-                PlanningAction.objects.filter(predecessor_action_id__in=frontier).values_list("pk", flat=True)
-            )
-            - seen
-        )
-        seen = seen | frontier
-    return seen
-
-
 def contract_budget_items(contract, fiscal_year=None):
     """Plan budget items in force that a contract may charge: those of the actions it serves.
 
     An action serves a contract when it lists the contract, or when it funds a procurement
     with a lot awarded to the contract; later plan revisions of that action inherit the link.
     """
-    from django.db.models import Q
-
-    from governance.models import PlanningAction, PlanningBudgetItem
 
     linked = PlanningAction.objects.filter(
         Q(contracts=contract) | Q(procurement_allocations__procurement__lots__contract=contract)
     ).values_list("pk", flat=True)
     items = PlanningBudgetItem.objects.filter(
-        action_id__in=_successor_action_ids(linked), plan_revision__state="APPROVED"
+        action_id__in=successor_action_ids(linked), plan_revision__state="APPROVED"
     ).exclude(plan_revision__plan__kind="STRATEGIC")
     return items.filter(fiscal_year=fiscal_year) if fiscal_year else items
-
-
-def current_budget_item(item):
-    """The budget item in force that continues ``item`` across plan revisions (itself if none)."""
-    from governance.models import PlanningBudgetItem
-
-    if not item.action_id or item.plan_revision.state == "APPROVED":
-        return item
-    return (
-        PlanningBudgetItem.objects.filter(
-            action_id__in=_successor_action_ids({item.action_id}),
-            plan_revision__state="APPROVED",
-            fiscal_year=item.fiscal_year,
-            category=item.category,
-        ).first()
-        or item
-    )
-
-
-def budget_item_lineage(item):
-    """``item`` and its earlier revisions: the same action history, fiscal year and category."""
-    from governance.models import PlanningBudgetItem
-    from governance.services.planning_assurance import action_lineage
-
-    if not item.action_id:
-        return PlanningBudgetItem.objects.filter(pk=item.pk)
-    return PlanningBudgetItem.objects.filter(
-        action_id__in=action_lineage(item.action), fiscal_year=item.fiscal_year, category=item.category
-    )
 
 
 def item_totals(item, *, contract=None, until=None, user=None) -> dict:
@@ -470,7 +431,6 @@ def item_totals(item, *, contract=None, until=None, user=None) -> dict:
 
     With ``user``, only the entries that user may read: for display. Without, the whole ledger: for checks.
     """
-    from governance.models import FinancialEntry, FinancialEntryType, net_financial_amount
     from governance.services.finance import entries_for
 
     entries = FinancialEntry.objects.filter(budget_item__in=budget_item_lineage(item))
@@ -489,9 +449,6 @@ def item_totals(item, *, contract=None, until=None, user=None) -> dict:
 
 def committed_by_item(items) -> dict:
     """``item_totals(item)["committed"]`` for each item, in a few queries instead of several per item."""
-    from django.db.models import Q
-
-    from governance.models import FinancialEntry, FinancialEntryType, PlanningAction
     from governance.services.finance import net_by
 
     items = list(items)
@@ -542,8 +499,6 @@ def committed_by_item(items) -> dict:
 
 def contract_budget_rows(contract) -> list[dict]:
     """Plan budget items in force that the contract serves or has charged, with shared and own totals."""
-    from governance.models import PlanningBudgetItem
-
     charged = PlanningBudgetItem.objects.filter(financial_entries__contract=contract).distinct()
     items = {current_budget_item(item) for item in charged} | set(contract_budget_items(contract))
     rows = []
@@ -563,9 +518,6 @@ def contract_budget_rows(contract) -> list[dict]:
 def projected_amount(item, *, procurements=None) -> Decimal:
     """Disbursement projected on a budget item and its history by procurements past supplier selection,
     or by the given procurements."""
-    from django.db.models import Sum
-
-    from governance.models import PlanningProcurementAllocation
 
     allocations = PlanningProcurementAllocation.objects.filter(budget_item__in=budget_item_lineage(item))
     allocations = (
@@ -579,14 +531,6 @@ def projected_amount(item, *, procurements=None) -> Decimal:
 def uncovered_committed(item, *, procurements=None, exclude=None) -> Decimal:
     """Net commitments on ``item`` and its history outside the projection of procurements past supplier
     selection (or the given ones): their awarded contracts commit within what they projected."""
-    from governance.models import (
-        FinancialEntry,
-        FinancialEntryType,
-        PlanningProcurementAllocation,
-        ProcurementLot,
-        net_financial_amount,
-    )
-
     lineage = budget_item_lineage(item)
     if procurements is None:
         procurements = PlanningProcurementAllocation.objects.filter(
@@ -608,9 +552,6 @@ def procurement_projection(contract, item):
     None when no awarded procurement authorized the item's action, or one still awaits distribution
     among budget items: the item's annual amount is then the only limit.
     """
-    from governance.models import PlanningProcurementAllocation, ProcurementLot
-    from governance.services.planning_assurance import action_lineage
-
     procurements = set(
         ProcurementLot.objects.filter(contract=contract).values_list("procurement_id", flat=True)
     )

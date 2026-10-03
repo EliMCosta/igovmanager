@@ -22,7 +22,7 @@ from governance import models as m
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
 from governance.services import planning_value as services
-from governance.services.planning import scoped_planning_cycles
+from governance.services.planning_access import scoped_planning_cycles
 
 FIELD_LABELS = {
     "unit": gettext_lazy("Unit"),

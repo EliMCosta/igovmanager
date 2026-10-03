@@ -22,8 +22,15 @@ from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
 from core.spreadsheets import safe_csv_writer
-from governance.models import GovernanceRisk, GRCReport, GRCReportCorrespondence, GRCReportProfile
-from governance.services.institutional_risks import central_manager
+from governance.models import (
+    GovernanceRisk,
+    GRCReport,
+    GRCReportCorrespondence,
+    GRCReportProfile,
+    IndicatorMeasurement,
+    PlanningMonitoringPeriod,
+)
+from governance.services.institutional_risks import central_manager, schedule_referral_followups
 
 RISK_COLUMNS = {
     "event": gettext_lazy("Risk Event"),
@@ -277,7 +284,6 @@ def risk_rows(report):
 
 def performance_rows(report):
     from compliance.models import ComplianceFinding, ControlAssessment
-    from governance.models import IndicatorMeasurement, PlanningMonitoringPeriod
 
     assessments = ControlAssessment.objects.filter(
         campaign__program__unit_id=report.unit_id,
@@ -662,7 +668,6 @@ def schedule_reports():
                 ),
                 link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
             )
-    from governance.services.institutional_risks import schedule_referral_followups
 
     return {"created": created, "referral_followups": schedule_referral_followups()}
 

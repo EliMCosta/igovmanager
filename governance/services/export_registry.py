@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy
 
-from core.localization import format_date
+from core.localization import format_date, format_money
 from core.models import CapabilityCode
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
 
@@ -197,8 +197,6 @@ def _entry_records(user, parameters=None) -> QuerySet:
 
 
 def _entry_rows(entries):
-    from core.localization import format_money
-
     for entry in entries:
         yield [
             format_date(entry.occurred_on),

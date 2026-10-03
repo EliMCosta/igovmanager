@@ -42,6 +42,7 @@ from compliance.models import (
     TestResult,
 )
 from compliance.permissions import (
+    can_coordinate_findings,
     can_execute_assessment,
     can_execute_program,
     can_manage_program,
@@ -692,7 +693,6 @@ def approve_assessment(
     finding_details=None,
     action_details=None,
 ) -> ControlAssessment:
-    from compliance.permissions import can_coordinate_findings
     from compliance.services.findings import create_finding_action
 
     assessment = (

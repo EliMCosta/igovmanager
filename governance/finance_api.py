@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
-from governance.api import ScopedModelViewSet
+from governance.api import ScopedModelViewSet, _request_action
 from governance.models import BudgetAppropriation, BudgetMovement, FinancialEntry, FinancialForecast, Supplier
 from governance.serializers import ValidatedModelSerializer
 from governance.services import finance
@@ -119,8 +119,6 @@ class FinancialForecastViewSet(ScopedModelViewSet):
     write_roles = (BUDGET,)
 
     def get_queryset(self):
-        from governance.api import _request_action
-
         return finance.forecasts_for(self.request.user, _request_action(self, self.request) or "read")
 
     def _validated_unit_id(self, serializer):

@@ -3,6 +3,7 @@
 import hashlib
 from pathlib import Path
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -16,7 +17,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.models import OrganizationUnit
+from core.models import OrganizationUnit, RoleAssignment
 from core.semver_api import SemVerSerializerMixin
 from governance.release_models import (
     TARGET_FIELDS,
@@ -60,9 +61,6 @@ def authorized(actor, model):
 
 
 def scoped(actor, model):
-    from django.contrib.auth import get_user_model
-
-    from core.models import RoleAssignment
     from core.permissions import authorized_queryset, has_action_capability
     from governance.models import GuidingDocument, GuidingDocumentRevision, InstitutionalObjective
     from work.models import Project, Task
@@ -491,7 +489,6 @@ class VersionViewSet(ReleaseResourceViewSet):
     @extend_schema(request=ProjectSerializer, responses={201: ProjectSerializer})
     @action(detail=True, methods=["post"], url_path="create-project")
     def create_project(self, request, pk=None):
-        from work.serializers import ProjectSerializer
         from work.services import create_project
 
         version = self.get_object()

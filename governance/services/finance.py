@@ -108,11 +108,9 @@ def entries_for(user, action: str = "read"):
 def filter_entries(entries, *, year="", entry_type="", query="", scope="", item=""):
     """The ledger filters shared by the list and its export."""
     if item:
-        from governance.services.contracts import budget_item_lineage
-
         # A plan budget item and its earlier revisions; an unknown item lists nothing.
         found = m.PlanningBudgetItem.objects.filter(pk=item).first() if _is_uuid(item) else None
-        entries = entries.filter(budget_item__in=budget_item_lineage(found)) if found else entries.none()
+        entries = entries.filter(budget_item__in=m.budget_item_lineage(found)) if found else entries.none()
     if str(year).isdigit():
         entries = entries.filter(fiscal_year=int(year))
     if entry_type:

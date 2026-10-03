@@ -40,6 +40,7 @@ from governance.models import (
 )
 from governance.services.oversight import (
     assess_change,
+    close_change,
     decide_change,
     reassign_change,
     return_change,
@@ -398,8 +399,6 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*CHANGE_WRITE_ROLES, action="execute")
 @require_POST
 def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
-    from governance.services.oversight import close_change
-
     states = {
         "implemented": ChangeStatus.IMPLEMENTED,
         "failed": ChangeStatus.FAILED,

@@ -22,6 +22,7 @@ from django.views.decorators.http import require_POST
 
 from compliance.models import (
     SCFCatalogRelease,
+    SCFControl,
 )
 from compliance.permissions import can_access_compliance
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
@@ -242,10 +243,6 @@ def _guiding_document_for_user(request, pk, *, action=None):
 
 @login_required
 def control_search(request: HttpRequest) -> HttpResponse:
-    from compliance.models import SCFControl
-    from compliance.permissions import can_access_compliance
-    from core.module_access import availability_for_request
-
     available = availability_for_request(request)
     compliance_read = available.enabled("compliance") and can_access_compliance(request.user)
     document_read = available.enabled("guiding_documents") and has_action_capability(
@@ -543,7 +540,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         return redirect("management:guiding-document-detail", pk=document.pk)
     initial = {}
     if revision is None and request.GET.get("source"):
-        from compliance.models import SCFControl, SCFReferenceSource
+        from compliance.models import SCFReferenceSource
 
         try:
             source = get_object_or_404(SCFReferenceSource, pk=request.GET["source"])

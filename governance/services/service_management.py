@@ -6,20 +6,24 @@ import statistics
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import CapabilityCode
+from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from core.review import notify, overdue_milestone, record_transition, reviewer_queryset
 from governance.service_management_models import (
     CapacityMetric,
     CapacityObservation,
+    ChangeAuthorization,
     ChangePolicy,
     ChangeReview,
+    CollectedExecutionEvidence,
     ConfigurationObservation,
     ExecutionEvidenceCollection,
     ProcessCapabilityAssessment,
@@ -93,8 +97,6 @@ def digest(value):
 
 
 def change_context(change):
-    from django.db.models import Q
-
     from governance.models import TopologyNode, TopologyReachability
     from governance.services.oversight import CRITICALITY_SCORE
 
@@ -230,8 +232,6 @@ def revoke_policy(*, actor, record, notes):
 
 
 def capture_authorization(change, actor, *, automatic=False):
-    from governance.service_management_models import ChangeAuthorization
-
     if change.policy_id:
         ChangePolicy.objects.select_for_update().get(pk=change.policy_id)
     if change.policy_id and (
@@ -695,8 +695,6 @@ def observe_configuration(*, actor, values):
 
 
 def queue_execution_evidence(operation):
-    from core.models import BackgroundJob
-
     for collection in ExecutionEvidenceCollection.objects.filter(stage=operation.stage, enabled=True):
         BackgroundJob.enqueue(
             "service_management.collect_evidence",
@@ -715,10 +713,7 @@ def queue_execution_evidence(operation):
 
 @transaction.atomic
 def collect_execution_evidence(collection_id, execution_id):
-    from django.conf import settings
-
     from compliance.services.evidence import create_evidence
-    from governance.service_management_models import CollectedExecutionEvidence
     from governance.services.releases import require as require_release
     from integrations.release_models import ReleaseExecution
 

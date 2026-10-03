@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.template.response import TemplateResponse
+from django.urls import reverse
 
 from core.admin import CapabilityAdminMixin
 from core.models import CapabilityCode
@@ -77,8 +79,6 @@ class GLPIWebhookSubscriptionAdmin(CapabilityAdminMixin, admin.ModelAdmin):
 
     @admin.display(description="Webhook URL")
     def webhook_url(self, obj):
-        from django.urls import reverse
-
         return (
             reverse("integrations:glpi-subscription-webhook", args=[obj.connection_id, obj.pk])
             if obj and not obj._state.adding
@@ -86,8 +86,6 @@ class GLPIWebhookSubscriptionAdmin(CapabilityAdminMixin, admin.ModelAdmin):
         )
 
     def response_add(self, request, obj, post_url_continue=None):
-        from django.template.response import TemplateResponse
-
         return TemplateResponse(
             request,
             "admin/webhook_provisioned.html",

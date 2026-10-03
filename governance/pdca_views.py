@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -19,12 +21,8 @@ from core.permissions import CapabilityGrants, authorized_queryset
 from governance import models as m
 from governance.forms import PlanningDecisionForm, StyledModelForm
 from governance.services import pdca
-from governance.services.planning import (
-    can_view_cycle,
-    ensure_cycle_manager,
-    ensure_cycle_monitor,
-    scoped_planning_cycles,
-)
+from governance.services.planning import ensure_cycle_monitor
+from governance.services.planning_access import can_view_cycle, ensure_cycle_manager, scoped_planning_cycles
 
 
 def revision_for_user(user, pk, *, edit=False):
@@ -146,8 +144,6 @@ def form_response(request, form, title, revision):
 
 @login_required
 def workspace(request, pk):
-    from urllib.parse import urlencode
-
     from governance.management_views.planning import _planning_perspective
     from governance.services.planning_workspace import cycle_url, monitoring_context
 

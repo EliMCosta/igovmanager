@@ -15,7 +15,7 @@ from governance.release_models import (
     TechnicalDocument,
     VersionDependency,
 )
-from governance.services.releases import CATALOG_FIELDS, projection_write
+from governance.services.releases import CATALOG_FIELDS, lock_releases, projection_write
 
 
 def controlled(field, pk):
@@ -103,8 +103,6 @@ def protect_dependency_delete(sender, instance, **kwargs):
 @receiver(pre_delete, sender=ReleaseItem)
 @receiver(pre_delete, sender=StageItem)
 def protect_release_item_delete(sender, instance, **kwargs):
-    from governance.services.releases import lock_releases
-
     lock_releases()
     release = instance.release if isinstance(instance, ReleaseItem) else instance.stage.release
     if Release.objects.get(pk=release.pk).state != "DRAFT" or (

@@ -39,7 +39,7 @@ def related_queryset(actor, model):
     if not actor or not actor.is_authenticated:
         return model.objects.none()
     from governance.models import ContinuityExercise, PlanningAction
-    from governance.services.planning import can_view_cycle, scoped_planning_cycles
+    from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
     if model in services.CAPABILITIES:
         return services.visible(actor, model)

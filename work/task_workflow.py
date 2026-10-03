@@ -111,13 +111,9 @@ def evaluate_project_transition(
         raise ValidationError(gettext("The task is already in this status."))
     if task.is_terminal or target == "TODO":
         if not checked("manage", lambda: can_manage_task(actor, task)):
-            from django.core.exceptions import PermissionDenied
-
             raise PermissionDenied(gettext("You can't reopen this task."))
     if target == "CANCELLED":
         if not checked("delete", lambda: can_manage_task(actor, task, action="delete")):
-            from django.core.exceptions import PermissionDenied
-
             raise PermissionDenied(gettext("You can't cancel this task."))
     elif target != "TODO":
         checked("execute", lambda: _require_task_executor(actor, task))
@@ -179,8 +175,6 @@ def evaluate_project_transition(
 
 
 def transition_options(actor, task, grouped=None, dependencies=None, *, facts=None):
-    from django.core.exceptions import PermissionDenied
-
     from .models import TaskStatus
 
     if not task.project_id:

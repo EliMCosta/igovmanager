@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, viewsets
@@ -13,7 +14,8 @@ from governance.api import PlanningPlanContentViewSet
 from governance.pdca_views import visible_actions
 from governance.serializers import PlanningContentSerializer
 from governance.services import pdca
-from governance.services.planning import can_view_cycle, ensure_cycle_monitor, scoped_planning_cycles
+from governance.services.planning import ensure_cycle_monitor
+from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
 
 class AnnexSerializer(PlanningContentSerializer):
@@ -87,7 +89,6 @@ class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
         restricted_ids = [
             cycle.pk for cycle in scoped_planning_cycles(user) if can_view_cycle(user, cycle, restricted=True)
         ]
-        from django.db.models import Q
 
         return queryset.filter(
             Q(plan_revision__plan__cycle_id__in=restricted_ids)
@@ -145,7 +146,6 @@ class PlanningActionAccessMixin:
         cycles = scoped_planning_cycles(user)
         actions = m.PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles)
         restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
-        from django.db.models import Q
 
         actions = actions.filter(
             Q(plan_revision__plan__cycle_id__in=restricted_ids)

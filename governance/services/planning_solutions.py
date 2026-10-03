@@ -1,23 +1,24 @@
 """One revision-owned decision from accepted needs to authorized actions."""
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import CapabilityCode
+from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
 from core.review import record_transition
 from governance import models as m
-from governance.services import planning
+from governance.services import planning, planning_access
 
 
 def visible(actor):
     from governance.services.planning_value import visible_demands
 
     rows = m.PlanningSolution.objects.filter(
-        plan_revision__plan__cycle__in=planning.scoped_planning_cycles(actor)
+        plan_revision__plan__cycle__in=planning_access.scoped_planning_cycles(actor)
     )
     hidden_needs = m.PlanningNeed.objects.exclude(inventory_item__in=visible_demands(actor))
     rows = rows.exclude(needs__in=hidden_needs)
@@ -27,8 +28,8 @@ def visible(actor):
             | Q(
                 plan_revision__plan__cycle_id__in=[
                     cycle.pk
-                    for cycle in planning.scoped_planning_cycles(actor)
-                    if planning.can_view_cycle(actor, cycle, restricted=True)
+                    for cycle in planning_access.scoped_planning_cycles(actor)
+                    if planning_access.can_view_cycle(actor, cycle, restricted=True)
                 ]
             )
         )
@@ -39,7 +40,7 @@ def related(actor, model):
     from governance.services import planning_assurance, planning_value
 
     if model is m.ICTPlanRevision:
-        return model.objects.filter(plan__cycle__in=planning.scoped_planning_cycles(actor))
+        return model.objects.filter(plan__cycle__in=planning_access.scoped_planning_cycles(actor))
     if model is m.PlanningSolution:
         return visible(actor)
     if model is m.PlanningSolutionOption:
@@ -47,7 +48,7 @@ def related(actor, model):
     if model is m.PlanningNeed:
         return model.objects.filter(
             inventory_item__in=planning_value.visible_demands(actor),
-            campaign__foundation__cycle__in=planning.scoped_planning_cycles(actor),
+            campaign__foundation__cycle__in=planning_access.scoped_planning_cycles(actor),
         )
     if model in {
         m.PlanningGoal,
@@ -58,20 +59,17 @@ def related(actor, model):
         m.PlanningAnnex,
     }:
         return model.objects.filter(
-            plan_revision__plan__cycle__in=planning.scoped_planning_cycles(actor)
+            plan_revision__plan__cycle__in=planning_access.scoped_planning_cycles(actor)
         ).exclude(
             Q(visibility="RESTRICTED")
             & ~Q(
                 plan_revision__plan__cycle_id__in=[
                     c.pk
-                    for c in planning.scoped_planning_cycles(actor)
-                    if planning.can_view_cycle(actor, c, restricted=True)
+                    for c in planning_access.scoped_planning_cycles(actor)
+                    if planning_access.can_view_cycle(actor, c, restricted=True)
                 ]
             )
         )
-    from django.contrib.auth import get_user_model
-
-    from core.models import OrganizationUnit
 
     if model in {get_user_model(), OrganizationUnit}:
         return planning_value.related(actor, model)
@@ -238,10 +236,10 @@ def save_action(actor, instance, values):
     creating = instance._state.adding
     if not creating:
         instance = m.PlanningAction.objects.select_for_update().get(pk=instance.pk)
-        planning.ensure_cycle_manager(actor, instance.plan_revision.plan.cycle)
+        planning_access.ensure_cycle_manager(actor, instance.plan_revision.plan.cycle)
     many = apply_scoped_values(actor, instance, values, related)
     instance.plan_revision = m.ICTPlanRevision.objects.select_for_update().get(pk=instance.plan_revision_id)
-    planning.ensure_cycle_manager(
+    planning_access.ensure_cycle_manager(
         actor, instance.plan_revision.plan.cycle, action="create" if creating else "update"
     )
     editable(instance.plan_revision)
@@ -309,13 +307,13 @@ def plan_issues(revision):
 def payload(revision, *, public=False, restricted=True):
     from governance.services.planning_value import solution_snapshot
 
-    rows = planning._visible(
+    rows = planning_access._visible(
         m.PlanningSolution.objects.filter(plan_revision=revision), public=public, restricted=restricted
     )
     result = []
     for solution in rows.order_by("code"):
-        needs = planning._visible(solution.needs.all(), public=public, restricted=restricted)
-        visible_demands = planning._visible(
+        needs = planning_access._visible(solution.needs.all(), public=public, restricted=restricted)
+        visible_demands = planning_access._visible(
             m.PlanningDemand.objects.all(), public=public, restricted=restricted
         )
         needs = needs.filter(inventory_item__in=visible_demands)
@@ -332,7 +330,7 @@ def payload(revision, *, public=False, restricted=True):
                 "state": solution.state,
                 "needs": list(needs.order_by("code").values_list("code", flat=True)),
                 "goals": list(
-                    planning._visible(solution.goals.all(), public=public, restricted=restricted)
+                    planning_access._visible(solution.goals.all(), public=public, restricted=restricted)
                     .order_by("code")
                     .values_list("code", flat=True)
                 ),

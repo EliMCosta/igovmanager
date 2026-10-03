@@ -1,6 +1,8 @@
 """Re-encrypt recoverable credentials using the first configured key."""
 
 from django.apps import apps
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
 from django.utils import timezone
@@ -43,8 +45,6 @@ class Command(BaseCommand):
                                     [rotated, db_pk],
                                 )
                     count += 1
-        from django.contrib.sessions.backends.db import SessionStore
-        from django.contrib.sessions.models import Session
 
         codec = SessionStore()
         for pk in (

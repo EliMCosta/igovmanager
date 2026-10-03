@@ -88,9 +88,11 @@ from compliance.models import (
     ReportStatus,
     RequirementClass,
     ResponsibilityKind,
+    SCFControl,
     TestResult,
 )
 from compliance.permissions import (
+    authorized_programs,
     can_coordinate_findings,
     can_create_finding_action,
     can_download_evidence,
@@ -150,6 +152,7 @@ from compliance.services.findings import (
     edit_finding_action,
     finding_control_choices,
     finding_verifications,
+    link_finding_controls,
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
@@ -174,8 +177,10 @@ from compliance.services.workflow import (
     approve_assessment,
     assessment_submission_issues,
     cancel_campaign,
+    close_campaign_with_open_items,
     decide_exception,
     inherited_result,
+    remove_assessment,
     request_exception,
     return_assessment,
     revoke_exception,
@@ -186,7 +191,7 @@ from compliance.services.workflow import (
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
-from core.permissions import CapabilityGrants, has_action_capability
+from core.permissions import CapabilityGrants, apply_active_unit_scope, has_action_capability, scope_queryset
 from governance.services import export_registry
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
@@ -320,7 +325,6 @@ def _external_audit_diligence_for_user(request, pk):
 
 @compliance_access
 def effective_control_list(request: HttpRequest) -> HttpResponse:
-    from compliance.permissions import authorized_programs
     from core.unit_scope import remember_collection
 
     controls = ProgramControl.objects.filter(
@@ -500,7 +504,6 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     if deadline not in allowed_deadlines:
         deadline = ""
 
-    from core.permissions import apply_active_unit_scope
     from core.unit_scope import authorization_only
 
     with authorization_only(request.user):
@@ -1084,7 +1087,6 @@ def program_control_edit(request: HttpRequest, pk) -> HttpResponse:
     if item.baseline.state != BaselineState.DRAFT:
         raise PermissionDenied(gettext("Active baseline controls are immutable."))
     form = ProgramControlForm(request.POST or None, instance=item)
-    from core.permissions import scope_queryset
 
     for field in ("products", "applications", "configuration_items"):
         form.fields[field].queryset = scope_queryset(form.fields[field].queryset, request.user)
@@ -1265,9 +1267,6 @@ CAMPAIGN_SORT_FIELDS = {"name": "name", "program": "program__code", "due": "due_
 
 @compliance_access
 def campaign_list(request: HttpRequest) -> HttpResponse:
-    from compliance.permissions import authorized_programs
-    from core.permissions import apply_active_unit_scope
-
     campaigns = AssessmentCampaign.objects.filter(
         program__in=authorized_programs(request.user)
     ).select_related("program", "baseline")
@@ -1591,8 +1590,6 @@ def program_archive(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def campaign_close(request: HttpRequest, pk) -> HttpResponse:
-    from compliance.services.workflow import close_campaign_with_open_items
-
     campaign = get_object_or_404(AssessmentCampaign.objects.select_related("program"), pk=pk)
     ensure_program_access(request.user, campaign.program, manage=True, action="update")
     try:
@@ -1607,8 +1604,6 @@ def campaign_close(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def assessment_remove(request: HttpRequest, pk) -> HttpResponse:
-    from compliance.services.workflow import remove_assessment
-
     assessment = get_object_or_404(
         scoped_assessments(request.user).select_related("campaign__program"), pk=pk
     )
@@ -2715,8 +2710,6 @@ def external_audit_diligence_close(request: HttpRequest, pk) -> HttpResponse:
 
 @compliance_access
 def external_report_list(request: HttpRequest) -> HttpResponse:
-    from compliance.permissions import authorized_programs
-    from core.permissions import apply_active_unit_scope
     from core.unit_scope import authorization_only
 
     with authorization_only(request.user):
@@ -3196,9 +3189,6 @@ def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def finding_link_controls(request: HttpRequest, pk) -> HttpResponse:
-    from compliance.models import SCFControl
-    from compliance.services.findings import link_finding_controls
-
     finding = _finding_for_user(request, pk)
     ids = request.POST.getlist("controls")
     try:

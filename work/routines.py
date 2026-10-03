@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.models import CapabilityCode
+from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from core.review import record_transition
 
@@ -203,8 +203,6 @@ def change_state(actor, routine, operation, *, reason=""):
     routine.save()
     record_transition(routine, actor, f"ROUTINE_{operation.upper()}", metadata={"reason": reason})
     if operation in {"activate", "resume"}:
-        from core.models import BackgroundJob
-
         BackgroundJob.enqueue(
             "work.routines",
             {"routine_id": str(routine.pk)},
@@ -277,8 +275,6 @@ def generate(routine_id, *, limit=100):
 
 
 def generate_all(routine_id=None):
-    from core.models import BackgroundJob
-
     rows = Routine.objects.filter(activated_at__isnull=False)
     if routine_id:
         rows = rows.filter(pk=routine_id)

@@ -2,7 +2,10 @@
 
 import math
 
-from django.utils.translation import gettext_lazy
+from django.contrib import messages
+from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext_lazy, ngettext
 from rest_framework.exceptions import Throttled
 
 
@@ -12,11 +15,6 @@ class AdmissionLimited(Throttled):
 
 def limited_response(request, exc, fallback):
     """Warn when the user may retry and send them back to the page they submitted from."""
-    from django.contrib import messages
-    from django.shortcuts import redirect
-    from django.utils.http import url_has_allowed_host_and_scheme
-    from django.utils.translation import ngettext
-
     minutes = max(1, math.ceil((exc.wait or 1) / 60))
     messages.warning(
         request,

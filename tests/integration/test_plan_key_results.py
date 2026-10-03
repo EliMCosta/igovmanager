@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from core.models import Role, RoleAssignment
 from governance import models as m
-from governance.services import planning
+from governance.services import planning, planning_access
 from tests.support.planning_helpers import planned_objective
 from tests.support.project_workspace import project_setup as _fixture_project_setup
 from work.models import PlanningActionProjectLink
@@ -172,12 +172,12 @@ def test_kr_summaries_cannot_reuse_private_measurements_from_another_cycle(
     reviewer = source_revision.plan.cycle.preparation_body.chair
     assert source_commitment.key_result(user=reviewer)["progress"] == Decimal("50")
     if source_visibility == "RESTRICTED":
-        assert not planning.can_view_cycle(viewer, source_revision.plan.cycle, restricted=True)
-        assert not planning.visible_indicator_measurements(
+        assert not planning_access.can_view_cycle(viewer, source_revision.plan.cycle, restricted=True)
+        assert not planning_access.visible_indicator_measurements(
             m.IndicatorMeasurement.objects.filter(pk=measurement.pk), viewer
         ).exists()
         assert source_commitment.key_result(user=viewer)["value"] is None
-    assert planning.visible_indicator_commitments(
+    assert planning_access.visible_indicator_commitments(
         m.PlanningIndicatorCommitment.objects.filter(pk=commitment.pk), viewer
     ).exists()
     assert supported_key_results(project, viewer)[0]["summary"]["value"] is None
@@ -200,7 +200,7 @@ def test_kr_summaries_cannot_reuse_private_measurements_from_another_cycle(
 def test_kr_summary_requires_measurement_read_permission(project_setup):
     actor, project = project_setup
     _action, commitment, indicator = _plan_key_result(project)
-    assert not planning.visible_indicator_measurements(indicator.measurements.all(), actor).exists()
+    assert not planning_access.visible_indicator_measurements(indicator.measurements.all(), actor).exists()
     assert commitment.key_result(user=actor)["value"] is None
 
 
@@ -260,11 +260,11 @@ def test_action_kr_links_respect_visibility(project_setup, user_factory, client)
     action, commitment, _indicator = _plan_key_result(project)
     m.PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(visibility="RESTRICTED")
     viewer = user_factory(role=Role.GOVERNANCE_MANAGER)
-    assert not planning.can_view_cycle(viewer, action.plan_revision.plan.cycle, restricted=True)
+    assert not planning_access.can_view_cycle(viewer, action.plan_revision.plan.cycle, restricted=True)
     response = _strategy_page(client, viewer, action.plan_revision)
     assert "KR-ADOPTION" not in response.content.decode()
     # A cycle reviewer retains the restricted link.
     reviewer = action.plan_revision.plan.cycle.preparation_body.chair
-    assert planning.can_view_cycle(reviewer, action.plan_revision.plan.cycle, restricted=True)
+    assert planning_access.can_view_cycle(reviewer, action.plan_revision.plan.cycle, restricted=True)
     response = _strategy_page(client, reviewer, action.plan_revision)
     assert "KR-ADOPTION" in response.content.decode()

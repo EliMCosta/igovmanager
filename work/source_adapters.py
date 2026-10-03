@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext
 
@@ -95,7 +96,7 @@ class ResponsibilitySourceAdapter:
             return False
         if task.source_snapshot.get("model_label", "").casefold() == "governance.planningneed":
             from governance.models import PlanningNeed, PlanningVisibility
-            from governance.services.planning import can_view_cycle
+            from governance.services.planning_access import can_view_cycle
 
             need = (
                 PlanningNeed.objects.select_related("campaign__foundation__cycle")
@@ -114,8 +115,6 @@ class ResponsibilitySourceAdapter:
         return True
 
     def visibility_q(self, *, user, grants):
-        from django.db.models import Q
-
         visible = Q(pk__in=[])
         for domain, capabilities in DOMAIN_CAPABILITIES.items():
             for capability in capabilities:
@@ -171,8 +170,6 @@ class OperationSourceAdapter:
         return True
 
     def visibility_q(self, *, user, grants):
-        from django.db.models import Q
-
         from .models import Task
 
         visible = Q(pk__in=[])
@@ -202,7 +199,7 @@ register_adapter(OperationSourceAdapter())
 def _grc_source_visible(source_type: str, user, pk) -> bool:
     """Mirror each GRC module's detail-page access rule for its pending item."""
     from compliance.permissions import scoped_findings, scoped_programs
-    from governance.services import bpm, grc_reports, planning
+    from governance.services import bpm, grc_reports, planning_access
     from governance.services.institutional_risks import visible_risks
 
     rows = apps.get_model(source_type).objects.filter(pk=pk)
@@ -211,7 +208,7 @@ def _grc_source_visible(source_type: str, user, pk) -> bool:
         return report is not None and grc_reports.can_report(user, kind=report.kind, unit_id=report.unit_id)
     if source_type == "governance.planningexecutionauthorization":
         item = rows.select_related("action__plan_revision__plan__cycle").first()
-        return item is not None and planning.can_view_cycle(user, item.action.plan_revision.plan.cycle)
+        return item is not None and planning_access.can_view_cycle(user, item.action.plan_revision.plan.cycle)
     scope = {
         "governance.processcycle": lambda: {"pk__in": bpm.visible(user).values("pk")},
         "governance.processmodelrevision": lambda: {"cycle__in": bpm.visible(user).values("pk")},
@@ -267,8 +264,6 @@ class FlowStepAdapter:
         return True
 
     def visibility_q(self, *, user, grants):
-        from django.db.models import Q
-
         return Q(), Q(pk__in=[])
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:

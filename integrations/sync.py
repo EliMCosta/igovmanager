@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -370,8 +371,6 @@ def push_unmapped(
     deadline: float | None = None,
     max_items: int | None = None,
 ) -> int:
-    import time
-
     if connection.direction != SyncDirection.BIDIRECTIONAL:
         return 0
     created = 0

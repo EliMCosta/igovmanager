@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from compliance.models import ControlTest, ControlTestRevision
+from compliance.models import BaselineRevision, BaselineState, ControlTest, ControlTestRevision
 from compliance.permissions import can_manage_program, can_review_program
 from core.review import notify, record_transition
 
@@ -183,8 +183,6 @@ def controls_without_active_test(baseline):
 @transaction.atomic
 def generate_draft_procedures(baseline, actor, *, domains=None) -> list[ControlTest]:
     """Create a draft procedure from SCF for every baseline control without an active test."""
-    from compliance.models import BaselineRevision, BaselineState
-
     # Serializes concurrent generation for the same baseline (double click, two managers).
     baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
     if not can_manage_program(actor, baseline.program, action="create"):

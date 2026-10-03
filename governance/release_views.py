@@ -1,5 +1,6 @@
 """Server-rendered release workspace using the same services as the API."""
 
+from datetime import datetime
 from uuid import UUID
 
 from django import forms
@@ -7,11 +8,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
 from django.forms import modelform_factory
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
@@ -429,8 +432,6 @@ def version_edit(request, pk=None):
             field.widget.attrs["rows"] = 3
     if request.method == "POST" and target and form.is_valid():
         try:
-            from django.db import transaction
-
             with transaction.atomic():
                 values = form.cleaned_data
                 content = (
@@ -688,9 +689,6 @@ def record_detail(request, kind="releases", pk=None):
         context["baseline_versions"] = api.scoped(request.user, ItemVersion).filter(
             state__in=["LEGACY", "READY"]
         )
-    from datetime import datetime
-
-    from django.utils import timezone
 
     from core.permissions import has_action_capability
 
@@ -850,7 +848,6 @@ def version_download(request, pk):
     version_context(request, version)
     if not version.file:
         raise Http404
-    from django.http import HttpResponse
 
     from governance.services.artifacts import verified_artifact
 
@@ -868,8 +865,6 @@ def version_download(request, pk):
 
 @login_required
 def project_create(request, pk):
-    from django.db import transaction
-
     from work.forms import ProjectForm
     from work.services import create_project
 

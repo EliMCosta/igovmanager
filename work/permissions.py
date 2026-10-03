@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.contrib.auth import get_user_model
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, Subquery
 
 from core.models import CapabilityCode, Role, RoleAssignment
@@ -315,8 +316,6 @@ def eligible_users(unit_ids=None, *, capability=None, action="read", include=())
 
     Pickers use this to stay short; the services still validate the chosen person.
     """
-    from django.contrib.auth import get_user_model
-
     assignments = RoleAssignment.objects.filter(user=OuterRef("pk"), role__active=True)
     if unit_ids is not None:
         if capability is not None and action == "read":

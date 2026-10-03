@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.db.models.signals import post_save, pre_save
 
 
 class WorkConfig(AppConfig):
@@ -6,8 +7,6 @@ class WorkConfig(AppConfig):
     name = "work"
 
     def ready(self) -> None:
-        from django.db.models.signals import post_save, pre_save
-
         from governance.services.execution_authority import guard_source_save, record_source_save
 
         from . import (

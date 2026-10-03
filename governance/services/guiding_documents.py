@@ -37,6 +37,7 @@ from governance.models import (
     InstitutionalIndicatorTarget,
     InstitutionalObjectiveVersion,
     InstitutionalTheme,
+    PlanningGuidingDocument,
     Publication,
     PublicationResource,
     PublicationState,
@@ -640,8 +641,6 @@ def _notification_recipients(document: GuidingDocument):
 
 
 def _notify_planning_realignment(revision: GuidingDocumentRevision, *, revoked: bool = False) -> None:
-    from governance.models import PlanningGuidingDocument
-
     sources = PlanningGuidingDocument.objects.filter(
         document_revision__document_id=revision.document_id,
     ).select_related("foundation__cycle__owner")

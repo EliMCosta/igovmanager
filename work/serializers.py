@@ -339,7 +339,6 @@ class ProjectListSerializer(ProjectSerializer):
     def get_product_managers(self, obj) -> list[dict]:
         if not self._detail(obj):
             return []
-        from django.contrib.auth import get_user_model
 
         request = self.context["request"]
         cache = self.context.setdefault("_project_owners", {})

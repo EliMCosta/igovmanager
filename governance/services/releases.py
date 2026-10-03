@@ -3,6 +3,7 @@
 from collections import defaultdict
 from contextvars import ContextVar
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Q
@@ -15,7 +16,15 @@ from core.issues import Issue
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability, scope_queryset
 from core.review import notify, record_transition
-from governance.models import Application, ChangeAssessment, ConfigurationItem, Product, Service
+from governance.models import (
+    Application,
+    ChangeAssessment,
+    ConfigurationItem,
+    Product,
+    Service,
+    TopologyEdge,
+    TopologyReachability,
+)
 from governance.release_models import (
     TARGET_FIELDS,
     DeploymentState,
@@ -415,8 +424,6 @@ def delivery_blockers(stage):
 
 
 def impacted_nodes(versions):
-    from governance.models import TopologyReachability
-
     nodes = {
         version.target.topology_node.pk for version in versions if hasattr(version.target, "topology_node")
     }
@@ -802,8 +809,6 @@ def accept_stage(*, actor, stage, notes):
 
 
 def project_catalog(versions):
-    from governance.models import TopologyEdge
-
     token = projection_write.set(True)
     try:
         versions = [
@@ -963,8 +968,6 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
             else:
                 proposed.pop(key, None)
         resolve_dependencies(proposed)
-    from django.conf import settings
-    from django.urls import reverse
 
     callback_base = settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
     if callback_base:
@@ -1022,9 +1025,6 @@ def reopen_release(release):
 
 
 def artifact_reference(version, operation_id=None):
-    from django.conf import settings
-    from django.urls import reverse
-
     download = (
         settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
         + reverse("release-artifact", args=[operation_id, version.pk])

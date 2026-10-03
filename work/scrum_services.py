@@ -8,6 +8,7 @@ from django.db.models import Max, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, gettext_lazy
 
 from .models import BacklogItem, Project, Sprint, SprintItem, Task
@@ -506,8 +507,6 @@ def scrum_data(project, actor):
 
 def move_scrum_card(*, actor, project, item, source, destination, before, version):
     """Called inside scrum_action's transaction and graph/project locks."""
-    from django.utils.dateparse import parse_datetime
-
     if item is None:
         raise ValidationError(gettext("Select a Backlog item."))
     if not can_view_task(actor, item.delivery):

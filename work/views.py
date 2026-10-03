@@ -4,6 +4,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -24,8 +25,15 @@ from core.audit import audit_request_id, audit_source
 from core.list_filters import PAGE_SIZE, apply_sort, status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
-from core.permissions import apply_active_unit_scope, has_action_capability
-from core.unit_scope import available_management_units
+from core.permissions import (
+    action_capability_candidates,
+    apply_active_unit_scope,
+    globally_scoped,
+    has_action_capability,
+    permitted_unit_ids,
+    scope_queryset,
+)
+from core.unit_scope import available_management_units, personal_task_tab
 
 from .forms import (
     AttachmentForm,
@@ -572,7 +580,6 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
 def task_list(request: HttpRequest) -> HttpResponse:
     board_view = request.GET.get("view") == "kanban"
     tasks = Task.objects.filter(structure_type="ACTIVITY")
-    from core.unit_scope import personal_task_tab
 
     tab = personal_task_tab(request.GET)
     legacy_group = request.GET.get("group", "").strip()
@@ -1481,9 +1488,6 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @login_required
 def planning_action_projects(request, pk):
-    from django import forms
-
-    from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids
     from governance.services.planning_workspace import cycle_url, managers
     from work.planning import action_for_user, eligible_projects, link_project, project_references
 
@@ -1593,12 +1597,6 @@ def planning_action_projects(request, pk):
 
 @login_required
 def planning_action_project_create(request, pk):
-    from core.permissions import (
-        action_capability_candidates,
-        globally_scoped,
-        permitted_unit_ids,
-        scope_queryset,
-    )
     from work.planning import action_for_user, create_linked_project
 
     action = action_for_user(request.user, pk, edit=True)

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from collections import deque
+from copy import deepcopy
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -104,7 +105,7 @@ def visible(actor, model):
             ]
         )
     if model in {m.ArchitectureScenario, m.ArchitectureTransition}:
-        from governance.services.planning import can_view_cycle, scoped_planning_cycles
+        from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
         path = "plan_revision" if model is m.ArchitectureScenario else "scenario__plan_revision"
         rows = rows.filter(**{f"{path}__plan__cycle__in": scoped_planning_cycles(actor)})
@@ -132,8 +133,6 @@ def visible(actor, model):
 
 def safe_definition(actor, model, content, *, allowed_references=None):
     """Redact historical references using today's source-domain permissions."""
-    from copy import deepcopy
-
     from governance.models import TopologyNode
 
     def allowed_ids(model, ids=None):
@@ -226,7 +225,7 @@ def related(actor, model):
 
         return scoped_topology_nodes(actor)
     if model is ICTPlanRevision:
-        from governance.services.planning import can_view_cycle, scoped_planning_cycles
+        from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
         rows = model.objects.filter(plan__cycle__in=scoped_planning_cycles(actor)).select_related(
             "plan__cycle"

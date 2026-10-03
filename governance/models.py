@@ -849,8 +849,6 @@ class Supplier(TimeStampedUUIDModel):
 
     def ensure_can_contract(self) -> None:
         if self.is_blocked():
-            from core.localization import format_date
-
             until = (
                 gettext(" until {value0}").format(value0=format_date(self.blocked_until))
                 if self.blocked_until
@@ -1537,8 +1535,6 @@ class FinancialEntry(TimeStampedUUIDModel):
         others = self._peers()
         scopes = [(others, same_payee)]
         if self.budget_item_id:
-            from governance.services.contracts import budget_item_lineage, current_budget_item
-
             item = current_budget_item(self.budget_item)
             scopes.append((others.filter(budget_item__in=budget_item_lineage(item)), same_item))
         for scope, counts in scopes:
@@ -1561,8 +1557,6 @@ class FinancialEntry(TimeStampedUUIDModel):
         passes the same checks as a new entry of its amount: order, credit, plan item and procurement
         limits, the accepted amount of its monitoring, a closed contract and a blocked supplier.
         """
-        from governance.services.contracts import budget_item_lineage, current_budget_item
-
         try:
             if self.entry_type == FinancialEntryType.COMMITMENT:
                 if self.contract_id and self.contract.status == ContractStatus.CLOSED:
@@ -1673,8 +1667,6 @@ class FinancialEntry(TimeStampedUUIDModel):
                 FinancialEntryType.SETTLEMENT: FinancialEntryType.PAYMENT,
             }.get(original.entry_type)
             if self.amount is not None and following:
-                from governance.services.contracts import budget_item_lineage, current_budget_item
-
                 others = self._peers()
                 # The order holds on the payee and on the budget item it charges, across plan revisions.
                 scopes = (
@@ -1792,9 +1784,7 @@ class FinancialEntry(TimeStampedUUIDModel):
     def _clean_charges(self) -> None:
         """Charge commitments, obligations and payments to the plan budget and the appropriation."""
         from governance.services.contracts import (
-            budget_item_lineage,
             contract_budget_items,
-            current_budget_item,
             procurement_projection,
             projected_amount,
             uncovered_committed,
@@ -1997,8 +1987,6 @@ class FinancialEntry(TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
-        from governance.services.contracts import budget_item_lineage, current_budget_item
-
         previous = None if self._state.adding else type(self).objects.filter(pk=self.pk).first()
         # A reversal charges its original's contract, appropriation and item (copied in clean()): lock those.
         original = type(self).objects.filter(pk=self.reversal_of_id).first() if self.reversal_of_id else None
@@ -5056,10 +5044,8 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
         return bool(self.definition_hash and self.definition_hash != self.indicator.definition_hash)
 
     def latest_measurement(self, on=None, *, user=None):
-        from governance.services.planning import (
-            reusable_indicator_measurements,
-            visible_indicator_measurements,
-        )
+        from governance.services.planning import reusable_indicator_measurements
+        from governance.services.planning_access import visible_indicator_measurements
 
         measurements = reusable_indicator_measurements(self.indicator.measurements.all(), self)
         if user is not None:
@@ -5727,6 +5713,56 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()
         super().save(*args, **kwargs)
+
+
+def successor_action_ids(action_ids) -> set:
+    """The actions and every later revision of them."""
+    seen = frontier = set(action_ids)
+    while frontier:
+        frontier = (
+            set(
+                PlanningAction.objects.filter(predecessor_action_id__in=frontier).values_list("pk", flat=True)
+            )
+            - seen
+        )
+        seen = seen | frontier
+    return seen
+
+
+def action_lineage(action) -> set:
+    """The action and every earlier revision of it."""
+    ids = {action.pk}
+    cursor = action
+    while cursor.predecessor_action_id:
+        if cursor.predecessor_action_id in ids:
+            raise ValidationError(gettext("The action history contains a cycle."))
+        ids.add(cursor.predecessor_action_id)
+        cursor = cursor.predecessor_action
+    return ids
+
+
+def current_budget_item(item):
+    """The budget item in force that continues ``item`` across plan revisions (itself if none)."""
+    if not item.action_id or item.plan_revision.state == "APPROVED":
+        return item
+    return (
+        PlanningBudgetItem.objects.filter(
+            action_id__in=successor_action_ids({item.action_id}),
+            plan_revision__state="APPROVED",
+            fiscal_year=item.fiscal_year,
+            category=item.category,
+        ).first()
+        or item
+    )
+
+
+def budget_item_lineage(item):
+    """``item`` and its earlier revisions: the same action history, fiscal year and category."""
+    if not item.action_id:
+        return PlanningBudgetItem.objects.filter(pk=item.pk)
+    return PlanningBudgetItem.objects.filter(
+        action_id__in=action_lineage(item.action), fiscal_year=item.fiscal_year, category=item.category
+    )
 
 
 class PlanningCriticalSuccessFactor(ICTPlanRevisionContent):

@@ -934,7 +934,7 @@ def test_workspace_hides_commitments_of_restricted_actions(
     planning_case, catalog_factory, user_factory, client
 ):
     from core.models import Role
-    from governance.services.planning import can_view_cycle
+    from governance.services.planning_access import can_view_cycle
 
     manager, _, revision, action, _, _, commitment = commitment_case(planning_case, catalog_factory)
     viewer = user_factory(role=Role.GOVERNANCE_MANAGER)

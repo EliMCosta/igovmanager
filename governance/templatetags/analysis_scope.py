@@ -4,8 +4,9 @@ from html import unescape
 
 from django import template
 from django.utils.html import conditional_escape, format_html_join
+from django.utils.translation import gettext
 
-from core.unit_scope import scope_url
+from core.unit_scope import INSTITUTIONAL_MODELS, scope_label, scope_url
 
 register = template.Library()
 
@@ -36,8 +37,6 @@ def scope_fields(context):
 
 @register.inclusion_tag("management/_analysis_notice.html", takes_context=True)
 def analysis_notice(context):
-    from core.unit_scope import scope_label
-
     request = context.get("request")
     if not request or not getattr(request, "analysis_scope", None):
         return {}
@@ -114,10 +113,6 @@ def export_filter_fields(context):
 
 @register.simple_tag
 def record_coverage(record):
-    from django.utils.translation import gettext
-
-    from core.unit_scope import INSTITUTIONAL_MODELS
-
     unit = getattr(record, "unit", None)
     if unit is not None:
         return unit.code

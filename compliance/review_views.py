@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from compliance.models import BaselineState, ControlTest, ControlTestRevision
+from compliance.models import BaselineRevision, BaselineState, ControlTest, ControlTestRevision
 from compliance.permissions import (
     can_export_program,
     can_manage_program,
@@ -164,7 +164,6 @@ def request_rta(request, pk):
 @login_required
 def baseline_procedures(request, pk):
     """Prepare procedures for a whole baseline: generate SCF drafts, submit and approve in bulk."""
-    from compliance.models import BaselineRevision
     from core.bulk import report_bulk, run_bulk, selected_ids
     from core.models import CapabilityCode
     from core.review import reviewer_queryset

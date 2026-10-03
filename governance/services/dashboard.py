@@ -81,6 +81,7 @@ from governance.models import (
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PublicationState,
     RenewalState,
     RiskStatus,
     Service,
@@ -110,10 +111,8 @@ from governance.services.attention import (
 from governance.services.contracts import suppliers_for_units
 from governance.services.objectives import objective_dashboard_summary
 from governance.services.pdca import governance_attention
-from governance.services.planning import (
-    planning_cycles_for_units,
-    planning_cycles_in_attention,
-)
+from governance.services.planning import planning_cycles_in_attention
+from governance.services.planning_access import planning_cycles_for_units
 from governance.services.planning_workspace import execution_panel as planning_execution_panel
 
 SCOPE_PRIORITY_LIMIT = 12
@@ -1785,7 +1784,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
 
 def _operation_overview(user, raw_unit):
-    from governance.models import PublicationState
     from governance.services.publication import scoped_publications
 
     units, selected = _resolve_unit(

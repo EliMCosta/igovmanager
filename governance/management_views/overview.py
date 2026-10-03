@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from urllib.parse import parse_qs, urlsplit, urlunsplit
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import (
     F,
     Q,
 )
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -19,12 +22,22 @@ from compliance.permissions import can_access_compliance
 from compliance.services.dashboard import build_compliance_dashboard
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
+    EmailDelivery,
     Notification,
+    NotificationCategory,
+    NotificationPreference,
     NotificationSeverity,
 )
 from core.module_access import current_availability
 from core.navigation import SECTIONS, settings_first_navigation
-from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
+from core.unit_scope import (
+    MANAGEMENT_UNIT_SCOPE_SESSION_KEY,
+    SCOPE_MODE_SESSION_KEY,
+    institutional_summary,
+    parse_scope,
+    scope_label,
+    scope_url,
+)
 from governance.management_views.common import (
     _page,
 )
@@ -36,11 +49,6 @@ from governance.services.dashboard import (
 @login_required
 @require_POST
 def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
-    from django.core.exceptions import ValidationError
-    from django.shortcuts import render
-
-    from core.unit_scope import SCOPE_MODE_SESSION_KEY, parse_scope, scope_url
-
     parameters = {
         "scope_unit": request.POST.get("scope_unit", request.POST.get("unit", "")) or "all",
         "scope_mode": request.POST.get("scope_mode", "subtree"),
@@ -58,7 +66,6 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
         require_https=request.is_secure(),
     ):
         target = reverse("management:index")
-    from urllib.parse import parse_qs, urlsplit, urlunsplit
 
     parts = urlsplit(target)
     target = urlunsplit(("", "", parts.path, parts.query, parts.fragment))
@@ -94,7 +101,6 @@ def index(request: HttpRequest) -> HttpResponse:
 def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     selected = getattr(request, "management_unit_scope", None)
     context = build_management_dashboard(request.user, str(selected.pk) if selected else "", section=section)
-    from core.unit_scope import institutional_summary, scope_label
 
     context["filters"]["scope_label"] = scope_label(request)
     context["institutional_context"] = institutional_summary(request)
@@ -138,8 +144,6 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
 @require_GET
 def global_search(request: HttpRequest) -> HttpResponse:
     """Records matching the quick navigation query, limited to what the user may open."""
-    from django.http import JsonResponse
-
     from governance.services.global_search import search_records
 
     response = JsonResponse({"results": search_records(request, request.GET.get("q", ""))})
@@ -223,8 +227,6 @@ def notification_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def notification_settings(request: HttpRequest) -> HttpResponse:
     """How each kind of notification reaches the user's inbox: each one, a daily digest, or not at all."""
-    from core.models import EmailDelivery, NotificationCategory, NotificationPreference
-
     stored = dict(
         NotificationPreference.objects.filter(user=request.user).values_list("category", "delivery")
     )

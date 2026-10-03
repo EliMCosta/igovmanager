@@ -68,8 +68,13 @@ from governance.models import (
     ImportRowStatus,
     ImportStatus,
 )
-from governance.services.audit_presentation import object_label
-from governance.services.imports import create_import_upload
+from governance.services.audit_presentation import action_label, event_changes, metadata_rows, object_label
+from governance.services.imports import (
+    TEMPLATE_EXAMPLE_ROW,
+    TEMPLATE_HEADERS,
+    create_import_upload,
+    import_column_guidance,
+)
 from integrations.models import GLPIConnection
 
 
@@ -465,7 +470,6 @@ def import_upload(request: HttpRequest) -> HttpResponse:
                 ),
             )
             return redirect("management:import-detail", pk=batch.pk)
-    from governance.services.imports import import_column_guidance
 
     return render(
         request,
@@ -484,8 +488,6 @@ def import_upload(request: HttpRequest) -> HttpResponse:
 
 @global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE, action="import")
 def import_template_csv(request: HttpRequest) -> HttpResponse:
-    from governance.services.imports import TEMPLATE_EXAMPLE_ROW, TEMPLATE_HEADERS
-
     output = io.StringIO()
     writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
     writer.writerow(TEMPLATE_HEADERS)
@@ -729,8 +731,6 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
 
 @navigation_read_required("audit")
 def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
-    from governance.services.audit_presentation import action_label, event_changes, metadata_rows
-
     event = get_object_or_404(AuditEvent.objects.select_related("actor"), pk=pk)
     return render(
         request,

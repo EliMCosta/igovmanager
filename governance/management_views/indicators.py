@@ -59,10 +59,7 @@ from governance.services.oversight import (
     return_measurement,
     submit_measurement,
 )
-from governance.services.planning import (
-    visible_indicator_commitments,
-    visible_indicator_measurements,
-)
+from governance.services.planning_access import visible_indicator_commitments, visible_indicator_measurements
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 

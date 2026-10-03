@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import uuid
 from itertools import groupby
 from uuid import UUID
+from zoneinfo import available_timezones
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -9,9 +11,9 @@ from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
 from django.utils.formats import date_format
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import get_language, gettext, gettext_lazy
 
-from compliance.models import ProgramControl
+from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
 from core.localization import format_money, validate_money
 from core.models import (
@@ -30,10 +32,11 @@ from core.models import (
     UserIdentity,
 )
 from core.permissions import missing_read_capabilities
-from core.semver_forms import SemVerField
+from core.semver_forms import SemVerField, configure_version_form
 from core.widgets import PrivateFileInput
 from governance.models import (
     Application,
+    BudgetAppropriation,
     ChangeAssessment,
     ConfigurationItem,
     ContinuityExercise,
@@ -70,9 +73,11 @@ from governance.models import (
     InstrumentType,
     ITProcess,
     Lifecycle,
+    MeasurementState,
     PerformanceIndicator,
     PlanningActionUpdate,
     PlanningArtifactKind,
+    PlanningBudgetItem,
     PlanningCycle,
     PlanningDecisionOutcome,
     PlanningFoundationRevision,
@@ -747,7 +752,6 @@ class StyledModelForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from core.semver_forms import configure_version_form
 
         configure_version_form(self)
         labels = FIELD_LABELS | self.field_labels
@@ -1089,7 +1093,6 @@ class SupplierForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         from babel import Locale
-        from django.utils.translation import get_language
 
         super().__init__(*args, **kwargs)
         countries = Locale.parse(get_language() or "en", sep="-").territories
@@ -1570,7 +1573,6 @@ class FinancialEntryForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from governance.models import BudgetAppropriation, ContractPerformanceReview, MeasurementState
 
         self.fields["fiscal_year"].required = False
         self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
@@ -1625,7 +1627,6 @@ class FinancialEntryForm(StyledModelForm):
         field.label_from_instance = label
 
     def _limit_appropriations(self, appropriations) -> None:
-        from governance.models import BudgetAppropriation
         from governance.services.finance import appropriation_rows
 
         if self.instance.appropriation_id:
@@ -1688,7 +1689,6 @@ class DirectFinancialEntryForm(FinancialEntryForm):
 
     def __init__(self, *args, appropriations, **kwargs):
         super().__init__(*args, **kwargs)
-        from governance.models import PlanningBudgetItem, Supplier
 
         self.fields["entry_type"].choices = [
             choice for choice in self.fields["entry_type"].choices if choice[0] != "ADJUSTMENT"
@@ -1950,11 +1950,8 @@ class GovernanceProfileForm(StyledModelForm):
     )
 
     def __init__(self, *args, **kwargs):
-        from zoneinfo import available_timezones
-
         from babel.core import get_global
         from babel.numbers import get_currency_name
-        from django.utils.translation import get_language, gettext
 
         super().__init__(*args, **kwargs)
         self.fields["time_zone"] = forms.ChoiceField(
@@ -2137,7 +2134,6 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         self.fields.pop("mission")
         self.fields.pop("vision")
         self.fields.pop("values")
-        from compliance.models import SCFControl
 
         release_id = (
             self.data.get(self.add_prefix("catalog_release"))
@@ -2464,7 +2460,6 @@ class GovernanceRiskForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        import uuid
 
         from governance.services.risks import eligible_risk_owners
 
@@ -3740,7 +3735,6 @@ class FinancialForecastForm(StyledModelForm):
 
     def __init__(self, *args, appropriations=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from governance.models import Supplier
 
         if self.instance.contract_id:
             for name in ("appropriation", "supplier", "description"):

@@ -19,17 +19,23 @@ from core.localization import format_date
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
+    GovernanceRisk,
+    ICTStrategicObjectiveVersion,
     PlanningAction,
     PlanningBudgetItem,
+    PlanningGoal,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCategory,
     PlanningNeedDispositionState,
     PlanningNeedState,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningRisk,
+    PlanningTacticalObjective,
 )
 from governance.services import planning as domain
+from governance.services import planning_access
 from governance.services.exports import _xlsx
 
 MAX_IMPORT_BYTES = 2 * 1024 * 1024
@@ -121,7 +127,7 @@ def can_export_planning(user, cycle=None) -> bool:
         return True
     return any(
         has_action_capability(user, capability, "export", unit_id="") for capability in EXPORT_CAPABILITIES
-    ) or domain._is_cycle_team_member(user, cycle)
+    ) or planning_access._is_cycle_team_member(user, cycle)
 
 
 def _visible(queryset, user, cycle):
@@ -198,12 +204,6 @@ def inventory_workbook(revision, user) -> bytes:
 
 
 def action_plan_workbook(revision, user) -> bytes:
-    from governance.models import (
-        ICTStrategicObjectiveVersion,
-        PlanningGoal,
-        PlanningOperationalObjective,
-        PlanningTacticalObjective,
-    )
     from governance.services.planning_workspace import related_items
 
     cycle = revision.plan.cycle
@@ -346,8 +346,6 @@ def budget_plan_workbook(revision, user) -> bytes:
 
 
 def risk_plan_workbook(revision, user) -> bytes:
-    from governance.models import GovernanceRisk
-
     cycle = revision.plan.cycle
     actions = _visible_action_codes(revision, user, cycle)
     items = list(
@@ -437,7 +435,7 @@ def _import_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
 @transaction.atomic
 def import_draft_needs(campaign, actor, content: bytes) -> list[PlanningNeed]:
     """Create draft needs from a CSV; any invalid line rejects the whole file, naming every error."""
-    domain.ensure_need_campaign_collecting(campaign)
+    planning_access.ensure_need_campaign_collecting(campaign)
     units = {unit.code.upper(): unit for unit in domain.need_contributor_units(actor, campaign)}
     if not units:
         raise PermissionDenied(gettext("You can't contribute to this campaign."))

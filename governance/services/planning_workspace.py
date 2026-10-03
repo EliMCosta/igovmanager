@@ -1,12 +1,13 @@
 """Read models for the planning workspace; writes remain in domain services."""
 
 from datetime import timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -18,6 +19,7 @@ from core.permissions import scope_queryset
 from governance import models as m
 from governance.forms import FIELD_LABELS
 from governance.services import planning as domain
+from governance.services import planning_access
 from governance.services.planning_spreadsheets import can_export_planning
 
 TABS = (
@@ -68,7 +70,9 @@ def suggest_content_defaults(form, parent, actor):
         if field is None:
             continue
         choices = field.queryset
-        if hasattr(choices.model, "visibility") and not domain.can_view_cycle(actor, cycle, restricted=True):
+        if hasattr(choices.model, "visibility") and not planning_access.can_view_cycle(
+            actor, cycle, restricted=True
+        ):
             choices = choices.exclude(visibility=m.PlanningVisibility.RESTRICTED)
         selected = form.initial.get(name)
         if selected:
@@ -219,7 +223,7 @@ def planning_form_return_url(request, *, cycle=None, template=None):
         raise Http404
     plan = revision = None
     if identifiers:
-        cycles = domain.scoped_planning_cycles(request.user)
+        cycles = planning_access.scoped_planning_cycles(request.user)
         if cycle is not None:
             cycles = cycles.filter(pk=cycle.pk)
         if template is not None:
@@ -250,14 +254,14 @@ def planning_form_return_url(request, *, cycle=None, template=None):
 
 
 def visible(queryset, user, cycle):
-    return domain._visible(
-        queryset, public=False, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+    return planning_access._visible(
+        queryset, public=False, restricted=planning_access.can_view_cycle(user, cycle, restricted=True)
     )
 
 
 def managers(user, cycle, action="update"):
     try:
-        domain.ensure_cycle_manager(user, cycle, action=action)
+        planning_access.ensure_cycle_manager(user, cycle, action=action)
         return True
     except PermissionDenied:
         return False
@@ -337,7 +341,7 @@ def health_indicators(objective, user, cycle):
             scope |= Q(**{f"{fk}__in": ids})
     if not scope:
         return []
-    measurements = domain.visible_indicator_measurements(
+    measurements = planning_access.visible_indicator_measurements(
         m.IndicatorMeasurement.objects.filter(state=m.MeasurementState.APPROVED), user
     ).order_by("-period_end", "-approved_at", "-pk")
     return [
@@ -451,7 +455,7 @@ def content_groups(key, parent, user, cycle, editable):
         field = "foundation" if key in {"preparation", "needs"} else "plan_revision"
         rows = []
         items = model.objects.filter(**{field: parent})
-        if kind == "commitment" and not domain.can_view_cycle(user, cycle, restricted=True):
+        if kind == "commitment" and not planning_access.can_view_cycle(user, cycle, restricted=True):
             items = items.exclude(action__visibility="RESTRICTED").exclude(
                 action__annex__visibility="RESTRICTED"
             )
@@ -542,8 +546,9 @@ def _spend_level(request):
 
 
 def workspace(request, cycle):
-    user = request.user
     from governance.services import planning_tactical
+
+    user = request.user
     from governance.services.action_alignment import coverage_warnings
     from governance.services.planning_value import plan_solution_choices, resource_position
 
@@ -569,13 +574,9 @@ def workspace(request, cycle):
     selected_id = request.GET.get("revision")
     revision = next((r for r in revisions if str(r.pk) == selected_id), None)
     if selected_id and revision is None:
-        from django.http import Http404
-
         raise Http404(gettext("Nonexistent revision in this cycle."))
     focused_plan = getattr(request, "planning_plan", None)
     if revision and focused_plan and revision.plan_id != focused_plan.pk:
-        from django.http import Http404
-
         raise Http404(gettext("The revision does not belong to this plan."))
     if focused_plan is None:
         focused_plan = (
@@ -622,8 +623,6 @@ def workspace(request, cycle):
     if foundation_id:
         foundation = next((f for f in foundations if str(f.pk) == foundation_id), None)
         if foundation is None:
-            from django.http import Http404
-
             raise Http404
         if revision and revision.foundation_id != foundation.pk:
             revision = None
@@ -720,7 +719,7 @@ def workspace(request, cycle):
             user, need, coordinated=coordinated
         ):
             try:
-                domain.ensure_need_campaign_collecting(campaign, need=need)
+                planning_access.ensure_need_campaign_collecting(campaign, need=need)
                 if need.unit_id not in contributor_checks:
                     try:
                         domain.ensure_need_contributor(user, campaign, need.unit)
@@ -901,28 +900,29 @@ def workspace(request, cycle):
         "planning_solutions": visible_solutions(user).filter(plan_revision=revision) if revision else [],
         "solution_choices": (
             revision.snapshot.get(
-                "restricted" if domain.can_view_cycle(user, cycle, restricted=True) else "internal", {}
+                "restricted" if planning_access.can_view_cycle(user, cycle, restricted=True) else "internal",
+                {},
             ).get("solution_choices", [])
             if revision and revision.state not in {"DRAFT", "RETURNED"}
             else plan_solution_choices(
-                revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+                revision, restricted=planning_access.can_view_cycle(user, cycle, restricted=True)
             )
             if revision
             else []
         ),
         "resource_position": resource_position(
-            revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+            revision, restricted=planning_access.can_view_cycle(user, cycle, restricted=True)
         )
         if revision
         else [],
         "initiative_portfolio": planning_tactical.portfolio_by_initiative(
-            revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+            revision, restricted=planning_access.can_view_cycle(user, cycle, restricted=True)
         )
         if revision and section == "actions" and revision.plan.kind != "STRATEGIC"
         else [],
         "tactical_resources": planning_tactical.resources_panels(
             revision,
-            restricted=domain.can_view_cycle(user, cycle, restricted=True),
+            restricted=planning_access.can_view_cycle(user, cycle, restricted=True),
             level=_spend_level(request),
             contracts=scope_queryset(m.Contract.objects.all(), user),
         )
@@ -1035,19 +1035,21 @@ def workspace(request, cycle):
         "prep_recorders": prep_recorders,
         "inventory_recorders": inventory_recorders,
         "final_recorders": final_recorders,
-        "can_approve": domain._has_cycle_capability(
+        "can_approve": planning_access._has_cycle_capability(
             user,
             cycle,
             CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
         ),
         "can_publish": any(
-            domain._has_cycle_capability(user, cycle, CapabilityCode.PUBLICATIONS_PREPARE, action=action)
+            planning_access._has_cycle_capability(
+                user, cycle, CapabilityCode.PUBLICATIONS_PREPARE, action=action
+            )
             for action in ("create", "update")
         ),
         "plan_url": url("plan", "approvals"),
         "needs_url": url("needs"),
         "preparation_url": url("preparation"),
-        "can_view_restricted": domain.can_view_cycle(user, cycle, restricted=True),
+        "can_view_restricted": planning_access.can_view_cycle(user, cycle, restricted=True),
     }
 
 
@@ -1098,6 +1100,7 @@ def monitoring_context(period, *, perspective=None, mine=False):
 
 
 def monitoring_workspace(period, user, *, mine=False, perspective=None):
+    from governance.services import planning_tactical
     from governance.services.contracts import item_totals
     from governance.services.planning_value import execution_evidence, logged_effort
     from work.planning import project_references
@@ -1218,10 +1221,9 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
         can_monitor = True
     except PermissionDenied:
         pass
-    from governance.services import planning_tactical
 
     revision = period.plan_revision
-    restricted = domain.can_view_cycle(user, cycle, restricted=True)
+    restricted = planning_access.can_view_cycle(user, cycle, restricted=True)
     reported = revision.monitoring_periods.filter(
         Q(state="APPROVED", period_end__lte=period.period_end) | Q(pk=period.pk)
     )
@@ -1249,8 +1251,8 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
         "monitoring_groups": groups,
         "mine": mine,
         "can_monitor": can_monitor,
-        "can_view_restricted": domain.can_view_cycle(user, cycle, restricted=True),
-        "can_approve": domain._has_cycle_capability(
+        "can_view_restricted": planning_access.can_view_cycle(user, cycle, restricted=True),
+        "can_approve": planning_access._has_cycle_capability(
             user,
             cycle,
             CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
@@ -1299,10 +1301,6 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
 
     Counts only the actions, objectives and budget items the user may see in each cycle.
     """
-    from decimal import Decimal
-
-    from django.db.models import Sum
-    from django.utils import timezone
 
     from governance.services import planning_tactical
 
@@ -1318,8 +1316,8 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
     def seen(queryset, cycle):
         # can_view_cycle costs queries; ask once per cycle, not once per list.
         if cycle.pk not in restricted_by_cycle:
-            restricted_by_cycle[cycle.pk] = domain.can_view_cycle(user, cycle, restricted=True)
-        return domain._visible(queryset, public=False, restricted=restricted_by_cycle[cycle.pk])
+            restricted_by_cycle[cycle.pk] = planning_access.can_view_cycle(user, cycle, restricted=True)
+        return planning_access._visible(queryset, public=False, restricted=restricted_by_cycle[cycle.pk])
 
     for plan in m.ICTPlan.objects.filter(cycle__in=cycles, current_revision__isnull=False).select_related(
         "cycle", "current_revision"

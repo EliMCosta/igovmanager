@@ -26,7 +26,7 @@ from core.list_filters import (
 from core.models import (
     CapabilityCode,
 )
-from core.navigation import navigation_read_required
+from core.navigation import can_read_navigation, navigation_read_required
 from core.permissions import (
     has_action_capability,
     scope_queryset,
@@ -46,6 +46,7 @@ from governance.management_views.common import (
 )
 from governance.models import (
     ContinuityPlan,
+    FinancialEntryType,
     GovernanceRisk,
     ITProcess,
     Lifecycle,
@@ -55,6 +56,7 @@ from governance.models import (
     Supplier,
     SupplierStatus,
     contract_expired_q,
+    net_financial_amount,
 )
 from governance.services import process_execution
 from governance.services.contracts import scoped_suppliers
@@ -269,6 +271,8 @@ PROCESS_SORT_FIELDS = {"code": "code", "name": "name", "review": "next_review"}
 
 @navigation_read_required("processes")
 def process_list(request: HttpRequest) -> HttpResponse:
+    from governance.services import bpm
+
     queryset = scope_queryset(
         ITProcess.objects.select_related("unit", "owner", "category", "parent"),
         request.user,
@@ -441,6 +445,8 @@ def process_create(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def process_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services import bpm, process_monitoring
+
     visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
     visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
     visible_indicators = scope_queryset(
@@ -468,7 +474,6 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     visible_services = scope_queryset(Service.objects.all(), request.user)
     from governance import process_reference
     from governance.process_reference_views import document_context, template_links
-    from governance.services import bpm, process_monitoring
 
     ancestors = []
     parent_id = process.parent_id
@@ -672,8 +677,6 @@ def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
 def _supplier_ledger(request, supplier) -> dict | None:
     """Net committed, recognized and paid to the supplier in the ledger the user reads."""
     from core.module_access import availability_for_request
-    from core.navigation import can_read_navigation
-    from governance.models import FinancialEntryType, net_financial_amount
     from governance.services.finance import entries_for
 
     if not availability_for_request(request).enabled("finance") or not can_read_navigation(

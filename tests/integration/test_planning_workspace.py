@@ -35,7 +35,6 @@ from governance.services.planning import (
     consolidate_need_campaign,
     decide_plan_revision,
     ensure_need_alignment_editor,
-    ensure_need_campaign_collecting,
     plan_content_issues,
     schedule_planning_alerts,
     set_need_disposition,
@@ -44,6 +43,7 @@ from governance.services.planning import (
     triage_need,
     withdraw_plan_revision,
 )
+from governance.services.planning_access import ensure_need_campaign_collecting
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _approved_foundation as _approved_foundation

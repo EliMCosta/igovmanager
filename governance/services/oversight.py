@@ -37,7 +37,11 @@ from governance.models import (
     TopologyReachability,
 )
 from governance.services.contracts import ensure_contract_open
-from governance.services.topology import impacted_business_services, impacted_it_processes
+from governance.services.topology import (
+    impacted_business_services,
+    impacted_it_processes,
+    scoped_topology_nodes,
+)
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
@@ -85,7 +89,7 @@ def _ensure_contract_measurements_visible(review: ContractPerformanceReview, use
 
 
 def visible_contract_reviews(queryset, user, visible_unit_ids: set[str] | None):
-    from governance.services.planning import visible_indicator_measurements_for_units
+    from governance.services.planning_access import visible_indicator_measurements_for_units
 
     measurements = IndicatorMeasurement.objects.all()
     if visible_unit_ids is not None:
@@ -182,8 +186,6 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
         )
     if any(node.unit_id and node.unit_id != change.unit_id for node in targets):
         raise ValidationError(gettext("All targets with defined unit must belong to the unit of change."))
-
-    from governance.services.topology import scoped_topology_nodes
 
     visible_nodes = scoped_topology_nodes(actor, roles=CHANGE_WRITE_ROLES)
     impacted = {}

@@ -1,6 +1,7 @@
 from copy import copy
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.urls import reverse
 from django.utils.translation import gettext
 from rest_framework import serializers
 
@@ -120,8 +121,6 @@ class GLPIWebhookSubscriptionSerializer(serializers.ModelSerializer):
     webhook_url = serializers.SerializerMethodField()
 
     def get_webhook_url(self, obj) -> str:
-        from django.urls import reverse
-
         return reverse("integrations:glpi-subscription-webhook", args=[obj.connection_id, obj.pk])
 
     class Meta:

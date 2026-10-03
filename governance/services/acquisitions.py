@@ -45,9 +45,10 @@ from governance.models import (
     PlanningNeed,
     PlanningProcurement,
     ProcurementLot,
+    action_lineage,
 )
 from governance.services import planning_value
-from governance.services.planning import (
+from governance.services.planning_access import (
     _has_cycle_capability,
     can_view_cycle,
     ensure_cycle_manager,
@@ -643,7 +644,8 @@ def parent_for(actor, kind, pk, *, write=False):
             raise PermissionDenied
         return parent
     if kind == "need":
-        from governance.services.planning import ensure_need_campaign_collecting, ensure_need_contributor
+        from governance.services.planning import ensure_need_contributor
+        from governance.services.planning_access import ensure_need_campaign_collecting
 
         if not current_availability().allows(("planning-cycles",)):
             raise PermissionDenied
@@ -808,8 +810,6 @@ def _lineage(item):
 
 def _check_sources(actor, item, lot, classification, unit, sources):
     """Validate planned quantities consolidated into one lot item."""
-    from governance.services.planning_assurance import action_lineage
-
     if not sources:
         raise ValidationError(_("Link at least one planned item to the lot item."))
     if not (unit or "").strip():

@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -448,8 +448,6 @@ def summary(item):
 
 def totals(queryset):
     """Separate stages and units/currencies; never sum a procurement chain."""
-    from django.db.models import Count, Sum
-
     result = []
     plans = queryset.filter(contract__isnull=True, lot__isnull=True).exclude(
         action__plan_revision__state="SUPERSEDED"

@@ -46,6 +46,7 @@ from governance.models import (
     IndicatorMeasurement,
     MeasurementComputation,
     OperationalMeasure,
+    PerformanceIndicator,
     PlanningDecision,
     PlanningGate,
     ProcessDefinition,
@@ -877,7 +878,6 @@ def institutional_population(process):
 @transaction.atomic
 def prepare_measurement(indicator, actor, period_start: date, period_end: date) -> IndicatorMeasurement:
     """Draft a measurement from observed executions; review and approval follow the existing workflow."""
-    from governance.models import PerformanceIndicator
     from governance.services.oversight import INDICATOR_WRITE_ROLES, _require_action
 
     indicator = (

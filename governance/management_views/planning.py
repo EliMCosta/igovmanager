@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from urllib.parse import urlencode
+from uuid import UUID
 
 from django import forms
 from django.contrib import messages
@@ -27,6 +29,7 @@ from django.views.decorators.http import require_POST
 
 from core.localization import localized_date
 from core.models import (
+    AuditEvent,
     CapabilityCode,
     OrganizationUnit,
 )
@@ -95,6 +98,7 @@ from governance.models import (
     PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
     PlanningCycle,
+    PlanningDecision,
     PlanningFoundationRevision,
     PlanningFoundationSection,
     PlanningFoundationState,
@@ -137,7 +141,7 @@ from governance.models import (
 from governance.planning_value_models import PlanningResourceEnvelope, PlanningStrategicReference
 from governance.services.objectives import objective_catalog
 from governance.services.planning import (
-    can_view_cycle,
+    carry_over_action_updates,
     clone_annual_cycle,
     close_need_campaign,
     configure_plan_organization,
@@ -148,11 +152,10 @@ from governance.services.planning import (
     decide_monitoring_period,
     decide_plan_revision,
     decide_work_plan,
-    ensure_cycle_manager,
+    defer_needs_below_rank,
     ensure_cycle_update_scope,
     ensure_monitor_contributor,
     ensure_need_alignment_editor,
-    ensure_need_campaign_collecting,
     ensure_need_contributor,
     initialize_cycle,
     need_contributor_units,
@@ -163,8 +166,8 @@ from governance.services.planning import (
     plan_revision_source,
     register_legacy_plan,
     save_monitoring_lessons,
-    scoped_planning_cycles,
     score_need,
+    set_need_disposition,
     set_planning_indicator_measurement,
     submit_inventory,
     submit_monitoring_period,
@@ -174,9 +177,15 @@ from governance.services.planning import (
     sync_indicator_commitment,
     triage_need,
     upload_signed_artifact,
-    visible_indicator_measurements,
     withdraw_artifact,
     withdraw_plan_revision,
+)
+from governance.services.planning_access import (
+    can_view_cycle,
+    ensure_cycle_manager,
+    ensure_need_campaign_collecting,
+    scoped_planning_cycles,
+    visible_indicator_measurements,
 )
 
 
@@ -210,8 +219,6 @@ def _planning_perspective(request, plan, section=None):
 
 
 def _monitoring_return_url(request, period):
-    from urllib.parse import urlencode
-
     from governance.services.planning_workspace import monitoring_context
 
     _planning_perspective(request, period.plan_revision.plan, "execution")
@@ -222,8 +229,6 @@ def _monitoring_return_url(request, period):
 
 
 def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundation=None, plan=None) -> str:
-    from uuid import UUID
-
     from governance.services.planning_workspace import cycle_url
 
     if revision is None and request.GET.get("revision"):
@@ -260,8 +265,6 @@ def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundati
 
 @navigation_read_required("planning")
 def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
-    from uuid import UUID
-
     from governance.services.planning_workspace import cycle_url
 
     request.planning_perspective = perspective
@@ -1786,8 +1789,6 @@ def planning_plan_withdraw(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="create")
 def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
-    from django import forms
-
     cycle = get_object_or_404(PlanningCycle, pk=pk)
     ensure_cycle_manager(request.user, cycle)
 
@@ -2011,8 +2012,6 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def planning_decision_evidence(request: HttpRequest, pk) -> HttpResponse:
-    from governance.models import PlanningDecision
-
     decision = get_object_or_404(PlanningDecision, pk=pk)
     cycle = (
         decision.foundation.cycle
@@ -2329,7 +2328,6 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
 @require_POST
 def planning_monitoring_carry_over(request: HttpRequest, pk) -> HttpResponse:
     from core.bulk import report_bulk
-    from governance.services.planning import carry_over_action_updates
     from governance.services.planning_workspace import monitoring_targets
 
     period = get_object_or_404(
@@ -2428,7 +2426,6 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def planning_need_defer_below(request, revision_pk):
     from core.bulk import report_bulk
-    from governance.services.planning import defer_needs_below_rank
     from governance.services.planning_workspace import visible
 
     revision = get_object_or_404(
@@ -2461,8 +2458,6 @@ def planning_need_defer_below(request, revision_pk):
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="update")
 @require_POST
 def planning_need_disposition(request, revision_pk, need_pk):
-    from governance.services.planning import set_need_disposition
-
     revision = get_object_or_404(ICTPlanRevision, pk=revision_pk)
     need = get_object_or_404(PlanningNeed, pk=need_pk)
     try:
@@ -2482,7 +2477,6 @@ def planning_need_disposition(request, revision_pk, need_pk):
 @login_required
 def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) -> HttpResponse:
     """XLSX of one of a plan revision's annexes: needs inventory, action, personnel, budget or risk plan."""
-    from core.models import AuditEvent
     from governance.services import planning_spreadsheets as sheets
 
     builders = {
@@ -2512,7 +2506,6 @@ def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) 
     response = HttpResponse(
         content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
-    from django.utils.http import content_disposition_header
 
     filename = f"govtic-{revision.plan.code}-r{revision.revision}-{kind}.xlsx"
     response["Content-Disposition"] = content_disposition_header(True, filename)
@@ -2580,7 +2573,6 @@ def planning_need_import(request: HttpRequest, campaign_pk) -> HttpResponse:
 def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
     """Score every accepted need against every criterion on one grid."""
     from core.bulk import report_bulk, run_bulk
-    from governance.services.planning import score_need
     from governance.services.planning_workspace import visible
 
     campaign = get_object_or_404(

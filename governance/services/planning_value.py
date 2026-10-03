@@ -11,11 +11,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset, unit_tree
 from core.review import record_transition
 from governance import models as m
 from governance.performance import MET, evaluate
-from governance.services import planning
+from governance.services import planning_access
 from governance.services.scoped_records import apply_scoped_values
 
 RESOURCES = {
@@ -132,7 +132,7 @@ def related(actor, model):
         return model.objects.filter(active=True)
     if model is m.IndicatorMeasurement:
         indicators = scope_queryset(m.PerformanceIndicator.objects.all(), actor)
-        return planning.visible_indicator_measurements(
+        return planning_access.visible_indicator_measurements(
             model.objects.filter(indicator__in=indicators, state="APPROVED"), actor
         )
     from governance.service_management_api import related_queryset
@@ -334,8 +334,8 @@ def adopt_demand(actor, demand, campaign, code):
     demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
     require(actor, demand)
     cycle = campaign.foundation.cycle
-    planning.ensure_cycle_manager(actor, cycle, action="create")
-    planning.ensure_need_campaign_collecting(campaign)
+    planning_access.ensure_cycle_manager(actor, cycle, action="create")
+    planning_access.ensure_need_campaign_collecting(campaign)
     if demand.state in {"SATISFIED", "WITHDRAWN"}:
         raise ValidationError(_("Reopen this demand before proposing another commitment."))
     if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=demand.unit_id).exists():
@@ -521,7 +521,7 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
             indicator=measurement.indicator,
             plan_revision__start_date__lte=measurement.period_end,
         ).distinct()
-        commitments = planning.visible_indicator_commitments(commitments, actor)
+        commitments = planning_access.visible_indicator_commitments(commitments, actor)
         targets = {(item.target_value, item.definition_snapshot["direction"]["code"]) for item in commitments}
         if not targets and subject.operational_benefit_id:
             benefit = subject.operational_benefit
@@ -610,7 +610,7 @@ def lock_plan_demands(revision):
     return list(
         m.PlanningDemand.objects.select_for_update()
         .filter(
-            pk__in=m.PlanningNeed.objects.filter(pk__in=planning.covered_needs(revision)).values(
+            pk__in=m.PlanningNeed.objects.filter(pk__in=planning_access.covered_needs(revision)).values(
                 "inventory_item_id"
             )
         )
@@ -650,7 +650,7 @@ def traceability(actor, demand):
     for action in actions:
         links = projects.filter(planning_action_links__action=action).distinct()
         updates = action.progress_updates.filter(period__state="APPROVED").order_by("-period__period_end")
-        restricted = planning.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
+        restricted = planning_access.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
         rows.append(
             {
                 "action": action,
@@ -659,7 +659,7 @@ def traceability(actor, demand):
                 "objective": shown(action.strategic_objective, restricted),
                 "projects": list(links),
                 "official": updates.first(),
-                "url": planning._planning_cycle_link(
+                "url": planning_access._planning_cycle_link(
                     action.plan_revision.plan.cycle_id, "plan", revision=action.plan_revision_id
                 ),
             }
@@ -669,17 +669,17 @@ def traceability(actor, demand):
 
 def resource_position(revision, *, public=False, restricted=True):
     rows = []
-    for envelope in planning._visible(
+    for envelope in planning_access._visible(
         m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).select_related("unit"),
         public=public,
         restricted=restricted,
     ):
-        actions = planning._visible(
+        actions = planning_access._visible(
             m.PlanningAction.objects.filter(plan_revision=revision, execution_unit=envelope.unit),
             public=public,
             restricted=restricted,
         )
-        budgets = planning._visible(
+        budgets = planning_access._visible(
             m.PlanningBudgetItem.objects.filter(
                 plan_revision=revision, fiscal_year=envelope.fiscal_year, action__in=actions
             ),
@@ -707,7 +707,7 @@ def resource_position(revision, *, public=False, restricted=True):
             actions.filter(
                 planned_start__year=envelope.fiscal_year, estimated_person_days__isnull=True
             ).exists()
-            or planning._visible(
+            or planning_access._visible(
                 m.PlanningBudgetItem.objects.filter(
                     plan_revision=revision, fiscal_year=envelope.fiscal_year, action__isnull=True
                 ),
@@ -863,8 +863,6 @@ def _conclude_procurement(actor, procurement):
 
 def award_unit_ids(procurement) -> set[str]:
     """Units whose contracts may receive the procurement's lots: the need units and those below them."""
-    from core.permissions import unit_tree
-
     units = {procurement.demand.unit_id, *procurement.participating_demands.values_list("unit_id", flat=True)}
     return unit_tree().descendant_ids(unit for unit in units if unit)
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.db import connection
 from django.urls import Resolver404, resolve, reverse
 from django.utils.translation import gettext, gettext_lazy
 
@@ -221,8 +222,6 @@ def invalidate_module_availability(instance):
 
 
 def current_availability():
-    from django.db import connection
-
     from core.models import ModuleConfiguration
 
     snapshot = _read_availability.get()

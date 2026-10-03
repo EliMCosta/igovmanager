@@ -4,7 +4,9 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -18,6 +20,7 @@ from core.semver_forms import SuccessorVersionForm
 from governance.grc_forms import (
     CorrespondenceForm,
     GRCReportForm,
+    GRCReportProfileForm,
     ReferralForm,
     ReturnForm,
     TreatmentTaskForm,
@@ -49,13 +52,9 @@ def institutional_program(request):
     rows = risks.visible_risks(request.user).filter(program=program).select_related("unit", "owner")
     query = request.GET.get("q", "").strip()
     if query:
-        from django.db.models import Q
-
         rows = rows.filter(
             Q(title__icontains=query) | Q(institutional_id__icontains=query) | Q(code__icontains=query)
         )
-    from django.core.paginator import Paginator
-    from django.db.models import Q
 
     triage = (
         risks.visible_risks(request.user)
@@ -173,9 +172,6 @@ def referral_download(request, pk):
 
 @login_required
 def report_list(request):
-    from django.core.paginator import Paginator
-    from django.db.models import Q
-
     query, state = request.GET.get("q", "").strip(), request.GET.get("state", "")
     queryset = GRCReport.objects.select_related("unit", "program", "created_by")
     if query:
@@ -386,7 +382,6 @@ def correspondence_download(request, pk):
 @login_required
 def profile_edit(request, pk):
     from core.review import record_transition
-    from governance.grc_forms import GRCReportProfileForm
 
     profile = get_object_or_404(GRCReportProfile, pk=pk)
     reports.ensure_report_access(request.user, profile)

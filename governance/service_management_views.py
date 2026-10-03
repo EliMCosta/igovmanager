@@ -1,3 +1,4 @@
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django import forms
@@ -9,11 +10,12 @@ from django.db import models
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
-from core.models import CapabilityCode
+from core.models import AuditEvent, CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from core.review import record_transition
@@ -65,9 +67,6 @@ def workspace(request, kind="improvements"):
     can_create = kind not in {"operations", "reviews"} and has_action_capability(
         request.user, services.CAPABILITIES[model], "create"
     )
-    from datetime import timedelta
-
-    from django.utils import timezone
 
     from governance.services.service_outcomes import agreement_coverage, improvement_queue, outcomes
 
@@ -276,7 +275,6 @@ def detail(request, kind, pk):
                 return redirect(request.path)
             except ValidationError as exc:
                 action_form.add_error(None, exc)
-    from core.models import AuditEvent
 
     history = AuditEvent.objects.filter(object_type=obj._meta.label_lower, object_id=str(obj.pk)).order_by(
         "-occurred_at"

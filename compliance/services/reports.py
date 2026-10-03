@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import prefetch_related_objects
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext
 from weasyprint import HTML
@@ -305,8 +306,6 @@ def _csv_content(snapshot: dict) -> bytes:
 
 
 def _pdf_content(snapshot: dict) -> bytes:
-    from django.template.loader import render_to_string
-
     html = render_to_string("exports/compliance_report_pdf.html", {"snapshot": snapshot})
     return HTML(string=html).write_pdf()
 

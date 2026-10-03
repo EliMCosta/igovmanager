@@ -18,7 +18,7 @@ from governance import models as m
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import architecture as arch
-from governance.services import planning
+from governance.services import planning_access
 from governance.services import planning_assurance as service
 from governance.services.planning_workspace import cycle_url
 
@@ -154,7 +154,7 @@ def workspace(request, pk):
             and allowed(service.team, request.user, revision),
             "can_consolidate": allowed(service.team, request.user, revision, consolidate=True),
             "can_configure_authority": allowed(
-                planning.ensure_cycle_manager, request.user, revision.plan.cycle
+                planning_access.ensure_cycle_manager, request.user, revision.plan.cycle
             ),
             "scenarios": arch.visible(request.user, m.ArchitectureScenario).filter(plan_revision=revision),
             "actions": service.related(request.user, m.PlanningAction).filter(plan_revision=revision),
@@ -332,9 +332,9 @@ def allocation(request, procurement_pk, pk=None):
 @login_required
 def authority(request, pk):
     plan = get_object_or_404(
-        m.ICTPlan.objects.filter(cycle__in=planning.scoped_planning_cycles(request.user)), pk=pk
+        m.ICTPlan.objects.filter(cycle__in=planning_access.scoped_planning_cycles(request.user)), pk=pk
     )
-    planning.ensure_cycle_manager(request.user, plan.cycle)
+    planning_access.ensure_cycle_manager(request.user, plan.cycle)
     revision = None
     if request.GET.get("revision"):
         try:
@@ -377,8 +377,8 @@ def authority(request, pk):
 
 @login_required
 def tactical(request, pk):
-    cycle = get_object_or_404(planning.scoped_planning_cycles(request.user), pk=pk)
-    planning.ensure_cycle_manager(request.user, cycle, action="create")
+    cycle = get_object_or_404(planning_access.scoped_planning_cycles(request.user), pk=pk)
+    planning_access.ensure_cycle_manager(request.user, cycle, action="create")
 
     class TacticalForm(CommandForm):
         code = forms.CharField(label=_("Plan code"), max_length=60)

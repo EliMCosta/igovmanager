@@ -3,15 +3,18 @@ from __future__ import annotations
 import io
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from openpyxl import Workbook
 from weasyprint import HTML
 
-from core.localization import format_date, format_money
-from core.models import CapabilityCode
+from core.localization import format_date, format_money, locale_snapshot, snapshot_locale
+from core.models import BackgroundJob, CapabilityCode
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
@@ -47,8 +50,6 @@ HEADERS = [
 
 
 def export_contract_queryset(user, *, unit_id="", parameters=None):
-    from django.db.models import Q
-
     from governance.services.contracts import filter_contracts
 
     parameters = parameters or {}
@@ -166,8 +167,6 @@ def _pdf(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes
 
 
 def generate_export(export: ExportRequest) -> ExportRequest:
-    from core.localization import locale_snapshot, snapshot_locale
-
     with snapshot_locale(export.parameters.get("locale") or locale_snapshot()):
         return _generate_export(export)
 
@@ -269,11 +268,7 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
 
 @transaction.atomic
 def request_export(*, actor, format, unit_id="", scope=None, filters=None, resource="CONTRACTS"):
-    from django.contrib.auth import get_user_model
-    from django.core.exceptions import PermissionDenied, ValidationError
-
     from core.admission import AdmissionLimited
-    from core.models import BackgroundJob
     from governance.services.export_registry import RESOURCES
 
     if resource != "CONTRACTS":
@@ -339,8 +334,6 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
 
 
 def _enqueue(export, actor):
-    from core.models import BackgroundJob
-
     job, _ = BackgroundJob.enqueue(
         "export.generate", {"export_id": str(export.pk)}, unique_key=f"export:{export.pk}", priority=60
     )

@@ -10,7 +10,7 @@ from rest_framework import decorators, mixins, permissions, response, serializer
 from governance import models as m
 from governance.scoped_serializers import redact_relations, scope_relation_fields
 from governance.services import planning_value as services
-from governance.services.planning import scoped_planning_cycles
+from governance.services.planning_access import scoped_planning_cycles
 
 
 def run(fn, *args, **kwargs):

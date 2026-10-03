@@ -389,7 +389,7 @@ def suggested_group_dates(actor, group):
             ).values_list("project_id", flat=True)
         )
         if group.planning_plan_id:
-            from governance.services.planning import can_view_cycle, scoped_planning_cycles
+            from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
             from .models import PlanningActionProjectLink
 

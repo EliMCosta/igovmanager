@@ -37,7 +37,7 @@ from compliance.models import (
 )
 from core.semver import validate as validate_semver
 from core.semver_api import SemVerSerializerMixin
-from governance.models import GuidingDocumentKind, GuidingDocumentRevision
+from governance.models import GovernanceRisk, GuidingDocumentKind, GuidingDocumentRevision
 from governance.portfolio_serializers import PortfolioReferencesMixin
 
 
@@ -377,7 +377,6 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
     def validate_risks(self, risks):
         from core.permissions import authorized_queryset
-        from governance.models import GovernanceRisk
 
         visible = authorized_queryset(GovernanceRisk.objects.all(), self.context["request"].user)
         from governance.services.institutional_risks import central_manager

@@ -51,9 +51,7 @@ from governance.models import (
     RenewalState,
     RiskPolicy,
 )
-from governance.services.planning import (
-    visible_indicator_measurements_for_units,
-)
+from governance.services.planning_access import visible_indicator_measurements_for_units
 
 ATTENTION_HORIZON_DAYS = 30
 

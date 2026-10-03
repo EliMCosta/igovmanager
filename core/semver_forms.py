@@ -3,7 +3,7 @@ import json
 from django import forms
 from django.utils.translation import gettext_lazy
 
-from core.semver import INITIAL_VERSION, PATTERN, automatic, validate
+from core.semver import INITIAL_VERSION, PATTERN, automatic, suggest, validate
 
 VERSION_HELP = gettext_lazy(
     "The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately."
@@ -82,8 +82,6 @@ class SuccessorVersionForm(forms.Form):
     semver = SemVerField()
 
     def __init__(self, *args, origin, existing=(), **kwargs):
-        from core.semver import suggest
-
         super().__init__(*args, **kwargs)
         values = list(existing)
         self.initial["semver"] = suggest(

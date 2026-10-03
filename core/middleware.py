@@ -4,14 +4,18 @@ import uuid
 from collections.abc import Callable
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import translation
+from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
+from django.utils.translation.trans_real import parse_accept_lang_header
 
 from .audit import audit_actor_id, audit_request_id, audit_source
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
@@ -27,8 +31,6 @@ class ModuleAvailabilityMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        from django.shortcuts import render
-
         from core.module_access import availability_for_request, route_requirements
 
         requirements = route_requirements(request.resolver_match)
@@ -83,8 +85,6 @@ class RequestContextMiddleware:
             audit_source.reset(source_token)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        from django.shortcuts import render
-
         if getattr(request, "analysis_error", False):
             if request.path.startswith("/api/"):
                 return JsonResponse({"detail": gettext("Invalid analysis scope.")}, status=400)
@@ -239,11 +239,6 @@ class OrganizationLocaleMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        from django.conf import settings
-        from django.utils import translation
-        from django.utils.cache import patch_vary_headers
-        from django.utils.translation.trans_real import parse_accept_lang_header
-
         from core.localization import organization_locale
         from core.models import GovernanceSettings, UserIdentity
 

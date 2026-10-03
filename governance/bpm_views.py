@@ -2,6 +2,7 @@
 
 import json
 from datetime import timedelta
+from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
 from django import forms
@@ -15,7 +16,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
-from core.models import CapabilityCode
+from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
@@ -248,8 +249,6 @@ def start(request, pk):
 
 @login_required
 def launch(request):
-    from urllib.parse import urlencode
-
     source = get_object_or_404(
         bpm.related(request.user, bpm.target_model("project")), pk=query_uuid(request, "project")
     )
@@ -430,7 +429,6 @@ def detail(request, pk):
         }
         for op, label in actions
     ]
-    from core.models import AuditEvent
 
     return render(
         request,

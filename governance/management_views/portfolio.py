@@ -178,8 +178,6 @@ def portfolio_form(request, pk=None, *, kind):
     if record:
         _check_action_unit(request.user, record.unit_id, action, capability)
     elif not has_action_capability(request.user, capability, action):
-        from django.core.exceptions import PermissionDenied
-
         raise PermissionDenied
     form = form_class(request.POST or None, instance=record)
     _limit_form_units(form, request.user, capability, action=action)

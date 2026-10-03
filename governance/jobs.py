@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from smtplib import SMTPRecipientsRefused
 from urllib.parse import urljoin
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.db import transaction
 from django.urls import reverse
 from django.utils.translation import gettext
 
 from core.jobs import job_handler
 from core.localization import organization_locale, organization_settings, user_language
 from core.models import EmailState, Notification
-from governance.models import ExportRequest, ICTPlanRevision, ImportBatch
+from governance.models import ExportRequest, GRCReport, ICTPlanRevision, ImportBatch
 from governance.services.contracts import schedule_renewal_alerts
 from governance.services.exports import generate_export
 from governance.services.guiding_documents import schedule_guiding_document_alerts
@@ -36,9 +39,6 @@ def service_management_collect_evidence(payload):
 
 @job_handler("service_management.rollback")
 def service_management_rollback(payload):
-    from django.core.exceptions import ValidationError
-    from django.db import transaction
-
     from governance.services.releases import lock_releases, start_execution
     from governance.services.service_management import authorization_blockers
     from integrations.release_models import ReleaseExecution
@@ -141,8 +141,6 @@ def send_notification_email(payload: dict) -> dict:
 @job_handler("notification.digest")
 def send_notification_digests(payload: dict) -> dict:
     """One e-mail per person with the notifications they chose to receive as a daily digest."""
-    from collections import defaultdict
-
     pending = defaultdict(list)
     for notification in (
         Notification.objects.filter(email_state=EmailState.DIGEST)
@@ -218,7 +216,6 @@ def export_generate(payload: dict) -> dict:
 
 @job_handler("grc.report.generate")
 def grc_report_generate(payload):
-    from governance.models import GRCReport
     from governance.services.grc_reports import generate_report
 
     report = generate_report(GRCReport.objects.get(pk=payload["report_id"]))

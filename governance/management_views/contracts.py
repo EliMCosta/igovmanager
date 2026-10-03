@@ -71,8 +71,13 @@ from governance.services import planning_value
 from governance.services.contracts import (
     close_contract,
     close_contract_warnings,
+    contract_budget_items,
+    contract_budget_rows,
     ensure_contract_open,
+    filter_contracts,
+    financial_warnings,
     reopen_contract,
+    scoped_suppliers,
 )
 from governance.services.dashboard import (
     _with_contract_renewal_state,
@@ -87,9 +92,7 @@ from governance.services.oversight import (
     submit_contract_review,
     visible_contract_reviews,
 )
-from governance.services.planning import (
-    visible_indicator_measurements_for_units,
-)
+from governance.services.planning_access import visible_indicator_measurements_for_units
 
 CONTRACT_SORT_FIELDS = {"end": "current_end_date", "value": "current_value"}
 
@@ -105,7 +108,6 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         today=today,
         settings=renewal_settings,
     )
-    from governance.services.contracts import filter_contracts
 
     queryset, selected_filters = filter_contracts(queryset, request.user, request.GET, today=today)
     query, state, horizon, focus = (selected_filters[key] for key in ("query", "state", "horizon", "focus"))
@@ -294,7 +296,6 @@ def contract_create(request: HttpRequest) -> HttpResponse:
 @login_required
 def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.management_views.finance import contract_schedule_context
-    from governance.services.contracts import contract_budget_rows, scoped_suppliers
 
     visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
     contract = get_object_or_404(
@@ -517,7 +518,6 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
     except (ContractPerformanceReview.DoesNotExist, ValidationError, ValueError):
         return None
     today = timezone.localdate()
-    from governance.services.contracts import contract_budget_items
 
     items = list(contract_budget_items(contract, today.year)[:2])
     return {
@@ -540,8 +540,6 @@ def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
 
 
 def financial_consistency_warnings(contract) -> list[str]:
-    from governance.services.contracts import financial_warnings
-
     return financial_warnings(
         contract.committed_amount, contract.settled_amount, contract.paid_amount, contract.available_balance
     )

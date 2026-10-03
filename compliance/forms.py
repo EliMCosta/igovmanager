@@ -42,7 +42,7 @@ from compliance.models import (
 )
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import action_capability_candidates
+from core.permissions import action_capability_candidates, authorized_queryset
 from core.review import reviewer_queryset
 from core.semver_forms import SemVerField
 from governance.models import (
@@ -1147,7 +1147,6 @@ class RiskLinkForm(forms.Form):
 
     def __init__(self, *args, program=None, finding=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from core.permissions import authorized_queryset
 
         queryset = (
             authorized_queryset(GovernanceRisk.objects.all(), user) if user else GovernanceRisk.objects.none()

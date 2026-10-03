@@ -2,7 +2,9 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
+from django.http import Http404
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -218,8 +220,6 @@ def has_nonproject_execution(action):
 
 def consolidated_effort(actor, actions, *, start=None, end=None):
     """Each visible task/time entry contributes once, even when actions share execution."""
-    from django.db.models import Sum
-
     from .models import TaskTimeEntry
     from .permissions import can_view_project_detail
     from .planning import project_references
@@ -269,9 +269,6 @@ def planning_link_required(task):
 
 
 def task_planning_context(actor, task):
-    from django.http import Http404
-    from django.urls import reverse
-
     from governance.services.pdca import action_authorized
 
     rows = []

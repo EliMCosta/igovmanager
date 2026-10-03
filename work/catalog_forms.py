@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from django import forms
+from django.template.loader import render_to_string
 from django.utils.translation import gettext, gettext_lazy
 
 from work.catalog_links import configuration_links, visible_releases, visible_versions
@@ -21,8 +22,6 @@ class CatalogLinksWidget(forms.Widget):
         self.restricted = False
 
     def render(self, name, value, attrs=None, renderer=None):
-        from django.template.loader import render_to_string
-
         return render_to_string(self.template_name, self.get_context(name, value, attrs))
 
     def value_from_datadict(self, data, files, name):

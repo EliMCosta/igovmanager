@@ -11,16 +11,24 @@ from hashlib import sha256
 from math import ceil
 from types import SimpleNamespace
 
+from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
-from core.permissions import has_action_capability
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    action_capability_candidates,
+    globally_scoped,
+    has_action_capability,
+    permitted_unit_ids,
+)
 
 from .models import (
     TERMINAL_PROJECT_STATUSES,
@@ -380,8 +388,6 @@ def execution_start(task):
         target = event.metadata.get("to") if event.event_type in {"STATUS_CHANGED", "SOURCE_CLOSED"} else None
         previous = event.metadata.get("from")
         if "policy_version" in event.metadata:
-            from datetime import date
-
             value = event.metadata.get("execution_start")
             started = date.fromisoformat(value) if value else None
             unstarted = event.metadata["execution_unstarted"]
@@ -1256,13 +1262,6 @@ def resource_queryset(kind, project):
 
 
 def can_reference(actor, obj):
-    from core.permissions import (
-        GOVERNANCE_READ_CAPABILITIES,
-        globally_scoped,
-        has_action_capability,
-        permitted_unit_ids,
-    )
-
     if not any(
         has_action_capability(actor, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
     ):
@@ -1342,8 +1341,6 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     obj.save()
     persist_calculation(actor, project, calculation)
     if isinstance(obj, ProjectChange) and not instance:
-        from django.urls import reverse
-
         from .services import _notify
 
         for decider in change_deciders(obj):
@@ -1388,10 +1385,6 @@ def can_decide_change(user, change) -> bool:
 
 
 def change_deciders(change):
-    from django.contrib.auth import get_user_model
-
-    from core.permissions import action_capability_candidates
-
     project = change.project
     people = {project.manager_id, project.created_by_id} - {None, change.created_by_id}
     approvers = (
@@ -1479,7 +1472,6 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         gettext("Request for a decided change."),
         {"change": str(change.pk), "state": change.state, "justification": justification},
     )
-    from django.urls import reverse
 
     from .services import _notify
 

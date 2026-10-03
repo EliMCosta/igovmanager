@@ -7,6 +7,8 @@ than retroactively refusing them; callers can use observed_source_event for that
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -121,8 +123,6 @@ def source_policy(task):
 
 def source_started(task):
     """Persisted source state is evidence of an existing execution, including legacy work."""
-    from django.apps import apps
-
     model, pk, _key = source_identity(task)
     try:
         cls = apps.get_model(model)
@@ -181,7 +181,6 @@ def guard_source_save(sender, instance, raw=False, update_fields=None, **kwargs)
     if label in CONTEXT_MODELS or label == "governance.processcycle" or label.startswith("core."):
         return
     # Historical migration models must never query the current schema.
-    from django.apps import apps
 
     if sender is not apps.get_model(label):
         return
@@ -245,8 +244,6 @@ def record_source_save(sender, instance, **kwargs):
 
 def observed_source_event(instance):
     """Record a deviation for an already-observed external fact without rejecting synchronization."""
-    from django.core.exceptions import ValidationError
-
     from core.review import record_transition
     from governance.services.pdca import require_actions
     from work.execution import task_actions

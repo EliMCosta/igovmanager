@@ -3,6 +3,8 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.http import Http404
+from django.urls import reverse
 from django.utils.translation import gettext
 
 from core.permissions import authorized_queryset
@@ -18,8 +20,6 @@ def approach_defaults(approach):
 
 
 def require_project_view(project, view):
-    from django.http import Http404
-
     if view in {"gantt", "kanban"} and not getattr(project, f"{view}_enabled"):
         raise Http404(gettext("This view is disabled in project Settings."))
 
@@ -151,7 +151,6 @@ def planning_issues(project):
     """
     if project.status not in {"PLANNED", "COMPLETED"} or not project.pk:
         return []
-    from django.urls import reverse
 
     from core.issues import Issue
     from governance.services import pdca

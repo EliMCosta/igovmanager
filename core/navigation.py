@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from functools import wraps
 from urllib.parse import urlsplit, urlunsplit
+from uuid import UUID
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -14,6 +15,7 @@ from core.models import CONFIGURATION_CAPABILITIES, CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     CapabilityGrants,
+    authorized_queryset,
     has_action_capability,
     is_configuration_capability,
 )
@@ -2370,7 +2372,6 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
 
 def _architecture_navigation(request, match, breadcrumbs):
-    from core.permissions import has_action_capability
     from governance.services.architecture import RESOURCES
 
     route = match.url_name
@@ -2795,9 +2796,6 @@ for _value_route in (
 
 def compatible_scope_filter(request, path, key, values, scope):
     """Retain dependent IDs only when authorized and still inside the new scope."""
-    from uuid import UUID
-
-    from core.permissions import authorized_queryset
     from core.unit_scope import available_management_units
 
     try:

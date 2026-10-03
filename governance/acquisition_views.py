@@ -1,5 +1,6 @@
 import csv
 import io
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from django.contrib import messages
@@ -17,18 +18,35 @@ from django.utils.translation import gettext as _
 from core.list_filters import PAGE_SIZE
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
-from governance.acquisition_forms import CatalogForm, ItemForm, ProfileForm, UploadForm
+from governance.acquisition_forms import (
+    AcceptanceForm,
+    CatalogForm,
+    ConsumptionForm,
+    ContractCeilingForm,
+    ItemForm,
+    OperationForm,
+    ProfileForm,
+    ReversalForm,
+    SupplyTermsForm,
+    UploadForm,
+)
 from governance.acquisition_models import (
+    QUALIFICATION_FIELDS,
     AcquisitionAcceptance,
     AcquisitionCatalog,
     AcquisitionCatalogItem,
     AcquisitionCatalogVersion,
     AcquisitionClassification,
     AcquisitionCompatibility,
+    AcquisitionConsumption,
+    AcquisitionContractCeiling,
     AcquisitionImportProfile,
     AcquisitionItem,
+    AcquisitionItemSource,
+    AcquisitionOperation,
+    AcquisitionSupplyTerms,
 )
-from governance.models import PlanningAction
+from governance.models import PlanningAction, action_lineage
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 
@@ -282,7 +300,6 @@ def items(request):
     )
     page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = service.attach_current(page.object_list)
-    from governance.acquisition_models import AcquisitionOperation
 
     for record in page.object_list:
         record.operation_label = AcquisitionOperation.Status(record.operational_status).label
@@ -338,7 +355,7 @@ def item_edit(request, pk=None):
         item.original_item = selected
     form = ItemForm(request.POST or None, instance=item)
     if kind == "contract":
-        from governance.acquisition_models import BOUND_FIELDS, QUALIFICATION_FIELDS
+        from governance.acquisition_models import BOUND_FIELDS
 
         for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS):
             form.fields.pop(field, None)
@@ -361,7 +378,7 @@ def item_edit(request, pk=None):
         else None
     )
     if selected_planned and kind == "action" and request.method != "POST":
-        from governance.acquisition_models import BOUND_FIELDS, QUALIFICATION_FIELDS
+        from governance.acquisition_models import BOUND_FIELDS
 
         for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS):
             form.initial[field] = getattr(selected_planned, field)
@@ -421,9 +438,6 @@ def item_edit(request, pk=None):
 
 def _lot_candidates(request, item, lot, selected):
     """Approved planned items allocated to the lot's procurement, with the same classification."""
-    from governance.acquisition_models import AcquisitionItemSource
-    from governance.services.planning_assurance import action_lineage
-
     allowed = set()
     for action in PlanningAction.objects.filter(procurement_allocations__procurement=lot.procurement_id):
         allowed |= action_lineage(action)
@@ -445,8 +459,6 @@ def _lot_candidates(request, item, lot, selected):
 
 
 def _posted_sources(request, candidates):
-    from decimal import Decimal, InvalidOperation
-
     rows = []
     for candidate in candidates:
         raw = request.POST.get(f"source_{candidate.pk}", "").strip().replace(",", ".")
@@ -543,7 +555,6 @@ def item_detail(request, pk):
     if history not in sources:
         raise Http404
     rows = sources[history].select_related("created_by").order_by("-effective_on", "-created_at")
-    from governance.acquisition_models import QUALIFICATION_FIELDS
 
     # Contract items keep the qualification of the planned source they fulfil.
     qualified = (
@@ -609,21 +620,6 @@ def item_detail(request, pk):
 
 @catalog_view
 def execution_command(request, pk, operation):
-    from governance.acquisition_forms import (
-        AcceptanceForm,
-        ConsumptionForm,
-        ContractCeilingForm,
-        OperationForm,
-        ReversalForm,
-        SupplyTermsForm,
-    )
-    from governance.acquisition_models import (
-        AcquisitionConsumption,
-        AcquisitionContractCeiling,
-        AcquisitionOperation,
-        AcquisitionSupplyTerms,
-    )
-
     item = get_object_or_404(service.scoped_items(request.user), pk=pk)
     configs = {
         "supply-terms": (

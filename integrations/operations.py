@@ -3,18 +3,26 @@
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 
-from core.models import CapabilityCode
-from core.permissions import has_action_capability
+from core.models import BackgroundJob, CapabilityCode
+from core.permissions import authorized_queryset, has_action_capability
 from core.review import record_transition
 from governance.service_management_models import ServiceImprovement
-from governance.services.service_management import digest
-from integrations.operational_models import OperationalRecord, OperationalReferral, OperationalRule
+from governance.services.service_management import digest, ingest_observation
+from integrations.operational_models import (
+    OperationalRecord,
+    OperationalReferral,
+    OperationalRule,
+    OperationalUpdate,
+)
 
 
 def source_date(value):
@@ -97,8 +105,6 @@ def import_record(connection, external_type, item):
 
 
 def candidate_stages(record):
-    from django.db.models import Q
-
     from governance.release_models import ReleaseStage
 
     if record.kind != "INCIDENT" or not record.opened_at:
@@ -190,8 +196,6 @@ def evaluate_rules(record):
 
 
 def import_service_measurement(record):
-    from governance.services.service_management import ingest_observation
-
     if (
         not record.service_id
         or not record.resolved_at
@@ -225,7 +229,6 @@ def import_service_measurement(record):
 
 @transaction.atomic
 def refer_to_change(*, actor, record, change):
-    from core.permissions import authorized_queryset
     from governance.models import ChangeAssessment
 
     record = OperationalRecord.objects.select_for_update().get(pk=record.pk)
@@ -251,12 +254,6 @@ def refer_to_change(*, actor, record, change):
 
 
 def queue_change_update(change):
-    from django.conf import settings
-    from django.urls import reverse
-
-    from core.models import BackgroundJob
-    from integrations.operational_models import OperationalUpdate
-
     for record in OperationalRecord.objects.filter(change=change):
         content = f"GovTIC {change.external_reference}: {change.status}\n{settings.RELEASE_CALLBACK_BASE_URL.rstrip('/')}{reverse('management:change-detail', args=[change.pk])}"
         key = digest(
@@ -288,7 +285,6 @@ def queue_change_update(change):
 
 def send_governance_update(update_id):
     from integrations.glpi import GLPIError, LegacyGLPIClient, close_client
-    from integrations.operational_models import OperationalUpdate
 
     with transaction.atomic():
         item = (
@@ -316,7 +312,6 @@ def send_governance_update(update_id):
     marker = f"[GovTIC:{item.event_key}]"
     try:
         path = f"{item.record.external_type}/{item.record.external_id}/ITILFollowup"
-        from django.conf import settings
 
         for page in range(settings.GLPI_SYNC_MAX_PAGES):
             entries = client.list(path, start=page * 200, limit=200)

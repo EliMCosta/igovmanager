@@ -129,7 +129,7 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
             group_transitions=_group_transitions(subject) if kind in {"program", "portfolio"} else [],
         )
         if kind == "portfolio" and subject.planning_plan_id:
-            from governance.services.planning import scoped_planning_cycles
+            from governance.services.planning_access import scoped_planning_cycles
 
             if scoped_planning_cycles(request.user).filter(pk=subject.planning_plan.cycle_id).exists():
                 context["planning_plan"] = subject.planning_plan

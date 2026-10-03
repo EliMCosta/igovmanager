@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import wraps
+from uuid import UUID
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -8,7 +9,8 @@ from django.core.paginator import Paginator
 from django.db.models import (
     Q,
 )
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
+from django.shortcuts import get_object_or_404
 
 from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
@@ -207,10 +209,6 @@ def _process_creation_context(form, request, *capabilities):
     """Bind a contextual related record to an authorized process."""
     if not request.GET.get("process"):
         return None
-    from uuid import UUID
-
-    from django.http import Http404
-    from django.shortcuts import get_object_or_404
 
     try:
         pk = UUID(request.GET["process"])

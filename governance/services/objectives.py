@@ -15,7 +15,7 @@ from governance.models import (
     ObjectiveStatus,
     PlanningVisibility,
 )
-from governance.services.planning import can_view_cycle, scoped_planning_cycles
+from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
 
 def _definition_queryset(user):

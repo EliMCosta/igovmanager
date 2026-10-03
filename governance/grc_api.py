@@ -1,5 +1,7 @@
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import decorators, response, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -9,7 +11,13 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.semver_api import SemVerSerializerMixin
 from governance import grc_views
-from governance.models import GRCReport, GRCReportProfile, RiskManagementProgram, RiskTreatmentReferral
+from governance.models import (
+    GovernanceRisk,
+    GRCReport,
+    GRCReportProfile,
+    RiskManagementProgram,
+    RiskTreatmentReferral,
+)
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
 
@@ -51,8 +59,6 @@ class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def include(self, request, pk=None):
-        from governance.models import GovernanceRisk
-
         self.get_object()
         if not risks.central_manager(request.user):
             raise PermissionDenied
@@ -231,8 +237,6 @@ class GRCReportViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
-        from django.contrib.auth import get_user_model
-
         reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
         try:
             item = reports.submit_report(self.get_object(), request.user, reviewer)
@@ -304,8 +308,6 @@ class ProfileSerializer(StrictSerializer):
         read_only_fields = ["id", "owner"]
 
     def validate(self, attrs):
-        from django.utils import timezone
-
         values = {
             f: attrs.get(f, getattr(self.instance or GRCReportProfile(), f))
             for f in ("program", "unit", "kind", "cadence", "columns", "filters")

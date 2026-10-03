@@ -14,7 +14,7 @@ from core.module_access import availability_for_request, require_modules
 from core.permissions import direction_read_scope, has_action_capability
 from core.semver import parse
 from governance import release_api as api
-from governance.release_models import DeploymentState, ItemVersion
+from governance.release_models import DeploymentState, ItemVersion, VersionDependency
 from governance.services import releases as services
 
 TARGETS = {
@@ -117,7 +117,6 @@ def version_context(request, version):
 
 
 def related_version(record):
-    from governance.release_models import VersionDependency
     from work.release_models import ReleaseDelivery, VersionProject
 
     if isinstance(record, ItemVersion):

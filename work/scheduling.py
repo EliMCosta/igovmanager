@@ -3,9 +3,11 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, timedelta
+from uuid import UUID
 
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import QuerySet
 from django.utils.translation import gettext
 
 from .models import Project, Task, TaskDependency
@@ -198,9 +200,6 @@ def review_mutation(
     def serialized(value):
         if isinstance(value, dict):
             return {k: serialized(v) for k, v in value.items()}
-        from uuid import UUID
-
-        from django.db.models import QuerySet
 
         if isinstance(value, UUID):
             return str(value)

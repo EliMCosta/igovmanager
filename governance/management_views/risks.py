@@ -65,6 +65,7 @@ from governance.models import (
 from governance.services.export_registry import can_export
 from governance.services.risks import (
     approve_risk_policy,
+    can_manage_risk,
     ensure_risk_treatment_owner,
     record_risk_snapshot,
     risk_control_posture,
@@ -519,7 +520,6 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from governance.services.institutional_risks import central_manager
     from governance.services.planning_value import can_refer
-    from governance.services.risks import can_manage_risk
 
     return render(
         request,

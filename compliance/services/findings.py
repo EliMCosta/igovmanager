@@ -10,7 +10,10 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
+    AssessmentState,
     ComplianceFinding,
+    ConformityResult,
+    ControlAssessment,
     DeadlineExtensionStatus,
     ExternalAuditEngagement,
     ExternalAuditEngagementStatus,
@@ -23,6 +26,7 @@ from compliance.models import (
     FindingResponseStatus,
     FindingSeverity,
     RiskDisposition,
+    SCFControl,
 )
 from compliance.permissions import (
     can_coordinate_findings,
@@ -687,8 +691,6 @@ def finding_verifications(findings) -> dict:
     all conforming → verified; any partial or nonconforming → not verified. With no later
     assessment yet, a finding whose actions are all done is awaiting verification.
     """
-    from compliance.models import AssessmentState, ConformityResult, ControlAssessment
-
     findings = list(findings)
     if not findings:
         return {}
@@ -763,8 +765,6 @@ def link_finding_controls(finding: ComplianceFinding, actor, controls) -> Compli
 
 
 def finding_control_choices(finding):
-    from compliance.models import SCFControl
-
     baseline_id = finding.program.current_baseline_id
     if not baseline_id:
         return SCFControl.objects.none()

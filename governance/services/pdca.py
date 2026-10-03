@@ -480,7 +480,7 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
     from compliance.permissions import can_manage_program
     from compliance.services.programs import rebuild_baseline_controls
     from core.review import record_transition
-    from governance.services.planning import ensure_cycle_manager
+    from governance.services.planning_access import ensure_cycle_manager
 
     revision = m.ICTPlanRevision.objects.select_for_update().get(pk=revision.pk)
     baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
@@ -519,7 +519,7 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
 def request_authorization(*, actor, action, justification, scope, regularize_by):
     from core.review import notify, record_transition
     from governance.services.grc_work import pending_task
-    from governance.services.planning import ensure_cycle_manager
+    from governance.services.planning_access import ensure_cycle_manager
     from governance.services.planning_workspace import recorders
 
     action = (
@@ -866,7 +866,7 @@ def schedule_authorization_alerts():
 
 
 def baseline_references(baseline, user):
-    from governance.services.planning import can_view_cycle, scoped_planning_cycles
+    from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
     items = baseline.planning_commitments.filter(
         plan_revision__plan__cycle__in=scoped_planning_cycles(user)
@@ -884,7 +884,7 @@ def baseline_references(baseline, user):
 
 
 def governance_attention(user, *, cycles, today=None):
-    from governance.services.planning import can_view_cycle
+    from governance.services.planning_access import can_view_cycle
 
     today = today or timezone.localdate()
     cycles = list(cycles)

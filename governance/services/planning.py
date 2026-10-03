@@ -27,14 +27,11 @@ from core.issues import Issue
 from core.localization import localized_choice_label, localized_date, organization_settings, validate_money
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import (
-    GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
-    globally_scoped,
     has_action_capability,
     permitted_unit_ids,
 )
 from core.review import notify, record_transition
-from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     Contract,
     GuidingDocumentRevisionState,
@@ -91,9 +88,12 @@ from governance.models import (
     PlanningPrinciple,
     PlanningPriorityCriterion,
     PlanningReferenceDocument,
+    PlanningResourceEnvelope,
     PlanningRisk,
     PlanningScope,
+    PlanningSolution,
     PlanningStakeholder,
+    PlanningStrategicReference,
     PlanningStrategicTheme,
     PlanningSWOTItem,
     PlanningTacticalObjective,
@@ -105,6 +105,21 @@ from governance.models import (
 )
 from governance.services import pdca
 from governance.services.files import inspect_safe_pdf
+from governance.services.planning_access import (
+    _has_cycle_capability,
+    _has_cycle_contributor_capability,
+    _has_planning_capability,
+    _is_cycle_team_member,
+    _planning_action,
+    _planning_cycle_link,
+    _visible,
+    can_view_cycle,
+    covered_needs,
+    cycle_unit_ids,
+    ensure_cycle_manager,
+    ensure_need_campaign_collecting,
+    visible_indicator_measurements,
+)
 
 AUTOMATIC_RANK_REASON = gettext_lazy("Classification calculated automatically.")
 
@@ -139,40 +154,8 @@ def _json_ready(payload: Any) -> Any:
     return json.loads(json.dumps(payload, ensure_ascii=False, default=_value))
 
 
-def _planning_action(capability: str) -> str:
-    return {
-        "manage": "update",
-        "contribute": "create",
-        "approve": "approve",
-        "monitor": "update",
-    }.get(str(capability).rsplit(".", 1)[-1], "read")
-
-
-def _has_planning_capability(
-    user,
-    capability: str,
-    *,
-    unit_id=None,
-    action: str | None = None,
-) -> bool:
-    return has_action_capability(
-        user,
-        capability,
-        action or _planning_action(capability),
-        unit_id=None if unit_id is None else str(unit_id),
-    )
-
-
 def _user_name(user) -> str:
     return user.get_full_name() or user.get_username()
-
-
-def _visible(queryset, *, public: bool, restricted: bool = True):
-    if public:
-        return queryset.filter(visibility=PlanningVisibility.PUBLIC)
-    if not restricted:
-        return queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
-    return queryset
 
 
 def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> list[dict]:
@@ -212,13 +195,6 @@ def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> li
         for need in implicit
     ]
     return rows
-
-
-def covered_needs(revision):
-    """Needs met by a plan action or a personnel action of the revision."""
-    return PlanningNeed.objects.filter(
-        Q(planning_actions__plan_revision=revision) | Q(planning_personnel_actions__plan_revision=revision)
-    ).values("pk")
 
 
 def _narrative(
@@ -324,131 +300,6 @@ def _plan_content_hash(revision: ICTPlanRevision) -> str:
     return _hash(payload)
 
 
-def cycle_unit_ids(cycle: PlanningCycle) -> set[str]:
-    if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return set()
-    return {str(pk) for pk in cycle.covered_units.values_list("pk", flat=True)}
-
-
-def _has_cycle_capability(
-    user,
-    cycle: PlanningCycle,
-    capability: str,
-    *,
-    action: str | None = None,
-) -> bool:
-    if not user.is_authenticated:
-        return False
-    if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return _has_planning_capability(user, capability, unit_id="", action=action)
-    unit_ids = cycle_unit_ids(cycle)
-    return bool(unit_ids) and all(
-        _has_planning_capability(user, capability, unit_id=unit_id, action=action) for unit_id in unit_ids
-    )
-
-
-def _has_cycle_contributor_capability(
-    user,
-    cycle: PlanningCycle,
-    *,
-    action: str = "create",
-) -> bool:
-    if not user.is_authenticated:
-        return False
-    if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return _has_planning_capability(
-            user,
-            CapabilityCode.PLANNING_CONTRIBUTE,
-            action=action,
-        )
-    return any(
-        _has_planning_capability(
-            user,
-            CapabilityCode.PLANNING_CONTRIBUTE,
-            unit_id=unit_id,
-            action=action,
-        )
-        for unit_id in cycle_unit_ids(cycle)
-    )
-
-
-def _is_cycle_team_member(user, cycle: PlanningCycle) -> bool:
-    return PlanningTeamMember.objects.filter(cycle=cycle, user=user, active=True).exists()
-
-
-def can_view_cycle(user, cycle: PlanningCycle, *, restricted: bool = False) -> bool:
-    if not user.is_authenticated:
-        return False
-    if restricted:
-        return bool(
-            any(
-                has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
-            )
-            and (
-                _is_cycle_team_member(user, cycle)
-                or cycle.preparation_body.members.filter(pk=user.pk).exists()
-                or cycle.inventory_body.members.filter(pk=user.pk).exists()
-                or cycle.final_body.members.filter(pk=user.pk).exists()
-                or user.pk
-                in {
-                    cycle.preparation_body.chair_id,
-                    cycle.inventory_body.chair_id,
-                    cycle.final_body.chair_id,
-                }
-            )
-        )
-    if _is_cycle_team_member(user, cycle) and any(
-        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
-    ):
-        return True
-    if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
-        return True
-    visible_units = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
-    if cycle.scope == PlanningScope.INSTITUTIONAL:
-        return bool(visible_units)
-    return bool(visible_units.intersection(cycle_unit_ids(cycle)))
-
-
-def scoped_planning_cycles(user):
-    if not user.is_authenticated:
-        return planning_cycles_for_units(user, set(), None)
-    if not any(
-        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
-    ):
-        return PlanningCycle.objects.none()
-    unit_ids = (
-        None
-        if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
-        else permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
-    )
-    return planning_cycles_for_units(user, unit_ids, active_unit_scope(user))
-
-
-def planning_cycles_for_units(user, unit_ids, scope):
-    queryset = PlanningCycle.objects.select_related(
-        "template", "owner", "preparation_body", "inventory_body", "final_body", "current_foundation"
-    ).prefetch_related("covered_units", "team_memberships__user")
-    if not user.is_authenticated:
-        return queryset.none()
-    if not any(
-        has_action_capability(user, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
-    ):
-        return queryset.none()
-    if unit_ids is None:
-        authorized = queryset
-    else:
-        authorization = Q(team_memberships__user=user, team_memberships__active=True)
-        if unit_ids:
-            authorization |= Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=unit_ids)
-        authorized = queryset.filter(authorization).distinct()
-    if scope is not None:
-        remember_collection(authorized, "covered_units", "planning")
-        authorized = authorized.filter(
-            partition_query(scope, "covered_units", "planning", scope.content)
-        ).distinct()
-    return authorized
-
-
 def planning_cycles_in_attention(queryset, *, today=None):
     """Use the same review criteria in the cycle list and executive dashboard."""
     horizon = (today or timezone.localdate()) + timedelta(days=30)
@@ -470,29 +321,6 @@ def planning_cycles_in_attention(queryset, *, today=None):
         )
         | Q(plans__current_revision__next_review__lte=horizon)
     ).distinct()
-
-
-def _planning_cycle_visibility_ids(user) -> tuple[set, set]:
-    cycles = list(scoped_planning_cycles(user))
-    visible_ids = {cycle.pk for cycle in cycles}
-    restricted_ids = {cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)}
-    return visible_ids, restricted_ids
-
-
-def visible_indicator_commitments(queryset, user):
-    cycle_ids, restricted_cycle_ids = _planning_cycle_visibility_ids(user)
-    return queryset.filter(plan_revision__plan__cycle_id__in=cycle_ids).filter(
-        Q(
-            visibility__in=[
-                PlanningVisibility.PUBLIC,
-                PlanningVisibility.INTERNAL,
-            ]
-        )
-        | Q(
-            visibility=PlanningVisibility.RESTRICTED,
-            plan_revision__plan__cycle_id__in=restricted_cycle_ids,
-        )
-    )
 
 
 def reusable_indicator_measurements(queryset, commitment):
@@ -518,98 +346,6 @@ def reusable_indicator_measurements(queryset, commitment):
             )
         )
     ).distinct()
-
-
-def visible_indicator_measurements(queryset, user):
-    if not user.is_authenticated:
-        return queryset.none()
-    if not any(
-        has_action_capability(user, capability, "read")
-        for capability in (
-            CapabilityCode.INDICATORS_MANAGE,
-            CapabilityCode.INDICATORS_REVIEW,
-        )
-    ):
-        return queryset.none()
-    visible_unit_ids = (
-        None
-        if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES)
-        else permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
-    )
-    return visible_indicator_measurements_for_units(queryset, user, visible_unit_ids)
-
-
-def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: set[str] | None):
-    if not user.is_authenticated:
-        return queryset.none()
-    if not any(
-        has_action_capability(user, capability, "read")
-        for capability in (
-            CapabilityCode.INDICATORS_MANAGE,
-            CapabilityCode.INDICATORS_REVIEW,
-        )
-    ):
-        return queryset.none()
-    source_cycle = "source_monitoring_period__plan_revision__plan__cycle"
-    if visible_unit_ids is None:
-        visible_cycle = Q(source_monitoring_period__isnull=False)
-    else:
-        visible_cycle = Q(
-            **{
-                f"{source_cycle}__team_memberships__user": user,
-                f"{source_cycle}__team_memberships__active": True,
-            }
-        )
-        if visible_unit_ids:
-            visible_cycle |= Q(**{f"{source_cycle}__scope": PlanningScope.INSTITUTIONAL})
-            visible_cycle |= Q(**{f"{source_cycle}__covered_units__id__in": visible_unit_ids})
-
-    restricted_cycle = (
-        Q(
-            **{
-                f"{source_cycle}__team_memberships__user": user,
-                f"{source_cycle}__team_memberships__active": True,
-            }
-        )
-        | Q(**{f"{source_cycle}__preparation_body__members": user})
-        | Q(**{f"{source_cycle}__inventory_body__members": user})
-        | Q(**{f"{source_cycle}__final_body__members": user})
-        | Q(**{f"{source_cycle}__preparation_body__chair": user})
-        | Q(**{f"{source_cycle}__inventory_body__chair": user})
-        | Q(**{f"{source_cycle}__final_body__chair": user})
-    )
-
-    return queryset.filter(
-        Q(source_monitoring_period__isnull=True)
-        | (
-            visible_cycle
-            & Q(planning_links__period_id=F("source_monitoring_period_id"))
-            & (
-                Q(
-                    planning_links__commitment__visibility__in=[
-                        PlanningVisibility.PUBLIC,
-                        PlanningVisibility.INTERNAL,
-                    ]
-                )
-                | (
-                    Q(planning_links__commitment__visibility=(PlanningVisibility.RESTRICTED))
-                    & restricted_cycle
-                )
-            )
-        )
-    ).distinct()
-
-
-def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") -> None:
-    if not _has_cycle_capability(
-        user,
-        cycle,
-        CapabilityCode.PLANNING_MANAGE,
-        action=action,
-    ):
-        raise PermissionDenied(gettext("You cannot elaborate planning in this scope."))
-    if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
-        raise PermissionDenied(gettext("You're not part of the team of this cycle."))
 
 
 def _has_requested_cycle_scope(
@@ -747,20 +483,6 @@ def need_contributor_units(user, campaign: PlanningNeedCampaign):
     )
 
 
-def ensure_need_campaign_collecting(campaign: PlanningNeedCampaign, *, need=None) -> None:
-    if (
-        need is not None
-        and need.state == PlanningNeedState.RETURNED
-        and need.submitted_at
-        and campaign.state in {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}
-    ):
-        return
-    if campaign.state != PlanningNeedCampaignState.OPEN:
-        raise ValidationError(gettext("The campaign is not open."))
-    if not (campaign.starts_on <= timezone.localdate() <= campaign.ends_on):
-        raise ValidationError(gettext("The deadline for contributing to this campaign is closed."))
-
-
 def ensure_need_alignment_editor(user, need):
     cycle = need.campaign.foundation.cycle
     if need.state == PlanningNeedState.SUBMITTED:
@@ -777,15 +499,6 @@ def ensure_need_alignment_editor(user, need):
         ensure_need_campaign_collecting(need.campaign, need=need)
     if need.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(user, cycle, restricted=True):
         raise PermissionDenied(gettext("The need is restricted."))
-
-
-def _planning_cycle_link(cycle_id, tab: str, revision=None, foundation=None) -> str:
-    from governance.services.planning_workspace import cycle_url
-
-    section = tab if tab in {"strategy", "actions", "resources", "approvals"} else None
-    return cycle_url(
-        cycle_id, "plan" if section else tab, revision=revision, section=section, foundation=foundation
-    )
 
 
 def _validate_cycle_scope(cycle: PlanningCycle) -> None:
@@ -1463,8 +1176,10 @@ def plan_payload(
     live: bool = True,
 ) -> dict:
     from governance.acquisition_models import AcquisitionItem
+    from governance.services import planning_assurance, planning_tactical
     from governance.services.acquisitions import action_snapshot
     from governance.services.action_alignment import alignment_payload
+    from governance.services.planning_value import plan_solution_choices, resource_position
 
     if revision.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW} and revision.snapshot:
         if _hash(revision.snapshot) != revision.snapshot_sha256:
@@ -1596,8 +1311,6 @@ def plan_payload(
         if revision.foundation_id
         else {}
     )
-    from governance.models import PlanningStrategicReference
-    from governance.services.planning_value import plan_solution_choices, resource_position
 
     solution_choices = plan_solution_choices(revision, public=public, restricted=restricted)
     visible_solution_ids = {row["id"] for row in solution_choices}
@@ -1611,7 +1324,6 @@ def plan_payload(
     )
     if public:
         references = references.filter(document_revision__document__visibility="PUBLISHABLE")
-    from governance.services import planning_assurance, planning_tactical
 
     # Live contract data and expenditure classes: frozen in the snapshot for the PDF but kept out of
     # the content hash (live=False), so later catalog or contract changes do not invalidate submissions.
@@ -2601,6 +2313,8 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
 
 @transaction.atomic
 def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
+    from governance.services.planning_value import ensure_inventory_entry
+
     campaign_id = PlanningNeed.objects.values_list("campaign_id", flat=True).get(pk=need.pk)
     PlanningNeedCampaign.objects.select_for_update().get(pk=campaign_id)
     need = (
@@ -2614,8 +2328,6 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
         raise ValidationError(gettext("The need is not editable."))
-    from governance.services.planning_value import ensure_inventory_entry
-
     ensure_inventory_entry(need)
     need.state = PlanningNeedState.SUBMITTED
     submission_time = timezone.now()
@@ -3123,10 +2835,9 @@ def plan_content_issues(
     lock_objectives: bool = False,
 ) -> list[str]:
     from governance.services import planning_assurance
+    from governance.services.planning_value import resource_position
 
     errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
-    from governance.models import PlanningResourceEnvelope, PlanningStrategicReference
-    from governance.services.planning_value import resource_position
 
     for reference in PlanningStrategicReference.objects.filter(plan_revision=revision).select_related(
         "document_revision__document"
@@ -3832,6 +3543,8 @@ def _approval_reuse_decisions(predecessor):
 
 
 def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
+    from governance.services.planning_value import mark_plan_demands
+
     predecessor = revision.predecessor
     decisions = _approval_reuse_decisions(predecessor)
     if decisions is None:
@@ -3874,8 +3587,6 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
     _retarget_dependent_tactical(revision, actor, carry_unchanged=True)
     _queue_plan_artifacts(revision)
     create_monitoring_periods(revision)
-    from governance.services.planning_value import mark_plan_demands
-
     mark_plan_demands(revision)
     record_transition(
         revision,
@@ -3889,6 +3600,7 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
 @transaction.atomic
 def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanRevision:
     from governance.services import architecture
+    from governance.services.planning_value import lock_plan_demands
 
     architecture.lock()
     revision = (
@@ -3900,8 +3612,6 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
         raise ValidationError(gettext("The revision of the plan is not editable."))
     pdca.lock_management_definitions(revision)
-    from governance.services.planning_value import lock_plan_demands
-
     lock_plan_demands(revision)
     _validate_plan_content(revision, lock_objectives=True)
     current_hash = _plan_content_hash(revision)
@@ -3967,7 +3677,8 @@ def decide_plan_revision(
     evidence_url: str = "",
     expected_state: str | None = None,
 ) -> ICTPlanRevision:
-    from governance.services import architecture
+    from governance.services import architecture, planning_assurance
+    from governance.services.planning_value import lock_plan_demands, mark_plan_demands
 
     architecture.lock()
     revision = (
@@ -3993,8 +3704,6 @@ def decide_plan_revision(
         raise ValidationError(gettext("Only the assigned decision recorder may record the deliberation."))
     _validate_decision_recorder(actor, revision.submitted_by, revision.plan.cycle, body)
     pdca.lock_management_definitions(revision)
-    from governance.services.planning_value import lock_plan_demands
-
     lock_plan_demands(revision)
     if outcome == PlanningDecisionOutcome.APPROVED:
         _validate_plan_content(revision, lock_objectives=True)
@@ -4097,8 +3806,6 @@ def decide_plan_revision(
         revision.plan.save(update_fields=["current_revision", "updated_at"])
         _queue_plan_artifacts(revision)
         create_monitoring_periods(revision)
-        from governance.services.planning_value import mark_plan_demands
-
         mark_plan_demands(revision)
         _retarget_dependent_tactical(revision, actor)
     notify(
@@ -5251,8 +4958,6 @@ def _clone_plan_contents(
         )
         goal_map[item.pk] = goal
 
-    from governance.models import PlanningSolution
-
     solution_map, option_map = {}, {}
     for original in PlanningSolution.objects.filter(plan_revision=source):
         cloned = _clone_row(
@@ -5349,7 +5054,6 @@ def _clone_plan_contents(
             plan_revision_id=target.pk,
             action_id=action_map[item.action_id].pk if item.action_id else None,
         )
-    from governance.models import PlanningResourceEnvelope, PlanningStrategicReference
 
     for item in PlanningResourceEnvelope.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)

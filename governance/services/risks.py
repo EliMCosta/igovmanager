@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -9,12 +11,13 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     ComplianceFinding,
+    ComplianceProgram,
     ConformityResult,
     ProgramControl,
 )
 from compliance.services.dashboard import effective_control_rows
-from core.models import AuditEvent, CapabilityCode, NotificationSeverity
-from core.permissions import has_action_capability, scope_queryset
+from core.models import AuditEvent, CapabilityCode, NotificationSeverity, Role, RoleAssignment
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset, unit_tree
 from core.review import notify, reviewer_queryset
 from governance.models import (
     GovernanceRisk,
@@ -475,8 +478,6 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
             "finding_count": finding_count,
         }
 
-    from compliance.models import ComplianceProgram
-
     programs = ComplianceProgram.objects.filter(pk__in={control.baseline.program_id for control in controls})
     rows = {
         row["program_control"].pk: row
@@ -537,12 +538,6 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
 
 
 def eligible_risk_owners(unit_id=None, *, any_unit=False):
-    from django.contrib.auth import get_user_model
-    from django.db.models import Q
-
-    from core.models import Role, RoleAssignment
-    from core.permissions import action_capability_candidates, unit_tree
-
     roles = action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "read")
     scope = Q() if any_unit else Q(unit__isnull=True)
     if unit_id and not any_unit:

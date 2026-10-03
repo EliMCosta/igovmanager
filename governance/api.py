@@ -236,6 +236,7 @@ from governance.services.oversight import (
     assess_change,
     cancel_continuity_exercise,
     cancel_decision,
+    close_change,
     complete_continuity_exercise,
     complete_supplier_action,
     decide_change,
@@ -258,7 +259,6 @@ from governance.services.oversight import (
     visible_contract_reviews,
 )
 from governance.services.planning import (
-    can_view_cycle,
     clone_annual_cycle,
     close_need_campaign,
     configure_plan_organization,
@@ -269,19 +269,17 @@ from governance.services.planning import (
     decide_monitoring_period,
     decide_plan_revision,
     decide_work_plan,
-    ensure_cycle_manager,
     ensure_cycle_update_scope,
     ensure_monitor_contributor,
     ensure_need_alignment_editor,
-    ensure_need_campaign_collecting,
     ensure_need_contributor,
     initialize_cycle,
     need_contributor_units,
     open_need_campaign,
     override_need_rank,
     register_legacy_plan,
-    scoped_planning_cycles,
     score_need,
+    set_need_disposition,
     set_planning_indicator_measurement,
     submit_inventory,
     submit_monitoring_period,
@@ -291,9 +289,15 @@ from governance.services.planning import (
     sync_indicator_commitment,
     triage_need,
     upload_signed_artifact,
+    withdraw_artifact,
+)
+from governance.services.planning_access import (
+    can_view_cycle,
+    ensure_cycle_manager,
+    ensure_need_campaign_collecting,
+    scoped_planning_cycles,
     visible_indicator_measurements,
     visible_indicator_measurements_for_units,
-    withdraw_artifact,
 )
 from governance.services.publication import (
     approve,
@@ -2942,8 +2946,6 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
         return self._decide(request, approve=False)
 
     def _close(self, request, outcome):
-        from governance.services.oversight import close_change
-
         try:
             change = close_change(
                 self.get_object(), request.user, outcome=outcome, notes=_request_reason(request)
@@ -4094,8 +4096,6 @@ class PlanningNeedDispositionViewSet(PlanningPlanContentViewSet):
     serializer_class = PlanningNeedDispositionSerializer
 
     def perform_create(self, serializer):
-        from governance.services.planning import set_need_disposition
-
         serializer.instance = set_need_disposition(
             serializer.validated_data["plan_revision"],
             serializer.validated_data["need"],
@@ -4105,8 +4105,6 @@ class PlanningNeedDispositionViewSet(PlanningPlanContentViewSet):
         )
 
     def perform_update(self, serializer):
-        from governance.services.planning import set_need_disposition
-
         item = serializer.instance
         serializer.instance = set_need_disposition(
             item.plan_revision,

@@ -10,7 +10,11 @@ from django.utils.translation import gettext as _
 from core.models import BackgroundJob
 from governance.release_models import Release, ReleaseStage
 from governance.services import releases
-from governance.services.service_management import authorization_blockers, consolidate_change
+from governance.services.service_management import (
+    authorization_blockers,
+    consolidate_change,
+    queue_execution_evidence,
+)
 from integrations.release_models import ReleaseExecution
 
 
@@ -149,7 +153,6 @@ def finish_activation(operation, data, actor=None):
         else _("Activation failed; the stage's previous state was restored."),
         stage,
     )
-    from governance.services.service_management import queue_execution_evidence
 
     queue_execution_evidence(operation)
     if (

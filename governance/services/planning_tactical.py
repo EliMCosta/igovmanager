@@ -14,18 +14,18 @@ from core.permissions import scope_queryset
 from governance import models as m
 from governance.acquisition_models import AcquisitionClassification, AcquisitionItem
 from governance.expense_nature import class_for, expenditure_classes
-from governance.services import planning
+from governance.services import planning, planning_access
 from governance.services.acquisitions import classification_path_hash
 
 
 def _actions(revision, restricted):
-    return planning._visible(
+    return planning_access._visible(
         m.PlanningAction.objects.filter(plan_revision=revision), public=False, restricted=restricted
     )
 
 
 def _budget_items(revision, restricted):
-    return planning._visible(
+    return planning_access._visible(
         m.PlanningBudgetItem.objects.filter(plan_revision=revision).select_related("action"),
         public=False,
         restricted=restricted,
@@ -193,7 +193,7 @@ def capacity_split(revision, *, restricted=True):
     ):
         person_days[unit_id, year] += days or 0
     rows = []
-    for envelope in planning._visible(
+    for envelope in planning_access._visible(
         m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).select_related("unit"),
         public=False,
         restricted=restricted,
@@ -221,7 +221,7 @@ def training_by_track(revision, *, restricted=True):
         dict(period.personnel_updates.values_list("personnel_action_id", "people_reached")) if period else {}
     )
     rows = {}
-    for action in planning._visible(
+    for action in planning_access._visible(
         m.PlanningPersonnelAction.objects.filter(
             plan_revision=revision, kind=m.PlanningPersonnelActionKind.TRAINING
         ).select_related("training_track"),
