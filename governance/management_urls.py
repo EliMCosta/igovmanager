@@ -1,6 +1,8 @@
-from django.urls import path
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy
 
 from compliance import catalog_views as compliance_catalog_views
+from core.navigation import BreadcrumbSpec, nav_path
 from governance import acquisition_views as acquisitions
 from governance import (
     architecture_views,
@@ -41,1535 +43,3626 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
-    path(
+    nav_path(
         "management/planning/solutions/<uuid:pk>/select/",
         solution_views.select,
         name="planning-solution-select",
+        item="tactical-planning",
     ),
-    path("tasks/flows/", flow_views.flow_run_list, name="flow-run-list"),
-    path("tasks/flows/<uuid:pk>/", flow_views.flow_run_detail, name="flow-run-detail"),
-    path("tasks/flows/<uuid:pk>/cancel/", flow_views.flow_run_cancel, name="flow-run-cancel"),
-    path(
+    nav_path(
+        "tasks/flows/",
+        flow_views.flow_run_list,
+        name="flow-run-list",
+        item="tasks",
+        label=gettext_lazy("Flows"),
+        list_destination=True,
+    ),
+    nav_path(
+        "tasks/flows/<uuid:pk>/",
+        flow_views.flow_run_detail,
+        name="flow-run-detail",
+        item="tasks",
+        label=gettext_lazy("Flow"),
+        label_source="run.subject_label",
+    ),
+    nav_path(
+        "tasks/flows/<uuid:pk>/cancel/", flow_views.flow_run_cancel, name="flow-run-cancel", item="tasks"
+    ),
+    nav_path(
         "tasks/flows/start/<slug:flow_type>/<str:subject_id>/",
         flow_views.flow_run_start,
         name="flow-run-start",
+        item="tasks",
+        label=gettext_lazy("Start flow"),
     ),
-    path("tasks/routines/", routine_views.routine_list, name="routine-list"),
-    path("tasks/routines/create/", routine_views.routine_edit, name="routine-create"),
-    path("tasks/routines/<uuid:pk>/", routine_views.routine_detail, name="routine-detail"),
-    path("tasks/routines/<uuid:pk>/edit/", routine_views.routine_edit, name="routine-edit"),
-    path("tasks/routines/<uuid:pk>/schedule/", routine_views.routine_schedule, name="routine-schedule"),
-    path("management/planning/", planning.planning_tactical_list, name="planning-tactical-list"),
-    path(
+    nav_path(
+        "tasks/routines/",
+        routine_views.routine_list,
+        name="routine-list",
+        item="tasks",
+        label=gettext_lazy("Routines"),
+        list_destination=True,
+    ),
+    nav_path(
+        "tasks/routines/create/",
+        routine_views.routine_edit,
+        name="routine-create",
+        item="tasks",
+        label=gettext_lazy("Routines"),
+    ),
+    nav_path(
+        "tasks/routines/<uuid:pk>/",
+        routine_views.routine_detail,
+        name="routine-detail",
+        item="tasks",
+        label=gettext_lazy("Routines"),
+    ),
+    nav_path(
+        "tasks/routines/<uuid:pk>/edit/",
+        routine_views.routine_edit,
+        name="routine-edit",
+        item="tasks",
+        label=gettext_lazy("Routines"),
+    ),
+    nav_path(
+        "tasks/routines/<uuid:pk>/schedule/",
+        routine_views.routine_schedule,
+        name="routine-schedule",
+        item="tasks",
+        label=gettext_lazy("Routines"),
+    ),
+    nav_path(
+        "management/planning/",
+        planning.planning_tactical_list,
+        name="planning-tactical-list",
+        item="tactical-planning",
+        list_destination=True,
+    ),
+    nav_path(
         "management/strategy/plans/<uuid:plan_pk>/",
         planning.planning_strategy_detail,
         name="planning-strategy-detail",
+        item="planning",
+        label_source="cycle.code",
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:plan_pk>/",
         planning.planning_tactical_detail,
         name="planning-tactical-detail",
+        item="tactical-planning",
+        label_source="cycle.code",
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:plan_pk>/next/",
         planning.planning_next_tactical,
         name="planning-next-tactical",
+        item="tactical-planning",
+        label=gettext_lazy("Create next tactical plan"),
     ),
-    path("", overview.index, name="index"),
-    path("portfolio/process-cycles/start/", bpm_views.launch, name="bpm-launch"),
-    path("portfolio/process-models/<uuid:pk>/context/", bpm_views.element_link, name="bpm-element-link"),
-    path("portfolio/processes/<uuid:pk>/bpm/", bpm_views.workspace, name="bpm-workspace"),
-    path("portfolio/processes/<uuid:pk>/bpm/start/", bpm_views.start, name="bpm-start"),
-    path("portfolio/process-cycles/<uuid:pk>/", bpm_views.detail, name="bpm-cycle"),
-    path("portfolio/process-cycles/<uuid:pk>/edit/", bpm_views.edit, name="bpm-edit"),
-    path("portfolio/process-cycles/<uuid:pk>/refer/<str:kind>/", bpm_views.referral, name="bpm-referral"),
-    path("portfolio/process-models/<uuid:pk>/", bpm_views.model, name="bpm-model"),
-    path("portfolio/process-models/<uuid:pk>/data/", bpm_views.model_data, name="bpm-model-data"),
-    path(
+    nav_path("", overview.index, name="index", item="index"),
+    nav_path(
+        "portfolio/process-cycles/start/",
+        bpm_views.launch,
+        name="bpm-launch",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/process-models/<uuid:pk>/context/",
+        bpm_views.element_link,
+        name="bpm-element-link",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/processes/<uuid:pk>/bpm/",
+        bpm_views.workspace,
+        name="bpm-workspace",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/processes/<uuid:pk>/bpm/start/",
+        bpm_views.start,
+        name="bpm-start",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/process-cycles/<uuid:pk>/",
+        bpm_views.detail,
+        name="bpm-cycle",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/process-cycles/<uuid:pk>/edit/",
+        bpm_views.edit,
+        name="bpm-edit",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/process-cycles/<uuid:pk>/refer/<str:kind>/",
+        bpm_views.referral,
+        name="bpm-referral",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/process-models/<uuid:pk>/",
+        bpm_views.model,
+        name="bpm-model",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
+        "portfolio/process-models/<uuid:pk>/data/",
+        bpm_views.model_data,
+        name="bpm-model-data",
+        item="processes",
+        label=gettext_lazy("Process improvement"),
+    ),
+    nav_path(
         "management/planning/cycles/<uuid:pk>/tactical/",
         planning_assurance_views.tactical,
         name="planning-tactical-create",
+        item="tactical-planning",
     ),
-    path(
+    nav_path(
         "management/planning/actions/<uuid:pk>/handover/",
         planning_assurance_views.handover,
         name="planning-handover",
+        item="tactical-planning",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/assurance/",
         planning_assurance_views.workspace,
         name="planning-assurance",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:revision_pk>/assessments/create/",
         planning_assurance_views.edit,
         name="planning-assessment-create",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:revision_pk>/assessments/<uuid:pk>/",
         planning_assurance_views.edit,
         name="planning-assessment-edit",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/assessments/<uuid:pk>/consolidate/",
         planning_assurance_views.consolidate,
         name="planning-assessment-consolidate",
+        item="tactical-planning",
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:pk>/authority/",
         planning_assurance_views.authority,
         name="planning-authority",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/procurements/<uuid:procurement_pk>/allocations/create/",
         planning_assurance_views.allocation,
         name="planning-allocation-create",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/procurements/<uuid:procurement_pk>/allocations/<uuid:pk>/",
         planning_assurance_views.allocation,
         name="planning-allocation-edit",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/procurements/<uuid:procurement_pk>/allocations/<uuid:pk>/delete/",
         planning_assurance_views.allocation_delete,
         name="planning-allocation-delete",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path("governance/architecture/", architecture_views.workspace, name="architecture"),
-    path("governance/architecture/matrices/", architecture_views.matrices, name="architecture-matrices"),
-    path("governance/architecture/graph/", architecture_views.graph, name="architecture-graph"),
-    path("governance/architecture/import/", architecture_views.import_records, name="architecture-import"),
-    path("governance/architecture/export/", architecture_views.export, name="architecture-export"),
-    path(
+    nav_path(
+        "governance/architecture/", architecture_views.workspace, name="architecture", item="architecture"
+    ),
+    nav_path(
+        "governance/architecture/matrices/",
+        architecture_views.matrices,
+        name="architecture-matrices",
+        item="architecture",
+    ),
+    nav_path(
+        "governance/architecture/graph/",
+        architecture_views.graph,
+        name="architecture-graph",
+        item="architecture",
+    ),
+    nav_path(
+        "governance/architecture/import/",
+        architecture_views.import_records,
+        name="architecture-import",
+        item="architecture",
+    ),
+    nav_path(
+        "governance/architecture/export/",
+        architecture_views.export,
+        name="architecture-export",
+        item="architecture",
+    ),
+    nav_path(
         "governance/architecture/capture/",
         architecture_views.command,
         {"operation": "capture"},
         name="architecture-capture",
+        item="architecture",
     ),
-    path("governance/architecture/<str:kind>/", architecture_views.workspace, name="architecture-list"),
-    path("governance/architecture/<str:kind>/create/", architecture_views.edit, name="architecture-create"),
-    path(
-        "governance/architecture/<str:kind>/<uuid:pk>/", architecture_views.detail, name="architecture-detail"
+    nav_path(
+        "governance/architecture/<str:kind>/",
+        architecture_views.workspace,
+        name="architecture-list",
+        item="architecture",
+        list_destination=True,
     ),
-    path(
+    nav_path(
+        "governance/architecture/<str:kind>/create/",
+        architecture_views.edit,
+        name="architecture-create",
+        item="architecture",
+    ),
+    nav_path(
+        "governance/architecture/<str:kind>/<uuid:pk>/",
+        architecture_views.detail,
+        name="architecture-detail",
+        item="architecture",
+    ),
+    nav_path(
         "governance/architecture/<str:kind>/<uuid:pk>/edit/",
         architecture_views.edit,
         name="architecture-edit",
+        item="architecture",
     ),
-    path(
+    nav_path(
         "governance/architecture/<str:kind>/<uuid:pk>/<str:operation>/",
         architecture_views.command,
         name="architecture-command",
+        item="architecture",
     ),
-    path("management/planning/value/<str:kind>/", planning_value_views.workspace, name="planning-value-list"),
-    path(
+    nav_path(
+        "management/planning/value/<str:kind>/",
+        planning_value_views.workspace,
+        name="planning-value-list",
+        item="tactical-planning",
+        local_item="planning-value",
+        list_destination=True,
+    ),
+    nav_path(
         "management/planning/value/<str:kind>/create/",
         planning_value_views.edit,
         name="planning-value-create",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/value/<str:kind>/<uuid:pk>/",
         planning_value_views.detail,
         name="planning-value-detail",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/value/<str:kind>/<uuid:pk>/edit/",
         planning_value_views.edit,
         name="planning-value-edit",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/demands/<uuid:pk>/<str:operation>/",
         planning_value_views.command,
         name="planning-value-command",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/lots/<uuid:pk>/<str:operation>/",
         planning_value_views.lot_command,
         name="planning-lot-command",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/referrals/<str:kind>/<uuid:pk>/",
         planning_value_views.refer,
         name="planning-value-refer",
+        item="tactical-planning",
+        local_item="planning-value",
     ),
-    path(
+    nav_path(
         "management/planning/benefits/<uuid:pk>/review/",
         planning_value_views.benefit_review,
         name="planning-benefit-review",
+        item="tactical-planning",
+        label=gettext_lazy("Service management"),
+        local_item="planning-value",
     ),
-    path("management/planning/profiles/<uuid:pk>/", planning_value_views.profile, name="planning-profile"),
-    path("management/service-management/", service_management_views.workspace, name="service-management"),
-    path(
+    nav_path(
+        "management/planning/profiles/<uuid:pk>/",
+        planning_value_views.profile,
+        name="planning-profile",
+        item="planning",
+        local_item="planning-cycles",
+    ),
+    nav_path(
+        "management/service-management/",
+        service_management_views.workspace,
+        name="service-management",
+        item="service-management",
+    ),
+    nav_path(
         "management/service-management/<str:kind>/",
         service_management_views.workspace,
         name="service-management-list",
+        item="service-management",
+        label=gettext_lazy("Service management"),
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "management/service-management/<str:kind>/create/",
         service_management_views.edit,
         name="service-management-create",
+        item="service-management",
+        label=gettext_lazy("Service management"),
     ),
-    path(
+    nav_path(
         "management/service-management/<str:kind>/<uuid:pk>/",
         service_management_views.detail,
         name="service-management-detail",
+        item="service-management",
+        label=gettext_lazy("Service management"),
     ),
-    path(
+    nav_path(
         "management/service-management/<str:kind>/<uuid:pk>/edit/",
         service_management_views.edit,
         name="service-management-edit",
+        item="service-management",
+        label=gettext_lazy("Service management"),
     ),
-    path("management/releases/", release_views.workspace, name="release-list"),
-    path("management/releases/catalog/<str:kind>/", release_views.workspace, name="release-workspace"),
-    path("management/releases/versions/create/", release_views.version_edit, name="release-version-create"),
-    path(
+    nav_path(
+        "management/releases/",
+        release_views.workspace,
+        name="release-list",
+        item="releases",
+        label=gettext_lazy("Releases"),
+        list_destination=True,
+    ),
+    nav_path(
+        "management/releases/catalog/<str:kind>/",
+        release_views.workspace,
+        name="release-workspace",
+        item="releases",
+        label=gettext_lazy("Releases"),
+    ),
+    nav_path(
+        "management/releases/versions/create/",
+        release_views.version_edit,
+        name="release-version-create",
+        item="releases",
+        label=gettext_lazy("Releases"),
+    ),
+    nav_path(
         "management/releases/versions/<uuid:pk>/edit/",
         release_views.version_edit,
         name="release-version-edit",
+        item="releases",
+        label=gettext_lazy("Releases"),
     ),
-    path(
+    nav_path(
         "management/releases/versions/<uuid:pk>/file/",
         release_views.version_download,
         name="release-version-download",
+        item="releases",
+        label=gettext_lazy("Releases"),
     ),
-    path(
+    nav_path(
         "management/releases/versions/<uuid:pk>/project/",
         release_views.project_create,
         name="release-project-create",
+        item="releases",
+        label=gettext_lazy("Releases"),
     ),
-    path("management/releases/<uuid:pk>/", release_views.record_detail, name="release-detail"),
-    path("management/releases/records/<str:kind>/create/", release_views.edit_record, name="release-create"),
-    path(
+    nav_path(
+        "management/releases/<uuid:pk>/",
+        release_views.record_detail,
+        name="release-detail",
+        item="releases",
+        label=gettext_lazy("Releases"),
+    ),
+    nav_path(
+        "management/releases/records/<str:kind>/create/",
+        release_views.edit_record,
+        name="release-create",
+        item="releases",
+        label=gettext_lazy("Releases"),
+    ),
+    nav_path(
         "management/releases/records/<str:kind>/<uuid:pk>/",
         release_views.record_detail,
         name="release-record",
+        item="releases",
+        label=gettext_lazy("Releases"),
     ),
-    path(
+    nav_path(
         "management/releases/records/<str:kind>/<uuid:pk>/edit/",
         release_views.edit_record,
         name="release-edit",
+        item="releases",
+        label=gettext_lazy("Releases"),
     ),
-    path(
+    nav_path(
         "management/releases/records/<str:kind>/<uuid:pk>/<str:operation>/",
         release_views.record_action,
         name="release-action",
+        item="releases",
+        label=gettext_lazy("Releases"),
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:pk>/portfolio/",
         ppm_views.planning_portfolio,
         name="planning-portfolio",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path("portfolio/portfolio-management/", ppm_views.dashboard, name="ppm-dashboard"),
-    path("portfolio/portfolio-management/<str:kind>/create/", ppm_views.group_edit, name="ppm-create"),
-    path("portfolio/portfolio-management/<str:kind>/<uuid:pk>/", ppm_views.dashboard, name="ppm-detail"),
-    path("portfolio/portfolio-management/<str:kind>/<uuid:pk>/edit/", ppm_views.group_edit, name="ppm-edit"),
-    path(
+    nav_path(
+        "portfolio/portfolio-management/",
+        ppm_views.dashboard,
+        name="ppm-dashboard",
+        item="projects",
+        label=gettext_lazy("Programs and portfolios"),
+    ),
+    nav_path(
+        "portfolio/portfolio-management/<str:kind>/create/",
+        ppm_views.group_edit,
+        name="ppm-create",
+        item="projects",
+        label=gettext_lazy("Programs and portfolios"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/portfolio-management/<str:kind>/<uuid:pk>/",
+        ppm_views.dashboard,
+        name="ppm-detail",
+        item="projects",
+        label=gettext_lazy("Programs and portfolios"),
+        label_source="subject",
+    ),
+    nav_path(
+        "portfolio/portfolio-management/<str:kind>/<uuid:pk>/edit/",
+        ppm_views.group_edit,
+        name="ppm-edit",
+        item="projects",
+        label=gettext_lazy("Programs and portfolios"),
+        label_source="title",
+    ),
+    nav_path(
         "portfolio/portfolio-management/<str:kind>/<uuid:pk>/<str:operation>/",
         ppm_views.action,
         name="ppm-action",
+        item="projects",
+        label=gettext_lazy("Programs and portfolios"),
+        label_source="subject",
     ),
-    path(
-        "portfolio/projects/<uuid:pk>/scrum/<str:kind>/create/", scrum_views.edit, name="project-scrum-create"
+    nav_path(
+        "portfolio/projects/<uuid:pk>/scrum/<str:kind>/create/",
+        scrum_views.edit,
+        name="project-scrum-create",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/scrum/<str:kind>/<uuid:record_pk>/edit/",
         scrum_views.edit,
         name="project-scrum-edit",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/scrum/<str:kind>/<uuid:record_pk>/",
         scrum_views.detail,
         name="project-scrum-detail",
+        item="projects",
     ),
-    path("portfolio/projects/<uuid:pk>/scrum/action/", scrum_views.action, name="project-scrum-action"),
-    path("portfolio/projects/<uuid:pk>/views/<str:tab>/", project_views.workspace, name="project-workspace"),
-    path(
+    nav_path(
+        "portfolio/projects/<uuid:pk>/scrum/action/",
+        scrum_views.action,
+        name="project-scrum-action",
+        item="projects",
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/views/<str:tab>/",
+        project_views.workspace,
+        name="project-workspace",
+        item="projects",
+    ),
+    nav_path(
         "portfolio/projects/<uuid:pk>/records/<str:kind>/",
         project_views.resource_list,
         name="project-records",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/records/<str:kind>/create/",
         project_views.resource_edit,
         name="project-resource-create",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/records/<str:kind>/<uuid:record_pk>/edit/",
         project_views.resource_edit,
         name="project-resource-edit",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/records/<str:kind>/<uuid:record_pk>/action/",
         project_views.record_action,
         name="project-record-action",
+        item="projects",
     ),
-    path("portfolio/projects/<uuid:pk>/schedule/", project_views.schedule_edit, name="project-schedule"),
-    path(
+    nav_path(
+        "portfolio/projects/<uuid:pk>/schedule/",
+        project_views.schedule_edit,
+        name="project-schedule",
+        item="projects",
+    ),
+    nav_path(
         "portfolio/projects/<uuid:pk>/dependencies/create/",
         project_views.dependency_edit,
         name="project-dependency-create",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/dependencies/<uuid:dependency_pk>/",
         project_views.dependency_edit,
         name="project-dependency-edit",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/baselines/create/",
         project_views.baseline_create,
         name="project-baseline-create",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/msproject/export/",
         project_views.msproject_export,
         name="project-msproject-export",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/msproject/import/",
         project_views.msproject_import,
         name="project-msproject-import",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/kanban/<uuid:task_pk>/",
         project_views.card_move,
         name="project-card-move",
+        item="projects",
     ),
-    path("management/report-profiles/<uuid:pk>/", grc_views.profile_edit, name="grc-profile-edit"),
-    path("management/risks/program/", grc_views.institutional_program, name="risk-program"),
-    path("management/risks/<uuid:pk>/admit/", grc_views.risk_admit, name="risk-admit"),
-    path("management/risks/<uuid:pk>/treatment/", grc_views.risk_treatment, name="risk-treatment"),
-    path(
+    nav_path(
+        "management/report-profiles/<uuid:pk>/",
+        grc_views.profile_edit,
+        name="grc-profile-edit",
+        item="risks",
+        label=gettext_lazy("Configure Report Template"),
+    ),
+    nav_path(
+        "management/risks/program/",
+        grc_views.institutional_program,
+        name="risk-program",
+        item="risks",
+        label=gettext_lazy("Organizational program"),
+    ),
+    nav_path(
+        "management/risks/<uuid:pk>/admit/",
+        grc_views.risk_admit,
+        name="risk-admit",
+        item="risks",
+        label=gettext_lazy("Include in organizational program"),
+    ),
+    nav_path(
+        "management/risks/<uuid:pk>/treatment/",
+        grc_views.risk_treatment,
+        name="risk-treatment",
+        item="risks",
+        label=gettext_lazy("Risk treatment"),
+    ),
+    nav_path(
         "management/referrals/<uuid:pk>/document/",
         grc_views.referral_download,
         name="risk-referral-download",
+        item="risks",
+        label=gettext_lazy("Deliberation document"),
     ),
-    path("management/grc-reports/", grc_views.report_list, name="grc-report-list"),
-    path("management/grc-reports/create/", grc_views.report_edit, name="grc-report-create"),
-    path("management/grc-reports/<uuid:pk>/", grc_views.report_detail, name="grc-report-detail"),
-    path("management/grc-reports/<uuid:pk>/edit/", grc_views.report_edit, name="grc-report-edit"),
-    path(
+    nav_path(
+        "management/grc-reports/",
+        grc_views.report_list,
+        name="grc-report-list",
+        item="risks",
+        label=gettext_lazy("Periodic IT reports"),
+        list_destination=True,
+    ),
+    nav_path(
+        "management/grc-reports/create/",
+        grc_views.report_edit,
+        name="grc-report-create",
+        item="risks",
+        label=gettext_lazy("Prepare Report"),
+    ),
+    nav_path(
+        "management/grc-reports/<uuid:pk>/",
+        grc_views.report_detail,
+        name="grc-report-detail",
+        item="risks",
+        label=gettext_lazy("Periodic report"),
+    ),
+    nav_path(
+        "management/grc-reports/<uuid:pk>/edit/",
+        grc_views.report_edit,
+        name="grc-report-edit",
+        item="risks",
+        label=gettext_lazy("Edit Report"),
+    ),
+    nav_path(
         "management/grc-reports/<uuid:pk>/file/<str:format>/",
         grc_views.report_download,
         name="grc-report-download",
+        item="risks",
+        label=gettext_lazy("Report file"),
     ),
-    path("management/grc-reports/<uuid:pk>/<str:action>/", grc_views.report_action, name="grc-report-action"),
-    path(
+    nav_path(
+        "management/grc-reports/<uuid:pk>/<str:action>/",
+        grc_views.report_action,
+        name="grc-report-action",
+        item="risks",
+        label=gettext_lazy("Track report"),
+    ),
+    nav_path(
         "management/correspondence/<uuid:pk>/document/",
         grc_views.correspondence_download,
         name="grc-correspondence-download",
+        item="risks",
+        label=gettext_lazy("Communication document"),
     ),
-    path(
+    nav_path(
         "operation/publications/<uuid:pk>/plan-preview.pdf",
         publications.publication_plan_preview_download,
         name="publication-plan-preview-download",
+        item="publications",
     ),
-    path("management/planning/revisions/<uuid:pk>/pdca/", pdca_views.workspace, name="planning-pdca"),
-    path(
+    nav_path(
+        "management/planning/revisions/<uuid:pk>/pdca/",
+        pdca_views.workspace,
+        name="planning-pdca",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
+    ),
+    nav_path(
         "management/planning/revisions/<uuid:pk>/baseline/create/",
         pdca_views.baseline_create,
         name="planning-baseline-create",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/baseline/<uuid:baseline_pk>/copy/",
         pdca_views.copy_controls,
         name="planning-copy-controls",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/urgency/",
         pdca_views.authorization_request,
         name="planning-authorization-request",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/urgency/<uuid:authorization_pk>/",
         pdca_views.authorization_decide,
         name="planning-authorization-decide",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/urgency/<uuid:authorization_pk>/evidence/",
         pdca_views.authorization_evidence,
         name="planning-authorization-evidence",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/period/<uuid:period_pk>/review/",
         pdca_views.review_edit,
         name="planning-review-create",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/period/<uuid:period_pk>/review/<uuid:review_pk>/",
         pdca_views.review_edit,
         name="planning-review-edit",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/review/<uuid:review_pk>/improvement/",
         pdca_views.improvement_create,
         name="planning-improvement-create",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/improvement/<uuid:improvement_pk>/verify/",
         pdca_views.improvement_verify,
         name="planning-improvement-verify",
+        item="planning",
+        label=gettext_lazy("PDCA and commitments"),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:revision_pk>/spreadsheets/<str:kind>.xlsx",
         planning.planning_revision_spreadsheet,
         name="planning-revision-spreadsheet",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:revision_pk>/needs/defer-below/",
         planning.planning_need_defer_below,
         name="planning-need-defer-below",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:revision_pk>/needs/<uuid:need_pk>/disposition/",
         planning.planning_need_disposition,
         name="planning-need-disposition",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/actions/<uuid:pk>/projects/",
         work_views.planning_action_projects,
         name="planning-action-projects",
+        item="tactical-planning",
     ),
-    path(
+    nav_path(
         "management/planning/actions/<uuid:pk>/projects/create/",
         work_views.planning_action_project_create,
         name="planning-action-project-create",
+        item="tactical-planning",
     ),
-    path(
-        "governance/overview/", overview.group_overview, {"section": "governance"}, name="governance-overview"
+    nav_path(
+        "governance/overview/",
+        overview.group_overview,
+        {"section": "governance"},
+        name="governance-overview",
+        item="governance-overview",
     ),
-    path(
-        "management/overview/", overview.group_overview, {"section": "management"}, name="management-overview"
+    nav_path(
+        "management/overview/",
+        overview.group_overview,
+        {"section": "management"},
+        name="management-overview",
+        item="management-overview",
     ),
-    path("portfolio/overview/", overview.group_overview, {"section": "portfolio"}, name="portfolio-overview"),
-    path("operation/overview/", overview.group_overview, {"section": "operation"}, name="operation-overview"),
-    path("help/", overview.help_center, name="help"),
-    path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select"),
-    path("search/", overview.global_search, name="global-search"),
-    path("tasks/", work_views.task_list, name="task-list"),
-    path("tasks/<uuid:pk>/kanban/move/", board_views.task_move, name="task-board-move"),
-    path("tasks/create/", work_views.task_create, name="task-create"),
-    path("tasks/bulk/", work_views.task_bulk, name="task-bulk"),
-    path("tasks/filters/", work_views.task_filter_save, name="task-filter-save"),
-    path("tasks/filters/<uuid:pk>/delete/", work_views.task_filter_delete, name="task-filter-delete"),
-    path("tasks/<uuid:pk>/", work_views.task_detail, name="task-detail"),
-    path("tasks/<uuid:pk>/edit/", work_views.task_edit, name="task-edit"),
-    path(
+    nav_path(
+        "portfolio/overview/",
+        overview.group_overview,
+        {"section": "portfolio"},
+        name="portfolio-overview",
+        item="portfolio-overview",
+    ),
+    nav_path(
+        "operation/overview/",
+        overview.group_overview,
+        {"section": "operation"},
+        name="operation-overview",
+        item="operation-overview",
+    ),
+    nav_path("help/", overview.help_center, name="help", item="help"),
+    nav_path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select", item="index"),
+    nav_path("search/", overview.global_search, name="global-search", item="index"),
+    nav_path("tasks/", work_views.task_list, name="task-list", item="tasks", list_destination=True),
+    nav_path("tasks/<uuid:pk>/kanban/move/", board_views.task_move, name="task-board-move", item="tasks"),
+    nav_path(
+        "tasks/create/",
+        work_views.task_create,
+        name="task-create",
+        item="tasks",
+        label=gettext_lazy("New Task"),
+    ),
+    nav_path("tasks/bulk/", work_views.task_bulk, name="task-bulk", item="tasks"),
+    nav_path("tasks/filters/", work_views.task_filter_save, name="task-filter-save", item="tasks"),
+    nav_path(
+        "tasks/filters/<uuid:pk>/delete/",
+        work_views.task_filter_delete,
+        name="task-filter-delete",
+        item="tasks",
+    ),
+    nav_path(
+        "tasks/<uuid:pk>/",
+        work_views.task_detail,
+        name="task-detail",
+        item="tasks",
+        label=gettext_lazy("Task"),
+        label_source="task.title",
+    ),
+    nav_path(
+        "tasks/<uuid:pk>/edit/",
+        work_views.task_edit,
+        name="task-edit",
+        item="tasks",
+        label=gettext_lazy("Edit Task"),
+    ),
+    nav_path(
         "tasks/<uuid:pk>/transition/<str:action>/",
         work_views.task_transition,
         name="task-transition",
+        item="tasks",
     ),
-    path("tasks/<uuid:pk>/claim/", work_views.task_claim, name="task-claim"),
-    path("tasks/<uuid:pk>/assign/", work_views.task_assign, name="task-assign"),
-    path("tasks/<uuid:pk>/return/", work_views.task_return, name="task-return"),
-    path("tasks/<uuid:pk>/time/", work_views.task_log_time, name="task-log-time"),
-    path("tasks/<uuid:pk>/watch/", work_views.task_follow, name="task-follow"),
-    path("tasks/<uuid:pk>/comment/", work_views.task_comment, name="task-comment"),
-    path(
+    nav_path("tasks/<uuid:pk>/claim/", work_views.task_claim, name="task-claim", item="tasks"),
+    nav_path("tasks/<uuid:pk>/assign/", work_views.task_assign, name="task-assign", item="tasks"),
+    nav_path("tasks/<uuid:pk>/return/", work_views.task_return, name="task-return", item="tasks"),
+    nav_path("tasks/<uuid:pk>/time/", work_views.task_log_time, name="task-log-time", item="tasks"),
+    nav_path("tasks/<uuid:pk>/watch/", work_views.task_follow, name="task-follow", item="tasks"),
+    nav_path("tasks/<uuid:pk>/comment/", work_views.task_comment, name="task-comment", item="tasks"),
+    nav_path(
         "tasks/<uuid:pk>/checklist/add/",
         work_views.task_checklist_add,
         name="task-checklist-add",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/checklist/<uuid:item_pk>/toggle/",
         work_views.task_checklist_toggle,
         name="task-checklist-toggle",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/checklist/<uuid:item_pk>/edit/",
         work_views.task_checklist_edit,
         name="task-checklist-edit",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/checklist/<uuid:item_pk>/remove/",
         work_views.task_checklist_remove,
         name="task-checklist-remove",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/checklist/<uuid:item_pk>/move/<str:direction>/",
         work_views.task_checklist_move,
         name="task-checklist-move",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/checklist/<uuid:item_pk>/not-applicable/",
         work_views.task_checklist_not_applicable,
         name="task-checklist-not-applicable",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/attachments/add/",
         work_views.task_attachment_add,
         name="task-attachment-add",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/attachments/<uuid:attachment_pk>/download/",
         work_views.task_attachment_download,
         name="task-attachment-download",
+        item="tasks",
     ),
-    path(
+    nav_path(
         "tasks/<uuid:pk>/attachments/<uuid:attachment_pk>/withdraw/",
         work_views.task_attachment_remove,
         name="task-attachment-remove",
+        item="tasks",
     ),
-    path("tasks/pool-policies/", work_views.pool_policy_list, name="pool-policy-list"),
-    path(
+    nav_path(
+        "tasks/pool-policies/",
+        work_views.pool_policy_list,
+        name="pool-policy-list",
+        item="tasks",
+        label=gettext_lazy("Task pool policies"),
+        list_destination=True,
+    ),
+    nav_path(
         "tasks/pool-policies/create/",
         work_views.pool_policy_edit,
         name="pool-policy-create",
+        item="tasks",
+        label=gettext_lazy("New task pool policy"),
     ),
-    path(
+    nav_path(
         "tasks/pool-policies/<uuid:pk>/edit/",
         work_views.pool_policy_edit,
         name="pool-policy-edit",
+        item="tasks",
+        label=gettext_lazy("Edit task pool policy"),
     ),
-    path("portfolio/projects/", work_views.project_list, name="project-list"),
-    path("portfolio/projects/create/", work_views.project_create, name="project-create"),
-    path("portfolio/projects/<uuid:pk>/", work_views.project_detail, name="project-detail"),
-    path("portfolio/projects/<uuid:pk>/edit/", work_views.project_edit, name="project-edit"),
-    path(
+    nav_path(
+        "portfolio/projects/",
+        work_views.project_list,
+        name="project-list",
+        item="projects",
+        list_destination=True,
+    ),
+    nav_path(
+        "portfolio/projects/create/",
+        work_views.project_create,
+        name="project-create",
+        item="projects",
+        label=gettext_lazy("New Project"),
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/",
+        work_views.project_detail,
+        name="project-detail",
+        item="projects",
+        label=gettext_lazy("Project"),
+        label_source="project.code",
+    ),
+    nav_path(
+        "portfolio/projects/<uuid:pk>/edit/",
+        work_views.project_edit,
+        name="project-edit",
+        item="projects",
+        label=gettext_lazy("Project settings"),
+    ),
+    nav_path(
         "portfolio/projects/<uuid:project_pk>/tasks/create/",
         work_views.task_create,
         name="project-task-create",
+        item="projects",
+        label=gettext_lazy("New Task"),
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/transition/<str:action>/",
         work_views.project_transition,
         name="project-transition",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/team/add/",
         work_views.project_member_add,
         name="project-member-add",
+        item="projects",
     ),
-    path(
+    nav_path(
         "portfolio/projects/<uuid:pk>/team/<uuid:member_pk>/remove/",
         work_views.project_member_remove,
         name="project-member-remove",
+        item="projects",
     ),
-    path("notifications/", overview.notification_list, name="notification-list"),
-    path("notifications/read-all/", overview.notification_read_all, name="notification-read-all"),
-    path("notifications/settings/", overview.notification_settings, name="notification-settings"),
-    path("notifications/<uuid:pk>/read/", overview.notification_read, name="notification-read"),
-    path("notifications/<uuid:pk>/open/", overview.notification_open, name="notification-open"),
-    path("operation/queue/", operations.job_list, name="job-list"),
-    path("operation/queue/<uuid:pk>/", operations.job_detail, name="job-detail"),
-    path("operation/queue/<uuid:pk>/retry/", operations.job_retry, name="job-retry"),
-    path("portfolio/services/", catalog.service_list, name="service-list"),
-    path("portfolio/services/create/", catalog.service_create, name="service-create"),
-    path("portfolio/services/<uuid:pk>/", catalog.service_detail, name="service-detail"),
-    path("portfolio/services/<uuid:pk>/edit/", catalog.service_edit, name="service-edit"),
-    path("portfolio/processes/", catalog.process_list, name="process-list"),
-    path("portfolio/processes/reference/", process_reference_views.catalog, name="process-reference-list"),
-    path(
+    nav_path(
+        "notifications/",
+        overview.notification_list,
+        name="notification-list",
+        item="notifications",
+        list_destination=True,
+    ),
+    nav_path(
+        "notifications/read-all/",
+        overview.notification_read_all,
+        name="notification-read-all",
+        item="notifications",
+    ),
+    nav_path(
+        "notifications/settings/",
+        overview.notification_settings,
+        name="notification-settings",
+        item="notifications",
+        label=gettext_lazy("Notification settings"),
+    ),
+    nav_path(
+        "notifications/<uuid:pk>/read/",
+        overview.notification_read,
+        name="notification-read",
+        item="notifications",
+        label=gettext_lazy("Notification"),
+    ),
+    nav_path(
+        "notifications/<uuid:pk>/open/",
+        overview.notification_open,
+        name="notification-open",
+        item="notifications",
+        label=gettext_lazy("Notification"),
+    ),
+    nav_path("operation/queue/", operations.job_list, name="job-list", item="jobs", list_destination=True),
+    nav_path(
+        "operation/queue/<uuid:pk>/",
+        operations.job_detail,
+        name="job-detail",
+        item="jobs",
+        label=gettext_lazy("Job detail"),
+    ),
+    nav_path("operation/queue/<uuid:pk>/retry/", operations.job_retry, name="job-retry", item="jobs"),
+    nav_path(
+        "portfolio/services/",
+        catalog.service_list,
+        name="service-list",
+        item="services",
+        list_destination=True,
+    ),
+    nav_path(
+        "portfolio/services/create/",
+        catalog.service_create,
+        name="service-create",
+        item="services",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="service"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/services/<uuid:pk>/",
+        catalog.service_detail,
+        name="service-detail",
+        item="services",
+        label=gettext_lazy("Service"),
+        label_source="service.name",
+    ),
+    nav_path(
+        "portfolio/services/<uuid:pk>/edit/",
+        catalog.service_edit,
+        name="service-edit",
+        item="services",
+        label=format_lazy(gettext_lazy("Edit {value0}"), value0="service"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/processes/",
+        catalog.process_list,
+        name="process-list",
+        item="processes",
+        list_destination=True,
+    ),
+    nav_path(
+        "portfolio/processes/reference/",
+        process_reference_views.catalog,
+        name="process-reference-list",
+        item="processes",
+        label=gettext_lazy("Platform workflows"),
+        list_destination=True,
+    ),
+    nav_path(
         "portfolio/processes/<uuid:pk>/reference/diagram/",
         process_reference_views.snapshot_download,
         name="process-reference-snapshot",
+        item="processes",
+        label=gettext_lazy("Platform workflows"),
     ),
-    path(
+    nav_path(
         "portfolio/processes/reference/<slug:key>/",
         process_reference_views.detail,
         name="process-reference-detail",
+        item="processes",
+        label=gettext_lazy("Platform workflows"),
     ),
-    path(
+    nav_path(
         "portfolio/processes/reference/<slug:key>/adopt/",
         process_reference_views.adopt,
         name="process-reference-adopt",
+        item="processes",
+        label=gettext_lazy("Platform workflows"),
     ),
-    path(
+    nav_path(
         "portfolio/processes/reference/<slug:key>/diagram/",
         process_reference_views.download,
         name="process-reference-diagram",
+        item="processes",
+        label=gettext_lazy("Platform workflows"),
     ),
-    path("portfolio/processes/monitoring/", process_execution.overview, name="process-monitoring"),
-    path(
+    nav_path(
+        "portfolio/processes/monitoring/",
+        process_execution.overview,
+        name="process-monitoring",
+        item="processes",
+        label=gettext_lazy("Execution monitoring"),
+    ),
+    nav_path(
         "portfolio/processes/monitoring/<slug:key>/",
         process_execution.process,
         name="process-monitoring-detail",
+        item="processes",
+        label=gettext_lazy("Execution monitoring"),
+        label_source="entry.name",
     ),
-    path(
+    nav_path(
         "portfolio/processes/monitoring/<slug:key>/executions/",
         process_execution.execution_list,
         name="process-execution-list",
+        item="processes",
+        label=gettext_lazy("Execution monitoring"),
+        label_source="entry.name",
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "portfolio/processes/monitoring/<slug:key>/indicator-source/",
         process_execution.indicator_source,
         name="process-monitoring-indicator-source",
+        item="processes",
+        label=gettext_lazy("Execution monitoring"),
+        label_source="entry.name",
     ),
-    path(
+    nav_path(
         "portfolio/processes/monitoring/<slug:key>/measurements/prepare/",
         process_execution.measurement_prepare,
         name="process-monitoring-measurement-prepare",
+        item="processes",
+        label=gettext_lazy("Execution monitoring"),
+        label_source="entry.name",
     ),
-    path(
+    nav_path(
         "portfolio/processes/executions/<uuid:pk>/",
         process_execution.execution_detail,
         name="process-execution-detail",
+        item="processes",
+        label=gettext_lazy("Execution"),
+        label_source="execution.subject_label",
     ),
-    path(
+    nav_path(
         "portfolio/processes/executions/<uuid:pk>/events/<int:event_pk>/correct/",
         process_execution.event_correct,
         name="process-execution-event-correct",
+        item="processes",
+        label=gettext_lazy("Execution"),
+        label_source="execution.subject_label",
     ),
-    path("portfolio/processes/create/", catalog.process_create, name="process-create"),
-    path("portfolio/processes/<uuid:pk>/", catalog.process_detail, name="process-detail"),
-    path("portfolio/processes/<uuid:pk>/edit/", catalog.process_edit, name="process-edit"),
-    path("operation/pages/", publications.page_list, name="page-list"),
-    path("operation/pages/create/", publications.page_edit, name="page-create"),
-    path("operation/pages/<uuid:pk>/", publications.page_edit, name="page-edit"),
-    path("portfolio/suppliers/", catalog.supplier_list, name="supplier-list"),
-    path("portfolio/suppliers/create/", catalog.supplier_create, name="supplier-create"),
-    path("portfolio/suppliers/<uuid:pk>/", catalog.supplier_detail, name="supplier-detail"),
-    path("portfolio/suppliers/<uuid:pk>/edit/", catalog.supplier_edit, name="supplier-edit"),
-    path("portfolio/contracts/", contracts.contract_list, name="contract-list"),
-    path(
+    nav_path(
+        "portfolio/processes/create/",
+        catalog.process_create,
+        name="process-create",
+        item="processes",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="process"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/processes/<uuid:pk>/",
+        catalog.process_detail,
+        name="process-detail",
+        item="processes",
+        label=gettext_lazy("Process"),
+        label_source="process.name",
+    ),
+    nav_path(
+        "portfolio/processes/<uuid:pk>/edit/",
+        catalog.process_edit,
+        name="process-edit",
+        item="processes",
+        label=format_lazy(gettext_lazy("Edit {value0}"), value0="process"),
+        label_source="title",
+    ),
+    nav_path(
+        "operation/pages/", publications.page_list, name="page-list", item="pages", list_destination=True
+    ),
+    nav_path(
+        "operation/pages/create/",
+        publications.page_edit,
+        name="page-create",
+        item="pages",
+        label=gettext_lazy("New Page"),
+    ),
+    nav_path(
+        "operation/pages/<uuid:pk>/",
+        publications.page_edit,
+        name="page-edit",
+        item="pages",
+        label=gettext_lazy("Edit Page"),
+    ),
+    nav_path(
+        "portfolio/suppliers/",
+        catalog.supplier_list,
+        name="supplier-list",
+        item="suppliers",
+        list_destination=True,
+    ),
+    nav_path(
+        "portfolio/suppliers/create/",
+        catalog.supplier_create,
+        name="supplier-create",
+        item="suppliers",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="supplier"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/suppliers/<uuid:pk>/",
+        catalog.supplier_detail,
+        name="supplier-detail",
+        item="suppliers",
+        label=gettext_lazy("Supplier"),
+        label_source="supplier.legal_name",
+    ),
+    nav_path(
+        "portfolio/suppliers/<uuid:pk>/edit/",
+        catalog.supplier_edit,
+        name="supplier-edit",
+        item="suppliers",
+        label=format_lazy(gettext_lazy("Edit {value0}"), value0="supplier"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/contracts/",
+        contracts.contract_list,
+        name="contract-list",
+        item="contracts",
+        list_destination=True,
+    ),
+    nav_path(
         "portfolio/contracts/performance-reviews/",
         contracts.contract_review_list,
         name="contract-review-list",
+        item="contracts",
+        label=gettext_lazy("Contract execution monitoring"),
+        local_item="contract-reviews",
+        list_destination=True,
     ),
-    path("portfolio/contracts/create/", contracts.contract_create, name="contract-create"),
-    path("portfolio/contracts/<uuid:pk>/", contracts.contract_detail, name="contract-detail"),
-    path("portfolio/contracts/<uuid:pk>/edit/", contracts.contract_edit, name="contract-edit"),
-    path("portfolio/contracts/<uuid:pk>/close/", contracts.contract_close, name="contract-close"),
-    path("portfolio/contracts/<uuid:pk>/reopen/", contracts.contract_reopen, name="contract-reopen"),
-    path(
+    nav_path(
+        "portfolio/contracts/create/",
+        contracts.contract_create,
+        name="contract-create",
+        item="contracts",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="contract"),
+        label_source="title",
+    ),
+    nav_path(
+        "portfolio/contracts/<uuid:pk>/",
+        contracts.contract_detail,
+        name="contract-detail",
+        item="contracts",
+        label=gettext_lazy("Contract"),
+        label_source="contract.display_number",
+    ),
+    nav_path(
+        "portfolio/contracts/<uuid:pk>/edit/",
+        contracts.contract_edit,
+        name="contract-edit",
+        item="contracts",
+        label=gettext_lazy("Edit Contract"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
+    ),
+    nav_path(
+        "portfolio/contracts/<uuid:pk>/close/",
+        contracts.contract_close,
+        name="contract-close",
+        item="contracts",
+        label=gettext_lazy("Close contract"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
+    ),
+    nav_path(
+        "portfolio/contracts/<uuid:pk>/reopen/",
+        contracts.contract_reopen,
+        name="contract-reopen",
+        item="contracts",
+        label=gettext_lazy("Reopen contract"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
+    ),
+    nav_path(
         "portfolio/contracts/<uuid:pk>/instruments/<uuid:child_pk>/edit/",
         contracts.instrument_create,
         name="instrument-edit",
+        item="contracts",
+        label=gettext_lazy("Edit instrument"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/instruments/create/",
         contracts.instrument_create,
         name="instrument-create",
+        item="contracts",
+        label=gettext_lazy("Add instrument"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/responsible-people/<uuid:child_pk>/edit/",
         contracts.assignment_create,
         name="assignment-edit",
+        item="contracts",
+        label=gettext_lazy("Edit responsible"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/responsible-people/create/",
         contracts.assignment_create,
         name="assignment-create",
+        item="contracts",
+        label=gettext_lazy("Add responsible"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/financial-entries/<uuid:child_pk>/edit/",
         contracts.financial_create,
         name="financial-edit",
+        item="contracts",
+        label=gettext_lazy("Edit financial entry"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/financial-entries/create/",
         contracts.financial_create,
         name="financial-create",
+        item="contracts",
+        label=gettext_lazy("Add financial entry"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/obligations/<uuid:child_pk>/edit/",
         contracts.obligation_create,
         name="obligation-edit",
+        item="contracts",
+        label=gettext_lazy("Updating compliance with obligation"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/obligations/create/",
         contracts.obligation_create,
         name="obligation-create",
+        item="contracts",
+        label=gettext_lazy("Add obligation"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/performance-reviews/create/",
         contracts.contract_review_edit,
         name="contract-review-create",
+        item="contracts",
+        label=gettext_lazy("New monitoring record"),
+        local_item="contract-reviews",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/<uuid:pk>/performance-reviews/<uuid:review_pk>/edit/",
         contracts.contract_review_edit,
         name="contract-review-edit",
+        item="contracts",
+        label=gettext_lazy("Monitoring record"),
+        label_source="navigation_review_label",
+        local_item="contract-reviews",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "portfolio/contracts/performance-reviews/<uuid:pk>/submit/",
         contracts.contract_review_submit,
         name="contract-review-submit",
+        item="contracts",
+        local_item="contract-reviews",
     ),
-    path(
+    nav_path(
         "portfolio/contracts/performance-reviews/<uuid:pk>/return/",
         contracts.contract_review_return,
         name="contract-review-return",
+        item="contracts",
+        local_item="contract-reviews",
     ),
-    path(
+    nav_path(
         "portfolio/contracts/performance-reviews/<uuid:pk>/approve/",
         contracts.contract_review_approve,
         name="contract-review-approve",
+        item="contracts",
+        local_item="contract-reviews",
     ),
-    path(
+    nav_path(
         "portfolio/contracts/performance-reviews/<uuid:pk>/reassign/",
         contracts.contract_review_reassign,
         name="contract-review-reassign",
+        item="contracts",
+        local_item="contract-reviews",
     ),
-    path(
+    nav_path(
         "portfolio/contracts/performance-reviews/<uuid:pk>/delete/",
         contracts.contract_review_delete,
         name="contract-review-delete",
+        item="contracts",
+        local_item="contract-reviews",
     ),
-    path("management/strategy/", planning.planning_list, name="planning-list"),
-    path(
+    nav_path(
+        "management/strategy/",
+        planning.planning_list,
+        name="planning-list",
+        item="planning",
+        local_item="planning-cycles",
+        list_destination=True,
+    ),
+    nav_path(
         "management/planning/create/",
         planning.planning_cycle_edit,
         name="planning-cycle-create",
+        item="planning",
+        label=gettext_lazy("New Cycle"),
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:pk>/",
         planning.planning_cycle_detail,
         name="planning-cycle-detail",
+        item="planning",
+        label=gettext_lazy("Cycle"),
+        label_source="cycle.code",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:pk>/edit/",
         planning.planning_cycle_edit,
         name="planning-cycle-edit",
+        item="planning",
+        label=gettext_lazy("Edit Cycle"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:cycle_pk>/team/create/",
         planning.planning_team_member_edit,
         name="planning-team-member-create",
+        item="planning",
+        label=gettext_lazy("New member"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:cycle_pk>/team/<uuid:pk>/edit/",
         planning.planning_team_member_edit,
         name="planning-team-member-edit",
+        item="planning",
+        label=gettext_lazy("Edit member"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:cycle_pk>/base/create/",
         planning.planning_foundation_edit,
         name="planning-foundation-create",
+        item="planning",
+        label=gettext_lazy("New common base"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:cycle_pk>/base/<uuid:pk>/edit/",
         planning.planning_foundation_edit,
         name="planning-foundation-edit",
+        item="planning",
+        label=gettext_lazy("Edit Common Base"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/base/<uuid:foundation_pk>/campaign/",
         planning.planning_campaign_edit,
         name="planning-campaign-edit",
+        item="planning",
+        label=gettext_lazy("Needs campaign"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/content/<str:kind>/<uuid:parent_pk>/create/",
         planning.planning_content_edit,
         name="planning-content-create",
+        item="planning",
+        label=gettext_lazy("New content"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/content/<str:kind>/<uuid:parent_pk>/<uuid:pk>/edit/",
         planning.planning_content_edit,
         name="planning-content-edit",
+        item="planning",
+        label=gettext_lazy("Edit Content"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/content/<str:kind>/<uuid:pk>/delete/",
         planning.planning_content_delete,
         name="planning-content-delete",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/indicator-commitments/<uuid:pk>/sync/",
         planning.planning_indicator_commitment_sync,
         name="planning-indicator-commitment-sync",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/strategy/ict-objectives/<uuid:objective_pk>/alignments/create/",
         planning.planning_ict_alignment_edit,
         name="planning-ict-alignment-create",
+        item="planning",
+        label=gettext_lazy("Link IT strategic goal to organizational goal"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/strategy/ict-objectives/<uuid:objective_pk>/alignments/<uuid:pk>/edit/",
         planning.planning_ict_alignment_edit,
         name="planning-ict-alignment-edit",
+        item="planning",
+        label=gettext_lazy("Edit organizational goal alignment → IT strategic goal"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/strategy/objective-alignments/<uuid:pk>/delete/",
         planning.planning_ict_alignment_delete,
         name="planning-ict-alignment-delete",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/campaigns/<uuid:campaign_pk>/scores/",
         planning.planning_need_scores,
         name="planning-need-scores",
+        item="planning",
+        label=gettext_lazy("Score needs"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/campaigns/<uuid:campaign_pk>/needs/import/",
         planning.planning_need_import,
         name="planning-need-import",
+        item="planning",
+        label=gettext_lazy("Import needs"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/campaigns/<uuid:campaign_pk>/needs/create/",
         planning.planning_need_edit,
         name="planning-need-create",
+        item="planning",
+        label=gettext_lazy("New Need"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/campaigns/<uuid:campaign_pk>/needs/<uuid:pk>/edit/",
         planning.planning_need_edit,
         name="planning-need-edit",
+        item="planning",
+        label=gettext_lazy("Edit Need"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/needs/<uuid:need_pk>/alignments/create/",
         planning.planning_need_alignment_edit,
         name="planning-need-alignment-create",
+        item="planning",
+        label=gettext_lazy("Link need to organizational goal"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/needs/<uuid:need_pk>/alignments/<uuid:pk>/edit/",
         planning.planning_need_alignment_edit,
         name="planning-need-alignment-edit",
+        item="planning",
+        label=gettext_lazy("Edit Need Link to Organizational Objective"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/need-objective-alignments/<uuid:pk>/delete/",
         planning.planning_need_alignment_delete,
         name="planning-need-alignment-delete",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/needs/<uuid:pk>/<str:action>/",
         planning.planning_need_action,
         name="planning-need-action",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/base/<uuid:pk>/<str:action>/",
         planning.planning_foundation_action,
         name="planning-foundation-action",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/base/<uuid:pk>/decide/<str:gate>/",
         planning.planning_foundation_decide,
         name="planning-foundation-decide",
+        item="planning",
+        label=gettext_lazy("Common base deliberation"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:plan_pk>/revisions/create/",
         planning.planning_plan_revision_edit,
         name="planning-plan-revision-create",
+        item="planning",
+        label=gettext_lazy("New revision of the plan"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_plan.code",
+                url_arg_sources=("navigation_cycle.pk",),
+                url_query="?tab=plan&section=strategy",
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:plan_pk>/revisions/<uuid:pk>/edit/",
         planning.planning_plan_revision_edit,
         name="planning-plan-revision-edit",
+        item="planning",
+        label=gettext_lazy("Edit plan revision"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_plan.code",
+                url_arg_sources=("navigation_cycle.pk",),
+                url_query="?tab=plan&section=strategy",
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/submit/",
         planning.planning_plan_submit,
         name="planning-plan-submit",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/decide/",
         planning.planning_plan_decide,
         name="planning-plan-decide",
+        item="planning",
+        label=gettext_lazy("Deliberation of the plan"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_plan.code",
+                url_arg_sources=("navigation_cycle.pk",),
+                url_query="?tab=plan&section=approvals",
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:pk>/withdraw/",
         planning.planning_plan_withdraw,
         name="planning-plan-withdraw",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/plans/<uuid:plan_pk>/history/record/",
         planning.planning_legacy_plan_register,
         name="planning-plan-history-register",
+        item="planning",
+        label=gettext_lazy("Register historical plan"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_plan.code",
+                url_arg_sources=("navigation_cycle.pk",),
+                url_query="?tab=versions",
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/cycles/<uuid:pk>/annual-review/",
         planning.planning_clone_annual,
         name="planning-clone-annual",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/revisions/<uuid:revision_pk>/artifacts/attach/",
         planning.planning_artifact_upload,
         name="planning-artifact-upload",
+        item="planning",
+        label=gettext_lazy("Attach signed plan"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_plan.code",
+                url_arg_sources=("navigation_cycle.pk",),
+                url_query="?tab=versions",
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/artifacts/<uuid:pk>/withdraw/",
         planning.planning_artifact_withdraw,
         name="planning-artifact-withdraw",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/artifacts/<uuid:pk>/download/",
         planning.planning_artifact_download,
         name="planning-artifact-download",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/deliberations/<uuid:pk>/evidence/",
         planning.planning_decision_evidence,
         name="planning-decision-evidence",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/monitoring/<uuid:pk>/",
         planning.planning_monitoring_detail,
         name="planning-monitoring-detail",
+        item="planning",
+        label=gettext_lazy("Monitoring period"),
+        label_source="navigation_period_label",
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="period.plan_revision.plan.cycle.code",
+                url_arg_sources=("period.plan_revision.plan.cycle_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="period.plan_revision.plan.code",
+                url_arg_sources=("period.plan_revision.plan.cycle_id",),
+                url_query="?tab=execution",
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/monitoring/<uuid:period_pk>/<str:kind>/create/",
         planning.planning_monitoring_update,
         name="planning-monitoring-update-create",
+        item="planning",
+        label=gettext_lazy("New Update"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_period.plan_revision.plan.code",
+                url_arg_sources=("navigation_period.plan_revision.plan.cycle_id",),
+                url_query="?tab=execution",
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Period"),
+                url_name="management:planning-monitoring-detail",
+                label_source="navigation_period_label",
+                label_prefix=gettext_lazy("Period"),
+                url_arg_sources=("navigation_period.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/monitoring/<uuid:period_pk>/<str:kind>/<uuid:pk>/edit/",
         planning.planning_monitoring_update,
         name="planning-monitoring-update-edit",
+        item="planning",
+        label=gettext_lazy("Edit update"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_period.plan_revision.plan.code",
+                url_arg_sources=("navigation_period.plan_revision.plan.cycle_id",),
+                url_query="?tab=execution",
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Period"),
+                url_name="management:planning-monitoring-detail",
+                label_source="navigation_period_label",
+                label_prefix=gettext_lazy("Period"),
+                url_arg_sources=("navigation_period.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/planning/monitoring/<uuid:pk>/carry-over/",
         planning.planning_monitoring_carry_over,
         name="planning-monitoring-carry-over",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/monitoring/<uuid:pk>/submit/",
         planning.planning_monitoring_submit,
         name="planning-monitoring-submit",
+        item="planning",
+        local_item="planning-cycles",
     ),
-    path(
+    nav_path(
         "management/planning/monitoring/<uuid:pk>/decide/",
         planning.planning_monitoring_decide,
         name="planning-monitoring-decide",
+        item="planning",
+        label=gettext_lazy("Monitoring decision"),
+        local_item="planning-cycles",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Cycle"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_cycle.code",
+                url_arg_sources=("navigation_cycle.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:planning-cycle-detail",
+                label_source="navigation_period.plan_revision.plan.code",
+                url_arg_sources=("navigation_period.plan_revision.plan.cycle_id",),
+                url_query="?tab=execution",
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Period"),
+                url_name="management:planning-monitoring-detail",
+                label_source="navigation_period_label",
+                label_prefix=gettext_lazy("Period"),
+                url_arg_sources=("navigation_period.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/strategy/ict-objectives/",
         strategy.objective_list,
         name="objective-list",
+        item="planning",
+        label=gettext_lazy("Strategic IT objectives"),
+        local_item="planning-objectives",
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "management/strategy/ict-objectives/<uuid:pk>/",
         strategy.objective_detail,
         name="objective-detail",
+        item="planning",
+        label=gettext_lazy("Strategic ICT Goal"),
+        label_source="objective.title",
+        parents=((gettext_lazy("Strategic IT objectives"), "management:objective-list"),),
+        local_item="planning-objectives",
     ),
-    path("governance/decisions/", strategy.decision_list, name="decision-list"),
-    path("governance/decisions/create/", strategy.decision_edit, name="decision-create"),
-    path("governance/decisions/<uuid:pk>/", strategy.decision_detail, name="decision-detail"),
-    path("governance/decisions/<uuid:pk>/edit/", strategy.decision_edit, name="decision-edit"),
-    path("governance/decisions/<uuid:pk>/implement/", strategy.decision_implement, name="decision-implement"),
-    path("governance/decisions/<uuid:pk>/cancel/", strategy.decision_cancel, name="decision-cancel"),
-    path("governance/organization/", strategy.organization, name="organization"),
-    path(
+    nav_path(
+        "governance/decisions/",
+        strategy.decision_list,
+        name="decision-list",
+        item="decisions",
+        list_destination=True,
+    ),
+    nav_path(
+        "governance/decisions/create/",
+        strategy.decision_edit,
+        name="decision-create",
+        item="decisions",
+        label=gettext_lazy("New decision"),
+    ),
+    nav_path(
+        "governance/decisions/<uuid:pk>/",
+        strategy.decision_detail,
+        name="decision-detail",
+        item="decisions",
+        label=gettext_lazy("Decision"),
+        label_source="decision.title",
+    ),
+    nav_path(
+        "governance/decisions/<uuid:pk>/edit/",
+        strategy.decision_edit,
+        name="decision-edit",
+        item="decisions",
+        label=gettext_lazy("Edit decision"),
+    ),
+    nav_path(
+        "governance/decisions/<uuid:pk>/implement/",
+        strategy.decision_implement,
+        name="decision-implement",
+        item="decisions",
+        label=gettext_lazy("Mark implemented"),
+    ),
+    nav_path(
+        "governance/decisions/<uuid:pk>/cancel/",
+        strategy.decision_cancel,
+        name="decision-cancel",
+        item="decisions",
+        label=gettext_lazy("Cancel decision"),
+    ),
+    nav_path("governance/organization/", strategy.organization, name="organization", item="organization"),
+    nav_path(
         "governance/organization/profile/",
         strategy.governance_profile_edit,
         name="governance-profile-edit",
+        item="organization",
+        label=gettext_lazy("Edit Organization Profile"),
     ),
-    path(
+    nav_path(
         "governance/organization/bodies/create/",
         strategy.governance_body_edit,
         name="governance-body-create",
+        item="organization",
+        label=gettext_lazy("New governance instance"),
     ),
-    path(
+    nav_path(
         "governance/organization/bodies/<uuid:pk>/edit/",
         strategy.governance_body_edit,
         name="governance-body-edit",
+        item="organization",
+        label=gettext_lazy("Edit Governance instance"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/",
         documents.guiding_document_list,
         name="guiding-document-list",
+        item="guiding_documents",
+        list_destination=True,
     ),
-    path("governance/controls/search/", documents.control_search, name="control-search"),
-    path(
+    nav_path(
+        "governance/controls/search/",
+        documents.control_search,
+        name="control-search",
+        item="guiding_documents",
+    ),
+    nav_path(
         "governance/guiding-documents/create/",
         documents.guiding_document_edit,
         name="guiding-document-create",
+        item="guiding_documents",
+        label=gettext_lazy("New guiding document"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/<uuid:pk>/",
         documents.guiding_document_detail,
         name="guiding-document-detail",
+        item="guiding_documents",
+        label=gettext_lazy("Reference document"),
+        label_source="item.code",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/<uuid:pk>/edit/",
         documents.guiding_document_edit,
         name="guiding-document-edit",
+        item="guiding_documents",
+        label=gettext_lazy("Edit Document"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/<uuid:document_pk>/revisions/create/",
         documents.guiding_document_revision_edit,
         name="guiding-document-revision-create",
+        item="guiding_documents",
+        label=gettext_lazy("New revision"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/<uuid:document_pk>/revisions/<uuid:pk>/edit/",
         documents.guiding_document_revision_edit,
         name="guiding-document-revision-edit",
+        item="guiding_documents",
+        label=gettext_lazy("Edit revision"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/submit/",
         documents.guiding_document_revision_submit,
         name="guiding-document-revision-submit",
+        item="guiding_documents",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/approve/",
         documents.guiding_document_revision_approve,
         name="guiding-document-revision-approve",
+        item="guiding_documents",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/return/",
         documents.guiding_document_revision_return,
         name="guiding-document-revision-return",
+        item="guiding_documents",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/reassign/",
         documents.guiding_document_revision_reassign,
         name="guiding-document-revision-reassign",
+        item="guiding_documents",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/revoke/",
         documents.guiding_document_revision_revoke,
         name="guiding-document-revision-revoke",
+        item="guiding_documents",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:pk>/download/",
         documents.guiding_document_revision_download,
         name="guiding-document-revision-download",
+        item="guiding_documents",
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:revision_pk>/institutional-objectives/create/",
         documents.institutional_objective_version_edit,
         name="institutional-objective-create",
+        item="guiding_documents",
+        label=gettext_lazy("New Strategic Organizational Goal"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:revision_pk>/institutional-objectives/<uuid:pk>/edit/",
         documents.institutional_objective_version_edit,
         name="institutional-objective-edit",
+        item="guiding_documents",
+        label=gettext_lazy("Edit Organizational Strategic Goal"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/institutional-objectives/<uuid:pk>/delete/",
         documents.institutional_objective_version_delete,
         name="institutional-objective-delete",
+        item="guiding_documents",
+        label=gettext_lazy("Delete Organizational Strategic Goal"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:revision_pk>/themes/create/",
         documents.institutional_theme_edit,
         name="institutional-theme-create",
+        item="guiding_documents",
+        label=gettext_lazy("New organizational strategic theme"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/revisions/<uuid:revision_pk>/themes/<uuid:pk>/edit/",
         documents.institutional_theme_edit,
         name="institutional-theme-edit",
+        item="guiding_documents",
+        label=gettext_lazy("Edit organizational strategic theme"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/themes/<uuid:pk>/delete/",
         documents.institutional_theme_delete,
         name="institutional-theme-delete",
+        item="guiding_documents",
+        label=gettext_lazy("Delete organizational strategic theme"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/institutional-objectives/<uuid:version_pk>/goals/create/",
         documents.institutional_indicator_target_edit,
         name="institutional-target-create",
+        item="guiding_documents",
+        label=gettext_lazy("New annual organizational indicator target"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/institutional-objectives/<uuid:version_pk>/goals/<uuid:pk>/edit/",
         documents.institutional_indicator_target_edit,
         name="institutional-target-edit",
+        item="guiding_documents",
+        label=gettext_lazy("Edit annual organizational indicator target"),
     ),
-    path(
+    nav_path(
         "governance/guiding-documents/goals/<uuid:pk>/delete/",
         documents.institutional_indicator_target_delete,
         name="institutional-target-delete",
+        item="guiding_documents",
+        label=gettext_lazy("Delete annual organizational indicator target"),
     ),
-    path("management/risks/", risks.risk_list, name="risk-list"),
-    path("management/risks/create/", risks.risk_edit, name="risk-create"),
-    path("management/risks/<uuid:pk>/", risks.risk_detail, name="risk-detail"),
-    path("management/risks/<uuid:pk>/edit/", risks.risk_edit, name="risk-edit"),
-    path("management/risks/policies/", risks.risk_policy_list, name="risk-policy-list"),
-    path(
+    nav_path("management/risks/", risks.risk_list, name="risk-list", item="risks", list_destination=True),
+    nav_path(
+        "management/risks/create/",
+        risks.risk_edit,
+        name="risk-create",
+        item="risks",
+        label=gettext_lazy("New risk"),
+    ),
+    nav_path(
+        "management/risks/<uuid:pk>/",
+        risks.risk_detail,
+        name="risk-detail",
+        item="risks",
+        label=gettext_lazy("Risk"),
+        label_source="risk.title",
+    ),
+    nav_path(
+        "management/risks/<uuid:pk>/edit/",
+        risks.risk_edit,
+        name="risk-edit",
+        item="risks",
+        label=gettext_lazy("Edit Risk"),
+    ),
+    nav_path(
+        "management/risks/policies/",
+        risks.risk_policy_list,
+        name="risk-policy-list",
+        item="risks",
+        label=gettext_lazy("Risk policies"),
+        list_destination=True,
+    ),
+    nav_path(
         "management/risks/policies/create/",
         risks.risk_policy_edit,
         name="risk-policy-create",
+        item="risks",
+        label=gettext_lazy("New policy"),
     ),
-    path(
+    nav_path(
         "management/risks/policies/<uuid:pk>/edit/",
         risks.risk_policy_edit,
         name="risk-policy-edit",
+        item="risks",
+        label=gettext_lazy("Edit Policy"),
     ),
-    path(
+    nav_path(
         "management/risks/policies/<uuid:pk>/approve/",
         risks.risk_policy_approve,
         name="risk-policy-approve",
+        item="risks",
+        label=gettext_lazy("Approve policy"),
     ),
-    path("management/indicators/", indicators.indicator_list, name="indicator-list"),
-    path("management/indicators/create/", indicators.indicator_edit, name="indicator-create"),
-    path("management/indicators/<uuid:pk>/", indicators.indicator_detail, name="indicator-detail"),
-    path("management/indicators/<uuid:pk>/edit/", indicators.indicator_edit, name="indicator-edit"),
-    path(
+    nav_path(
+        "management/indicators/",
+        indicators.indicator_list,
+        name="indicator-list",
+        item="indicators",
+        list_destination=True,
+    ),
+    nav_path(
+        "management/indicators/create/",
+        indicators.indicator_edit,
+        name="indicator-create",
+        item="indicators",
+        label=gettext_lazy("New indicator"),
+    ),
+    nav_path(
+        "management/indicators/<uuid:pk>/",
+        indicators.indicator_detail,
+        name="indicator-detail",
+        item="indicators",
+        label=gettext_lazy("Indicator"),
+        label_source="indicator.name",
+    ),
+    nav_path(
+        "management/indicators/<uuid:pk>/edit/",
+        indicators.indicator_edit,
+        name="indicator-edit",
+        item="indicators",
+        label=gettext_lazy("Edit indicator"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Indicator"),
+                url_name="management:indicator-detail",
+                label_source="indicator.name",
+                url_arg_sources=("indicator.pk",),
+            ),
+        ),
+    ),
+    nav_path(
         "management/indicators/<uuid:pk>/measurements/create/",
         indicators.measurement_create,
         name="measurement-create",
+        item="indicators",
+        label=gettext_lazy("New measurement"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Indicator"),
+                url_name="management:indicator-detail",
+                label_source="indicator.name",
+                url_arg_sources=("indicator.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/indicators/<uuid:pk>/measurements/<uuid:measurement_pk>/edit/",
         indicators.measurement_create,
         name="measurement-edit",
+        item="indicators",
+        label=gettext_lazy("Measurement"),
+        label_source="navigation_measurement_label",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Indicator"),
+                url_name="management:indicator-detail",
+                label_source="indicator.name",
+                url_arg_sources=("indicator.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/measurements/<uuid:pk>/submit/",
         indicators.measurement_submit,
         name="measurement-submit",
+        item="indicators",
     ),
-    path(
+    nav_path(
         "management/measurements/<uuid:pk>/return/",
         indicators.measurement_return,
         name="measurement-return",
+        item="indicators",
     ),
-    path(
+    nav_path(
         "management/measurements/<uuid:pk>/approve/",
         indicators.measurement_approve,
         name="measurement-approve",
+        item="indicators",
     ),
-    path(
+    nav_path(
         "management/measurements/<uuid:pk>/reassign/",
         indicators.measurement_reassign,
         name="measurement-reassign",
+        item="indicators",
     ),
-    path("management/changes/", changes.change_list, name="change-list"),
-    path("management/changes/create/", changes.change_edit, name="change-create"),
-    path("management/changes/<uuid:pk>/", changes.change_detail, name="change-detail"),
-    path("management/changes/<uuid:pk>/edit/", changes.change_edit, name="change-edit"),
-    path("management/changes/<uuid:pk>/assess/", changes.change_assess, name="change-assess"),
-    path("management/changes/<uuid:pk>/return/", changes.change_return, name="change-return"),
-    path(
+    nav_path(
+        "management/changes/", changes.change_list, name="change-list", item="changes", list_destination=True
+    ),
+    nav_path(
+        "management/changes/create/",
+        changes.change_edit,
+        name="change-create",
+        item="changes",
+        label=gettext_lazy("New Change Assessment"),
+    ),
+    nav_path(
+        "management/changes/<uuid:pk>/",
+        changes.change_detail,
+        name="change-detail",
+        item="changes",
+        label=gettext_lazy("Change"),
+        label_source="change.title",
+    ),
+    nav_path(
+        "management/changes/<uuid:pk>/edit/",
+        changes.change_edit,
+        name="change-edit",
+        item="changes",
+        label=gettext_lazy("Edit Change"),
+    ),
+    nav_path(
+        "management/changes/<uuid:pk>/assess/", changes.change_assess, name="change-assess", item="changes"
+    ),
+    nav_path(
+        "management/changes/<uuid:pk>/return/", changes.change_return, name="change-return", item="changes"
+    ),
+    nav_path(
         "management/changes/<uuid:pk>/decide/<str:decision>/",
         changes.change_decide,
         name="change-decide",
+        item="changes",
     ),
-    path(
+    nav_path(
         "management/changes/<uuid:pk>/reassign/",
         changes.change_reassign,
         name="change-reassign",
+        item="changes",
     ),
-    path(
+    nav_path(
         "management/changes/<uuid:pk>/close/<str:outcome>/",
         changes.change_close,
         name="change-close",
+        item="changes",
     ),
-    path("management/continuity/", continuity.continuity_list, name="continuity-list"),
-    path("management/continuity/create/", continuity.continuity_edit, name="continuity-create"),
-    path("management/continuity/<uuid:pk>/", continuity.continuity_detail, name="continuity-detail"),
-    path("management/continuity/<uuid:pk>/edit/", continuity.continuity_edit, name="continuity-edit"),
-    path(
+    nav_path(
+        "management/continuity/",
+        continuity.continuity_list,
+        name="continuity-list",
+        item="continuity",
+        list_destination=True,
+    ),
+    nav_path(
+        "management/continuity/create/",
+        continuity.continuity_edit,
+        name="continuity-create",
+        item="continuity",
+        label=gettext_lazy("New plan"),
+    ),
+    nav_path(
+        "management/continuity/<uuid:pk>/",
+        continuity.continuity_detail,
+        name="continuity-detail",
+        item="continuity",
+        label=gettext_lazy("Plan"),
+        label_source="plan.title",
+    ),
+    nav_path(
+        "management/continuity/<uuid:pk>/edit/",
+        continuity.continuity_edit,
+        name="continuity-edit",
+        item="continuity",
+        label=gettext_lazy("Edit plan"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:continuity-detail",
+                label_source="plan.title",
+                url_arg_sources=("plan.pk",),
+            ),
+        ),
+    ),
+    nav_path(
         "management/continuity/<uuid:pk>/exercises/create/",
         continuity.continuity_exercise_edit,
         name="continuity-exercise-create",
+        item="continuity",
+        label=gettext_lazy("New exercise"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:continuity-detail",
+                label_source="plan.title",
+                url_arg_sources=("plan.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/continuity/<uuid:pk>/exercises/<uuid:exercise_pk>/edit/",
         continuity.continuity_exercise_edit,
         name="continuity-exercise-edit",
+        item="continuity",
+        label=gettext_lazy("Exercise"),
+        label_source="navigation_exercise_label",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:continuity-detail",
+                label_source="plan.title",
+                url_arg_sources=("plan.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/continuity/exercises/<uuid:pk>/complete/",
         continuity.continuity_exercise_complete,
         name="continuity-exercise-complete",
+        item="continuity",
+        label=gettext_lazy("Exercise"),
+        label_source="navigation_exercise_label",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Plan"),
+                url_name="management:continuity-detail",
+                label_source="plan.title",
+                url_arg_sources=("plan.pk",),
+            ),
+        ),
     ),
-    path(
+    nav_path(
         "management/continuity/exercises/<uuid:pk>/cancel/",
         continuity.continuity_exercise_cancel,
         name="continuity-exercise-cancel",
+        item="continuity",
     ),
-    path(
+    nav_path(
         "management/continuity/<uuid:pk>/withdraw/",
         continuity.continuity_retire,
         name="continuity-retire",
+        item="continuity",
     ),
-    path(
+    nav_path(
         "management/continuity/<uuid:pk>/submit/",
         continuity.continuity_submit,
         name="continuity-submit",
+        item="continuity",
     ),
-    path(
+    nav_path(
         "management/continuity/<uuid:pk>/return/",
         continuity.continuity_return,
         name="continuity-return",
+        item="continuity",
     ),
-    path(
+    nav_path(
         "management/continuity/<uuid:pk>/approve/",
         continuity.continuity_approve,
         name="continuity-approve",
+        item="continuity",
     ),
-    path(
+    nav_path(
         "management/continuity/<uuid:pk>/reassign/",
         continuity.continuity_reassign,
         name="continuity-reassign",
+        item="continuity",
     ),
-    path("management/finance/", finance.overview, name="finance"),
-    path(
+    nav_path("management/finance/", finance.overview, name="finance", item="finance"),
+    nav_path(
         "management/finance/appropriations/",
         finance.appropriation_list,
         name="finance-appropriation-list",
+        item="finance",
+        label=gettext_lazy("Appropriations"),
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "management/finance/appropriations/create/",
         finance.appropriation_edit,
         name="finance-appropriation-create",
+        item="finance",
+        label=gettext_lazy("New appropriation"),
     ),
-    path(
+    nav_path(
         "management/finance/appropriations/export.xlsx",
         finance.export_appropriations,
         name="finance-export-appropriations",
+        item="finance",
     ),
-    path(
+    nav_path(
         "management/finance/appropriations/<uuid:pk>/",
         finance.appropriation_detail,
         name="finance-appropriation-detail",
+        item="finance",
+        label=gettext_lazy("Appropriation"),
+        label_source="appropriation.code",
     ),
-    path(
+    nav_path(
         "management/finance/appropriations/<uuid:pk>/edit/",
         finance.appropriation_edit,
         name="finance-appropriation-edit",
+        item="finance",
+        label=gettext_lazy("Edit appropriation"),
     ),
-    path(
+    nav_path(
         "management/finance/appropriations/<uuid:pk>/movements/create/",
         finance.movement_create,
         name="finance-movement-create",
+        item="finance",
+        label=gettext_lazy("New budget movement"),
     ),
-    path("management/finance/entries/", finance.entry_list, name="finance-entry-list"),
-    path("management/finance/entries/create/", finance.entry_edit, name="finance-entry-create"),
-    path("management/finance/entries/import/", finance.entry_import, name="finance-import"),
-    path("management/finance/entries/<uuid:pk>/edit/", finance.entry_edit, name="finance-entry-edit"),
-    path(
+    nav_path(
+        "management/finance/entries/",
+        finance.entry_list,
+        name="finance-entry-list",
+        item="finance",
+        label=gettext_lazy("Financial entries"),
+        list_destination=True,
+    ),
+    nav_path(
+        "management/finance/entries/create/",
+        finance.entry_edit,
+        name="finance-entry-create",
+        item="finance",
+        label=gettext_lazy("New expense without a contract"),
+    ),
+    nav_path(
+        "management/finance/entries/import/",
+        finance.entry_import,
+        name="finance-import",
+        item="finance",
+        label=gettext_lazy("Import financial entries"),
+    ),
+    nav_path(
+        "management/finance/entries/<uuid:pk>/edit/",
+        finance.entry_edit,
+        name="finance-entry-edit",
+        item="finance",
+        label=gettext_lazy("Edit expense without a contract"),
+    ),
+    nav_path(
         "management/finance/accrual/",
         finance.projection,
         {"basis": "accrual"},
         name="finance-accrual",
+        item="finance",
+        label=gettext_lazy("Projected accrual budget"),
     ),
-    path("management/finance/cash/", finance.projection, {"basis": "cash"}, name="finance-cash"),
-    path(
+    nav_path(
+        "management/finance/cash/",
+        finance.projection,
+        {"basis": "cash"},
+        name="finance-cash",
+        item="finance",
+        label=gettext_lazy("Projected cash flow"),
+    ),
+    nav_path(
         "management/finance/projection.xlsx",
         finance.export_projection,
         name="finance-export-projection",
+        item="finance",
     ),
-    path("management/finance/carried-over/", finance.carryover, name="finance-carryover"),
-    path(
+    nav_path(
+        "management/finance/carried-over/",
+        finance.carryover,
+        name="finance-carryover",
+        item="finance",
+        label=gettext_lazy("Carried-over commitments"),
+    ),
+    nav_path(
         "management/finance/forecasts/create/",
         finance.forecast_edit,
         name="finance-forecast-create",
+        item="finance",
+        label=gettext_lazy("New forecast"),
     ),
-    path(
+    nav_path(
         "management/finance/forecasts/<uuid:pk>/edit/",
         finance.forecast_edit,
         name="finance-forecast-edit",
+        item="finance",
+        label=gettext_lazy("Edit forecast"),
     ),
-    path(
+    nav_path(
         "management/finance/forecasts/<uuid:pk>/delete/",
         finance.forecast_delete,
         name="finance-forecast-delete",
+        item="finance",
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/",
         supplier_evaluations.supplier_evaluation_list,
         name="supplier-evaluation-list",
+        item="supplier-performance",
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/create/",
         supplier_evaluations.supplier_evaluation_edit,
         name="supplier-evaluation-create",
+        item="supplier-performance",
+        label=gettext_lazy("New evaluation"),
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/",
         supplier_evaluations.supplier_evaluation_detail,
         name="supplier-evaluation-detail",
+        item="supplier-performance",
+        label=gettext_lazy("Evaluation"),
+        label_source="evaluation.supplier.legal_name",
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/edit/",
         supplier_evaluations.supplier_evaluation_edit,
         name="supplier-evaluation-edit",
+        item="supplier-performance",
+        label=gettext_lazy("Edit Evaluation"),
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/submit/",
         supplier_evaluations.supplier_evaluation_submit,
         name="supplier-evaluation-submit",
+        item="supplier-performance",
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/return/",
         supplier_evaluations.supplier_evaluation_return,
         name="supplier-evaluation-return",
+        item="supplier-performance",
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/approve/",
         supplier_evaluations.supplier_evaluation_approve,
         name="supplier-evaluation-approve",
+        item="supplier-performance",
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/reassign/",
         supplier_evaluations.supplier_evaluation_reassign,
         name="supplier-evaluation-reassign",
+        item="supplier-performance",
     ),
-    path(
+    nav_path(
         "management/suppliers/assessments/<uuid:pk>/complete-plan/",
         supplier_evaluations.supplier_evaluation_complete_action,
         name="supplier-evaluation-complete-action",
+        item="supplier-performance",
     ),
-    path("settings/", settings.settings_overview, name="settings-overview"),
-    path("settings/modules/", settings.module_settings, name="module-settings"),
-    path("settings/units/", settings.unit_list, name="unit-list"),
-    path("settings/units/", settings.unit_list, name="reference-data"),
-    path("settings/units/create/", settings.unit_edit, name="unit-create"),
-    path("settings/units/<uuid:pk>/edit/", settings.unit_edit, name="unit-edit"),
-    path("settings/units/<uuid:pk>/positions/", settings.unit_positions, name="unit-positions"),
-    path("settings/units/<uuid:unit_pk>/positions/create/", settings.position_edit, name="position-create"),
-    path(
+    nav_path("settings/", settings.settings_overview, name="settings-overview", item="settings-overview"),
+    nav_path("settings/modules/", settings.module_settings, name="module-settings", item="settings-modules"),
+    nav_path(
+        "settings/units/", settings.unit_list, name="unit-list", item="settings-units", list_destination=True
+    ),
+    nav_path("settings/units/", settings.unit_list, name="reference-data", item="settings-units"),
+    nav_path(
+        "settings/units/create/",
+        settings.unit_edit,
+        name="unit-create",
+        item="settings-units",
+        label=gettext_lazy("New Unit"),
+    ),
+    nav_path(
+        "settings/units/<uuid:pk>/edit/",
+        settings.unit_edit,
+        name="unit-edit",
+        item="settings-units",
+        label=gettext_lazy("Edit unit"),
+    ),
+    nav_path(
+        "settings/units/<uuid:pk>/positions/",
+        settings.unit_positions,
+        name="unit-positions",
+        item="settings-units",
+        label=gettext_lazy("Positions"),
+    ),
+    nav_path(
+        "settings/units/<uuid:unit_pk>/positions/create/",
+        settings.position_edit,
+        name="position-create",
+        item="settings-units",
+        label=gettext_lazy("New position"),
+    ),
+    nav_path(
         "settings/units/<uuid:unit_pk>/positions/<uuid:pk>/edit/",
         settings.position_edit,
         name="position-edit",
+        item="settings-units",
+        label=gettext_lazy("Edit position"),
     ),
-    path(
+    nav_path(
         "settings/units/<uuid:unit_pk>/positions/<uuid:pk>/vacate/",
         settings.position_vacate,
         name="position-vacate",
+        item="settings-units",
     ),
-    path(
+    nav_path(
         "settings/units/<uuid:unit_pk>/positions/<uuid:pk>/delete/",
         settings.position_delete,
         name="position-delete",
+        item="settings-units",
     ),
-    path("settings/job-positions/", settings.job_position_list, name="job-position-list"),
-    path("settings/job-positions/create/", settings.job_position_edit, name="job-position-create"),
-    path("settings/job-positions/<uuid:pk>/edit/", settings.job_position_edit, name="job-position-edit"),
-    path("settings/users/", settings.user_list, name="user-list"),
-    path("settings/users/create/", settings.responsible_edit, name="responsible-create"),
-    path("settings/users/<int:pk>/", settings.user_detail, name="user-detail"),
-    path("settings/users/<int:pk>/edit/", settings.responsible_edit, name="responsible-edit"),
-    path("settings/roles/", settings.access_role_list, name="access-role-list"),
-    path("settings/roles/create/", settings.access_role_edit, name="access-role-create"),
-    path("settings/roles/<str:code>/", settings.access_role_detail, name="access-role-detail"),
-    path("settings/roles/<str:code>/edit/", settings.access_role_edit, name="access-role-edit"),
-    path("settings/roles/<str:code>/clone/", settings.access_role_clone, name="access-role-clone"),
-    path(
+    nav_path(
+        "settings/job-positions/",
+        settings.job_position_list,
+        name="job-position-list",
+        item="settings-units",
+        label=gettext_lazy("Career positions and functions"),
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/job-positions/create/",
+        settings.job_position_edit,
+        name="job-position-create",
+        item="settings-units",
+        label=gettext_lazy("New career position or function"),
+    ),
+    nav_path(
+        "settings/job-positions/<uuid:pk>/edit/",
+        settings.job_position_edit,
+        name="job-position-edit",
+        item="settings-units",
+        label=gettext_lazy("Edit career position or function"),
+    ),
+    nav_path(
+        "settings/users/", settings.user_list, name="user-list", item="settings-users", list_destination=True
+    ),
+    nav_path(
+        "settings/users/create/",
+        settings.responsible_edit,
+        name="responsible-create",
+        item="settings-users",
+        label=gettext_lazy("New user"),
+    ),
+    nav_path(
+        "settings/users/<int:pk>/",
+        settings.user_detail,
+        name="user-detail",
+        item="settings-users",
+        label=gettext_lazy("User"),
+        label_source="managed_user.username",
+    ),
+    nav_path(
+        "settings/users/<int:pk>/edit/",
+        settings.responsible_edit,
+        name="responsible-edit",
+        item="settings-users",
+        label=gettext_lazy("Edit User"),
+    ),
+    nav_path(
+        "settings/roles/",
+        settings.access_role_list,
+        name="access-role-list",
+        item="settings-roles",
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/roles/create/",
+        settings.access_role_edit,
+        name="access-role-create",
+        item="settings-roles",
+        label=gettext_lazy("New role"),
+    ),
+    nav_path(
+        "settings/roles/<str:code>/",
+        settings.access_role_detail,
+        name="access-role-detail",
+        item="settings-roles",
+        label=gettext_lazy("Role"),
+        label_source="access_role.name",
+    ),
+    nav_path(
+        "settings/roles/<str:code>/edit/",
+        settings.access_role_edit,
+        name="access-role-edit",
+        item="settings-roles",
+        label=gettext_lazy("Edit role"),
+    ),
+    nav_path(
+        "settings/roles/<str:code>/clone/",
+        settings.access_role_clone,
+        name="access-role-clone",
+        item="settings-roles",
+        label=gettext_lazy("Clone role"),
+    ),
+    nav_path(
         "settings/roles/<str:code>/deactivate/",
         settings.access_role_deactivate,
         name="access-role-deactivate",
+        item="settings-roles",
     ),
-    path("settings/segregation/", settings.segregation_rule_list, name="segregation-rule-list"),
-    path("settings/segregation/create/", settings.segregation_rule_edit, name="segregation-rule-create"),
-    path(
+    nav_path(
+        "settings/segregation/",
+        settings.segregation_rule_list,
+        name="segregation-rule-list",
+        item="settings-roles",
+        label=gettext_lazy("Segregation matrix"),
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/segregation/create/",
+        settings.segregation_rule_edit,
+        name="segregation-rule-create",
+        item="settings-roles",
+        label=gettext_lazy("New incompatibility"),
+    ),
+    nav_path(
         "settings/segregation/<uuid:pk>/edit/",
         settings.segregation_rule_edit,
         name="segregation-rule-edit",
+        item="settings-roles",
+        label=gettext_lazy("Edit incompatibility"),
     ),
-    path(
+    nav_path(
         "settings/segregation/<uuid:pk>/remove/",
         settings.segregation_rule_delete,
         name="segregation-rule-delete",
+        item="settings-roles",
     ),
-    path("settings/assignments/create/", settings.role_assignment_edit, name="role-assignment-create"),
-    path(
+    nav_path(
+        "settings/assignments/create/",
+        settings.role_assignment_edit,
+        name="role-assignment-create",
+        item="settings-users",
+        label=gettext_lazy("New role assignment"),
+    ),
+    nav_path(
         "settings/assignments/<uuid:pk>/edit/",
         settings.role_assignment_edit,
         name="role-assignment-edit",
+        item="settings-users",
+        label=gettext_lazy("Edit role Assignment"),
     ),
-    path(
+    nav_path(
         "settings/assignments/<uuid:pk>/remove/",
         settings.role_assignment_delete,
         name="role-assignment-delete",
+        item="settings-users",
     ),
-    path("settings/flows/", flow_views.flow_template_list, name="flow-template-list"),
-    path("settings/flows/create/", flow_views.flow_template_edit, name="flow-template-create"),
-    path("settings/flows/calendar/", flow_views.flow_calendar, name="flow-calendar"),
-    path("settings/flows/<uuid:pk>/", flow_views.flow_template_detail, name="flow-template-detail"),
-    path("settings/flows/<uuid:pk>/edit/", flow_views.flow_template_edit, name="flow-template-edit"),
-    path(
+    nav_path(
+        "settings/flows/",
+        flow_views.flow_template_list,
+        name="flow-template-list",
+        item="settings-flows",
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/flows/create/",
+        flow_views.flow_template_edit,
+        name="flow-template-create",
+        item="settings-flows",
+        label=gettext_lazy("New flow template"),
+    ),
+    nav_path(
+        "settings/flows/calendar/",
+        flow_views.flow_calendar,
+        name="flow-calendar",
+        item="settings-flows",
+        label=gettext_lazy("Institutional calendar"),
+    ),
+    nav_path(
+        "settings/flows/<uuid:pk>/",
+        flow_views.flow_template_detail,
+        name="flow-template-detail",
+        item="settings-flows",
+        label=gettext_lazy("Flow template"),
+        label_source="template.name",
+    ),
+    nav_path(
+        "settings/flows/<uuid:pk>/edit/",
+        flow_views.flow_template_edit,
+        name="flow-template-edit",
+        item="settings-flows",
+        label=gettext_lazy("Edit flow template"),
+    ),
+    nav_path(
         "settings/flows/<uuid:pk>/duplicate/",
         flow_views.flow_template_duplicate,
         name="flow-template-duplicate",
+        item="settings-flows",
     ),
-    path("settings/lists/", settings.reference_value_list, name="reference-value-list"),
-    path("settings/lists/create/", settings.reference_value_edit, name="reference-value-create"),
-    path(
+    nav_path(
+        "settings/lists/",
+        settings.reference_value_list,
+        name="reference-value-list",
+        item="reference-values",
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/lists/create/",
+        settings.reference_value_edit,
+        name="reference-value-create",
+        item="reference-values",
+        label=gettext_lazy("New selection value"),
+    ),
+    nav_path(
         "settings/lists/<uuid:pk>/edit/",
         settings.reference_value_edit,
         name="reference-value-edit",
+        item="reference-values",
+        label=gettext_lazy("Edit Selection Value"),
     ),
-    path("operation/exports/", operations.export_list, name="export-list"),
-    path("operation/exports/create/<str:format>/", operations.export_create, name="export-create"),
-    path("operation/exports/<uuid:pk>/", operations.export_detail, name="export-detail"),
-    path("operation/exports/<uuid:pk>/download/", operations.export_download, name="export-download"),
-    path("management/topology/", topology.topology, name="topology"),
-    path("management/topology/inventory/", topology.topology_inventory_list, name="topology-inventory-list"),
-    path("management/topology/matrix/", topology.topology_matrix, name="topology-matrix"),
-    path(
+    nav_path(
+        "operation/exports/",
+        operations.export_list,
+        name="export-list",
+        item="exports",
+        label=gettext_lazy("Exports"),
+        list_destination=True,
+    ),
+    nav_path(
+        "operation/exports/create/<str:format>/",
+        operations.export_create,
+        name="export-create",
+        item="contracts",
+        label=gettext_lazy("Export contracts"),
+        local_item="contracts",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
+    ),
+    nav_path(
+        "operation/exports/<uuid:pk>/",
+        operations.export_detail,
+        name="export-detail",
+        item="exports",
+        label=gettext_lazy("Export"),
+        parents=((gettext_lazy("Exports"), "management:export-list"),),
+    ),
+    nav_path(
+        "operation/exports/<uuid:pk>/download/",
+        operations.export_download,
+        name="export-download",
+        item="exports",
+    ),
+    nav_path("management/topology/", topology.topology, name="topology", item="topology"),
+    nav_path(
+        "management/topology/inventory/",
+        topology.topology_inventory_list,
+        name="topology-inventory-list",
+        item="topology",
+        label=gettext_lazy("Topology Inventory"),
+        list_destination=True,
+    ),
+    nav_path(
+        "management/topology/matrix/",
+        topology.topology_matrix,
+        name="topology-matrix",
+        item="topology",
+        label=gettext_lazy("Consumer × dependency matrix"),
+    ),
+    nav_path(
         "management/topology/matrix/export.csv",
         topology.topology_matrix_export,
         name="topology-matrix-export",
+        item="topology",
+        label=gettext_lazy("Export matrix"),
     ),
-    path("management/topology/<uuid:pk>/graph.json", topology.topology_graph, name="topology-graph"),
-    path("management/topology/<uuid:pk>/scope/", topology.topology_node_scope, name="topology-node-scope"),
-    path("management/topology/relationships/create/", topology.edge_edit, name="edge-create"),
-    path("management/topology/relationships/<uuid:pk>/edit/", topology.edge_edit, name="edge-edit"),
-    path("management/topology/relationships/<uuid:pk>/remove/", topology.edge_delete, name="edge-delete"),
-    path("operation/publications/", publications.publication_list, name="publication-list"),
-    path(
+    nav_path(
+        "management/topology/<uuid:pk>/graph.json",
+        topology.topology_graph,
+        name="topology-graph",
+        item="topology",
+    ),
+    nav_path(
+        "management/topology/<uuid:pk>/scope/",
+        topology.topology_node_scope,
+        name="topology-node-scope",
+        item="topology",
+        label=gettext_lazy("Set Unit"),
+        label_source="title",
+    ),
+    nav_path(
+        "management/topology/relationships/create/",
+        topology.edge_edit,
+        name="edge-create",
+        item="topology",
+        label=gettext_lazy("New Relationship"),
+        label_source="title",
+    ),
+    nav_path(
+        "management/topology/relationships/<uuid:pk>/edit/",
+        topology.edge_edit,
+        name="edge-edit",
+        item="topology",
+        label=gettext_lazy("Edit Relationship"),
+        label_source="title",
+    ),
+    nav_path(
+        "management/topology/relationships/<uuid:pk>/remove/",
+        topology.edge_delete,
+        name="edge-delete",
+        item="topology",
+        label=gettext_lazy("Remove relation"),
+        label_source="title",
+    ),
+    nav_path(
+        "operation/publications/",
+        publications.publication_list,
+        name="publication-list",
+        item="publications",
+        list_destination=True,
+    ),
+    nav_path(
         "operation/publications/prepare/",
         publications.publication_source_list,
         name="publication-source-list",
+        item="publications",
+        label=gettext_lazy("Prepare content"),
+        local_item="publication-sources",
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "operation/publications/prepare/<str:resource_type>/<uuid:pk>/",
         publications.publication_prepare,
         name="publication-prepare",
+        item="publications",
+        label=gettext_lazy("Prepare publication"),
     ),
-    path("operation/publications/<uuid:pk>/", publications.publication_detail, name="publication-detail"),
-    path(
-        "operation/publications/<uuid:pk>/send/", publications.publication_submit, name="publication-submit"
+    nav_path(
+        "operation/publications/<uuid:pk>/",
+        publications.publication_detail,
+        name="publication-detail",
+        item="publications",
+        label=gettext_lazy("Publication"),
+        label_source="publication.title",
     ),
-    path(
-        "operation/publications/<uuid:pk>/return/", publications.publication_return, name="publication-return"
+    nav_path(
+        "operation/publications/<uuid:pk>/send/",
+        publications.publication_submit,
+        name="publication-submit",
+        item="publications",
     ),
-    path(
+    nav_path(
+        "operation/publications/<uuid:pk>/return/",
+        publications.publication_return,
+        name="publication-return",
+        item="publications",
+    ),
+    nav_path(
         "operation/publications/<uuid:pk>/approve/",
         publications.publication_approve,
         name="publication-approve",
+        item="publications",
     ),
-    path(
+    nav_path(
         "operation/publications/<uuid:pk>/reassign/",
         publications.publication_reassign,
         name="publication-reassign",
+        item="publications",
     ),
-    path(
+    nav_path(
         "operation/publications/<uuid:pk>/withdraw/",
         publications.publication_withdraw,
         name="publication-withdraw",
+        item="publications",
     ),
-    path("operation/imports/", operations.import_list, name="import-list"),
-    path("operation/imports/create/", operations.import_upload, name="import-upload"),
-    path("operation/imports/template/", operations.import_template_csv, name="import-template"),
-    path("operation/imports/<uuid:pk>/", operations.import_detail, name="import-detail"),
-    path("operation/imports/<uuid:pk>/confirm/", operations.import_confirm, name="import-confirm"),
-    path(
+    nav_path(
+        "operation/imports/",
+        operations.import_list,
+        name="import-list",
+        item="imports",
+        list_destination=True,
+    ),
+    nav_path(
+        "operation/imports/create/",
+        operations.import_upload,
+        name="import-upload",
+        item="imports",
+        label=gettext_lazy("New import"),
+        label_source="title",
+    ),
+    nav_path(
+        "operation/imports/template/", operations.import_template_csv, name="import-template", item="imports"
+    ),
+    nav_path(
+        "operation/imports/<uuid:pk>/",
+        operations.import_detail,
+        name="import-detail",
+        item="imports",
+        label=gettext_lazy("Import"),
+        label_source="batch.original_name",
+    ),
+    nav_path(
+        "operation/imports/<uuid:pk>/confirm/",
+        operations.import_confirm,
+        name="import-confirm",
+        item="imports",
+    ),
+    nav_path(
         "operation/imports/scf-catalog/create/",
         compliance_catalog_views.import_upload,
         name="scf-import-upload",
+        item="imports",
+        label=gettext_lazy("Import SCF Catalog"),
+        label_source="title",
     ),
-    path(
+    nav_path(
         "operation/imports/scf-catalog/<uuid:pk>/",
         compliance_catalog_views.import_detail,
         name="scf-import-detail",
+        item="imports",
+        label=gettext_lazy("SCF catalog import"),
+        label_source="batch.original_name",
     ),
-    path(
+    nav_path(
         "operation/imports/scf-catalog/<uuid:pk>/confirm/",
         compliance_catalog_views.import_confirm,
         name="scf-import-confirm",
+        item="imports",
     ),
-    path("operation/audit/", operations.audit_list, name="audit-list"),
-    path("operation/audit/<int:pk>/", operations.audit_detail, name="audit-detail"),
-    path("settings/integrations/", integrations.integration_list, name="integration-list"),
-    path("settings/integrations/glpi/create/", integrations.integration_edit, name="integration-create"),
-    path("settings/integrations/glpi/<uuid:pk>/", integrations.integration_edit, name="integration-edit"),
-    path(
+    nav_path(
+        "operation/audit/", operations.audit_list, name="audit-list", item="audit", list_destination=True
+    ),
+    nav_path(
+        "operation/audit/<int:pk>/",
+        operations.audit_detail,
+        name="audit-detail",
+        item="audit",
+        label=gettext_lazy("Audit event"),
+        parents=((gettext_lazy("Audit trail"), "management:audit-list"),),
+    ),
+    nav_path(
+        "settings/integrations/",
+        integrations.integration_list,
+        name="integration-list",
+        item="integrations",
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/integrations/glpi/create/",
+        integrations.integration_edit,
+        name="integration-create",
+        item="integrations",
+        label=gettext_lazy("New integration"),
+    ),
+    nav_path(
+        "settings/integrations/glpi/<uuid:pk>/",
+        integrations.integration_edit,
+        name="integration-edit",
+        item="integrations",
+        label=gettext_lazy("Edit Integration"),
+    ),
+    nav_path(
         "settings/integrations/glpi/<uuid:pk>/test/",
         integrations.integration_test,
         name="integration-test",
+        item="integrations",
     ),
-    path(
+    nav_path(
         "settings/integrations/glpi/<uuid:pk>/sync/",
         integrations.integration_sync,
         name="integration-sync",
+        item="integrations",
     ),
-    path(
+    nav_path(
         "settings/integrations/mappings/<uuid:pk>/",
         integrations.integration_mapping_detail,
         name="integration-mapping-detail",
+        item="integrations",
     ),
-    path(
+    nav_path(
         "settings/integrations/mappings/<uuid:pk>/reconcile/<str:choice>/",
         integrations.integration_reconcile,
         name="integration-reconcile",
+        item="integrations",
     ),
 ]
 
 urlpatterns += [
-    path("portfolio/products/", portfolio.portfolio_list, {"kind": "product"}, name="product-list"),
-    path("portfolio/products/create/", portfolio.portfolio_form, {"kind": "product"}, name="product-create"),
-    path(
+    nav_path(
+        "portfolio/products/",
+        portfolio.portfolio_list,
+        {"kind": "product"},
+        name="product-list",
+        item="products",
+        list_destination=True,
+    ),
+    nav_path(
+        "portfolio/products/create/",
+        portfolio.portfolio_form,
+        {"kind": "product"},
+        name="product-create",
+        item="products",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="product"),
+        label_source="title",
+    ),
+    nav_path(
         "portfolio/products/<uuid:pk>/",
         portfolio.portfolio_detail,
         {"kind": "product"},
         name="product-detail",
+        item="products",
+        label=gettext_lazy("Product"),
+        label_source="record.name",
     ),
-    path(
+    nav_path(
         "portfolio/products/<uuid:pk>/edit/",
         portfolio.portfolio_form,
         {"kind": "product"},
         name="product-edit",
+        item="products",
+        label=format_lazy(gettext_lazy("Edit {value0}"), value0="product"),
+        label_source="title",
     ),
 ]
 
 urlpatterns += [
-    path(
-        "portfolio/applications/", portfolio.portfolio_list, {"kind": "application"}, name="application-list"
+    nav_path(
+        "portfolio/applications/",
+        portfolio.portfolio_list,
+        {"kind": "application"},
+        name="application-list",
+        item="applications",
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "portfolio/applications/create/",
         portfolio.portfolio_form,
         {"kind": "application"},
         name="application-create",
+        item="applications",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="application"),
+        label_source="title",
     ),
-    path(
+    nav_path(
         "portfolio/applications/<uuid:pk>/",
         portfolio.portfolio_detail,
         {"kind": "application"},
         name="application-detail",
+        item="applications",
+        label=gettext_lazy("Application"),
+        label_source="record.name",
     ),
-    path(
+    nav_path(
         "portfolio/applications/<uuid:pk>/edit/",
         portfolio.portfolio_form,
         {"kind": "application"},
         name="application-edit",
+        item="applications",
+        label=format_lazy(gettext_lazy("Edit {value0}"), value0="application"),
+        label_source="title",
     ),
 ]
 
 urlpatterns += [
-    path(
+    nav_path(
         "portfolio/configuration-items/",
         portfolio.portfolio_list,
         {"kind": "configuration-item"},
         name="configuration-item-list",
+        item="configuration-items",
+        list_destination=True,
     ),
-    path(
+    nav_path(
         "portfolio/configuration-items/create/",
         portfolio.portfolio_form,
         {"kind": "configuration-item"},
         name="configuration-item-create",
+        item="configuration-items",
+        label=format_lazy(gettext_lazy("New {value0}"), value0="configuration item"),
+        label_source="title",
     ),
-    path(
+    nav_path(
         "portfolio/configuration-items/<uuid:pk>/",
         portfolio.portfolio_detail,
         {"kind": "configuration-item"},
         name="configuration-item-detail",
+        item="configuration-items",
+        label=gettext_lazy("Configuration Item"),
+        label_source="record.name",
     ),
-    path(
+    nav_path(
         "portfolio/configuration-items/<uuid:pk>/edit/",
         portfolio.portfolio_form,
         {"kind": "configuration-item"},
         name="configuration-item-edit",
+        item="configuration-items",
+        label=format_lazy(gettext_lazy("Edit {value0}"), value0="configuration item"),
+        label_source="title",
     ),
 ]
 
 urlpatterns += [
-    path("acquisition-catalogs/", acquisitions.catalog_list, name="acquisition-catalog-list"),
-    path("acquisition-catalogs/new/", acquisitions.catalog_edit, name="acquisition-catalog-create"),
-    path("acquisition-catalogs/template/", acquisitions.template, name="acquisition-template"),
-    path("acquisition-catalogs/profiles/new/", acquisitions.profile_edit, name="acquisition-profile-create"),
-    path(
+    nav_path(
+        "acquisition-catalogs/",
+        acquisitions.catalog_list,
+        name="acquisition-catalog-list",
+        item="acquisition-catalogs",
+        list_destination=True,
+    ),
+    nav_path(
+        "acquisition-catalogs/new/",
+        acquisitions.catalog_edit,
+        name="acquisition-catalog-create",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
+        "acquisition-catalogs/template/",
+        acquisitions.template,
+        name="acquisition-template",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
+        "acquisition-catalogs/profiles/new/",
+        acquisitions.profile_edit,
+        name="acquisition-profile-create",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
         "acquisition-catalogs/profiles/<uuid:pk>/edit/",
         acquisitions.profile_edit,
         name="acquisition-profile-edit",
+        item="acquisition-catalogs",
     ),
-    path("acquisition-catalogs/<uuid:pk>/", acquisitions.catalog_detail, name="acquisition-catalog-detail"),
-    path("acquisition-catalogs/<uuid:pk>/edit/", acquisitions.catalog_edit, name="acquisition-catalog-edit"),
-    path("acquisition-catalogs/<uuid:pk>/upload/", acquisitions.upload, name="acquisition-upload"),
-    path("acquisition-catalogs/versions/<uuid:pk>/", acquisitions.version_detail, name="acquisition-version"),
-    path(
+    nav_path(
+        "acquisition-catalogs/<uuid:pk>/",
+        acquisitions.catalog_detail,
+        name="acquisition-catalog-detail",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
+        "acquisition-catalogs/<uuid:pk>/edit/",
+        acquisitions.catalog_edit,
+        name="acquisition-catalog-edit",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
+        "acquisition-catalogs/<uuid:pk>/upload/",
+        acquisitions.upload,
+        name="acquisition-upload",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
+        "acquisition-catalogs/versions/<uuid:pk>/",
+        acquisitions.version_detail,
+        name="acquisition-version",
+        item="acquisition-catalogs",
+    ),
+    nav_path(
         "acquisition-catalogs/versions/<uuid:pk>/download/",
         acquisitions.download,
         name="acquisition-download",
+        item="acquisition-catalogs",
     ),
-    path(
-        "acquisition-catalogs/versions/<uuid:pk>/resolve/", acquisitions.resolve, name="acquisition-resolve"
+    nav_path(
+        "acquisition-catalogs/versions/<uuid:pk>/resolve/",
+        acquisitions.resolve,
+        name="acquisition-resolve",
+        item="acquisition-catalogs",
     ),
-    path("acquisition-items/<uuid:pk>/", acquisitions.item_detail, name="acquisition-item-detail"),
-    path(
+    nav_path(
+        "acquisition-items/<uuid:pk>/",
+        acquisitions.item_detail,
+        name="acquisition-item-detail",
+        item="acquisition-items",
+    ),
+    nav_path(
         "acquisition-items/<uuid:pk>/<str:operation>/record/",
         acquisitions.execution_command,
         name="acquisition-execution-command",
+        item="acquisition-items",
     ),
-    path("acquisition-items/", acquisitions.items, name="acquisition-items"),
-    path("acquisition-items/new/", acquisitions.item_edit, name="acquisition-item-edit"),
-    path("acquisition-items/<uuid:pk>/edit/", acquisitions.item_edit, name="acquisition-item-edit"),
+    nav_path("acquisition-items/", acquisitions.items, name="acquisition-items", item="acquisition-items"),
+    nav_path(
+        "acquisition-items/new/",
+        acquisitions.item_edit,
+        name="acquisition-item-edit",
+        item="acquisition-items",
+    ),
+    nav_path(
+        "acquisition-items/<uuid:pk>/edit/",
+        acquisitions.item_edit,
+        name="acquisition-item-edit",
+        item="acquisition-items",
+    ),
 ]
 
 urlpatterns += [
-    path(
+    nav_path(
         f"portfolio/{segment}/<uuid:pk>/lifecycle/",
         portfolio.catalog_lifecycle,
         {"kind": kind},
         name=f"{kind}-lifecycle",
+        item=segment,
     )
     for kind, segment in (
         ("service", "services"),

@@ -13,3 +13,9 @@ class CoreConfig(AppConfig):
         from .audit_writes import install_audit_boundaries
 
         install_audit_boundaries(self.apps)
+        # URL modules register their navigation entries (core.navigation.nav_path) as they load.
+        from importlib import import_module
+
+        from django.conf import settings
+
+        import_module(settings.ROOT_URLCONF)

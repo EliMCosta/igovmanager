@@ -1,241 +1,1004 @@
-from django.urls import path
+from functools import partial
+
+from django.utils.translation import gettext_lazy
 
 from compliance import catalog_views as compliance_catalog_views
 from compliance import review_views, views
+from core.navigation import BreadcrumbSpec, nav_path
 
 app_name = "compliance"
+compliance_path = partial(nav_path, namespace="compliance")
 
 urlpatterns = [
-    path("tests/<uuid:pk>/revisions/", review_views.test_revisions, name="test-revisions"),
-    path("baselines/<uuid:pk>/procedures/", review_views.baseline_procedures, name="baseline-procedures"),
-    path("findings/<uuid:pk>/disposition/", review_views.finding_disposition, name="finding-disposition"),
-    path("assessments/<uuid:pk>/rta/", review_views.request_rta, name="assessment-rta"),
-    path("effective-controls/", views.effective_control_list, name="effective-control-list"),
-    path("tracking/", views.tracking_list, name="tracking-list"),
-    path("catalog/", compliance_catalog_views.catalog_list, name="catalog-list"),
-    path("catalog/<uuid:pk>/", compliance_catalog_views.catalog_detail, name="catalog-detail"),
-    path("controls/<uuid:pk>/", compliance_catalog_views.control_detail, name="control-detail"),
-    path("programs/", views.program_list, name="program-list"),
-    path("programs/create/", views.program_edit, name="program-create"),
-    path("programs/<uuid:pk>/", views.program_detail, name="program-detail"),
-    path("programs/<uuid:pk>/edit/", views.program_edit, name="program-edit"),
-    path("programs/<uuid:pk>/archive/", views.program_archive, name="program-archive"),
-    path("programs/<uuid:program_pk>/revisions/create/", views.baseline_create, name="baseline-create"),
-    path("baselines/<uuid:pk>/", views.baseline_detail, name="baseline-detail"),
-    path(
+    compliance_path(
+        "tests/<uuid:pk>/revisions/",
+        review_views.test_revisions,
+        name="test-revisions",
+        item="compliance-programs",
+        label=gettext_lazy("Review of the procedure"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="test.program_control.baseline.program.code",
+                url_arg_sources=("test.program_control.baseline.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Baseline"),
+                url_name="compliance:baseline-detail",
+                label_source="test.program_control.baseline.revision",
+                label_prefix=gettext_lazy("Baseline r"),
+                url_arg_sources=("test.program_control.baseline_id",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "baselines/<uuid:pk>/procedures/",
+        review_views.baseline_procedures,
+        name="baseline-procedures",
+        item="compliance-programs",
+        label=gettext_lazy("Test procedures"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="baseline.program.code",
+                url_arg_sources=("baseline.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Baseline"),
+                url_name="compliance:baseline-detail",
+                label_source="baseline.revision",
+                label_prefix=gettext_lazy("Baseline r"),
+                url_arg_sources=("baseline.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/disposition/",
+        review_views.finding_disposition,
+        name="finding-disposition",
+        item="compliance-findings",
+        label=gettext_lazy("Finding disposition"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Finding"),
+                url_name="compliance:finding-detail",
+                label_source="finding.title",
+                url_arg_sources=("finding.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/rta/",
+        review_views.request_rta,
+        name="assessment-rta",
+        item="compliance",
+        label=gettext_lazy("Audit test report"),
+    ),
+    compliance_path(
+        "effective-controls/",
+        views.effective_control_list,
+        name="effective-control-list",
+        item="compliance-programs",
+        label=gettext_lazy("Effective controls"),
+        list_destination=True,
+    ),
+    compliance_path(
+        "tracking/",
+        views.tracking_list,
+        name="tracking-list",
+        item="compliance-findings",
+        label=gettext_lazy("Compliance pending items"),
+        list_destination=True,
+    ),
+    compliance_path(
+        "catalog/",
+        compliance_catalog_views.catalog_list,
+        name="catalog-list",
+        item="guiding_documents",
+        label=gettext_lazy("SCF catalog"),
+        list_destination=True,
+    ),
+    compliance_path(
+        "catalog/<uuid:pk>/",
+        compliance_catalog_views.catalog_detail,
+        name="catalog-detail",
+        item="guiding_documents",
+        label=gettext_lazy("SCF catalog"),
+        label_source="release.version",
+        label_prefix="SCF ",
+        parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
+    ),
+    compliance_path(
+        "controls/<uuid:pk>/",
+        compliance_catalog_views.control_detail,
+        name="control-detail",
+        item="guiding_documents",
+        label=gettext_lazy("SCF Control"),
+        label_source="control.code",
+        parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
+    ),
+    compliance_path(
+        "programs/",
+        views.program_list,
+        name="program-list",
+        item="compliance-programs",
+        list_destination=True,
+    ),
+    compliance_path(
+        "programs/create/",
+        views.program_edit,
+        name="program-create",
+        item="compliance-programs",
+        label=gettext_lazy("New Program"),
+    ),
+    compliance_path(
+        "programs/<uuid:pk>/",
+        views.program_detail,
+        name="program-detail",
+        item="compliance-programs",
+        label=gettext_lazy("Program"),
+        label_source="program.code",
+    ),
+    compliance_path(
+        "programs/<uuid:pk>/edit/",
+        views.program_edit,
+        name="program-edit",
+        item="compliance-programs",
+        label=gettext_lazy("Edit Program"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="program.code",
+                url_arg_sources=("program.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "programs/<uuid:pk>/archive/",
+        views.program_archive,
+        name="program-archive",
+        item="compliance-programs",
+    ),
+    compliance_path(
+        "programs/<uuid:program_pk>/revisions/create/",
+        views.baseline_create,
+        name="baseline-create",
+        item="compliance-programs",
+        label=gettext_lazy("New revision"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="program.code",
+                url_arg_sources=("program.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "baselines/<uuid:pk>/",
+        views.baseline_detail,
+        name="baseline-detail",
+        item="compliance-programs",
+        label=gettext_lazy("Baseline"),
+        label_source="baseline.revision",
+        label_prefix=gettext_lazy("Baseline r"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="baseline.program.code",
+                url_arg_sources=("baseline.program_id",),
+            ),
+        ),
+    ),
+    compliance_path(
         "baselines/<uuid:pk>/requirements/add/",
         views.baseline_add_requirement,
         name="baseline-add-requirement",
+        item="compliance-programs",
     ),
-    path(
+    compliance_path(
         "baseline-requirements/<uuid:pk>/remove/",
         views.baseline_remove_requirement,
         name="baseline-remove-requirement",
+        item="compliance-programs",
     ),
-    path("baselines/<uuid:pk>/controls/add/", views.baseline_add_direct, name="baseline-add-direct"),
-    path(
+    compliance_path(
+        "baselines/<uuid:pk>/controls/add/",
+        views.baseline_add_direct,
+        name="baseline-add-direct",
+        item="compliance-programs",
+    ),
+    compliance_path(
         "direct-controls/<uuid:pk>/remove/",
         views.baseline_remove_direct,
         name="baseline-remove-direct",
+        item="compliance-programs",
     ),
-    path("baselines/<uuid:pk>/defaults/", views.baseline_apply_defaults, name="baseline-defaults"),
-    path("baselines/<uuid:pk>/activate/", views.baseline_activate, name="baseline-activate"),
-    path("baselines/<uuid:pk>/schedule/", views.baseline_schedule, name="baseline-schedule"),
-    path("program-controls/<uuid:pk>/edit/", views.program_control_edit, name="program-control-edit"),
-    path(
+    compliance_path(
+        "baselines/<uuid:pk>/defaults/",
+        views.baseline_apply_defaults,
+        name="baseline-defaults",
+        item="compliance-programs",
+    ),
+    compliance_path(
+        "baselines/<uuid:pk>/activate/",
+        views.baseline_activate,
+        name="baseline-activate",
+        item="compliance-programs",
+    ),
+    compliance_path(
+        "baselines/<uuid:pk>/schedule/",
+        views.baseline_schedule,
+        name="baseline-schedule",
+        item="compliance-programs",
+    ),
+    compliance_path(
+        "program-controls/<uuid:pk>/edit/",
+        views.program_control_edit,
+        name="program-control-edit",
+        item="compliance-programs",
+        label=gettext_lazy("Configure Control"),
+        label_source="title",
+    ),
+    compliance_path(
         "program-controls/<uuid:pk>/responsibilities/",
         views.control_responsibility_add,
         name="control-responsibility-add",
+        item="compliance-programs",
     ),
-    path(
+    compliance_path(
         "responsibilities/<uuid:pk>/remove/",
         views.control_responsibility_remove,
         name="control-responsibility-remove",
+        item="compliance-programs",
     ),
-    path("program-controls/<uuid:pk>/tests/create/", views.control_test_create, name="control-test-create"),
-    path("program-controls/<uuid:pk>/exceptions/create/", views.exception_create, name="exception-create"),
-    path("exceptions/<uuid:pk>/revoke/", views.exception_revoke, name="exception-revoke"),
-    path("exceptions/<uuid:pk>/<str:decision>/", views.exception_decide, name="exception-decide"),
-    path("campaigns/", views.campaign_list, name="campaign-list"),
-    path("programs/<uuid:program_pk>/campaigns/create/", views.campaign_create, name="campaign-create"),
-    path(
+    compliance_path(
+        "program-controls/<uuid:pk>/tests/create/",
+        views.control_test_create,
+        name="control-test-create",
+        item="compliance-programs",
+        label=gettext_lazy("New test"),
+        label_source="title",
+    ),
+    compliance_path(
+        "program-controls/<uuid:pk>/exceptions/create/",
+        views.exception_create,
+        name="exception-create",
+        item="compliance-programs",
+        label=gettext_lazy("New exception"),
+        label_source="title",
+    ),
+    compliance_path(
+        "exceptions/<uuid:pk>/revoke/",
+        views.exception_revoke,
+        name="exception-revoke",
+        item="compliance-programs",
+    ),
+    compliance_path(
+        "exceptions/<uuid:pk>/<str:decision>/",
+        views.exception_decide,
+        name="exception-decide",
+        item="compliance-programs",
+    ),
+    compliance_path(
+        "campaigns/",
+        views.campaign_list,
+        name="campaign-list",
+        item="compliance-campaigns",
+        list_destination=True,
+    ),
+    compliance_path(
+        "programs/<uuid:program_pk>/campaigns/create/",
+        views.campaign_create,
+        name="campaign-create",
+        item="compliance-campaigns",
+        label=gettext_lazy("New campaign"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="program.code",
+                url_arg_sources=("program.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
         "programs/<uuid:program_pk>/controls/search/",
         views.program_control_search,
         name="program-control-search",
+        item="compliance-campaigns",
     ),
-    path("campaigns/<uuid:pk>/", views.campaign_detail, name="campaign-detail"),
-    path("campaigns/<uuid:pk>/cancel/", views.campaign_cancel, name="campaign-cancel"),
-    path("campaigns/<uuid:pk>/close/", views.campaign_close, name="campaign-close"),
-    path("assessments/<uuid:pk>/remove/", views.assessment_remove, name="assessment-remove"),
-    path("assessments/", views.assessment_list, name="assessment-list"),
-    path("evidence/", views.evidence_list, name="evidence-list"),
-    path("assessments/<uuid:pk>/", views.assessment_detail, name="assessment-detail"),
-    path("assessments/<uuid:pk>/add-test/", views.assessment_add_test, name="assessment-add-test"),
-    path("assessments/<uuid:pk>/execute/", views.assessment_execute, name="assessment-execute"),
-    path("assessments/<uuid:pk>/submit/", views.assessment_submit, name="assessment-submit"),
-    path("assessments/<uuid:pk>/evidence/", views.evidence_upload, name="evidence-upload"),
-    path(
+    compliance_path(
+        "campaigns/<uuid:pk>/",
+        views.campaign_detail,
+        name="campaign-detail",
+        item="compliance-campaigns",
+        label=gettext_lazy("Campaign"),
+        label_source="campaign.name",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="campaign.program.code",
+                url_arg_sources=("campaign.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Baseline"),
+                url_name="compliance:baseline-detail",
+                label_source="campaign.baseline.revision",
+                label_prefix=gettext_lazy("Baseline r"),
+                url_arg_sources=("campaign.baseline_id",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "campaigns/<uuid:pk>/cancel/",
+        views.campaign_cancel,
+        name="campaign-cancel",
+        item="compliance-campaigns",
+    ),
+    compliance_path(
+        "campaigns/<uuid:pk>/close/", views.campaign_close, name="campaign-close", item="compliance-campaigns"
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/remove/",
+        views.assessment_remove,
+        name="assessment-remove",
+        item="compliance-campaigns",
+    ),
+    compliance_path(
+        "assessments/",
+        views.assessment_list,
+        name="assessment-list",
+        item="compliance-assessments",
+        list_destination=True,
+    ),
+    compliance_path(
+        "evidence/",
+        views.evidence_list,
+        name="evidence-list",
+        item="compliance-evidence",
+        list_destination=True,
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/",
+        views.assessment_detail,
+        name="assessment-detail",
+        item="compliance-assessments",
+        label=gettext_lazy("Evaluation"),
+        label_source="assessment.program_control.control.code",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="assessment.campaign.program.code",
+                url_arg_sources=("assessment.campaign.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Baseline"),
+                url_name="compliance:baseline-detail",
+                label_source="assessment.campaign.baseline.revision",
+                label_prefix=gettext_lazy("Baseline r"),
+                url_arg_sources=("assessment.campaign.baseline_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Campaign"),
+                url_name="compliance:campaign-detail",
+                label_source="assessment.campaign.name",
+                url_arg_sources=("assessment.campaign_id",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/add-test/",
+        views.assessment_add_test,
+        name="assessment-add-test",
+        item="compliance-assessments",
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/execute/",
+        views.assessment_execute,
+        name="assessment-execute",
+        item="compliance-assessments",
+        label=gettext_lazy("Execute evaluation"),
+        label_source="assessment.program_control.control.code",
+        label_prefix=gettext_lazy("Run"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="assessment.campaign.program.code",
+                url_arg_sources=("assessment.campaign.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Baseline"),
+                url_name="compliance:baseline-detail",
+                label_source="assessment.campaign.baseline.revision",
+                label_prefix=gettext_lazy("Baseline r"),
+                url_arg_sources=("assessment.campaign.baseline_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Campaign"),
+                url_name="compliance:campaign-detail",
+                label_source="assessment.campaign.name",
+                url_arg_sources=("assessment.campaign_id",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/submit/",
+        views.assessment_submit,
+        name="assessment-submit",
+        item="compliance-assessments",
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/evidence/",
+        views.evidence_upload,
+        name="evidence-upload",
+        item="compliance-evidence",
+    ),
+    compliance_path(
         "assessments/<uuid:pk>/evidence/reuse/<uuid:source_pk>/",
         views.evidence_reuse,
         name="evidence-reuse",
+        item="compliance-evidence",
     ),
-    path("assessments/<uuid:pk>/withdraw/", views.assessment_withdraw, name="assessment-withdraw"),
-    path("assessments/<uuid:pk>/<str:decision>/", views.assessment_review, name="assessment-review"),
-    path("evidence/<uuid:pk>/download/", views.evidence_download, name="evidence-download"),
-    path("evidence/<uuid:pk>/remove/", views.evidence_remove, name="evidence-remove"),
-    path(
+    compliance_path(
+        "assessments/<uuid:pk>/withdraw/",
+        views.assessment_withdraw,
+        name="assessment-withdraw",
+        item="compliance-assessments",
+    ),
+    compliance_path(
+        "assessments/<uuid:pk>/<str:decision>/",
+        views.assessment_review,
+        name="assessment-review",
+        item="compliance-assessments",
+    ),
+    compliance_path(
+        "evidence/<uuid:pk>/download/",
+        views.evidence_download,
+        name="evidence-download",
+        item="compliance-evidence",
+    ),
+    compliance_path(
+        "evidence/<uuid:pk>/remove/",
+        views.evidence_remove,
+        name="evidence-remove",
+        item="compliance-evidence",
+    ),
+    compliance_path(
         "external-audits/",
         views.external_audit_engagement_list,
         name="external-audit-engagement-list",
+        item="compliance-external-audits",
+        list_destination=True,
     ),
-    path(
+    compliance_path(
         "programs/<uuid:program_pk>/external-audits/create/",
         views.external_audit_engagement_create,
         name="external-audit-engagement-create",
+        item="compliance-external-audits",
+        label=gettext_lazy("New external audit"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="program.code",
+                url_arg_sources=("program.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "external-audits/<uuid:pk>/",
         views.external_audit_engagement_detail,
         name="external-audit-engagement-detail",
+        item="compliance-external-audits",
+        label=gettext_lazy("External audit"),
+        label_source="engagement.reference",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="engagement.program.code",
+                url_arg_sources=("engagement.program_id",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "external-audits/<uuid:pk>/close/",
         views.external_audit_engagement_close,
         name="external-audit-engagement-close",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "external-audits/<uuid:engagement_pk>/diligences/create/",
         views.external_audit_diligence_create,
         name="external-audit-diligence-create",
+        item="compliance-external-audits",
+        label=gettext_lazy("New diligence"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="engagement.program.code",
+                url_arg_sources=("engagement.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="engagement.reference",
+                url_arg_sources=("engagement.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "diligences/<uuid:pk>/",
         views.external_audit_diligence_detail,
         name="external-audit-diligence-detail",
+        item="compliance-external-audits",
+        label=gettext_lazy("Diligence"),
+        label_source="diligence.reference",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="diligence.engagement.program.code",
+                url_arg_sources=("diligence.engagement.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="diligence.engagement.reference",
+                url_arg_sources=("diligence.engagement_id",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "diligences/<uuid:pk>/documents/",
         views.external_audit_diligence_artifact_upload,
         name="external-audit-diligence-artifact-upload",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "diligence-documents/<uuid:pk>/download/",
         views.external_audit_diligence_artifact_download,
         name="external-audit-diligence-artifact-download",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "diligences/<uuid:pk>/responses/submit/",
         views.external_audit_diligence_response_submit,
         name="external-audit-diligence-response-submit",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "diligence-responses/<uuid:pk>/send/",
         views.external_audit_diligence_response_send,
         name="external-audit-diligence-response-send",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "diligence-responses/<uuid:pk>/<str:decision>/",
         views.external_audit_diligence_response_review,
         name="external-audit-diligence-response-review",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "diligences/<uuid:pk>/extensions/create/",
         views.external_audit_diligence_extension_request,
         name="external-audit-diligence-extension-request",
+        item="compliance-external-audits",
+        label=gettext_lazy("Request extension"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="diligence.engagement.program.code",
+                url_arg_sources=("diligence.engagement.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="diligence.engagement.reference",
+                url_arg_sources=("diligence.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Diligence"),
+                url_name="compliance:external-audit-diligence-detail",
+                label_source="diligence.reference",
+                url_arg_sources=("diligence.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "diligence-extensions/<uuid:pk>/<str:decision>/",
         views.external_audit_diligence_extension_decide,
         name="external-audit-diligence-extension-decide",
+        item="compliance-external-audits",
     ),
-    path(
+    compliance_path(
         "diligences/<uuid:pk>/close/",
         views.external_audit_diligence_close,
         name="external-audit-diligence-close",
+        item="compliance-external-audits",
     ),
-    path("audit-reports/", views.external_report_list, name="external-report-list"),
-    path(
+    compliance_path(
+        "audit-reports/",
+        views.external_report_list,
+        name="external-report-list",
+        item="compliance-external-reports",
+        list_destination=True,
+    ),
+    compliance_path(
         "external-audits/<uuid:engagement_pk>/reports/create/",
         views.external_report_create,
         name="external-report-create",
+        item="compliance-external-reports",
+        label=gettext_lazy("New report received"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="engagement.program.code",
+                url_arg_sources=("engagement.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="engagement.reference",
+                url_arg_sources=("engagement.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "audit-reports/<uuid:pk>/",
         views.external_report_detail,
         name="external-report-detail",
+        item="compliance-external-reports",
+        label=gettext_lazy("Report received"),
+        label_source="report.reference",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="report.program.code",
+                url_arg_sources=("report.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="report.engagement.reference",
+                url_arg_sources=("report.engagement_id",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "audit-reports/<uuid:pk>/download/",
         views.external_report_download,
         name="external-report-download",
+        item="compliance-external-reports",
     ),
-    path(
+    compliance_path(
         "audit-reports/<uuid:report_pk>/findings/create/",
         views.external_finding_create,
         name="external-finding-create",
+        item="compliance-external-reports",
+        label=gettext_lazy("New finding"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="report.program.code",
+                url_arg_sources=("report.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="report.engagement.reference",
+                url_arg_sources=("report.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Report"),
+                url_name="compliance:external-report-detail",
+                label_source="report.reference",
+                url_arg_sources=("report.pk",),
+            ),
+        ),
     ),
-    path("findings/", views.finding_list, name="finding-list"),
-    path("findings/<uuid:pk>/", views.finding_detail, name="finding-detail"),
-    path("findings/<uuid:pk>/edit/", views.finding_edit, name="finding-edit"),
-    path("findings/<uuid:pk>/reassess/", views.finding_reassess, name="finding-reassess"),
-    path("findings/<uuid:pk>/risks/", views.finding_link_risks, name="finding-link-risks"),
-    path("findings/<uuid:pk>/controls/", views.finding_link_controls, name="finding-link-controls"),
-    path(
+    compliance_path(
+        "findings/",
+        views.finding_list,
+        name="finding-list",
+        item="compliance-findings",
+        list_destination=True,
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/",
+        views.finding_detail,
+        name="finding-detail",
+        item="compliance-findings",
+        label=gettext_lazy("Finding"),
+        label_source="finding.title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="finding.program.code",
+                url_arg_sources=("finding.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="finding.external_report.engagement.reference",
+                url_arg_sources=("finding.external_report.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Report"),
+                url_name="compliance:external-report-detail",
+                label_source="finding.external_report.reference",
+                url_arg_sources=("finding.external_report_id",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/edit/",
+        views.finding_edit,
+        name="finding-edit",
+        item="compliance-findings",
+        label=gettext_lazy("Edit finding"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="finding.program.code",
+                url_arg_sources=("finding.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="finding.external_report.engagement.reference",
+                url_arg_sources=("finding.external_report.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Report"),
+                url_name="compliance:external-report-detail",
+                label_source="finding.external_report.reference",
+                url_arg_sources=("finding.external_report_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Finding"),
+                url_name="compliance:finding-detail",
+                label_source="finding.title",
+                url_arg_sources=("finding.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/reassess/",
+        views.finding_reassess,
+        name="finding-reassess",
+        item="compliance-campaigns",
+        label=gettext_lazy("Reevaluate control"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="program.code",
+                url_arg_sources=("program.pk",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Finding"),
+                url_name="compliance:finding-detail",
+                label_source="finding.title",
+                url_arg_sources=("finding.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/risks/",
+        views.finding_link_risks,
+        name="finding-link-risks",
+        item="compliance-findings",
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/controls/",
+        views.finding_link_controls,
+        name="finding-link-controls",
+        item="compliance-findings",
+    ),
+    compliance_path(
         "findings/<uuid:finding_pk>/actions/create/",
         views.finding_action_create,
         name="finding-action-create",
+        item="compliance-findings",
+        label=gettext_lazy("New action"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="finding.program.code",
+                url_arg_sources=("finding.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="finding.external_report.engagement.reference",
+                url_arg_sources=("finding.external_report.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Report"),
+                url_name="compliance:external-report-detail",
+                label_source="finding.external_report.reference",
+                url_arg_sources=("finding.external_report_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Finding"),
+                url_name="compliance:finding-detail",
+                label_source="finding.title",
+                url_arg_sources=("finding.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "actions/<uuid:pk>/move/<str:target>/",
         views.finding_action_move,
         name="finding-action-move",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "actions/<uuid:pk>/edit/",
         views.finding_action_edit,
         name="finding-action-edit",
+        item="compliance-findings",
+        label=gettext_lazy("Edit action"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="finding.program.code",
+                url_arg_sources=("finding.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="finding.external_report.engagement.reference",
+                url_arg_sources=("finding.external_report.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Report"),
+                url_name="compliance:external-report-detail",
+                label_source="finding.external_report.reference",
+                url_arg_sources=("finding.external_report_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Finding"),
+                url_name="compliance:finding-detail",
+                label_source="finding.title",
+                url_arg_sources=("finding.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "actions/<uuid:pk>/cancel/",
         views.finding_action_cancel,
         name="finding-action-cancel",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "actions/<uuid:pk>/evidence/",
         views.finding_action_evidence_upload,
         name="finding-action-evidence-upload",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "action-evidence/<uuid:pk>/remove/",
         views.finding_action_evidence_remove,
         name="finding-action-evidence-remove",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "findings/<uuid:pk>/responses/submit/",
         views.finding_response_submit,
         name="finding-response-submit",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "finding-responses/<uuid:pk>/send/",
         views.finding_response_send,
         name="finding-response-send",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "finding-responses/<uuid:pk>/<str:decision>/",
         views.finding_response_review,
         name="finding-response-review",
+        item="compliance-findings",
     ),
-    path(
+    compliance_path(
         "findings/<uuid:finding_pk>/extensions/create/",
         views.finding_deadline_extension_request,
         name="finding-deadline-extension-request",
+        item="compliance-findings",
+        label=gettext_lazy("Request extension"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="finding.program.code",
+                url_arg_sources=("finding.program_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Audit"),
+                url_name="compliance:external-audit-engagement-detail",
+                label_source="finding.external_report.engagement.reference",
+                url_arg_sources=("finding.external_report.engagement_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Report"),
+                url_name="compliance:external-report-detail",
+                label_source="finding.external_report.reference",
+                url_arg_sources=("finding.external_report_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Finding"),
+                url_name="compliance:finding-detail",
+                label_source="finding.title",
+                url_arg_sources=("finding.pk",),
+            ),
+        ),
     ),
-    path(
+    compliance_path(
         "finding-extensions/<uuid:pk>/<str:decision>/",
         views.finding_deadline_extension_decide,
         name="finding-deadline-extension-decide",
+        item="compliance-findings",
     ),
-    path("reports/", views.report_list, name="report-list"),
-    path("programs/<uuid:program_pk>/reports/create/", views.report_request, name="report-request"),
-    path("reports/<uuid:pk>/download/", views.report_download, name="report-download"),
+    compliance_path(
+        "reports/",
+        views.report_list,
+        name="report-list",
+        item="exports",
+        label=gettext_lazy("Compliance"),
+        local_item="compliance-reports",
+        list_destination=True,
+    ),
+    compliance_path(
+        "programs/<uuid:program_pk>/reports/create/",
+        views.report_request,
+        name="report-request",
+        item="exports",
+        label=gettext_lazy("New export"),
+        label_source="title",
+        parents=((gettext_lazy("Compliance"), "compliance:report-list"),),
+        local_item="compliance-reports",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Program"),
+                url_name="compliance:program-detail",
+                label_source="program.code",
+                url_arg_sources=("program.pk",),
+            ),
+        ),
+    ),
+    compliance_path(
+        "reports/<uuid:pk>/download/",
+        views.report_download,
+        name="report-download",
+        item="exports",
+        local_item="compliance-reports",
+    ),
 ]
