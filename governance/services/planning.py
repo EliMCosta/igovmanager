@@ -2829,16 +2829,8 @@ def decide_inventory(
     return foundation
 
 
-def plan_content_issues(
-    revision: ICTPlanRevision,
-    *,
-    lock_objectives: bool = False,
-) -> list[str]:
-    from governance.services import planning_assurance
-    from governance.services.planning_value import resource_position
-
-    errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
-
+def _superseded_reference_issues(revision):
+    errors = []
     for reference in PlanningStrategicReference.objects.filter(plan_revision=revision).select_related(
         "document_revision__document"
     ):
@@ -2850,6 +2842,13 @@ def plan_content_issues(
                     section="strategy",
                 )
             )
+    return errors
+
+
+def _resource_limit_issues(revision):
+    from governance.services.planning_value import resource_position
+
+    errors = []
     if revision.plan.cycle.template.require_resource_envelopes or revision.planningresourceenvelopes.exists():
         if PlanningBudgetItem.objects.filter(plan_revision=revision, action__isnull=True).exists():
             errors.append(
@@ -2888,13 +2887,11 @@ def plan_content_issues(
                     section="resources",
                 )
             )
-    kind = revision.plan.kind
-    strategic = kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}
-    tactical = kind in {ICTPlanKind.TACTICAL, ICTPlanKind.CONSOLIDATED}
-    if revision.origin == ICTPlanOrigin.LEGACY:
-        return errors
-    if revision.foundation.state != PlanningFoundationState.READY:
-        errors.append(Issue(gettext("The planning base should be approved."), section="approvals"))
+    return errors
+
+
+def _stale_commitment_issues(revision):
+    errors = []
     stale_commitments = PlanningIndicatorCommitment.objects.filter(plan_revision=revision).exclude(
         definition_hash=F("indicator__definition_hash")
     )
@@ -2910,6 +2907,11 @@ def plan_content_issues(
                 section="strategy",
             )
         )
+    return errors
+
+
+def _source_document_issues(revision):
+    errors = []
     try:
         source_revision_ids = _validate_current_guiding_documents(revision.foundation)
     except ValidationError as exc:
@@ -2923,55 +2925,64 @@ def plan_content_issues(
         _validate_inventory_alignments(revision.foundation, source_revision_ids)
     except ValidationError as exc:
         errors.extend(Issue(message, section="needs") for message in exc.messages)
-    if strategic:
-        objectives = ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision)
-        if not objectives.exists():
-            errors.append(
-                Issue(
-                    gettext("List at least one Strategic ICT Goal (strategic IT objective)."),
-                    section="strategy",
-                )
+    return errors, source_revision_ids
+
+
+def _strategic_objective_issues(revision, source_revision_ids, *, lock_objectives):
+    errors = []
+    objectives = ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision)
+    if not objectives.exists():
+        errors.append(
+            Issue(
+                gettext("List at least one Strategic ICT Goal (strategic IT objective)."),
+                section="strategy",
             )
-        for objective in objectives:
-            alignments = ICTObjectiveAlignment.objects.filter(ict_objective_version=objective).select_related(
-                "institutional_objective_version"
-            )
-            if not alignments.exists():
-                errors.append(
-                    Issue(
-                        gettext(
-                            "The IT strategic objective {value0} shall be derived from at least one organizational objective."
-                        ).format(value0=f"{objective.code}"),
-                        section="strategy",
-                    )
-                )
-            if any(
-                item.institutional_objective_version.document_revision_id not in source_revision_ids
-                or not item.contribution.strip()
-                for item in alignments
-            ):
-                errors.append(
-                    Issue(
-                        gettext(
-                            "The IT strategic objective {value0} has external alignment to the cycle or no contribution."
-                        ).format(value0=f"{objective.code}"),
-                        section="strategy",
-                    )
-                )
-        without_indicator = objectives.exclude(
-            pk__in=PlanningIndicatorCommitment.objects.filter(plan_revision=revision).values("objective_id")
         )
-        if without_indicator.exists():
+    for objective in objectives:
+        alignments = ICTObjectiveAlignment.objects.filter(ict_objective_version=objective).select_related(
+            "institutional_objective_version"
+        )
+        if not alignments.exists():
             errors.append(
                 Issue(
-                    gettext("Each IT strategic objective shall have at least one indicator."),
+                    gettext(
+                        "The IT strategic objective {value0} shall be derived from at least one organizational objective."
+                    ).format(value0=f"{objective.code}"),
                     section="strategy",
                 )
             )
-        try:
-            _validate_objective_version_overlaps(revision, lock=lock_objectives)
-        except ValidationError as exc:
-            errors.extend(Issue(message, section="strategy") for message in exc.messages)
+        if any(
+            item.institutional_objective_version.document_revision_id not in source_revision_ids
+            or not item.contribution.strip()
+            for item in alignments
+        ):
+            errors.append(
+                Issue(
+                    gettext(
+                        "The IT strategic objective {value0} has external alignment to the cycle or no contribution."
+                    ).format(value0=f"{objective.code}"),
+                    section="strategy",
+                )
+            )
+    without_indicator = objectives.exclude(
+        pk__in=PlanningIndicatorCommitment.objects.filter(plan_revision=revision).values("objective_id")
+    )
+    if without_indicator.exists():
+        errors.append(
+            Issue(
+                gettext("Each IT strategic objective shall have at least one indicator."),
+                section="strategy",
+            )
+        )
+    try:
+        _validate_objective_version_overlaps(revision, lock=lock_objectives)
+    except ValidationError as exc:
+        errors.extend(Issue(message, section="strategy") for message in exc.messages)
+    return errors
+
+
+def _baseline_issues(revision):
+    errors = []
     for item in PlanningIndicatorCommitment.objects.filter(
         plan_revision=revision, baseline_value__isnull=True
     ).select_related("indicator"):
@@ -2982,240 +2993,302 @@ def plan_content_issues(
                 section="strategy",
             )
         )
-    if tactical:
-        tactical_objectives = PlanningTacticalObjective.objects.filter(plan_revision=revision).select_related(
-            "strategic_objective"
-        )
-        strategic_revision_id = revision.strategic_plan_revision_id or revision.pk
-        for objective in tactical_objectives:
-            if objective.strategic_objective.plan_revision_id != strategic_revision_id:
-                errors.append(
-                    Issue(
-                        gettext("Tactical objective %(code)s refers to an invalid IT strategic objective.")
-                        % {"code": objective.code},
-                        section="strategy",
-                    )
-                )
-        for objective in PlanningOperationalObjective.objects.filter(plan_revision=revision).select_related(
-            "tactical_objective"
-        ):
-            if (
-                objective.program_id
-                and not objective.tactical_objective.programs.filter(pk=objective.program_id).exists()
-            ):
-                errors.append(
-                    Issue(
-                        gettext(
-                            "The program of operational objective %(code)s must be one of its tactical objective's."
-                        )
-                        % {"code": objective.code},
-                        section="strategy",
-                    )
-                )
-        actions = PlanningAction.objects.filter(plan_revision=revision)
-        if not actions.exists():
-            errors.append(Issue(gettext("List at least one aligned action."), section="actions"))
-        for goal in PlanningGoal.objects.filter(plan_revision=revision):
-            if not goal.indicator_commitments.exists():
-                errors.append(
-                    Issue(
-                        gettext("Link an indicator, target value and deadline to goal %(code)s.")
-                        % {"code": goal.code},
-                        section="actions",
-                    )
-                )
-            elif goal.indicator_commitments.exclude(**goal.commitment_parent).exists():
-                errors.append(
-                    Issue(
-                        gettext("Goal %(code)s must use indicators of its own objective.")
-                        % {"code": goal.code},
-                        section="actions",
-                    )
-                )
-        covered_need_ids = set()
-        for action in actions:
-            try:
-                action.clean()
-            except ValidationError as exc:
-                errors.extend(Issue(message, section="actions") for message in exc.messages)
-            if not action.execution_unit_id:
-                errors.append(
-                    Issue(
-                        gettext("Select the executing unit for action %(code)s.") % {"code": action.code},
-                        section="actions",
-                    )
-                )
-            if not action.needs.exists():
-                errors.append(
-                    Issue(
-                        gettext("Action {value0} is not linked to a need.").format(value0=f"{action.code}"),
-                        section="actions",
-                    )
-                )
-            invalid_need = action.needs.exclude(
-                campaign__foundation=revision.foundation, state=PlanningNeedState.ACCEPTED
-            )
-            if invalid_need.exists():
-                errors.append(
-                    Issue(
-                        gettext("The action {value0} refers to an invalid need.").format(
-                            value0=f"{action.code}"
-                        ),
-                        section="actions",
-                    )
-                )
-            strategic_objective = action.strategic_objective
-            objective_oei_ids = (
-                set(
-                    strategic_objective.institutional_alignments.values_list(
-                        "institutional_objective_version_id", flat=True
-                    )
-                )
-                if strategic_objective
-                else set()
-            )
-            for goal in action.contributing_goals.all():
-                source = (
-                    goal.strategic_objective
-                    if goal.strategic_objective_id
-                    else goal.tactical_objective.strategic_objective
-                    if goal.tactical_objective_id
-                    else goal.operational_objective.tactical_objective.strategic_objective
-                )
-                objective_oei_ids.update(
-                    source.institutional_alignments.values_list(
-                        "institutional_objective_version_id", flat=True
-                    )
-                )
-            aligned_need_found = action.needs.exists()
-            for need in action.needs.all():
-                covered_need_ids.add(need.pk)
-                need_oei_ids = set(
-                    need.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
-                )
-                aligned_need_found = aligned_need_found and bool(objective_oei_ids & need_oei_ids)
-            if not aligned_need_found:
-                errors.append(
-                    Issue(
-                        gettext(
-                            "The {value0} action needs to cover a need with a common organizational goal with its IT strategic goal."
-                        ).format(value0=f"{action.code}"),
-                        section="actions",
-                    )
-                )
-        for personnel_action in PlanningPersonnelAction.objects.filter(plan_revision=revision):
-            linked = personnel_action.needs.all()
-            covered_need_ids.update(linked.values_list("pk", flat=True))
-            if linked.exclude(
-                campaign__foundation=revision.foundation,
-                state=PlanningNeedState.ACCEPTED,
-                category=PlanningNeedCategory.PERSONNEL,
-            ).exists():
-                errors.append(
-                    Issue(
-                        gettext(
-                            "The personnel action {value0} must only meet accepted ICT staff needs of this plan."
-                        ).format(value0=f"{personnel_action.code}"),
-                        section="resources",
-                    )
-                )
-        accepted_need_ids = set(
-            PlanningNeed.objects.filter(
-                campaign__foundation=revision.foundation,
-                state=PlanningNeedState.ACCEPTED,
-            ).values_list("pk", flat=True)
-        )
-        dispositions = {
-            item.need_id: item for item in PlanningNeedDisposition.objects.filter(plan_revision=revision)
-        }
-        for need in PlanningNeed.objects.filter(pk__in=accepted_need_ids):
-            decision = dispositions.get(need.pk)
-            pending = decision is None or decision.state == PlanningNeedDispositionState.PENDING
-            if pending and need.pk in covered_need_ids:
-                # Covering a need with an action includes it; only uncovered needs need a decision.
-                continue
-            if pending:
-                errors.append(
-                    Issue(
-                        gettext("Define the destination of the need {value0}: include or postpone.").format(
-                            value0=f"{need.code}"
-                        ),
-                        section="actions",
-                    )
-                )
-            elif decision.state == PlanningNeedDispositionState.INCLUDED and need.pk not in covered_need_ids:
-                errors.append(
-                    Issue(
-                        gettext("The need included {value0} must be covered by at least one action.").format(
-                            value0=f"{need.code}"
-                        ),
-                        section="actions",
-                    )
-                )
-            elif decision.state == PlanningNeedDispositionState.DEFERRED:
-                if not decision.reason.strip():
-                    errors.append(
-                        Issue(
-                            gettext("Justify the delay of {value0}.").format(value0=f"{need.code}"),
-                            section="actions",
-                        )
-                    )
-                if need.pk in covered_need_ids:
-                    errors.append(
-                        Issue(
-                            gettext(
-                                "The need postponed {value0} is linked to an action; include it in the plan or remove the link."
-                            ).format(value0=f"{need.code}"),
-                            section="actions",
-                        )
-                    )
-        for model, reason, label in (
-            (PlanningPersonnelAction, revision.no_personnel_reason, gettext("personnel")),
-            (PlanningBudgetItem, revision.no_budget_reason, gettext("budget")),
-        ):
-            has_items = model.objects.filter(plan_revision=revision).exists()
-            if not has_items and not reason.strip():
-                errors.append(
-                    Issue(
-                        gettext(
-                            "Fill out the {value0} plan or justify the lack of additional forecast."
-                        ).format(value0=f"{label}"),
-                        section="resources",
-                    )
-                )
-            if has_items and reason.strip():
-                errors.append(
-                    Issue(
-                        gettext("Remove the declaration of absence of {value0} or conflicting items.").format(
-                            value0=f"{label}"
-                        ),
-                        section="resources",
-                    )
-                )
-        unclassified = sorted(
-            f"{item.action.code if item.action_id else item.category} ({item.fiscal_year})"
-            for item in PlanningBudgetItem.objects.filter(
-                plan_revision=revision, expense_nature=""
-            ).select_related("action")
-        )
-        if unclassified:
+    return errors
+
+
+def _tactical_objective_issues(revision):
+    errors = []
+    tactical_objectives = PlanningTacticalObjective.objects.filter(plan_revision=revision).select_related(
+        "strategic_objective"
+    )
+    strategic_revision_id = revision.strategic_plan_revision_id or revision.pk
+    for objective in tactical_objectives:
+        if objective.strategic_objective.plan_revision_id != strategic_revision_id:
             errors.append(
                 Issue(
-                    gettext("Inform the expense nature of the budget items: {value0}.").format(
-                        value0=", ".join(unclassified)
+                    gettext("Tactical objective %(code)s refers to an invalid IT strategic objective.")
+                    % {"code": objective.code},
+                    section="strategy",
+                )
+            )
+    for objective in PlanningOperationalObjective.objects.filter(plan_revision=revision).select_related(
+        "tactical_objective"
+    ):
+        if (
+            objective.program_id
+            and not objective.tactical_objective.programs.filter(pk=objective.program_id).exists()
+        ):
+            errors.append(
+                Issue(
+                    gettext(
+                        "The program of operational objective %(code)s must be one of its tactical objective's."
+                    )
+                    % {"code": objective.code},
+                    section="strategy",
+                )
+            )
+    return errors
+
+
+def _goal_issues(revision):
+    errors = []
+    for goal in PlanningGoal.objects.filter(plan_revision=revision):
+        if not goal.indicator_commitments.exists():
+            errors.append(
+                Issue(
+                    gettext("Link an indicator, target value and deadline to goal %(code)s.")
+                    % {"code": goal.code},
+                    section="actions",
+                )
+            )
+        elif goal.indicator_commitments.exclude(**goal.commitment_parent).exists():
+            errors.append(
+                Issue(
+                    gettext("Goal %(code)s must use indicators of its own objective.") % {"code": goal.code},
+                    section="actions",
+                )
+            )
+    return errors
+
+
+def _action_issues(revision):
+    errors = []
+    actions = PlanningAction.objects.filter(plan_revision=revision)
+    covered_need_ids = set()
+    for action in actions:
+        try:
+            action.clean()
+        except ValidationError as exc:
+            errors.extend(Issue(message, section="actions") for message in exc.messages)
+        if not action.execution_unit_id:
+            errors.append(
+                Issue(
+                    gettext("Select the executing unit for action %(code)s.") % {"code": action.code},
+                    section="actions",
+                )
+            )
+        if not action.needs.exists():
+            errors.append(
+                Issue(
+                    gettext("Action {value0} is not linked to a need.").format(value0=f"{action.code}"),
+                    section="actions",
+                )
+            )
+        invalid_need = action.needs.exclude(
+            campaign__foundation=revision.foundation, state=PlanningNeedState.ACCEPTED
+        )
+        if invalid_need.exists():
+            errors.append(
+                Issue(
+                    gettext("The action {value0} refers to an invalid need.").format(value0=f"{action.code}"),
+                    section="actions",
+                )
+            )
+        strategic_objective = action.strategic_objective
+        objective_oei_ids = (
+            set(
+                strategic_objective.institutional_alignments.values_list(
+                    "institutional_objective_version_id", flat=True
+                )
+            )
+            if strategic_objective
+            else set()
+        )
+        for goal in action.contributing_goals.all():
+            source = (
+                goal.strategic_objective
+                if goal.strategic_objective_id
+                else goal.tactical_objective.strategic_objective
+                if goal.tactical_objective_id
+                else goal.operational_objective.tactical_objective.strategic_objective
+            )
+            objective_oei_ids.update(
+                source.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
+            )
+        aligned_need_found = action.needs.exists()
+        for need in action.needs.all():
+            covered_need_ids.add(need.pk)
+            need_oei_ids = set(
+                need.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
+            )
+            aligned_need_found = aligned_need_found and bool(objective_oei_ids & need_oei_ids)
+        if not aligned_need_found:
+            errors.append(
+                Issue(
+                    gettext(
+                        "The {value0} action needs to cover a need with a common organizational goal with its IT strategic goal."
+                    ).format(value0=f"{action.code}"),
+                    section="actions",
+                )
+            )
+    return errors, covered_need_ids
+
+
+def _personnel_issues(revision, covered_need_ids):
+    errors = []
+    for personnel_action in PlanningPersonnelAction.objects.filter(plan_revision=revision):
+        linked = personnel_action.needs.all()
+        covered_need_ids.update(linked.values_list("pk", flat=True))
+        if linked.exclude(
+            campaign__foundation=revision.foundation,
+            state=PlanningNeedState.ACCEPTED,
+            category=PlanningNeedCategory.PERSONNEL,
+        ).exists():
+            errors.append(
+                Issue(
+                    gettext(
+                        "The personnel action {value0} must only meet accepted ICT staff needs of this plan."
+                    ).format(value0=f"{personnel_action.code}"),
+                    section="resources",
+                )
+            )
+    return errors
+
+
+def _need_disposition_issues(revision, covered_need_ids):
+    errors = []
+    accepted_need_ids = set(
+        PlanningNeed.objects.filter(
+            campaign__foundation=revision.foundation,
+            state=PlanningNeedState.ACCEPTED,
+        ).values_list("pk", flat=True)
+    )
+    dispositions = {
+        item.need_id: item for item in PlanningNeedDisposition.objects.filter(plan_revision=revision)
+    }
+    for need in PlanningNeed.objects.filter(pk__in=accepted_need_ids):
+        decision = dispositions.get(need.pk)
+        pending = decision is None or decision.state == PlanningNeedDispositionState.PENDING
+        if pending and need.pk in covered_need_ids:
+            # Covering a need with an action includes it; only uncovered needs need a decision.
+            continue
+        if pending:
+            errors.append(
+                Issue(
+                    gettext("Define the destination of the need {value0}: include or postpone.").format(
+                        value0=f"{need.code}"
+                    ),
+                    section="actions",
+                )
+            )
+        elif decision.state == PlanningNeedDispositionState.INCLUDED and need.pk not in covered_need_ids:
+            errors.append(
+                Issue(
+                    gettext("The need included {value0} must be covered by at least one action.").format(
+                        value0=f"{need.code}"
+                    ),
+                    section="actions",
+                )
+            )
+        elif decision.state == PlanningNeedDispositionState.DEFERRED:
+            if not decision.reason.strip():
+                errors.append(
+                    Issue(
+                        gettext("Justify the delay of {value0}.").format(value0=f"{need.code}"),
+                        section="actions",
+                    )
+                )
+            if need.pk in covered_need_ids:
+                errors.append(
+                    Issue(
+                        gettext(
+                            "The need postponed {value0} is linked to an action; include it in the plan or remove the link."
+                        ).format(value0=f"{need.code}"),
+                        section="actions",
+                    )
+                )
+    return errors
+
+
+def _resource_declaration_issues(revision):
+    errors = []
+    for model, reason, label in (
+        (PlanningPersonnelAction, revision.no_personnel_reason, gettext("personnel")),
+        (PlanningBudgetItem, revision.no_budget_reason, gettext("budget")),
+    ):
+        has_items = model.objects.filter(plan_revision=revision).exists()
+        if not has_items and not reason.strip():
+            errors.append(
+                Issue(
+                    gettext("Fill out the {value0} plan or justify the lack of additional forecast.").format(
+                        value0=f"{label}"
                     ),
                     section="resources",
                 )
             )
-        required = (
-            (PlanningCriticalSuccessFactor, gettext("critical success factors")),
-            (PlanningRisk, gettext("risk plan")),
-        )
-        for model, label in required:
-            if not model.objects.filter(plan_revision=revision).exists():
-                errors.append(
-                    Issue(gettext("Fill in the {value0}. .").format(value0=f"{label}"), section="resources")
+        if has_items and reason.strip():
+            errors.append(
+                Issue(
+                    gettext("Remove the declaration of absence of {value0} or conflicting items.").format(
+                        value0=f"{label}"
+                    ),
+                    section="resources",
                 )
+            )
+    unclassified = sorted(
+        f"{item.action.code if item.action_id else item.category} ({item.fiscal_year})"
+        for item in PlanningBudgetItem.objects.filter(
+            plan_revision=revision, expense_nature=""
+        ).select_related("action")
+    )
+    if unclassified:
+        errors.append(
+            Issue(
+                gettext("Inform the expense nature of the budget items: {value0}.").format(
+                    value0=", ".join(unclassified)
+                ),
+                section="resources",
+            )
+        )
+    required = (
+        (PlanningCriticalSuccessFactor, gettext("critical success factors")),
+        (PlanningRisk, gettext("risk plan")),
+    )
+    for model, label in required:
+        if not model.objects.filter(plan_revision=revision).exists():
+            errors.append(
+                Issue(gettext("Fill in the {value0}. .").format(value0=f"{label}"), section="resources")
+            )
+    return errors
+
+
+def _tactical_issues(revision):
+    errors = _tactical_objective_issues(revision)
+    if not PlanningAction.objects.filter(plan_revision=revision).exists():
+        errors.append(Issue(gettext("List at least one aligned action."), section="actions"))
+    errors += _goal_issues(revision)
+    action_errors, covered_need_ids = _action_issues(revision)
+    errors += action_errors
+    # Personnel actions also cover needs; the dispositions check sees both.
+    errors += _personnel_issues(revision, covered_need_ids)
+    errors += _need_disposition_issues(revision, covered_need_ids)
+    errors += _resource_declaration_issues(revision)
+    return errors
+
+
+def plan_content_issues(
+    revision: ICTPlanRevision,
+    *,
+    lock_objectives: bool = False,
+) -> list[str]:
+    from governance.services import planning_assurance
+
+    errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
+    errors += _superseded_reference_issues(revision)
+    errors += _resource_limit_issues(revision)
+    kind = revision.plan.kind
+    if revision.origin == ICTPlanOrigin.LEGACY:
+        return errors
+    if revision.foundation.state != PlanningFoundationState.READY:
+        errors.append(Issue(gettext("The planning base should be approved."), section="approvals"))
+    errors += _stale_commitment_issues(revision)
+    document_errors, source_revision_ids = _source_document_issues(revision)
+    errors += document_errors
+    if kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}:
+        errors += _strategic_objective_issues(revision, source_revision_ids, lock_objectives=lock_objectives)
+    errors += _baseline_issues(revision)
+    if kind in {ICTPlanKind.TACTICAL, ICTPlanKind.CONSOLIDATED}:
+        errors += _tactical_issues(revision)
     return errors
 
 

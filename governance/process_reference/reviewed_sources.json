@@ -199,7 +199,7 @@
     "governance/services/process_monitoring.py#workspace": "906e0bc935051c7ebc289783d0a71e0caf0cd818095f06708e6a7ec078b54746"
   },
   "needs-inventory": {
-    "governance/services/planning.py": "eb7a0748389a77c5f48edc3c9fc78101c003c7e33076dd0225004a664759a6a6",
+    "governance/services/planning.py": "6e3b6362e42eb3be242a9c7126ccdf40478517730a324ad8aa953c6461d84c71",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
     "governance/services/planning.py#close_need_campaign": "42b9b4d384cd39c4dda0169f1b005c45c1e4119f766136e12eaf2df125312668",
     "governance/services/planning.py#consolidate_need_campaign": "30543153440065efe084e6eadf9cbbe3f1713e1e86eae41790e9ea10395e0017",
@@ -215,7 +215,7 @@
     "governance/services/planning_assurance.py#save_allocation": "ca76a54d568f51f2c30725c4e743947c5e429d5f45230a0136bd3f6c5020b2e8"
   },
   "planning-foundation": {
-    "governance/services/planning.py": "eb7a0748389a77c5f48edc3c9fc78101c003c7e33076dd0225004a664759a6a6",
+    "governance/services/planning.py": "6e3b6362e42eb3be242a9c7126ccdf40478517730a324ad8aa953c6461d84c71",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
     "governance/services/planning.py#decide_work_plan": "b4fb8ed74c0b0e21fa04aa5b936da95ae918bdf65098f66985d1b66c2f476d2f",
     "governance/services/planning.py#submit_work_plan": "304dfc3c51a1cbb580ef4fc6d1d2acd8d5fff84b87a5fef78867b53a15870154"
@@ -224,7 +224,7 @@
     "governance/jobs.py#planning_alerts": "86d0a57b68f71c0a6c2cfc06030e115cc672f5cd25d97d26338a6b87bc539254",
     "governance/services/pdca.py#validate_monitoring": "6be009aa6422d4be4fe258b1a4beba6045110ef14a1c38061f8170d941b1cb8d",
     "governance/services/pdca.py#verify_improvement": "3951acc4c14059dddf4de770da0a20516e13a1a1931edfef5e63d643bd7489e7",
-    "governance/services/planning.py": "eb7a0748389a77c5f48edc3c9fc78101c003c7e33076dd0225004a664759a6a6",
+    "governance/services/planning.py": "6e3b6362e42eb3be242a9c7126ccdf40478517730a324ad8aa953c6461d84c71",
     "governance/services/planning.py#_lock_open_monitoring_period": "57fdada1167e1de1b64904975998adb389a4454abbb25bf2fc7526670790c991",
     "governance/services/planning.py#_submit_monitoring_period": "bc2e090fd5030d87e01a717ea3b6c78af9a6680634a2b222f49bc4e011fd7bc6",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
@@ -363,7 +363,7 @@
   },
   "strategic-plan": {
     "governance/jobs.py#planning_generate_artifacts": "5d0ae22f26753c0fb137858ac0460b36a8c0448ea4f849f10657c5d3bd19aa19",
-    "governance/services/planning.py": "eb7a0748389a77c5f48edc3c9fc78101c003c7e33076dd0225004a664759a6a6",
+    "governance/services/planning.py": "6e3b6362e42eb3be242a9c7126ccdf40478517730a324ad8aa953c6461d84c71",
     "governance/services/planning.py#_approval_reuse_decisions": "c992e86c7930affd9ba17c5313edc5811f754ba981bd287a2ea281c882e2bdf0",
     "governance/services/planning.py#_carry_plan_approval": "a627b675d58f3b4ad3355e6b8975cfe7d5092f31d183d2e4f3a89e9fdd0a5192",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
@@ -379,7 +379,7 @@
     "governance/services/oversight.py#submit_supplier_evaluation": "07700a7656c7035e70807c10fca6b38d5016f4e36e65421054216230b84c3caa"
   },
   "tactical-plan": {
-    "governance/services/planning.py": "eb7a0748389a77c5f48edc3c9fc78101c003c7e33076dd0225004a664759a6a6",
+    "governance/services/planning.py": "6e3b6362e42eb3be242a9c7126ccdf40478517730a324ad8aa953c6461d84c71",
     "governance/services/planning.py#_approval_reuse_decisions": "c992e86c7930affd9ba17c5313edc5811f754ba981bd287a2ea281c882e2bdf0",
     "governance/services/planning.py#_carry_plan_approval": "a627b675d58f3b4ad3355e6b8975cfe7d5092f31d183d2e4f3a89e9fdd0a5192",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",

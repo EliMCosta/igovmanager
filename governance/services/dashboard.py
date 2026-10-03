@@ -327,32 +327,8 @@ def _unit_breakdown(kpis, rows) -> dict | None:
     }
 
 
-def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
-    if section not in OVERVIEW_SECTIONS:
-        raise ValueError(f"Unknown overview section: {section}")
-    if section == "operation":
-        return _operation_overview(user, raw_unit)
-    today = timezone.localdate()
-    horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
-    medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
-    access = _DashboardAccess(user)
-    unit_rows = list(available_management_units(user).values_list("pk", "parent_id", "code", "name"))
-    units, selected_unit = _resolve_unit(raw_unit.strip(), {pk for pk, *_ in unit_rows}, user)
-
-    def resource_unit_ids(*capabilities):
-        return access.capability_unit_ids(*capabilities)
-
-    objective_summary = objective_dashboard_summary(
-        user,
-        selected_unit=selected_unit,
-        today=today,
-        limit=SCOPE_PRIORITY_LIMIT,
-    )
-    objective_counts = Counter(objective_summary["counts"])
-    open_objective_count = objective_summary["open"]
-    attention_objective_count = objective_summary["attention"]
-    attention_objectives = objective_summary["items"]
-
+def _decision_overview(*, horizon, resource_unit_ids, selected_unit, today):
+    """Open and overdue governance decisions, by unit, and the ones due soon."""
     decision_queryset = _scoped(
         GovernanceDecision.objects.all(),
         selected_unit,
@@ -376,7 +352,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         if decisions_open
         else []
     )
+    return decision_queryset, decisions, decisions_by_unit, decisions_open, decisions_overdue
 
+
+def _risk_overview(*, high_threshold, resource_unit_ids, selected_unit, today):
+    """Open risks on the probability/impact grid and the high ones, by unit."""
     risk_queryset = _scoped(
         GovernanceRisk.objects.all(),
         selected_unit,
@@ -406,7 +386,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             high_risks_by_unit[_unit_key(unit_id)] += count
     open_risk_count = sum(risk_cells.values())
     high_risk_count = sum(high_risks_by_unit.values())
+    return high_risk_count, high_risks_by_unit, open_risk_count, risk_cells, risks
 
+
+def _indicator_overview(*, access, resource_unit_ids, selected_unit, user):
+    """Indicator results, by unit, and the indicators needing attention."""
     indicator_queryset = _with_indicator_result(
         _scoped(
             PerformanceIndicator.objects.filter(active=True),
@@ -454,7 +438,18 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     indicators_attention = (
         indicator_counts[MeasurementResult.WARNING] + indicator_counts[MeasurementResult.MISSED]
     )
+    return (
+        active_indicator_count,
+        indicator_counts,
+        indicators,
+        indicators_attention,
+        indicators_attention_by_unit,
+        indicators_without_data,
+    )
 
+
+def _change_overview(*, resource_unit_ids, selected_unit):
+    """Change assessments waiting for a decision."""
     change_queryset = _scoped(
         ChangeAssessment.objects.all(),
         selected_unit,
@@ -476,7 +471,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         if changes_waiting
         else []
     )
+    return changes, changes_waiting
 
+
+def _continuity_overview(*, horizon, resource_unit_ids, selected_unit, today):
+    """Continuity plans in force and the ones due for review."""
     plan_queryset = _scoped(
         ContinuityPlan.objects.filter(
             status__in=[
@@ -512,7 +511,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         if active_plan_count
         else []
     )
+    return active_plan_count, attention_plan_count, plans, plans_by_unit
 
+
+def _service_process_overview(*, horizon, resource_unit_ids, selected_unit, today):
+    """Services and processes, by unit, and the processes due for review."""
     service_queryset = _scoped(
         Service.objects.all(), selected_unit, resource_unit_ids(CapabilityCode.SERVICES_MANAGE)
     )
@@ -546,7 +549,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         process_priority_filter,
         ordering=("next_review", "code", "name"),
     )
+    return process_counts, processes, processes_by_unit, service_counts, service_queryset, services_by_unit
 
+
+def _contract_overview(*, horizon, resource_unit_ids, selected_unit, service_queryset, today):
+    """Contracts in force, their renewal state and the obligations pending."""
     contract_unit_ids = resource_unit_ids(
         CapabilityCode.CONTRACTS_MANAGE,
         CapabilityCode.CONTRACTS_INSPECT,
@@ -612,7 +619,21 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         pending_obligation_filter & Q(due_date__lte=horizon),
         ordering=(F("due_date").asc(nulls_last=True), "title"),
     )
+    return (
+        action_contracts,
+        active_contract_queryset,
+        contract_metrics,
+        critical_action_counts,
+        critical_action_total,
+        critical_contracts_by_unit,
+        obligations,
+        renewal_counts,
+        status_counts,
+    )
 
+
+def _supplier_overview(*, access, selected_unit):
+    """Suppliers in scope and the blocked ones."""
     selected_scope = collection_scope(selected_unit)
     # As in scoped_suppliers: the registry is common to supplier readers.
     supplier_queryset = suppliers_for_units(
@@ -633,7 +654,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     supplier_count = supplier_metrics["total"]
     blocked_supplier_count = supplier_metrics["blocked"]
+    return blocked_supplier_count, selected_scope, supplier_count, supplier_queryset
 
+
+def _guiding_document_overview(*, access, selected_unit, today, user):
+    """Guiding documents, by unit, and the ones needing attention."""
     guiding_document_queryset = _scoped_guiding_documents(user, selected_unit, access)
     guiding_document_attention_filter = Q(
         current_revision__state=GuidingDocumentRevisionState.APPROVED,
@@ -664,7 +689,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         guiding_document_attention_filter,
         ordering=("_dashboard_due_date", "code"),
     )
+    return guiding_document_total, guiding_documents, guiding_documents_attention, guiding_documents_by_unit
 
+
+def _supplier_evaluation_overview(*, horizon, resource_unit_ids, selected_unit, today):
+    """Supplier evaluation scores and overdue improvement actions."""
     from governance.services.supplier_evidence import latest_approved_evaluations
 
     approved_evaluation_queryset = _scoped(
@@ -693,7 +722,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         evaluation_priority_filter,
         ordering=("action_due", "supplier__legal_name"),
     )
+    return average_supplier_score, evaluations, supplier_actions_overdue
 
+
+def _objective_chart(*, objective_counts):
+    """Objective status segments for the overview chart."""
     objective_segments = _segments(
         [
             (
@@ -734,7 +767,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             focus="current",
             status=segment["key"],
         )
+    return objective_segments
 
+
+def _risk_matrix(*, critical_threshold, high_threshold, medium_threshold, risk_cells):
+    """The probability/impact matrix cells."""
     risk_matrix = []
     for impact in range(5, 0, -1):
         cells = []
@@ -765,7 +802,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 }
             )
         risk_matrix.append({"impact": impact, "cells": cells})
+    return risk_matrix
 
+
+def _indicator_chart(*, indicator_counts, indicators_without_data):
+    """Indicator result segments for the overview chart."""
     indicator_segments = _segments(
         [
             (
@@ -794,6 +835,17 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "management:indicator-list",
             result=segment["key"],
         )
+    return indicator_segments
+
+
+def _compliance_overview(*, access, horizon, selected_scope, selected_unit, today):
+    """Compliance assessments and programs in scope."""
+    assessment_candidates = None
+    compliance_results = None
+    compliance_state = None
+    findings = None
+    posture = None
+    rasci_gaps = None
     compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
     all_scoped_assessments = ControlAssessment.objects.select_related(
         "campaign__program__unit",
@@ -857,7 +909,19 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         assessment_candidates = []
         compliance_state = "restricted"
         rasci_gaps = None
-    # Open contracts that expired recently get their own slice; closed ones stay off the dashboard.
+    return (
+        assessment_candidates,
+        compliance_access,
+        compliance_results,
+        compliance_state,
+        findings,
+        posture,
+        rasci_gaps,
+    )
+
+
+def _renewal_chart(*, active_contract_queryset, renewal_counts, today):
+    """Contract renewal segments for the overview chart."""
     chart_counts = Counter(renewal_counts)
     recently_expired = 0
     for state, count in (
@@ -916,7 +980,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 state=segment["key"],
                 horizon="expired-older" if segment["key"] == RenewalState.EXPIRED else None,
             )
+    return renewal_segments
 
+
+def _planning_overview(*, access, section, selected_scope, today, user):
+    """Planning cycles in scope and their PDCA attention."""
     planning_cycles = planning_cycles_for_units(
         user, access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES), selected_scope
     )
@@ -957,7 +1025,32 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     ]
     for metric in planning_overview[2:]:
         metric["attention"] = bool(metric["value"])
+    return pdca_attention, planning_overview, visible_cycles
 
+
+def _attention_priorities(
+    *,
+    action_contracts,
+    assessment_candidates,
+    attention_objectives,
+    changes,
+    compliance_access,
+    critical_threshold,
+    decisions,
+    evaluations,
+    findings,
+    guiding_documents,
+    high_threshold,
+    horizon,
+    indicators,
+    obligations,
+    pdca_attention,
+    plans,
+    processes,
+    risks,
+    today,
+):
+    """The records needing attention, one priority row each."""
     priorities = []
     for row in pdca_attention:
         revision = row["revision"]
@@ -1242,7 +1335,44 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                     assignees=[item.owner_id],
                 )
             )
+    return priorities
 
+
+def _dashboard_kpis(
+    *,
+    active_plan_count,
+    attention_objective_count,
+    attention_plan_count,
+    blocked_supplier_count,
+    compliance_results,
+    compliance_state,
+    critical_action_counts,
+    critical_action_total,
+    critical_contracts_by_unit,
+    decisions_by_unit,
+    decisions_open,
+    decisions_overdue,
+    guiding_document_total,
+    guiding_documents_attention,
+    guiding_documents_by_unit,
+    high_risk_count,
+    high_risks_by_unit,
+    indicators_attention,
+    indicators_attention_by_unit,
+    indicators_without_data,
+    objective_summary,
+    open_objective_count,
+    open_risk_count,
+    plans_by_unit,
+    posture,
+    process_counts,
+    processes_by_unit,
+    service_counts,
+    services_by_unit,
+    supplier_count,
+    supplier_queryset,
+):
+    """Headline indicators for the selected unit."""
     kpis = [
         {
             "label": gettext("Objectives needing attention"),
@@ -1439,7 +1569,31 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             ),
         },
     ]
+    return kpis
 
+
+def _domain_overview(
+    *,
+    attention_plan_count,
+    average_supplier_score,
+    blocked_supplier_count,
+    changes_waiting,
+    compliance_state,
+    contract_metrics,
+    decisions_open,
+    decisions_overdue,
+    guiding_documents_attention,
+    priorities,
+    process_counts,
+    rasci_gaps,
+    selected_unit,
+    service_counts,
+    supplier_actions_overdue,
+    supplier_count,
+    today,
+    user,
+):
+    """Per-domain summary cards, including active projects and finance."""
     from work.models import ProjectStatus as WorkProjectStatus
     from work.permissions import project_queryset_for_user
 
@@ -1642,6 +1796,213 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 ],
             }
         )
+    return domain_overview
+
+
+def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
+    if section not in OVERVIEW_SECTIONS:
+        raise ValueError(f"Unknown overview section: {section}")
+    if section == "operation":
+        return _operation_overview(user, raw_unit)
+    today = timezone.localdate()
+    horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
+    medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
+    access = _DashboardAccess(user)
+    unit_rows = list(available_management_units(user).values_list("pk", "parent_id", "code", "name"))
+    units, selected_unit = _resolve_unit(raw_unit.strip(), {pk for pk, *_ in unit_rows}, user)
+
+    def resource_unit_ids(*capabilities):
+        return access.capability_unit_ids(*capabilities)
+
+    objective_summary = objective_dashboard_summary(
+        user,
+        selected_unit=selected_unit,
+        today=today,
+        limit=SCOPE_PRIORITY_LIMIT,
+    )
+    objective_counts = Counter(objective_summary["counts"])
+    open_objective_count = objective_summary["open"]
+    attention_objective_count = objective_summary["attention"]
+    attention_objectives = objective_summary["items"]
+
+    decision_queryset, decisions, decisions_by_unit, decisions_open, decisions_overdue = _decision_overview(
+        horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
+    )
+
+    high_risk_count, high_risks_by_unit, open_risk_count, risk_cells, risks = _risk_overview(
+        high_threshold=high_threshold,
+        resource_unit_ids=resource_unit_ids,
+        selected_unit=selected_unit,
+        today=today,
+    )
+
+    (
+        active_indicator_count,
+        indicator_counts,
+        indicators,
+        indicators_attention,
+        indicators_attention_by_unit,
+        indicators_without_data,
+    ) = _indicator_overview(
+        access=access, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, user=user
+    )
+
+    changes, changes_waiting = _change_overview(
+        resource_unit_ids=resource_unit_ids, selected_unit=selected_unit
+    )
+
+    active_plan_count, attention_plan_count, plans, plans_by_unit = _continuity_overview(
+        horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
+    )
+
+    process_counts, processes, processes_by_unit, service_counts, service_queryset, services_by_unit = (
+        _service_process_overview(
+            horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
+        )
+    )
+
+    (
+        action_contracts,
+        active_contract_queryset,
+        contract_metrics,
+        critical_action_counts,
+        critical_action_total,
+        critical_contracts_by_unit,
+        obligations,
+        renewal_counts,
+        status_counts,
+    ) = _contract_overview(
+        horizon=horizon,
+        resource_unit_ids=resource_unit_ids,
+        selected_unit=selected_unit,
+        service_queryset=service_queryset,
+        today=today,
+    )
+
+    blocked_supplier_count, selected_scope, supplier_count, supplier_queryset = _supplier_overview(
+        access=access, selected_unit=selected_unit
+    )
+
+    guiding_document_total, guiding_documents, guiding_documents_attention, guiding_documents_by_unit = (
+        _guiding_document_overview(access=access, selected_unit=selected_unit, today=today, user=user)
+    )
+
+    average_supplier_score, evaluations, supplier_actions_overdue = _supplier_evaluation_overview(
+        horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
+    )
+
+    objective_segments = _objective_chart(objective_counts=objective_counts)
+
+    risk_matrix = _risk_matrix(
+        critical_threshold=critical_threshold,
+        high_threshold=high_threshold,
+        medium_threshold=medium_threshold,
+        risk_cells=risk_cells,
+    )
+
+    indicator_segments = _indicator_chart(
+        indicator_counts=indicator_counts, indicators_without_data=indicators_without_data
+    )
+    (
+        assessment_candidates,
+        compliance_access,
+        compliance_results,
+        compliance_state,
+        findings,
+        posture,
+        rasci_gaps,
+    ) = _compliance_overview(
+        access=access,
+        horizon=horizon,
+        selected_scope=selected_scope,
+        selected_unit=selected_unit,
+        today=today,
+    )
+    # Open contracts that expired recently get their own slice; closed ones stay off the dashboard.
+    renewal_segments = _renewal_chart(
+        active_contract_queryset=active_contract_queryset, renewal_counts=renewal_counts, today=today
+    )
+
+    pdca_attention, planning_overview, visible_cycles = _planning_overview(
+        access=access, section=section, selected_scope=selected_scope, today=today, user=user
+    )
+
+    priorities = _attention_priorities(
+        action_contracts=action_contracts,
+        assessment_candidates=assessment_candidates,
+        attention_objectives=attention_objectives,
+        changes=changes,
+        compliance_access=compliance_access,
+        critical_threshold=critical_threshold,
+        decisions=decisions,
+        evaluations=evaluations,
+        findings=findings,
+        guiding_documents=guiding_documents,
+        high_threshold=high_threshold,
+        horizon=horizon,
+        indicators=indicators,
+        obligations=obligations,
+        pdca_attention=pdca_attention,
+        plans=plans,
+        processes=processes,
+        risks=risks,
+        today=today,
+    )
+
+    kpis = _dashboard_kpis(
+        active_plan_count=active_plan_count,
+        attention_objective_count=attention_objective_count,
+        attention_plan_count=attention_plan_count,
+        blocked_supplier_count=blocked_supplier_count,
+        compliance_results=compliance_results,
+        compliance_state=compliance_state,
+        critical_action_counts=critical_action_counts,
+        critical_action_total=critical_action_total,
+        critical_contracts_by_unit=critical_contracts_by_unit,
+        decisions_by_unit=decisions_by_unit,
+        decisions_open=decisions_open,
+        decisions_overdue=decisions_overdue,
+        guiding_document_total=guiding_document_total,
+        guiding_documents_attention=guiding_documents_attention,
+        guiding_documents_by_unit=guiding_documents_by_unit,
+        high_risk_count=high_risk_count,
+        high_risks_by_unit=high_risks_by_unit,
+        indicators_attention=indicators_attention,
+        indicators_attention_by_unit=indicators_attention_by_unit,
+        indicators_without_data=indicators_without_data,
+        objective_summary=objective_summary,
+        open_objective_count=open_objective_count,
+        open_risk_count=open_risk_count,
+        plans_by_unit=plans_by_unit,
+        posture=posture,
+        process_counts=process_counts,
+        processes_by_unit=processes_by_unit,
+        service_counts=service_counts,
+        services_by_unit=services_by_unit,
+        supplier_count=supplier_count,
+        supplier_queryset=supplier_queryset,
+    )
+
+    domain_overview = _domain_overview(
+        attention_plan_count=attention_plan_count,
+        average_supplier_score=average_supplier_score,
+        blocked_supplier_count=blocked_supplier_count,
+        changes_waiting=changes_waiting,
+        compliance_state=compliance_state,
+        contract_metrics=contract_metrics,
+        decisions_open=decisions_open,
+        decisions_overdue=decisions_overdue,
+        guiding_documents_attention=guiding_documents_attention,
+        priorities=priorities,
+        process_counts=process_counts,
+        rasci_gaps=rasci_gaps,
+        selected_unit=selected_unit,
+        service_counts=service_counts,
+        supplier_actions_overdue=supplier_actions_overdue,
+        supplier_count=supplier_count,
+        today=today,
+        user=user,
+    )
 
     availability = current_availability()
     allows = user_allows(user)

@@ -1,6 +1,7 @@
 """Transactional Gantt editing with a read-only, in-memory preview."""
 
 from copy import deepcopy
+from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID, uuid5
 
@@ -283,8 +284,336 @@ def _check_dependency(dep, dependencies, grouped):
 
 
 @transaction.atomic
-def _preview(*, actor, project, version, operations):
+@dataclass
+class _Draft:
+    """The in-memory schedule an edit preview mutates, one operation at a time."""
+
+    actor: object
+    project: Project
+    projects: list
+    tasks: dict
+    dependencies: dict
+    refs: dict
+    before_deps: dict
+    calendars: dict
+    calendar_refs: dict
+    warnings: list = field(default_factory=list)
+
+
+def _create_task(draft, op, kind, ref, grouped):
     from .custom_fields import clean_custom_values
+    from .hierarchy import default_delivery
+
+    actor, project, tasks, dependencies = draft.actor, draft.project, draft.tasks, draft.dependencies
+    if not has_action_capability(
+        actor, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
+    ):
+        raise PermissionDenied(gettext("You cannot create tasks in this project."))
+    if not ref.startswith("new:") or ref in tasks:
+        raise ValidationError(gettext("Invalid or duplicate new task reference."))
+    parent = _related(Task, op.get("parent"))
+    if parent is None and not project.is_agile:
+        parent = default_delivery(project, actor)
+    if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
+        raise PermissionDenied(gettext("The parent task is outside the project."))
+    if parent:
+        parent = tasks[str(parent.pk)]
+        if any(d.predecessor_id == parent.pk or d.successor_id == parent.pk for d in dependencies.values()):
+            raise ValidationError(gettext("Remove dependencies before adding children."))
+    task = Task(
+        id=uuid5(project.pk, ref),
+        project=project,
+        unit=project.unit,
+        title=op["title"],
+        scheduling_mode=op.get("scheduling_mode", project.default_scheduling_mode),
+        working_duration=op.get("working_duration"),
+        earliest_start=op.get("earliest_start"),
+        deadline=op.get("deadline"),
+        start_date=op["start"],
+        due_date=op["end"],
+        structure_type=op["structure_type"],
+        parent=parent,
+        assignee=_related(get_user_model(), op.get("assignee")),
+        required_role=_related(AccessRole, op.get("required_role")),
+        required_capability=_related(Capability, op.get("required_capability")),
+        acceptance_criteria=op.get("acceptance_criteria", ""),
+        custom_values=clean_custom_values(project, op.get("custom_values")),
+        created_by=actor,
+        updated_by=actor,
+    )
+    normalize_task(task, {"start_date": op["start"], **{k: op[k] for k in FIELDS if k in op}}, creating=True)
+    validate_draft_task(task, dependencies.values())
+    task._state.adding = False
+    tasks[ref] = task
+    draft.refs[task.pk] = ref
+    return task
+
+
+def _edit_dependency(draft, op, kind, ref, grouped):
+    project, tasks, dependencies = draft.project, draft.tasks, draft.dependencies
+    existing = dependencies.get(ref)
+    if existing and existing.successor.project_id != project.pk:
+        raise PermissionDenied(gettext("Dependency on another project."))
+    if existing and not op.get("justification", "").strip():
+        raise ValidationError(gettext("Please inform the justification for the change in dependence."))
+    if kind == "remove_dependency":
+        if not existing:
+            raise ValidationError(gettext("Dependency not found."))
+        del dependencies[ref]
+        return None
+    left, right = tasks.get(op["predecessor"]), tasks.get(op["successor"])
+    if (
+        not left
+        or not right
+        or right.project_id != project.pk
+        or (not existing and left.project_id != project.pk)
+    ):
+        raise PermissionDenied(gettext("Create links between tasks of this project."))
+    if (
+        existing
+        and existing.predecessor.project_id != project.pk
+        and (left.pk != existing.predecessor_id or right.pk != existing.successor_id)
+    ):
+        raise ValidationError(gettext("Keep the extremes of external dependence; change only the interval."))
+    if not existing and (not ref.startswith("link:") or ref in draft.before_deps):
+        raise ValidationError(gettext("Invalid new dependency reference."))
+    dep = TaskDependency(
+        id=existing.pk if existing else uuid5(project.pk, ref),
+        predecessor=left,
+        successor=right,
+        lag=op["lag"],
+        dependency_type=op.get("dependency_type", existing.dependency_type if existing else "FS"),
+        created_by=draft.actor,
+    )
+    draft.warnings.extend(_check_dependency(dep, dependencies, grouped))
+    dependencies[ref] = dep
+    return None
+
+
+def _edit_calendar(draft, op, kind, ref, grouped):
+    project, calendars, calendar_refs = draft.project, draft.calendars, draft.calendar_refs
+    rows = calendars[project.pk]
+    current = next((c for c in rows if c.pk == calendar_refs.get(ref)), None)
+    if kind == "remove_calendar" and current is None:
+        raise ValidationError(gettext("Calendar exception not found."))
+    rows = [c for c in rows if c.pk != calendar_refs.get(ref)]
+    if kind == "calendar":
+        item = CalendarException(
+            id=current.pk if current else uuid5(project.pk, ref),
+            project=project,
+            date=op["date"],
+            working=op["working"],
+            label=op["label"],
+        )
+        if any(c.date == item.date for c in rows):
+            raise ValidationError(gettext("A calendar exception already exists for this date."))
+        rows.append(item)
+        calendar_refs[ref] = item.pk
+    calendars[project.pk] = rows
+    for owner in draft.projects:
+        owner._prefetched_objects_cache = {"calendar_exceptions": calendars[owner.pk]}
+    owners = {p.pk: p for p in draft.projects}
+    for candidate in draft.tasks.values():
+        candidate.project = owners[candidate.project_id]
+    return None
+
+
+def _transition_task(draft, task, op, kind, grouped):
+    prepare_task_transition(
+        actor=draft.actor,
+        task=task,
+        action=op.get("action", ""),
+        target_status=op.get("target_status"),
+        justification=op.get("justification", ""),
+        dependencies=list(draft.dependencies.values()),
+        grouped=grouped,
+    )
+    draft.warnings.extend(task.transition_warnings)
+    return None
+
+
+def _reschedule_task(draft, task, op, kind, grouped):
+    allowed = capabilities(draft.actor, task, grouped)
+    if not allowed["dates"]:
+        raise ValidationError(allowed["reason"])
+    values = {k: op[k] for k in FIELDS if k in op}
+    if kind == "dates":
+        if op["start"] < task.project.planned_start or op["start"] > op["end"]:
+            raise ValidationError(gettext("Report ordered dates within the project start boundary."))
+        values.update(start_date=op["start"], due_date=op["end"])
+    for name, value in values.items():
+        setattr(task, name, value)
+    normalize_task(task, values)
+    return task
+
+
+def _update_task(draft, task, op, kind, grouped):
+    from .custom_fields import clean_custom_values
+
+    if not capabilities(draft.actor, task, grouped)["edit"]:
+        raise ValidationError(gettext("This task does not allow editing data."))
+    task.title = op["title"]
+    if "custom_values" in op:
+        task.custom_values = clean_custom_values(
+            task.project, op["custom_values"], current=task.custom_values
+        )
+    validate_draft_task(task, draft.dependencies.values())
+    return None
+
+
+def _assign_task(draft, task, op, kind, grouped):
+    actor = draft.actor
+    if not can_reassign_task(actor, task) and not (op["assignee"] is None and task.assignee_id == actor.pk):
+        raise PermissionDenied(gettext("You can't assign this task."))
+    if task.is_terminal or task.source_managed:
+        raise ValidationError(gettext("This task does not allow you to change responsible."))
+    task.assignee = _related(get_user_model(), op["assignee"])
+    if task.assignee is None:
+        if not op.get("justification", "").strip():
+            raise ValidationError(
+                gettext("Please state the justification for returning the task to the pool.")
+            )
+        if task.status != TaskStatus.TODO:
+            prepare_task_transition(
+                actor=actor,
+                task=task,
+                target_status=TaskStatus.TODO,
+                justification=op["justification"],
+                dependencies=list(draft.dependencies.values()),
+                grouped=grouped,
+            )
+            draft.warnings.extend(task.transition_warnings)
+    validate_draft_task(task, draft.dependencies.values())
+    return None
+
+
+TASK_OPERATIONS = {
+    "transition": _transition_task,
+    "dates": _reschedule_task,
+    "scheduling": _reschedule_task,
+    "update": _update_task,
+    "assign": _assign_task,
+}
+
+
+def _edit_task(draft, op, kind, ref, grouped):
+    task = draft.tasks.get(ref)
+    if not task or task.project_id != draft.project.pk:
+        raise PermissionDenied(gettext("Task out of project or without permission."))
+    handler = TASK_OPERATIONS.get(kind)
+    return handler(draft, task, op, kind, grouped) if handler else None
+
+
+# Each handler applies one operation to the draft and returns the task it placed directly, if any.
+OPERATIONS = {
+    "create": _create_task,
+    "dependency": _edit_dependency,
+    "remove_dependency": _edit_dependency,
+    "calendar": _edit_calendar,
+    "remove_calendar": _edit_calendar,
+    "recalculate": lambda draft, op, kind, ref, grouped: None,
+}
+SCHEDULING_OPERATIONS = {
+    "create",
+    "dates",
+    "scheduling",
+    "dependency",
+    "remove_dependency",
+    "calendar",
+    "remove_calendar",
+    "recalculate",
+}
+
+
+def _recalculate(draft, kind):
+    """Reschedule the draft after a scheduling operation; the moved tasks, by reference."""
+    ids = {str(t.pk): t for t in draft.tasks.values()}
+    schedule, conflicts, schedule_warnings = calculate_schedule(
+        projects=draft.projects,
+        tasks=ids,
+        dependencies=draft.dependencies.values(),
+        changes={},
+        # An explicit recalculation also moves the remaining work of started tasks.
+        status_date=timezone.localdate() if kind == "recalculate" else None,
+    )
+    draft.warnings.extend(schedule_warnings)
+    if conflicts:
+        raise ValidationError(conflicts)
+    for change in schedule:
+        target = ids[change["id"]]
+        target.start_date, target.due_date = (
+            date.fromisoformat(change["start"]),
+            date.fromisoformat(change["end"]),
+        )
+        validate_draft_task(target, draft.dependencies.values())
+    return [{**change, "id": draft.refs[UUID(change["id"])]} for change in schedule]
+
+
+def _calendar_values(calendars):
+    return {
+        str(c.pk): {"date": c.date.isoformat(), "working": c.working, "label": c.label}
+        for rows in calendars.values()
+        for c in rows
+    }
+
+
+def _draft_changes(draft, operations, before, before_calendars):
+    tasks, refs, project = draft.tasks, draft.refs, draft.project
+    changes = []
+    after_values = _task_values_by_ref(tasks)
+    for key, task in tasks.items():
+        after = after_values[key]
+        if before.get(key) != after:
+            changes.append(
+                {
+                    "kind": "task",
+                    "id": key,
+                    "title": task.title,
+                    "before": before.get(key),
+                    "after": after,
+                    "project": str(task.project_id),
+                    "indirect": not any(op["ref"] == key for op in operations),
+                }
+            )
+    before_deps = draft.before_deps
+    after_deps = {key: _dependency_values(dep, refs) for key, dep in draft.dependencies.items()}
+    for key in sorted(before_deps.keys() | after_deps.keys()):
+        if before_deps.get(key) != after_deps.get(key):
+            changes.append(
+                {
+                    "kind": "dependency",
+                    "id": key,
+                    "before": before_deps.get(key),
+                    "after": after_deps.get(key),
+                    "projects": sorted(
+                        {
+                            str(tasks[values[field]].project_id)
+                            for values in (before_deps.get(key), after_deps.get(key))
+                            if values
+                            for field in ("predecessor", "successor")
+                        }
+                    ),
+                }
+            )
+    after_calendars = _calendar_values(draft.calendars)
+    calendar_ref_by_id = {str(pk): ref for ref, pk in draft.calendar_refs.items()}
+    for key in sorted(before_calendars.keys() | after_calendars.keys()):
+        if before_calendars.get(key) != after_calendars.get(key):
+            changes.append(
+                {
+                    "kind": "calendar",
+                    "id": calendar_ref_by_id[key],
+                    "title": gettext("Calendar exception"),
+                    "before": before_calendars.get(key),
+                    "after": after_calendars.get(key),
+                    "project": str(project.pk),
+                }
+            )
+    return changes
+
+
+def _preview(*, actor, project, version, operations):
+    from .task_workflow import transition_options
 
     projects, tasks, dependencies = _load(actor, project)
     for item in projects:
@@ -297,235 +626,27 @@ def _preview(*, actor, project, version, operations):
         raise ProjectConflict(gettext("The schedule changed; update the page before reviewing the draft."))
     before = _task_values_by_ref(tasks)
     refs = {task.pk: key for key, task in tasks.items()}
-    before_deps = {key: _dependency_values(dep, refs) for key, dep in dependencies.items()}
-    steps = []
-    warnings = []
     calendars = {p.pk: list(p.calendar_exceptions.all()) for p in projects}
-    calendar_refs = {str(c.pk): c.pk for rows in calendars.values() for c in rows}
-    before_calendars = {
-        str(c.pk): {"date": c.date.isoformat(), "working": c.working, "label": c.label}
-        for rows in calendars.values()
-        for c in rows
-    }
+    draft = _Draft(
+        actor=actor,
+        project=project,
+        projects=projects,
+        tasks=tasks,
+        dependencies=dependencies,
+        refs=refs,
+        before_deps={key: _dependency_values(dep, refs) for key, dep in dependencies.items()},
+        calendars=calendars,
+        calendar_refs={str(c.pk): c.pk for rows in calendars.values() for c in rows},
+    )
+    before_calendars = _calendar_values(calendars)
+    steps = []
     for index, op in enumerate(operations):
         try:
             kind, ref = op["type"], op["ref"]
-            direct = None
             grouped = {task.parent_id for task in tasks.values() if task.parent_id}
-            if kind == "create":
-                if not has_action_capability(
-                    actor, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
-                ):
-                    raise PermissionDenied(gettext("You cannot create tasks in this project."))
-                if not ref.startswith("new:") or ref in tasks:
-                    raise ValidationError(gettext("Invalid or duplicate new task reference."))
-                from .hierarchy import default_delivery
-
-                parent = _related(Task, op.get("parent"))
-                if parent is None and not project.is_agile:
-                    parent = default_delivery(project, actor)
-                if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
-                    raise PermissionDenied(gettext("The parent task is outside the project."))
-                if parent:
-                    parent = tasks[str(parent.pk)]
-                    if any(
-                        d.predecessor_id == parent.pk or d.successor_id == parent.pk
-                        for d in dependencies.values()
-                    ):
-                        raise ValidationError(gettext("Remove dependencies before adding children."))
-                task = Task(
-                    id=uuid5(project.pk, ref),
-                    project=project,
-                    unit=project.unit,
-                    title=op["title"],
-                    scheduling_mode=op.get("scheduling_mode", project.default_scheduling_mode),
-                    working_duration=op.get("working_duration"),
-                    earliest_start=op.get("earliest_start"),
-                    deadline=op.get("deadline"),
-                    start_date=op["start"],
-                    due_date=op["end"],
-                    structure_type=op["structure_type"],
-                    parent=parent,
-                    assignee=_related(get_user_model(), op.get("assignee")),
-                    required_role=_related(AccessRole, op.get("required_role")),
-                    required_capability=_related(Capability, op.get("required_capability")),
-                    acceptance_criteria=op.get("acceptance_criteria", ""),
-                    custom_values=clean_custom_values(project, op.get("custom_values")),
-                    created_by=actor,
-                    updated_by=actor,
-                )
-                normalize_task(
-                    task, {"start_date": op["start"], **{k: op[k] for k in FIELDS if k in op}}, creating=True
-                )
-                direct = task
-                validate_draft_task(task, dependencies.values())
-                task._state.adding = False
-                tasks[ref] = task
-                refs[task.pk] = ref
-            elif kind in {"dependency", "remove_dependency"}:
-                existing = dependencies.get(ref)
-                if existing and existing.successor.project_id != project.pk:
-                    raise PermissionDenied(gettext("Dependency on another project."))
-                if existing and not op.get("justification", "").strip():
-                    raise ValidationError(
-                        gettext("Please inform the justification for the change in dependence.")
-                    )
-                if kind == "remove_dependency":
-                    if not existing:
-                        raise ValidationError(gettext("Dependency not found."))
-                    del dependencies[ref]
-                else:
-                    left, right = tasks.get(op["predecessor"]), tasks.get(op["successor"])
-                    if (
-                        not left
-                        or not right
-                        or right.project_id != project.pk
-                        or (not existing and left.project_id != project.pk)
-                    ):
-                        raise PermissionDenied(gettext("Create links between tasks of this project."))
-                    if (
-                        existing
-                        and existing.predecessor.project_id != project.pk
-                        and (left.pk != existing.predecessor_id or right.pk != existing.successor_id)
-                    ):
-                        raise ValidationError(
-                            gettext("Keep the extremes of external dependence; change only the interval.")
-                        )
-                    if not existing and (not ref.startswith("link:") or ref in before_deps):
-                        raise ValidationError(gettext("Invalid new dependency reference."))
-                    dep = TaskDependency(
-                        id=existing.pk if existing else uuid5(project.pk, ref),
-                        predecessor=left,
-                        successor=right,
-                        lag=op["lag"],
-                        dependency_type=op.get(
-                            "dependency_type", existing.dependency_type if existing else "FS"
-                        ),
-                        created_by=actor,
-                    )
-                    warnings.extend(_check_dependency(dep, dependencies, grouped))
-                    dependencies[ref] = dep
-            elif kind in {"calendar", "remove_calendar"}:
-                rows = calendars[project.pk]
-                current = next((c for c in rows if c.pk == calendar_refs.get(ref)), None)
-                if kind == "remove_calendar" and current is None:
-                    raise ValidationError(gettext("Calendar exception not found."))
-                rows = [c for c in rows if c.pk != calendar_refs.get(ref)]
-                if kind == "calendar":
-                    item = CalendarException(
-                        id=current.pk if current else uuid5(project.pk, ref),
-                        project=project,
-                        date=op["date"],
-                        working=op["working"],
-                        label=op["label"],
-                    )
-                    if any(c.date == item.date for c in rows):
-                        raise ValidationError(gettext("A calendar exception already exists for this date."))
-                    rows.append(item)
-                    calendar_refs[ref] = item.pk
-                calendars[project.pk] = rows
-                for owner in projects:
-                    owner._prefetched_objects_cache = {"calendar_exceptions": calendars[owner.pk]}
-                owners = {p.pk: p for p in projects}
-                for candidate in tasks.values():
-                    candidate.project = owners[candidate.project_id]
-            elif kind == "recalculate":
-                pass
-            else:
-                task = tasks.get(ref)
-                if not task or task.project_id != project.pk:
-                    raise PermissionDenied(gettext("Task out of project or without permission."))
-                if kind == "transition":
-                    prepare_task_transition(
-                        actor=actor,
-                        task=task,
-                        action=op.get("action", ""),
-                        target_status=op.get("target_status"),
-                        justification=op.get("justification", ""),
-                        dependencies=list(dependencies.values()),
-                        grouped=grouped,
-                    )
-                    warnings.extend(task.transition_warnings)
-                elif kind in {"dates", "scheduling"}:
-                    if not capabilities(actor, task, grouped)["dates"]:
-                        raise ValidationError(capabilities(actor, task, grouped)["reason"])
-                    values = {k: op[k] for k in FIELDS if k in op}
-                    if kind == "dates":
-                        if op["start"] < task.project.planned_start or op["start"] > op["end"]:
-                            raise ValidationError(
-                                gettext("Report ordered dates within the project start boundary.")
-                            )
-                        values.update(start_date=op["start"], due_date=op["end"])
-                    for name, value in values.items():
-                        setattr(task, name, value)
-                    normalize_task(task, values)
-                    direct = task
-                elif kind == "update":
-                    if not capabilities(actor, task, grouped)["edit"]:
-                        raise ValidationError(gettext("This task does not allow editing data."))
-                    task.title = op["title"]
-                    if "custom_values" in op:
-                        task.custom_values = clean_custom_values(
-                            task.project, op["custom_values"], current=task.custom_values
-                        )
-                    validate_draft_task(task, dependencies.values())
-                elif kind == "assign":
-                    if not can_reassign_task(actor, task) and not (
-                        op["assignee"] is None and task.assignee_id == actor.pk
-                    ):
-                        raise PermissionDenied(gettext("You can't assign this task."))
-                    if task.is_terminal or task.source_managed:
-                        raise ValidationError(gettext("This task does not allow you to change responsible."))
-                    task.assignee = _related(get_user_model(), op["assignee"])
-                    if task.assignee is None:
-                        if not op.get("justification", "").strip():
-                            raise ValidationError(
-                                gettext("Please state the justification for returning the task to the pool.")
-                            )
-                        if task.status != TaskStatus.TODO:
-                            prepare_task_transition(
-                                actor=actor,
-                                task=task,
-                                target_status=TaskStatus.TODO,
-                                justification=op["justification"],
-                                dependencies=list(dependencies.values()),
-                                grouped=grouped,
-                            )
-                            warnings.extend(task.transition_warnings)
-                    validate_draft_task(task, dependencies.values())
+            direct = OPERATIONS.get(kind, _edit_task)(draft, op, kind, ref, grouped)
             # Recalculate after each scheduling operation, preserving ordered status transitions.
-            schedule = []
-            if kind in {
-                "create",
-                "dates",
-                "scheduling",
-                "dependency",
-                "remove_dependency",
-                "calendar",
-                "remove_calendar",
-                "recalculate",
-            }:
-                ids = {str(t.pk): t for t in tasks.values()}
-                changes = {}
-                schedule, conflicts, schedule_warnings = calculate_schedule(
-                    projects=projects,
-                    tasks=ids,
-                    dependencies=dependencies.values(),
-                    changes=changes,
-                    # An explicit recalculation also moves the remaining work of started tasks.
-                    status_date=timezone.localdate() if kind == "recalculate" else None,
-                )
-                warnings.extend(schedule_warnings)
-                if conflicts:
-                    raise ValidationError(conflicts)
-                for change in schedule:
-                    target = ids[change["id"]]
-                    target.start_date, target.due_date = (
-                        date.fromisoformat(change["start"]),
-                        date.fromisoformat(change["end"]),
-                    )
-                    validate_draft_task(target, dependencies.values())
-                schedule = [{**change, "id": refs[UUID(change["id"])]} for change in schedule]
+            schedule = _recalculate(draft, kind) if kind in SCHEDULING_OPERATIONS else []
             if direct is not None:
                 schedule = [c for c in schedule if c["id"] != ref]
                 schedule.append(
@@ -550,67 +671,13 @@ def _preview(*, actor, project, version, operations):
                     for message in exc.messages
                 ]
             ) from exc
-    changes = []
-    after_values = _task_values_by_ref(tasks)
-    for key, task in tasks.items():
-        after = after_values[key]
-        if before.get(key) != after:
-            changes.append(
-                {
-                    "kind": "task",
-                    "id": key,
-                    "title": task.title,
-                    "before": before.get(key),
-                    "after": after,
-                    "project": str(task.project_id),
-                    "indirect": not any(op["ref"] == key for op in operations),
-                }
-            )
-    after_deps = {key: _dependency_values(dep, refs) for key, dep in dependencies.items()}
-    for key in sorted(before_deps.keys() | after_deps.keys()):
-        if before_deps.get(key) != after_deps.get(key):
-            changes.append(
-                {
-                    "kind": "dependency",
-                    "id": key,
-                    "before": before_deps.get(key),
-                    "after": after_deps.get(key),
-                    "projects": sorted(
-                        {
-                            str(tasks[values[field]].project_id)
-                            for values in (before_deps.get(key), after_deps.get(key))
-                            if values
-                            for field in ("predecessor", "successor")
-                        }
-                    ),
-                }
-            )
-    after_calendars = {
-        str(c.pk): {"date": c.date.isoformat(), "working": c.working, "label": c.label}
-        for rows in calendars.values()
-        for c in rows
-    }
-    calendar_ref_by_id = {str(pk): ref for ref, pk in calendar_refs.items()}
-    for key in sorted(before_calendars.keys() | after_calendars.keys()):
-        if before_calendars.get(key) != after_calendars.get(key):
-            changes.append(
-                {
-                    "kind": "calendar",
-                    "id": calendar_ref_by_id[key],
-                    "title": gettext("Calendar exception"),
-                    "before": before_calendars.get(key),
-                    "after": after_calendars.get(key),
-                    "project": str(project.pk),
-                }
-            )
-    from .task_workflow import transition_options
-
+    changes = _draft_changes(draft, operations, before, before_calendars)
     grouped = {task.parent_id for task in tasks.values() if task.parent_id}
     transitions = {
         ref: transition_options(actor, task, grouped, dependencies=list(dependencies.values()))
         for ref, task in tasks.items()
     }
-    return changes, steps, projects, list(dict.fromkeys(warnings)), transitions
+    return changes, steps, projects, list(dict.fromkeys(draft.warnings)), transitions
 
 
 def simulate_gantt(*, actor, project, version, operations):
