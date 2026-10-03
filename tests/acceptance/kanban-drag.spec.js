@@ -265,6 +265,8 @@ test("dependency popovers keep hover, focus and click behavior after repeated bo
     const popup = page.locator("#dependency-a");
     await trigger.hover();
     await expect(popup).toBeVisible();
+    // Measure once the hovered card's lift transition has settled.
+    await card.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     const triggerBounds = await trigger.boundingBox();
     // Popover anchoring lands on sub-pixel offsets; a 1px tolerance keeps the check stable.
     expect(Math.abs((await popup.boundingBox()).y - (triggerBounds.y + triggerBounds.height + 6))).toBeLessThanOrEqual(1);

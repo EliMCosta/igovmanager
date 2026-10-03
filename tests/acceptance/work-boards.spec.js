@@ -66,6 +66,8 @@ test("tasks: keyboard justification, cancellation, and submission", async ({ pag
   await page.locator('[data-work-card="a"]').dragTo(page.locator('[data-work-column="WAITING"]'));
   await expect(page.locator("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // The card returns on the dialog's asynchronous close event; moving it would drop later focus.
+  await expect(page.locator('[data-work-column="TODO"] [data-work-card="a"]')).toHaveCount(1);
   expect(await page.evaluate(() => window.moves)).toHaveLength(0);
   const card = page.locator('[data-work-card="a"]');
   await card.locator("summary").focus();

@@ -43,6 +43,8 @@
   };
   window.addEventListener("resize", repositionDependencies);
   document.addEventListener("scroll", repositionDependencies, true);
+  // The hovered card lifts with a transition after the popover opens; follow its trigger.
+  document.addEventListener("transitionend", repositionDependencies, true);
   document.querySelectorAll("[data-dependency-trigger]").forEach(initializeDependencyPopover);
   document.querySelectorAll("[data-project-viewport]").forEach(viewport => {
     const expand = viewport.querySelector("[data-project-expand]");
