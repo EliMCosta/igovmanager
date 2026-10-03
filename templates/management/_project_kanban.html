@@ -1,35 +1,67 @@
 {% load i18n l10n %}
 <section class="project-board-view" data-project-viewport="{{ project.pk }}:kanban">
 <div class="project-view-toolbar">
-  <div><h2>{% translate "Task board" %}</h2><p id="board-help">{% translate "Drag the card to move or open “Task Actions” to use the keyboard or tap." %}</p></div>
-  <div class="project-timeline-controls"><label class="project-density"><input type="checkbox" data-board-compact> {% translate "Compact cards" %}</label><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand board" %}" aria-label="{% translate "Expand board" %}">{% include "_action_icon.html" with name="expand" label=_("Expand board") %}</button><span class="sr-only" data-project-expand-message role="status"></span></div>
+  <div>
+    <h2>{% translate "Task board" %}</h2>
+    <p id="board-help">{% translate "Drag the card to move or open “Task Actions” to use the keyboard or tap." %}</p>
+  </div>
+  <div class="project-timeline-controls">
+    <label class="project-density"><input type="checkbox" data-board-compact> {% translate "Compact cards" %}</label><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand board" %}" aria-label="{% translate "Expand board" %}">{% include "_action_icon.html" with name="expand" label=_("Expand board") %}</button><span class="sr-only" data-project-expand-message role="status"></span>
+  </div>
 </div>
 <p class="project-board-announcement" role="status" aria-live="polite" data-board-announcement></p>
 <div class="project-board" data-project-board data-version="{{ board_version }}" tabindex="0" role="region" aria-label="{% translate "Kanban board" %}" aria-describedby="board-help">
 {% for status,label,cards,wip_limit in columns %}
   <section class="project-column project-status-{{ status|lower }}{% if wip_limit and cards.paginator.count > wip_limit %} is-over-wip{% endif %}" data-status="{{ status }}"{% if wip_limit %} data-wip-limit="{{ wip_limit }}"{% endif %} data-next-task="{{ cards.next_task }}" aria-label="{{ label }}">
-    <header class="project-column-heading"><h3><span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3><span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}{% if wip_limit %} / {{ wip_limit }}{% endif %}</span>{% if wip_limit and cards.paginator.count > wip_limit %}<span class="project-wip-alert">{% blocktranslate with limit=wip_limit %}Over WIP limit ({{ limit }}){% endblocktranslate %}</span>{% endif %}</header>
+    <header class="project-column-heading">
+      <h3>
+        <span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3>
+      <span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}{% if wip_limit %} / {{ wip_limit }}{% endif %}</span>{% if wip_limit and cards.paginator.count > wip_limit %}<span class="project-wip-alert">{% blocktranslate with limit=wip_limit %}Over WIP limit ({{ limit }}){% endblocktranslate %}</span>{% endif %}
+    </header>
     <div class="project-column-cards" tabindex="0" role="region" aria-label="{% blocktranslate with value0=label %}Tasks: {{ value0 }}{% endblocktranslate %}">
     {% for row in cards %}
       <article class="project-card{% if row.overdue %} is-overdue{% endif %}" data-task="{{ row.id }}">
-        <div class="project-card-top"><span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% elif row.priority == 'HIGH' %}↑{% elif row.priority == 'LOW' %}↓{% else %}−{% endif %} {{ row.priority_label }}</span><span class="project-card-type">{% if row.type == 'MILESTONE' %}◆ {% endif %}{{ row.structure_label }}</span>{% if row.can_order or row.board_actions %}{% module_link "management:project-card-move" hide %}<span data-card-handle class="project-card-handle" title="{% translate "Drag Card" %}" aria-label="{% translate "Drag Card" %}">⠿</span>{% endmodule_link %}{% endif %}</div>
-        {% if row.parent_title %}<p class="project-card-parent" title="{{ row.parent_title }}">{{ row.parent_title }}</p>{% endif %}
-        <h4>{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}</h4>
+        <div class="project-card-top">
+          <span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% elif row.priority == 'HIGH' %}↑{% elif row.priority == 'LOW' %}↓{% else %}−{% endif %} {{ row.priority_label }}</span><span class="project-card-type">{% if row.type == 'MILESTONE' %}◆ {% endif %}{{ row.structure_label }}</span>{% if row.can_order or row.board_actions %}{% module_link "management:project-card-move" hide %}<span data-card-handle class="project-card-handle" title="{% translate "Drag Card" %}" aria-label="{% translate "Drag Card" %}">⠿</span>{% endmodule_link %}{% endif %}
+        </div>
+        {% if row.parent_title %}
+        <p class="project-card-parent" title="{{ row.parent_title }}">{{ row.parent_title }}</p>
+        {% endif %}
+        <h4>
+          {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}
+        </h4>
 {% for warning in row.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
 
         {% if row.blocked_by_dependency %}
         <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% translate "Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} e {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}</button>
         <div id="dependencies-{{ row.id }}" class="project-dependency-popover" popover>
           <strong>{% translate "Related pending items" %}</strong>
-          <ul>{% for dependency in row.pending_dependencies %}<li><strong>{{ dependency.title }}</strong>{% if dependency.status %}<span>{{ dependency.status }} {% translate "· Prevents" %} {{ dependency.target }}</span><span>{% translate "Requires" %} {{ dependency.origin }} {% translate "Task" %}{% if dependency.lag %} + {{ dependency.lag }} {% if dependency.lag == 1 %}{% translate "business day" %}{% else %}{% translate "working days" %}{% endif %}{% endif %}.</span>{% else %}<span>{% translate "You have no access to the details of this task." %}</span>{% endif %}</li>{% endfor %}</ul>
+          <ul>
+            {% for dependency in row.pending_dependencies %}<li><strong>{{ dependency.title }}</strong>{% if dependency.status %}<span>{{ dependency.status }} {% translate "· Prevents" %} {{ dependency.target }}</span><span>{% translate "Requires" %} {{ dependency.origin }} {% translate "Task" %}{% if dependency.lag %} + {{ dependency.lag }} {% if dependency.lag == 1 %}{% translate "business day" %}{% else %}{% translate "working days" %}{% endif %}{% endif %}.</span>{% else %}<span>{% translate "You have no access to the details of this task." %}</span>{% endif %}</li>{% endfor %}
+          </ul>
         </div>
         {% endif %}
-        {% if row.progress or row.progress == 0 %}<div class="project-card-progress"><span>{% translate "Execution" %}<strong>{{ row.progress|floatformat:0 }}%</strong></span><div class="ui-progress" aria-hidden="true"><div class="ui-progress-bar" style="width: {{ row.progress|unlocalize }}%"></div></div></div>{% endif %}
-        <div class="project-card-meta"><span class="project-assignee" title="{{ row.assignee_name }}"><span class="project-avatar" aria-hidden="true">{{ row.assignee_initials }}</span><span>{{ row.assignee_name }}</span></span><span class="project-due{% if row.overdue %} is-overdue{% endif %}">{% if row.end %}<time datetime="{{ row.end }}">{{ row.end_date|date:'d M' }}</time>{% else %}{% translate "No deadline" %}{% endif %}{% if row.overdue %}<small>{% translate "Late" %}</small>{% endif %}</span></div>
-        {% if row.source_managed %}<p class="project-source-note">{% translate "Controlled by the source module." %}{% if row.source_url %} {% module_link row.source_url %}<a href="{% scope_link %}{{ row.source_url }}{% endscope_link %}">{% translate "Open source" %}</a>{% endmodule_link %}{% endif %}</p>{% endif %}
+        {% if row.progress or row.progress == 0 %}
+        <div class="project-card-progress">
+          <span>{% translate "Execution" %}<strong>{{ row.progress|floatformat:0 }}%</strong></span>
+          <div class="ui-progress" aria-hidden="true">
+            <div class="ui-progress-bar" style="width: {{ row.progress|unlocalize }}%">
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        <div class="project-card-meta">
+          <span class="project-assignee" title="{{ row.assignee_name }}"><span class="project-avatar" aria-hidden="true">{{ row.assignee_initials }}</span><span>{{ row.assignee_name }}</span></span><span class="project-due{% if row.overdue %} is-overdue{% endif %}">{% if row.end %}<time datetime="{{ row.end }}">{{ row.end_date|date:'d M' }}</time>{% else %}{% translate "No deadline" %}{% endif %}{% if row.overdue %}<small>{% translate "Late" %}</small>{% endif %}</span>
+        </div>
+        {% if row.source_managed %}
+        <p class="project-source-note">{% translate "Controlled by the source module." %}{% if row.source_url %} {% module_link row.source_url %}<a href="{% scope_link %}{{ row.source_url }}{% endscope_link %}">{% translate "Open source" %}</a>{% endmodule_link %}{% endif %}
+        </p>
+        {% endif %}
         {% if row.can_order or row.board_actions %}
         {% if not row.board_actions %}<p>{% translate "You can just sort this card." %}</p>{% endif %}
-        {% module_link "management:project-card-move" hide %}<details class="project-card-actions"><summary>{% translate "Task actions" %}</summary>
+        {% module_link "management:project-card-move" hide %}
+        <details class="project-card-actions">
+          <summary>{% translate "Task actions" %}</summary>
           <form method="post" action="{% scope_link %}{% url 'management:project-card-move' project.pk row.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}{% endscope_link %}" class="project-card-form">
             {% csrf_token %}<input type="hidden" name="version" value="{{ row.version }}"><input type="hidden" name="before" value="">
             <label class="ui-label" for="action-{{ row.id }}">{% translate "Action" %}</label><select class="ui-select mb-2" id="action-{{ row.id }}" name="target_status">{% if row.can_order %}<option value="">{% translate "Move to the end of the column" %}</option>{% else %}<option value="" disabled selected>{% translate "Select an action" %}</option>{% endif %}{% for option in row.transitions %}<option value="{{ option.target_status }}" data-reason-required="{{ option.reason_required|yesno:'true,false' }}" data-denial="{{ option.reason }}" data-warnings="{{ option.warnings|join:' ' }}" {% if not option.allowed %}disabled{% endif %}>{{ option.label }}{% if option.reason %} — {{ option.reason }}{% endif %}</option>{% endfor %}</select>
@@ -42,12 +74,33 @@
         </details>{% endmodule_link %}
         {% else %}<p>{% translate "Only the person responsible or a manager can move this card." %}</p>{% endif %}
       </article>
-    {% empty %}<div class="project-column-empty"><span aria-hidden="true">＋</span><p>{% translate "No Tasks" %}</p><small>{% translate "Drag a card into this column." %}</small></div>{% endfor %}
+    {% empty %}
+    <div class="project-column-empty">
+      <span aria-hidden="true">＋</span>
+      <p>{% translate "No Tasks" %}</p>
+      <small>{% translate "Drag a card into this column." %}</small>
+    </div>
+    {% endfor %}
     </div>
     {% if cards.has_next %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cards.more_url }}{% endscope_link %}" data-board-more>{% translate "Load more" %} · {{ label }}</a>{% endif %}
-    {% if cards.has_previous %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cards.previous_url }}{% endscope_link %}">{% translate "Previous tasks" %} · {{ label }}</a><p class="small">{% blocktranslate with number=cards.number total=cards.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</p>{% endif %}
+    {% if cards.has_previous %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cards.previous_url }}{% endscope_link %}">{% translate "Previous tasks" %} · {{ label }}</a>
+    <p class="small">{% blocktranslate with number=cards.number total=cards.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</p>
+    {% endif %}
   </section>
 {% endfor %}
 </div>
-<dialog class="ui-dialog" data-move-dialog data-dialog-persistent aria-labelledby="move-dialog-title"><form method="dialog"><div class="ui-dialog-header"><h2 id="move-dialog-title" class="text-base">{% translate "Justify move" %}</h2></div><div class="ui-dialog-body"><p class="text-sm text-muted mb-2" data-move-description></p><label class="ui-label" for="move-dialog-reason">{% translate "Reason for moving" %}</label><textarea class="ui-input" id="move-dialog-reason" name="reason" required autofocus></textarea></div><div class="ui-dialog-footer"><button class="ui-button ui-button-primary" value="confirm">{% translate "Confirm move" %}</button><button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button></div></form></dialog>
+<dialog class="ui-dialog" data-move-dialog data-dialog-persistent aria-labelledby="move-dialog-title">
+  <form method="dialog">
+  <div class="ui-dialog-header">
+    <h2 id="move-dialog-title" class="text-base">{% translate "Justify move" %}</h2>
+  </div>
+  <div class="ui-dialog-body">
+    <p class="text-sm text-muted mb-2" data-move-description>
+    </p>
+    <label class="ui-label" for="move-dialog-reason">{% translate "Reason for moving" %}</label><textarea class="ui-input" id="move-dialog-reason" name="reason" required autofocus></textarea></div>
+  <div class="ui-dialog-footer">
+    <button class="ui-button ui-button-primary" value="confirm">{% translate "Confirm move" %}</button><button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button>
+  </div>
+  </form>
+</dialog>
 </section>

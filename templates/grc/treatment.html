@@ -1,7 +1,55 @@
 {% extends 'management/base.html' %}
 {% load i18n %}
-{% block content %}<header class="page-header content-heading"><div class="page-header-main"><span class="page-header-eyebrow">{{ risk.code }}</span><h1>{% translate "Treatment" %}</h1><p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner }}</p></div><div class="page-header-actions">{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{% translate "Back to risk" %}</a>{% endmodule_link %}</div></header>
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ risk.code }}</span>
+    <h1>{% translate "Treatment" %}</h1>
+    <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner }}</p>
+  </div>
+  <div class="page-header-actions">
+    {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{% translate "Back to risk" %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% for issue in issues %}<div class="ui-alert ui-alert-warning">{{ issue }}</div>{% endfor %}<section class="panel mb-4"><h2>{% translate "Mitigation actions" %}</h2>{% for item in actions %}<p>{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.title }}</a>{% endmodule_link %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>{% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}{% if can_edit %}<details><summary>{% translate "Add mitigation action" %}</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% translate "Create Action" %}</button></form></details>{% endif %}</section>{% if can_record %}<section class="panel mb-4"><h2>{% translate "Register Upload" %}</h2><p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %}</p><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register Upload" %}</button></form></section>{% endif %}<section class="panel"><h2>{% translate "Forwarding and decisions" %}</h2>{% for referral in referrals %}<article class="border-b py-4"><h3 class="text-base">{{ referral.authority }} · {{ referral.reference }}</h3><p>{{ referral.get_outcome_display }} {% translate "· sent in" %} {{ referral.sent_on|date:"SHORT_DATE_FORMAT" }} {% translate "· expected return" %} {{ referral.expected_on|date:"SHORT_DATE_FORMAT" }}</p><p class="detail-prose">{{ referral.notes }}</p>{% if referral.sent_document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}?direction=SENT{% endscope_link %}">{% translate "Document sent" %}</a>{% endmodule_link %} {% endif %}{% if referral.document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}{% endscope_link %}">{% translate "Download decision" %}</a>{% endmodule_link %}{% endif %}{% if referral.outcome == 'PENDING' and can_record %}<details><summary>{% translate "Register return" %}</summary><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="referral" value="{{ referral.pk }}">{% include "management/_form_fields.html" with form=return_form %}<button class="ui-button ui-button-primary">{% translate "Registration decision received" %}</button></form></details>{% endif %}</article>{% empty %}{% include "management/_empty_state.html" with title=_("No registered referrals.") variant="compact" %}{% endfor %}</section>{% endblock %}
+{% for issue in issues %}
+<div class="ui-alert ui-alert-warning">{{ issue }}</div>
+{% endfor %}
+<section class="panel mb-4">
+  <h2>{% translate "Mitigation actions" %}</h2>
+  {% for item in actions %}
+  <p>
+    {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.title }}</a>{% endmodule_link %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
+  {% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}{% if can_edit %}
+  <details>
+    <summary>{% translate "Add mitigation action" %}</summary>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% translate "Create Action" %}</button></form>
+  </details>
+  {% endif %}
+</section>
+{% if can_record %}
+<section class="panel mb-4">
+  <h2>{% translate "Register Upload" %}</h2>
+  <p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %}</p>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register Upload" %}</button></form>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>{% translate "Forwarding and decisions" %}</h2>
+  {% for referral in referrals %}
+  <article class="border-b py-4">
+    <h3 class="text-base">{{ referral.authority }} · {{ referral.reference }}</h3>
+    <p>{{ referral.get_outcome_display }} {% translate "· sent in" %} {{ referral.sent_on|date:"SHORT_DATE_FORMAT" }} {% translate "· expected return" %} {{ referral.expected_on|date:"SHORT_DATE_FORMAT" }}</p>
+    <p class="detail-prose">{{ referral.notes }}</p>
+    {% if referral.sent_document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}?direction=SENT{% endscope_link %}">{% translate "Document sent" %}</a>{% endmodule_link %} {% endif %}{% if referral.document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}{% endscope_link %}">{% translate "Download decision" %}</a>{% endmodule_link %}{% endif %}{% if referral.outcome == 'PENDING' and can_record %}
+    <details>
+      <summary>{% translate "Register return" %}</summary>
+      <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="referral" value="{{ referral.pk }}">{% include "management/_form_fields.html" with form=return_form %}<button class="ui-button ui-button-primary">{% translate "Registration decision received" %}</button></form>
+    </details>
+    {% endif %}
+  </article>
+  {% empty %}{% include "management/_empty_state.html" with title=_("No registered referrals.") variant="compact" %}{% endfor %}
+</section>
+{% endblock %}
 
 {% block local_navigation %}{% endblock %}

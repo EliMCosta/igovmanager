@@ -2,7 +2,12 @@
 {% load l10n govtic %}
 {% if planning_overview %}
 <section class="mb-4" aria-labelledby="planning-overview-title">
-  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{% translate "Management and monitoring" %}</span><h2 id="planning-overview-title">{% translate "IT strategy and tactical planning" %}</h2></div></div>
+  <div class="dashboard-section-heading">
+    <div>
+      <span class="eyebrow text-primary">{% translate "Management and monitoring" %}</span>
+      <h2 id="planning-overview-title">{% translate "IT strategy and tactical planning" %}</h2>
+    </div>
+  </div>
   <div class="grid grid-cols-12 gap-4 dashboard-metrics">
     {% for item in planning_overview %}
       <div class="col-span-12 sm:col-span-6 xl:col-span-4">
@@ -18,13 +23,32 @@
 
 {% if planning_execution %}
 <section class="panel mb-4" aria-labelledby="planning-execution-title">
-  <div class="panel-heading"><div><span class="eyebrow">{% blocktranslate count count=planning_execution.plans %}Latest approved monitoring of {{ count }} plan{% plural %}Latest approved monitoring of {{ count }} plans{% endblocktranslate %}</span><h2 class="text-base mb-0" id="planning-execution-title">{% translate "Plan execution" %}</h2></div></div>
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">{% blocktranslate count count=planning_execution.plans %}Latest approved monitoring of {{ count }} plan{% plural %}Latest approved monitoring of {{ count }} plans{% endblocktranslate %}</span>
+      <h2 class="text-base mb-0" id="planning-execution-title">{% translate "Plan execution" %}</h2>
+    </div>
+  </div>
   <div class="grid grid-cols-12 gap-4">
-    <div class="col-span-12 md:col-span-6"><h3 class="text-sm">{% translate "Actions by status" %}</h3><ul class="text-sm">{% for row in planning_execution.statuses %}{% if row.count %}<li>{{ row.label }}: <strong>{{ row.count }}</strong></li>{% endif %}{% endfor %}</ul></div>
+    <div class="col-span-12 md:col-span-6">
+      <h3 class="text-sm">{% translate "Actions by status" %}</h3>
+      <ul class="text-sm">
+        {% for row in planning_execution.statuses %}{% if row.count %}<li>{{ row.label }}: <strong>{{ row.count }}</strong></li>{% endif %}{% endfor %}
+      </ul>
+    </div>
     <div class="col-span-12 md:col-span-6"><dl class="text-sm">
-      <dt>{% translate "Actions past their planned end" %}</dt><dd><strong{% if planning_execution.overdue %} class="text-danger"{% endif %}>{{ planning_execution.overdue }}</strong></dd>
-      <dt>{% translate "Average objective progress" %}</dt><dd><strong>{% if planning_execution.objective_progress is not None %}{{ planning_execution.objective_progress }}%{% else %}—{% endif %}</strong></dd>
-      <dt>{% blocktranslate with year=planning_execution.fiscal_year|unlocalize %}Budget executed in {{ year }}{% endblocktranslate %}</dt><dd><strong>{{ planning_execution.budget_executed|money }}</strong> {% translate "of" %} {{ planning_execution.budget_planned|money }}{% if planning_execution.budget_percent is not None %} ({{ planning_execution.budget_percent }}%){% endif %}</dd>
+      <dt>{% translate "Actions past their planned end" %}</dt>
+      <dd>
+        <strong{% if planning_execution.overdue %} class="text-danger"{% endif %}>{{ planning_execution.overdue }}</strong>
+      </dd>
+      <dt>{% translate "Average objective progress" %}</dt>
+      <dd>
+        <strong>{% if planning_execution.objective_progress is not None %}{{ planning_execution.objective_progress }}%{% else %}—{% endif %}</strong>
+      </dd>
+      <dt>{% blocktranslate with year=planning_execution.fiscal_year|unlocalize %}Budget executed in {{ year }}{% endblocktranslate %}</dt>
+      <dd>
+        <strong>{{ planning_execution.budget_executed|money }}</strong> {% translate "of" %} {{ planning_execution.budget_planned|money }}{% if planning_execution.budget_percent is not None %} ({{ planning_execution.budget_percent }}%){% endif %}
+      </dd>
     </dl></div>
   </div>
 </section>

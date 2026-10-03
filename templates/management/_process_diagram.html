@@ -12,6 +12,13 @@
     <a href="#reference-steps">{% translate "Read the steps" %}</a>
   </div>
   <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
-  <noscript><p>{% if template_graph %}{% translate "The saved steps, responsibilities and dependencies remain available below without JavaScript." %}{% else %}{% translate "The BPMN download and textual workflow remain available without JavaScript." %}{% endif %}</p></noscript>
-  <div class="bpm-model-layout"><div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram' %}" tabindex="0"></div></div>
+  <noscript>
+    <p>
+      {% if template_graph %}{% translate "The saved steps, responsibilities and dependencies remain available below without JavaScript." %}{% else %}{% translate "The BPMN download and textual workflow remain available without JavaScript." %}{% endif %}
+    </p>
+  </noscript>
+  <div class="bpm-model-layout">
+    <div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram' %}" tabindex="0">
+    </div>
+  </div>
 </section>

@@ -3,8 +3,13 @@
 {% block content %}
 <div class="page-container py-6">
   <header class="page-header">
-    <div class="page-header-main"><h1 id="segregation-rule-list-heading">{% translate "Separation of duties matrix" %}</h1><p class="page-header-description">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p></div>
-    <div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:segregation-rule-create' %}{% endscope_link %}">{% translate "New incompatibility" %}</a></div>
+    <div class="page-header-main">
+      <h1 id="segregation-rule-list-heading">{% translate "Separation of duties matrix" %}</h1>
+      <p class="page-header-description">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p>
+    </div>
+    <div class="page-header-actions">
+      <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:segregation-rule-create' %}{% endscope_link %}">{% translate "New incompatibility" %}</a>
+    </div>
   </header>
   {% include "management/_list_filters.html" %}
   <div data-scroll-region class="ui-table-scroll mb-4">
@@ -32,7 +37,16 @@
   </div>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="segregation-rule-list-heading">
-      <thead><tr><th>{% translate "Role" %}</th><th>{% translate "Incompatible with" %}</th><th>{% translate "Reason" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions"></th></tr></thead>
+      <thead>
+        <tr>
+          <th>{% translate "Role" %}</th>
+          <th>{% translate "Incompatible with" %}</th>
+          <th>{% translate "Reason" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th class="ui-cell-actions">
+          </th>
+        </tr>
+      </thead>
       <tbody>
       {% for rule in rules %}
         <tr>
@@ -48,7 +62,11 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No incompatibilities configured.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No incompatibilities configured.") variant="compact" %}{% endif %}</td></tr>
+        <tr>
+          <td colspan="5">
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No incompatibilities configured.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No incompatibilities configured.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
       {% endfor %}
       </tbody>
     </table>

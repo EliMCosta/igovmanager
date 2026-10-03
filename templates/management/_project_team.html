@@ -1,5 +1,33 @@
 {% load i18n %}
 <p class="text-sm text-muted">{% translate "Automatic participation from the portfolio. Consultation follows existing access permissions." %}</p>
-<div data-scroll-region class="ui-table-scroll"><table class="ui-table align-middle"><thead><tr><th scope="col">{% translate "Person" %}</th><th scope="col">{% translate "Unit represented" %}</th><th scope="col">{% translate "Allocation (%)" %}</th>{% if can_assign_members %}<th scope="col">{% translate "Actions" %}</th>{% endif %}</tr></thead><tbody>
-{% for row in team_members %}<tr><td>{{ row.user.get_full_name|default:row.user.username }}{% if row.user.pk == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if row.portfolio_owner %} <span class="ui-badge ui-tone-secondary">{% translate "Portfolio owner" %}</span>{% endif %}</td><td>{% if row.membership %}{% record_coverage row %}{% else %}—{% endif %}</td><td>{% if row.membership %}{{ row.membership.allocation_percent }}%{% else %}100%{% endif %}</td>{% if can_assign_members %}<td>{% if row.membership and row.user.pk != project.manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-member-remove' project.pk row.membership.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</td>{% endif %}</tr>{% endfor %}
+<div data-scroll-region class="ui-table-scroll">
+  <table class="ui-table align-middle">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Person" %}</th>
+        <th scope="col">{% translate "Unit represented" %}</th>
+        <th scope="col">{% translate "Allocation (%)" %}</th>
+        {% if can_assign_members %}
+        <th scope="col">{% translate "Actions" %}</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+{% for row in team_members %}
+<tr>
+  <td>{{ row.user.get_full_name|default:row.user.username }}{% if row.user.pk == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if row.portfolio_owner %} <span class="ui-badge ui-tone-secondary">{% translate "Portfolio owner" %}</span>{% endif %}
+  </td>
+  <td>
+    {% if row.membership %}{% record_coverage row %}{% else %}—{% endif %}
+  </td>
+  <td>
+    {% if row.membership %}{{ row.membership.allocation_percent }}%{% else %}100%{% endif %}
+  </td>
+  {% if can_assign_members %}
+  <td>
+    {% if row.membership and row.user.pk != project.manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-member-remove' project.pk row.membership.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+  </td>
+  {% endif %}
+</tr>
+{% endfor %}
 </tbody></table></div>

@@ -2,16 +2,130 @@
 {% load i18n %}
 {% block title %}{{ objective.code }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Strategic ICT Objective (strategic IT objective) ·" %} {{ objective.code }}</span><h1>{% if definition %}{{ definition.title }}{% else %}{{ objective.code }}{% endif %}</h1><p>{{ objective.unit|default:_("Organizational") }} · {{ objective.get_status_display }}</p></div></div>
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{% translate "Strategic ICT Objective (strategic IT objective) ·" %} {{ objective.code }}</span>
+    <h1>
+      {% if definition %}{{ definition.title }}{% else %}{{ objective.code }}{% endif %}
+    </h1>
+    <p>{{ objective.unit|default:_("Organizational") }} · {{ objective.get_status_display }}</p>
+  </div>
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if objective.next_definition %}<div class="ui-alert ui-alert-info">{% translate "There is an approved definition to apply in" %} {{ objective.next_definition.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "in the plan" %} {{ objective.next_definition.plan_revision.plan.code }}.</div>{% endif %}
+{% if objective.next_definition %}
+<div class="ui-alert ui-alert-info">{% translate "There is an approved definition to apply in" %} {{ objective.next_definition.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "in the plan" %} {{ objective.next_definition.plan_revision.plan.code }}.</div>
+{% endif %}
 {% if definition %}
-<div class="grid grid-cols-12 gap-4"><div class="col-span-12 xl:col-span-8"><section class="panel"><p class="lead detail-prose">{{ definition.description }}</p><dl class="detail-grid"><div><dt>{% translate "Owner" %}</dt><dd>{{ definition.owner.get_full_name|default:definition.owner.username }}</dd></div><div><dt>{% translate "Period" %}</dt><dd>{{ definition.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ definition.target_date|date:"SHORT_DATE_FORMAT" }}</dd></div><div><dt>{% translate "Progress approved" %}</dt><dd>{{ objective.progress_percent }}%</dd></div><div><dt>{% translate "Origin" %}</dt><dd>{% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' definition.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ definition.plan_revision_id }}{% endscope_link %}">{{ definition.plan_revision.plan.code }} {% translate "· review" %} {{ definition.plan_revision.revision }}</a>{% endmodule_link %}</dd></div><div><dt>{% translate "Last follow up" %}</dt><dd>{% if objective.last_monitoring_period %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' objective.last_monitoring_period_id %}{% endscope_link %}">{{ objective.last_monitoring_period.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}{% else %}{% translate "No formal follow-up" %}{% endif %}</dd></div><div class="detail-field-wide"><dt>{% translate "Expected result" %}</dt><dd>{{ definition.target_description }}</dd></div></dl></section></div><div class="col-span-12 xl:col-span-4"><section class="panel h-full"><h2>{% translate "Linked services" %}</h2>{% for item in services %}<div class="person-row">{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span></div>{% empty %}<p>{% translate "No tied service." %}</p>{% endfor %}</section></div></div>
-<section class="panel mt-4"><h2>{% translate "Attached cases" %}</h2>{% for item in processes %}<div class="person-row">{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span></div>{% empty %}<p>{% translate "No related processes." %}</p>{% endfor %}</section>
-{% else %}<section class="panel"><p>{% translate "This strategic IT objective has no current or closed definition yet. The next approved definition remains highlighted above." %}</p></section>{% endif %}
-<div class="grid grid-cols-12 gap-4 mt-1"><div class="col-span-12 xl:col-span-6"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Operational indicators" %}</h2>{% module_link "management:indicator-list" %}<a href="{% scope_link %}{% url 'management:indicator-list' %}{% endscope_link %}">{% translate "See indicators" %}</a>{% endmodule_link %}</div>{% for item in indicators %}<div class="person-row">{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value }} {{ item.unit_of_measure.display_label }}</span></div>{% empty %}<p>{% translate "No linked indicator." %}</p>{% endfor %}</section></div><div class="col-span-12 xl:col-span-6"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Decisions" %}</h2>{% module_link "management:decision-list" %}<a href="{% scope_link %}{% url 'management:decision-list' %}{% endscope_link %}">{% translate "View decisions" %}</a>{% endmodule_link %}</div>{% for item in decisions %}<div class="person-row"><strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.get_status_display }}</span></div>{% empty %}<p>{% translate "No binding decision." %}</p>{% endfor %}</section></div></div>
-<section class="panel mt-4"><div class="panel-heading"><h2>{% translate "History of definitions of the strategic IT objective" %}</h2></div>{% for item in objective.definition_history %}<div class="version-row"><strong>{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }}</strong><span class="block">{{ item.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }} · {{ item.plan_revision.get_state_display }}</span><p class="mb-0">{{ item.title }}</p></div>{% empty %}<p>{% translate "The IT strategic objective has not yet been incorporated into a planning review." %}</p>{% endfor %}</section>
+<div class="grid grid-cols-12 gap-4">
+  <div class="col-span-12 xl:col-span-8">
+    <section class="panel">
+      <p class="lead detail-prose">{{ definition.description }}</p>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Owner" %}</dt>
+          <dd>{{ definition.owner.get_full_name|default:definition.owner.username }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Period" %}</dt>
+          <dd>{{ definition.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ definition.target_date|date:"SHORT_DATE_FORMAT" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Progress approved" %}</dt>
+          <dd>{{ objective.progress_percent }}%</dd>
+        </div>
+        <div>
+          <dt>{% translate "Origin" %}</dt>
+          <dd>
+            {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' definition.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ definition.plan_revision_id }}{% endscope_link %}">{{ definition.plan_revision.plan.code }} {% translate "· review" %} {{ definition.plan_revision.revision }}</a>{% endmodule_link %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Last follow up" %}</dt>
+          <dd>
+            {% if objective.last_monitoring_period %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' objective.last_monitoring_period_id %}{% endscope_link %}">{{ objective.last_monitoring_period.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}{% else %}{% translate "No formal follow-up" %}{% endif %}
+          </dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Expected result" %}</dt>
+          <dd>{{ definition.target_description }}</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+  <div class="col-span-12 xl:col-span-4">
+    <section class="panel h-full">
+      <h2>{% translate "Linked services" %}</h2>
+      {% for item in services %}
+      <div class="person-row">
+        {% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
+      </div>
+      {% empty %}
+      <p>{% translate "No tied service." %}</p>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+<section class="panel mt-4">
+  <h2>{% translate "Attached cases" %}</h2>
+  {% for item in processes %}
+  <div class="person-row">
+    {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_criticality_display }}</span>
+  </div>
+  {% empty %}
+  <p>{% translate "No related processes." %}</p>
+  {% endfor %}
+</section>
+{% else %}
+<section class="panel">
+  <p>{% translate "This strategic IT objective has no current or closed definition yet. The next approved definition remains highlighted above." %}</p>
+</section>
+{% endif %}
+<div class="grid grid-cols-12 gap-4 mt-1">
+  <div class="col-span-12 xl:col-span-6">
+    <section class="panel h-full">
+      <div class="panel-heading">
+        <h2>{% translate "Operational indicators" %}</h2>
+        {% module_link "management:indicator-list" %}<a href="{% scope_link %}{% url 'management:indicator-list' %}{% endscope_link %}">{% translate "See indicators" %}</a>{% endmodule_link %}
+      </div>
+      {% for item in indicators %}
+      <div class="person-row">
+        {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value }} {{ item.unit_of_measure.display_label }}</span>
+      </div>
+      {% empty %}
+      <p>{% translate "No linked indicator." %}</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-span-12 xl:col-span-6">
+    <section class="panel h-full">
+      <div class="panel-heading">
+        <h2>{% translate "Decisions" %}</h2>
+        {% module_link "management:decision-list" %}<a href="{% scope_link %}{% url 'management:decision-list' %}{% endscope_link %}">{% translate "View decisions" %}</a>{% endmodule_link %}
+      </div>
+      {% for item in decisions %}
+      <div class="person-row">
+        <strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.get_status_display }}</span>
+      </div>
+      {% empty %}
+      <p>{% translate "No binding decision." %}</p>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+<section class="panel mt-4">
+  <div class="panel-heading">
+    <h2>{% translate "History of definitions of the strategic IT objective" %}</h2>
+  </div>
+  {% for item in objective.definition_history %}
+  <div class="version-row">
+    <strong>{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }}</strong><span class="block">{{ item.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }} · {{ item.plan_revision.get_state_display }}</span>
+    <p class="mb-0">{{ item.title }}</p>
+  </div>
+  {% empty %}
+  <p>{% translate "The IT strategic objective has not yet been incorporated into a planning review." %}</p>
+  {% endfor %}
+</section>
 {% include "management/_portfolio_relations.html" with portfolio_object=definition %}
 {% endblock %}
 

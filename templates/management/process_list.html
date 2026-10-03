@@ -3,8 +3,14 @@
 {% block title %}{% translate "Processes" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1 id="management-process-list-heading">{% translate "Processes" %}</h1><p class="page-header-description">{% translate "governed catalog of information technology processes." %}</p></div>
-  <div class="page-header-actions">{% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-create' %}{% endscope_link %}">{% translate "New process" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Portfolio" %}</span>
+    <h1 id="management-process-list-heading">{% translate "Processes" %}</h1>
+    <p class="page-header-description">{% translate "governed catalog of information technology processes." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-create' %}{% endscope_link %}">{% translate "New process" %}</a>{% endmodule_link %}{% endif %}
+  </div>
 </header>
 {% include "management/_process_catalog_tabs.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -13,20 +19,44 @@
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-process-list-heading">
-    <thead><tr>{% sort_header "code" _("Code") %}{% sort_header "name" _("Process") %}<th>{% translate "Parent process" %}</th><th>{% translate "Operational category" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th>{% sort_header "review" _("Next revision") "ui-cell-numeric" %}</tr></thead>
+    <thead>
+      <tr>
+        {% sort_header "code" _("Code") %}{% sort_header "name" _("Process") %}
+        <th>{% translate "Parent process" %}</th>
+        <th>{% translate "Operational category" %}</th>
+        <th>{% translate "Unit" %}</th>
+        <th>{% translate "Criticality" %}</th>
+        <th>{% translate "Lifecycle" %}</th>
+        {% sort_header "review" _("Next revision") "ui-cell-numeric" %}
+      </tr>
+    </thead>
     <tbody>
       {% for process in page %}
       <tr>
         <td>{{ process.code }}</td>
-        <td>{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}<div class="text-muted">{{ process.get_classification_level_display|default:_("Unclassified") }}{% if process.apqc_element_id %} · APQC {{ process.apqc_element_id }}{% endif %}</div></td>
-        <td>{% if process.parent %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.parent.pk %}{% endscope_link %}">{{ process.parent.code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}</td>
+        <td>
+          {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}
+          <div class="text-muted">{{ process.get_classification_level_display|default:_("Unclassified") }}{% if process.apqc_element_id %} · APQC {{ process.apqc_element_id }}{% endif %}
+          </div>
+        </td>
+        <td>
+          {% if process.parent %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.parent.pk %}{% endscope_link %}">{{ process.parent.code }} · {{ process.parent.name }}</a>{% endmodule_link %}{% else %}—{% endif %}
+        </td>
         <td>{{ process.category.display_label }}</td>
         <td>{{ process.unit.code }}</td>
         <td>{{ process.get_criticality_display }}</td>
         <td>{{ process.get_lifecycle_display }}</td>
-        <td class="ui-cell-numeric">{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
+        <td class="ui-cell-numeric">
+          {% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        </td>
       </tr>
-      {% empty %}<tr><td colspan="8">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No processes found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No processes found.") message=_("Create a process or process group to begin organizing the catalog.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+      {% empty %}
+      <tr>
+        <td colspan="8">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No processes found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No processes found.") message=_("Create a process or process group to begin organizing the catalog.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>

@@ -4,41 +4,121 @@
 {% block title %}{% translate "Integrations" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1 id="management-integration-list-heading">{% translate "GLPI Integrations" %}</h1><p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p></div>
-  <div class="page-header-actions">{% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:integration-create' %}{% endscope_link %}">{% translate "New connection" %}</a>{% endif %}</div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings" %}</span>
+    <h1 id="management-integration-list-heading">{% translate "GLPI Integrations" %}</h1>
+    <p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:integration-create' %}{% endscope_link %}">{% translate "New connection" %}</a>{% endif %}
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="grid grid-cols-12 gap-4">
-  {% for item in connections %}<div class="col-span-12 lg:col-span-6"><article class="panel h-full" id="connection-{{ item.pk }}"{% if item.latest_job.status == 'PENDING' or item.latest_job.status == 'RUNNING' or item.latest_job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#connection-{{ item.pk }}" hx-swap="outerHTML"{% endif %}>
-    <div class="panel-heading"><div><h2>{{ item.name }}</h2><span class="ui-badge ui-tone-{% if item.enabled %}success{% else %}secondary{% endif %}">{{ item.get_version_display }}</span></div>{% if 'settings.integrations.update' in global_capabilities %}<a href="{% scope_link %}{% url 'management:integration-edit' item.pk %}{% endscope_link %}">{% translate "Configure" %}</a>{% endif %}</div>
-    <dl><dt>{% translate "URL" %}</dt><dd>{{ item.base_url }}</dd><dt>{% translate "Direction" %}</dt><dd>{{ item.get_direction_display }}</dd><dt>{% translate "Last Sync" %}</dt><dd>{{ item.last_sync_at|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}</dd></dl>
-    {% if item.last_error %}<div data-error-message class="ui-alert ui-alert-danger">{{ item.last_error }}</div>{% endif %}
-    {% if item.latest_job %}<div class="integration-job mb-4"><div class="flex justify-between gap-2"><strong>{% translate "Last execution" %}</strong>{% if can_view_synced_data %}{% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' item.latest_job.pk %}{% endscope_link %}">{% translate "View Work" %}</a>{% endmodule_link %}{% endif %}</div><p class="mb-1"><span class="ui-badge ui-tone-{{ item.latest_job.status|status_class }}">{{ item.latest_job.get_status_display }}</span> · {{ item.latest_job.updated_at|date:"DATETIME_FORMAT" }}</p>{% if can_view_synced_data and item.latest_job.result %}<pre class="payload-preview compact-json">{{ item.latest_job.result|pretty_json }}</pre>{% endif %}</div>{% endif %}
-    {% if 'settings.integrations.execute' in global_capabilities %}<div class="flex gap-2 flex-wrap" data-action-menu="{% translate "Connection actions:" %} {{ item.name }}"><form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% translate "Test Connection" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% translate "Synchronize now" %}</button></form></div>{% endif %}
-    {% if item.direction == 'READ_ONLY' %}<p class="text-sm text-muted mt-4 mb-0">{% translate "Read only: no data from the platform will be sent to GLPI." %}</p>{% endif %}
-    <p class="text-sm text-muted mt-2 mb-0">{% translate "Webhook:" %} {% url 'integrations:glpi-webhook' item.pk %}{% if item.version == '11' %}?itemtype=Computer <span class="block">{% translate "In GLPI 11, replace" %} <code>Computer</code> {% translate "by the type configured in webhook: NetworkEquipment, Appliance, Software, Supplier, Ticket or Change." %}</span>{% endif %}</p>
-  </article></div>{% empty %}<div class="col-span-12">{% include "management/_empty_state.html" with icon="inbox" title=_("No GLPI connection configured.") %}</div>{% endfor %}
+  {% for item in connections %}
+  <div class="col-span-12 lg:col-span-6">
+    <article class="panel h-full" id="connection-{{ item.pk }}"{% if item.latest_job.status == 'PENDING' or item.latest_job.status == 'RUNNING' or item.latest_job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#connection-{{ item.pk }}" hx-swap="outerHTML"{% endif %}>
+    <div class="panel-heading">
+      <div>
+        <h2>{{ item.name }}</h2>
+        <span class="ui-badge ui-tone-{% if item.enabled %}success{% else %}secondary{% endif %}">{{ item.get_version_display }}</span>
+      </div>
+      {% if 'settings.integrations.update' in global_capabilities %}<a href="{% scope_link %}{% url 'management:integration-edit' item.pk %}{% endscope_link %}">{% translate "Configure" %}</a>{% endif %}
+    </div>
+    <dl>
+      <dt>{% translate "URL" %}</dt>
+      <dd>{{ item.base_url }}</dd>
+      <dt>{% translate "Direction" %}</dt>
+      <dd>{{ item.get_direction_display }}</dd>
+      <dt>{% translate "Last Sync" %}</dt>
+      <dd>{{ item.last_sync_at|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}</dd>
+    </dl>
+    {% if item.last_error %}
+    <div data-error-message class="ui-alert ui-alert-danger">{{ item.last_error }}</div>
+    {% endif %}
+    {% if item.latest_job %}
+    <div class="integration-job mb-4">
+      <div class="flex justify-between gap-2">
+        <strong>{% translate "Last execution" %}</strong>{% if can_view_synced_data %}{% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' item.latest_job.pk %}{% endscope_link %}">{% translate "View Work" %}</a>{% endmodule_link %}{% endif %}
+      </div>
+      <p class="mb-1">
+        <span class="ui-badge ui-tone-{{ item.latest_job.status|status_class }}">{{ item.latest_job.get_status_display }}</span> · {{ item.latest_job.updated_at|date:"DATETIME_FORMAT" }}</p>
+      {% if can_view_synced_data and item.latest_job.result %}<pre class="payload-preview compact-json">{{ item.latest_job.result|pretty_json }}</pre>{% endif %}</div>
+    {% endif %}
+    {% if 'settings.integrations.execute' in global_capabilities %}
+    <div class="flex gap-2 flex-wrap" data-action-menu="{% translate "Connection actions:" %} {{ item.name }}">
+      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% translate "Test Connection" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% translate "Synchronize now" %}</button></form>
+    </div>
+    {% endif %}
+    {% if item.direction == 'READ_ONLY' %}
+    <p class="text-sm text-muted mt-4 mb-0">{% translate "Read only: no data from the platform will be sent to GLPI." %}</p>
+    {% endif %}
+    <p class="text-sm text-muted mt-2 mb-0">{% translate "Webhook:" %} {% url 'integrations:glpi-webhook' item.pk %}{% if item.version == '11' %}?itemtype=Computer <span class="block">{% translate "In GLPI 11, replace" %} <code>Computer</code> {% translate "by the type configured in webhook: NetworkEquipment, Appliance, Software, Supplier, Ticket or Change." %}</span>{% endif %}
+    </p>
+  </article>
+  </div>
+  {% empty %}
+  <div class="col-span-12">
+  {% include "management/_empty_state.html" with icon="inbox" title=_("No GLPI connection configured.") %}
+  </div>
+  {% endfor %}
 </div>
 
 <section class="panel mt-4">
-  <div class="panel-heading"><div><h2>{% translate "Conflicts pending" %}</h2><p class="mb-0 text-muted">{% translate "Open the detail to compare the fields before choosing a version." %}</p></div><span class="ui-badge ui-tone-warning">{{ conflict_page.paginator.count }}</span></div>
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Conflicts pending" %}</h2>
+      <p class="mb-0 text-muted">{% translate "Open the detail to compare the fields before choosing a version." %}</p>
+    </div>
+    <span class="ui-badge ui-tone-warning">{{ conflict_page.paginator.count }}</span>
+  </div>
   <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
-  <div class="filter-search"><label class="sr-only" for="conflict-query">{% translate "Search Conflict" %}</label><input class="ui-input" id="conflict-query" name="q" value="{{ query }}" placeholder="{% translate "Identifier, type or connection" %}"></div>
+  <div class="filter-search">
+    <label class="sr-only" for="conflict-query">{% translate "Search Conflict" %}</label><input class="ui-input" id="conflict-query" name="q" value="{{ query }}" placeholder="{% translate "Identifier, type or connection" %}">
+  </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="ui-label" for="conflict-connection">{% translate "Connection" %}</label><select class="ui-select" id="conflict-connection" name="connection"><option value="">{% translate "All connections" %}</option>{% for item in connections %}<option value="{{ item.pk }}"{% if connection_filter == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
+        <div class="filter-field">
+          <label class="ui-label" for="conflict-connection">{% translate "Connection" %}</label><select class="ui-select" id="conflict-connection" name="connection"><option value="">{% translate "All connections" %}</option>{% for item in connections %}<option value="{{ item.pk }}"{% if connection_filter == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+        </div>
       </div>
     </div>
   </details>
   <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
-  <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-integration-list-heading"><thead><tr><th>{% translate "Connection" %}</th><th>{% translate "Type" %}</th><th>{% translate "Identifier" %}</th><th>{% translate "Reason" %}</th><th class="ui-cell-actions">{% translate "Action" %}</th></tr></thead><tbody>
-    {% for mapping in conflict_page %}<tr><td data-label="{% translate "Connection" %}">{{ mapping.connection.name }}</td><td data-label="{% translate "Type" %}">{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td><td data-label="{% translate "Identifier" %}">{{ mapping.external_id }}</td><td data-label="{% translate "Reason" %}">{{ mapping.conflict.reason }}</td><td data-label="{% translate "Action" %}" class="ui-cell-actions"><a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:integration-mapping-detail' mapping.pk %}{% endscope_link %}">{% if can_reconcile_synced_data %}{% translate "Compare and reconcile" %}{% else %}{% translate "Compare" %}{% endif %}</a></td></tr>
-    {% empty %}<tr><td colspan="5">{% if query or connection_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No conflict matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No conflict matches the filters.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+  <div data-scroll-region class="ui-table-scroll operational-table">
+    <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-integration-list-heading">
+      <thead>
+        <tr>
+          <th>{% translate "Connection" %}</th>
+          <th>{% translate "Type" %}</th>
+          <th>{% translate "Identifier" %}</th>
+          <th>{% translate "Reason" %}</th>
+          <th class="ui-cell-actions">{% translate "Action" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+    {% for mapping in conflict_page %}
+    <tr>
+      <td data-label="{% translate "Connection" %}">{{ mapping.connection.name }}</td>
+      <td data-label="{% translate "Type" %}">{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td>
+      <td data-label="{% translate "Identifier" %}">{{ mapping.external_id }}</td>
+      <td data-label="{% translate "Reason" %}">{{ mapping.conflict.reason }}</td>
+      <td data-label="{% translate "Action" %}" class="ui-cell-actions">
+        <a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:integration-mapping-detail' mapping.pk %}{% endscope_link %}">{% if can_reconcile_synced_data %}{% translate "Compare and reconcile" %}{% else %}{% translate "Compare" %}{% endif %}</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr>
+      <td colspan="5">
+        {% if query or connection_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No conflict matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No conflict matches the filters.") variant="compact" %}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
   </tbody></table></div>
   {% include "management/_pagination.html" with page=conflict_page %}
 </section>

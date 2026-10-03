@@ -2,6 +2,14 @@
 {% load i18n %}
 {% block title %}{{ snapshot.payload.title }} {% translate "· ICT Governance" %}{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="page-container"><span class="eyebrow">{% translate "ICT Governance" %}</span><h1>{{ snapshot.payload.title }}</h1><p class="detail-prose">{{ snapshot.payload.summary }}</p></div></section>
-<article class="page-container section-space"><div class="detail-panel public-prose">{{ snapshot.payload.body|linebreaks }}</div></article>
+<section class="page-heading">
+  <div class="page-container">
+    <span class="eyebrow">{% translate "ICT Governance" %}</span>
+    <h1>{{ snapshot.payload.title }}</h1>
+    <p class="detail-prose">{{ snapshot.payload.summary }}</p>
+  </div>
+</section>
+<article class="page-container section-space">
+  <div class="detail-panel public-prose">{{ snapshot.payload.body|linebreaks }}</div>
+</article>
 {% endblock %}

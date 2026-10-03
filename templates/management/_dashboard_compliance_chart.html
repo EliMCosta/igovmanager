@@ -4,12 +4,22 @@
   <div class="col-span-12">
     <section class="panel dashboard-visual-panel h-full" aria-labelledby="compliance-chart-title">
       <div class="panel-heading">
-        <div><span class="eyebrow text-primary">{% translate "Effective controls" %}</span><h2 id="compliance-chart-title">{% translate "Posture of conformity" %}</h2></div>
+        <div>
+          <span class="eyebrow text-primary">{% translate "Effective controls" %}</span>
+          <h2 id="compliance-chart-title">{% translate "Posture of conformity" %}</h2>
+        </div>
       </div>
       {% if chart.state == 'restricted' %}
-        <div class="empty-state dashboard-chart-restricted"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg><div><strong>{% translate "Unauthorized module" %}</strong><span>{% translate "Its profile does not allow you to query the aggregated compliance data in this scope." %}</span></div></div>
+        <div class="empty-state dashboard-chart-restricted">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg>
+          <div>
+            <strong>{% translate "Unauthorized module" %}</strong><span>{% translate "Its profile does not allow you to query the aggregated compliance data in this scope." %}</span>
+          </div>
+        </div>
       {% elif chart.state == 'empty' %}
-        <div class="empty-state dashboard-chart-empty">{% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}">{% translate "No effective control available in this scope." %}</a>{% endmodule_link %}</div>
+        <div class="empty-state dashboard-chart-empty">
+          {% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}">{% translate "No effective control available in this scope." %}</a>{% endmodule_link %}
+        </div>
       {% else %}
         <div class="dashboard-compliance-grid">
           <div class="dashboard-coverage-ring" style="{{ chart.coverage_style }}" role="group" aria-label="{% blocktranslate with value0=chart.coverage %}Approved coverage of {{ value0 }} percent{% endblocktranslate %}">

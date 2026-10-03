@@ -12,7 +12,9 @@
       <p class="lead">{% translate "Consult processes, services, suppliers and ICT contracts in a clear, traceable and up-to-date view." %}</p>
       <form class="public-service-search" role="search" method="get" action="{% url 'public:services' %}">
         <label class="ui-label" for="home-service-search">{% translate "Search services" %}</label>
-        <div class="flex gap-2"><input class="ui-input" type="search" id="home-service-search" name="q" placeholder="{% translate "Search by name or description" %}"><button class="ui-button ui-button-primary" type="submit">{% translate "Search" %}</button></div>
+        <div class="flex gap-2">
+          <input class="ui-input" type="search" id="home-service-search" name="q" placeholder="{% translate "Search by name or description" %}"><button class="ui-button ui-button-primary" type="submit">{% translate "Search" %}</button>
+        </div>
       </form>
       <nav class="public-shortcuts" aria-label="{% translate "Public catalogs" %}">
         <a href="{% url 'public:services' %}">{% translate "Services" %}</a>
@@ -25,12 +27,18 @@
       <h2 id="resumo-title">{% translate "Public portfolio" %}</h2>
       <p class="public-summary-note">{% translate "Consolidated and approved data for publication" %}</p>
       <dl class="public-summary-grid">
-        <div class="public-summary-value"><dt>{% translate "Total value of published contracts" %}</dt><dd>{{ portfolio_value|money }}</dd></div>
+        <div class="public-summary-value">
+          <dt>{% translate "Total value of published contracts" %}</dt>
+          <dd>{{ portfolio_value|money }}</dd>
+        </div>
         <div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>
         <div><dt>{% translate "Published processes" %}</dt><dd>{{ counts.processes }}</dd></div>
         <div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>
         <div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>
-        <div class="public-summary-attention"><dt>{% translate "Contracts needing renewal attention" %}</dt><dd>{{ risk_count }}</dd></div>
+        <div class="public-summary-attention">
+          <dt>{% translate "Contracts needing renewal attention" %}</dt>
+          <dd>{{ risk_count }}</dd>
+        </div>
       </dl>
     </section>
   </div>
@@ -54,7 +62,12 @@
       </div>
       {% empty %}
       <div class="col-span-12">
-        <div class="empty-state"><div class="empty-state-content"><span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span><p class="mb-0">{% translate "No service has been published yet." %}</p></div></div>
+        <div class="empty-state">
+          <div class="empty-state-content">
+            <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span>
+            <p class="mb-0">{% translate "No service has been published yet." %}</p>
+          </div>
+        </div>
       </div>
       {% endfor %}
     </div>

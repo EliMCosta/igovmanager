@@ -140,7 +140,7 @@ from governance.models import (
     ServiceType,
 )
 from governance.services.responsibilities import collect_open_responsibilities
-from tests.support.client import institutional_url, without_analysis, without_analysis_html
+from tests.support.client import compact_html, institutional_url, without_analysis, without_analysis_html
 from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
@@ -4087,7 +4087,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert "my_followups" not in dashboard_response.context["compliance_dashboard"]
     body = without_analysis_html(dashboard_response.content.decode())
     assert "2 / 1" not in body
-    assert '3 <span class="metric-value-unit">pending items</span>' in body
+    assert compact_html('3 <span class="metric-value-unit">pending items</span>') in compact_html(body)
     assert "My open tasks" not in body
 
     program_control.tests.update(active=False)

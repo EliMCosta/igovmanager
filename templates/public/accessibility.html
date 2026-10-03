@@ -28,7 +28,8 @@
       <li>{% translate "Published lists can be downloaded as open data in CSV and JSON." %}</li>
     </ul>
     <h2>{% translate "Report a barrier" %}</h2>
-    <p>{% translate "If something on this portal is hard to use with your assistive technology, tell us so we can fix it." %}{% if organization.ombudsman_url %} <a href="{{ organization.ombudsman_url }}" rel="noopener">{% translate "Ombudsman" %}</a>{% endif %}{% if organization.access_to_information_url %} · <a href="{{ organization.access_to_information_url }}" rel="noopener">{% translate "Access to information" %}</a>{% endif %}</p>
+    <p>{% translate "If something on this portal is hard to use with your assistive technology, tell us so we can fix it." %}{% if organization.ombudsman_url %} <a href="{{ organization.ombudsman_url }}" rel="noopener">{% translate "Ombudsman" %}</a>{% endif %}{% if organization.access_to_information_url %} · <a href="{{ organization.access_to_information_url }}" rel="noopener">{% translate "Access to information" %}</a>{% endif %}
+    </p>
   </div>
 </section>
 {% endblock %}

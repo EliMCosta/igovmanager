@@ -2,7 +2,8 @@
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
 <meta charset="utf-8">
-{% if interactive %}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+{% if interactive %}
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">{% endif %}
 <title>{% translate "Contract management report" %} · {{ report.today|localized_date }}</title>
 <style>
@@ -77,10 +78,14 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
 {% if interactive %}<div class="topbar">{% endif %}<header class="report-header">
   <div class="brand">{% translate "GovTIC · IT Management" %}</div>
   <h1>{% translate "Contract management report" %}</h1>
-  <div class="meta"><span class="scope">{% translate "Analysis scope" %}: {{ report.scope_label }} · {% translate "Reference date" %}: {{ report.today|localized_date }}</span><span>{% translate "Generated at" %}: {{ report.generated_at|localized_date }}</span><span>{% translate "Restricted report on ICT contracts" %}</span></div>
+  <div class="meta">
+    <span class="scope">{% translate "Analysis scope" %}: {{ report.scope_label }} · {% translate "Reference date" %}: {{ report.today|localized_date }}</span><span>{% translate "Generated at" %}: {{ report.generated_at|localized_date }}</span><span>{% translate "Restricted report on ICT contracts" %}</span>
+  </div>
 </header>
 {% if interactive %}
-<nav class="toc" aria-label="{% translate 'Contents' %}"><a href="#overview">{% translate "Overview" %}</a><a href="#monthly">{% translate "Monthly follow-up" %}</a><a href="#attention">{% translate "Contracts requiring action" %}</a><a href="#expiring">{% translate "Ending in the next 12 months" %}</a><a href="#finance">{% translate "Financial execution" %}</a><a href="#groups">{% translate "By unit and supplier" %}</a><a href="#pending">{% translate "Record pending items" %}</a><a href="#register">{% translate "Contract register" %}</a><a href="#closed">{% translate "Recently closed" %}</a></nav>
+<nav class="toc" aria-label="{% translate 'Contents' %}">
+  <a href="#overview">{% translate "Overview" %}</a><a href="#monthly">{% translate "Monthly follow-up" %}</a><a href="#attention">{% translate "Contracts requiring action" %}</a><a href="#expiring">{% translate "Ending in the next 12 months" %}</a><a href="#finance">{% translate "Financial execution" %}</a><a href="#groups">{% translate "By unit and supplier" %}</a><a href="#pending">{% translate "Record pending items" %}</a><a href="#register">{% translate "Contract register" %}</a><a href="#closed">{% translate "Recently closed" %}</a>
+</nav>
 <div class="filters" role="search">
   <input type="search" data-filter="q" placeholder="{% translate 'Search contract, supplier, subject or manager' %}" aria-label="{% translate 'Search' %}">
   <select data-filter="unit" aria-label="{% translate 'Unit' %}"><option value="">{% translate "All units" %}</option>{% for group in report.by_unit %}<option value="{{ group.name }}">{{ group.name }} — {{ group.detail }}</option>{% endfor %}{% for group in report.unit_groups %}<option value="{{ group.key }}">{{ group.label }}</option>{% endfor %}</select>
@@ -94,7 +99,13 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
 <main>
 <section id="overview">
   <h2>{% translate "Overview" %}</h2>
-  <div class="kpis">{% for kpi in report.kpis %}<div class="kpi{% if kpi.tone %} tone-{{ kpi.tone }}{% endif %}"><span>{{ kpi.label }}</span><strong>{{ kpi.display }}</strong><small>{% if kpi.note %}{{ kpi.note }}{% else %}&nbsp;{% endif %}</small></div>{% endfor %}</div>
+  <div class="kpis">
+    {% for kpi in report.kpis %}
+    <div class="kpi{% if kpi.tone %} tone-{{ kpi.tone }}{% endif %}">
+      <span>{{ kpi.label }}</span><strong>{{ kpi.display }}</strong><small>{% if kpi.note %}{{ kpi.note }}{% else %}&nbsp;{% endif %}</small>
+    </div>
+    {% endfor %}
+  </div>
   <div class="pies">{% for chart in report.breakdowns %}{% include "exports/_report_pie.html" %}{% endfor %}</div>
 </section>
 
@@ -105,59 +116,324 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
     {% translate "Financial movements by month (last 12 months, net of reversals)" as finance_title %}{% include "exports/_report_bars.html" with chart=report.finance_chart title=finance_title %}
   </div>
   <div class="duo">
-    <table class="data"><thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Contracts" %}</th><th class="num">{% translate "Current value" %}</th></tr></thead>
-      <tbody>{% for month in report.expiry_months %}<tr><td>{{ month.label }}</td><td class="num">{{ month.count }}</td><td class="num">{{ month.value|money }}</td></tr>{% endfor %}</tbody></table>
-    <table class="data"><thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Committed" %}</th><th class="num">{% translate "Recognized obligations" %}</th><th class="num">{% translate "Paid" %}</th></tr></thead>
-      <tbody>{% for month in report.finance_months %}<tr><td>{{ month.label }}</td><td class="num">{{ month.committed|money }}</td><td class="num">{{ month.settled|money }}</td><td class="num">{{ month.paid|money }}</td></tr>{% endfor %}</tbody></table>
+    <table class="data">
+      <thead>
+        <tr>
+          <th>{% translate "Month" %}</th>
+          <th class="num">{% translate "Contracts" %}</th>
+          <th class="num">{% translate "Current value" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for month in report.expiry_months %}
+        <tr>
+          <td>{{ month.label }}</td>
+          <td class="num">{{ month.count }}</td>
+          <td class="num">{{ month.value|money }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table>
+    <table class="data">
+      <thead>
+        <tr>
+          <th>{% translate "Month" %}</th>
+          <th class="num">{% translate "Committed" %}</th>
+          <th class="num">{% translate "Recognized obligations" %}</th>
+          <th class="num">{% translate "Paid" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for month in report.finance_months %}
+        <tr>
+          <td>{{ month.label }}</td>
+          <td class="num">{{ month.committed|money }}</td>
+          <td class="num">{{ month.settled|money }}</td>
+          <td class="num">{{ month.paid|money }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table>
   </div>
 </section>
 
 <section id="attention">
   <h2>{% translate "Contracts requiring action" %} (<span data-count>{{ report.attention|length }}</span>)</h2>
   <p class="lead">{% translate "Renewal decision due or overdue, expired without closing, or without an end date." %}</p>
-  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="text">{% translate "Term and renewal" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num" class="num">{% translate "Days to end" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="text">{% translate "Renewal decision" %}</th><th data-sort="text">{% translate "Managers" %}</th></tr></thead>
-    <tbody>{% for row in report.attention %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.unit }}</td><td><span class="chip {% if row.state == 'EXPIRED' or row.state == 'URGENT' %}critical{% else %}warning{% endif %}">{{ row.state_label }}</span></td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td class="num" data-v="{{ row.days_to_end|default_if_none:'' }}">{{ row.days_to_end|default_if_none:"—" }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td>{{ row.decision_label }}</td><td>{{ row.managers|join:"; "|default:"—" }}</td></tr>{% empty %}<tr><td colspan="9">{% translate "No contract requires action." %}</td></tr>{% endfor %}</tbody></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{% translate "Contract" %}</th>
+        <th data-sort="text">{% translate "Supplier" %}</th>
+        <th data-sort="text">{% translate "Unit" %}</th>
+        <th data-sort="text">{% translate "Term and renewal" %}</th>
+        <th data-sort="num">{% translate "End date" %}</th>
+        <th data-sort="num" class="num">{% translate "Days to end" %}</th>
+        <th data-sort="num" class="num">{% translate "Current value" %}</th>
+        <th data-sort="text">{% translate "Renewal decision" %}</th>
+        <th data-sort="text">{% translate "Managers" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report.attention %}
+      <tr data-id="{{ row.id }}">
+        <td>{{ row.number }}</td>
+        <td>{{ row.supplier }}</td>
+        <td>{{ row.unit }}</td>
+        <td>
+          <span class="chip {% if row.state == 'EXPIRED' or row.state == 'URGENT' %}critical{% else %}warning{% endif %}">{{ row.state_label }}</span>
+        </td>
+        <td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td>
+        <td class="num" data-v="{{ row.days_to_end|default_if_none:'' }}">{{ row.days_to_end|default_if_none:"—" }}</td>
+        <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
+        <td>{{ row.decision_label }}</td>
+        <td>{{ row.managers|join:"; "|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="9">{% translate "No contract requires action." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
 </section>
 
 <section id="expiring">
   <h2>{% translate "Ending in the next 12 months" %} (<span data-count>{{ report.expiring|length }}</span>)</h2>
-  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Subject matter" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num" class="num">{% translate "Days to end" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="text">{% translate "Term and renewal" %}</th><th data-sort="text">{% translate "Renewal decision" %}</th></tr></thead>
-    <tbody>{% for row in report.expiring %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.object|truncatechars:90 }}</td><td>{{ row.unit }}</td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td class="num" data-v="{{ row.days_to_end }}">{{ row.days_to_end }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td>{{ row.state_label }}</td><td>{{ row.decision_label }}</td></tr>{% empty %}<tr><td colspan="9">{% translate "No open contract ends in the next 12 months." %}</td></tr>{% endfor %}</tbody></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{% translate "Contract" %}</th>
+        <th data-sort="text">{% translate "Supplier" %}</th>
+        <th data-sort="text">{% translate "Subject matter" %}</th>
+        <th data-sort="text">{% translate "Unit" %}</th>
+        <th data-sort="num">{% translate "End date" %}</th>
+        <th data-sort="num" class="num">{% translate "Days to end" %}</th>
+        <th data-sort="num" class="num">{% translate "Current value" %}</th>
+        <th data-sort="text">{% translate "Term and renewal" %}</th>
+        <th data-sort="text">{% translate "Renewal decision" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report.expiring %}
+      <tr data-id="{{ row.id }}">
+        <td>{{ row.number }}</td>
+        <td>{{ row.supplier }}</td>
+        <td>{{ row.object|truncatechars:90 }}</td>
+        <td>{{ row.unit }}</td>
+        <td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td>
+        <td class="num" data-v="{{ row.days_to_end }}">{{ row.days_to_end }}</td>
+        <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
+        <td>{{ row.state_label }}</td>
+        <td>{{ row.decision_label }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="9">{% translate "No open contract ends in the next 12 months." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
 </section>
 
 <section id="finance">
   <h2>{% translate "Financial execution" %} (<span data-count>{{ report.rows|length }}</span>)</h2>
-  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="num" class="num">{% translate "Adjustments" %}</th><th data-sort="num" class="num">{% translate "Committed" %}</th><th data-sort="num" class="num">{% translate "Recognized obligations" %}</th><th data-sort="num" class="num">{% translate "Paid" %}</th><th data-sort="num" class="num">{% translate "Paid (%)" %}</th><th>{% translate "Financial inconsistencies" %}</th></tr></thead>
-    <tbody>{% for row in report.rows %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.unit }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td class="num" data-v="{{ row.adjustments }}">{{ row.adjustments|money }}</td><td class="num" data-v="{{ row.committed }}">{{ row.committed|money }}</td><td class="num" data-v="{{ row.settled }}">{{ row.settled|money }}</td><td class="num" data-v="{{ row.paid }}">{{ row.paid|money }}</td><td class="num" data-v="{{ row.paid_share|default_if_none:'' }}">{{ row.paid_share_label }}</td><td class="flag">{{ row.finance_warnings|join:" " }}</td></tr>{% endfor %}</tbody>
-    <tfoot><tr><td colspan="3">{% translate "Total" %}</td><td class="num" data-total="value">{{ report.totals.value|money }}</td><td class="num" data-total="adjustments">{{ report.totals.adjustments|money }}</td><td class="num" data-total="committed">{{ report.totals.committed|money }}</td><td class="num" data-total="settled">{{ report.totals.settled|money }}</td><td class="num" data-total="paid">{{ report.totals.paid|money }}</td><td class="num" data-paid-share>{{ report.totals.paid_share_label }}</td><td></td></tr></tfoot></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{% translate "Contract" %}</th>
+        <th data-sort="text">{% translate "Supplier" %}</th>
+        <th data-sort="text">{% translate "Unit" %}</th>
+        <th data-sort="num" class="num">{% translate "Current value" %}</th>
+        <th data-sort="num" class="num">{% translate "Adjustments" %}</th>
+        <th data-sort="num" class="num">{% translate "Committed" %}</th>
+        <th data-sort="num" class="num">{% translate "Recognized obligations" %}</th>
+        <th data-sort="num" class="num">{% translate "Paid" %}</th>
+        <th data-sort="num" class="num">{% translate "Paid (%)" %}</th>
+        <th>{% translate "Financial inconsistencies" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report.rows %}
+      <tr data-id="{{ row.id }}">
+        <td>{{ row.number }}</td>
+        <td>{{ row.supplier }}</td>
+        <td>{{ row.unit }}</td>
+        <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
+        <td class="num" data-v="{{ row.adjustments }}">{{ row.adjustments|money }}</td>
+        <td class="num" data-v="{{ row.committed }}">{{ row.committed|money }}</td>
+        <td class="num" data-v="{{ row.settled }}">{{ row.settled|money }}</td>
+        <td class="num" data-v="{{ row.paid }}">{{ row.paid|money }}</td>
+        <td class="num" data-v="{{ row.paid_share|default_if_none:'' }}">{{ row.paid_share_label }}</td>
+        <td class="flag">{{ row.finance_warnings|join:" " }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="3">{% translate "Total" %}</td>
+        <td class="num" data-total="value">{{ report.totals.value|money }}</td>
+        <td class="num" data-total="adjustments">{{ report.totals.adjustments|money }}</td>
+        <td class="num" data-total="committed">{{ report.totals.committed|money }}</td>
+        <td class="num" data-total="settled">{{ report.totals.settled|money }}</td>
+        <td class="num" data-total="paid">{{ report.totals.paid|money }}</td>
+        <td class="num" data-paid-share>{{ report.totals.paid_share_label }}</td>
+        <td>
+        </td>
+      </tr>
+    </tfoot>
+    </table>
 </section>
 
 <section id="groups">
   <h2>{% translate "By unit and supplier" %}</h2>
   {% for table in report.group_tables %}
   <h3 style="margin:8px 0 4px">{{ table.title }}</h3>
-  <table class="data"><thead><tr><th data-sort="text">{{ table.label }}</th><th data-sort="num" class="num">{% translate "Contracts" %}</th><th data-sort="num" class="num">{% translate "Active" %}</th><th data-sort="num" class="num">{% translate "Requiring action" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="num" class="num">{% translate "Committed" %}</th><th data-sort="num" class="num">{% translate "Recognized obligations" %}</th><th data-sort="num" class="num">{% translate "Paid" %}</th></tr></thead>
-    <tbody>{% for group in table.rows %}<tr><td>{{ group.name }}{% if group.detail %} — {{ group.detail }}{% endif %}</td><td class="num" data-v="{{ group.count }}">{{ group.count }}</td><td class="num" data-v="{{ group.active }}">{{ group.active }}</td><td class="num" data-v="{{ group.action }}">{{ group.action }}</td><td class="num" data-v="{{ group.value }}">{{ group.value|money }}</td><td class="num" data-v="{{ group.committed }}">{{ group.committed|money }}</td><td class="num" data-v="{{ group.settled }}">{{ group.settled|money }}</td><td class="num" data-v="{{ group.paid }}">{{ group.paid|money }}</td></tr>{% endfor %}</tbody></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{{ table.label }}</th>
+        <th data-sort="num" class="num">{% translate "Contracts" %}</th>
+        <th data-sort="num" class="num">{% translate "Active" %}</th>
+        <th data-sort="num" class="num">{% translate "Requiring action" %}</th>
+        <th data-sort="num" class="num">{% translate "Current value" %}</th>
+        <th data-sort="num" class="num">{% translate "Committed" %}</th>
+        <th data-sort="num" class="num">{% translate "Recognized obligations" %}</th>
+        <th data-sort="num" class="num">{% translate "Paid" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for group in table.rows %}
+      <tr>
+        <td>{{ group.name }}{% if group.detail %} — {{ group.detail }}{% endif %}
+        </td>
+        <td class="num" data-v="{{ group.count }}">{{ group.count }}</td>
+        <td class="num" data-v="{{ group.active }}">{{ group.active }}</td>
+        <td class="num" data-v="{{ group.action }}">{{ group.action }}</td>
+        <td class="num" data-v="{{ group.value }}">{{ group.value|money }}</td>
+        <td class="num" data-v="{{ group.committed }}">{{ group.committed|money }}</td>
+        <td class="num" data-v="{{ group.settled }}">{{ group.settled|money }}</td>
+        <td class="num" data-v="{{ group.paid }}">{{ group.paid|money }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
   {% endfor %}
 </section>
 
 <section id="pending">
   <h2>{% translate "Record pending items" %} (<span data-count>{{ report.pending|length }}</span>)</h2>
-  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th>{% translate "Outstanding items" %}</th><th>{% translate "Financial inconsistencies" %}</th></tr></thead>
-    <tbody>{% for row in report.pending %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.unit }}</td><td>{{ row.supplier }}</td><td>{{ row.issues|join:"; " }}</td><td class="flag">{{ row.finance_warnings|join:" " }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No pending items in the records." %}</td></tr>{% endfor %}</tbody></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{% translate "Contract" %}</th>
+        <th data-sort="text">{% translate "Unit" %}</th>
+        <th data-sort="text">{% translate "Supplier" %}</th>
+        <th>{% translate "Outstanding items" %}</th>
+        <th>{% translate "Financial inconsistencies" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report.pending %}
+      <tr data-id="{{ row.id }}">
+        <td>{{ row.number }}</td>
+        <td>{{ row.unit }}</td>
+        <td>{{ row.supplier }}</td>
+        <td>{{ row.issues|join:"; " }}</td>
+        <td class="flag">{{ row.finance_warnings|join:" " }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5">{% translate "No pending items in the records." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
 </section>
 
 <section id="register">
   <h2>{% translate "Contract register" %} (<span data-count>{{ report.rows|length }}</span>)</h2>
-  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Subject matter" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="text">{% translate "Status" %}</th><th data-sort="text">{% translate "Phase" %}</th><th data-sort="num">{% translate "Start date" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num" class="num">{% translate "Amendments" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="text">{% translate "Managers" %}</th><th data-sort="text">{% translate "Reviewers" %}</th><th data-sort="text">{% translate "Procedures" %}</th></tr></thead>
-    <tbody>{% for row in report.rows %}<tr data-id="{{ row.id }}"><td>{{ row.number }}</td><td>{{ row.supplier }}{% if row.tax_id %}<br><small>{{ row.tax_id }}</small>{% endif %}</td><td>{{ row.object }}</td><td>{{ row.unit }}</td><td>{{ row.status_label }}</td><td>{{ row.phase_label }}</td><td data-v="{{ row.start_date|date:'Y-m-d' }}">{{ row.start_date|localized_date }}</td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td class="num" data-v="{{ row.amendments }}">{{ row.amendments }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td>{{ row.managers|join:"; "|default:"—" }}</td><td>{{ row.reviewers|join:"; "|default:"—" }}</td><td>{{ row.procurement_process|default:"—" }}{% if row.payment_process %}<br><small>{{ row.payment_process }}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="13">{% translate "No information for the selected filters." %}</td></tr>{% endfor %}</tbody></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{% translate "Contract" %}</th>
+        <th data-sort="text">{% translate "Supplier" %}</th>
+        <th data-sort="text">{% translate "Subject matter" %}</th>
+        <th data-sort="text">{% translate "Unit" %}</th>
+        <th data-sort="text">{% translate "Status" %}</th>
+        <th data-sort="text">{% translate "Phase" %}</th>
+        <th data-sort="num">{% translate "Start date" %}</th>
+        <th data-sort="num">{% translate "End date" %}</th>
+        <th data-sort="num" class="num">{% translate "Amendments" %}</th>
+        <th data-sort="num" class="num">{% translate "Current value" %}</th>
+        <th data-sort="text">{% translate "Managers" %}</th>
+        <th data-sort="text">{% translate "Reviewers" %}</th>
+        <th data-sort="text">{% translate "Procedures" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report.rows %}
+      <tr data-id="{{ row.id }}">
+        <td>{{ row.number }}</td>
+        <td>{{ row.supplier }}{% if row.tax_id %}<br><small>{{ row.tax_id }}</small>{% endif %}
+        </td>
+        <td>{{ row.object }}</td>
+        <td>{{ row.unit }}</td>
+        <td>{{ row.status_label }}</td>
+        <td>{{ row.phase_label }}</td>
+        <td data-v="{{ row.start_date|date:'Y-m-d' }}">{{ row.start_date|localized_date }}</td>
+        <td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td>
+        <td class="num" data-v="{{ row.amendments }}">{{ row.amendments }}</td>
+        <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
+        <td>{{ row.managers|join:"; "|default:"—" }}</td>
+        <td>{{ row.reviewers|join:"; "|default:"—" }}</td>
+        <td>{{ row.procurement_process|default:"—" }}{% if row.payment_process %}<br><small>{{ row.payment_process }}</small>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="13">{% translate "No information for the selected filters." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
 </section>
 
 <section id="closed">
   <h2>{% blocktranslate with days=report.recently_closed_days %}Closed in the last {{ days }} days{% endblocktranslate %} ({{ report.recently_closed|length }})</h2>
   <p class="lead">{% translate "Closed contracts are not part of the figures above." %}</p>
-  <table class="data"><thead><tr><th data-sort="text">{% translate "Contract" %}</th><th data-sort="text">{% translate "Supplier" %}</th><th data-sort="text">{% translate "Subject matter" %}</th><th data-sort="text">{% translate "Unit" %}</th><th data-sort="num">{% translate "End date" %}</th><th data-sort="num">{% translate "Closed on" %}</th><th data-sort="num" class="num">{% translate "Current value" %}</th><th data-sort="num" class="num">{% translate "Paid" %}</th></tr></thead>
-    <tbody>{% for row in report.recently_closed %}<tr><td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.object|truncatechars:90 }}</td><td>{{ row.unit }}</td><td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td><td data-v="{{ row.closed_on|date:'Y-m-d' }}">{{ row.closed_on|localized_date }}</td><td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td><td class="num" data-v="{{ row.paid }}">{{ row.paid|money }}</td></tr>{% empty %}<tr><td colspan="8">{% blocktranslate with days=report.recently_closed_days %}No contract closed in the last {{ days }} days.{% endblocktranslate %}</td></tr>{% endfor %}</tbody></table>
+  <table class="data">
+    <thead>
+      <tr>
+        <th data-sort="text">{% translate "Contract" %}</th>
+        <th data-sort="text">{% translate "Supplier" %}</th>
+        <th data-sort="text">{% translate "Subject matter" %}</th>
+        <th data-sort="text">{% translate "Unit" %}</th>
+        <th data-sort="num">{% translate "End date" %}</th>
+        <th data-sort="num">{% translate "Closed on" %}</th>
+        <th data-sort="num" class="num">{% translate "Current value" %}</th>
+        <th data-sort="num" class="num">{% translate "Paid" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report.recently_closed %}
+      <tr>
+        <td>{{ row.number }}</td>
+        <td>{{ row.supplier }}</td>
+        <td>{{ row.object|truncatechars:90 }}</td>
+        <td>{{ row.unit }}</td>
+        <td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td>
+        <td data-v="{{ row.closed_on|date:'Y-m-d' }}">{{ row.closed_on|localized_date }}</td>
+        <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
+        <td class="num" data-v="{{ row.paid }}">{{ row.paid|money }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="8">{% blocktranslate with days=report.recently_closed_days %}No contract closed in the last {{ days }} days.{% endblocktranslate %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
 </section>
 </main>
 {% if interactive %}

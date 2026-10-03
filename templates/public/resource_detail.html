@@ -3,52 +3,118 @@
 {% load govtic %}
 {% block title %}{{ snapshot.title }} {% translate "· ICT Governance" %}{% endblock %}
 {% block content %}
-<section class="page-heading"><div class="page-container"><span class="eyebrow">{% translate "Published information" %}</span><h1>{{ snapshot.title }}</h1><p>{% translate "Version" %} {{ snapshot.revision }} {% translate "· published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}</p></div></section>
+<section class="page-heading">
+  <div class="page-container">
+    <span class="eyebrow">{% translate "Published information" %}</span>
+    <h1>{{ snapshot.title }}</h1>
+    <p>{% translate "Version" %} {{ snapshot.revision }} {% translate "· published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+  </div>
+</section>
 <section class="page-container section-space">
   <div class="detail-panel">
   {% if resource_type == 'SERVICE' %}
     <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>
     <dl class="detail-grid">
-      <div><dt>{% translate "Target audience" %}</dt><dd>{{ snapshot.payload.audience|default:_("Not reported") }}</dd></div>
-      <div><dt>{% translate "Schedule" %}</dt><dd>{{ snapshot.payload.service_hours|default:_("Not reported") }}</dd></div>
-      <div><dt>{% translate "Availability" %}</dt><dd>{% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not informed" %}{% endif %}</dd></div>
-      <div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
-      <div><dt>{% translate "Criticality" %}</dt><dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd></div>
-      <div class="detail-field-wide"><dt>{% translate "How to request" %}</dt><dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Access Request" %}</a>{% endif %}</dd></div>
+      <div>
+        <dt>{% translate "Target audience" %}</dt>
+        <dd>{{ snapshot.payload.audience|default:_("Not reported") }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Schedule" %}</dt>
+        <dd>{{ snapshot.payload.service_hours|default:_("Not reported") }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Availability" %}</dt>
+        <dd>
+          {% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not informed" %}{% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>{% translate "RTO / RPO" %}</dt>
+        <dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd>
+      </div>
+      <div>
+        <dt>{% translate "Criticality" %}</dt>
+        <dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd>
+      </div>
+      <div class="detail-field-wide">
+        <dt>{% translate "How to request" %}</dt>
+        <dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Access Request" %}</a>{% endif %}</dd>
+      </div>
     </dl>
   {% elif resource_type == 'PROCESS' %}
     <span class="service-type">{{ snapshot.payload.code }} · {{ snapshot.payload.category }}</span>
     <p class="lead detail-prose">{{ snapshot.payload.description }}</p>
     <dl class="detail-grid">
-      <div><dt>{% translate "Criticality" %}</dt><dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd></div>
-      <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ snapshot.payload.lifecycle|snapshot_label:"Lifecycle" }}</dd></div>
+      <div>
+        <dt>{% translate "Criticality" %}</dt>
+        <dd>{{ snapshot.payload.criticality|snapshot_label:"Criticality" }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Lifecycle" %}</dt>
+        <dd>{{ snapshot.payload.lifecycle|snapshot_label:"Lifecycle" }}</dd>
+      </div>
       <div><dt>{% translate "Last revision" %}</dt><dd>{{ snapshot.payload.last_review|localized_date }}</dd></div>
       <div><dt>{% translate "Next revision" %}</dt><dd>{{ snapshot.payload.next_review|localized_date }}</dd></div>
-      <div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd></div>
-      <div><dt>{% translate "Documentation" %}</dt><dd>{% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">{% translate "Access document" %}</a>{% else %}{% translate "Not informed" %}{% endif %}</dd></div>
+      <div>
+        <dt>{% translate "RTO / RPO" %}</dt>
+        <dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd>
+      </div>
+      <div>
+        <dt>{% translate "Documentation" %}</dt>
+        <dd>
+          {% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">{% translate "Access document" %}</a>{% else %}{% translate "Not informed" %}{% endif %}
+        </dd>
+      </div>
       <div class="detail-field-wide"><dt>{% translate "Purpose" %}</dt><dd>{{ snapshot.payload.purpose }}</dd></div>
-      <div class="detail-field-wide"><dt>{% translate "Inputs" %}</dt><dd class="preline">{{ snapshot.payload.inputs }}</dd></div>
-      <div class="detail-field-wide"><dt>{% translate "Outputs" %}</dt><dd class="preline">{{ snapshot.payload.outputs }}</dd></div>
+      <div class="detail-field-wide">
+        <dt>{% translate "Inputs" %}</dt>
+        <dd class="preline">{{ snapshot.payload.inputs }}</dd>
+      </div>
+      <div class="detail-field-wide">
+        <dt>{% translate "Outputs" %}</dt>
+        <dd class="preline">{{ snapshot.payload.outputs }}</dd>
+      </div>
     </dl>
     <h2 class="mt-6">{% translate "Related services" %}</h2>
-    {% for item in related_services %}<div class="person-row"><a href="{{ item.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type|snapshot_label:"ServiceType" }}</span></div>{% empty %}<p>{% translate "No related service is published." %}</p>{% endfor %}
+    {% for item in related_services %}
+    <div class="person-row">
+      <a href="{{ item.get_absolute_url }}">{{ item.payload.name }}</a><span>{{ item.payload.service_type|snapshot_label:"ServiceType" }}</span>
+    </div>
+    {% empty %}
+    <p>{% translate "No related service is published." %}</p>
+    {% endfor %}
   {% elif resource_type == 'SUPPLIER' %}
     <dl class="detail-grid">
       <div><dt>{% translate "Legal name" %}</dt><dd>{{ snapshot.payload.legal_name }}</dd></div>
       <div><dt>{% translate "Trade name" %}</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div>
-      <div><dt>{% translate "Tax identifier" %}</dt><dd>{{ snapshot.payload.cnpj }}{% if snapshot.payload.tax_country %} ({{ snapshot.payload.tax_country }}){% endif %}</dd></div>
+      <div>
+        <dt>{% translate "Tax identifier" %}</dt>
+        <dd>{{ snapshot.payload.cnpj }}{% if snapshot.payload.tax_country %} ({{ snapshot.payload.tax_country }}){% endif %}
+        </dd>
+      </div>
       <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>
     </dl>
   {% else %}
     <p class="lead detail-prose">{{ snapshot.payload.object }}</p>
     <dl class="detail-grid">
       <div><dt>{% translate "Number" %}</dt><dd>{{ snapshot.payload.number }}</dd></div>
-      <div><dt>{% translate "Supplier" %}</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}{% if snapshot.payload.supplier_tax_country %} ({{ snapshot.payload.supplier_tax_country }}){% endif %}</small></dd></div>
-      <div><dt>{% translate "Duration" %}</dt><dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd></div>
+      <div>
+        <dt>{% translate "Supplier" %}</dt>
+        <dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}{% if snapshot.payload.supplier_tax_country %} ({{ snapshot.payload.supplier_tax_country }}){% endif %}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>{% translate "Duration" %}</dt>
+        <dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd>
+      </div>
       <div><dt>{% translate "Current value" %}</dt><dd>{{ snapshot.payload.current_value|money }}</dd></div>
       <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>
-      <div><dt>{% translate "Term and renewal" %}</dt><dd>{{ snapshot.payload.renewal_state|snapshot_label:"RenewalState" }}</dd></div>
+      <div>
+        <dt>{% translate "Term and renewal" %}</dt>
+        <dd>{{ snapshot.payload.renewal_state|snapshot_label:"RenewalState" }}</dd>
+      </div>
     </dl>
   {% endif %}
   </div>

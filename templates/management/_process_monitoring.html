@@ -1,34 +1,69 @@
 {% load i18n govtic %}
 <section id="monitoring" class="panel mb-4" aria-labelledby="monitoring-title">
   <div class="panel-heading">
-    <div><h2 id="monitoring-title">{% translate "Continuous monitoring" %}</h2><p>{% translate "Approved measurements only. Performance monitoring continues between improvement cycles." %}</p></div>
+    <div>
+      <h2 id="monitoring-title">{% translate "Continuous monitoring" %}</h2>
+      <p>{% translate "Approved measurements only. Performance monitoring continues between improvement cycles." %}</p>
+    </div>
     {% if can_create_indicator %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:indicator-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add indicator" %}</a>{% endmodule_link %}{% endif %}
   </div>
-  <p>{% translate "Indicators with deviations" %}: <strong>{{ deviation_count }}</strong> · {% translate "Missing or outdated measurements" %}: <strong>{{ measurement_gap_count }}</strong></p>
-  {% if process.review_overdue %}<p class="text-danger">{% translate "Process review overdue" %}: {{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% if can_edit %} · <a href="{% scope_link %}{% url 'management:process-edit' process.pk %}#id_last_review{% endscope_link %}">{% translate "Review process information" %}</a>{% endif %}</p>{% endif %}
-  {% if execution_monitoring_key %}<p><a href="{% scope_link %}{% url 'management:process-monitoring-detail' execution_monitoring_key %}{% endscope_link %}">{% translate "Observed executions of the platform workflow" %}</a> · {% translate "operational figures, queues and evidence, calculated automatically" %}</p>{% endif %}
+  <p>{% translate "Indicators with deviations" %}: <strong>{{ deviation_count }}</strong> · {% translate "Missing or outdated measurements" %}: <strong>{{ measurement_gap_count }}</strong>
+  </p>
+  {% if process.review_overdue %}
+  <p class="text-danger">{% translate "Process review overdue" %}: {{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% if can_edit %} · <a href="{% scope_link %}{% url 'management:process-edit' process.pk %}#id_last_review{% endscope_link %}">{% translate "Review process information" %}</a>{% endif %}
+  </p>
+  {% endif %}
+  {% if execution_monitoring_key %}
+  <p>
+    <a href="{% scope_link %}{% url 'management:process-monitoring-detail' execution_monitoring_key %}{% endscope_link %}">{% translate "Observed executions of the platform workflow" %}</a> · {% translate "operational figures, queues and evidence, calculated automatically" %}</p>
+  {% endif %}
   <p class="text-muted">{% translate "Measurement freshness follows the indicator frequency from the last approved period end; on-demand indicators have no automatic deadline." %}</p>
   {% for row in monitoring_rows %}
   <section class="process-monitoring-item" aria-labelledby="indicator-{{ row.indicator.pk }}">
-    <div class="panel-heading"><h3 id="indicator-{{ row.indicator.pk }}"><a href="{% scope_link %}{% url 'management:indicator-detail' row.indicator.pk %}{% endscope_link %}">{{ row.indicator.code }} · {{ row.indicator.name }}</a></h3>
+    <div class="panel-heading">
+      <h3 id="indicator-{{ row.indicator.pk }}">
+        <a href="{% scope_link %}{% url 'management:indicator-detail' row.indicator.pk %}{% endscope_link %}">{{ row.indicator.code }} · {{ row.indicator.name }}</a>
+      </h3>
       {% if row.can_measure %}{% module_link "management:measurement-create" hide %}<a href="{% scope_link %}{% url 'management:measurement-create' row.indicator.pk %}{% endscope_link %}">{% translate "Record measurement" %}</a>{% endmodule_link %}{% endif %}
     </div>
     {% if row.latest %}
     <dl class="detail-grid">
-      <div><dt>{% translate "Latest approved value" %}</dt><dd>{{ row.latest.actual_value }} {{ row.indicator.unit_of_measure.display_label }}</dd></div>
-      <div><dt>{% translate "Target" %}</dt><dd>{{ row.indicator.get_direction_display }} {{ row.indicator.target_value }}</dd></div>
+      <div>
+        <dt>{% translate "Latest approved value" %}</dt>
+        <dd>{{ row.latest.actual_value }} {{ row.indicator.unit_of_measure.display_label }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Target" %}</dt>
+        <dd>{{ row.indicator.get_direction_display }} {{ row.indicator.target_value }}</dd>
+      </div>
       <div><dt>{% translate "Result" %}</dt><dd>{{ row.latest.result_label }}</dd></div>
       <div><dt>{% translate "Trend" %}</dt><dd>{{ row.trend }}</dd></div>
       <div><dt>{% translate "Period end" %}</dt><dd>{{ row.latest.period_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
-      <div><dt>{% translate "Measurement freshness" %}</dt><dd>{% if row.stale %}<strong class="text-danger">{% translate "Outdated measurement" %}</strong>{% elif row.due %}{% translate "Within the measurement frequency" %}{% else %}{% translate "On demand" %}{% endif %}{% if row.due %} · {{ row.due|date:"SHORT_DATE_FORMAT" }}{% endif %}</dd></div>
+      <div>
+        <dt>{% translate "Measurement freshness" %}</dt>
+        <dd>
+          {% if row.stale %}<strong class="text-danger">{% translate "Outdated measurement" %}</strong>{% elif row.due %}{% translate "Within the measurement frequency" %}{% else %}{% translate "On demand" %}{% endif %}{% if row.due %} · {{ row.due|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        </dd>
+      </div>
     </dl>
-    <details class="mt-4"><summary>{% translate "Recent approved measurements" %}</summary><ul>{% for measurement in row.history %}<li>{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} · {{ measurement.actual_value }} {{ row.indicator.unit_of_measure.display_label }} · {{ measurement.result_label }}</li>{% endfor %}</ul></details>
+    <details class="mt-4">
+      <summary>{% translate "Recent approved measurements" %}</summary>
+      <ul>
+        {% for measurement in row.history %}<li>{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} · {{ measurement.actual_value }} {{ row.indicator.unit_of_measure.display_label }} · {{ measurement.result_label }}</li>{% endfor %}
+      </ul>
+    </details>
     <div class="flex flex-wrap gap-2 mt-4">
       {% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}?measurement={{ row.latest.pk }}{% endscope_link %}">{% translate "Improve from this measurement" %}</a>{% endmodule_link %}{% endif %}
       {% for cycle in row.cycles %}<a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }} · {{ cycle.get_state_display }}</a>{% endfor %}
     </div>
-    {% else %}<p>{% translate "No approved measurement available. Record and approve a measurement before assessing performance." %}</p>{% endif %}
+    {% else %}
+    <p>{% translate "No approved measurement available. Record and approve a measurement before assessing performance." %}</p>
+    {% endif %}
   </section>
   {% empty %}<p>{% translate "No active indicators available for this process." %}</p>{% endfor %}
-  {% module_link "management:indicator-list" %}<p class="mt-4"><a href="{% scope_link %}{% url 'management:indicator-list' %}?q={{ process.code|urlencode }}{% endscope_link %}">{% translate "View all process indicators" %}</a></p>{% endmodule_link %}
+  {% module_link "management:indicator-list" %}
+  <p class="mt-4">
+    <a href="{% scope_link %}{% url 'management:indicator-list' %}?q={{ process.code|urlencode }}{% endscope_link %}">{% translate "View all process indicators" %}</a>
+  </p>
+  {% endmodule_link %}
 </section>

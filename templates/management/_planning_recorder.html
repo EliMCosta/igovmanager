@@ -3,4 +3,6 @@
 <label class="ui-label" for="recorder-{{ gate }}">{% translate "Responsible for registering the decision" %}</label>
 <select class="ui-select mb-2" id="recorder-{{ gate }}" name="recorder" required><option value="">{% translate "Select" %}</option>{% for person in recorders %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
 <button class="ui-button ui-button-primary">{{ button_label }}</button>
-{% else %}<p class="ui-alert ui-alert-warning">{% translate "No eligible decision recorder. The coordinator must check governance body membership and approval permissions. For internal decisions, the recorder must differ from the submitter." %}</p>{% endif %}
+{% else %}
+<p class="ui-alert ui-alert-warning">{% translate "No eligible decision recorder. The coordinator must check governance body membership and approval permissions. For internal decisions, the recorder must differ from the submitter." %}</p>
+{% endif %}

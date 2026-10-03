@@ -40,7 +40,9 @@
         {% endfor %}
         {% for section in management_sidebar %}
           <details class="sidebar-section{% if section.active %} current-branch{% endif %}"{% if section.active %} open{% endif %}>
-            <summary><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ section.icon }}"></use></svg><span class="sidebar-label">{{ section.label }}</span></summary>
+            <summary>
+              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ section.icon }}"></use></svg><span class="sidebar-label">{{ section.label }}</span>
+            </summary>
             <div class="sidebar-section-items" data-navigation-section="{{ section.key }}">
               {% for item in section.items %}
                 <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ item.url }}{% endscope_link %}">
@@ -142,7 +144,8 @@
             <input class="ui-input" id="command-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="{% translate "Search pages and records..." %}" aria-label="{% translate "Search pages and records" %}">
             <kbd aria-hidden="true">Esc</kbd>
           </div>
-          <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="{% translate "Available pages" %}"></div>
+          <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="{% translate "Available pages" %}">
+          </div>
           <p class="sr-only" id="command-palette-status" role="status"></p>
         </div>
       </dialog>
@@ -155,7 +158,8 @@
           </button>
         </div>
         <div class="ui-dialog-body" id="notification-drawer-body">
-          <p class="notification-drawer-loading"><span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}…</p>
+          <p class="notification-drawer-loading">
+            <span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}…</p>
         </div>
         <div class="ui-dialog-footer notification-drawer-footer">
           <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "View all notifications" %}</a>
@@ -183,11 +187,19 @@
   <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
   <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  <template data-action-icon="more">{% include "_action_icon.html" with name="more" label=_("More actions") %}</template>
-  <template data-action-icon="download">{% include "_action_icon.html" with name="download" label=_("Export") %}</template>
+  <template data-action-icon="more">
+    {% include "_action_icon.html" with name="more" label=_("More actions") %}
+  </template>
+  <template data-action-icon="download">
+    {% include "_action_icon.html" with name="download" label=_("Export") %}
+  </template>
   <template data-action-icon="close">{% include "_action_icon.html" with name="clear" label=_("Close") %}</template>
-  <template data-action-icon="fullscreen">{% include "_action_icon.html" with name="fullscreen" label=_("Full screen") %}</template>
-  <template data-action-icon="exit_fullscreen">{% include "_action_icon.html" with name="exit_fullscreen" label=_("Back to project") %}</template>
+  <template data-action-icon="fullscreen">
+    {% include "_action_icon.html" with name="fullscreen" label=_("Full screen") %}
+  </template>
+  <template data-action-icon="exit_fullscreen">
+    {% include "_action_icon.html" with name="exit_fullscreen" label=_("Back to project") %}
+  </template>
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>

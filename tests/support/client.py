@@ -51,6 +51,13 @@ def without_analysis_html(body):
     return re.sub(r'(href|action)="([^"\n]*scope_[^"\n]*)"', clean, body)
 
 
+def compact_html(body):
+    """HTML with whitespace around tags removed, so checks follow structure and text, not formatting."""
+    import re
+
+    return re.sub(r"\s*(<[^>]+>)\s*", r"\1", re.sub(r"\s+", " ", body)).strip()
+
+
 def institutional_url(url):
     from urllib.parse import parse_qsl, urlencode, urlunsplit
 

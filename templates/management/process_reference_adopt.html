@@ -4,8 +4,20 @@
 {% block content %}
 {% include "management/_process_catalog_tabs.html" %}
 <div class="content-heading"><div><h1>{{ title }}</h1><p>{{ entry.code }} · {{ entry.name }}</p></div></div>
-<section class="panel mb-4"><h2>{% translate "Responsibility and review" %}</h2><p>{% translate "Create a managed copy of this process and its activities and tasks. Existing reference ancestors in the unit are reused. Institutional approval and measurement targets are recorded in the managed process." %}</p>
-<form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" %}<div class="flex gap-4 mt-4"><button class="ui-button ui-button-primary">{% translate "Adopt process" %}</button><a href="{% scope_link %}{% url 'management:process-reference-detail' entry.key %}{% endscope_link %}">{% translate "Cancel" %}</a></div></form></section>
-<section class="panel"><h2>{% translate "Hierarchy to adopt" %}</h2><ul>{% for row in preview %}<li class="py-2">{{ row.code }} · {{ row.name }} <span class="text-muted">· {{ row.level_label }}</span></li>{% endfor %}</ul></section>
+<section class="panel mb-4">
+  <h2>{% translate "Responsibility and review" %}</h2>
+  <p>{% translate "Create a managed copy of this process and its activities and tasks. Existing reference ancestors in the unit are reused. Institutional approval and measurement targets are recorded in the managed process." %}</p>
+<form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" %}
+<div class="flex gap-4 mt-4">
+  <button class="ui-button ui-button-primary">{% translate "Adopt process" %}</button><a href="{% scope_link %}{% url 'management:process-reference-detail' entry.key %}{% endscope_link %}">{% translate "Cancel" %}</a>
+</div>
+</form>
+</section>
+<section class="panel">
+  <h2>{% translate "Hierarchy to adopt" %}</h2>
+  <ul>
+    {% for row in preview %}<li class="py-2">{{ row.code }} · {{ row.name }} <span class="text-muted">· {{ row.level_label }}</span></li>{% endfor %}
+  </ul>
+</section>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

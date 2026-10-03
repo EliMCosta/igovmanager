@@ -3,8 +3,14 @@
 {% block title %}{% translate "Findings" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1>{% translate "Findings, responses and actions" %}</h1><p class="page-header-description">{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p></div>
-  {% if can_export %}<div class="page-header-actions">{% translate "Export findings" as export_label %}{% include "management/_export_menu.html" with resource="FINDINGS" label=export_label %}</div>{% endif %}
+  <div class="page-header-main">
+    <h1>{% translate "Findings, responses and actions" %}</h1>
+    <p class="page-header-description">{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p>
+  </div>
+  {% if can_export %}
+  <div class="page-header-actions">{% translate "Export findings" as export_label %}{% include "management/_export_menu.html" with resource="FINDINGS" label=export_label %}
+  </div>
+  {% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -14,7 +20,8 @@
 <section class="mb-12" aria-labelledby="internal-findings-title">
   <div class="panel-heading flex-wrap">
     <div>
-      <h2 class="text-lg mb-1" id="internal-findings-title">{% translate "Internal findings" %} <span class="ui-badge ui-tone-light">{{ internal_findings.paginator.count }}</span></h2>
+      <h2 class="text-lg mb-1" id="internal-findings-title">{% translate "Internal findings" %} <span class="ui-badge ui-tone-light">{{ internal_findings.paginator.count }}</span>
+      </h2>
       <p class="mb-0 text-muted">{% translate "Generated automatically when approving partially compliant or non-compliant assessments." %}</p>
     </div>
   </div>
@@ -25,7 +32,8 @@
 <section aria-labelledby="external-findings-title">
   <div class="panel-heading flex-wrap">
     <div>
-      <h2 class="text-lg mb-1" id="external-findings-title">{% translate "External findings" %} <span class="ui-badge ui-tone-light">{{ external_findings.paginator.count }}</span></h2>
+      <h2 class="text-lg mb-1" id="external-findings-title">{% translate "External findings" %} <span class="ui-badge ui-tone-light">{{ external_findings.paginator.count }}</span>
+      </h2>
       <p class="mb-0 text-muted">{% translate "Individual findings from reports received from external audits." %}</p>
     </div>
     {% include "compliance/_creation_menu.html" with label=_("Register external finding") prompt=_("Choose the audit report that originated the finding.") options=creation_options only %}

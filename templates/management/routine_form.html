@@ -1,4 +1,14 @@
 {% extends "management/base.html" %}{% load i18n %}
 {% block title %}{{ title }}{% endblock %}
-{% block content %}<header class="page-header"><h1>{{ title }}</h1><a href="{{ cancel_url }}">{% translate "Back" %}</a></header>
-<form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}{% if schedule_form %}<fieldset><legend>{% translate "Initial schedule" %}</legend>{% include "management/_form_fields.html" with form=schedule_form %}</fieldset>{% endif %}<button class="ui-button ui-button-primary">{% translate "Save" %}</button><p>{% translate "Review the calendar preview before activating the routine." %}</p></form>{% endblock %}
+{% block content %}
+<header class="page-header">
+  <h1>{{ title }}</h1>
+  <a href="{{ cancel_url }}">{% translate "Back" %}</a>
+</header>
+<form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}{% if schedule_form %}
+<fieldset>
+  <legend>{% translate "Initial schedule" %}</legend>{% include "management/_form_fields.html" with form=schedule_form %}
+</fieldset>
+{% endif %}<button class="ui-button ui-button-primary">{% translate "Save" %}</button>
+<p>{% translate "Review the calendar preview before activating the routine." %}</p>
+</form>{% endblock %}

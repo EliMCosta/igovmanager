@@ -1,2 +1,8 @@
 {% load i18n %}
-{% if stale %}<p class="panel mb-4" role="status"><span class="ui-badge ui-tone-warning">{% translate "Update delayed" %}</span> {% if maintained_at %}{% blocktranslate with when=maintained_at|date:"SHORT_DATETIME_FORMAT" %}Recovery and reconciliation last ran at {{ when }}. Operations are still recorded as they happen; missed events and divergences may be pending.{% endblocktranslate %}{% else %}{% translate "Recovery and reconciliation have not run yet. Operations are recorded as they happen; start the job worker to recover missed events and check divergences." %}{% endif %}</p>{% else %}<p class="text-muted mb-4">{% blocktranslate with when=maintained_at|date:"SHORT_DATETIME_FORMAT" %}Events are recorded with each operation. Last reconciliation: {{ when }}.{% endblocktranslate %}</p>{% endif %}
+{% if stale %}
+<p class="panel mb-4" role="status">
+  <span class="ui-badge ui-tone-warning">{% translate "Update delayed" %}</span> {% if maintained_at %}{% blocktranslate with when=maintained_at|date:"SHORT_DATETIME_FORMAT" %}Recovery and reconciliation last ran at {{ when }}. Operations are still recorded as they happen; missed events and divergences may be pending.{% endblocktranslate %}{% else %}{% translate "Recovery and reconciliation have not run yet. Operations are recorded as they happen; start the job worker to recover missed events and check divergences." %}{% endif %}
+</p>
+{% else %}
+<p class="text-muted mb-4">{% blocktranslate with when=maintained_at|date:"SHORT_DATETIME_FORMAT" %}Events are recorded with each operation. Last reconciliation: {{ when }}.{% endblocktranslate %}</p>
+{% endif %}

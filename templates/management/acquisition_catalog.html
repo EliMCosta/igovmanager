@@ -1,6 +1,23 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% load govtic %}
 {% block title %}{{ catalog.name }}{% endblock %}{% block content %}
-<div class="content-heading"><div><h1>{{ catalog.name }}</h1><p>{{ catalog.identifier }} · {{ catalog.get_nature_display }}{% if catalog.source %} · {{ catalog.source }}{% endif %}</p></div>{% if can_import %}<div class="flex gap-2"><a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-upload' catalog.pk %}{% endscope_link %}">{% translate 'Upload version' %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-edit' catalog.pk %}{% endscope_link %}">{% translate 'Settings' %}</a></div>{% endif %}</div>
-<section class="panel"><h2>{% translate 'Versions' %}</h2><ul>{% for version in versions %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{{ version.source_name }} · {{ version.created_at|localized_date }}</a><span>{{ version.get_state_display }}{% if version.pk == catalog.current_version_id %} · {% translate 'Current' %}{% endif %}</span></li>{% empty %}<li>{% translate 'Upload the first catalog version.' %}</li>{% endfor %}</ul>{% include "management/_pagination.html" with page=versions page_parameter="versions_page" %}</section>
+<div class="content-heading">
+  <div>
+    <h1>{{ catalog.name }}</h1>
+    <p>{{ catalog.identifier }} · {{ catalog.get_nature_display }}{% if catalog.source %} · {{ catalog.source }}{% endif %}
+    </p>
+  </div>
+  {% if can_import %}
+  <div class="flex gap-2">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-upload' catalog.pk %}{% endscope_link %}">{% translate 'Upload version' %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-edit' catalog.pk %}{% endscope_link %}">{% translate 'Settings' %}</a>
+  </div>
+  {% endif %}
+</div>
+<section class="panel">
+  <h2>{% translate 'Versions' %}</h2>
+  <ul>
+    {% for version in versions %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{{ version.source_name }} · {{ version.created_at|localized_date }}</a><span>{{ version.get_state_display }}{% if version.pk == catalog.current_version_id %} · {% translate 'Current' %}{% endif %}</span></li>{% empty %}<li>{% translate 'Upload the first catalog version.' %}</li>{% endfor %}
+  </ul>
+  {% include "management/_pagination.html" with page=versions page_parameter="versions_page" %}
+</section>
 {% include 'management/_acquisition_browse.html' %}{% endblock %}

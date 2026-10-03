@@ -8,7 +8,9 @@
     <span class="eyebrow text-primary">{{ indicator.code }}</span>
     <h1>{{ indicator.name }}</h1>
     <p>{{ indicator.unit|default:_("Organizational Scope") }} · {{ indicator.get_periodicity_display }}</p>
-    <div><span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</div>
+    <div>
+      <span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
+    </div>
   </div>
   <div class="flex gap-2 flex-wrap">
     {% if can_edit %}
@@ -21,21 +23,55 @@
 
 
 <div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Target" %}</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.display_label }}</small></article></div>
-  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention Range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small></article></div>
-  <div class="col-span-12 md:col-span-4"><article class="metric-card compact"><span>{% translate "Weight in IMR" %}</span><strong>{{ indicator.weight }}%</strong></article></div>
+  <div class="col-span-12 md:col-span-4">
+    <article class="metric-card compact">
+      <span>{% translate "Target" %}</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.display_label }}</small>
+    </article>
+  </div>
+  <div class="col-span-12 md:col-span-4">
+    <article class="metric-card compact">
+      <span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention Range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small>
+    </article>
+  </div>
+  <div class="col-span-12 md:col-span-4">
+    <article class="metric-card compact">
+      <span>{% translate "Weight in IMR" %}</span><strong>{{ indicator.weight }}%</strong>
+    </article>
+  </div>
 </div>
 
 <section class="panel mb-4">
   <p class="lead detail-prose">{{ indicator.description }}</p>
   <dl class="detail-grid">
-    <div><dt>{% translate "Owner" %}</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div>
+    <div>
+      <dt>{% translate "Owner" %}</dt>
+      <dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd>
+    </div>
     <div><dt>{% translate "Management level" %}</dt><dd>{{ indicator.get_management_level_display }}</dd></div>
     <div><dt>{% translate "Nature" %}</dt><dd>{{ indicator.get_nature_display }}</dd></div>
     <div><dt>{% translate "Organizational unit" %}</dt><dd>{{ indicator.unit|default:_("Organizational") }}</dd></div>
-    <div><dt>{% translate "Scope" %}</dt><dd>{% if indicator.product %}{% portfolio_reference indicator.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif indicator.application %}{% portfolio_reference indicator.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif indicator.configuration_item %}{% portfolio_reference indicator.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif indicator.service %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' indicator.service.pk %}{% endscope_link %}">{{ indicator.service.name }}</a>{% endmodule_link %}{% elif indicator.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' indicator.process.pk %}{% endscope_link %}">{{ indicator.process }}</a>{% endmodule_link %}{% elif indicator.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' indicator.contract.pk %}{% endscope_link %}">{{ indicator.contract.display_number }}</a>{% endmodule_link %}{% elif indicator.institutional_objective %}{% translate "Organizational objective" %} {{ indicator.institutional_objective.code }}{% else %}{% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' indicator.objective.pk %}{% endscope_link %}">{{ indicator.objective }}</a>{% endmodule_link %}{% endif %}</dd></div>
-    <div class="detail-field-wide"><dt>{% translate "Method of calculation" %}</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div>
-    <div class="detail-field-wide"><dt>{% translate "Rule of Deduction" %}</dt><dd class="preline">{{ indicator.deduction_rule|default:_("Not applicable") }}</dd></div>
+    <div>
+      <dt>{% translate "Scope" %}</dt>
+      <dd>
+        {% if indicator.product %}{% portfolio_reference indicator.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+        {% elif indicator.application %}{% portfolio_reference indicator.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+        {% elif indicator.configuration_item %}{% portfolio_reference indicator.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+        {% elif indicator.service %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' indicator.service.pk %}{% endscope_link %}">{{ indicator.service.name }}</a>{% endmodule_link %}
+        {% elif indicator.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' indicator.process.pk %}{% endscope_link %}">{{ indicator.process }}</a>{% endmodule_link %}
+        {% elif indicator.contract %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' indicator.contract.pk %}{% endscope_link %}">{{ indicator.contract.display_number }}</a>{% endmodule_link %}
+        {% elif indicator.institutional_objective %}{% translate "Organizational objective" %} {{ indicator.institutional_objective.code }}
+        {% else %}{% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' indicator.objective.pk %}{% endscope_link %}">{{ indicator.objective }}</a>{% endmodule_link %}
+        {% endif %}
+      </dd>
+    </div>
+    <div class="detail-field-wide">
+      <dt>{% translate "Method of calculation" %}</dt>
+      <dd class="preline">{{ indicator.calculation_method }}</dd>
+    </div>
+    <div class="detail-field-wide">
+      <dt>{% translate "Rule of Deduction" %}</dt>
+      <dd class="preline">{{ indicator.deduction_rule|default:_("Not applicable") }}</dd>
+    </div>
   </dl>
 </section>
 
@@ -43,17 +79,36 @@
   <h2>{% translate "Measurements" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table align-middle">
-      <thead><tr><th>{% translate "Period" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Result" %}</th><th>{% translate "Deduction" %}</th><th>{% translate "Source/evidence" %}</th><th>{% translate "Origin of approval" %}</th><th>{% translate "Status" %}</th><th>{% translate "Actions" %}</th></tr></thead>
+      <thead>
+        <tr>
+          <th>{% translate "Period" %}</th>
+          <th>{% translate "Amount" %}</th>
+          <th>{% translate "Result" %}</th>
+          <th>{% translate "Deduction" %}</th>
+          <th>{% translate "Source/evidence" %}</th>
+          <th>{% translate "Origin of approval" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th>{% translate "Actions" %}</th>
+        </tr>
+      </thead>
       <tbody>
         {% for item in measurements %}
           <tr>
             <td data-label="{% translate "Period" %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</td>
             <td data-label="{% translate "Amount" %}">{{ item.actual_value }} {{ indicator.unit_of_measure.display_label }}</td>
-            <td data-label="{% translate "Result" %}"><span class="ui-badge ui-tone-{{ item.result|status_class }}">{{ item.result_label }}</span></td>
+            <td data-label="{% translate "Result" %}">
+              <span class="ui-badge ui-tone-{{ item.result|status_class }}">{{ item.result_label }}</span>
+            </td>
             <td data-label="{% translate "Deduction" %}">{{ item.deduction_amount|money }}</td>
-            <td data-label="{% translate "Source/evidence" %}">{% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" %}</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}</td>
-            <td data-label="{% translate "Origin of approval" %}">{% if item.source_monitoring_period_id %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}{% endscope_link %}">{% translate "Follow-up period" %}</a>{% endmodule_link %}{% else %}{% translate "Individual flow" %}{% endif %}</td>
-            <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.legacy_unplanned %}<small class="block">{% translate "Record prior to integrated planning; plan the next measurements." %}</small>{% endif %}</td>
+            <td data-label="{% translate "Source/evidence" %}">
+              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" %}</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}
+            </td>
+            <td data-label="{% translate "Origin of approval" %}">
+              {% if item.source_monitoring_period_id %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}{% endscope_link %}">{% translate "Follow-up period" %}</a>{% endmodule_link %}{% else %}{% translate "Individual flow" %}{% endif %}
+            </td>
+            <td data-label="{% translate "Status" %}">
+              <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.legacy_unplanned %}<small class="block">{% translate "Record prior to integrated planning; plan the next measurements." %}</small>{% endif %}
+            </td>
             <td data-label="{% translate "Actions" %}">
               {% url 'management:measurement-edit' indicator.pk item.pk as edit_url %}
               {% url 'management:measurement-submit' item.pk as submit_url %}
@@ -64,7 +119,11 @@
             </td>
           </tr>
           {% if item.return_reason %}
-            <tr class="workflow-note-row"><td colspan="8"><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% if item.returned_by %} · {{ item.returned_by.get_full_name|default:item.returned_by.username }}{% endif %}</td></tr>
+            <tr class="workflow-note-row">
+              <td colspan="8">
+                <strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% if item.returned_by %} · {{ item.returned_by.get_full_name|default:item.returned_by.username }}{% endif %}
+              </td>
+            </tr>
           {% endif %}
         {% empty %}
           <tr><td colspan="8">{% translate "No recorded measurements." %}</td></tr>
@@ -77,7 +136,16 @@
 <section class="panel mt-4">
   <div class="panel-heading"><h2>{% translate "Strategic/Tactic IT Plan Commitments" %}</h2></div>
   {% for item in commitments %}
-    <div class="version-row"><div class="flex justify-between gap-4"><div><strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual Meta" %} {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· time limit" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span></div><div>{% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open Plan" %}</a>{% endmodule_link %}</div></div></div>
+    <div class="version-row">
+      <div class="flex justify-between gap-4">
+        <div>
+          <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual Meta" %} {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· time limit" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
+        </div>
+        <div>
+          {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open Plan" %}</a>{% endmodule_link %}
+        </div>
+      </div>
+    </div>
   {% empty %}<p>{% translate "This indicator has not yet been assumed as a commitment to a plan." %}</p>{% endfor %}
 </section>
 {% endblock %}

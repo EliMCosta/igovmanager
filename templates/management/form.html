@@ -6,7 +6,16 @@
 {% block content %}
 {% include "management/_catalog_version_heading.html" %}
 <div class="content-heading">
-  <div><h1>{{ title }}</h1><p>{% if description %}{{ description }} {% endif %} {% translate "Required fields are marked with an asterisk (*)." %}</p>{% if heading_links %}<p>{% for link in heading_links %}{% module_link link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>{% endmodule_link %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}</div>
+  <div>
+    <h1>{{ title }}</h1>
+    <p>
+      {% if description %}{{ description }} {% endif %} {% translate "Required fields are marked with an asterisk (*)." %}</p>
+    {% if heading_links %}
+    <p>
+      {% for link in heading_links %}{% module_link link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>{% endmodule_link %}{% if not forloop.last %} · {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+  </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
@@ -21,8 +30,19 @@
     <p data-measurement-error role="alert" hidden>{% translate "Could not load measurements. Check the month and try again before saving." %}</p>
     {% endif %}
     {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
-    {% if deduction_rows %}<div class="ui-alert ui-alert-info"><strong>{% translate "Deductions by measurement (saved values)" %}</strong><ul>{% for row in deduction_rows %}<li>{{ row.measurement.indicator.code }}: {{ row.applied|money }}{% if row.percent is not None %} — {% blocktranslate with percent=row.percent %}band {{ percent }}% of the gross value{% endblocktranslate %}{% if row.override %} ({% translate "typed amount overrides the band" %}){% endif %}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
-    {% if contract_review_form %}<div class="ui-alert ui-alert-warning" data-unmeasured-indicators{% if not unmeasured_indicators %} hidden{% endif %}><strong>{% translate "Active indicators without an approved measurement for this month:" %}</strong> <span>{% for item in unmeasured_indicators %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
+    {% if deduction_rows %}
+    <div class="ui-alert ui-alert-info">
+      <strong>{% translate "Deductions by measurement (saved values)" %}</strong>
+      <ul>
+        {% for row in deduction_rows %}<li>{{ row.measurement.indicator.code }}: {{ row.applied|money }}{% if row.percent is not None %} — {% blocktranslate with percent=row.percent %}band {{ percent }}% of the gross value{% endblocktranslate %}{% if row.override %} ({% translate "typed amount overrides the band" %}){% endif %}{% endif %}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {% if contract_review_form %}
+    <div class="ui-alert ui-alert-warning" data-unmeasured-indicators{% if not unmeasured_indicators %} hidden{% endif %}>
+      <strong>{% translate "Active indicators without an approved measurement for this month:" %}</strong> <span>{% for item in unmeasured_indicators %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+    </div>
+    {% endif %}
     {% include "management/_form_errors.html" %}
     <div class="form-sections-layout">
       {% if layout.sections|length > 1 %}

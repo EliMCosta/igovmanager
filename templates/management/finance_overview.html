@@ -3,22 +3,62 @@
 {% block title %}{% translate "Budget and finance" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1>{% translate "Budget and finance" %}</h1><p class="page-header-description">{% translate "IT appropriations, their execution from commitment to payment, and the projected accrual and cash flow. Personnel costs are managed elsewhere." %}</p></div>
+  <div class="page-header-main">
+    <h1>{% translate "Budget and finance" %}</h1>
+    <p class="page-header-description">{% translate "IT appropriations, their execution from commitment to payment, and the projected accrual and cash flow. Personnel costs are managed elsewhere." %}</p>
+  </div>
   <div class="page-header-actions">{% include "management/_finance_year.html" %}</div>
 </header>
 {% include "management/_finance_tabs.html" %}
 <div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3"><article class="metric-card compact"><span>{% translate "Authorized" %}</span><strong class="metric-currency">{{ totals.authorized|money }}</strong></article></div>
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3"><article class="metric-card compact"><span>{% translate "Committed" %}</span><strong class="metric-currency">{{ totals.committed|money }}</strong></article></div>
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3"><article class="metric-card compact"><span>{% translate "Paid" %}</span><strong class="metric-currency">{{ totals.paid|money }}</strong></article></div>
-  <div class="col-span-12 sm:col-span-6 xl:col-span-3"><article class="metric-card compact{% if totals.available < 0 %} metric-attention{% endif %}"><span>{% translate "Available to commit" %}</span><strong class="metric-currency">{{ totals.available|money }}</strong></article></div>
+  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+    <article class="metric-card compact">
+      <span>{% translate "Authorized" %}</span><strong class="metric-currency">{{ totals.authorized|money }}</strong>
+    </article>
+  </div>
+  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+    <article class="metric-card compact">
+      <span>{% translate "Committed" %}</span><strong class="metric-currency">{{ totals.committed|money }}</strong>
+    </article>
+  </div>
+  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+    <article class="metric-card compact">
+      <span>{% translate "Paid" %}</span><strong class="metric-currency">{{ totals.paid|money }}</strong>
+    </article>
+  </div>
+  <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+    <article class="metric-card compact{% if totals.available < 0 %} metric-attention{% endif %}">
+      <span>{% translate "Available to commit" %}</span><strong class="metric-currency">{{ totals.available|money }}</strong>
+    </article>
+  </div>
 </div>
 <section class="panel mb-4"><h2>{% translate "Execution of the fiscal year" %}</h2>
-{% if has_appropriations %}<dl class="detail-grid"><div><dt>{% translate "Initial" %}</dt><dd>{{ totals.initial|money }}</dd></div><div><dt>{% translate "Movements" %}</dt><dd>{{ totals.movements|money }}</dd></div><div><dt>{% translate "Planned in the plans in force" %}</dt><dd>{{ totals.planned|money }}</dd></div><div><dt>{% translate "Recognized (accrued)" %}</dt><dd>{{ totals.settled|money }}</dd></div></dl>
+{% if has_appropriations %}
+<dl class="detail-grid">
+  <div>
+    <dt>{% translate "Initial" %}</dt>
+    <dd>{{ totals.initial|money }}</dd>
+  </div>
+  <div>
+    <dt>{% translate "Movements" %}</dt>
+    <dd>{{ totals.movements|money }}</dd>
+  </div>
+  <div>
+    <dt>{% translate "Planned in the plans in force" %}</dt>
+    <dd>{{ totals.planned|money }}</dd>
+  </div>
+  <div>
+    <dt>{% translate "Recognized (accrued)" %}</dt>
+    <dd>{{ totals.settled|money }}</dd>
+  </div>
+</dl>
 {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") message=_("Record the authorized credit to follow its commitment and payment.") variant="compact" %}{% endif %}
 </section>
 <section class="panel"><h2>{% translate "Attention" %}</h2>
-{% if alerts %}<ul class="ui-alert ui-alert-warning">{% for alert in alerts %}<li>{% if alert.kind == 'appropriation' %}{% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% elif alert.object %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% else %}{{ alert.message }}{% endif %}</li>{% endfor %}</ul>
+{% if alerts %}
+<ul class="ui-alert ui-alert-warning">
+  {% for alert in alerts %}<li>{% if alert.kind == 'appropriation' %}{% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% elif alert.object %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' alert.object.pk %}{% endscope_link %}">{{ alert.message }}</a>{% endmodule_link %}{% else %}{{ alert.message }}{% endif %}</li>{% endfor %}
+</ul>
 {% else %}<p>{% translate "No overdue payments, commitment shortfalls or appropriations exceeded." %}</p>{% endif %}
 </section>
 {% endblock %}

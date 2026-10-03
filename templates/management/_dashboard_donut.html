@@ -1,7 +1,10 @@
 {% load i18n govtic %}
 <section class="panel dashboard-chart-panel h-full" aria-labelledby="{{ chart_id }}-title">
   <div class="panel-heading">
-    <div><span class="eyebrow text-primary">{{ chart.eyebrow }}</span><h2 id="{{ chart_id }}-title">{{ chart.title }}</h2></div>
+    <div>
+      <span class="eyebrow text-primary">{{ chart.eyebrow }}</span>
+      <h2 id="{{ chart_id }}-title">{{ chart.title }}</h2>
+    </div>
     {% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{% translate "View all" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
   </div>
   {% if chart.total %}
@@ -16,6 +19,8 @@
       </ul>
     </div>
   {% else %}
-    <div class="empty-state dashboard-chart-empty">{% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{{ chart.empty }}</a>{% endmodule_link %}</div>
+    <div class="empty-state dashboard-chart-empty">
+      {% module_link chart.url %}<a href="{% scope_link %}{{ chart.url }}{% endscope_link %}">{{ chart.empty }}</a>{% endmodule_link %}
+    </div>
   {% endif %}
 </section>

@@ -33,15 +33,24 @@
 <section class="panel mb-4" aria-labelledby="institutional-context-title">
   <h2 id="institutional-context-title">{% translate "Institutional context" %}</h2>
   <p class="text-muted">{% translate "Authorized shared information, counted separately from local results." %}</p>
-  <ul>{% for row in institutional_context %}<li><a href="{{ row.url }}">{{ row.label }}</a> · {{ row.count }}</li>{% endfor %}</ul>
+  <ul>
+    {% for row in institutional_context %}<li><a href="{{ row.url }}">{{ row.label }}</a> · {{ row.count }}</li>{% endfor %}
+  </ul>
 </section>
 {% endif %}
 <section class="mb-4" aria-labelledby="group-work-title">
-  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{{ overview_label }}</span><h2 id="group-work-title">{% translate "Quick access" %}</h2></div></div>
+  <div class="dashboard-section-heading">
+    <div>
+      <span class="eyebrow text-primary">{{ overview_label }}</span>
+      <h2 id="group-work-title">{% translate "Quick access" %}</h2>
+    </div>
+  </div>
   <div class="grid grid-cols-12 gap-4">
   {% for group in management_sidebar %}{% if group.key == overview_section %}
     {% for item in group.items %}{% if not item.active %}
-      <a class="settings-card dashboard-shortcut col-span-12 sm:col-span-6 lg:col-span-4" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{% if item.icon %}<span class="settings-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg></span>{% endif %}<h3>{{ item.label }}</h3></a>
+      <a class="settings-card dashboard-shortcut col-span-12 sm:col-span-6 lg:col-span-4" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{% if item.icon %}<span class="settings-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg></span>{% endif %}
+      <h3>{{ item.label }}</h3>
+      </a>
     {% endif %}{% endfor %}
   {% endif %}{% endfor %}
   </div>

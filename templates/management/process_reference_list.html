@@ -2,19 +2,44 @@
 {% load i18n %}
 {% block title %}{% translate "Platform workflows" %}{% endblock %}
 {% block content %}
-<header class="page-header"><div class="page-header-main"><span class="page-header-eyebrow">{% translate "Processes" %}</span><h1>{% translate "Platform workflows" %}</h1><p>{% translate "Explore the processes implemented by GovTIC, then adopt them into your unit to assign responsibility and monitor performance." %}</p></div></header>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Processes" %}</span>
+    <h1>{% translate "Platform workflows" %}</h1>
+    <p>{% translate "Explore the processes implemented by GovTIC, then adopt them into your unit to assign responsibility and monitor performance." %}</p>
+  </div>
+</header>
 {% include "management/_process_catalog_tabs.html" %}
 <p class="text-muted mb-4">{% translate "Category → Process group → Process → Activity → Task" %} · {% translate "GovTIC reference" %} {{ reference_version }}</p>
 <form method="get" class="panel mb-4 flex flex-wrap gap-4 items-end" role="search">{% scope_fields %}
-  <div><label for="reference-search">{% translate "Search workflows" %}</label><input id="reference-search" class="ui-input" type="search" name="q" value="{{ query }}"></div>
-  <div><label for="reference-category">{% translate "Category" %}</label><select id="reference-category" class="ui-input" name="category"><option value="">{% translate "All categories" %}</option>{% for category in categories %}<option value="{{ category.key }}"{% if category_key == category.key %} selected{% endif %}>{{ category.code }} · {{ category.name }}</option>{% endfor %}</select></div>
+  <div>
+    <label for="reference-search">{% translate "Search workflows" %}</label><input id="reference-search" class="ui-input" type="search" name="q" value="{{ query }}">
+  </div>
+  <div>
+    <label for="reference-category">{% translate "Category" %}</label><select id="reference-category" class="ui-input" name="category"><option value="">{% translate "All categories" %}</option>{% for category in categories %}<option value="{{ category.key }}"{% if category_key == category.key %} selected{% endif %}>{{ category.code }} · {{ category.name }}</option>{% endfor %}</select>
+  </div>
   <button class="ui-button ui-button-primary">{% translate "Search" %}</button><a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "Clear filters" %}</a>
 </form>
 <p class="mb-4">{% translate "Processes" %}: {{ process_count }}</p>
 {% regroup groups by category.key as categories_grouped %}
 {% for category_group in categories_grouped %}
-<section class="panel mb-4"><h2><a href="{% scope_link %}{% url 'management:process-reference-detail' category_group.grouper %}{% endscope_link %}">{{ category_group.list.0.category.code }} · {{ category_group.list.0.category.name }}</a></h2>
-{% for row in category_group.list %}<div class="mt-4"><h3><a href="{% scope_link %}{% url 'management:process-reference-detail' row.group.key %}{% endscope_link %}">{{ row.group.code }} · {{ row.group.name }}</a></h3><ul class="mt-2">{% for entry in row.processes %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' entry.key %}{% endscope_link %}">{{ entry.code }} · {{ entry.name }}</a><p class="text-muted">{{ entry.description }}</p></li>{% endfor %}</ul></div>{% endfor %}</section>
+<section class="panel mb-4">
+  <h2>
+    <a href="{% scope_link %}{% url 'management:process-reference-detail' category_group.grouper %}{% endscope_link %}">{{ category_group.list.0.category.code }} · {{ category_group.list.0.category.name }}</a>
+  </h2>
+{% for row in category_group.list %}
+<div class="mt-4">
+  <h3>
+    <a href="{% scope_link %}{% url 'management:process-reference-detail' row.group.key %}{% endscope_link %}">{{ row.group.code }} · {{ row.group.name }}</a>
+  </h3>
+  <ul class="mt-2">
+    {% for entry in row.processes %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' entry.key %}{% endscope_link %}">{{ entry.code }} · {{ entry.name }}</a>
+    <p class="text-muted">{{ entry.description }}</p>
+    </li>{% endfor %}
+  </ul>
+</div>
+{% endfor %}
+</section>
 {% empty %}<section class="panel"><p>{% translate "No workflows match these filters." %}</p></section>{% endfor %}
 {% endblock %}
 {% block local_navigation %}{% endblock %}

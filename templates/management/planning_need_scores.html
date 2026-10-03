@@ -3,21 +3,53 @@
 {% block title %}{% translate "Score needs" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{{ campaign.title }}</span><h1 id="need-scores-heading">{% translate "Score needs" %}</h1><p class="page-header-description">{% translate "Score each accepted need from 0 to 5 on every criterion. Rows you leave blank are not saved; a row with an error keeps what you typed." %}</p></div>
-  <div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to needs" %}</a></div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ campaign.title }}</span>
+    <h1 id="need-scores-heading">{% translate "Score needs" %}</h1>
+    <p class="page-header-description">{% translate "Score each accepted need from 0 to 5 on every criterion. Rows you leave blank are not saved; a row with an error keeps what you typed." %}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to needs" %}</a>
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% if hidden_needs %}<div class="ui-alert ui-alert-secondary" role="status">{% blocktranslate count count=hidden_needs %}{{ count }} accepted need has restricted visibility and must be scored by someone who can see it.{% plural %}{{ count }} accepted needs have restricted visibility and must be scored by someone who can see them.{% endblocktranslate %}</div>{% endif %}
-{% if unscored %}<div class="ui-alert ui-alert-warning" role="status">{% blocktranslate count count=unscored %}{{ count }} need still lacks scores.{% plural %}{{ count }} needs still lack scores.{% endblocktranslate %}</div>{% endif %}
+{% if hidden_needs %}
+<div class="ui-alert ui-alert-secondary" role="status">{% blocktranslate count count=hidden_needs %}{{ count }} accepted need has restricted visibility and must be scored by someone who can see it.{% plural %}{{ count }} accepted needs have restricted visibility and must be scored by someone who can see them.{% endblocktranslate %}</div>
+{% endif %}
+{% if unscored %}
+<div class="ui-alert ui-alert-warning" role="status">{% blocktranslate count count=unscored %}{{ count }} need still lacks scores.{% plural %}{{ count }} needs still lack scores.{% endblocktranslate %}</div>
+{% endif %}
 {% if not criteria %}{% include "management/_empty_state.html" with icon="inbox" title=_("Define the prioritization criteria first.") variant="compact" %}{% else %}
 <form method="post">{% csrf_token %}
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-compact ui-table-sticky" aria-labelledby="need-scores-heading">
-    <thead><tr><th scope="col">{% translate "Need" %}</th>{% for criterion in criteria %}<th scope="col"><span title="{{ criterion.description }}">{{ criterion.name }}</span><small class="block text-muted">{% blocktranslate with weight=criterion.weight|floatformat:"-2" %}weight {{ weight }}{% endblocktranslate %}</small><small class="block text-muted font-normal">{{ criterion.description|truncatechars:90 }}</small></th>{% endfor %}</tr></thead>
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Need" %}</th>
+        {% for criterion in criteria %}
+        <th scope="col">
+          <span title="{{ criterion.description }}">{{ criterion.name }}</span><small class="block text-muted">{% blocktranslate with weight=criterion.weight|floatformat:"-2" %}weight {{ weight }}{% endblocktranslate %}</small><small class="block text-muted font-normal">{{ criterion.description|truncatechars:90 }}</small>
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
     <tbody>
-      {% for row in rows %}<tr id="need-{{ row.need.pk }}"><th scope="row"><strong>{{ row.need.code }}</strong> {{ row.need.title|truncatechars:60 }}<small class="block text-muted">{{ row.need.unit.code }}{% if not row.complete %} · {% translate "incomplete" %}{% endif %}</small></th>
-        {% for cell in row.cells %}<td><label class="sr-only" for="score-{{ row.need.pk }}-{{ cell.criterion.code }}">{{ row.need.code }} · {{ cell.criterion.name }}</label><input class="ui-input" id="score-{{ row.need.pk }}-{{ cell.criterion.code }}" type="number" min="0" max="5" step="1" name="score_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.value }}"{% if not editable %} disabled{% endif %}><label class="sr-only" for="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}">{% translate "Justification of note" %}</label><input class="ui-input mt-1" id="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}" name="rationale_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.rationale }}" placeholder="{% translate "Justification" %}"{% if not editable %} disabled{% endif %}></td>{% endfor %}
-      </tr>{% empty %}<tr><td colspan="{{ criteria|length|add:1 }}">{% translate "No accepted need yet." %}</td></tr>{% endfor %}
+      {% for row in rows %}
+      <tr id="need-{{ row.need.pk }}">
+        <th scope="row">
+          <strong>{{ row.need.code }}</strong> {{ row.need.title|truncatechars:60 }}<small class="block text-muted">{{ row.need.unit.code }}{% if not row.complete %} · {% translate "incomplete" %}{% endif %}</small>
+        </th>
+        {% for cell in row.cells %}
+        <td>
+          <label class="sr-only" for="score-{{ row.need.pk }}-{{ cell.criterion.code }}">{{ row.need.code }} · {{ cell.criterion.name }}</label><input class="ui-input" id="score-{{ row.need.pk }}-{{ cell.criterion.code }}" type="number" min="0" max="5" step="1" name="score_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.value }}"{% if not editable %} disabled{% endif %}><label class="sr-only" for="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}">{% translate "Justification of note" %}</label><input class="ui-input mt-1" id="rationale-{{ row.need.pk }}-{{ cell.criterion.code }}" name="rationale_{{ row.need.pk }}_{{ cell.criterion.code }}" value="{{ cell.rationale }}" placeholder="{% translate "Justification" %}"{% if not editable %} disabled{% endif %}>
+        </td>
+        {% endfor %}
+      </tr>
+      {% empty %}
+      <tr>
+      <td colspan="{{ criteria|length|add:1 }}">{% translate "No accepted need yet." %}</td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>

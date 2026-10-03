@@ -1,3 +1,39 @@
 {% load i18n govtic %}
-<section class="panel mt-4"><h2>{% translate "Commitments against available resources" %}</h2><p>{% translate "Capacity reserves ongoing operations first. Action effort is allocated to its planned start year; split multi-year work into annual actions. Budget totals use linked annual budget items." %}</p>
-<div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Budget and capacity position' %}"><table class="ui-table"><thead><tr><th>{% translate "Unit / year" %}</th><th>{% translate "Available budget" %}</th><th>{% translate "Committed budget" %}</th><th>{% translate "Remaining budget" %}</th><th>{% translate "Available person-days" %}</th><th>{% translate "Planned person-days" %}</th><th>{% translate "Assessment" %}</th></tr></thead><tbody>{% for item in resource_position %}<tr><td>{{ item.unit }} · {{ item.year }}</td><td>{{ item.budget|money }}</td><td>{{ item.allocated_budget|money }}</td><td>{{ item.budget_remaining|money }}</td><td>{{ item.capacity }}</td><td>{{ item.allocated_days }}</td><td>{% if item.overcommitted %}<strong class="text-danger">{% translate "Overcommitted" %}</strong>{% elif item.incomplete %}{% translate "Incomplete estimates or unallocated budget" %}{% else %}{% translate "Within recorded limits" %}{% endif %}</td></tr>{% empty %}<tr><td colspan="7">{% translate "No limits recorded. Resource feasibility has not been demonstrated." %}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel mt-4">
+  <h2>{% translate "Commitments against available resources" %}</h2>
+  <p>{% translate "Capacity reserves ongoing operations first. Action effort is allocated to its planned start year; split multi-year work into annual actions. Budget totals use linked annual budget items." %}</p>
+<div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Budget and capacity position' %}">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>{% translate "Unit / year" %}</th>
+        <th>{% translate "Available budget" %}</th>
+        <th>{% translate "Committed budget" %}</th>
+        <th>{% translate "Remaining budget" %}</th>
+        <th>{% translate "Available person-days" %}</th>
+        <th>{% translate "Planned person-days" %}</th>
+        <th>{% translate "Assessment" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in resource_position %}
+      <tr>
+        <td>{{ item.unit }} · {{ item.year }}</td>
+        <td>{{ item.budget|money }}</td>
+        <td>{{ item.allocated_budget|money }}</td>
+        <td>{{ item.budget_remaining|money }}</td>
+        <td>{{ item.capacity }}</td>
+        <td>{{ item.allocated_days }}</td>
+        <td>
+          {% if item.overcommitted %}<strong class="text-danger">{% translate "Overcommitted" %}</strong>{% elif item.incomplete %}{% translate "Incomplete estimates or unallocated budget" %}{% else %}{% translate "Within recorded limits" %}{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7">{% translate "No limits recorded. Resource feasibility has not been demonstrated." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</section>

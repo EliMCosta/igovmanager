@@ -22,14 +22,26 @@
 </div>
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-program-list-heading">
-    <thead><tr>{% sort_header "code" _("Code") %}{% sort_header "name" _("Program") %}<th>{% translate "Scope" %}</th><th>{% translate "Baseline" %}</th>{% sort_header "status" _("Status") %}<th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
+    <thead>
+      <tr>
+        {% sort_header "code" _("Code") %}{% sort_header "name" _("Program") %}
+        <th>{% translate "Scope" %}</th>
+        <th>{% translate "Baseline" %}</th>
+        {% sort_header "status" _("Status") %}
+        <th class="ui-cell-actions">{% translate "Actions" %}</th>
+      </tr>
+    </thead>
     <tbody>
       {% for item in programs %}
         <tr>
           <td>{{ item.code }}</td>
-          <td>{% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}</td>
+          <td>
+            {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}
+          </td>
           <td>{{ item.unit|default:_("Organizational") }}</td>
-          <td>{% if item.current_baseline %}r{{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}</td>
+          <td>
+            {% if item.current_baseline %}r{{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
+          </td>
           <td>{{ item.get_status_display }}</td>
           <td class="ui-cell-actions">
             {% if item.user_can_manage %}
@@ -40,7 +52,13 @@
             {% else %}—{% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No programs found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No program visible.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+      {% empty %}
+      <tr>
+        <td colspan="6">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No programs found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No program visible.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>

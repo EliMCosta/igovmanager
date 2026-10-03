@@ -3,14 +3,73 @@
 {% block title %}{% translate "Import financial entries" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1>{% translate "Import financial entries" %}</h1><p class="page-header-description">{% translate "Load commitments, recognized obligations, payments and reversals exported by the accounting system. Every row follows the same rules as the form; the file is imported only when all rows are accepted." %}</p></div>
+  <div class="page-header-main">
+    <h1>{% translate "Import financial entries" %}</h1>
+    <p class="page-header-description">{% translate "Load commitments, recognized obligations, payments and reversals exported by the accounting system. Every row follows the same rules as the form; the file is imported only when all rows are accepted." %}</p>
+  </div>
 </header>
 {% include "management/_finance_tabs.html" %}
-<div class="panel form-panel mb-4"><form method="post" enctype="multipart/form-data">{% csrf_token %}{% include "management/_form_errors.html" %}
-<p><label class="ui-field-label" for="{{ form.file.id_for_label }}">{{ form.file.label }}</label> {{ form.file }}</p>{% for error in form.file.errors %}<p class="text-danger" role="alert">{{ error }}</p>{% endfor %}
-<div class="flex gap-2"><button class="ui-button ui-button-secondary" type="submit" name="confirm" value="0">{% translate "Check file" %}</button><button class="ui-button ui-button-primary" type="submit" name="confirm" value="1">{% translate "Import" %}</button></div></form></div>
-{% if results is not None %}<section class="panel mb-4"><h2>{% translate "Result" %}</h2>{% if failed %}<p class="ui-alert ui-alert-danger" role="alert">{% translate "Nothing was imported. Correct the rows below and send the file again." %}</p>{% else %}<p class="ui-alert ui-alert-info" role="status">{% translate "All rows are valid. Send the file with Import to record them." %}</p>{% endif %}
-<div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Line" %}</th><th>{% translate "Type" %}</th><th>{% translate "Reference" %}</th><th class="text-end">{% translate "Amount" %}</th><th>{% translate "Result" %}</th></tr></thead><tbody>{% for result in results %}<tr><td>{{ result.line }}</td><td>{{ result.data.entry_type }}</td><td>{{ result.data.reference }}</td><td class="text-end">{{ result.data.amount }}</td><td>{% if result.error %}<span class="text-danger">{{ result.error }}</span>{% else %}{% translate "Valid" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
-<section class="panel"><h2>{% translate "Columns" %}</h2><p>{% translate "UTF-8 CSV separated by semicolons or commas. Required: entry_type, reference, occurred_on and amount." %}</p><dl class="detail-grid">{% for name, description in columns %}<div><dt><code>{{ name }}</code></dt><dd>{{ description }}</dd></div>{% endfor %}</dl></section>
+<div class="panel form-panel mb-4">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}{% include "management/_form_errors.html" %}
+<p>
+  <label class="ui-field-label" for="{{ form.file.id_for_label }}">{{ form.file.label }}</label> {{ form.file }}</p>
+{% for error in form.file.errors %}
+<p class="text-danger" role="alert">{{ error }}</p>
+{% endfor %}
+<div class="flex gap-2">
+  <button class="ui-button ui-button-secondary" type="submit" name="confirm" value="0">{% translate "Check file" %}</button><button class="ui-button ui-button-primary" type="submit" name="confirm" value="1">{% translate "Import" %}</button>
+</div>
+</form>
+</div>
+{% if results is not None %}
+<section class="panel mb-4">
+  <h2>{% translate "Result" %}</h2>
+  {% if failed %}
+  <p class="ui-alert ui-alert-danger" role="alert">{% translate "Nothing was imported. Correct the rows below and send the file again." %}</p>
+  {% else %}
+  <p class="ui-alert ui-alert-info" role="status">{% translate "All rows are valid. Send the file with Import to record them." %}</p>
+  {% endif %}
+<div data-scroll-region class="ui-table-scroll">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>{% translate "Line" %}</th>
+        <th>{% translate "Type" %}</th>
+        <th>{% translate "Reference" %}</th>
+        <th class="text-end">{% translate "Amount" %}</th>
+        <th>{% translate "Result" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for result in results %}
+      <tr>
+        <td>{{ result.line }}</td>
+        <td>{{ result.data.entry_type }}</td>
+        <td>{{ result.data.reference }}</td>
+        <td class="text-end">{{ result.data.amount }}</td>
+        <td>
+          {% if result.error %}<span class="text-danger">{{ result.error }}</span>{% else %}{% translate "Valid" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>{% translate "Columns" %}</h2>
+  <p>{% translate "UTF-8 CSV separated by semicolons or commas. Required: entry_type, reference, occurred_on and amount." %}</p>
+  <dl class="detail-grid">
+    {% for name, description in columns %}
+    <div>
+      <dt>
+        <code>{{ name }}</code>
+      </dt>
+      <dd>{{ description }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

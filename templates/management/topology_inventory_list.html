@@ -3,17 +3,87 @@
 {% block title %}{% translate "Topology Inventory" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Topology · Traceability" %}</span><h1>{% translate "Topology Inventory" %}</h1><p class="page-header-description">{% translate "We active and visible relationships that make up the indicators of the panel." %}</p></div>
-  <div class="page-header-actions">{% module_link "management:topology" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}">{% translate "Open graph" %}</a>{% endmodule_link %}</div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Topology · Traceability" %}</span>
+    <h1>{% translate "Topology Inventory" %}</h1>
+    <p class="page-header-description">{% translate "We active and visible relationships that make up the indicators of the panel." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% module_link "management:topology" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}">{% translate "Open graph" %}</a>{% endmodule_link %}
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   {% if inventory_type == 'nodes' %}
-    <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-label="{% translate "Topology nodes" %}"><thead><tr><th>{% translate "Node" %}</th><th>{% translate "Type" %}</th><th>{% translate "Unit" %}</th><th>{% translate "External origin" %}</th><th>{% translate "Status" %}</th></tr></thead><tbody>{% for item in page %}<tr><td data-label="{% translate "Node" %}">{% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.pk }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}</td><td data-label="{% translate "Type" %}">{{ item.get_kind_display }}</td><td data-label="{% translate "Unit" %}">{% record_coverage item %}</td><td data-label="{% translate "External origin" %}">{% if item.external_source %}{{ item.external_source }} · {{ item.external_id }}{% else %}{% translate "Local object" %}{% endif %}</td><td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-success">{% translate "Active" %}</span></td></tr>{% empty %}<tr><td colspan="5">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No active node found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No active node found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-label="{% translate "Topology nodes" %}">
+      <thead>
+        <tr>
+          <th>{% translate "Node" %}</th>
+          <th>{% translate "Type" %}</th>
+          <th>{% translate "Unit" %}</th>
+          <th>{% translate "External origin" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page %}
+        <tr>
+          <td data-label="{% translate "Node" %}">
+            {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.pk }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}
+          </td>
+          <td data-label="{% translate "Type" %}">{{ item.get_kind_display }}</td>
+          <td data-label="{% translate "Unit" %}">
+            {% record_coverage item %}
+          </td>
+          <td data-label="{% translate "External origin" %}">
+            {% if item.external_source %}{{ item.external_source }} · {{ item.external_id }}{% else %}{% translate "Local object" %}{% endif %}
+          </td>
+          <td data-label="{% translate "Status" %}">
+            <span class="ui-badge ui-tone-success">{% translate "Active" %}</span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5">
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No active node found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No active node found.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   {% else %}
-    <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-label="{% translate "Topology relationships" %}"><thead><tr><th>{% translate "Origin" %}</th><th>{% translate "Relationship" %}</th><th>{% translate "Destination" %}</th><th>{% translate "Notes" %}</th></tr></thead><tbody>{% for item in page %}<tr><td data-label="{% translate "Origin" %}">{% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.source_id }}{% endscope_link %}">{{ item.source.label }}</a>{% endmodule_link %}</td><td data-label="{% translate "Relationship" %}">{{ item.get_relation_display }}</td><td data-label="{% translate "Destination" %}">{% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.target_id }}{% endscope_link %}">{{ item.target.label }}</a>{% endmodule_link %}</td><td data-label="{% translate "Notes" %}">{{ item.notes|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible relationship found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible relationship found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-label="{% translate "Topology relationships" %}">
+      <thead>
+        <tr>
+          <th>{% translate "Origin" %}</th>
+          <th>{% translate "Relationship" %}</th>
+          <th>{% translate "Destination" %}</th>
+          <th>{% translate "Notes" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page %}
+        <tr>
+          <td data-label="{% translate "Origin" %}">
+            {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.source_id }}{% endscope_link %}">{{ item.source.label }}</a>{% endmodule_link %}
+          </td>
+          <td data-label="{% translate "Relationship" %}">{{ item.get_relation_display }}</td>
+          <td data-label="{% translate "Destination" %}">
+            {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.target_id }}{% endscope_link %}">{{ item.target.label }}</a>{% endmodule_link %}
+          </td>
+          <td data-label="{% translate "Notes" %}">{{ item.notes|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4">
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible relationship found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible relationship found.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   {% endif %}
 </div>
 {% include "management/_pagination.html" %}

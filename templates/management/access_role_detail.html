@@ -2,11 +2,64 @@
 {% load i18n %}
 {% block title %}{{ access_role.display_name }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Settings · roles and permissions" %}</span><h1>{{ access_role.display_name }}</h1><p><code>{{ access_role.code }}</code> · {{ access_role.protected|yesno:_("Standard Model, Custom role") }} · {{ access_role.active|yesno:_("Active, Inactive") }}</p></div><div class="flex gap-2">{% if can_clone_role %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:access-role-clone' access_role.code %}{% endscope_link %}">{% translate "Duplicate" %}</a>{% endif %}{% if can_update_role %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:access-role-edit' access_role.code %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}</div></div>
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{% translate "Settings · roles and permissions" %}</span>
+    <h1>{{ access_role.display_name }}</h1>
+    <p>
+      <code>{{ access_role.code }}</code> · {{ access_role.protected|yesno:_("Standard Model, Custom role") }} · {{ access_role.active|yesno:_("Active, Inactive") }}</p>
+  </div>
+  <div class="flex gap-2">
+    {% if can_clone_role %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:access-role-clone' access_role.code %}{% endscope_link %}">{% translate "Duplicate" %}</a>{% endif %}{% if can_update_role %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:access-role-edit' access_role.code %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}
+  </div>
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="grid grid-cols-12 gap-4"><div class="col-span-12 lg:col-span-7"><section class="panel h-full"><h2>{% translate "Responsibilities and permits" %}</h2><p class="detail-prose">{{ access_role.display_description|default:_("No description.") }}</p>{% for category,items in grouped_capabilities %}<h3 class="text-sm mt-4">{{ category }}</h3><ul>{% for item in items %}<li><strong>{{ item.name }}</strong><br><span class="text-muted">{{ item.description }}</span></li>{% endfor %}</ul>{% empty %}<div class="empty-state">{% translate "This role does not grant permissions." %}</div>{% endfor %}{% if access_role.active and can_deactivate_role %}<form method="post" action="{% scope_link %}{% url 'management:access-role-deactivate' access_role.code %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive mt-4" data-confirm="{% translate "Disable the role and interrupt all permissions granted by it?" %}">{% translate "Disable role" %}</button></form>{% endif %}</section></div>
-<div class="col-span-12 lg:col-span-5"><section class="panel h-full"><h2>{% translate "Preserved assignments" %}</h2><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "User" %}</th><th>{% translate "Scope" %}</th></tr></thead><tbody>{% for item in access_role.assignments.all %}<tr><td><a href="{% scope_link %}{% url 'management:user-detail' item.user_id %}{% endscope_link %}">{{ item.user.get_full_name|default:item.user.username }}</a></td><td>{{ item.unit.code|default:_("Global") }}</td></tr>{% empty %}<tr><td colspan="2">{% translate "No assignments." %}</td></tr>{% endfor %}</tbody></table></div></section></div></div>
+<div class="grid grid-cols-12 gap-4">
+  <div class="col-span-12 lg:col-span-7">
+    <section class="panel h-full">
+      <h2>{% translate "Responsibilities and permits" %}</h2>
+      <p class="detail-prose">{{ access_role.display_description|default:_("No description.") }}</p>
+      {% for category,items in grouped_capabilities %}
+      <h3 class="text-sm mt-4">{{ category }}</h3>
+      <ul>
+        {% for item in items %}<li><strong>{{ item.name }}</strong><br><span class="text-muted">{{ item.description }}</span></li>{% endfor %}
+      </ul>
+      {% empty %}
+      <div class="empty-state">{% translate "This role does not grant permissions." %}</div>
+      {% endfor %}{% if access_role.active and can_deactivate_role %}<form method="post" action="{% scope_link %}{% url 'management:access-role-deactivate' access_role.code %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive mt-4" data-confirm="{% translate "Disable the role and interrupt all permissions granted by it?" %}">{% translate "Disable role" %}</button></form>{% endif %}
+    </section>
+  </div>
+<div class="col-span-12 lg:col-span-5">
+  <section class="panel h-full">
+    <h2>{% translate "Preserved assignments" %}</h2>
+    <div data-scroll-region class="ui-table-scroll">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th>{% translate "User" %}</th>
+            <th>{% translate "Scope" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in access_role.assignments.all %}
+          <tr>
+            <td>
+              <a href="{% scope_link %}{% url 'management:user-detail' item.user_id %}{% endscope_link %}">{{ item.user.get_full_name|default:item.user.username }}</a>
+            </td>
+            <td>{{ item.unit.code|default:_("Global") }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="2">{% translate "No assignments." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+</div>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

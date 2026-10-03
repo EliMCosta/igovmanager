@@ -2,13 +2,63 @@
 {% load i18n %}
 {% load i18n %}{% load govtic %}{% block title %}{% translate "Continuity" %}{% endblock %}{% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1 id="management-continuity-list-heading">{% translate "Continuity" %}</h1><p class="page-header-description">{% translate "Strategies, plans, revisions and process and service exercises against the defined RTO/PPO." %}</p></div>
-  <div class="page-header-actions">{% if 'governance.continuity.create' in capabilities %}{% module_link "management:continuity-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:continuity-create' %}{% endscope_link %}">{% translate "New plan" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="page-header-main">
+    <h1 id="management-continuity-list-heading">{% translate "Continuity" %}</h1>
+    <p class="page-header-description">{% translate "Strategies, plans, revisions and process and service exercises against the defined RTO/PPO." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% if 'governance.continuity.create' in capabilities %}{% module_link "management:continuity-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:continuity-create' %}{% endscope_link %}">{% translate "New plan" %}</a>{% endmodule_link %}{% endif %}
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-continuity-list-heading"><thead><tr>{% sort_header "code" _("Code") %}{% sort_header "title" _("Plan") %}<th>{% translate "Scope" %}</th><th>{% translate "RTO/POR" %}</th><th>{% translate "Strategy" %}</th>{% sort_header "review" _("Next revision") "ui-cell-numeric" %}{% sort_header "status" _("Status") %}</tr></thead><tbody>{% for item in page %}<tr><td>{{ item.code }}</td><td>{% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}</td><td>{% if item.product %}{% portfolio_reference item.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif item.application %}{% portfolio_reference item.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif item.configuration_item %}{% portfolio_reference item.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif item.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.process.pk %}{% endscope_link %}">{{ item.process.name }}</a>{% endmodule_link %}{% else %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' item.service.pk %}{% endscope_link %}">{{ item.service.name }}</a>{% endmodule_link %}{% endif %}</td><td>{{ item.target.rto_hours|default:"—" }} {% translate "h/" %} {{ item.target.rpo_hours|default:"—" }} h</td><td>{{ item.strategy.label }}</td><td class="ui-cell-numeric">{% if item.review_overdue %}<span class="text-danger">{{ item.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}</td><td><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="7">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered plans.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered plans.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-continuity-list-heading">
+    <thead>
+      <tr>
+        {% sort_header "code" _("Code") %}{% sort_header "title" _("Plan") %}
+        <th>{% translate "Scope" %}</th>
+        <th>{% translate "RTO/POR" %}</th>
+        <th>{% translate "Strategy" %}</th>
+        {% sort_header "review" _("Next revision") "ui-cell-numeric" %}{% sort_header "status" _("Status") %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page %}
+      <tr>
+        <td>{{ item.code }}</td>
+        <td>
+          {% module_link "management:continuity-detail" %}<a href="{% scope_link %}{% url 'management:continuity-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
+        </td>
+        <td>
+          {% if item.product %}{% portfolio_reference item.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+          {% elif item.application %}{% portfolio_reference item.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+          {% elif item.configuration_item %}{% portfolio_reference item.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+          {% elif item.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' item.process.pk %}{% endscope_link %}">{{ item.process.name }}</a>{% endmodule_link %}
+          {% else %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' item.service.pk %}{% endscope_link %}">{{ item.service.name }}</a>{% endmodule_link %}
+          {% endif %}
+        </td>
+        <td>{{ item.target.rto_hours|default:"—" }} {% translate "h/" %} {{ item.target.rpo_hours|default:"—" }} h</td>
+        <td>{{ item.strategy.label }}</td>
+        <td class="ui-cell-numeric">
+          {% if item.review_overdue %}<span class="text-danger">{{ item.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        </td>
+        <td>
+          <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered plans.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered plans.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

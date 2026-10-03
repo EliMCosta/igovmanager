@@ -11,14 +11,25 @@
 <section class="page-container section-space">
   <div class="detail-panel">
     <div class="flex flex-wrap justify-between items-start gap-4">
-      <div><h2 class="text-lg">{% translate "Approved public version" %}</h2><p class="mb-0">{% translate "Published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}.</p></div>
+      <div>
+        <h2 class="text-lg">{% translate "Approved public version" %}</h2>
+        <p class="mb-0">{% translate "Published in" %} {{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }}.</p>
+      </div>
       <a class="ui-button ui-button-primary" href="{% url 'public:planning-download' snapshot.slug %}" title="{% translate "Download public PDF" %}" aria-label="{% translate "Download public PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download public PDF") %}</a>
     </div>
     <dl class="detail-grid mt-6">
       <div><dt>{% translate "Review" %}</dt><dd>{{ snapshot.payload.revision }}</dd></div>
       <div><dt>{% translate "Approval" %}</dt><dd>{{ snapshot.payload.approved_at|localized_date }}</dd></div>
-      <div><dt>{% translate "Duration" %}</dt><dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd></div>
-      <div><dt>{% translate "Snapshot Integrity" %}</dt><dd><code>{{ snapshot.payload.snapshot_sha256 }}</code></dd></div>
+      <div>
+        <dt>{% translate "Duration" %}</dt>
+        <dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Snapshot Integrity" %}</dt>
+        <dd>
+          <code>{{ snapshot.payload.snapshot_sha256 }}</code>
+        </dd>
+      </div>
     </dl>
     {% include "public/_planning_content.html" with payload=snapshot.payload only %}
     <h2 class="text-base mt-6">{% translate "Publication History" %}</h2>

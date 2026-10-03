@@ -24,7 +24,9 @@
     <button class="ui-button ui-button-primary" type="submit" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
   </form>
   {% if search_error %}<div class="ui-alert ui-alert-danger" role="alert">{{ search_error }}</div>{% endif %}
-  <p class="catalog-meta"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}{% if query %} <a href="?">{% translate "Clear Search" %}</a>{% endif %}</p>
+  <p class="catalog-meta">
+    <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}{% if query %} <a href="?">{% translate "Clear Search" %}</a>{% endif %}
+  </p>
   <div class="catalog-list catalog-comparison">
     {% for snapshot in snapshots %}
     <div>

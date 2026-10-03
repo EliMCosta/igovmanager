@@ -1,10 +1,12 @@
 {% load i18n l10n %}
 <section class="panel mb-4" aria-labelledby="sprint-report-title">
   <h2 id="sprint-report-title">{% translate "Sprint points" %}</h2>
-  <p>{% blocktranslate with committed=report.committed completed=report.completed %}{{ completed }} of {{ committed }} committed story points completed{% endblocktranslate %}{% if report.capacity != None %} · {% blocktranslate with capacity=report.capacity %}Capacity: {{ capacity }} points{% endblocktranslate %}{% if report.committed > report.capacity %} · <span class="project-text-overdue">{% translate "Commitment exceeds capacity" %}</span>{% endif %}{% endif %}{% if report.unestimated %} · {% blocktranslate count count=report.unestimated %}{{ count }} item without estimate{% plural %}{{ count }} items without estimate{% endblocktranslate %}{% endif %}</p>
+  <p>{% blocktranslate with committed=report.committed completed=report.completed %}{{ completed }} of {{ committed }} committed story points completed{% endblocktranslate %}{% if report.capacity != None %} · {% blocktranslate with capacity=report.capacity %}Capacity: {{ capacity }} points{% endblocktranslate %}{% if report.committed > report.capacity %} · <span class="project-text-overdue">{% translate "Commitment exceeds capacity" %}</span>{% endif %}{% endif %}{% if report.unestimated %} · {% blocktranslate count count=report.unestimated %}{{ count }} item without estimate{% plural %}{{ count }} items without estimate{% endblocktranslate %}{% endif %}
+  </p>
   {% if burndown %}
   <figure class="sprint-burndown">
-    <figcaption>{% translate "Burndown: remaining story points per day" %} <span class="sprint-burndown-key"><span class="sprint-burndown-actual-key" aria-hidden="true"></span>{% translate "Remaining" %} <span class="sprint-burndown-ideal-key" aria-hidden="true"></span>{% translate "Ideal" %}</span></figcaption>
+    <figcaption>{% translate "Burndown: remaining story points per day" %} <span class="sprint-burndown-key"><span class="sprint-burndown-actual-key" aria-hidden="true"></span>{% translate "Remaining" %} <span class="sprint-burndown-ideal-key" aria-hidden="true"></span>{% translate "Ideal" %}</span>
+    </figcaption>
     <svg viewBox="0 0 {{ burndown.width|unlocalize }} {{ burndown.height|unlocalize }}" role="img" aria-label="{% translate "Burndown chart; the table below lists the values." %}">
       <line class="sprint-burndown-axis" x1="{{ burndown.left|unlocalize }}" y1="{{ burndown.baseline|unlocalize }}" x2="{{ burndown.right|unlocalize }}" y2="{{ burndown.baseline|unlocalize }}"/>
       <text class="sprint-burndown-label" x="{{ burndown.left|unlocalize }}" y="{{ burndown.top|add:-10|unlocalize }}">{{ report.committed }}</text>
@@ -15,8 +17,26 @@
     </svg>
   </figure>
   <details><summary>{% translate "Burndown values" %}</summary>
-    <table class="ui-table"><thead><tr><th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Remaining" %}</th><th scope="col">{% translate "Ideal" %}</th></tr></thead>
-    <tbody>{% for day in report.burndown %}<tr><td>{{ day.date|date:"SHORT_DATE_FORMAT" }}</td><td>{% if day.remaining != None %}{{ day.remaining }}{% else %}—{% endif %}</td><td>{{ day.ideal }}</td></tr>{% endfor %}</tbody></table>
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Remaining" %}</th>
+          <th scope="col">{% translate "Ideal" %}</th>
+        </tr>
+      </thead>
+    <tbody>
+      {% for day in report.burndown %}
+      <tr>
+        <td>{{ day.date|date:"SHORT_DATE_FORMAT" }}</td>
+        <td>
+          {% if day.remaining != None %}{{ day.remaining }}{% else %}—{% endif %}
+        </td>
+        <td>{{ day.ideal }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
   </details>
   {% endif %}
 </section>

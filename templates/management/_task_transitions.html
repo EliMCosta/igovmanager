@@ -1,5 +1,6 @@
 {% load i18n %}
-<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Change status" %}</summary>
+<details class="workflow-action task-action" data-secondary-action>
+  <summary class="ui-button ui-button-secondary">{% translate "Change status" %}</summary>
 <div class="workflow-popover">
 {% for option in transitions %}
 {% if option.allowed %}

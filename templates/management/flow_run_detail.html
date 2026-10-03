@@ -1,17 +1,78 @@
 {% extends "management/base.html" %}{% load i18n %}
 {% block title %}{{ run.subject_label }}{% endblock %}
 {% block content %}
-<header class="page-header"><div class="page-header-main"><h1>{{ run.subject_label }}</h1><p>{{ run.template }} · {% translate "Started on" %} {{ run.started_on|date:"SHORT_DATE_FORMAT" }} {% translate "by" %} {% firstof run.owner.get_full_name run.owner.username %}</p></div><div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% url 'management:flow-run-list' %}">{% translate "Flows" %}</a>{% if subject_url %}<a class="ui-button ui-button-secondary" href="{{ subject_url }}">{% translate "Open record" %}</a>{% endif %}</div></header>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1>{{ run.subject_label }}</h1>
+    <p>{{ run.template }} · {% translate "Started on" %} {{ run.started_on|date:"SHORT_DATE_FORMAT" }} {% translate "by" %} {% firstof run.owner.get_full_name run.owner.username %}
+    </p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% url 'management:flow-run-list' %}">{% translate "Flows" %}</a>{% if subject_url %}<a class="ui-button ui-button-secondary" href="{{ subject_url }}">{% translate "Open record" %}</a>{% endif %}
+  </div>
+</header>
 {% if run.last_error %}<p class="panel" role="alert">{{ run.last_error }}</p>{% endif %}
 <section class="panel"><dl class="grid grid-cols-2 md:grid-cols-5 gap-4">
 <div><dt>{% translate "Schedule" %}</dt><dd>{% include "management/_flow_status_badge.html" %}</dd></div>
 <div><dt>{% translate "Target date" %}</dt><dd>{{ run.target_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div>
-<div><dt>{% if run.completed_on %}{% translate "Completed on" %}{% else %}{% translate "Projected end" %}{% endif %}</dt><dd>{{ run.completed_on|default:run.projected_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
+<div>
+  <dt>
+    {% if run.completed_on %}{% translate "Completed on" %}{% else %}{% translate "Projected end" %}{% endif %}
+  </dt>
+  <dd>{{ run.completed_on|default:run.projected_end|date:"SHORT_DATE_FORMAT" }}</dd>
+</div>
 <div><dt>{% translate "Planned end" %}</dt><dd>{{ run.baseline_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
-<div><dt>{% translate "Slack (working days)" %}</dt><dd>{% if slack is None %}—{% else %}{{ slack }}{% endif %}</dd></div>
+<div>
+  <dt>{% translate "Slack (working days)" %}</dt>
+  <dd>
+    {% if slack is None %}—{% else %}{{ slack }}{% endif %}
+  </dd>
+</div>
 </dl></section>
-<section class="panel mt-4"><div class="panel-heading"><h2>{% translate "Steps" %}</h2></div><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>#</th><th>{% translate "Step" %}</th><th>{% translate "Responsible" %}</th><th>{% translate "Status" %}</th><th>{% translate "Planned" %}</th><th>{% translate "Projected / actual" %}</th><th class="text-end">{% translate "Delay (working days)" %}</th></tr></thead><tbody>
-{% for row in rows %}{% with step=row.step task=row.step.task %}<tr><td>{{ step.position }}</td><td><a href="{% url 'management:task-detail' task.pk %}">{{ step.title }}</a>{% if step.predecessor_codes %}<div class="text-sm text-muted">{% translate "After" %} {{ step.predecessor_codes|join:", " }}</div>{% endif %}</td><td>{% firstof task.assignee.get_full_name task.assignee.username task.required_role task.required_capability "—" %}<div class="text-sm text-muted">{{ task.unit|default:"" }}</div></td><td>{{ task.get_status_display }}{% if row.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}</td><td>{{ step.baseline_start|date:"SHORT_DATE_FORMAT" }} – {{ step.baseline_end|date:"SHORT_DATE_FORMAT" }}</td><td>{{ step.projected_start|date:"SHORT_DATE_FORMAT" }} – {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}</td><td class="text-end">{% if row.deviation %}<span class="text-danger">+{{ row.deviation }}</span>{% else %}0{% endif %}</td></tr>{% endwith %}
+<section class="panel mt-4">
+  <div class="panel-heading">
+    <h2>{% translate "Steps" %}</h2>
+  </div>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{% translate "Step" %}</th>
+          <th>{% translate "Responsible" %}</th>
+          <th>{% translate "Status" %}</th>
+          <th>{% translate "Planned" %}</th>
+          <th>{% translate "Projected / actual" %}</th>
+          <th class="text-end">{% translate "Delay (working days)" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+{% for row in rows %}{% with step=row.step task=row.step.task %}
+<tr>
+  <td>{{ step.position }}</td>
+  <td>
+    <a href="{% url 'management:task-detail' task.pk %}">{{ step.title }}</a>{% if step.predecessor_codes %}
+    <div class="text-sm text-muted">{% translate "After" %} {{ step.predecessor_codes|join:", " }}</div>
+    {% endif %}
+  </td>
+  <td>
+    {% firstof task.assignee.get_full_name task.assignee.username task.required_role task.required_capability "—" %}
+    <div class="text-sm text-muted">{{ task.unit|default:"" }}</div>
+  </td>
+  <td>{{ task.get_status_display }}{% if row.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}
+  </td>
+  <td>{{ step.baseline_start|date:"SHORT_DATE_FORMAT" }} – {{ step.baseline_end|date:"SHORT_DATE_FORMAT" }}</td>
+  <td>{{ step.projected_start|date:"SHORT_DATE_FORMAT" }} – {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}</td>
+  <td class="text-end">
+    {% if row.deviation %}<span class="text-danger">+{{ row.deviation }}</span>{% else %}0{% endif %}
+  </td>
+</tr>
+{% endwith %}
 {% endfor %}</tbody></table></div></section>
-{% if can_operate %}<section class="panel mt-4"><h2 class="text-base">{% translate "Cancel flow" %}</h2><form method="post" action="{% url 'management:flow-run-cancel' run.pk %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-secondary">{% translate "Cancel flow and its open tasks" %}</button></form></section>{% endif %}
+{% if can_operate %}
+<section class="panel mt-4">
+  <h2 class="text-base">{% translate "Cancel flow" %}</h2>
+  <form method="post" action="{% url 'management:flow-run-cancel' run.pk %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-secondary">{% translate "Cancel flow and its open tasks" %}</button></form>
+</section>
+{% endif %}
 {% endblock %}

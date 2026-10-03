@@ -1,7 +1,38 @@
 {% extends 'management/base.html' %}
 {% load i18n semantic_versions %}
-{% load i18n %}{% block content %}<div class="content-heading"><div><h1>{% translate "Procedure ·" %} {{ test.name }}</h1><p>{{ test.program_control.control.code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p></div>{% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% translate "Back to control" %}</a>{% endmodule_link %}</div>
+{% load i18n %}{% block content %}
+<div class="content-heading">
+  <div>
+    <h1>{% translate "Procedure ·" %} {{ test.name }}</h1>
+    <p>{{ test.program_control.control.code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p>
+  </div>
+  {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% translate "Back to control" %}</a>{% endmodule_link %}
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% for revision in revisions|semver_order %}<section class="panel mb-4"><h2 class="text-base">{% translate "Review" %} {{ revision.semver }} · {{ revision.get_state_display }}</h2><p>{% translate "Prepared by:" %} {{ revision.author|default:_("Previous log") }} {% translate "· Reviewer:" %} {{ revision.reviewer|default:_("Unassigned") }}</p><dl><dt>{% translate "Objective" %}</dt><dd>{{ revision.objective }}</dd><dt>{% translate "Procedure" %}</dt><dd class="detail-prose">{{ revision.procedure }}</dd><dt>{% translate "Expected result" %}</dt><dd>{{ revision.expected_result }}</dd></dl>{% if revision.notes %}<div class="ui-alert ui-alert-info">{{ revision.notes }}</div>{% endif %}{% if revision.state == 'DRAFT' or revision.state == 'RETURNED' %}{% if revision.author_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="submit"><label for="reviewer-{{ revision.pk }}">{% translate "Internal reviewer" %}</label><select id="reviewer-{{ revision.pk }}" name="reviewer" required class="ui-select">{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Commit procedure" %}</button></form>{% endif %}{% elif revision.state == 'REVIEW' and revision.reviewer_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="approve"><button class="ui-button ui-button-primary">{% translate "Approving procedure" %}</button></form><form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="return"><label for="notes-{{ revision.pk }}">{% translate "Reason for return" %}</label><textarea id="notes-{{ revision.pk }}" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive">{% translate "Return" %}</button></form>{% endif %}</section>{% endfor %}{% if can_manage %}<details class="panel"><summary>{% translate "Prepare or update draft" %}</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Save Draft" %}</button></form></details>{% endif %}{% endblock %}
+{% for revision in revisions|semver_order %}
+<section class="panel mb-4">
+  <h2 class="text-base">{% translate "Review" %} {{ revision.semver }} · {{ revision.get_state_display }}</h2>
+  <p>{% translate "Prepared by:" %} {{ revision.author|default:_("Previous log") }} {% translate "· Reviewer:" %} {{ revision.reviewer|default:_("Unassigned") }}</p>
+  <dl>
+    <dt>{% translate "Objective" %}</dt>
+    <dd>{{ revision.objective }}</dd>
+    <dt>{% translate "Procedure" %}</dt>
+    <dd class="detail-prose">{{ revision.procedure }}</dd>
+    <dt>{% translate "Expected result" %}</dt>
+    <dd>{{ revision.expected_result }}</dd>
+  </dl>
+  {% if revision.notes %}
+  <div class="ui-alert ui-alert-info">{{ revision.notes }}</div>
+  {% endif %}{% if revision.state == 'DRAFT' or revision.state == 'RETURNED' %}{% if revision.author_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="submit"><label for="reviewer-{{ revision.pk }}">{% translate "Internal reviewer" %}</label><select id="reviewer-{{ revision.pk }}"
+      name="reviewer"
+      required
+      class="ui-select">{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Commit procedure" %}</button></form>{% endif %}{% elif revision.state == 'REVIEW' and revision.reviewer_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="approve"><button class="ui-button ui-button-primary">{% translate "Approving procedure" %}</button></form><form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="return"><label for="notes-{{ revision.pk }}">{% translate "Reason for return" %}</label><textarea id="notes-{{ revision.pk }}" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive">{% translate "Return" %}</button></form>{% endif %}
+</section>
+{% endfor %}{% if can_manage %}
+<details class="panel">
+  <summary>{% translate "Prepare or update draft" %}</summary>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Save Draft" %}</button></form>
+</details>
+{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

@@ -1,12 +1,48 @@
 {% extends "management/base.html" %}{% load i18n %}
 {% block title %}{% translate "Institutional calendar" %}{% endblock %}
 {% block content %}
-<header class="page-header"><div class="page-header-main"><h1>{% translate "Institutional calendar" %}</h1><p>{% translate "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project." %}</p></div><div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% url 'management:flow-template-list' %}">{% translate "Templates" %}</a></div></header>
+<header class="page-header">
+  <div class="page-header-main">
+    <h1>{% translate "Institutional calendar" %}</h1>
+    <p>{% translate "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project." %}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% url 'management:flow-template-list' %}">{% translate "Templates" %}</a>
+  </div>
+</header>
 <form method="post" class="panel">{% csrf_token %}<input type="hidden" name="operation" value="add">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Add day" %}</button></form>
 <form method="get" class="filter-bar"><label for="calendar-year">{% translate "Year" %}</label><input id="calendar-year" name="year" value="{{ year }}" class="ui-input" inputmode="numeric"><button class="ui-button ui-button-secondary">{% translate "Filter" %}</button></form>
-<section class="panel"><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Date" %}</th><th>{% translate "Description" %}</th><th>{% translate "Type" %}</th><th></th></tr></thead><tbody>
-{% for day in page_obj %}<tr><td>{{ day.date|date:"SHORT_DATE_FORMAT" }}</td><td>{{ day.label }}</td><td>{% if day.working %}{% translate "Working day" %}{% else %}{% translate "Non-working day" %}{% endif %}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="operation" value="remove"><input type="hidden" name="day" value="{{ day.pk }}"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Remove" %}</button></form></td></tr>
-{% empty %}<tr><td colspan="4">{% translate "No calendar exceptions: flows count Monday to Friday." %}</td></tr>{% endfor %}
+<section class="panel">
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>{% translate "Date" %}</th>
+          <th>{% translate "Description" %}</th>
+          <th>{% translate "Type" %}</th>
+          <th>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+{% for day in page_obj %}
+<tr>
+  <td>{{ day.date|date:"SHORT_DATE_FORMAT" }}</td>
+  <td>{{ day.label }}</td>
+  <td>
+    {% if day.working %}{% translate "Working day" %}{% else %}{% translate "Non-working day" %}{% endif %}
+  </td>
+  <td>
+    <form method="post">{% csrf_token %}<input type="hidden" name="operation" value="remove"><input type="hidden" name="day" value="{{ day.pk }}"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Remove" %}</button></form>
+  </td>
+</tr>
+{% empty %}
+<tr>
+  <td colspan="4">{% translate "No calendar exceptions: flows count Monday to Friday." %}</td>
+</tr>
+{% endfor %}
 </tbody></table></div></section>
-<nav aria-label="{% translate 'Pagination' %}">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&year={{ year|urlencode }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&year={{ year|urlencode }}">{% translate "Next" %}</a>{% endif %}</nav>
+<nav aria-label="{% translate 'Pagination' %}">
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&year={{ year|urlencode }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&year={{ year|urlencode }}">{% translate "Next" %}</a>{% endif %}
+</nav>
 {% endblock %}

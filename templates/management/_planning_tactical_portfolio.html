@@ -1,3 +1,29 @@
 {% load i18n govtic %}
-<section class="panel mb-4"><h2>{% translate "Portfolio by initiative type" %}</h2><p>{% translate "Structuring initiatives of the plan grouped by type. Classify each action to compare investment and effort across infrastructure, compliance, integration and other fronts." %}</p>
-<div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Portfolio by initiative type' %}"><table class="ui-table"><thead><tr><th>{% translate "Initiative type" %}</th><th>{% translate "Actions" %}</th><th>{% translate "Estimated cost" %}</th><th>{% translate "Estimated person-days" %}</th></tr></thead><tbody>{% for row in initiative_portfolio %}<tr><td>{% if row.type %}{{ row.type }}{% else %}<strong class="text-warning">{% translate "Unclassified" %}</strong>{% endif %}</td><td>{{ row.actions }}</td><td>{{ row.cost|money }}</td><td>{{ row.person_days }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel mb-4">
+  <h2>{% translate "Portfolio by initiative type" %}</h2>
+  <p>{% translate "Structuring initiatives of the plan grouped by type. Classify each action to compare investment and effort across infrastructure, compliance, integration and other fronts." %}</p>
+<div class="ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Portfolio by initiative type' %}">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>{% translate "Initiative type" %}</th>
+        <th>{% translate "Actions" %}</th>
+        <th>{% translate "Estimated cost" %}</th>
+        <th>{% translate "Estimated person-days" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in initiative_portfolio %}
+      <tr>
+        <td>
+          {% if row.type %}{{ row.type }}{% else %}<strong class="text-warning">{% translate "Unclassified" %}</strong>{% endif %}
+        </td>
+        <td>{{ row.actions }}</td>
+        <td>{{ row.cost|money }}</td>
+        <td>{{ row.person_days }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</section>

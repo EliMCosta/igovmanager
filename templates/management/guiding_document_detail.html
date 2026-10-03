@@ -4,8 +4,19 @@
 {% block title %}{{ item.code }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">{{ item.get_kind_display }} · {{ item.code }}</span><h1>{{ item.current_revision.title|default:item.code }}</h1><p>{{ item.unit|default:_("Organizational Scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p></div>
-  <div class="flex gap-2 flex-wrap">{% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:guiding-document-edit' item.pk %}{% endscope_link %}" title="{% translate "Edit Document" %}" aria-label="{% translate "Edit Document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Document") %}</a>{% endmodule_link %}{% endif %}{% if can_create_revision %}{% module_link "management:guiding-document-revision-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:guiding-document-revision-create' item.pk %}{% endscope_link %}">{% translate "New revision" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and item.visibility == 'PUBLISHABLE' and item.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}</div>
+  <div>
+    <span class="eyebrow text-primary">{{ item.get_kind_display }} · {{ item.code }}</span>
+    <h1>{{ item.current_revision.title|default:item.code }}</h1>
+    <p>{{ item.unit|default:_("Organizational Scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    {% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'management:guiding-document-edit' item.pk %}{% endscope_link %}"
+        title="{% translate "Edit Document" %}"
+        aria-label="{% translate "Edit Document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Document") %}</a>{% endmodule_link %}{% endif %}{% if can_create_revision %}{% module_link "management:guiding-document-revision-create" hide %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'management:guiding-document-revision-create' item.pk %}{% endscope_link %}">{% translate "New revision" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and item.visibility == 'PUBLISHABLE' and item.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post"
+        action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+  </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
@@ -14,20 +25,61 @@
 
 {% if display_revision %}
   <section class="panel mb-4">
-    <div class="panel-heading"><h2>{% if selected_revision %}{% translate "Selected revision ·" %} {{ selected_revision.revision }}{% else %}{% translate "Current approved revision" %}{% endif %}</h2><span class="ui-badge ui-tone-{{ display_revision.state|status_class }}">{% if display_revision.effective_status == 'EXPIRED' %}{% translate "Expired" %}{% else %}{{ display_revision.get_state_display }}{% endif %}</span></div>
+    <div class="panel-heading">
+      <h2>
+        {% if selected_revision %}{% translate "Selected revision ·" %} {{ selected_revision.revision }}{% else %}{% translate "Current approved revision" %}{% endif %}
+      </h2>
+      <span class="ui-badge ui-tone-{{ display_revision.state|status_class }}">{% if display_revision.effective_status == 'EXPIRED' %}{% translate "Expired" %}{% else %}{{ display_revision.get_state_display }}{% endif %}</span>
+    </div>
     <p class="lead detail-prose">{{ display_revision.summary }}</p>
-    <dl class="detail-grid"><div><dt>{% translate "Issuer/reference" %}</dt><dd>{{ display_revision.issuer }} · {{ display_revision.reference }}</dd></div><div><dt>{% translate "Jurisdiction" %}</dt><dd>{{ display_revision.jurisdiction|default:_("Not informed") }}</dd></div><div><dt>{% translate "Publication" %}</dt><dd>{{ display_revision.published_on|date:"SHORT_DATE_FORMAT"|default:_("Not informed") }}</dd></div><div><dt>{% translate "Duration" %}</dt><dd>{{ display_revision.effective_from|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ display_revision.effective_to|date:"SHORT_DATE_FORMAT"|default:_("Open-ended") }}</dd></div><div><dt>{% translate "Next revision" %}</dt><dd>{{ display_revision.next_review|date:"SHORT_DATE_FORMAT"|default:_("Undefined") }}</dd></div></dl>
-    {% if display_revision.content_hash %}<details class="mt-4"><summary>{% translate "Audit information" %}</summary><p class="text-sm mt-2">{% translate "The hash is an identifier calculated from the content, used to check if it has been changed." %}</p><p class="break-words">{% translate "Content hash:" %} <code>{{ display_revision.content_hash }}</code></p></details>{% endif %}
+    <dl class="detail-grid">
+      <div>
+        <dt>{% translate "Issuer/reference" %}</dt>
+        <dd>{{ display_revision.issuer }} · {{ display_revision.reference }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Jurisdiction" %}</dt>
+        <dd>{{ display_revision.jurisdiction|default:_("Not informed") }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Publication" %}</dt>
+        <dd>{{ display_revision.published_on|date:"SHORT_DATE_FORMAT"|default:_("Not informed") }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Duration" %}</dt>
+        <dd>{{ display_revision.effective_from|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ display_revision.effective_to|date:"SHORT_DATE_FORMAT"|default:_("Open-ended") }}</dd>
+      </div>
+      <div>
+        <dt>{% translate "Next revision" %}</dt>
+        <dd>{{ display_revision.next_review|date:"SHORT_DATE_FORMAT"|default:_("Undefined") }}</dd>
+      </div>
+    </dl>
+    {% if display_revision.content_hash %}
+    <details class="mt-4">
+      <summary>{% translate "Audit information" %}</summary>
+      <p class="text-sm mt-2">{% translate "The hash is an identifier calculated from the content, used to check if it has been changed." %}</p>
+      <p class="break-words">{% translate "Content hash:" %} <code>{{ display_revision.content_hash }}</code>
+      </p>
+    </details>
+    {% endif %}
   </section>
 {% endif %}
 
 <section class="panel">
-  <div class="panel-heading"><h2>{% if selected_revision %}{% translate "Content of the selected revision" %}{% else %}{% translate "Document reviews" %}{% endif %}</h2>{% if selected_revision %}{% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{% translate "View current revision and full history" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="panel-heading">
+    <h2>
+      {% if selected_revision %}{% translate "Content of the selected revision" %}{% else %}{% translate "Document reviews" %}{% endif %}
+    </h2>
+    {% if selected_revision %}{% module_link "management:guiding-document-detail" %}<a href="{% scope_link %}{% url 'management:guiding-document-detail' item.pk %}{% endscope_link %}">{% translate "View current revision and full history" %}</a>{% endmodule_link %}{% endif %}
+  </div>
   {% for revision in revisions|semver_order %}
     <details class="version-row" id="revision-{{ revision.pk }}"{% if selected_revision or revision.pk == item.current_revision_id or revision.state != 'SUPERSEDED' and revision.state != 'REVOKED' %} open{% endif %}>
-      <summary><strong>{% translate "Review" %} {{ revision.semver }} · {{ revision.title }}</strong> · {{ revision.get_state_display }}</summary>
+      <summary>
+        <strong>{% translate "Review" %} {{ revision.semver }} · {{ revision.title }}</strong> · {{ revision.get_state_display }}</summary>
       <div class="flex justify-between gap-4 flex-wrap">
-        <div><span class="block">{{ revision.get_state_display }}{% if revision.effective_status == 'EXPIRED' %} {% translate "· Expired" %}{% endif %}{% if revision.catalog_release %} {% translate "· catalog" %} {{ revision.catalog_release }}{% endif %}</span>{% if revision.workflow.is_in_review and revision.reviewer %}<small class="workflow-assignee inline-block mt-2">{% translate "Waiting" %} {{ revision.reviewer.get_full_name|default:revision.reviewer.username }}</small>{% endif %}</div>
+        <div>
+          <span class="block">{{ revision.get_state_display }}{% if revision.effective_status == 'EXPIRED' %} {% translate "· Expired" %}{% endif %}{% if revision.catalog_release %} {% translate "· catalog" %} {{ revision.catalog_release }}{% endif %}</span>{% if revision.workflow.is_in_review and revision.reviewer %}<small class="workflow-assignee inline-block mt-2">{% translate "Waiting" %} {{ revision.reviewer.get_full_name|default:revision.reviewer.username }}</small>{% endif %}
+        </div>
         <div class="flex gap-2 flex-wrap items-start">
           {% if revision.file %}{% module_link "management:guiding-document-revision-download" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:guiding-document-revision-download' revision.pk %}{% endscope_link %}" title="{% translate "Download PDF" %}" aria-label="{% translate "Download PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download PDF") %}</a>{% endmodule_link %}{% elif revision.url %}{% module_link revision.url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ revision.url }}{% endscope_link %}" rel="noopener">{% translate "Official source" %}</a>{% endmodule_link %}{% endif %}
           {% url 'management:guiding-document-revision-edit' item.pk revision.pk as edit_url %}
@@ -39,26 +91,133 @@
           {% if can_revoke and revision.state == 'APPROVED' %}{% module_link "management:guiding-document-revision-revoke" hide %}<form method="post" action="{% scope_link %}{% url 'management:guiding-document-revision-revoke' revision.pk %}{% endscope_link %}" class="sensitive-action-form">{% csrf_token %}<label class="sr-only" for="revoke-reason-{{ revision.pk }}">{% translate "Reason" %}</label><input id="revoke-reason-{{ revision.pk }}" class="ui-input" name="reason" placeholder="{% translate "Reason" %}" required><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the repeal of this review?" %}">{% translate "Repeal" %}</button></form>{% endmodule_link %}{% endif %}
         </div>
       </div>
-      {% if revision.return_reason %}<div class="ui-alert ui-alert-warning mt-4 mb-2"><strong>{% translate "Last return:" %}</strong> {{ revision.return_reason }}</div>{% endif %}
+      {% if revision.return_reason %}
+      <div class="ui-alert ui-alert-warning mt-4 mb-2">
+        <strong>{% translate "Last return:" %}</strong> {{ revision.return_reason }}</div>
+      {% endif %}
       <p class="mt-2 mb-1 detail-prose">{{ revision.summary }}</p>
       {% if item.kind == 'INSTITUTIONAL_PLAN' %}
         {% if revision.mission or revision.vision or revision.values %}
-        <dl class="detail-grid mt-4">{% if revision.mission %}<div class="detail-field-wide"><dt>{% translate "Mission" %}</dt><dd>{{ revision.mission }}</dd></div>{% endif %}{% if revision.vision %}<div class="detail-field-wide"><dt>{% translate "View" %}</dt><dd>{{ revision.vision }}</dd></div>{% endif %}{% if revision.values %}<div class="detail-field-wide"><dt>{% translate "Values" %}</dt><dd>{{ revision.values|linebreaksbr }}</dd></div>{% endif %}</dl>
+        <dl class="detail-grid mt-4">
+          {% if revision.mission %}
+          <div class="detail-field-wide">
+            <dt>{% translate "Mission" %}</dt>
+            <dd>{{ revision.mission }}</dd>
+          </div>
+          {% endif %}{% if revision.vision %}
+          <div class="detail-field-wide">
+            <dt>{% translate "View" %}</dt>
+            <dd>{{ revision.vision }}</dd>
+          </div>
+          {% endif %}{% if revision.values %}
+          <div class="detail-field-wide">
+            <dt>{% translate "Values" %}</dt>
+            <dd>{{ revision.values|linebreaksbr }}</dd>
+          </div>
+          {% endif %}
+        </dl>
         {% endif %}
-        <div class="mt-4"><div class="flex justify-between items-center"><strong>{% translate "Strategic themes or axes" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add Theme" %}</a>{% endmodule_link %}{% endif %}</div>
-        {% for theme in revision.ui_institutional_themes %}<div class="version-row"><strong>{{ theme.code }} — {{ theme.title }}</strong><p class="mb-1 detail-prose">{{ theme.description }}</p><small>{{ theme.get_visibility_display }}</small>{% if revision.workflow.can_change_content %}<div class="mt-2 flex gap-2">{% if revision.workflow.can_edit %}{% module_link "management:institutional-theme-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-edit' revision.pk theme.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-theme-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:institutional-theme-delete' theme.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this theme from the review?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</div>{% endif %}</div>{% empty %}<p class="text-muted mb-0">{% translate "No registered themes; organizational objectives appear without grouping." %}</p>{% endfor %}</div>
-        <div class="mt-4"><div class="flex justify-between items-center"><strong>{% translate "Organizational objectives and indicator targets" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add Organizational Goal" %}</a>{% endmodule_link %}{% endif %}</div>
+        <div class="mt-4">
+          <div class="flex justify-between items-center">
+            <strong>{% translate "Strategic themes or axes" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add Theme" %}</a>{% endmodule_link %}{% endif %}
+          </div>
+        {% for theme in revision.ui_institutional_themes %}
+        <div class="version-row">
+          <strong>{{ theme.code }} — {{ theme.title }}</strong>
+          <p class="mb-1 detail-prose">{{ theme.description }}</p>
+          <small>{{ theme.get_visibility_display }}</small>{% if revision.workflow.can_change_content %}
+          <div class="mt-2 flex gap-2">
+            {% if revision.workflow.can_edit %}{% module_link "management:institutional-theme-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-edit' revision.pk theme.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-theme-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:institutional-theme-delete' theme.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this theme from the review?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+        <p class="text-muted mb-0">{% translate "No registered themes; organizational objectives appear without grouping." %}</p>
+        {% endfor %}
+        </div>
+        <div class="mt-4">
+          <div class="flex justify-between items-center">
+            <strong>{% translate "Organizational objectives and indicator targets" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add Organizational Goal" %}</a>{% endmodule_link %}{% endif %}
+          </div>
         {% for theme, objectives in revision.ui_theme_groups %}
-          <h3 class="text-sm mt-4 mb-2">{% if theme %}{{ theme.code }} — {{ theme.title }}{% else %}{% translate "No Theme" %}{% endif %}</h3>
-          {% for objective in objectives %}<div class="version-row"><strong>{{ objective.code }} — {{ objective.title }}</strong><p class="mb-1 detail-prose">{{ objective.description }}</p><small>{% translate "Expected result:" %} {{ objective.expected_outcome }} · {{ objective.get_visibility_display }}</small>
-            {% if objective.ui_targets %}<div data-scroll-region class="ui-table-scroll mt-2"><table class="ui-table ui-table-compact align-middle mb-0"><thead><tr><th>{% translate "Indicator" %}</th><th>{% translate "Fiscal year" %}</th><th>{% translate "Reference value" %}</th><th>{% translate "Target" %}</th><th>{% translate "Last approved measurement" %}</th><th>{% translate "Progress" %}</th>{% if revision.workflow.can_change_content %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}</tr></thead><tbody>{% for row in objective.ui_targets %}<tr><td>{% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td><td>{{ row.target.fiscal_year }}</td><td>{{ row.target.baseline_value|default_if_none:"—" }}</td><td>{{ row.target.target_value }} {{ row.target.indicator.unit_of_measure.display_label }}</td><td>{% if row.measurement %}{{ row.measurement.actual_value }} ({{ row.measurement.period_end|date:"m/Y" }}){% else %}—{% endif %}</td><td>{% include "management/_key_result.html" with kr=row.summary %}</td>{% if revision.workflow.can_change_content %}<td class="text-end">{% if revision.workflow.can_edit %}{% module_link "management:institutional-target-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-target-edit' objective.pk row.target.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %} {% if revision.workflow.can_delete %}{% module_link "management:institutional-target-delete" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:institutional-target-delete' row.target.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this annual target?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+          <h3 class="text-sm mt-4 mb-2">
+            {% if theme %}{{ theme.code }} — {{ theme.title }}{% else %}{% translate "No Theme" %}{% endif %}
+          </h3>
+          {% for objective in objectives %}
+          <div class="version-row">
+            <strong>{{ objective.code }} — {{ objective.title }}</strong>
+            <p class="mb-1 detail-prose">{{ objective.description }}</p>
+            <small>{% translate "Expected result:" %} {{ objective.expected_outcome }} · {{ objective.get_visibility_display }}</small>
+            {% if objective.ui_targets %}
+            <div data-scroll-region class="ui-table-scroll mt-2">
+              <table class="ui-table ui-table-compact align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>{% translate "Indicator" %}</th>
+                    <th>{% translate "Fiscal year" %}</th>
+                    <th>{% translate "Reference value" %}</th>
+                    <th>{% translate "Target" %}</th>
+                    <th>{% translate "Last approved measurement" %}</th>
+                    <th>{% translate "Progress" %}</th>
+                    {% if revision.workflow.can_change_content %}
+                    <th>
+                      <span class="sr-only">{% translate "Actions" %}</span>
+                    </th>
+                    {% endif %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in objective.ui_targets %}
+                  <tr>
+                    <td>
+                      {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td>
+                    <td>{{ row.target.fiscal_year }}</td>
+                    <td>{{ row.target.baseline_value|default_if_none:"—" }}</td>
+                    <td>{{ row.target.target_value }} {{ row.target.indicator.unit_of_measure.display_label }}</td>
+                    <td>
+                      {% if row.measurement %}{{ row.measurement.actual_value }} ({{ row.measurement.period_end|date:"m/Y" }}){% else %}—{% endif %}
+                    </td>
+                    <td>
+                      {% include "management/_key_result.html" with kr=row.summary %}
+                    </td>
+                    {% if revision.workflow.can_change_content %}
+                    <td class="text-end">
+                      {% if revision.workflow.can_edit %}{% module_link "management:institutional-target-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-target-edit' objective.pk row.target.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %} {% if revision.workflow.can_delete %}{% module_link "management:institutional-target-delete" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:institutional-target-delete' row.target.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this annual target?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+                    </td>
+                    {% endif %}
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
             {% if objective.ui_projects %}<small class="block mt-1">{% translate "Linked projects:" %} {% for project in objective.ui_projects %}{{ project.code }} — {{ project.title }}{% if not forloop.last %}; {% endif %}{% endfor %}</small>{% endif %}
-            {% if revision.workflow.can_change_content or revision.workflow.can_create %}<div class="mt-2 flex gap-2">{% if revision.workflow.can_create %}{% module_link "management:institutional-target-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-target-create' objective.pk %}{% endscope_link %}">{% translate "Add annual target" %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_edit %}{% module_link "management:institutional-objective-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-objective-edit' revision.pk objective.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-objective-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:institutional-objective-delete' objective.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this organizational goal from the review?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</div>{% endif %}
+            {% if revision.workflow.can_change_content or revision.workflow.can_create %}
+            <div class="mt-2 flex gap-2">
+              {% if revision.workflow.can_create %}{% module_link "management:institutional-target-create" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+                  href="{% scope_link %}{% url 'management:institutional-target-create' objective.pk %}{% endscope_link %}">{% translate "Add annual target" %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_edit %}{% module_link "management:institutional-objective-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+                  href="{% scope_link %}{% url 'management:institutional-objective-edit' revision.pk objective.pk %}{% endscope_link %}"
+                  title="{% translate "Edit" %}"
+                  aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-objective-delete" hide %}<form method="post"
+                  action="{% scope_link %}{% url 'management:institutional-objective-delete' objective.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive"
+                  data-confirm="{% translate "Remove this organizational goal from the review?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+            </div>
+            {% endif %}
           </div>{% endfor %}
-        {% empty %}<p class="text-muted mb-0">{% translate "No organizational objective registered in this review." %}</p>{% endfor %}</div>
+        {% empty %}
+        <p class="text-muted mb-0">{% translate "No organizational objective registered in this review." %}</p>
+        {% endfor %}
+        </div>
       {% else %}<small>{{ revision.controls.count }} {% blocktranslate count count=revision.controls.count %}mapped SCF control{% plural %}mapped SCF controls{% endblocktranslate %}</small>{% endif %}
       {% if revision.submitted_by %}<small class="block">{% translate "SUBMITTED BY" %} {{ revision.submitted_by }} {% translate "ed" %} {{ revision.submitted_at|date:"SHORT_DATETIME_FORMAT" }}{% if revision.approved_by %} {% translate "· approved by" %} {{ revision.approved_by }} {% translate "ed" %} {{ revision.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</small>{% endif %}
-      {% if revision.source_sha256 %}<details class="mt-2"><summary>{% translate "Audit information" %}</summary><p class="text-sm mt-2">{% translate "SHA-256 is the hash of the source file, used to check its integrity." %}</p><p class="break-words">{% translate "Source hash:" %} <code>{{ revision.source_sha256 }}</code></p></details>{% endif %}
+      {% if revision.source_sha256 %}
+      <details class="mt-2">
+        <summary>{% translate "Audit information" %}</summary>
+        <p class="text-sm mt-2">{% translate "SHA-256 is the hash of the source file, used to check its integrity." %}</p>
+        <p class="break-words">{% translate "Source hash:" %} <code>{{ revision.source_sha256 }}</code>
+        </p>
+      </details>
+      {% endif %}
     </details>
   {% empty %}<p>{% translate "No revisions registered." %}</p>{% endfor %}
 </section>

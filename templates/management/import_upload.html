@@ -3,12 +3,23 @@
 {% block after_form %}
 <div class="panel">
   <div class="content-heading">
-    <div><h2 id="import-columns-heading">{% translate "CSV columns" %}</h2><p>{% translate "Download a template with the exact headers and an example row, or check the accepted columns below." %}</p></div>
+    <div>
+      <h2 id="import-columns-heading">{% translate "CSV columns" %}</h2>
+      <p>{% translate "Download a template with the exact headers and an example row, or check the accepted columns below." %}</p>
+    </div>
   </div>
-  <p><a class="ui-button ui-button-secondary" href="{% url 'management:import-template' %}">{% translate "Download template CSV" %}</a></p>
+  <p>
+    <a class="ui-button ui-button-secondary" href="{% url 'management:import-template' %}">{% translate "Download template CSV" %}</a>
+  </p>
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky" aria-labelledby="import-columns-heading">
-      <thead><tr><th>{% translate "Column" %}</th><th>{% translate "Required" %}</th><th>{% translate "Accepted values" %}</th></tr></thead>
+      <thead>
+        <tr>
+          <th>{% translate "Column" %}</th>
+          <th>{% translate "Required" %}</th>
+          <th>{% translate "Accepted values" %}</th>
+        </tr>
+      </thead>
       <tbody>
         {% for column in columns %}
         <tr>

@@ -16,7 +16,9 @@
 <p>{% translate "Settings, Overview, Help and Notifications remain available as per access permissions." %}</p>
 <form method="post" data-module-settings>
   {% csrf_token %}
-  {% if form.errors %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ form.errors }}</div>{% endif %}
+  {% if form.errors %}
+  <div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ form.errors }}</div>
+  {% endif %}
   <button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% translate "Enable all" %}</button>
   <div class="settings-grid">
     {% for section in sections %}

@@ -16,7 +16,11 @@
       {% endfor %}
     </ul>
   {% else %}
-    <div class="empty-state dashboard-chart-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg><span>{% translate "No goals registered in this scope." %}</span></div>
+    <div class="empty-state dashboard-chart-empty">
+      <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg><span>{% translate "No goals registered in this scope." %}</span>
+    </div>
   {% endif %}
-  <div class="dashboard-chart-footer">{% module_link charts.objectives.url %}<a href="{% scope_link %}{{ charts.objectives.url }}{% endscope_link %}">{% translate "See objectives" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}</div>
+  <div class="dashboard-chart-footer">
+    {% module_link charts.objectives.url %}<a href="{% scope_link %}{{ charts.objectives.url }}{% endscope_link %}">{% translate "See objectives" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
+  </div>
 </section>

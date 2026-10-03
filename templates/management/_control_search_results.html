@@ -1,13 +1,41 @@
 {% load i18n %}
 {% if missing_release %}<p class="text-muted">{% translate "Choose the SCF catalog first." %}</p>{% else %}
   {% if add_all_url and total %}
-    <p class="text-sm mb-4"><span>{% blocktranslate count count=total %}{{ count }} matching control{% plural %}{{ count }} matching controls{% endblocktranslate %}</span> <button type="button" class="ui-button ui-button-small ui-button-secondary" hx-get="{% scope_link %}{{ add_all_url }}{% endscope_link %}" hx-target="#{{ add_all_target }}" hx-swap="innerHTML" hx-sync="closest form:replace" hx-include="closest [data-control-picker]">{% blocktranslate count count=total %}Add all {{ count }} result{% plural %}Add all {{ count }} results{% endblocktranslate %}</button></p>
+    <p class="text-sm mb-4">
+      <span>{% blocktranslate count count=total %}{{ count }} matching control{% plural %}{{ count }} matching controls{% endblocktranslate %}</span> <button type="button" class="ui-button ui-button-small ui-button-secondary" hx-get="{% scope_link %}{{ add_all_url }}{% endscope_link %}" hx-target="#{{ add_all_target }}" hx-swap="innerHTML" hx-sync="closest form:replace" hx-include="closest [data-control-picker]">{% blocktranslate count count=total %}Add all {{ count }} result{% plural %}Add all {{ count }} results{% endblocktranslate %}</button>
+    </p>
   {% endif %}
   <div class="control-search-list">
     {% for item in page %}
       <button type="button" class="control-search-item{% if item.selected %} is-selected{% endif %}" data-control-option data-control-id="{{ item.id }}" data-control-code="{{ item.code }}" data-control-title="{{ item.title }}" data-control-domain="{{ item.domain }}"{% if campaign_preparation %} data-control-owner="{{ item.owner|default:_("Not allocated") }}"{% endif %}{% if item.selected %} disabled{% endif %}><span><strong>{{ item.code }}</strong> — {{ item.title }}</span><small>{{ item.domain }}{% if campaign_preparation %} {% translate "· Initial owner / executor:" %} {{ item.owner|default:_("Not allocated") }}{% endif %}</small><span class="control-option-action">{% if item.selected %}{% translate "Selected" %}{% else %}{% translate "Add" %}{% endif %}</span></button>
-      {% if campaign_preparation %}<div class="text-sm mb-4 ms-2">{% if item.approved_test_count %}<span class="text-success">{% blocktranslate count count=item.approved_test_count %}{{ count }} approved test{% plural %}{{ count }} approved tests{% endblocktranslate %}</span>{% elif item.active_test_count %}<span class="text-danger">{% blocktranslate count count=item.active_test_count %}{{ count }} test awaiting procedure approval — approve before creating the campaign.{% plural %}{{ count }} tests awaiting procedure approval — approve before creating the campaign.{% endblocktranslate %}</span>{% else %}<span class="text-danger">{% translate "No active test — register before creating the campaign." %}</span>{% endif %} {% module_link "compliance:control-test-create" %}<a href="{% scope_link %}{% url 'compliance:control-test-create' item.pk %}{% endscope_link %}" target="_blank" rel="noopener">{% translate "Register test" %} <span class="sr-only">{% translate "of" %} {{ item.code }} {% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}</div>{% endif %}
+      {% if campaign_preparation %}
+      <div class="text-sm mb-4 ms-2">
+        {% if item.approved_test_count %}<span class="text-success">{% blocktranslate count count=item.approved_test_count %}{{ count }} approved test{% plural %}{{ count }} approved tests{% endblocktranslate %}</span>{% elif item.active_test_count %}<span class="text-danger">{% blocktranslate count count=item.active_test_count %}{{ count }} test awaiting procedure approval — approve before creating the campaign.{% plural %}{{ count }} tests awaiting procedure approval — approve before creating the campaign.{% endblocktranslate %}</span>{% else %}<span class="text-danger">{% translate "No active test — register before creating the campaign." %}</span>{% endif %} {% module_link "compliance:control-test-create" %}<a href="{% scope_link %}{% url 'compliance:control-test-create' item.pk %}{% endscope_link %}"
+            target="_blank"
+            rel="noopener">{% translate "Register test" %} <span class="sr-only">{% translate "of" %} {{ item.code }} {% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}
+      </div>
+      {% endif %}
     {% empty %}<p class="text-muted">{% translate "No controls found." %}</p>{% endfor %}
   </div>
-  {% if page.paginator.num_pages > 1 %}<nav class="mt-4" aria-label="{% translate "Controls pagetion" %}"><div class="ui-button-group ui-button-group-small">{% if page.has_previous %}<button type="button" class="ui-button-icon ui-button ui-button-secondary" hx-get="{% scope_link %}{{ search_url }}?page={{ page.previous_page_number }}&amp;q={{ query|urlencode }}&amp;release={{ release_id }}{% endscope_link %}" hx-target="closest [data-control-results]" hx-sync="closest form:replace" hx-include="closest [data-control-picker]" aria-label="{% translate "Prev" %}" title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</button>{% endif %}<span class="ui-button ui-button-secondary disabled">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>{% if page.has_next %}<button type="button" class="ui-button-icon ui-button ui-button-secondary" hx-get="{% scope_link %}{{ search_url }}?page={{ page.next_page_number }}&amp;q={{ query|urlencode }}&amp;release={{ release_id }}{% endscope_link %}" hx-target="closest [data-control-results]" hx-sync="closest form:replace" hx-include="closest [data-control-picker]" aria-label="{% translate "Next" %}" title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</button>{% endif %}</div></nav>{% endif %}
+  {% if page.paginator.num_pages > 1 %}
+  <nav class="mt-4" aria-label="{% translate "Controls pagetion" %}">
+    <div class="ui-button-group ui-button-group-small">
+      {% if page.has_previous %}<button type="button"
+          class="ui-button-icon ui-button ui-button-secondary"
+          hx-get="{% scope_link %}{{ search_url }}?page={{ page.previous_page_number }}&amp;q={{ query|urlencode }}&amp;release={{ release_id }}{% endscope_link %}"
+          hx-target="closest [data-control-results]"
+          hx-sync="closest form:replace"
+          hx-include="closest [data-control-picker]"
+          aria-label="{% translate "Prev" %}"
+          title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</button>{% endif %}<span class="ui-button ui-button-secondary disabled">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>{% if page.has_next %}<button type="button"
+          class="ui-button-icon ui-button ui-button-secondary"
+          hx-get="{% scope_link %}{{ search_url }}?page={{ page.next_page_number }}&amp;q={{ query|urlencode }}&amp;release={{ release_id }}{% endscope_link %}"
+          hx-target="closest [data-control-results]"
+          hx-sync="closest form:replace"
+          hx-include="closest [data-control-picker]"
+          aria-label="{% translate "Next" %}"
+          title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</button>{% endif %}
+    </div>
+  </nav>
+  {% endif %}
 {% endif %}

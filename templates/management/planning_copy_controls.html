@@ -2,16 +2,26 @@
 {% load i18n %}
 {% block title %}{% translate "Copy SCF catalog controls" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>{% translate "Copy SCF catalog controls" %}</h1><p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p></div>{% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}</div>
+<div class="content-heading">
+  <div>
+    <h1>{% translate "Copy SCF catalog controls" %}</h1>
+    <p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p>
+  </div>
+  {% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
-  <div class="filter-search"><label class="sr-only" for="q">{% translate "Code or text" %}</label><input id="q" name="q" type="search" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Code or text" %}"></div>
+  <div class="filter-search">
+    <label class="sr-only" for="q">{% translate "Code or text" %}</label><input id="q" name="q" type="search" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Code or text" %}">
+  </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="ui-label" for="domain">{% translate "Domain" %}</label><select id="domain" name="domain" class="ui-select"><option value="">{% translate "All" %}</option>{% for domain in domains %}<option value="{{ domain.pk }}"{% if request.GET.domain == domain.pk|stringformat:'s' %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select></div>
+        <div class="filter-field">
+          <label class="ui-label" for="domain">{% translate "Domain" %}</label><select id="domain" name="domain" class="ui-select"><option value="">{% translate "All" %}</option>{% for domain in domains %}<option value="{{ domain.pk }}"{% if request.GET.domain == domain.pk|stringformat:'s' %} selected{% endif %}>{{ domain }}</option>{% endfor %}</select>
+        </div>
       </div>
     </div>
   </details>
@@ -21,8 +31,18 @@
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}
 <p>{% translate "Select the controls for this baseline. The copy preserves the SCF source and the settings of the controls already added." %}</p>
-{% for control in page %}<details class="version-row"><summary><label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code }}</strong> — {{ control.title }}</label></summary><p class="mt-2 preline">{{ control.description }}</p></details>{% empty %}<p>{% translate "No controls found." %}</p>{% endfor %}
-<div class="mt-4"><label for="{{ form.rationale.id_for_label }}" class="ui-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
+{% for control in page %}
+<details class="version-row">
+  <summary>
+    <label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code }}</strong> — {{ control.title }}</label>
+  </summary>
+  <p class="mt-2 preline">{{ control.description }}</p>
+</details>
+{% empty %}
+<p>{% translate "No controls found." %}</p>
+{% endfor %}
+<div class="mt-4">
+  <label for="{{ form.rationale.id_for_label }}" class="ui-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
 <button class="ui-button ui-button-primary mt-4">{% translate "Copy selected controls" %}</button>
 </form>
 {% include "management/_pagination.html" %}

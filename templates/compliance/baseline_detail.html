@@ -1,33 +1,213 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% block title %}{% translate "Controls baseline" %} {{ baseline.semver }}{% endblock %}{% block content %}
-<section class="panel mb-4"><h2 class="text-base">{% translate "Cycle planning" %}</h2>{% for item in planning_references %}<p>{% module_link "management:planning-pdca" %}<a href="{% scope_link %}{% url 'management:planning-pdca' item.plan_revision_id %}{% endscope_link %}">{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }} · {{ item.action.code }}</a>{% endmodule_link %} · {{ item.plan_revision.get_state_display }}</p>{% empty %}<p>{% translate "No planning commitment available in this access. New activations and internal evaluations require approved coverage or urgent authorization." %}</p>{% if baseline.legacy_unplanned %}<p class="text-warning">{% translate "Basic line prior to implementation of integrated planning: preserved ongoing work; regularize the next cycles." %}</p>{% endif %}{% endfor %}</section>
+<section class="panel mb-4">
+  <h2 class="text-base">{% translate "Cycle planning" %}</h2>
+  {% for item in planning_references %}
+  <p>
+    {% module_link "management:planning-pdca" %}<a href="{% scope_link %}{% url 'management:planning-pdca' item.plan_revision_id %}{% endscope_link %}">{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }} · {{ item.action.code }}</a>{% endmodule_link %} · {{ item.plan_revision.get_state_display }}</p>
+  {% empty %}
+  <p>{% translate "No planning commitment available in this access. New activations and internal evaluations require approved coverage or urgent authorization." %}</p>
+  {% if baseline.legacy_unplanned %}
+  <p class="text-warning">{% translate "Basic line prior to implementation of integrated planning: preserved ongoing work; regularize the next cycles." %}</p>
+  {% endif %}{% endfor %}
+</section>
 
-<div class="content-heading"><div><span class="eyebrow">{{ baseline.program.code }} {% translate "· SCF" %} {{ baseline.release.version }}</span><h1>{% translate "Controls baseline" %} {{ baseline.semver }}</h1><p>{{ baseline.get_state_display }} · {{ page.paginator.count }} {% translate "controls" %}</p></div>{% module_link "compliance:baseline-procedures" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-procedures' baseline.pk %}{% endscope_link %}">{% translate "Test procedures" %}</a>{% endmodule_link %}{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-activate" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-activate' baseline.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" {% if not baseline_ready %}disabled aria-describedby="baseline-readiness-summary"{% else %}data-confirm="{% translate "Activation makes this revision unchangeable. Can you confirm the activation of the baseline?" %}"{% endif %}>{% translate "Enable revision" %}</button></form>{% endmodule_link %}{% endif %}</div>
+<div class="content-heading">
+  <div>
+    <span class="eyebrow">{{ baseline.program.code }} {% translate "· SCF" %} {{ baseline.release.version }}</span>
+    <h1>{% translate "Controls baseline" %} {{ baseline.semver }}</h1>
+    <p>{{ baseline.get_state_display }} · {{ page.paginator.count }} {% translate "controls" %}</p>
+  </div>
+  {% module_link "compliance:baseline-procedures" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-procedures' baseline.pk %}{% endscope_link %}">{% translate "Test procedures" %}</a>{% endmodule_link %}{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-activate" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-activate' baseline.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" {% if not baseline_ready %}disabled aria-describedby="baseline-readiness-summary"{% else %}data-confirm="{% translate "Activation makes this revision unchangeable. Can you confirm the activation of the baseline?" %}"{% endif %}>{% translate "Enable revision" %}</button></form>{% endmodule_link %}{% endif %}
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-{% if baseline.state == 'DRAFT' %}<section class="panel mb-4" aria-labelledby="baseline-readiness-title"><div class="panel-heading"><div><span class="eyebrow">{% translate "Before you activate" %}</span><h2 class="text-base mb-0" id="baseline-readiness-title">{% translate "Standby checklist" %}</h2></div><span class="ui-badge {% if baseline_ready %}ui-tone-success{% else %}ui-tone-warning{% endif %}" id="baseline-readiness-summary">{% if baseline_ready %}{% translate "Ready to activate" %}{% else %}{% translate "There are pending items" %}{% endif %}</span></div><div class="readiness-grid">{% for item in readiness %}<article class="readiness-item {% if item.ready %}is-ready{% else %}has-issues{% endif %}"><span class="readiness-icon" aria-hidden="true">{% if item.ready %}✓{% else %}!{% endif %}</span><div><strong>{{ item.label }}</strong>{% if item.ready %}<small>{% translate "Verified" %}</small>{% else %}<small>{{ item.issue_count }} {% blocktranslate count count=item.issue_count %}outstanding item{% plural %}outstanding items{% endblocktranslate %}. {{ item.guidance }}</small>{% endif %}</div></article>{% endfor %}</div></section>{% endif %}
+{% if baseline.state == 'DRAFT' %}
+<section class="panel mb-4" aria-labelledby="baseline-readiness-title">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">{% translate "Before you activate" %}</span>
+      <h2 class="text-base mb-0" id="baseline-readiness-title">{% translate "Standby checklist" %}</h2>
+    </div>
+    <span class="ui-badge {% if baseline_ready %}ui-tone-success{% else %}ui-tone-warning{% endif %}" id="baseline-readiness-summary">{% if baseline_ready %}{% translate "Ready to activate" %}{% else %}{% translate "There are pending items" %}{% endif %}</span>
+  </div>
+  <div class="readiness-grid">
+    {% for item in readiness %}
+    <article class="readiness-item {% if item.ready %}is-ready{% else %}has-issues{% endif %}">
+      <span class="readiness-icon" aria-hidden="true">{% if item.ready %}✓{% else %}!{% endif %}</span>
+      <div>
+        <strong>{{ item.label }}</strong>{% if item.ready %}<small>{% translate "Verified" %}</small>{% else %}<small>{{ item.issue_count }} {% blocktranslate count count=item.issue_count %}outstanding item{% plural %}outstanding items{% endblocktranslate %}. {{ item.guidance }}</small>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
-{% if can_manage and baseline.state == 'ACTIVE' %}<section class="panel mb-4" aria-labelledby="baseline-schedule-title"><h2 class="text-sm" id="baseline-schedule-title">{% translate "Schedule assessments" %}</h2><p class="text-sm text-muted">{% if unscheduled_count %}{% blocktranslate count count=unscheduled_count %}{{ count }} recurring control has no due date yet and won't be assessed until scheduled.{% plural %}{{ count }} recurring controls have no due date yet and won't be assessed until scheduled.{% endblocktranslate %}{% else %}{% translate "Every recurring control has a due date. Reschedule a domain if needed." %}{% endif %}</p>{% module_link "compliance:baseline-schedule" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-schedule' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=schedule_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Schedule" %}</button></form>{% endmodule_link %}</section>{% endif %}
-{% if can_manage and baseline.state == 'DRAFT' %}<div class="grid grid-cols-12 gap-4 mb-4"><div class="col-span-12 lg:col-span-4"><div class="panel h-full"><h2 class="text-sm">{% translate "Add normative requirement" %}</h2><p class="text-sm text-muted">{% translate "Only approved revisions, mapped to this version SCF and in the same scope." %}</p>{% module_link "compliance:baseline-add-requirement" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-requirement' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=requirement_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Create requirement snapshot" %}</button></form>{% endmodule_link %}</div></div><div class="col-span-12 lg:col-span-4"><div class="panel h-full"><h2 class="text-sm">{% translate "Add DSR control" %}</h2>{% module_link "compliance:baseline-add-direct" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-direct' baseline.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label">{{ direct_form.control.label }} *</label>{% include "management/_control_picker.html" with form=direct_form field=direct_form.control %}<div class="mt-4"><label class="ui-label" for="{{ direct_form.rationale.id_for_label }}">{{ direct_form.rationale.label }}</label>{{ direct_form.rationale }}</div><button class="ui-button ui-button-small ui-button-primary mt-4">{% translate "Add Control" %}</button></form>{% endmodule_link %}</div></div><div class="col-span-12 lg:col-span-4"><div class="panel h-full"><h2 class="text-sm">{% translate "Default RASCI and Configuration" %}</h2><p class="text-sm text-muted">{% translate "The default responsible will be registered as R and A; the matrix can be refined in each control." %}</p>{% module_link "compliance:baseline-defaults" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-defaults' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=defaults_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Apply to all" %}</button></form>{% endmodule_link %}</div></div></div>{% endif %}
+{% if can_manage and baseline.state == 'ACTIVE' %}
+<section class="panel mb-4" aria-labelledby="baseline-schedule-title">
+  <h2 class="text-sm" id="baseline-schedule-title">{% translate "Schedule assessments" %}</h2>
+  <p class="text-sm text-muted">
+    {% if unscheduled_count %}{% blocktranslate count count=unscheduled_count %}{{ count }} recurring control has no due date yet and won't be assessed until scheduled.{% plural %}{{ count }} recurring controls have no due date yet and won't be assessed until scheduled.{% endblocktranslate %}{% else %}{% translate "Every recurring control has a due date. Reschedule a domain if needed." %}{% endif %}
+  </p>
+  {% module_link "compliance:baseline-schedule" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-schedule' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=schedule_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Schedule" %}</button></form>{% endmodule_link %}
+</section>
+{% endif %}
+{% if can_manage and baseline.state == 'DRAFT' %}
+<div class="grid grid-cols-12 gap-4 mb-4">
+  <div class="col-span-12 lg:col-span-4">
+    <div class="panel h-full">
+      <h2 class="text-sm">{% translate "Add normative requirement" %}</h2>
+      <p class="text-sm text-muted">{% translate "Only approved revisions, mapped to this version SCF and in the same scope." %}</p>
+      {% module_link "compliance:baseline-add-requirement" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-requirement' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=requirement_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Create requirement snapshot" %}</button></form>{% endmodule_link %}
+    </div>
+  </div>
+  <div class="col-span-12 lg:col-span-4">
+    <div class="panel h-full">
+      <h2 class="text-sm">{% translate "Add DSR control" %}</h2>
+      {% module_link "compliance:baseline-add-direct" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-direct' baseline.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label">{{ direct_form.control.label }} *</label>{% include "management/_control_picker.html" with form=direct_form field=direct_form.control %}
+      <div class="mt-4">
+        <label class="ui-label" for="{{ direct_form.rationale.id_for_label }}">{{ direct_form.rationale.label }}</label>{{ direct_form.rationale }}</div>
+      <button class="ui-button ui-button-small ui-button-primary mt-4">{% translate "Add Control" %}</button></form>{% endmodule_link %}
+    </div>
+  </div>
+  <div class="col-span-12 lg:col-span-4">
+    <div class="panel h-full">
+      <h2 class="text-sm">{% translate "Default RASCI and Configuration" %}</h2>
+      <p class="text-sm text-muted">{% translate "The default responsible will be registered as R and A; the matrix can be refined in each control." %}</p>
+      {% module_link "compliance:baseline-defaults" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-defaults' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=defaults_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Apply to all" %}</button></form>{% endmodule_link %}
+    </div>
+  </div>
+</div>
+{% endif %}
 
 
-{% if diff.included or diff.changed or diff.removed or diff.sources_included or diff.sources_changed or diff.sources_removed %}<div class="ui-alert ui-alert-info"><strong>{% translate "Prior:" %}</strong> {{ diff.included|length }} {% translate "controls included," %} {{ diff.changed|length }} {% translate "and" %} {{ diff.removed|length }} {% translate "Removed." %}<br><strong>{% translate "Requirements:" %}</strong> {{ diff.sources_included|length }} {% translate "included," %} {{ diff.sources_changed|length }} {% translate "and" %} {{ diff.sources_removed|length }} {% translate "Removed." %}{% if diff.sources_included %}<details><summary>{% translate "Included" %}</summary>{{ diff.sources_included|join:", " }}</details>{% endif %}{% if diff.sources_changed %}<details><summary>{% translate "Changed" %}</summary>{{ diff.sources_changed|join:", " }}</details>{% endif %}{% if diff.sources_removed %}<details><summary>{% translate "Withdrawn" %}</summary>{{ diff.sources_removed|join:", " }}</details>{% endif %}</div>{% endif %}
-<form class="filter-toolbar mb-4" method="get">{% scope_fields %}<div class="input-group"><input class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}" aria-label="{% translate "Code or title" %}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button></div></form>
-<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table align-middle"><thead><tr><th>{% translate "Control" %}</th><th>{% translate "Class/origin" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}</th><th>{% translate "Implementation/result" %}</th><th>{% translate "RASCI" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}</th><th>{% translate "Maturity" %}</th><th>{% translate "Cadence" %}</th><th></th></tr></thead><tbody>{% for item in page %}<tr><td>{% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{{ item.control.code }}</strong></a>{% endmodule_link %}<br><small>{{ item.local_title|default:item.control.title }}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}</td><td><strong>{{ item.classification }}</strong><details><summary class="text-sm">{{ item.origins|length }} {% blocktranslate count count=item.origins|length %}justification{% plural %}justifications{% endblocktranslate %}</summary><ul class="text-sm ps-4 mb-0">{% for origin in item.origins %}<li><strong>{{ origin.classification }}</strong> · {{ origin.type }}{% if origin.source %} — {{ origin.source }}{% elif origin.reference %} — {{ origin.reference }}{% endif %}{% if origin.rationale %}<br>{{ origin.rationale }}{% endif %}</li>{% endfor %}</ul></details></td><td>{{ item.get_execution_mode_display }}{% if item.central_result %}<br><strong>{{ item.central_result.get_result_display }}</strong>{% for evidence in item.shared_evidence %}<br>{% module_link "compliance:evidence-download" %}<a class="text-sm" href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "Evidence:" %} {{ evidence.title }}</a>{% endmodule_link %}{% endfor %}{% elif item.execution_mode == 'CENTRAL' %}<br><small>{% translate "Pending the organizational program" %}</small>{% endif %}</td><td>{% for assignment in item.responsibilities.all %}<span class="block text-sm"><strong>{{ assignment.responsibility }}</strong> · {{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% empty %}<span class="text-danger">{% translate "Pending" %}</span>{% endfor %}</td><td>{% if item.central_result %}{{ item.central_result.actual_maturity }} / {% endif %}{{ item.target_maturity|default_if_none:_("Pending") }}</td><td>{{ item.get_cadence_display }}</td><td><div data-action-menu-scope data-action-row data-action-menu="{% translate "More actions:" %} {{ item.control.code }}">{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:program-control-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:program-control-edit' item.pk %}{% endscope_link %}">{% translate "Configure and RASCI" %}</a>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "compliance:control-test-create" hide %}<a data-secondary-action class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:control-test-create' item.pk %}{% endscope_link %}">{% translate "Register test" %}</a>{% endmodule_link %}{% endif %}{% for test in item.tests.all %}{% module_link "compliance:test-revisions" %}<a class="block text-sm" href="{% scope_link %}{% url 'compliance:test-revisions' test.pk %}{% endscope_link %}">{{ test.name }} · {% if test.approved_revision_id %}{% translate "Approved" %}{% else %}{% translate "Pending revision" %}{% endif %}</a>{% endmodule_link %}{% endfor %}{% if item.inherited and baseline.program.unit %} {% module_link "compliance:exception-create" hide %}<a data-secondary-action class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:exception-create' item.pk %}{% endscope_link %}">{% translate "Exception" %}</a>{% endmodule_link %}{% endif %}</div></td></tr>{% empty %}<tr><td colspan="7">{% translate "Add a normative requirement or DSR control." %}</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}
+{% if diff.included or diff.changed or diff.removed or diff.sources_included or diff.sources_changed or diff.sources_removed %}
+<div class="ui-alert ui-alert-info">
+  <strong>{% translate "Prior:" %}</strong> {{ diff.included|length }} {% translate "controls included," %} {{ diff.changed|length }} {% translate "and" %} {{ diff.removed|length }} {% translate "Removed." %}<br><strong>{% translate "Requirements:" %}</strong> {{ diff.sources_included|length }} {% translate "included," %} {{ diff.sources_changed|length }} {% translate "and" %} {{ diff.sources_removed|length }} {% translate "Removed." %}{% if diff.sources_included %}
+  <details>
+    <summary>{% translate "Included" %}</summary>{{ diff.sources_included|join:", " }}</details>
+  {% endif %}{% if diff.sources_changed %}
+  <details>
+    <summary>{% translate "Changed" %}</summary>{{ diff.sources_changed|join:", " }}</details>
+  {% endif %}{% if diff.sources_removed %}
+  <details>
+    <summary>{% translate "Withdrawn" %}</summary>{{ diff.sources_removed|join:", " }}</details>
+  {% endif %}
+</div>
+{% endif %}
+<form class="filter-toolbar mb-4" method="get">{% scope_fields %}
+<div class="input-group">
+  <input class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}" aria-label="{% translate "Code or title" %}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
+</div>
+</form>
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table align-middle">
+    <thead>
+      <tr>
+        <th>{% translate "Control" %}</th>
+        <th>{% translate "Class/origin" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
+        </th>
+        <th>{% translate "Implementation/result" %}</th>
+        <th>{% translate "RASCI" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}
+        </th>
+        <th>{% translate "Maturity" %}</th>
+        <th>{% translate "Cadence" %}</th>
+        <th>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page %}
+      <tr>
+        <td>
+          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{{ item.control.code }}</strong></a>{% endmodule_link %}<br><small>{{ item.local_title|default:item.control.title }}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
+        </td>
+        <td>
+          <strong>{{ item.classification }}</strong>
+          <details>
+            <summary class="text-sm">{{ item.origins|length }} {% blocktranslate count count=item.origins|length %}justification{% plural %}justifications{% endblocktranslate %}</summary>
+            <ul class="text-sm ps-4 mb-0">
+              {% for origin in item.origins %}<li><strong>{{ origin.classification }}</strong> · {{ origin.type }}{% if origin.source %} — {{ origin.source }}{% elif origin.reference %} — {{ origin.reference }}{% endif %}{% if origin.rationale %}<br>{{ origin.rationale }}{% endif %}</li>{% endfor %}
+            </ul>
+          </details>
+        </td>
+        <td>{{ item.get_execution_mode_display }}{% if item.central_result %}<br><strong>{{ item.central_result.get_result_display }}</strong>{% for evidence in item.shared_evidence %}<br>{% module_link "compliance:evidence-download" %}<a class="text-sm" href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "Evidence:" %} {{ evidence.title }}</a>{% endmodule_link %}{% endfor %}{% elif item.execution_mode == 'CENTRAL' %}<br><small>{% translate "Pending the organizational program" %}</small>{% endif %}
+        </td>
+        <td>
+          {% for assignment in item.responsibilities.all %}<span class="block text-sm"><strong>{{ assignment.responsibility }}</strong> · {{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% empty %}<span class="text-danger">{% translate "Pending" %}</span>{% endfor %}
+        </td>
+        <td>
+          {% if item.central_result %}{{ item.central_result.actual_maturity }} / {% endif %}{{ item.target_maturity|default_if_none:_("Pending") }}</td>
+        <td>{{ item.get_cadence_display }}</td>
+        <td>
+          <div data-action-menu-scope data-action-row data-action-menu="{% translate "More actions:" %} {{ item.control.code }}">
+            {% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:program-control-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+                href="{% scope_link %}{% url 'compliance:program-control-edit' item.pk %}{% endscope_link %}">{% translate "Configure and RASCI" %}</a>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "compliance:control-test-create" hide %}<a data-secondary-action
+                class="ui-button ui-button-small ui-button-secondary"
+                href="{% scope_link %}{% url 'compliance:control-test-create' item.pk %}{% endscope_link %}">{% translate "Register test" %}</a>{% endmodule_link %}{% endif %}{% for test in item.tests.all %}{% module_link "compliance:test-revisions" %}<a class="block text-sm"
+                href="{% scope_link %}{% url 'compliance:test-revisions' test.pk %}{% endscope_link %}">{{ test.name }} · {% if test.approved_revision_id %}{% translate "Approved" %}{% else %}{% translate "Pending revision" %}{% endif %}</a>{% endmodule_link %}{% endfor %}{% if item.inherited and baseline.program.unit %} {% module_link "compliance:exception-create" hide %}<a data-secondary-action
+                class="ui-button ui-button-small ui-button-secondary"
+                href="{% scope_link %}{% url 'compliance:exception-create' item.pk %}{% endscope_link %}">{% translate "Exception" %}</a>{% endmodule_link %}{% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7">{% translate "Add a normative requirement or DSR control." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
 {% if baseline.requirements.exists or baseline.direct_controls.exists %}
 <details class="panel mt-4 mb-4" id="baseline-requirements">
-  <summary class="text-base mb-0" data-ui-tooltip title="{% translate "These are the requirements and controls selected for this review. By activating it, this composition becomes unchangeable. Expand to see the explanation and the items." %}">{% translate "Requirements frozen in this review" %} <span class="text-muted" aria-hidden="true">(?)</span></summary>
+  <summary class="text-base mb-0" data-ui-tooltip title="{% translate "These are the requirements and controls selected for this review. By activating it, this composition becomes unchangeable. Expand to see the explanation and the items." %}">{% translate "Requirements frozen in this review" %} <span class="text-muted" aria-hidden="true">(?)</span>
+  </summary>
   <div class="mt-4">
     <p>{% translate "These are the normative requirements and controls directly included in the composition of this baseline review. By activating the review, this selection is unchangeable and is preserved as a reference for evaluations and audits. To change the composition after activation, a new revision is necessary. “Frozen” does not mean that the controls are suspended or already fulfilled." %}</p>
-    {% if baseline.state == 'DRAFT' %}<p class="text-sm text-muted">{% translate "This revision is still a draft: items can be changed until activation." %}</p>{% endif %}
+    {% if baseline.state == 'DRAFT' %}
+    <p class="text-sm text-muted">{% translate "This revision is still a draft: items can be changed until activation." %}</p>
+    {% endif %}
     <p class="text-sm text-muted">{% translate "Standard snapshots are copies of selected requirements, with preserved content, reference and duration. Direct DSR controls are added by organizational decision; DSR means discretionary security requirement." %}</p>
-    <div class="grid grid-cols-12 gap-4"><div class="col-span-12 lg:col-span-8"><h3 class="text-sm">{% translate "Regulatory snapshots" %}</h3>{% for selected in baseline.requirements.all %}<div class="flex justify-between gap-4 mb-4"><span><strong>{{ selected.classification }}</strong> · {{ selected.reference }} — {{ selected.title }}<br><small>{{ selected.get_source_type_display }} {% translate "· hash" %} <code>{{ selected.content_hash|slice:":12" }}…</code>{% if selected.starts_on or selected.ends_on %} {% translate "· duration" %} {{ selected.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ selected.ends_on|date:"SHORT_DATE_FORMAT"|default:_("Open-ended") }}{% endif %}</small>{% if selected.rationale %}<br><small>{{ selected.rationale }}</small>{% endif %}</span>{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-remove-requirement" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-remove-requirement' selected.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the removal of this requirement from the draft?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</div>{% empty %}<p class="text-muted">{% translate "No normative requirement selected." %}</p>{% endfor %}</div><div class="col-span-12 lg:col-span-4"><h3 class="text-sm">{% translate "Direct DSR controls" %}</h3>{% for selected in baseline.direct_controls.all %}<div class="flex justify-between gap-2 mb-2"><span>{{ selected.control.code }}{% if selected.rationale %}<br><small>{{ selected.rationale }}</small>{% endif %}</span>{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-remove-direct" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-remove-direct' selected.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the removal of this draft control?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</div>{% empty %}<p class="text-muted">{% translate "No controls added individually." %}</p>{% endfor %}</div></div>
+    <div class="grid grid-cols-12 gap-4">
+      <div class="col-span-12 lg:col-span-8">
+        <h3 class="text-sm">{% translate "Regulatory snapshots" %}</h3>
+        {% for selected in baseline.requirements.all %}
+        <div class="flex justify-between gap-4 mb-4">
+          <span><strong>{{ selected.classification }}</strong> · {{ selected.reference }} — {{ selected.title }}<br><small>{{ selected.get_source_type_display }} {% translate "· hash" %} <code>{{ selected.content_hash|slice:":12" }}…</code>{% if selected.starts_on or selected.ends_on %} {% translate "· duration" %} {{ selected.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ selected.ends_on|date:"SHORT_DATE_FORMAT"|default:_("Open-ended") }}{% endif %}</small>{% if selected.rationale %}<br><small>{{ selected.rationale }}</small>{% endif %}</span>{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-remove-requirement" hide %}<form method="post"
+              action="{% scope_link %}{% url 'compliance:baseline-remove-requirement' selected.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive"
+              data-confirm="{% translate "Do you confirm the removal of this requirement from the draft?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+        </div>
+        {% empty %}
+        <p class="text-muted">{% translate "No normative requirement selected." %}</p>
+        {% endfor %}
+      </div>
+      <div class="col-span-12 lg:col-span-4">
+        <h3 class="text-sm">{% translate "Direct DSR controls" %}</h3>
+        {% for selected in baseline.direct_controls.all %}
+        <div class="flex justify-between gap-2 mb-2">
+          <span>{{ selected.control.code }}{% if selected.rationale %}<br><small>{{ selected.rationale }}</small>{% endif %}</span>{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-remove-direct" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-remove-direct' selected.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the removal of this draft control?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+        </div>
+        {% empty %}
+        <p class="text-muted">{% translate "No controls added individually." %}</p>
+        {% endfor %}
+      </div>
+    </div>
   </div>
 </details>
 {% endif %}
-{% if baseline.snapshot_hash %}<details class="panel mt-4 mb-4"><summary>{% translate "Audit information" %}</summary><p class="text-sm mt-4">{% translate "The hash identifies the composition recorded in the activation of this review and allows verifying its integrity." %}</p><p class="mb-0 break-words">{% translate "Baseline hash:" %} <code>{{ baseline.snapshot_hash }}</code></p></details>{% endif %}
+{% if baseline.snapshot_hash %}
+<details class="panel mt-4 mb-4">
+  <summary>{% translate "Audit information" %}</summary>
+  <p class="text-sm mt-4">{% translate "The hash identifies the composition recorded in the activation of this review and allows verifying its integrity." %}</p>
+  <p class="mb-0 break-words">{% translate "Baseline hash:" %} <code>{{ baseline.snapshot_hash }}</code>
+  </p>
+</details>
+{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

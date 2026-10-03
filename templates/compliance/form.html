@@ -2,10 +2,18 @@
 {% load i18n %}{% load static govtic %}{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Compliance" %}</span><h1>{{ title }}</h1><p>{% translate "Fields marked with asterisk are mandatory." %}</p></div></div>
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{% translate "Compliance" %}</span>
+    <h1>{{ title }}</h1>
+    <p>{% translate "Fields marked with asterisk are mandatory." %}</p>
+  </div>
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if campaign_preparation and finding %}<div class="ui-alert ui-alert-info">{% translate "New evaluation to check the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Tests will start without results; register evidence of the new verification." %}</div>{% endif %}
+{% if campaign_preparation and finding %}
+<div class="ui-alert ui-alert-info">{% translate "New evaluation to check the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Tests will start without results; register evidence of the new verification." %}</div>
+{% endif %}
 {% if campaign_preparation %}
 <section class="panel mb-4" aria-label="{% translate "Prepare campaign tests" %}">
   <h2 class="text-base">{% translate "1. Prepare the controls tests" %}</h2>
@@ -15,10 +23,13 @@
   <p class="mb-0">{% translate "Select the prepared controls and set the period and the reviewer. Then, the executables will register the results in “Realize test”." %}</p>
 </section>
 {% endif %}
-<div class="panel form-panel"><form method="post" enctype="multipart/form-data" novalidate data-track-unsaved>{% csrf_token %}
+<div class="panel form-panel">
+  <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved>{% csrf_token %}
   {% include "management/_form_errors.html" %}
   {% include "management/_form_sections.html" %}
-  <div class="form-actions-sticky"><button class="ui-button ui-button-primary" type="submit">{% if campaign_preparation %}{% translate "Create Campaign" %}{% else %}{% translate "Save" %}{% endif %}</button>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span></div>
+  <div class="form-actions-sticky">
+    <button class="ui-button ui-button-primary" type="submit">{% if campaign_preparation %}{% translate "Create Campaign" %}{% else %}{% translate "Save" %}{% endif %}</button>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+  </div>
 </form></div>{% include "compliance/_attribution.html" %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

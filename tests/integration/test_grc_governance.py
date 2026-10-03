@@ -65,7 +65,7 @@ from governance.services.guiding_documents import (
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
 from governance.services.responsibilities import collect_open_responsibilities
-from tests.support.client import institutional_url, without_analysis, without_analysis_html
+from tests.support.client import compact_html, institutional_url, without_analysis, without_analysis_html
 from tests.support.grc_governance import _active_pdf_bytes as _active_pdf_bytes
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
@@ -1698,7 +1698,7 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
         "<td>Framework</td>"
         f'<td><a href="{reverse("compliance:catalog-detail", args=[release.pk])}">'
         f"SCF {release.version}</a></td>"
-    ) in content
+    ) in compact_html(content)
     assert "No guiding document found." not in content
 
     catalog_link = f'href="{reverse("compliance:catalog-list")}"'

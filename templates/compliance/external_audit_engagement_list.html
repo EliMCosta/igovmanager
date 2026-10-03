@@ -5,24 +5,51 @@
 {% block content %}
 
 <header class="page-header">
-  <div class="page-header-main"><h1 id="compliance-external-audit-engagement-list-heading">{% translate "External audits" %}</h1><p class="page-header-description">{% translate "Independent audit campaigns, their prior diligence and the reports subsequently received." %}</p></div>
-  <div class="page-header-actions">{% include "compliance/_creation_menu.html" with label=_("New external audit") prompt=_("Choose the audited program.") options=creation_options only %}</div>
+  <div class="page-header-main">
+    <h1 id="compliance-external-audit-engagement-list-heading">{% translate "External audits" %}</h1>
+    <p class="page-header-description">{% translate "Independent audit campaigns, their prior diligence and the reports subsequently received." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% include "compliance/_creation_menu.html" with label=_("New external audit") prompt=_("Choose the audited program.") options=creation_options only %}
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="workflow-hint" role="note"><strong>{% translate "Next steps:" %}</strong> {% translate "open the audit set up to record diligence and then the reports received." %}</div>
+<div class="workflow-hint" role="note">
+  <strong>{% translate "Next steps:" %}</strong> {% translate "open the audit set up to record diligence and then the reports received." %}</div>
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-external-audit-engagement-list-heading">
-    <thead><tr>{% sort_header "reference" _("Reference") %}{% sort_header "company" _("Company") %}<th>{% translate "Program" %}</th>{% sort_header "start" _("Start") "ui-cell-numeric" %}<th class="ui-cell-numeric">{% translate "Diligences" %}</th><th class="ui-cell-numeric">{% translate "Reports" %}</th>{% sort_header "status" _("Status") %}</tr></thead>
+    <thead>
+      <tr>
+        {% sort_header "reference" _("Reference") %}{% sort_header "company" _("Company") %}
+        <th>{% translate "Program" %}</th>
+        {% sort_header "start" _("Start") "ui-cell-numeric" %}
+        <th class="ui-cell-numeric">{% translate "Diligences" %}</th>
+        <th class="ui-cell-numeric">{% translate "Reports" %}</th>
+        {% sort_header "status" _("Status") %}
+      </tr>
+    </thead>
     <tbody>
       {% for item in engagements %}
         <tr>
-          <td>{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.pk %}{% endscope_link %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}</td>
-          <td>{{ item.audit_firm }}</td><td>{{ item.program.code }}</td><td class="ui-cell-numeric">{{ item.starts_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td class="ui-cell-numeric">{{ item.diligences.count }}</td><td class="ui-cell-numeric">{{ item.reports.count }}</td><td>{{ item.get_status_display }}</td>
+          <td>
+            {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.pk %}{% endscope_link %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}
+          </td>
+          <td>{{ item.audit_firm }}</td>
+          <td>{{ item.program.code }}</td>
+          <td class="ui-cell-numeric">{{ item.starts_on|date:"SHORT_DATE_FORMAT" }}</td>
+          <td class="ui-cell-numeric">{{ item.diligences.count }}</td>
+          <td class="ui-cell-numeric">{{ item.reports.count }}</td>
+          <td>{{ item.get_status_display }}</td>
         </tr>
-      {% empty %}<tr><td colspan="7">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No external audit recorded.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No external audit recorded.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+      {% empty %}
+      <tr>
+        <td colspan="7">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No external audit recorded.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No external audit recorded.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>

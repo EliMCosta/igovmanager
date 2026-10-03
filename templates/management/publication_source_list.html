@@ -43,7 +43,15 @@
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-publication-source-list-heading">
-    <thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Editorial status" %}</th><th class="ui-cell-actions">{% translate "Action" %}</th></tr></thead>
+    <thead>
+      <tr>
+        <th>{% translate "Source" %}</th>
+        <th>{% translate "Type" %}</th>
+        <th>{% translate "Scope" %}</th>
+        <th>{% translate "Editorial status" %}</th>
+        <th class="ui-cell-actions">{% translate "Action" %}</th>
+      </tr>
+    </thead>
     <tbody>
       {% for item in page %}
         <tr>
@@ -65,7 +73,11 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5">{% if query or selected_type or selected_unit %}{% include "management/_empty_state.html" with icon="filter" title=_("No eligible source matches the selected filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No eligible source matches the selected filters.") variant="compact" %}{% endif %}</td></tr>
+        <tr>
+          <td colspan="5">
+            {% if query or selected_type or selected_unit %}{% include "management/_empty_state.html" with icon="filter" title=_("No eligible source matches the selected filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No eligible source matches the selected filters.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
       {% endfor %}
     </tbody>
   </table>

@@ -2,8 +2,20 @@
 {% load i18n govtic static %}
 {% block title %}{{ task.display_title }}{% endblock %}
 {% block content %}
-{% if planning_link_required %}<div class="ui-alert ui-alert-warning mb-4" role="status"><strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}</div>{% endif %}
-{% if planning_context %}<aside class="panel mb-4"><h2>{% translate "Planning authorization" %}</h2>{% for row in planning_context %}<p>{{ row.action.code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}</p>{% endfor %}</aside>{% endif %}
+{% if planning_link_required %}
+<div class="ui-alert ui-alert-warning mb-4" role="status">
+  <strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}
+</div>
+{% endif %}
+{% if planning_context %}
+<aside class="panel mb-4">
+  <h2>{% translate "Planning authorization" %}</h2>
+  {% for row in planning_context %}
+  <p>{{ row.action.code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}
+  </p>
+  {% endfor %}
+</aside>
+{% endif %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -26,8 +38,12 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-{% if task.completion_managed_by_source %}<div class="ui-alert ui-alert-info">{% translate "The assignment is synchronized; completion, cancellation and reopening are controlled by the source module." %}</div>{% endif %}
-{% if task.project_id %}<p>{{ task.get_scheduling_mode_display }} · {% translate "Due date" %}: {{ task.due_date|date:"SHORT_DATE_FORMAT"|default:'—' }} · {% translate "Deadline" %}: {{ task.deadline|date:"SHORT_DATE_FORMAT"|default:'—' }}</p>{% endif %}
+{% if task.completion_managed_by_source %}
+<div class="ui-alert ui-alert-info">{% translate "The assignment is synchronized; completion, cancellation and reopening are controlled by the source module." %}</div>
+{% endif %}
+{% if task.project_id %}
+<p>{{ task.get_scheduling_mode_display }} · {% translate "Due date" %}: {{ task.due_date|date:"SHORT_DATE_FORMAT"|default:'—' }} · {% translate "Deadline" %}: {{ task.deadline|date:"SHORT_DATE_FORMAT"|default:'—' }}</p>
+{% endif %}
 {% for warning in task.schedule_warnings %}<p class="ui-alert ui-alert-warning">{{ warning }}</p>{% endfor %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
@@ -40,46 +56,144 @@
         {% if not task.project_id and can_execute and not task.is_terminal %}
           {% if task.status == 'TODO' or task.status == 'WAITING' or task.status == 'BLOCKED' %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'start' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Start/resume" %}</button></form>{% endmodule_link %}{% endif %}
           {% if not task.completion_managed_by_source %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'done' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Finish" %}</button></form>{% endmodule_link %}{% endif %}
-          {% if task.status == 'IN_PROGRESS' %}{% module_link "management:task-transition" hide %}<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Wait" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'wait' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for waiting" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Confirm Wait" %}</button></form></details>{% endmodule_link %}{% endif %}
-          {% if task.status != 'BLOCKED' %}{% module_link "management:task-transition" hide %}<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Block" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'block' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Blocker" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Block this task?" %}">{% translate "Confirm block" %}</button></form></details>{% endmodule_link %}{% endif %}
-          {% if task.required_role or task.required_capability %}{% module_link "management:task-return" hide %}<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Return to pool" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-return' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for the return" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Return Task" %}</button></form></details>{% endmodule_link %}{% endif %}
+          {% if task.status == 'IN_PROGRESS' %}{% module_link "management:task-transition" hide %}
+          <details class="workflow-action task-action" data-secondary-action>
+            <summary class="ui-button ui-button-secondary">{% translate "Wait" %}</summary>
+            <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'wait' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for waiting" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Confirm Wait" %}</button></form>
+          </details>
+          {% endmodule_link %}{% endif %}
+          {% if task.status != 'BLOCKED' %}{% module_link "management:task-transition" hide %}
+          <details class="workflow-action task-action" data-secondary-action>
+            <summary class="ui-button ui-button-secondary">{% translate "Block" %}</summary>
+            <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'block' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Blocker" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Block this task?" %}">{% translate "Confirm block" %}</button></form>
+          </details>
+          {% endmodule_link %}{% endif %}
+          {% if task.required_role or task.required_capability %}{% module_link "management:task-return" hide %}
+          <details class="workflow-action task-action" data-secondary-action>
+            <summary class="ui-button ui-button-secondary">{% translate "Return to pool" %}</summary>
+            <form method="post" action="{% scope_link %}{% url 'management:task-return' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for the return" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Return Task" %}</button></form>
+          </details>
+          {% endmodule_link %}{% endif %}
         {% endif %}
-        {% if can_assign and not task.is_terminal %}{% module_link "management:task-assign" hide %}<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Assign" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-assign' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% include "management/_form_field.html" with field=assignment_form.assignee %}{% include "management/_form_field.html" with field=assignment_form.reason %}<button class="ui-button ui-button-primary" type="submit">{% translate "Assign Responsible" %}</button></form></details>{% endmodule_link %}{% endif %}{% if not task.project_id and can_cancel and not task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}<details class="workflow-action task-action" data-secondary-action data-destructive><summary class="ui-button ui-button-destructive">{% translate "Cancel Task" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'cancel' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the cancellation" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this task?" %}">{% translate "Cancel Task" %}</button></form></details>{% endmodule_link %}{% endif %}
-        {% if not task.project_id and can_manage and task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Reopen" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'reopen' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the reopening" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Reopen Task" %}</button></form></details>{% endmodule_link %}{% endif %}
+        {% if can_assign and not task.is_terminal %}{% module_link "management:task-assign" hide %}
+        <details class="workflow-action task-action" data-secondary-action>
+          <summary class="ui-button ui-button-secondary">{% translate "Assign" %}</summary>
+          <form method="post" action="{% scope_link %}{% url 'management:task-assign' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% include "management/_form_field.html" with field=assignment_form.assignee %}{% include "management/_form_field.html" with field=assignment_form.reason %}<button class="ui-button ui-button-primary" type="submit">{% translate "Assign Responsible" %}</button></form>
+        </details>
+        {% endmodule_link %}{% endif %}{% if not task.project_id and can_cancel and not task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}
+        <details class="workflow-action task-action" data-secondary-action data-destructive>
+          <summary class="ui-button ui-button-destructive">{% translate "Cancel Task" %}</summary>
+          <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'cancel' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the cancellation" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this task?" %}">{% translate "Cancel Task" %}</button></form>
+        </details>
+        {% endmodule_link %}{% endif %}
+        {% if not task.project_id and can_manage and task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}
+        <details class="workflow-action task-action" data-secondary-action>
+          <summary class="ui-button ui-button-secondary">{% translate "Reopen" %}</summary>
+          <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'reopen' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the reopening" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Reopen Task" %}</button></form>
+        </details>
+        {% endmodule_link %}{% endif %}
       </div>
     </section>
     {% endif %}
     <section class="panel">
       <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
       <dl class="detail-grid">
-        <div><dt>{% translate "Owner" %}</dt><dd>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}{{ task.unassigned_label }}{% endif %}</dd></div>
-        <div><dt>{% translate "Assignment requirement" %}</dt><dd>{% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct assignment" %}{% endif %}{% if pool_closed %}<p class="ui-help">{% translate "You meet this requirement, but no task pool policy allows taking on tasks in this scope. Ask a task manager to assign it or to enable a policy in Task pool policies." %}</p>{% endif %}</dd></div>
-        <div><dt>{% translate "Due date" %}</dt><dd>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd></div>
-        <div><dt>{% translate "Deadline" %}</dt><dd>{{ task.deadline|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd></div>
+        <div>
+          <dt>{% translate "Owner" %}</dt>
+          <dd>
+            {% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}{{ task.unassigned_label }}{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Assignment requirement" %}</dt>
+          <dd>
+            {% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct assignment" %}{% endif %}{% if pool_closed %}
+            <p class="ui-help">{% translate "You meet this requirement, but no task pool policy allows taking on tasks in this scope. Ask a task manager to assign it or to enable a policy in Task pool policies." %}</p>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Due date" %}</dt>
+          <dd>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Deadline" %}</dt>
+          <dd>{{ task.deadline|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd>
+        </div>
       </dl>
       {% module_link "management:task-follow" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-follow' task.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary" type="submit" aria-pressed="{{ is_following|yesno:'true,false' }}" title="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}" aria-label="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}: {{ task.title }}">{% if is_following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>{% endmodule_link %}
     </section>
   </aside>
   <div class="detail-layout-main">
-    <section class="panel"><div class="panel-heading"><h2>{% translate "Description" %}</h2></div><p class="mb-0 preline detail-prose">{{ task.description|default:_("No description.") }}</p>{% if task.status_note %}<div class="ui-alert ui-alert-warning mt-4 mb-0"><strong>{% translate "Current remark:" %}</strong> {{ task.status_note }}</div>{% endif %}</section>
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>{% translate "Description" %}</h2>
+      </div>
+      <p class="mb-0 preline detail-prose">{{ task.description|default:_("No description.") }}</p>
+      {% if task.status_note %}
+      <div class="ui-alert ui-alert-warning mt-4 mb-0">
+        <strong>{% translate "Current remark:" %}</strong> {{ task.status_note }}</div>
+      {% endif %}
+    </section>
 
-    {% if custom_fields %}<section class="panel" aria-labelledby="task-custom-fields-title"><h2 id="task-custom-fields-title">{% translate "Custom fields" %}</h2><dl class="detail-grid">{% for label, value in custom_fields %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></section>{% endif %}
-    {% if task.estimated_hours != None or logged_hours or can_log_time %}<section class="panel" aria-labelledby="task-effort-title">
-      <div class="panel-heading"><h2 id="task-effort-title">{% translate "Effort" %}</h2><span class="ui-badge ui-tone-secondary">{% blocktranslate with logged=logged_hours|default:0 %}{{ logged }} h logged{% endblocktranslate %}{% if task.estimated_hours != None %} · {% blocktranslate with estimate=task.estimated_hours %}{{ estimate }} h estimated{% endblocktranslate %}{% endif %}</span></div>
-      {% if time_entries %}<ul class="ui-list ui-list-flush mb-4">{% for entry in time_entries %}<li class="ui-list-item text-sm">{{ entry.spent_on|date:"SHORT_DATE_FORMAT" }} · {{ entry.user.get_full_name|default:entry.user.username }} · <strong>{{ entry.hours }} h</strong>{% if entry.note %} — {{ entry.note }}{% endif %}</li>{% endfor %}</ul>{% endif %}
-      {% if can_log_time %}{% module_link "management:task-log-time" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-log-time' task.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-2">{% csrf_token %}<div class="col-span-12 md:col-span-3">{{ time_entry_form.spent_on.label_tag }}{{ time_entry_form.spent_on }}</div><div class="col-span-12 md:col-span-2">{{ time_entry_form.hours.label_tag }}{{ time_entry_form.hours }}</div><div class="col-span-12 md:col-span-5">{{ time_entry_form.note.label_tag }}{{ time_entry_form.note }}</div><div class="col-span-12 md:col-span-2 self-end"><button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Log time" %}</button></div></form>{% endmodule_link %}{% endif %}
+    {% if custom_fields %}
+    <section class="panel" aria-labelledby="task-custom-fields-title">
+      <h2 id="task-custom-fields-title">{% translate "Custom fields" %}</h2>
+      <dl class="detail-grid">
+        {% for label, value in custom_fields %}
+        <div>
+          <dt>{{ label }}</dt>
+          <dd>{{ value }}</dd>
+        </div>
+        {% endfor %}
+      </dl>
+    </section>
+    {% endif %}
+    {% if task.estimated_hours != None or logged_hours or can_log_time %}
+    <section class="panel" aria-labelledby="task-effort-title">
+      <div class="panel-heading">
+        <h2 id="task-effort-title">{% translate "Effort" %}</h2>
+        <span class="ui-badge ui-tone-secondary">{% blocktranslate with logged=logged_hours|default:0 %}{{ logged }} h logged{% endblocktranslate %}{% if task.estimated_hours != None %} · {% blocktranslate with estimate=task.estimated_hours %}{{ estimate }} h estimated{% endblocktranslate %}{% endif %}</span>
+      </div>
+      {% if time_entries %}
+      <ul class="ui-list ui-list-flush mb-4">
+        {% for entry in time_entries %}<li class="ui-list-item text-sm">{{ entry.spent_on|date:"SHORT_DATE_FORMAT" }} · {{ entry.user.get_full_name|default:entry.user.username }} · <strong>{{ entry.hours }} h</strong>{% if entry.note %} — {{ entry.note }}{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if can_log_time %}{% module_link "management:task-log-time" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-log-time' task.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-2">{% csrf_token %}
+      <div class="col-span-12 md:col-span-3">{{ time_entry_form.spent_on.label_tag }}{{ time_entry_form.spent_on }}</div>
+      <div class="col-span-12 md:col-span-2">{{ time_entry_form.hours.label_tag }}{{ time_entry_form.hours }}</div>
+      <div class="col-span-12 md:col-span-5">{{ time_entry_form.note.label_tag }}{{ time_entry_form.note }}</div>
+      <div class="col-span-12 md:col-span-2 self-end">
+        <button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Log time" %}</button>
+      </div>
+      </form>{% endmodule_link %}{% endif %}
     </section>{% endif %}
 
     <section class="panel">
-      <div class="panel-heading"><h2>{% translate "Checklist" %}</h2><span class="ui-badge ui-tone-secondary">{% blocktranslate with value0=checklist_done value1=checklist_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</span></div>
-      <ul class="ui-list ui-list-flush mb-4">{% for item in task.checklist.all %}<li class="ui-list-item flex justify-between items-center flex-wrap gap-2">
+      <div class="panel-heading">
+        <h2>{% translate "Checklist" %}</h2>
+        <span class="ui-badge ui-tone-secondary">{% blocktranslate with value0=checklist_done value1=checklist_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</span>
+      </div>
+      <ul class="ui-list ui-list-flush mb-4">
+        {% for item in task.checklist.all %}<li class="ui-list-item flex justify-between items-center flex-wrap gap-2">
         <span>{% if item.not_applicable %}<span class="line-through text-muted">{{ item.title }}</span> <small class="ui-badge ui-tone-secondary">{% translate "N/A" %}</small><br><small class="text-muted">{{ item.not_applicable_reason }}</small>{% else %}<span{% if item.completed %} class="line-through text-muted"{% endif %}>{{ item.title }}</span>{% endif %}</span>
         {% if can_edit_content %}<div class="flex gap-1 flex-wrap items-center">
           {% if not item.not_applicable %}{% module_link "management:task-checklist-toggle" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-toggle' task.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% if item.completed %}{% translate "Reopen" %}{% else %}{% translate "Finish" %}{% endif %}</button></form>{% endmodule_link %}{% endif %}
           {% module_link "management:task-checklist-move" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-move' task.pk item.pk 'up' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" {% if forloop.first %}disabled{% endif %} aria-label="{% translate "Move up" %}">↑</button></form>{% endmodule_link %}
           {% module_link "management:task-checklist-move" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-move' task.pk item.pk 'down' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" {% if forloop.last %}disabled{% endif %} aria-label="{% translate "Move down" %}">↓</button></form>{% endmodule_link %}
-          {% module_link "management:task-checklist-edit" hide %}<details class="workflow-action"><summary class="ui-button ui-button-small ui-button-secondary">{% translate "Edit" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-checklist-edit' task.pk item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="sr-only" for="checklist-edit-{{ item.pk }}">{% translate "Title" %}</label><input id="checklist-edit-{{ item.pk }}" class="ui-input" name="title" value="{{ item.title }}" maxlength="240" required><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Save" %}</button></form></details>{% endmodule_link %}
-          {% if item.not_applicable %}{% module_link "management:task-checklist-not-applicable" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-not-applicable' task.pk item.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="restore" value="1"><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Restore" %}</button></form>{% endmodule_link %}{% else %}{% module_link "management:task-checklist-not-applicable" hide %}<details class="workflow-action"><summary class="ui-button ui-button-small ui-button-secondary">{% translate "Not applicable" %}</summary><form method="post" action="{% scope_link %}{% url 'management:task-checklist-not-applicable' task.pk item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="sr-only" for="checklist-na-{{ item.pk }}">{% translate "Reason" %}</label><input id="checklist-na-{{ item.pk }}" class="ui-input" name="reason" minlength="3" placeholder="{% translate "Reason" %}" required><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Mark not applicable" %}</button></form></details>{% endmodule_link %}{% endif %}
+          {% module_link "management:task-checklist-edit" hide %}
+          <details class="workflow-action">
+            <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Edit" %}</summary>
+            <form method="post" action="{% scope_link %}{% url 'management:task-checklist-edit' task.pk item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="sr-only" for="checklist-edit-{{ item.pk }}">{% translate "Title" %}</label><input id="checklist-edit-{{ item.pk }}" class="ui-input" name="title" value="{{ item.title }}" maxlength="240" required><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Save" %}</button></form>
+          </details>
+          {% endmodule_link %}
+          {% if item.not_applicable %}{% module_link "management:task-checklist-not-applicable" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-not-applicable' task.pk item.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="restore" value="1"><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Restore" %}</button></form>{% endmodule_link %}{% else %}{% module_link "management:task-checklist-not-applicable" hide %}
+          <details class="workflow-action">
+            <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Not applicable" %}</summary>
+            <form method="post" action="{% scope_link %}{% url 'management:task-checklist-not-applicable' task.pk item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="sr-only" for="checklist-na-{{ item.pk }}">{% translate "Reason" %}</label><input id="checklist-na-{{ item.pk }}" class="ui-input" name="reason" minlength="3" placeholder="{% translate "Reason" %}" required><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Mark not applicable" %}</button></form>
+          </details>
+          {% endmodule_link %}{% endif %}
           {% module_link "management:task-checklist-remove" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-remove' task.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this checklist item?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}
         </div>{% endif %}
       </li>{% empty %}<li class="ui-list-item text-muted">{% translate "No items." %}</li>{% endfor %}</ul>
@@ -88,7 +202,16 @@
 
     <section class="panel">
       <div class="panel-heading"><h2>{% translate "Private attachments" %}</h2></div>
-      <ul class="ui-list ui-list-flush mb-4">{% for attachment in task_level_attachments %}{% if attachment.available %}<li class="ui-list-item flex justify-between items-center"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span>{% module_link "management:task-attachment-download" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:task-attachment-download' task.pk attachment.pk %}{% endscope_link %}" title="{% translate "Download" %}" aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if attachment.can_remove %}{% module_link "management:task-attachment-remove" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:task-attachment-remove' task.pk attachment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this attachment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</span></li>{% endif %}{% empty %}<li class="ui-list-item text-muted">{% translate "No attachments." %}</li>{% endfor %}</ul>
+      <ul class="ui-list ui-list-flush mb-4">
+        {% for attachment in task_level_attachments %}{% if attachment.available %}<li class="ui-list-item flex justify-between items-center"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span>{% module_link "management:task-attachment-download" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+            href="{% scope_link %}{% url 'management:task-attachment-download' task.pk attachment.pk %}{% endscope_link %}"
+            title="{% translate "Download" %}"
+            aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if attachment.can_remove %}{% module_link "management:task-attachment-remove" hide %}<form class="inline"
+            method="post"
+            action="{% scope_link %}{% url 'management:task-attachment-remove' task.pk attachment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive"
+            type="submit"
+            data-confirm="{% translate "Remove this attachment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</span></li>{% endif %}{% empty %}<li class="ui-list-item text-muted">{% translate "No attachments." %}</li>{% endfor %}
+      </ul>
       {% if can_create_content %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2">{% csrf_token %}{{ attachment_form.file }}<button class="ui-button ui-button-secondary" type="submit">{% translate "Attach" %}</button></form>{% endmodule_link %}{% endif %}
     </section>
 
@@ -99,9 +222,22 @@
           <article class="detail-stream-item">
             <span class="ui-avatar" aria-hidden="true">{{ comment.author.get_full_name|default:comment.author.username|initials }}</span>
             <div class="detail-stream-body">
-              <p class="detail-stream-meta"><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong><time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"SHORT_DATETIME_FORMAT" }}</time></p>
+              <p class="detail-stream-meta">
+                <strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong><time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+              </p>
               <p class="mb-2 mt-2 preline detail-prose">{{ comment.body }}</p>
-              {% for attachment in comment.attachments.all %}{% if attachment.available %}<div class="flex justify-between border-t pt-2 mt-2"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span>{% module_link "management:task-attachment-download" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:task-attachment-download' task.pk attachment.pk %}{% endscope_link %}" title="{% translate "Download" %}" aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if attachment.can_remove %}{% module_link "management:task-attachment-remove" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:task-attachment-remove' task.pk attachment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this attachment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</span></div>{% endif %}{% endfor %}
+              {% for attachment in comment.attachments.all %}{% if attachment.available %}
+              <div class="flex justify-between border-t pt-2 mt-2">
+                <span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span>{% module_link "management:task-attachment-download" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+                    href="{% scope_link %}{% url 'management:task-attachment-download' task.pk attachment.pk %}{% endscope_link %}"
+                    title="{% translate "Download" %}"
+                    aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if attachment.can_remove %}{% module_link "management:task-attachment-remove" hide %}<form class="inline"
+                    method="post"
+                    action="{% scope_link %}{% url 'management:task-attachment-remove' task.pk attachment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive"
+                    type="submit"
+                    data-confirm="{% translate "Remove this attachment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</span>
+              </div>
+              {% endif %}{% endfor %}
               {% if comment.can_attach %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="comment" value="{{ comment.pk }}">{{ attachment_form.file }}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Attach to comment" %}</button></form>{% endmodule_link %}{% endif %}
             </div>
           </article>
@@ -110,7 +246,21 @@
       {% if can_comment %}{% module_link "management:task-comment" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-comment' task.pk %}{% endscope_link %}">{% csrf_token %}{{ comment_form.body }}<button class="ui-button ui-button-primary mt-2" type="submit">{% translate "Comment" %}</button></form>{% endmodule_link %}{% endif %}
     </section>
 
-    <section class="panel"><div class="panel-heading"><h2>{% translate "Timeline" %}</h2></div><ol class="detail-stream">{% for activity in task.activities.all %}<li class="detail-stream-item"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{% if activity.actor %}{{ activity.actor.get_full_name|default:activity.actor.username|initials }}{% else %}<svg class="icon icon-sm"><use href="{{ icon_sprite }}#history"></use></svg>{% endif %}</span><div class="detail-stream-body"><p class="detail-stream-meta"><time datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:"SHORT_DATETIME_FORMAT" }}</time>{% if activity.actor %}<span>{{ activity.actor.get_full_name|default:activity.actor.username }}</span>{% endif %}</p><p class="mb-0">{{ activity.description }}</p></div></li>{% empty %}<li class="text-muted">{% translate "No events." %}</li>{% endfor %}</ol></section>
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>{% translate "Timeline" %}</h2>
+      </div>
+      <ol class="detail-stream">
+        {% for activity in task.activities.all %}<li class="detail-stream-item"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{% if activity.actor %}{{ activity.actor.get_full_name|default:activity.actor.username|initials }}{% else %}<svg class="icon icon-sm"><use href="{{ icon_sprite }}#history"></use></svg>{% endif %}</span>
+        <div class="detail-stream-body">
+          <p class="detail-stream-meta">
+            <time datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:"SHORT_DATETIME_FORMAT" }}</time>{% if activity.actor %}<span>{{ activity.actor.get_full_name|default:activity.actor.username }}</span>{% endif %}
+          </p>
+          <p class="mb-0">{{ activity.description }}</p>
+        </div>
+        </li>{% empty %}<li class="text-muted">{% translate "No events." %}</li>{% endfor %}
+      </ol>
+    </section>
   </div>
 </div>
 {% endblock %}

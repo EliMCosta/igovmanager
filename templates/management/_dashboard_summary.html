@@ -29,20 +29,41 @@
 <div class="{% if overview_section == 'management' and charts.risk_matrix or donuts|length == 1 %}dashboard-decision-grid {% endif %}mb-6">
   <div>
     <section class="panel dashboard-priority-panel h-full" aria-labelledby="scope-priorities-title">
-      <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }}</span></div>
+      <div class="panel-heading">
+        <div>
+          <h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2>
+        </div>
+        <span class="dashboard-count">{{ priorities|length }}</span>
+      </div>
       {% if priorities %}
         <div data-scroll-region class="ui-table-scroll" aria-label="{% translate 'Priority records' %}">
           <table class="ui-table dashboard-priority-table align-middle" aria-labelledby="scope-priorities-title">
-            <thead><tr><th>{% translate "Priority" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Time limit" %}</th></tr></thead>
+            <thead>
+              <tr>
+                <th>{% translate "Priority" %}</th>
+                <th>{% translate "Unit" %}</th>
+                <th>{% translate "Time limit" %}</th>
+              </tr>
+            </thead>
             <tbody>
               {% for item in priorities %}
-                <tr><td><span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% endif %}>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}</td></tr>
+                <tr>
+                  <td>
+                    <span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% endif %}>{{ item.state }}</small>
+                  </td>
+                  <td>{{ item.unit }}</td>
+                  <td>
+                    {% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}
+                  </td>
+                </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       {% else %}
-        <div class="empty-state empty-state-compact dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>{% translate "No critical priority identified in this scope." %}</span></div>
+        <div class="empty-state empty-state-compact dashboard-list-empty">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>{% translate "No critical priority identified in this scope." %}</span>
+        </div>
       {% endif %}
     </section>
   </div>
@@ -52,18 +73,29 @@
 
 {% if domain_overview %}
 <section class="mb-4" aria-labelledby="domain-overview-title">
-  <div class="dashboard-section-heading"><div><h2 id="domain-overview-title">{% translate "Summary by area" %}</h2></div></div>
+  <div class="dashboard-section-heading">
+    <div>
+      <h2 id="domain-overview-title">{% translate "Summary by area" %}</h2>
+    </div>
+  </div>
 
 
 <div class="dashboard-domains">
     {% for domain in domain_overview %}
       <div class="domain-summary">
         <article class="panel dashboard-domain-card h-full" data-visual-domain="{{ domain.icon }}">
-          {% if domain_overview|length > 1 %}<div class="dashboard-domain-heading"><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ domain.icon }}"></use></svg></span><h3>{{ domain.title }}</h3></div>{% endif %}
+          {% if domain_overview|length > 1 %}
+          <div class="dashboard-domain-heading">
+            <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ domain.icon }}"></use></svg></span>
+            <h3>{{ domain.title }}</h3>
+          </div>
+          {% endif %}
           <dl>
             {% for item in domain.items %}
               <div>
-                <dt>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}</dt>
+                <dt>
+                  {% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}
+                </dt>
                 <dd>
                   {% if item.state == 'empty' %}{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}"><strong>{% translate "No data" %}</strong></a>{% endmodule_link %}{% else %}{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}"><strong>{% if item.format == 'decimal' %}{{ item.value|floatformat:2 }}{% else %}{{ item.value }}{% endif %}</strong></a>{% endmodule_link %}{% endif %}
                   {% if item.details %}<span>{% for detail in item.details %}{% if not forloop.first %} · {% endif %}{% module_link detail.url %}<a href="{% scope_link %}{{ detail.url }}{% endscope_link %}">{% if detail.format == 'currency' %}{{ detail.value|money }}{% else %}{{ detail.value }}{% endif %} {{ detail.label }}</a>{% endmodule_link %}{% endfor %}</span>{% elif item.detail %}<span>{% if item.detail_format == 'currency' %}{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.detail|money }} {% translate "under management" %}</a>{% endmodule_link %}{% else %}{{ item.detail }}{% endif %}</span>{% endif %}
@@ -86,10 +118,26 @@
     <div data-scroll-region class="ui-table-scroll" aria-label="{% translate "By unit" %}">
       <table class="ui-table align-middle">
         <caption class="caption-top text-muted">{% translate "Rows include subordinate units; units without counts are hidden. Select a unit to analyze it." %}</caption>
-        <thead><tr><th scope="col">{% translate "Unit" %}</th>{% for label in unit_breakdown.columns %}<th scope="col" class="ui-cell-numeric">{{ label }}</th>{% endfor %}</tr></thead>
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Unit" %}</th>
+            {% for label in unit_breakdown.columns %}
+            <th scope="col" class="ui-cell-numeric">{{ label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
         <tbody>
           {% for row in unit_breakdown.rows %}
-            <tr><th scope="row">{% if row.unit %}<button class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}</th>{% for value in row.values %}<td class="ui-cell-numeric">{% if value %}<strong>{{ value|localized_number }}</strong>{% else %}0{% endif %}</td>{% endfor %}</tr>
+            <tr>
+              <th scope="row">
+                {% if row.unit %}<button class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}
+              </th>
+              {% for value in row.values %}
+              <td class="ui-cell-numeric">
+                {% if value %}<strong>{{ value|localized_number }}</strong>{% else %}0{% endif %}
+              </td>
+              {% endfor %}
+            </tr>
           {% endfor %}
         </tbody>
       </table>

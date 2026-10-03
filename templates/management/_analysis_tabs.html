@@ -3,8 +3,15 @@
 <nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Information coverage' %}">
   {% for tab in analysis.tabs %}<a class="ui-tab{% if tab.active %} active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }} {% if tab.count != None %}<span class="ui-badge" title="{% translate 'Authorized records before page filters' %}">{{ tab.count }}</span>{% endif %}</a>{% endfor %}
 </nav>
-{% if analysis.scope.content == 'institutional' %}<p class="analysis-note">{% translate "Authorized shared information, counted separately from local results." %}</p>{% endif %}
+{% if analysis.scope.content == 'institutional' %}
+<p class="analysis-note">{% translate "Authorized shared information, counted separately from local results." %}</p>
+{% endif %}
 {% endif %}
 
-{% if analysis.no_access and analysis.scope.content == 'local' %}<p class="analysis-note" role="status">{% translate "Your permissions for this module do not cover the selected units. Choose another scope or consult the authorized institutional context." %}</p>{% endif %}
-{% if analysis.policy == 'collection' and analysis.scope.content == 'institutional' and not analysis.tabs %}<p class="analysis-note"><strong>{% translate "Institutional context" %}</strong> · {% translate "Authorized shared information, counted separately from local results." %}</p>{% endif %}
+{% if analysis.no_access and analysis.scope.content == 'local' %}
+<p class="analysis-note" role="status">{% translate "Your permissions for this module do not cover the selected units. Choose another scope or consult the authorized institutional context." %}</p>
+{% endif %}
+{% if analysis.policy == 'collection' and analysis.scope.content == 'institutional' and not analysis.tabs %}
+<p class="analysis-note">
+  <strong>{% translate "Institutional context" %}</strong> · {% translate "Authorized shared information, counted separately from local results." %}</p>
+{% endif %}

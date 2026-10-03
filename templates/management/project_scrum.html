@@ -7,20 +7,35 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_schedule_summary.html" %}
 {% include "management/_project_tabs.html" %}
-{% if not project.scrum_enabled %}<p class="ui-alert ui-alert-info">{% translate "Scrum features disabled. Records available for query only." %}</p>{% endif %}
-<div class="panel-heading"><h2>{% if tab == 'backlog' %}{% translate "Product Backlog" %}{% else %}{% translate "Sprints" %}{% endif %}</h2>
-{% if scrum_editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-scrum-create' project.pk tab %}{% endscope_link %}">{% if tab == 'backlog' %}{% translate "Create Delivery" %}{% else %}{% translate "New Sprint" %}{% endif %}</a>{% if tab == 'backlog' %} <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-scrum-create' project.pk tab %}?existing=1{% endscope_link %}">{% translate "Add Existing Delivery" %}</a>{% endif %}{% endif %}</div>
+{% if not project.scrum_enabled %}
+<p class="ui-alert ui-alert-info">{% translate "Scrum features disabled. Records available for query only." %}</p>
+{% endif %}
+<div class="panel-heading">
+  <h2>
+    {% if tab == 'backlog' %}{% translate "Product Backlog" %}{% else %}{% translate "Sprints" %}{% endif %}
+  </h2>
+{% if scrum_editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-scrum-create' project.pk tab %}{% endscope_link %}">{% if tab == 'backlog' %}{% translate "Create Delivery" %}{% else %}{% translate "New Sprint" %}{% endif %}</a>{% if tab == 'backlog' %} <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-scrum-create' project.pk tab %}?existing=1{% endscope_link %}">{% translate "Add Existing Delivery" %}</a>{% endif %}{% endif %}
+</div>
 {% if tab == 'backlog' %}
-<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Backlog View" %}"><a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a><a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban board" %}</a></nav>
+<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Backlog View" %}">
+  <a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='list' %}{% endscope_link %}">{% translate "List" %}</a><a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% scope_link %}{% querystring view='kanban' %}{% endscope_link %}">{% translate "Kanban board" %}</a>
+</nav>
 {% if board_view %}
 {% include "management/_scrum_board.html" %}
 {% else %}
-{% if backlog_editable %}<p>{% translate "Prioritise the demands using Up and Down. Finishing an item requires an explicit decision; cancelled tasks do not represent completed work." %}</p>{% endif %}
+{% if backlog_editable %}
+<p>{% translate "Prioritise the demands using Up and Down. Finishing an item requires an explicit decision; cancelled tasks do not represent completed work." %}</p>
+{% endif %}
 {% for item in items %}<article class="panel mb-4" aria-label="{{ item.title }}">
-<h3 class="text-base"><a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a></h3>
-<p>{% translate "Accept:" %} {{ item.get_state_display }} {% translate "· Implementation:" %} {{ item.delivery.get_status_display }}{% if item.story_points != None %} · {% blocktranslate count count=item.story_points %}{{ count }} point{% plural %}{{ count }} points{% endblocktranslate %}{% endif %}{% if item.allocation %} · <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}{% endscope_link %}">{{ item.allocation.sprint.title }}</a>{% elif item.state == 'PENDING' %} {% translate "· Available for Sprint" %}{% endif %}</p>
+<h3 class="text-base">
+  <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a>
+</h3>
+<p>{% translate "Accept:" %} {{ item.get_state_display }} {% translate "· Implementation:" %} {{ item.delivery.get_status_display }}{% if item.story_points != None %} · {% blocktranslate count count=item.story_points %}{{ count }} point{% plural %}{{ count }} points{% endblocktranslate %}{% endif %}{% if item.allocation %} · <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}{% endscope_link %}">{{ item.allocation.sprint.title }}</a>{% elif item.state == 'PENDING' %} {% translate "· Available for Sprint" %}{% endif %}
+</p>
 <p class="preline">{{ item.description }}</p>
-{% if item.acceptance_criteria %}<p class="preline"><strong>{% translate "Acceptance criteria:" %}</strong> {{ item.acceptance_criteria }}</p>{% endif %}
+{% if item.acceptance_criteria %}
+<p class="preline"><strong>{% translate "Acceptance criteria:" %}</strong> {{ item.acceptance_criteria }}</p>
+{% endif %}
 
 {% if backlog_editable %}
 <div class="flex gap-2 flex-wrap">
@@ -28,14 +43,52 @@
 <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2 flex-wrap">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}">
 {% if item.state == 'PENDING' %}<button class="ui-button ui-button-secondary" name="operation" value="complete">{% translate "Finish Item" %}</button>{% if not item.allocation %}<button class="ui-button ui-button-secondary" name="operation" value="archive">{% translate "Archive item" %}</button>{% endif %}{% else %}<button class="ui-button ui-button-secondary" name="operation" value="reopen">{% translate "Reopen Item" %}</button>{% endif %}</form>
 <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}"><input type="hidden" name="operation" value="order_backlog"><button class="ui-button ui-button-secondary" name="direction" value="up" aria-label="{% blocktranslate with value0=item.title %}Move {{ value0 }} up{% endblocktranslate %}" {% if forloop.first %}disabled{% endif %}>{% translate "Move Up" %}</button><button class="ui-button ui-button-secondary" name="direction" value="down" aria-label="{% blocktranslate with value0=item.title %}Move {{ value0 }} down{% endblocktranslate %}" {% if forloop.last %}disabled{% endif %}>{% translate "Move Down" %}</button></form>
-</div>{% endif %}</article>{% empty %}<p class="panel">{% translate "No Backlog item. Register demands without needing to set tasks, responsible or deadlines." %}</p>{% endfor %}
+</div>
+{% endif %}
+</article>
+{% empty %}
+<p class="panel">{% translate "No Backlog item. Register demands without needing to set tasks, responsible or deadlines." %}</p>
+{% endfor %}
 {% endif %}
 {% else %}
-{% if velocity.sprints %}<section class="panel mb-4" aria-labelledby="velocity-title"><h3 id="velocity-title" class="text-base">{% translate "Velocity" %}</h3>
+{% if velocity.sprints %}
+<section class="panel mb-4" aria-labelledby="velocity-title">
+  <h3 id="velocity-title" class="text-base">{% translate "Velocity" %}</h3>
 <p>{% blocktranslate with average=velocity.average %}Average of {{ average }} story points completed per closed Sprint.{% endblocktranslate %}</p>
-<table class="ui-table"><thead><tr><th scope="col">{% translate "Sprint" %}</th><th scope="col">{% translate "Committed points" %}</th><th scope="col">{% translate "Completed points" %}</th></tr></thead>
-<tbody>{% for row in velocity.sprints %}<tr><td><a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' row.sprint.pk %}{% endscope_link %}">{{ row.sprint.title }}</a></td><td>{{ row.committed }}</td><td>{{ row.completed }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
-{% for sprint in sprints %}<article class="panel mb-4"><h3 class="text-base"><a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{{ sprint.title }}</a></h3><p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p><p class="preline">{{ sprint.goal }}</p>{% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit Sprint" %}</a>{% endif %}</article>{% empty %}<p class="panel">{% translate "No Sprint planned." %}</p>{% endfor %}
+<table class="ui-table">
+  <thead>
+    <tr>
+      <th scope="col">{% translate "Sprint" %}</th>
+      <th scope="col">{% translate "Committed points" %}</th>
+      <th scope="col">{% translate "Completed points" %}</th>
+    </tr>
+  </thead>
+<tbody>
+  {% for row in velocity.sprints %}
+  <tr>
+    <td>
+      <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' row.sprint.pk %}{% endscope_link %}">{{ row.sprint.title }}</a>
+    </td>
+    <td>{{ row.committed }}</td>
+    <td>{{ row.completed }}</td>
+  </tr>
+  {% endfor %}
+</tbody>
+</table>
+</section>
+{% endif %}
+{% for sprint in sprints %}
+<article class="panel mb-4">
+  <h3 class="text-base">
+    <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{{ sprint.title }}</a>
+  </h3>
+  <p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+  <p class="preline">{{ sprint.goal }}</p>
+  {% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit Sprint" %}</a>{% endif %}
+</article>
+{% empty %}
+<p class="panel">{% translate "No Sprint planned." %}</p>
+{% endfor %}
 {% endif %}
 {% endblock %}
 

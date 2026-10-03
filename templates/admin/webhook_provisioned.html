@@ -4,5 +4,7 @@
 <p>{% translate "Save this secret in the GLPI webhook configuration. It is shown only once." %}</p>
 <dl><dt>{% translate "Webhook URL" %}</dt><dd><code>{{ webhook_url }}</code></dd>
 <dt>{% translate "Secret" %}</dt><dd><code>{{ secret }}</code></dd></dl>
-<p><a href="{% url 'admin:integrations_glpiwebhooksubscription_changelist' %}">{% translate "Webhook subscriptions" %}</a></p>
+<p>
+  <a href="{% url 'admin:integrations_glpiwebhooksubscription_changelist' %}">{% translate "Webhook subscriptions" %}</a>
+</p>
 {% endblock %}

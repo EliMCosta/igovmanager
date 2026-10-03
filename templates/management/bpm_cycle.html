@@ -3,21 +3,161 @@
 {% load i18n semantic_versions %}
 {% block title %}{{ cycle.title }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow">{{ cycle.process.code }} · {{ cycle.get_state_display }}</span><h1>{{ cycle.title }}</h1><p>{{ cycle.expected_outcome }}</p></div><div class="flex gap-2 flex-wrap"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' cycle.process_id %}{% endscope_link %}">{% translate "All cycles" %}</a>{% if can_edit and designing %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% translate "Analyze and define outcome" %}</a>{% endif %}</div></div>
-<nav aria-label="{% translate "Improvement stages" %}" class="mb-4"><ol class="bpm-stages">{% for state,label in stages %}<li{% if cycle.state == state %} aria-current="step" class="font-bold"{% endif %}>{{ forloop.counter }}. {{ label }}</li>{% endfor %}</ol></nav>
-<section class="panel mb-4"><h2>{% translate "Alignment and priority" %}</h2><p>{{ cycle.get_priority_display }} · {{ cycle.priority_reason|default:cycle.expected_outcome }}</p>{% if stream_visible %}<p><a href="{% scope_link %}{% url 'management:planning-value-detail' 'streams' cycle.value_stream_id %}{% endscope_link %}">{{ cycle.value_stream.title }}</a></p>{% endif %}{% if origin_visible %}<h3>{% translate "Originating measurement" %}</h3><p><a href="{% scope_link %}{% url 'management:indicator-detail' cycle.origin_measurement.indicator_id %}{% endscope_link %}">{{ cycle.origin_snapshot.name }}</a> · {{ cycle.origin_snapshot.period_end }} · {{ cycle.origin_snapshot.actual }} / {% translate "Target at origin" %}: {{ cycle.origin_snapshot.target }}</p>{% endif %}</section>
-<section class="panel mb-4"><h2>{% translate "Next step and responsibility" %}</h2><p>{{ guidance }}</p>{% if preparation_issues %}<ul class="list-disc pl-5">{% for issue in preparation_issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}</section>
-<section class="panel mb-4"><h2>{% translate "Process models" %}</h2>{% if cycle.baseline %}<p>{% translate "AS IS baseline" %}: <a href="{% scope_link %}{% url 'management:bpm-model' cycle.baseline_id %}{% endscope_link %}">{{ cycle.baseline.title }}</a></p>{% endif %}{% for revision in revisions|semver_order %}<div class="person-row"><a href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{{ revision.title }}</a><span>{{ revision.get_state_display }}</span></div>{% endfor %}<p class="mt-2">{% translate "Verify AS IS, design TO BE, then implement through the linked workflows. Adoption and effectiveness are separate decisions." %}</p></section>
+<div class="content-heading">
+  <div>
+    <span class="eyebrow">{{ cycle.process.code }} · {{ cycle.get_state_display }}</span>
+    <h1>{{ cycle.title }}</h1>
+    <p>{{ cycle.expected_outcome }}</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' cycle.process_id %}{% endscope_link %}">{% translate "All cycles" %}</a>{% if can_edit and designing %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% translate "Analyze and define outcome" %}</a>{% endif %}
+  </div>
+</div>
+<nav aria-label="{% translate "Improvement stages" %}" class="mb-4">
+  <ol class="bpm-stages">
+    {% for state,label in stages %}<li{% if cycle.state == state %} aria-current="step" class="font-bold"{% endif %}>{{ forloop.counter }}. {{ label }}</li>{% endfor %}
+  </ol>
+</nav>
+<section class="panel mb-4">
+  <h2>{% translate "Alignment and priority" %}</h2>
+  <p>{{ cycle.get_priority_display }} · {{ cycle.priority_reason|default:cycle.expected_outcome }}</p>
+  {% if stream_visible %}
+  <p>
+    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'streams' cycle.value_stream_id %}{% endscope_link %}">{{ cycle.value_stream.title }}</a>
+  </p>
+  {% endif %}{% if origin_visible %}
+  <h3>{% translate "Originating measurement" %}</h3>
+  <p>
+    <a href="{% scope_link %}{% url 'management:indicator-detail' cycle.origin_measurement.indicator_id %}{% endscope_link %}">{{ cycle.origin_snapshot.name }}</a> · {{ cycle.origin_snapshot.period_end }} · {{ cycle.origin_snapshot.actual }} / {% translate "Target at origin" %}: {{ cycle.origin_snapshot.target }}</p>
+  {% endif %}
+</section>
+<section class="panel mb-4">
+  <h2>{% translate "Next step and responsibility" %}</h2>
+  <p>{{ guidance }}</p>
+  {% if preparation_issues %}
+  <ul class="list-disc pl-5">
+    {% for issue in preparation_issues %}<li>{{ issue }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<section class="panel mb-4">
+  <h2>{% translate "Process models" %}</h2>
+  {% if cycle.baseline %}
+  <p>{% translate "AS IS baseline" %}: <a href="{% scope_link %}{% url 'management:bpm-model' cycle.baseline_id %}{% endscope_link %}">{{ cycle.baseline.title }}</a>
+  </p>
+  {% endif %}{% for revision in revisions|semver_order %}
+  <div class="person-row">
+    <a href="{% scope_link %}{% url 'management:bpm-model' revision.pk %}{% endscope_link %}">{{ revision.title }}</a><span>{{ revision.get_state_display }}</span>
+  </div>
+  {% endfor %}
+  <p class="mt-2">{% translate "Verify AS IS, design TO BE, then implement through the linked workflows. Adoption and effectiveness are separate decisions." %}</p>
+</section>
 <section class="panel mb-4"><div class="panel-heading"><h2>{% translate "Delivery and assurance" %}</h2></div>
-{% for item in deliveries %}<div class="person-row"><div><strong>{{ item.label }}</strong> · {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}<p>{{ item.row.reason }}</p>{% if item.row.readiness_area %}<p>{{ item.row.get_readiness_area_display }}</p>{% endif %}</div><div>{% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}</div></div>{% empty %}<p>{% translate "Choose how this improvement will be delivered. Existing records can be reused." %}</p>{% endfor %}
-{% if designing and can_edit %}<div class="flex flex-wrap gap-2 mt-4"><a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'improvement' %}{% endscope_link %}">{% translate "Small improvement and task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'task' %}{% endscope_link %}">{% translate "Task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'project' %}{% endscope_link %}">{% translate "Project" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'change' %}{% endscope_link %}">{% translate "Change" %}</a></div><details class="mt-4"><summary>{% translate "Planning, releases and assurance" %}</summary><div class="flex flex-wrap gap-2 mt-2">{% for kind,label in kinds.items %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk kind %}{% endscope_link %}">{{ label }}</a>{% endfor %}</div></details>{% endif %}</section>
-<section class="panel mb-4"><h2>{% translate "Operational readiness" %}</h2><p>{% translate "Identify the applicable preparation work before approving the future process. Required deliveries must be completed before adoption; a link alone is not completion evidence." %}</p>{% if designing and can_edit %}<div class="flex flex-wrap gap-2">{% for area,label in readiness_areas %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'task' %}?area={{ area }}{% endscope_link %}">{{ label }}</a>{% endfor %}</div>{% endif %}
-{% for item in deliveries %}{% if item.row.readiness_area %}<div class="person-row"><div>{{ item.row.get_readiness_area_display }} · {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</div><span>{% if not item.row.required %}{% translate "Context" %}{% elif item.ready %}{% translate "Ready" %}{% else %}{% translate "Required before adoption" %}{% endif %}</span></div>{% endif %}{% endfor %}</section>
-{% if issues %}<section class="panel mb-4" aria-labelledby="readiness-title"><h2 id="readiness-title">{% translate "Before adoption" %}</h2><ul class="list-disc pl-5 text-danger font-bold">{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul></section>{% endif %}
-{% if form.errors %}<div role="alert" class="panel mb-4">{{ form.non_field_errors }}{% if not actions %}{{ form.errors }}{% endif %}</div>{% endif %}
-{% if action_forms %}<section class="panel mb-4"><h2>{% translate "Decisions" %}</h2>{% for action in action_forms %}<details class="mt-4"{% if action.form.is_bound %} open{% endif %}><summary>{{ action.label }}</summary><form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" with form=action.form include_errors=False %}<button class="ui-button ui-button-secondary" name="operation" value="{{ action.operation }}">{{ action.label }}</button></form></details>{% endfor %}</section>{% endif %}
-{% if cycle.outcome %}<section class="panel mb-4"><h2>{{ cycle.get_outcome_display }}</h2><p>{{ cycle.verification }}</p></section>{% endif %}
-{% if can_followup and can_edit %}<p class="my-4"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-start' cycle.process_id %}?previous={{ cycle.pk }}{% endscope_link %}">{% translate "Start follow-up with current baseline" %}</a></p>{% endif %}
-{% if designing and can_edit %}<p class="my-4"><a href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'project' %}?new=1{% endscope_link %}">{% translate "Add another project to this transformation" %}</a></p>{% endif %}
-<details class="panel"><summary>{% translate "Analysis and history" %}</summary><dl class="detail-grid mt-4"><div><dt>{% translate "Problem or opportunity" %}</dt><dd>{{ cycle.problem|linebreaksbr }}</dd></div><div><dt>{% translate "Baseline evidence" %}</dt><dd>{{ cycle.baseline_evidence|linebreaksbr }}</dd></div><div><dt>{% translate "Analysis" %}</dt><dd>{{ cycle.analysis|linebreaksbr }}</dd></div><div><dt>{% translate "Target date" %}</dt><dd>{{ cycle.due_date|localized_date }}</dd></div></dl><ul>{% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|default_if_none:"—" }} · {{ event.action }}</li>{% endfor %}</ul></details>
+{% for item in deliveries %}
+<div class="person-row">
+  <div>
+    <strong>{{ item.label }}</strong> · {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}
+    <p>{{ item.row.reason }}</p>
+    {% if item.row.readiness_area %}
+    <p>{{ item.row.get_readiness_area_display }}</p>
+    {% endif %}
+  </div>
+  <div>
+    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}
+  </div>
+</div>
+{% empty %}
+<p>{% translate "Choose how this improvement will be delivered. Existing records can be reused." %}</p>
+{% endfor %}
+{% if designing and can_edit %}
+<div class="flex flex-wrap gap-2 mt-4">
+  <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'improvement' %}{% endscope_link %}">{% translate "Small improvement and task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'task' %}{% endscope_link %}">{% translate "Task" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'project' %}{% endscope_link %}">{% translate "Project" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'change' %}{% endscope_link %}">{% translate "Change" %}</a>
+</div>
+<details class="mt-4">
+  <summary>{% translate "Planning, releases and assurance" %}</summary>
+  <div class="flex flex-wrap gap-2 mt-2">
+    {% for kind,label in kinds.items %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk kind %}{% endscope_link %}">{{ label }}</a>{% endfor %}
+  </div>
+</details>
+{% endif %}
+</section>
+<section class="panel mb-4">
+  <h2>{% translate "Operational readiness" %}</h2>
+  <p>{% translate "Identify the applicable preparation work before approving the future process. Required deliveries must be completed before adoption; a link alone is not completion evidence." %}</p>
+  {% if designing and can_edit %}
+  <div class="flex flex-wrap gap-2">
+    {% for area,label in readiness_areas %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'task' %}?area={{ area }}{% endscope_link %}">{{ label }}</a>{% endfor %}
+  </div>
+  {% endif %}
+{% for item in deliveries %}{% if item.row.readiness_area %}
+<div class="person-row">
+  <div>{{ item.row.get_readiness_area_display }} · {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}
+  </div>
+  <span>{% if not item.row.required %}{% translate "Context" %}{% elif item.ready %}{% translate "Ready" %}{% else %}{% translate "Required before adoption" %}{% endif %}</span>
+</div>
+{% endif %}{% endfor %}
+</section>
+{% if issues %}
+<section class="panel mb-4" aria-labelledby="readiness-title">
+  <h2 id="readiness-title">{% translate "Before adoption" %}</h2>
+  <ul class="list-disc pl-5 text-danger font-bold">
+    {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if form.errors %}
+<div role="alert" class="panel mb-4">{{ form.non_field_errors }}{% if not actions %}{{ form.errors }}{% endif %}
+</div>
+{% endif %}
+{% if action_forms %}
+<section class="panel mb-4">
+  <h2>{% translate "Decisions" %}</h2>
+  {% for action in action_forms %}
+  <details class="mt-4"{% if action.form.is_bound %} open{% endif %}>
+    <summary>{{ action.label }}</summary>
+    <form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" with form=action.form include_errors=False %}<button class="ui-button ui-button-secondary" name="operation" value="{{ action.operation }}">{{ action.label }}</button></form>
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+{% if cycle.outcome %}
+<section class="panel mb-4">
+  <h2>{{ cycle.get_outcome_display }}</h2>
+  <p>{{ cycle.verification }}</p>
+</section>
+{% endif %}
+{% if can_followup and can_edit %}
+<p class="my-4">
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-start' cycle.process_id %}?previous={{ cycle.pk }}{% endscope_link %}">{% translate "Start follow-up with current baseline" %}</a>
+</p>
+{% endif %}
+{% if designing and can_edit %}
+<p class="my-4">
+  <a href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk 'project' %}?new=1{% endscope_link %}">{% translate "Add another project to this transformation" %}</a>
+</p>
+{% endif %}
+<details class="panel">
+  <summary>{% translate "Analysis and history" %}</summary>
+  <dl class="detail-grid mt-4">
+    <div>
+      <dt>{% translate "Problem or opportunity" %}</dt>
+      <dd>{{ cycle.problem|linebreaksbr }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Baseline evidence" %}</dt>
+      <dd>{{ cycle.baseline_evidence|linebreaksbr }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Analysis" %}</dt>
+      <dd>{{ cycle.analysis|linebreaksbr }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Target date" %}</dt>
+      <dd>{{ cycle.due_date|localized_date }}</dd>
+    </div>
+  </dl>
+  <ul>
+    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|default_if_none:"—" }} · {{ event.action }}</li>{% endfor %}
+  </ul>
+</details>
 {% endblock %}

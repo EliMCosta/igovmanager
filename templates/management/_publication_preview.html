@@ -5,17 +5,174 @@
   <h2>{{ publication.title }}</h2>
   {% with payload=publication.draft_payload %}
     {% if publication.resource_type == 'SERVICE' %}
-      <span class="service-type">{{ payload.service_type|snapshot_label:"ServiceType" }}</span><p class="lead detail-prose">{{ payload.description }}</p><dl class="detail-grid"><div><dt>{% translate "Target audience" %}</dt><dd>{{ payload.audience|default:_("Not reported") }}</dd></div><div><dt>{% translate "Schedule" %}</dt><dd>{{ payload.service_hours|default:_("Not reported") }}</dd></div><div><dt>{% translate "Availability" %}</dt><dd>{{ payload.availability_target|default:"—" }}%</dd></div><div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ payload.rto_hours|default:"—" }} {% translate "h/" %} {{ payload.rpo_hours|default:"—" }} h</dd></div><div><dt>{% translate "Criticality" %}</dt><dd>{{ payload.criticality|snapshot_label:"Criticality" }}</dd></div><div class="detail-field-wide"><dt>{% translate "How to request" %}</dt><dd>{{ payload.request_instructions|default:_("Consult the responsible unit") }}</dd></div></dl>
+      <span class="service-type">{{ payload.service_type|snapshot_label:"ServiceType" }}</span>
+      <p class="lead detail-prose">{{ payload.description }}</p>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Target audience" %}</dt>
+          <dd>{{ payload.audience|default:_("Not reported") }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Schedule" %}</dt>
+          <dd>{{ payload.service_hours|default:_("Not reported") }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Availability" %}</dt>
+          <dd>{{ payload.availability_target|default:"—" }}%</dd>
+        </div>
+        <div>
+          <dt>{% translate "RTO / RPO" %}</dt>
+          <dd>{{ payload.rto_hours|default:"—" }} {% translate "h/" %} {{ payload.rpo_hours|default:"—" }} h</dd>
+        </div>
+        <div>
+          <dt>{% translate "Criticality" %}</dt>
+          <dd>{{ payload.criticality|snapshot_label:"Criticality" }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "How to request" %}</dt>
+          <dd>{{ payload.request_instructions|default:_("Consult the responsible unit") }}</dd>
+        </div>
+      </dl>
     {% elif publication.resource_type == 'PROCESS' %}
-      <span class="service-type">{{ payload.code }} · {{ payload.category }}</span><p class="lead detail-prose">{{ payload.description }}</p><dl class="detail-grid"><div><dt>{% translate "Criticality" %}</dt><dd>{{ payload.criticality|snapshot_label:"Criticality" }}</dd></div><div><dt>{% translate "Lifecycle" %}</dt><dd>{{ payload.lifecycle|snapshot_label:"Lifecycle" }}</dd></div><div><dt>{% translate "Last revision" %}</dt><dd>{{ payload.last_review|localized_date }}</dd></div><div><dt>{% translate "Next revision" %}</dt><dd>{{ payload.next_review|localized_date }}</dd></div><div class="detail-field-wide"><dt>{% translate "Purpose" %}</dt><dd>{{ payload.purpose }}</dd></div><div class="detail-field-wide"><dt>{% translate "Inputs" %}</dt><dd class="preline">{{ payload.inputs }}</dd></div><div class="detail-field-wide"><dt>{% translate "Outputs" %}</dt><dd class="preline">{{ payload.outputs }}</dd></div></dl>
+      <span class="service-type">{{ payload.code }} · {{ payload.category }}</span>
+      <p class="lead detail-prose">{{ payload.description }}</p>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Criticality" %}</dt>
+          <dd>{{ payload.criticality|snapshot_label:"Criticality" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Lifecycle" %}</dt>
+          <dd>{{ payload.lifecycle|snapshot_label:"Lifecycle" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Last revision" %}</dt>
+          <dd>{{ payload.last_review|localized_date }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Next revision" %}</dt>
+          <dd>{{ payload.next_review|localized_date }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Purpose" %}</dt>
+          <dd>{{ payload.purpose }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Inputs" %}</dt>
+          <dd class="preline">{{ payload.inputs }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate "Outputs" %}</dt>
+          <dd class="preline">{{ payload.outputs }}</dd>
+        </div>
+      </dl>
     {% elif publication.resource_type == 'SUPPLIER' %}
-      <dl class="detail-grid"><div><dt>{% translate "Legal name" %}</dt><dd>{{ payload.legal_name }}</dd></div><div><dt>{% translate "Trade name" %}</dt><dd>{{ payload.trade_name|default:"—" }}</dd></div><div><dt>{% translate "Tax identifier" %}</dt><dd>{{ payload.cnpj }}{% if payload.tax_country %} ({{ payload.tax_country }}){% endif %}</dd></div><div><dt>{% translate "Status" %}</dt><dd>{{ payload.status|snapshot_status:publication.resource_type }}</dd></div></dl>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Legal name" %}</dt>
+          <dd>{{ payload.legal_name }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Trade name" %}</dt>
+          <dd>{{ payload.trade_name|default:"—" }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Tax identifier" %}</dt>
+          <dd>{{ payload.cnpj }}{% if payload.tax_country %} ({{ payload.tax_country }}){% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Status" %}</dt>
+          <dd>{{ payload.status|snapshot_status:publication.resource_type }}</dd>
+        </div>
+      </dl>
     {% elif publication.resource_type == 'CONTRACT' %}
-      <p class="lead detail-prose">{{ payload.object }}</p><dl class="detail-grid"><div><dt>{% translate "Number" %}</dt><dd>{{ payload.number }}</dd></div><div><dt>{% translate "Supplier" %}</dt><dd>{{ payload.supplier }}<br><small>{{ payload.supplier_cnpj }}{% if payload.supplier_tax_country %} ({{ payload.supplier_tax_country }}){% endif %}</small></dd></div><div><dt>{% translate "Duration" %}</dt><dd>{{ payload.start_date|localized_date }} {% translate "to" %} {{ payload.end_date|localized_date }}</dd></div><div><dt>{% translate "Current value" %}</dt><dd>{{ payload.current_value|money }}</dd></div><div><dt>{% translate "Status" %}</dt><dd>{{ payload.status|snapshot_status:publication.resource_type }}</dd></div><div><dt>{% translate "Term and renewal" %}</dt><dd>{{ payload.renewal_state|snapshot_label:"RenewalState" }}</dd></div></dl>
+      <p class="lead detail-prose">{{ payload.object }}</p>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Number" %}</dt>
+          <dd>{{ payload.number }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Supplier" %}</dt>
+          <dd>{{ payload.supplier }}<br><small>{{ payload.supplier_cnpj }}{% if payload.supplier_tax_country %} ({{ payload.supplier_tax_country }}){% endif %}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>{% translate "Duration" %}</dt>
+          <dd>{{ payload.start_date|localized_date }} {% translate "to" %} {{ payload.end_date|localized_date }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Current value" %}</dt>
+          <dd>{{ payload.current_value|money }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Status" %}</dt>
+          <dd>{{ payload.status|snapshot_status:publication.resource_type }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Term and renewal" %}</dt>
+          <dd>{{ payload.renewal_state|snapshot_label:"RenewalState" }}</dd>
+        </div>
+      </dl>
     {% elif publication.resource_type == 'GUIDING_DOCUMENT' %}
-      <span class="service-type">{{ payload.kind }} · {{ payload.code }}</span><p class="lead detail-prose">{{ payload.summary }}</p><dl class="detail-grid"><div><dt>{% translate "Issuer" %}</dt><dd>{{ payload.issuer }}</dd></div><div><dt>{% translate "Reference" %}</dt><dd>{{ payload.reference }}</dd></div><div><dt>{% translate "Jurisdiction" %}</dt><dd>{{ payload.jurisdiction|default:_("Not informed") }}</dd></div><div><dt>{% translate "Publication" %}</dt><dd>{{ payload.published_on|localized_date }}</dd></div><div><dt>{% translate "Duration" %}</dt><dd>{{ payload.effective_from|localized_date }} {% translate "to" %} {{ payload.effective_to|localized_date }}</dd></div><div><dt>{% translate "SCF Controls" %}</dt><dd>{{ payload.controls|join:", " }}</dd></div></dl>
+      <span class="service-type">{{ payload.kind }} · {{ payload.code }}</span>
+      <p class="lead detail-prose">{{ payload.summary }}</p>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Issuer" %}</dt>
+          <dd>{{ payload.issuer }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Reference" %}</dt>
+          <dd>{{ payload.reference }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Jurisdiction" %}</dt>
+          <dd>{{ payload.jurisdiction|default:_("Not informed") }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Publication" %}</dt>
+          <dd>{{ payload.published_on|localized_date }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Duration" %}</dt>
+          <dd>{{ payload.effective_from|localized_date }} {% translate "to" %} {{ payload.effective_to|localized_date }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "SCF Controls" %}</dt>
+          <dd>{{ payload.controls|join:", " }}</dd>
+        </div>
+      </dl>
     {% elif publication.resource_type == 'INDICATOR' %}
-      <span class="service-type">{{ payload.code }} · {{ payload.periodicity|snapshot_label:"IndicatorPeriodicity" }}</span><p class="lead detail-prose">{{ payload.description }}</p><dl class="detail-grid"><div><dt>{% translate "Scope" %}</dt><dd>{{ payload.scope }}</dd></div><div><dt>{% translate "Unit" %}</dt><dd>{{ payload.unit }}</dd></div><div><dt>{% translate "Target" %}</dt><dd>{{ payload.direction|snapshot_label:"IndicatorDirection" }} {{ payload.target|localized_number }} {{ payload.unit_of_measure }}</dd></div><div><dt>{% translate "Last period approved" %}</dt><dd>{{ payload.last_measurement.period_start|localized_date }} {% translate "to" %} {{ payload.last_measurement.period_end|localized_date }}</dd></div><div><dt>{% translate "Last value approved" %}</dt><dd>{{ payload.last_measurement.value|localized_number }} {{ payload.unit_of_measure }}</dd></div><div><dt>{% translate "Result" %}</dt><dd>{{ payload.last_measurement.result }}</dd></div></dl>
+      <span class="service-type">{{ payload.code }} · {{ payload.periodicity|snapshot_label:"IndicatorPeriodicity" }}</span>
+      <p class="lead detail-prose">{{ payload.description }}</p>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate "Scope" %}</dt>
+          <dd>{{ payload.scope }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Unit" %}</dt>
+          <dd>{{ payload.unit }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Target" %}</dt>
+          <dd>{{ payload.direction|snapshot_label:"IndicatorDirection" }} {{ payload.target|localized_number }} {{ payload.unit_of_measure }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Last period approved" %}</dt>
+          <dd>{{ payload.last_measurement.period_start|localized_date }} {% translate "to" %} {{ payload.last_measurement.period_end|localized_date }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Last value approved" %}</dt>
+          <dd>{{ payload.last_measurement.value|localized_number }} {{ payload.unit_of_measure }}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Result" %}</dt>
+          <dd>{{ payload.last_measurement.result }}</dd>
+        </div>
+      </dl>
     {% elif publication.resource_type == 'PLAN' %}
       <p>{{ payload.kind }} · {{ payload.code }} {% translate "· Review" %} {{ payload.revision }}</p>
       <p>{% translate "Duration:" %} {{ payload.start_date|localized_date }} {% translate "to" %} {{ payload.end_date|localized_date }}</p>

@@ -4,8 +4,13 @@
 {% block title %}{% translate "Evaluations" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1 id="compliance-assessment-list-heading">{% translate "Control Assessments" %}</h1><p class="page-header-description">{% translate "Self-assessment of the first line and second line compliance review." %}</p></div>
-  <div class="page-header-actions">{% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Ratings will be created automatically. Choose the campaign program.") options=creation_options only %}</div>
+  <div class="page-header-main">
+    <h1 id="compliance-assessment-list-heading">{% translate "Control Assessments" %}</h1>
+    <p class="page-header-description">{% translate "Self-assessment of the first line and second line compliance review." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Ratings will be created automatically. Choose the campaign program.") options=creation_options only %}
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -16,11 +21,22 @@
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="compliance-assessment-list-heading">
-    <thead><tr>{% sort_header "control" _("Control") %}<th>{% translate "Campaign" %}</th>{% sort_header "executor" _("Executor") %}{% sort_header "due" _("Time limit") "ui-cell-numeric" %}<th>{% translate "Result" %}</th>{% sort_header "status" _("Status") %}<th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
+    <thead>
+      <tr>
+        {% sort_header "control" _("Control") %}
+        <th>{% translate "Campaign" %}</th>
+        {% sort_header "executor" _("Executor") %}{% sort_header "due" _("Time limit") "ui-cell-numeric" %}
+        <th>{% translate "Result" %}</th>
+        {% sort_header "status" _("Status") %}
+        <th class="ui-cell-actions">{% translate "Actions" %}</th>
+      </tr>
+    </thead>
     <tbody>
       {% for item in assessments %}
         <tr>
-          <td data-label="{% translate "Control" %}">{% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}"><strong class="block">{{ item.program_control.control.code }}</strong>{{ item.program_control.control.title }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Control" %}">
+            {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}"><strong class="block">{{ item.program_control.control.code }}</strong>{{ item.program_control.control.title }}</a>{% endmodule_link %}
+          </td>
           <td data-label="{% translate "Campaign" %}">{{ item.campaign.name }}</td>
           <td data-label="{% translate "Executor" %}">{{ item.executor }}</td>
           <td data-label="{% translate "Time limit" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
@@ -30,7 +46,13 @@
             {% if item.can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' item.pk %}{% endscope_link %}" aria-label="{% blocktranslate with value0=item.program_control.control.code %}Run test for {{ value0 }}{% endblocktranslate %}">{% translate "Perform test" %}</a>{% endmodule_link %}{% else %}<span class="text-muted">—</span>{% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="7">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible evaluation.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible evaluation.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+      {% empty %}
+      <tr>
+        <td colspan="7">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible evaluation.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible evaluation.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>

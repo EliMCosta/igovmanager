@@ -3,25 +3,76 @@
 {% block title %}{% translate "Task pool policies" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Tasks" %}</span><h1 id="management-pool-policy-list-heading">{% translate "Task pool policies" %}</h1><p class="page-header-description">{% translate "Voluntary assignment remains disabled until explicit authorization by scope and function." %}</p></div>
-  <div class="page-header-actions">{% module_link "management:pool-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:pool-policy-create' %}{% endscope_link %}">{% translate "New policy" %}</a>{% endmodule_link %}</div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Tasks" %}</span>
+    <h1 id="management-pool-policy-list-heading">{% translate "Task pool policies" %}</h1>
+    <p class="page-header-description">{% translate "Voluntary assignment remains disabled until explicit authorization by scope and function." %}</p>
+  </div>
+  <div class="page-header-actions">
+    {% module_link "management:pool-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:pool-policy-create' %}{% endscope_link %}">{% translate "New policy" %}</a>{% endmodule_link %}
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task pool policies" %}">{% scope_fields %}
-  <div class="filter-search"><label class="sr-only" for="pool-q">{% translate "Search" %}</label><input class="ui-input" id="pool-q" name="q" value="{{ query }}" placeholder="{% translate "Unit, role or permission" %}"></div>
+  <div class="filter-search">
+    <label class="sr-only" for="pool-q">{% translate "Search" %}</label><input class="ui-input" id="pool-q" name="q" value="{{ query }}" placeholder="{% translate "Unit, role or permission" %}">
+  </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="ui-label" for="pool-claim">{% translate "Voluntary allocation" %}</label><select class="ui-select" id="pool-claim" name="claim"><option value="">{% translate "All" %}</option><option value="open"{% if selected_claim == 'open' %} selected{% endif %}>{% translate "Yes" %}</option><option value="closed"{% if selected_claim == 'closed' %} selected{% endif %}>{% translate "No" %}</option></select></div>
+        <div class="filter-field">
+          <label class="ui-label" for="pool-claim">{% translate "Voluntary allocation" %}</label><select class="ui-select" id="pool-claim" name="claim"><option value="">{% translate "All" %}</option><option value="open"{% if selected_claim == 'open' %} selected{% endif %}>{% translate "Yes" %}</option><option value="closed"{% if selected_claim == 'closed' %} selected{% endif %}>{% translate "No" %}</option></select>
+        </div>
       </div>
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
-<section class="panel"><div data-scroll-region class="ui-table-scroll"><table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-pool-policy-list-heading"><thead><tr><th>{% translate "Scope" %}</th><th>{% translate "Request" %}</th><th>{% translate "Allow to take on tasks" %}</th><th>{% translate "Configured by" %}</th><th class="ui-cell-actions"></th></tr></thead><tbody>{% for policy in page %}<tr><td>{% record_coverage policy %}</td><td>{% if policy.required_role %}{% translate "Role:" %} {{ policy.required_role.display_name }}{% else %}{% translate "Permission:" %} {{ policy.required_capability.display_name }}{% endif %}</td><td>{% if policy.self_claim_enabled %}<span class="ui-badge ui-tone-success">{% translate "Yes" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "No" %}</span>{% endif %}</td><td>{{ policy.configured_by.get_full_name|default:policy.configured_by.username }}</td><td class="ui-cell-actions">{% module_link "management:pool-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-edit' policy.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}</td></tr>{% empty %}<tr><td colspan="5">{% if query or selected_claim %}{% include "management/_empty_state.html" with icon="filter" title=_("No policies set up.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No policies set up.") message=_("Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% include "management/_pagination.html" %}
+<section class="panel">
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-pool-policy-list-heading">
+      <thead>
+        <tr>
+          <th>{% translate "Scope" %}</th>
+          <th>{% translate "Request" %}</th>
+          <th>{% translate "Allow to take on tasks" %}</th>
+          <th>{% translate "Configured by" %}</th>
+          <th class="ui-cell-actions">
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for policy in page %}
+        <tr>
+          <td>
+            {% record_coverage policy %}
+          </td>
+          <td>
+            {% if policy.required_role %}{% translate "Role:" %} {{ policy.required_role.display_name }}{% else %}{% translate "Permission:" %} {{ policy.required_capability.display_name }}{% endif %}
+          </td>
+          <td>
+            {% if policy.self_claim_enabled %}<span class="ui-badge ui-tone-success">{% translate "Yes" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "No" %}</span>{% endif %}
+          </td>
+          <td>{{ policy.configured_by.get_full_name|default:policy.configured_by.username }}</td>
+          <td class="ui-cell-actions">
+            {% module_link "management:pool-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-edit' policy.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5">
+            {% if query or selected_claim %}{% include "management/_empty_state.html" with icon="filter" title=_("No policies set up.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No policies set up.") message=_("Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% include "management/_pagination.html" %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

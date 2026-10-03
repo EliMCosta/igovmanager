@@ -1,11 +1,26 @@
 {% load i18n %}
 {% for group in groups %}
 <section class="panel mb-4" id="group-{{ group.kind }}">
-  <div class="panel-heading"><h2>{{ group.title }}</h2>{% if group.editable and group.creatable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}{% endscope_link %}">{% translate "Add" %} {{ group.title|lower }}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="panel-heading">
+    <h2>{{ group.title }}</h2>
+    {% if group.editable and group.creatable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' group.kind group.parent.pk %}{{ group.query }}{% endscope_link %}">{% translate "Add" %} {{ group.title|lower }}</a>{% endmodule_link %}{% endif %}
+  </div>
   {% for row in group.rows %}
-  <details class="version-row" id="item-{{ row.item.pk }}"><summary><strong>{% if row.item.code %}{{ row.item.code }} — {% endif %}{{ row.title }}</strong> · {{ row.item.get_visibility_display }}</summary>
-    <dl class="detail-grid mt-4">{% for label, value in row.values %}<div{% if value|length > 160 %} class="detail-field-wide"{% endif %}><dt>{{ label }}</dt><dd class="preline">{{ value }}</dd></div>{% endfor %}</dl>
-    {% for label, url in row.links %}<p>{% module_link url %}<a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ label }}</a>{% endmodule_link %}</p>{% endfor %}
+  <details class="version-row" id="item-{{ row.item.pk }}">
+    <summary>
+      <strong>{% if row.item.code %}{{ row.item.code }} — {% endif %}{{ row.title }}</strong> · {{ row.item.get_visibility_display }}</summary>
+    <dl class="detail-grid mt-4">
+      {% for label, value in row.values %}<div{% if value|length > 160 %} class="detail-field-wide"{% endif %}>
+      <dt>{{ label }}</dt>
+      <dd class="preline">{{ value }}</dd>
+    </div>
+    {% endfor %}
+    </dl>
+    {% for label, url in row.links %}
+    <p>
+      {% module_link url %}<a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ label }}</a>{% endmodule_link %}
+    </p>
+    {% endfor %}
     <div class="flex flex-wrap gap-2" data-action-menu-scope data-action-row data-action-menu="{% translate "More actions:" %} {{ row.title }}">
     {% if group.editable %}{% module_link "management:planning-content-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-edit' group.kind group.parent.pk row.item.pk %}{{ group.query }}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% blocktranslate with value0=row.title %}Edit: {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
     {% if group.deletable %}{% module_link "management:planning-content-delete" hide %}<form data-secondary-action method="post" action="{% scope_link %}{% url 'management:planning-content-delete' group.kind row.item.pk %}?{{ planning_context_query }}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this item? Dependent links need to be resolved first." %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
@@ -15,6 +30,9 @@
     {% if group.kind == 'risk' and row.linked_risk_visible %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' row.item.linked_risk_id %}{% endscope_link %}">{% translate "Consult corporate risk" %}</a>{% endmodule_link %}{% endif %}
     </div>
   </details>
-  {% empty %}<p>{% translate "No record." %} {% if group.editable %}{% translate "Use “Add” to fill this section." %}{% endif %}</p>{% endfor %}
+  {% empty %}
+  <p>{% translate "No record." %} {% if group.editable %}{% translate "Use “Add” to fill this section." %}{% endif %}
+  </p>
+  {% endfor %}
 </section>
 {% endfor %}

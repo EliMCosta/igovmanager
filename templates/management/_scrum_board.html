@@ -8,12 +8,21 @@
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Sprint Planning" %}">
 {% for column in columns %}
 <section class="project-column {% if column.sprint.state == 'ACTIVE' %}project-status-in_progress{% else %}project-status-todo{% endif %}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
-<header class="project-column-heading"><h2 class="text-sm">{% if column.sprint %}<a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}{% endscope_link %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}</h2><span class="project-column-tools"><span class="project-column-count">{{ column.cards|length }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span></header>
-{% if column.sprint %}<p class="px-4 text-sm">{{ column.sprint.get_state_display }} · {{ column.sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ column.sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>{% endif %}
+<header class="project-column-heading">
+  <h2 class="text-sm">
+    {% if column.sprint %}<a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}{% endscope_link %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}
+  </h2>
+  <span class="project-column-tools"><span class="project-column-count">{{ column.cards|length }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span>
+</header>
+{% if column.sprint %}
+<p class="px-4 text-sm">{{ column.sprint.get_state_display }} · {{ column.sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ column.sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+{% endif %}
 <div class="project-column-cards">
 {% for item in column.cards %}
 <article class="project-card" data-work-card="{{ item.pk }}" {% if scrum_editable %}draggable="true"{% endif %}>
-<h3 class="text-sm"><a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a></h3>
+<h3 class="text-sm">
+  <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}{% endscope_link %}">{{ item.title }}</a>
+</h3>
 <p>{% translate "Accept:" %} {{ item.get_state_display }}<br>{% translate "Implementation:" %} {{ item.delivery.get_status_display }}</p>
 {% if scrum_editable %}
 <details class="project-card-actions"><summary>{% translate "Delivery actions" %}</summary>

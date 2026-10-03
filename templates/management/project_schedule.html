@@ -1,11 +1,57 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Simulate schedule" %}{% endblock %}
-{% block content %}<h1>{% translate "Simulate schedule ·" %} {{ project.code }}</h1><p>{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
+{% block content %}
+<h1>{% translate "Simulate schedule ·" %} {{ project.code }}</h1>
+<p>{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
 {% if error %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
-<div class="panel mb-4"><form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Simulate" %}</button></form></div>
-{% if simulation %}<section class="panel"><h2>{% translate "Proposed impact" %}</h2><table class="ui-table"><thead><tr><th>{% translate "Schedule Item" %}</th><th>{% translate "Previous start" %}</th><th>{% translate "Previous termination" %}</th><th>{% translate "New Start" %}</th><th>{% translate "New End" %}</th></tr></thead><tbody>{% for change in simulation.changes %}<tr><td>{{ change.title }}</td><td>{{ change.before_start|default:'—' }}</td><td>{{ change.before_end|default:'—' }}</td><td>{{ change.start }}</td><td>{{ change.end }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No changes in tasks." %}</td></tr>{% endfor %}</tbody></table>
-{% for id,dates in simulation.project_dates.items %}<p>{% translate "Proposed project period:" %} {{ dates.start }}–{{ dates.end }}</p>{% endfor %}
-{% if simulation.warnings %}<ul>{% for warning in simulation.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
-{% if simulation.conflicts %}<div class="ui-alert ui-alert-warning"><ul>{% for conflict in simulation.conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul></div>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% translate "Apply Schedule" %}</button></form>{% endif %}</section>{% endif %}
+<div class="panel mb-4">
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Simulate" %}</button></form>
+</div>
+{% if simulation %}
+<section class="panel">
+  <h2>{% translate "Proposed impact" %}</h2>
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>{% translate "Schedule Item" %}</th>
+        <th>{% translate "Previous start" %}</th>
+        <th>{% translate "Previous termination" %}</th>
+        <th>{% translate "New Start" %}</th>
+        <th>{% translate "New End" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for change in simulation.changes %}
+      <tr>
+        <td>{{ change.title }}</td>
+        <td>{{ change.before_start|default:'—' }}</td>
+        <td>{{ change.before_end|default:'—' }}</td>
+        <td>{{ change.start }}</td>
+        <td>{{ change.end }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5">{% translate "No changes in tasks." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% for id,dates in simulation.project_dates.items %}
+<p>{% translate "Proposed project period:" %} {{ dates.start }}–{{ dates.end }}</p>
+{% endfor %}
+{% if simulation.warnings %}
+<ul>
+  {% for warning in simulation.warnings %}<li>{{ warning }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if simulation.conflicts %}
+<div class="ui-alert ui-alert-warning">
+  <ul>
+    {% for conflict in simulation.conflicts %}<li>{{ conflict }}</li>{% endfor %}
+  </ul>
+</div>
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% translate "Apply Schedule" %}</button></form>{% endif %}
+</section>
+{% endif %}
 {% module_link "management:project-workspace" hide %}<a class="ui-button-icon ui-button ui-button-secondary my-4" href="{% scope_link %}{% url 'management:project-workspace' project.pk project.default_work_view %}{% endscope_link %}" title="{% translate "Return to tasks" %}" aria-label="{% translate "Return to tasks" %}">{% include "_action_icon.html" with name="back" label=_("Return to tasks") %}</a>{% endmodule_link %}{% endblock %}

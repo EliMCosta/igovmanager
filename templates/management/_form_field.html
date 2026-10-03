@@ -15,16 +15,30 @@
     {{ field|render_field }} <label class="ui-choice-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {% else %}
     <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
-    {% if field|is_searchable_select %}<div data-searchable-search hidden><label class="ui-label" for="{{ field.auto_id }}_search">{% if field.name == 'required_capability' %}{% translate "Search permissions" %}{% else %}{% blocktranslate with label=field.label %}Search {{ label }}{% endblocktranslate %}{% endif %}</label><input type="search" class="ui-input" id="{{ field.auto_id }}_search" data-searchable-query aria-controls="{{ field.auto_id }}" autocomplete="off"></div>{% endif %}
+    {% if field|is_searchable_select %}
+    <div data-searchable-search hidden>
+      <label class="ui-label" for="{{ field.auto_id }}_search">{% if field.name == 'required_capability' %}{% translate "Search permissions" %}{% else %}{% blocktranslate with label=field.label %}Search {{ label }}{% endblocktranslate %}{% endif %}</label><input type="search" class="ui-input" id="{{ field.auto_id }}_search" data-searchable-query aria-controls="{{ field.auto_id }}" autocomplete="off">
+    </div>
+    {% endif %}
     {{ field|render_field }}
   {% endif %}
   {% if presentation.description %}
-    {% if presentation.guidance == 'disclosure' %}<details class="field-guidance"><summary><svg class="icon icon-sm" aria-hidden="true"><use href="{% scope_link %}{{ guidance_sprite }}#info{% endscope_link %}"></use></svg>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>{% endif %}
+    {% if presentation.guidance == 'disclosure' %}
+    <details class="field-guidance">
+      <summary>
+        <svg class="icon icon-sm" aria-hidden="true"><use href="{% scope_link %}{{ guidance_sprite }}#info{% endscope_link %}"></use></svg>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>
+      {% endif %}
     <div class="ui-hint" id="{{ field.auto_id }}_description">{{ presentation.description }}</div>
     {% if presentation.guidance == 'disclosure' %}</details>{% endif %}
   {% endif %}
   {% if field.help_text %}<div class="ui-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
-  {% if field.errors %}<div class="ui-error block" id="{{ field.auto_id }}_error">{% for error in field.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+  {% if field.errors %}
+  <div class="ui-error block" id="{{ field.auto_id }}_error">
+    {% for error in field.errors %}
+    <div>{{ error }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
 {% endwith %}
 {% endif %}

@@ -1,2 +1,31 @@
 {% load i18n %}
-{% if release_rows %}{% module_link "management:release-list" hide %}<section class="panel mt-4"><h2>{% translate "Coordinated releases" %}</h2><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Release stage" %}</th><th>{% translate "Planned Start" %}</th><th>{% translate "Status" %}</th></tr></thead><tbody>{% for release in release_rows %}<tr><td><a href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a></td><td>{{ release.start_label }}</td><td>{{ release.state_label }}{% for blocker in release.blockers %}<p class="text-danger">{{ blocker }}</p>{% endfor %}</td></tr>{% endfor %}</tbody></table></div></section>{% endmodule_link %}{% endif %}
+{% if release_rows %}{% module_link "management:release-list" hide %}
+<section class="panel mt-4">
+  <h2>{% translate "Coordinated releases" %}</h2>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>{% translate "Release stage" %}</th>
+          <th>{% translate "Planned Start" %}</th>
+          <th>{% translate "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for release in release_rows %}
+        <tr>
+          <td>
+            <a href="{% scope_link %}{{ release.url }}{% endscope_link %}">{{ release.title }}</a>
+          </td>
+          <td>{{ release.start_label }}</td>
+          <td>{{ release.state_label }}{% for blocker in release.blockers %}
+            <p class="text-danger">{{ blocker }}</p>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endmodule_link %}{% endif %}

@@ -1,12 +1,95 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% load govtic %}
 {% block title %}{{ version.source_name }}{% endblock %}{% block content %}
-<div class="content-heading"><div><h1>{{ version.catalog.name }}</h1><p>{{ version.source_name }} · {{ version.created_at|localized_date }}</p></div><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-detail' version.catalog_id %}{% endscope_link %}">{% translate 'All versions' %}</a></div>
-<section class="panel" aria-live="polite"><h2>{{ version.get_state_display }}</h2><p>{% translate 'Processed rows' %}: {{ version.processed_rows }} · {% translate 'Compatibility records processed' %}: {{ version.compatibility_count }}</p>{% if version.state == 'QUEUED' or version.state == 'PROCESSING' or version.compatibility_running %}<p>{% translate 'Processing in the background. Refresh to see progress.' %}</p><a class="ui-button ui-button-secondary" href="{% scope_link %}{% endscope_link %}">{% translate 'Refresh' %}</a>{% endif %}
-{% for job in failed_jobs %}<p role="alert">{% translate 'Processing was interrupted.' %} {{ job.get_status_display }} · {% translate 'Attempts' %}: {{ job.attempts }} / {{ job.max_attempts }}. {% translate 'An authorized queue operator can inspect and retry this job.' %}</p>{% endfor %}
-{% if version.report.fatal %}<p role="alert">{{ version.report.fatal }}</p>{% endif %}{% if version.report.error_count %}<p role="alert">{% translate 'Import errors' %}: {{ version.report.error_count }}</p><ul>{% for error in version.report.errors %}<li>{% translate 'Line' %} {{ error.line }} · {{ error.field }}: {{ error.message }}</li>{% endfor %}</ul><p>{% translate 'Correct the source file and upload a new version.' %}</p>{% endif %}
-<details class="mt-4"><summary>{% translate 'Import mapping used' %}</summary><dl class="detail-grid"><div><dt>{% translate 'Encoding' %}</dt><dd>{{ version.profile_snapshot.encoding }}</dd></div><div><dt>{% translate 'Delimiter' %}</dt><dd>{{ version.profile_snapshot.delimiter }}</dd></div><div><dt>{% translate 'Code column' %}</dt><dd>{{ version.profile_snapshot.code }}</dd></div><div><dt>{% translate 'Description column' %}</dt><dd>{{ version.profile_snapshot.description }}</dd></div></dl><ol>{% for level in version.profile_snapshot.levels %}<li>{{ level.label }}: {{ level.code }} / {{ level.name }}</li>{% endfor %}</ol></details>
+<div class="content-heading">
+  <div>
+    <h1>{{ version.catalog.name }}</h1>
+    <p>{{ version.source_name }} · {{ version.created_at|localized_date }}</p>
+  </div>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-detail' version.catalog_id %}{% endscope_link %}">{% translate 'All versions' %}</a>
+</div>
+<section class="panel" aria-live="polite">
+  <h2>{{ version.get_state_display }}</h2>
+  <p>{% translate 'Processed rows' %}: {{ version.processed_rows }} · {% translate 'Compatibility records processed' %}: {{ version.compatibility_count }}</p>
+  {% if version.state == 'QUEUED' or version.state == 'PROCESSING' or version.compatibility_running %}
+  <p>{% translate 'Processing in the background. Refresh to see progress.' %}</p>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% endscope_link %}">{% translate 'Refresh' %}</a>{% endif %}
+{% for job in failed_jobs %}
+<p role="alert">{% translate 'Processing was interrupted.' %} {{ job.get_status_display }} · {% translate 'Attempts' %}: {{ job.attempts }} / {{ job.max_attempts }}. {% translate 'An authorized queue operator can inspect and retry this job.' %}</p>
+{% endfor %}
+{% if version.report.fatal %}
+<p role="alert">{{ version.report.fatal }}</p>
+{% endif %}{% if version.report.error_count %}
+<p role="alert">{% translate 'Import errors' %}: {{ version.report.error_count }}</p>
+<ul>
+  {% for error in version.report.errors %}<li>{% translate 'Line' %} {{ error.line }} · {{ error.field }}: {{ error.message }}</li>{% endfor %}
+</ul>
+<p>{% translate 'Correct the source file and upload a new version.' %}</p>
+{% endif %}
+<details class="mt-4">
+  <summary>{% translate 'Import mapping used' %}</summary>
+  <dl class="detail-grid">
+    <div>
+      <dt>{% translate 'Encoding' %}</dt>
+      <dd>{{ version.profile_snapshot.encoding }}</dd>
+    </div>
+    <div>
+      <dt>{% translate 'Delimiter' %}</dt>
+      <dd>{{ version.profile_snapshot.delimiter }}</dd>
+    </div>
+    <div>
+      <dt>{% translate 'Code column' %}</dt>
+      <dd>{{ version.profile_snapshot.code }}</dd>
+    </div>
+    <div>
+      <dt>{% translate 'Description column' %}</dt>
+      <dd>{{ version.profile_snapshot.description }}</dd>
+    </div>
+  </dl>
+  <ol>
+    {% for level in version.profile_snapshot.levels %}<li>{{ level.label }}: {{ level.code }} / {{ level.name }}</li>{% endfor %}
+  </ol>
+</details>
 {% if can_import %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-download' version.pk %}{% endscope_link %}">{% translate 'Download original file' %}</a>{% endif %}
-{% if impact %}<h3>{% translate 'Publication impact' %}</h3><dl class="detail-grid"><div><dt>{% translate 'New items' %}</dt><dd>{{ impact.new }}</dd></div><div><dt>{% translate 'Removed items' %}</dt><dd>{{ impact.removed }}</dd></div><div><dt>{% translate 'Changed descriptions' %}</dt><dd>{{ impact.changed }}</dd></div><div><dt>{% translate 'Inactivated items' %}</dt><dd>{{ impact.inactivated }}</dd></div><div><dt>{% translate 'Acquisitions to reconcile' %}</dt><dd>{{ impact.affected }}</dd></div><div><dt>{% translate 'Automatic matches' %}</dt><dd>{{ impact.automatic }}</dd></div><div><dt>{% translate 'Manual decisions' %}</dt><dd>{{ impact.pending }}</dd></div><div><dt>{% translate 'Reclassified items' %}</dt><dd>{{ impact.reclassified }}</dd></div></dl><form method="post">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate 'Publish version' %}</button></form>{% endif %}
-{% if version.state == 'PUBLISHED' %}<p>{% translate 'Historical cutoff' %}: {{ version.cutoff_date|localized_date }} · {% translate 'Pending decisions' %}: {{ pending }}</p>{% if can_execute %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-resolve' version.pk %}{% endscope_link %}">{% translate 'Reconcile classifications' %}</a>{% endif %}{% endif %}</section>
+{% if impact %}
+<h3>{% translate 'Publication impact' %}</h3>
+<dl class="detail-grid">
+  <div>
+    <dt>{% translate 'New items' %}</dt>
+    <dd>{{ impact.new }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Removed items' %}</dt>
+    <dd>{{ impact.removed }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Changed descriptions' %}</dt>
+    <dd>{{ impact.changed }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Inactivated items' %}</dt>
+    <dd>{{ impact.inactivated }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Acquisitions to reconcile' %}</dt>
+    <dd>{{ impact.affected }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Automatic matches' %}</dt>
+    <dd>{{ impact.automatic }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Manual decisions' %}</dt>
+    <dd>{{ impact.pending }}</dd>
+  </div>
+  <div>
+    <dt>{% translate 'Reclassified items' %}</dt>
+    <dd>{{ impact.reclassified }}</dd>
+  </div>
+</dl>
+<form method="post">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate 'Publish version' %}</button></form>{% endif %}
+{% if version.state == 'PUBLISHED' %}
+<p>{% translate 'Historical cutoff' %}: {{ version.cutoff_date|localized_date }} · {% translate 'Pending decisions' %}: {{ pending }}</p>
+{% if can_execute %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-resolve' version.pk %}{% endscope_link %}">{% translate 'Reconcile classifications' %}</a>{% endif %}{% endif %}
+</section>
 {% include 'management/_acquisition_browse.html' %}{% endblock %}

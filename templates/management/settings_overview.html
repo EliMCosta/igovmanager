@@ -13,7 +13,10 @@
 
 <div class="settings-overview">
 {% if can_manage_organization %}
-<a class="settings-card" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}"><h3>{% translate "Organization" %}</h3><p>{% translate "Language, time zone, currency and contract requirements." %}</p></a>
+<a class="settings-card" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}">
+<h3>{% translate "Organization" %}</h3>
+<p>{% translate "Language, time zone, currency and contract requirements." %}</p>
+</a>
 {% endif %}
 {% if can_administer_access %}
 {% if can_manage_access_roles %}
@@ -58,7 +61,9 @@
         <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#shield"></use></svg></span>
         <h3>{% translate "Segregation matrix" %}</h3>
         <p>{% translate "Define which combinations of roles cannot be assigned to the same person." %}</p>
-        <div class="settings-card-footer"><span>{% translate "Editable rules" %}</span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></div>
+        <div class="settings-card-footer">
+          <span>{% translate "Editable rules" %}</span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
+        </div>
       </a>{% endif %}
     </div>
   </section>

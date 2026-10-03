@@ -1,11 +1,41 @@
 {% load i18n govtic %}
 <section id="alignment" class="panel mb-4" aria-labelledby="alignment-title">
-  <div class="panel-heading"><h2 id="alignment-title">{% translate "Alignment and priorities" %}</h2>{% if can_create_stream %}{% module_link "management:planning-value-create" hide %}<a href="{% scope_link %}{% url 'management:planning-value-create' 'streams' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add value stream" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="panel-heading">
+    <h2 id="alignment-title">{% translate "Alignment and priorities" %}</h2>
+    {% if can_create_stream %}{% module_link "management:planning-value-create" hide %}<a href="{% scope_link %}{% url 'management:planning-value-create' 'streams' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add value stream" %}</a>{% endmodule_link %}{% endif %}
+  </div>
   <h3>{% translate "Strategic objectives" %}</h3>
-  {% for objective in process.objectives_for_display %}<p><a href="{% scope_link %}{% url 'management:objective-detail' objective.pk %}{% endscope_link %}">{{ objective.code }} · {{ objective.title }}</a></p>{% empty %}<p>{% translate "No strategic objectives available for this process." %}</p>{% endfor %}
+  {% for objective in process.objectives_for_display %}
+  <p>
+    <a href="{% scope_link %}{% url 'management:objective-detail' objective.pk %}{% endscope_link %}">{{ objective.code }} · {{ objective.title }}</a>
+  </p>
+  {% empty %}
+  <p>{% translate "No strategic objectives available for this process." %}</p>
+  {% endfor %}
   <h3>{% translate "Value streams" %}</h3>
-  {% for stream in value_streams %}<div class="person-row"><div><a href="{% scope_link %}{% url 'management:planning-value-detail' 'streams' stream.pk %}{% endscope_link %}">{{ stream.title }}</a><p>{{ stream.expected_outcome }}</p></div><span>{{ stream.beneficiaries }}</span></div>{% empty %}<p>{% translate "No linked value streams available. Connect the process to its beneficiaries and expected value." %}</p>{% endfor %}
+  {% for stream in value_streams %}
+  <div class="person-row">
+    <div>
+      <a href="{% scope_link %}{% url 'management:planning-value-detail' 'streams' stream.pk %}{% endscope_link %}">{{ stream.title }}</a>
+      <p>{{ stream.expected_outcome }}</p>
+    </div>
+    <span>{{ stream.beneficiaries }}</span>
+  </div>
+  {% empty %}
+  <p>{% translate "No linked value streams available. Connect the process to its beneficiaries and expected value." %}</p>
+  {% endfor %}
   <h3 class="mt-4">{% translate "Prioritized improvements" %}</h3>
   <p>{% translate "Ordered by declared priority and target date. Priority does not bypass approval or delivery requirements." %}</p>
-  {% for cycle in priorities %}<div class="person-row"><div><a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }}</a><p>{{ cycle.priority_reason|default:cycle.expected_outcome }}</p></div><div>{{ cycle.get_priority_display }} · {{ cycle.get_state_display }}<br>{{ cycle.due_date|date:"SHORT_DATE_FORMAT" }}{% if cycle.due_date < monitoring_today %} · <strong class="text-danger">{% translate "Overdue" %}</strong>{% endif %}</div></div>{% empty %}<p>{% translate "No open improvement cycles." %}</p>{% endfor %}
+  {% for cycle in priorities %}
+  <div class="person-row">
+    <div>
+      <a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }}</a>
+      <p>{{ cycle.priority_reason|default:cycle.expected_outcome }}</p>
+    </div>
+    <div>{{ cycle.get_priority_display }} · {{ cycle.get_state_display }}<br>{{ cycle.due_date|date:"SHORT_DATE_FORMAT" }}{% if cycle.due_date < monitoring_today %} · <strong class="text-danger">{% translate "Overdue" %}</strong>{% endif %}
+    </div>
+  </div>
+  {% empty %}
+  <p>{% translate "No open improvement cycles." %}</p>
+  {% endfor %}
 </section>

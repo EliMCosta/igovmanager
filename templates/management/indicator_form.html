@@ -5,7 +5,11 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">{% translate "Canon portfolio" %}</span><h1>{{ title }}</h1><p>{% translate "The definition is shared by the central panel and the strategic/tactical IT plan commitments." %}</p></div>
+  <div>
+    <span class="eyebrow text-primary">{% translate "Canon portfolio" %}</span>
+    <h1>{{ title }}</h1>
+    <p>{% translate "The definition is shared by the central panel and the strategic/tactical IT plan commitments." %}</p>
+  </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 

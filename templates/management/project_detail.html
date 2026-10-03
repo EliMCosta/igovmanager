@@ -9,15 +9,33 @@
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
 
 {% if detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
-{% if bpm_cycles %}<section class="panel mb-4"><h2>{% translate "Process improvements" %}</h2>{% for cycle in bpm_cycles %}<p><a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }}</a> · {{ cycle.get_state_display }}</p>{% endfor %}</section>{% endif %}
-{% if project.legacy_unplanned %}<p class="ui-alert ui-alert-info">{% translate "Project prior to integrated planning. Existing implementation has been preserved; link the next initiatives to current planning." %}</p>{% endif %}
+{% if bpm_cycles %}
+<section class="panel mb-4">
+  <h2>{% translate "Process improvements" %}</h2>
+  {% for cycle in bpm_cycles %}
+  <p>
+    <a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }}</a> · {{ cycle.get_state_display }}</p>
+  {% endfor %}
+</section>
+{% endif %}
+{% if project.legacy_unplanned %}
+<p class="ui-alert ui-alert-info">{% translate "Project prior to integrated planning. Existing implementation has been preserved; link the next initiatives to current planning." %}</p>
+{% endif %}
 
 <div class="project-overview">
 <div class="project-overview-grid">
-  <article class="metric-card compact"><span>{% translate "Progress" %}</span><strong>{{ project.progress_percent }}%</strong></article>
-  <article class="metric-card compact"><span>{% translate "Health" %}</span><strong class="metric-state">{% if project.health == 'OVERDUE' %}{% translate "Late" %}{% elif project.health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</strong></article>
-  <article class="metric-card compact"><span>{% translate "Period" %}</span><strong class="metric-date"><span>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }}</span> – <span>{{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span></strong></article>
-  <article class="metric-card compact"><span>{% translate "Status" %}</span><strong class="metric-state">{{ project.get_status_display }}</strong></article>
+  <article class="metric-card compact">
+    <span>{% translate "Progress" %}</span><strong>{{ project.progress_percent }}%</strong>
+  </article>
+  <article class="metric-card compact">
+    <span>{% translate "Health" %}</span><strong class="metric-state">{% if project.health == 'OVERDUE' %}{% translate "Late" %}{% elif project.health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</strong>
+  </article>
+  <article class="metric-card compact">
+    <span>{% translate "Period" %}</span><strong class="metric-date"><span>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }}</span> – <span>{{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span></strong>
+  </article>
+  <article class="metric-card compact">
+    <span>{% translate "Status" %}</span><strong class="metric-state">{{ project.get_status_display }}</strong>
+  </article>
 </div>
 </div>
 
@@ -29,26 +47,73 @@
       <section class="panel">
         <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
         <dl class="detail-grid detail-grid-compact">
-          <div><dt>{% translate "Manager" %}</dt><dd>{{ project.manager.get_full_name|default:project.manager.username }}</dd></div>
-          {% if product_managers %}<div><dt>{% translate "Product and service owners" %}</dt><dd>{% for owner in product_managers %}{{ owner.get_full_name|default:owner.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+          <div>
+            <dt>{% translate "Manager" %}</dt>
+            <dd>{{ project.manager.get_full_name|default:project.manager.username }}</dd>
+          </div>
+          {% if product_managers %}
+          <div>
+            <dt>{% translate "Product and service owners" %}</dt>
+            <dd>
+              {% for owner in product_managers %}{{ owner.get_full_name|default:owner.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            </dd>
+          </div>
+          {% endif %}
           <div><dt>{% translate "Unit" %}</dt><dd>{% record_coverage project %}</dd></div>
           <div><dt>{% translate "Approach" %}</dt><dd>{{ project.get_approach_display }}</dd></div>
-          <div><dt>{% translate "Period" %}</dt><dd>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
+          <div>
+            <dt>{% translate "Period" %}</dt>
+            <dd>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</dd>
+          </div>
         </dl>
       </section>
     </aside>
     <div class="detail-layout-main">
   <section class="panel">
-    <div class="panel-heading"><h2>{% translate "Description" %}</h2></div><p class="mb-0 preline detail-prose">{{ project.description }}</p>
+    <div class="panel-heading">
+      <h2>{% translate "Description" %}</h2>
+    </div>
+    <p class="mb-0 preline detail-prose">{{ project.description }}</p>
   </section>
 
   {% if plan_key_results %}<section class="panel">
-    <div class="panel-heading"><h2>{% translate "Plan key results this project supports" %}</h2></div><p class="ui-hint">{% translate "Derived from the plan actions linked to this project; measured by official indicator measurements." %}</p>
-    <div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Key result" %}</th><th>{% translate "Target" %}</th><th>{% translate "Progress" %}</th><th>{% translate "Through actions" %}</th></tr></thead><tbody>{% for row in plan_key_results %}<tr><td>{{ row.commitment.definition_snapshot.code }} — {{ row.commitment.definition_snapshot.name }}</td><td>{{ row.commitment.target_value }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td><td>{% include "management/_key_result.html" with kr=row.summary %}</td><td>{% for action in row.actions %}{{ action.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="panel-heading">
+      <h2>{% translate "Plan key results this project supports" %}</h2>
+    </div>
+    <p class="ui-hint">{% translate "Derived from the plan actions linked to this project; measured by official indicator measurements." %}</p>
+    <div data-scroll-region class="ui-table-scroll">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th>{% translate "Key result" %}</th>
+            <th>{% translate "Target" %}</th>
+            <th>{% translate "Progress" %}</th>
+            <th>{% translate "Through actions" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in plan_key_results %}
+          <tr>
+            <td>{{ row.commitment.definition_snapshot.code }} — {{ row.commitment.definition_snapshot.name }}</td>
+            <td>{{ row.commitment.target_value }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td>
+            <td>
+              {% include "management/_key_result.html" with kr=row.summary %}
+            </td>
+            <td>
+              {% for action in row.actions %}{{ action.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>{% endif %}
 
   <section class="panel">
-    <div class="panel-heading"><h2>{% translate "Team" %}</h2><span class="ui-badge ui-tone-secondary">{{ team_members|length }}</span></div>
+    <div class="panel-heading">
+      <h2>{% translate "Team" %}</h2>
+      <span class="ui-badge ui-tone-secondary">{{ team_members|length }}</span>
+    </div>
     {% include "management/_project_team.html" with can_assign_members=False %}
   </section>
 

@@ -4,38 +4,254 @@
 {% load i18n govtic %}{% load static %}
 {% block title %}{{ subject|default:_("Programs and portfolios") }}{% endblock %}
 {% block content %}
-{% if planning_plan %}<section class="panel mb-4"><h2>{% translate "Associated tactical IT plan" %}</h2><a href="{% scope_link %}{% url 'management:planning-tactical-detail' planning_plan.pk %}{% endscope_link %}">{{ planning_plan }}</a><p>{% translate "Projects linked to the actions of all revisions of the IT tactical plan automatically appear in this portfolio, according to their access, without doubling the count. Manage these links in the actions of the plan." %}</p></section>{% endif %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Consolidated management" %}</span><h1>{{ subject|default:_("Programs and portfolios") }}</h1><p>{% translate "Projects, programs, deliveries and interdependencies." %}</p></div><div class="flex gap-2 flex-wrap">{% if subject %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-list' %}{% endscope_link %}">{% translate "Back to Projects" %}</a>{% endif %}{% if can_create_program %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-create' 'program' %}{{ program_context_query }}{% endscope_link %}">{% translate "New Program" %}</a>{% endif %}{% if can_create_portfolio %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:ppm-create' 'portfolio' %}{{ creation_context_query }}{% endscope_link %}">{% translate "New portfolio" %}</a>{% endif %}</div></div>
+{% if planning_plan %}
+<section class="panel mb-4">
+  <h2>{% translate "Associated tactical IT plan" %}</h2>
+  <a href="{% scope_link %}{% url 'management:planning-tactical-detail' planning_plan.pk %}{% endscope_link %}">{{ planning_plan }}</a>
+  <p>{% translate "Projects linked to the actions of all revisions of the IT tactical plan automatically appear in this portfolio, according to their access, without doubling the count. Manage these links in the actions of the plan." %}</p>
+</section>
+{% endif %}
+<div class="content-heading">
+  <div>
+    <span class="eyebrow text-primary">{% translate "Consolidated management" %}</span>
+    <h1>{{ subject|default:_("Programs and portfolios") }}</h1>
+    <p>{% translate "Projects, programs, deliveries and interdependencies." %}</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    {% if subject %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-list' %}{% endscope_link %}">{% translate "Back to Projects" %}</a>{% endif %}{% if can_create_program %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-create' 'program' %}{{ program_context_query }}{% endscope_link %}">{% translate "New Program" %}</a>{% endif %}{% if can_create_portfolio %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:ppm-create' 'portfolio' %}{{ creation_context_query }}{% endscope_link %}">{% translate "New portfolio" %}</a>{% endif %}
+  </div>
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if subject %}<section class="panel mb-4"><p>{{ subject.description }}</p>{% if subject.objective %}<p><strong>{% translate "Objective:" %}</strong> {{ subject.objective }}</p>{% endif %}<p>{{ subject_row.manager }} · {{ subject_row.status_label }} {% translate "· Planned:" %} {{ subject_row.planned_start|localized_date }} {% translate "to" %} {{ subject_row.planned_end|localized_date }}</p>{% if project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ project_url }}{% endscope_link %}">{% translate "Open Project" %}</a>{% elif can_manage %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-edit' kind subject.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}</section>{% endif %}
-{% if can_manage and group_transitions %}<section class="panel mb-4" id="ppm-status"><div class="panel-heading"><h2>{% translate "Change situation" %}</h2></div><div class="flex gap-2 flex-wrap" data-action-menu-scope>{% for item in group_transitions %}{% if item.reason_required %}<details class="workflow-action" name="ppm-transition" data-secondary-action><summary class="ui-button ui-button-secondary">{{ item.label }}</summary>{% module_link "management:ppm-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'transition' %}?{{ action_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<input type="hidden" name="target" value="{{ item.target }}"><label class="ui-label" for="ppm-transition-reason-{{ item.target }}">{% translate "Reason (required)" %}</label><textarea class="ui-input mb-4" id="ppm-transition-reason-{{ item.target }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-secondary" type="submit">{{ item.label }}</button></form>{% endmodule_link %}</details>{% else %}{% module_link "management:ppm-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'transition' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="target" value="{{ item.target }}"><button class="ui-button ui-button-primary" type="submit">{{ item.label }}</button></form>{% endmodule_link %}{% endif %}{% endfor %}</div></section>{% endif %}
-{% if not subject %}<details class="panel mb-4"><summary>{% translate "Portfolios and registered programs" %}</summary><div class="grid grid-cols-12"><div class="col-span-12 md:col-span-6"><h2>{% translate "Portfolios" %}</h2>{% for record in portfolios %}<p><a href="{% scope_link %}{% url 'management:ppm-detail' 'portfolio' record.pk %}{% endscope_link %}">{{ record }}</a></p>{% empty %}<p>{% translate "No portfolio." %}</p>{% endfor %}</div><div class="col-span-12 md:col-span-6"><h2>{% translate "Programs" %}</h2>{% for record in programs %}<p><a href="{% scope_link %}{% url 'management:ppm-detail' 'program' record.pk %}{% endscope_link %}">{{ record }}</a></p>{% empty %}<p>{% translate "No show." %}</p>{% endfor %}</div></div></details>{% endif %}
+{% if subject %}
+<section class="panel mb-4">
+  <p>{{ subject.description }}</p>
+  {% if subject.objective %}
+  <p>
+    <strong>{% translate "Objective:" %}</strong> {{ subject.objective }}</p>
+  {% endif %}
+  <p>{{ subject_row.manager }} · {{ subject_row.status_label }} {% translate "· Planned:" %} {{ subject_row.planned_start|localized_date }} {% translate "to" %} {{ subject_row.planned_end|localized_date }}</p>
+  {% if project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ project_url }}{% endscope_link %}">{% translate "Open Project" %}</a>{% elif can_manage %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-edit' kind subject.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
+</section>
+{% endif %}
+{% if can_manage and group_transitions %}
+<section class="panel mb-4" id="ppm-status">
+  <div class="panel-heading">
+    <h2>{% translate "Change situation" %}</h2>
+  </div>
+  <div class="flex gap-2 flex-wrap" data-action-menu-scope>
+    {% for item in group_transitions %}{% if item.reason_required %}
+    <details class="workflow-action" name="ppm-transition" data-secondary-action>
+      <summary class="ui-button ui-button-secondary">{{ item.label }}</summary>
+      {% module_link "management:ppm-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'transition' %}?{{ action_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<input type="hidden" name="target" value="{{ item.target }}"><label class="ui-label" for="ppm-transition-reason-{{ item.target }}">{% translate "Reason (required)" %}</label><textarea class="ui-input mb-4" id="ppm-transition-reason-{{ item.target }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-secondary" type="submit">{{ item.label }}</button></form>{% endmodule_link %}
+    </details>
+    {% else %}{% module_link "management:ppm-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'transition' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="target" value="{{ item.target }}"><button class="ui-button ui-button-primary" type="submit">{{ item.label }}</button></form>{% endmodule_link %}{% endif %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if not subject %}
+<details class="panel mb-4">
+  <summary>{% translate "Portfolios and registered programs" %}</summary>
+  <div class="grid grid-cols-12">
+    <div class="col-span-12 md:col-span-6">
+      <h2>{% translate "Portfolios" %}</h2>
+      {% for record in portfolios %}
+      <p>
+        <a href="{% scope_link %}{% url 'management:ppm-detail' 'portfolio' record.pk %}{% endscope_link %}">{{ record }}</a>
+      </p>
+      {% empty %}
+      <p>{% translate "No portfolio." %}</p>
+      {% endfor %}
+    </div>
+    <div class="col-span-12 md:col-span-6">
+      <h2>{% translate "Programs" %}</h2>
+      {% for record in programs %}
+      <p>
+        <a href="{% scope_link %}{% url 'management:ppm-detail' 'program' record.pk %}{% endscope_link %}">{{ record }}</a>
+      </p>
+      {% empty %}
+      <p>{% translate "No show." %}</p>
+      {% endfor %}
+    </div>
+  </div>
+</details>
+{% endif %}
 <form method="get" action="{% scope_link %}{{ dashboard_url }}{% endscope_link %}" class="panel ppm-filters mb-4" aria-label="{% translate "Filter consolidated management" %}">{% scope_fields %}{{ filter_form.non_field_errors }}
 <div>{{ filter_form.q.label_tag }}{{ filter_form.q }}{{ filter_form.q.errors }}</div>
-<details class="ppm-advanced" {% if advanced_filters or invalid_filters %}open{% endif %}><summary>{% translate "More filters" %}{% if advanced_filters %} {% translate "· assets" %}{% endif %}</summary><div class="ppm-filter-fields">{% for field in filter_form %}{% if field.name != 'q' %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div></details>
+<details class="ppm-advanced" {% if advanced_filters or invalid_filters %}open{% endif %}>
+  <summary>{% translate "More filters" %}{% if advanced_filters %} {% translate "· assets" %}{% endif %}
+  </summary>
+  <div class="ppm-filter-fields">
+    {% for field in filter_form %}{% if field.name != 'q' %}
+    <div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endif %}{% endfor %}
+  </div>
+</details>
 <input type="hidden" name="view" value="{{ view }}"><button class="ui-button ui-button-primary" type="submit">{% translate "Apply Filters" %}</button>{% if advanced_filters or filter_form.q.value %}<a href="{% scope_link %}{{ dashboard_url }}?view={{ view }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}</form>
-<nav class="flex gap-2 flex-wrap mb-4" aria-label="{% translate "Quick filters" %}">{% if has_own_projects %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?manager={{ request.user.pk }}&amp;view={{ view }}{% endscope_link %}">{% translate "My projects" %}</a>{% endif %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?automatic_health=OVERDUE&amp;view={{ view }}{% endscope_link %}">{% translate "Delayed projects" %}</a>{% if not subject %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?unassigned=on&amp;view={{ view }}{% endscope_link %}">{% translate "No grouping" %}</a>{% endif %}</nav>
+<nav class="flex gap-2 flex-wrap mb-4" aria-label="{% translate "Quick filters" %}">
+  {% if has_own_projects %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?manager={{ request.user.pk }}&amp;view={{ view }}{% endscope_link %}">{% translate "My projects" %}</a>{% endif %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?automatic_health=OVERDUE&amp;view={{ view }}{% endscope_link %}">{% translate "Delayed projects" %}</a>{% if not subject %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?unassigned=on&amp;view={{ view }}{% endscope_link %}">{% translate "No grouping" %}</a>{% endif %}
+</nav>
 {% if not invalid_filters %}
-<p class="text-muted">{{ data.scope }}</p><section class="ppm-metrics mb-4" aria-label="{% translate "Executive summary" %}"><div class="panel" data-visual-domain="briefcase"><strong>{{ data.summary.projects }}</strong><span>{% translate "Projects" %}</span></div><div class="panel" data-visual-domain="check-circle"><strong>{{ data.summary.deliveries_done }}/{{ data.summary.deliveries_total }}</strong><span>{% translate "Deliveries made" %}</span></div><div class="panel" data-visual-domain="indicator"><strong>{{ data.summary.progress|default_if_none:_("No data") }}{% if data.summary.progress != None %}%{% endif %}</strong><span>{% translate "Execution of tasks" %}</span></div><div class="panel" data-visual-domain="risk"><strong>{{ data.summary.overdue }}</strong><span>{% translate "Delayed projects" %}</span></div><div class="panel" data-visual-domain="contracts"><strong>{{ data.summary.pending_dependencies }}</strong><span>{% translate "Dependencies pending" %}</span></div></section>
-<p>{% for status in data.summary.status_counts %}<span class="ui-badge ui-tone-light">{{ status.label }}: {{ status.count }}</span> {% endfor %}</p>
-<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Preview" %}"><a class="ui-tab {% if view == 'list' %}active{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ list_query }}{% endscope_link %}">{% translate "List" %}</a><a class="ui-tab {% if view == 'gantt' %}active{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ gantt_query }}{% endscope_link %}">{% translate "Gantt" %}</a></nav>
+<p class="text-muted">{{ data.scope }}</p>
+<section class="ppm-metrics mb-4" aria-label="{% translate "Executive summary" %}">
+  <div class="panel" data-visual-domain="briefcase">
+    <strong>{{ data.summary.projects }}</strong><span>{% translate "Projects" %}</span>
+  </div>
+  <div class="panel" data-visual-domain="check-circle">
+    <strong>{{ data.summary.deliveries_done }}/{{ data.summary.deliveries_total }}</strong><span>{% translate "Deliveries made" %}</span>
+  </div>
+  <div class="panel" data-visual-domain="indicator">
+    <strong>{{ data.summary.progress|default_if_none:_("No data") }}{% if data.summary.progress != None %}%{% endif %}</strong><span>{% translate "Execution of tasks" %}</span>
+  </div>
+  <div class="panel" data-visual-domain="risk">
+    <strong>{{ data.summary.overdue }}</strong><span>{% translate "Delayed projects" %}</span>
+  </div>
+  <div class="panel" data-visual-domain="contracts">
+    <strong>{{ data.summary.pending_dependencies }}</strong><span>{% translate "Dependencies pending" %}</span>
+  </div>
+</section>
+<p>
+  {% for status in data.summary.status_counts %}<span class="ui-badge ui-tone-light">{{ status.label }}: {{ status.count }}</span> {% endfor %}
+</p>
+<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Preview" %}">
+  <a class="ui-tab {% if view == 'list' %}active{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ list_query }}{% endscope_link %}">{% translate "List" %}</a><a class="ui-tab {% if view == 'gantt' %}active{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ gantt_query }}{% endscope_link %}">{% translate "Gantt" %}</a>
+</nav>
 <p class="text-muted">{% translate "Projects: page" %} {{ page.number }}/{{ page.paginator.num_pages }} ({{ page.paginator.count }} {% translate "Programs: page" %} {{ groups.number }}/{{ groups.paginator.num_pages }}{% translate ". Indicators cover the entire clipping; the lines below display the current page." %}</p>
 {% if view == 'list' %}
-{% for row in data.rows %}{% if row.kind == 'program' %}<details class="panel mb-4" open><summary><strong>{{ row.code }} — {{ row.title }}</strong> · {{ row.metrics.projects }} {% translate "projects ·" %} {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary><p><a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% translate "Open Program" %}</a> · {{ row.manager }} · {{ row.status_label }} · {{ row.report.health_label|default:_("No report") }}</p><p>{% translate "Implementation:" %} {{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %} {% translate "· Planned:" %} {{ row.planned_start|localized_date }} {% translate "to" %} {{ row.planned_end|localized_date }} {% translate "· Project period:" %} {{ row.start|default:_("No data") }} {% translate "to" %} {{ row.end|default:_("No data") }}{% if row.metrics.overdue %} · {% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.metrics.pending_dependencies %} · {% blocktranslate count count=row.metrics.pending_dependencies %}{{ count }} pending dependency{% plural %}{{ count }} pending dependencies{% endblocktranslate %}{% endif %}</p>{% if row.report %}<p>{{ row.report.comment }} <small>{{ row.report.date_label }}</small></p>{% endif %}{% include 'management/_ppm_table.html' with rows=row.children %}</details>{% endif %}{% endfor %}
-{% if standalone_rows %}<section class="panel mb-4">{% include 'management/_ppm_table.html' with rows=standalone_rows %}</section>{% elif not data.rows %}<p>{% translate "No record found." %}</p>{% endif %}
-{% else %}<section class="panel mb-4"><div class="ppm-timeline-toolbar flex flex-wrap gap-2 items-center mb-4"><label for="ppm-scale">{% translate "Scale" %}</label><select id="ppm-scale" class="ui-select"><option value="Month">{% translate "Monthly" %}</option><option value="Quarter">{% translate "Quarterly" %}</option></select><button class="ui-button ui-button-secondary" type="button" id="ppm-expand">{% translate "Expand All" %}</button><button class="ui-button ui-button-secondary" type="button" id="ppm-collapse">{% translate "Collect all" %}</button></div><p>{% translate "Expand the items to explore deliveries and milestones. The schedule is tracking; open the project to edit dates." %}</p><div class="ppm-timeline"><div id="ppm-tree" aria-label="{% translate "Schedule Items" %}"></div><div id="ppm-gantt" data-ppm-state="{{ request.user.pk }}:{{ dashboard_url }}" role="region" aria-label="{% translate "Consolidated Gantt" %}" tabindex="0"></div></div><div id="ppm-unscheduled" class="mt-4"></div><p id="ppm-gantt-status" role="status"></p></section>{{ data.gantt|json_script:'ppm-gantt-data' }}{{ data.relations|json_script:'ppm-relations-data' }}{% endif %}
-<nav aria-label="{% translate "Project pages" %}">{% translate "Projects:" %} {% for number, query in page_links %}<a class="ui-button ui-button-small {% if number == page.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}</nav><nav class="mt-2 mb-4" aria-label="{% translate "Program pages" %}">{% translate "Programs:" %} {% for number, query in group_links %}<a class="ui-button ui-button-small {% if number == groups.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}</nav>
-<section class="panel mb-4" id="ppm-relations"><h2>{% translate "Relations and dependencies" %}</h2><p>{% translate "“Depends on” identifies the predecessor on the right. Management alerts do not change dates or block execution." %}</p>{% for rel in data.relations %}<div class="border-b py-2"><strong>{{ rel.source_title }}</strong> — {{ rel.label }} — <strong>{{ rel.target_title }}</strong> <span class="ui-badge ui-tone-light">{{ rel.origin }}</span>{% if rel.outside %} {% translate "· Off the page or clipping" %}{% endif %}{% if rel.pending %} {% translate "· Predecessor pending" %}{% endif %}{% if rel.conflict %} {% translate "· Conflict of deadline" %}{% endif %}{% if rel.review %} {% translate "· Canceled Predecessor: review relationship" %}{% endif %}<p>{{ rel.justification }}</p>{% if can_manage and rel.origin_code == "MANAGEMENT" and rel.source == subject_row.key or can_manage and rel.origin_code == "MANAGEMENT" and rel.target == subject_row.key %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'remove-relation' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="relation" value="{{ rel.id }}"><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% blocktranslate with value0=rel.source_title value1=rel.target_title %}Remove the relationship between {{ value0 }} and {{ value1 }}? Its alerts will no longer be displayed.{% endblocktranslate %}">{% translate "Remove relation" %}</button></form>{% endif %}</div>{% empty %}<p>{% translate "No relation visible in this clipping." %}</p>{% endfor %}</section>
+{% for row in data.rows %}{% if row.kind == 'program' %}
+<details class="panel mb-4" open>
+  <summary>
+    <strong>{{ row.code }} — {{ row.title }}</strong> · {{ row.metrics.projects }} {% translate "projects ·" %} {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary>
+  <p>
+    <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% translate "Open Program" %}</a> · {{ row.manager }} · {{ row.status_label }} · {{ row.report.health_label|default:_("No report") }}</p>
+  <p>{% translate "Implementation:" %} {{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %} {% translate "· Planned:" %} {{ row.planned_start|localized_date }} {% translate "to" %} {{ row.planned_end|localized_date }} {% translate "· Project period:" %} {{ row.start|default:_("No data") }} {% translate "to" %} {{ row.end|default:_("No data") }}{% if row.metrics.overdue %} · {% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.metrics.pending_dependencies %} · {% blocktranslate count count=row.metrics.pending_dependencies %}{{ count }} pending dependency{% plural %}{{ count }} pending dependencies{% endblocktranslate %}{% endif %}
+  </p>
+  {% if row.report %}
+  <p>{{ row.report.comment }} <small>{{ row.report.date_label }}</small>
+  </p>
+  {% endif %}{% include 'management/_ppm_table.html' with rows=row.children %}
+</details>
+{% endif %}{% endfor %}
+{% if standalone_rows %}
+<section class="panel mb-4">
+  {% include 'management/_ppm_table.html' with rows=standalone_rows %}
+</section>
+{% elif not data.rows %}
+<p>{% translate "No record found." %}</p>
+{% endif %}
+{% else %}
+<section class="panel mb-4">
+  <div class="ppm-timeline-toolbar flex flex-wrap gap-2 items-center mb-4">
+    <label for="ppm-scale">{% translate "Scale" %}</label><select id="ppm-scale" class="ui-select"><option value="Month">{% translate "Monthly" %}</option><option value="Quarter">{% translate "Quarterly" %}</option></select><button class="ui-button ui-button-secondary" type="button" id="ppm-expand">{% translate "Expand All" %}</button><button class="ui-button ui-button-secondary" type="button" id="ppm-collapse">{% translate "Collect all" %}</button>
+  </div>
+  <p>{% translate "Expand the items to explore deliveries and milestones. The schedule is tracking; open the project to edit dates." %}</p>
+  <div class="ppm-timeline">
+    <div id="ppm-tree" aria-label="{% translate "Schedule Items" %}">
+    </div>
+    <div id="ppm-gantt" data-ppm-state="{{ request.user.pk }}:{{ dashboard_url }}" role="region" aria-label="{% translate "Consolidated Gantt" %}" tabindex="0">
+    </div>
+  </div>
+  <div id="ppm-unscheduled" class="mt-4">
+  </div>
+  <p id="ppm-gantt-status" role="status">
+  </p>
+</section>{{ data.gantt|json_script:'ppm-gantt-data' }}{{ data.relations|json_script:'ppm-relations-data' }}{% endif %}
+<nav aria-label="{% translate "Project pages" %}">{% translate "Projects:" %} {% for number, query in page_links %}<a class="ui-button ui-button-small {% if number == page.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
+</nav>
+<nav class="mt-2 mb-4" aria-label="{% translate "Program pages" %}">{% translate "Programs:" %} {% for number, query in group_links %}<a class="ui-button ui-button-small {% if number == groups.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
+</nav>
+<section class="panel mb-4" id="ppm-relations">
+  <h2>{% translate "Relations and dependencies" %}</h2>
+  <p>{% translate "“Depends on” identifies the predecessor on the right. Management alerts do not change dates or block execution." %}</p>
+  {% for rel in data.relations %}
+  <div class="border-b py-2">
+    <strong>{{ rel.source_title }}</strong> — {{ rel.label }} — <strong>{{ rel.target_title }}</strong> <span class="ui-badge ui-tone-light">{{ rel.origin }}</span>{% if rel.outside %} {% translate "· Off the page or clipping" %}{% endif %}{% if rel.pending %} {% translate "· Predecessor pending" %}{% endif %}{% if rel.conflict %} {% translate "· Conflict of deadline" %}{% endif %}{% if rel.review %} {% translate "· Canceled Predecessor: review relationship" %}{% endif %}
+    <p>{{ rel.justification }}</p>
+    {% if can_manage and rel.origin_code == "MANAGEMENT" and rel.source == subject_row.key or can_manage and rel.origin_code == "MANAGEMENT" and rel.target == subject_row.key %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'remove-relation' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="relation" value="{{ rel.id }}"><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% blocktranslate with value0=rel.source_title value1=rel.target_title %}Remove the relationship between {{ value0 }} and {{ value1 }}? Its alerts will no longer be displayed.{% endblocktranslate %}">{% translate "Remove relation" %}</button></form>{% endif %}
+  </div>
+  {% empty %}
+  <p>{% translate "No relation visible in this clipping." %}</p>
+  {% endfor %}
+</section>
 {% if subject %}
-<section class="panel mb-4"><h2>{% translate "Participation in groupings" %}</h2>{% for url,label in parent_links %}<p><a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ label }}</a></p>{% empty %}<p>{% translate "No visible association." %}</p>{% endfor %}</section>
-<section class="panel mb-4" id="ppm-reports"><h2>{% translate "Executive information" %}</h2>{% if can_manage %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'report' %}?{{ action_query }}{% endscope_link %}" class="ppm-form" data-track-unsaved {% if report_form.is_bound %}data-ppm-unsaved{% endif %}>{% csrf_token %}{% include "management/_form_fields.html" with form=report_form %}<button class="ui-button ui-button-primary">{% translate "Publish Information" %}</button></form>{% endif %}{% for report in reports %}<article class="border-t mt-4 pt-4"><strong>{{ report.health_label }}</strong> · {{ report.author }} · {{ report.date_label }}<p>{{ report.comment|linebreaksbr }}</p>{% if report.next_steps %}<p><strong>{% translate "Next steps:" %}</strong> {{ report.next_steps|linebreaksbr }}</p>{% endif %}</article>{% empty %}<p>{% translate "No report." %}</p>{% endfor %}<nav aria-label="{% translate "Reporting history" %}">{% translate "Page" %} {{ report_page.number }}/{{ report_page.paginator.num_pages }} · {% for number,query in report_links %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}</nav></section>
-{% if can_manage %}{% if association_choices or memberships %}<section class="panel mb-4" id="ppm-associations"><h2>{% translate "Associations" %}</h2>{% if association_choices %}<form class="ppm-form" method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'associate' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<label for="ppm-child-search">{% translate "Find project or program" %}</label><input id="ppm-child-search" type="search" data-ppm-search="ppm-child" placeholder="{% translate "Enter part of the name" %}"><label for="ppm-child">{% translate "Project or program" %}</label><select name="child" id="ppm-child" required><option value="">{% translate "Select a record" %}</option>{% for value,label in association_choices %}<option value="{{ value }}" {% if value == posted_action.child or association_choices|length == 1 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary">{% translate "Associate" %}</button></form>{% endif %}{% for link in memberships %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'dissociate' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="membership" value="{{ link.pk }}">{{ link.child }} <button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% blocktranslate with value0=link.child value1=subject %}Unlink {{ value0 }} from {{ value1 }}? Indicators will be recalculated.{% endblocktranslate %}">{% translate "Dissociate" %}</button></form>{% endfor %}</section>{% endif %}
-{% if kind != 'portfolio' %}<section class="panel mb-4"><h2>{% translate "New Relationship" %}</h2><form class="ppm-form" data-track-unsaved {% if posted_action.relation_kind %}data-ppm-unsaved{% endif %} method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'relation' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<p><label for="ppm-relation-kind">{% translate "Relationship of this record" %}</label><select name="relation_kind" id="ppm-relation-kind"><option value="RELATED">{% translate "Related to" %}</option><option value="DEPENDS" {% if posted_action.relation_kind == "DEPENDS" %}selected{% endif %}>{% translate "Depends on" %}</option></select></p><p><label for="ppm-target">{% translate "Other project or program" %}</label><select name="target" id="ppm-target" required><option value="">{% translate "Select a record" %}</option>{% for value,label in relation_choices %}<option value="{{ value }}" {% if value == posted_action.target %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></p><p><label for="ppm-justification">{% translate "Reason" %}</label><textarea id="ppm-justification" name="justification" required rows="2">{{ posted_action.justification }}</textarea></p><button class="ui-button ui-button-primary">{% translate "Add relation" %}</button></form></section>{% endif %}{% endif %}
-<section class="panel mb-4"><h2>{% translate "Costs" %}</h2>{% for cost in sections.costs %}<p>{{ cost.project }} · {{ cost.description }} {% translate "· Estimated:" %} {{ cost.estimated|money }} {% translate "· Directed:" %} {{ cost.actual|money }}</p>{% empty %}<p>{% translate "No authorized data." %}</p>{% endfor %}</section><section class="panel"><h2>{% translate "Risks" %}</h2>{% for risk in sections.risks %}<p><strong>{{ risk.project }} · {{ risk.title }}</strong> <span class="ui-badge ui-tone-{% if risk.exposure >= 15 %}danger{% elif risk.exposure >= 8 %}warning{% else %}secondary{% endif %}">{% blocktranslate with exposure=risk.exposure %}Exposure {{ exposure }}{% endblocktranslate %}</span> <small class="text-muted">{{ risk.status }}</small>{% if risk.assessment %}<br>{{ risk.assessment }}{% endif %}<br>{{ risk.response }}</p>{% empty %}<p>{% translate "No authorized data." %}</p>{% endfor %}</section>
+<section class="panel mb-4">
+  <h2>{% translate "Participation in groupings" %}</h2>
+  {% for url,label in parent_links %}
+  <p>
+    <a href="{% scope_link %}{{ url }}{% endscope_link %}">{{ label }}</a>
+  </p>
+  {% empty %}
+  <p>{% translate "No visible association." %}</p>
+  {% endfor %}
+</section>
+<section class="panel mb-4" id="ppm-reports">
+  <h2>{% translate "Executive information" %}</h2>
+  {% if can_manage %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'report' %}?{{ action_query }}{% endscope_link %}" class="ppm-form" data-track-unsaved {% if report_form.is_bound %}data-ppm-unsaved{% endif %}>{% csrf_token %}{% include "management/_form_fields.html" with form=report_form %}<button class="ui-button ui-button-primary">{% translate "Publish Information" %}</button></form>{% endif %}{% for report in reports %}
+  <article class="border-t mt-4 pt-4">
+    <strong>{{ report.health_label }}</strong> · {{ report.author }} · {{ report.date_label }}<p>{{ report.comment|linebreaksbr }}</p>
+    {% if report.next_steps %}
+    <p>
+      <strong>{% translate "Next steps:" %}</strong> {{ report.next_steps|linebreaksbr }}</p>
+    {% endif %}
+  </article>
+  {% empty %}
+  <p>{% translate "No report." %}</p>
+  {% endfor %}
+  <nav aria-label="{% translate "Reporting history" %}">{% translate "Page" %} {{ report_page.number }}/{{ report_page.paginator.num_pages }} · {% for number,query in report_links %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
+  </nav>
+</section>
+{% if can_manage %}{% if association_choices or memberships %}
+<section class="panel mb-4" id="ppm-associations">
+  <h2>{% translate "Associations" %}</h2>
+  {% if association_choices %}<form class="ppm-form"
+      method="post"
+      action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'associate' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<label for="ppm-child-search">{% translate "Find project or program" %}</label><input id="ppm-child-search"
+      type="search"
+      data-ppm-search="ppm-child"
+      placeholder="{% translate "Enter part of the name" %}"><label for="ppm-child">{% translate "Project or program" %}</label><select name="child" id="ppm-child" required><option value="">{% translate "Select a record" %}</option>{% for value,label in association_choices %}<option value="{{ value }}"
+      {% if value == posted_action.child or association_choices|length == 1 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary">{% translate "Associate" %}</button></form>{% endif %}{% for link in memberships %}<form class="mt-2"
+      method="post"
+      action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'dissociate' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="membership" value="{{ link.pk }}">{{ link.child }} <button class="ui-button ui-button-small ui-button-destructive"
+      data-confirm="{% blocktranslate with value0=link.child value1=subject %}Unlink {{ value0 }} from {{ value1 }}? Indicators will be recalculated.{% endblocktranslate %}">{% translate "Dissociate" %}</button></form>{% endfor %}
+</section>
+{% endif %}
+{% if kind != 'portfolio' %}
+<section class="panel mb-4">
+  <h2>{% translate "New Relationship" %}</h2>
+  <form class="ppm-form" data-track-unsaved {% if posted_action.relation_kind %}data-ppm-unsaved{% endif %} method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'relation' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}
+  <p>
+    <label for="ppm-relation-kind">{% translate "Relationship of this record" %}</label><select name="relation_kind" id="ppm-relation-kind"><option value="RELATED">{% translate "Related to" %}</option><option value="DEPENDS" {% if posted_action.relation_kind == "DEPENDS" %}selected{% endif %}>{% translate "Depends on" %}</option></select>
+  </p>
+  <p>
+    <label for="ppm-target">{% translate "Other project or program" %}</label><select name="target" id="ppm-target" required><option value="">{% translate "Select a record" %}</option>{% for value,label in relation_choices %}<option value="{{ value }}" {% if value == posted_action.target %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </p>
+  <p>
+    <label for="ppm-justification">{% translate "Reason" %}</label><textarea id="ppm-justification" name="justification" required rows="2">{{ posted_action.justification }}</textarea></p>
+  <button class="ui-button ui-button-primary">{% translate "Add relation" %}</button></form>
+</section>
+{% endif %}{% endif %}
+<section class="panel mb-4">
+  <h2>{% translate "Costs" %}</h2>
+  {% for cost in sections.costs %}
+  <p>{{ cost.project }} · {{ cost.description }} {% translate "· Estimated:" %} {{ cost.estimated|money }} {% translate "· Directed:" %} {{ cost.actual|money }}</p>
+  {% empty %}
+  <p>{% translate "No authorized data." %}</p>
+  {% endfor %}
+</section>
+<section class="panel">
+  <h2>{% translate "Risks" %}</h2>
+  {% for risk in sections.risks %}
+  <p>
+    <strong>{{ risk.project }} · {{ risk.title }}</strong> <span class="ui-badge ui-tone-{% if risk.exposure >= 15 %}danger{% elif risk.exposure >= 8 %}warning{% else %}secondary{% endif %}">{% blocktranslate with exposure=risk.exposure %}Exposure {{ exposure }}{% endblocktranslate %}</span> <small class="text-muted">{{ risk.status }}</small>{% if risk.assessment %}<br>{{ risk.assessment }}{% endif %}<br>{{ risk.response }}</p>
+  {% empty %}
+  <p>{% translate "No authorized data." %}</p>
+  {% endfor %}
+</section>
 {% endif %}{% endif %}
 {% process_cycles subject %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/ppm-usability.js' %}"></script>{% if view == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}"><script src="{% static 'vendor/frappe-gantt.umd.js' %}"></script><script src="{% static 'js/gantt-dependencies.js' %}"></script><script src="{% static 'js/ppm-gantt.js' %}"></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="{% static 'js/ppm-usability.js' %}"></script>{% if view == 'gantt' %}
+<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">
+  <script src="{% static 'vendor/frappe-gantt.umd.js' %}"></script><script src="{% static 'js/gantt-dependencies.js' %}"></script><script src="{% static 'js/ppm-gantt.js' %}"></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

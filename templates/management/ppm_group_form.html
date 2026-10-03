@@ -1,7 +1,12 @@
 {% extends "management/form.html" %}
 {% load i18n %}{% load static %}
 {% block content %}
-{% if date_suggestion %}<section class="panel mb-4" data-ppm-date-suggestion><p>{% blocktranslate with start=date_suggestion.start end=date_suggestion.end %}The period of linked projects goes from <strong>{{ start }}</strong> to <strong>{{ end }}</strong>.{% endblocktranslate %}</p><button type="button" class="ui-button ui-button-secondary" data-ppm-fill-dates>{% translate "Fill in with project period" %}</button><p role="status" data-ppm-date-status>{% translate "You can review the dates before you save." %}</p></section>{{ date_suggestion|json_script:'ppm-date-suggestion' }}{% endif %}
+{% if date_suggestion %}
+<section class="panel mb-4" data-ppm-date-suggestion>
+  <p>{% blocktranslate with start=date_suggestion.start end=date_suggestion.end %}The period of linked projects goes from <strong>{{ start }}</strong> to <strong>{{ end }}</strong>.{% endblocktranslate %}</p>
+  <button type="button" class="ui-button ui-button-secondary" data-ppm-fill-dates>{% translate "Fill in with project period" %}</button>
+  <p role="status" data-ppm-date-status>{% translate "You can review the dates before you save." %}</p>
+</section>{{ date_suggestion|json_script:'ppm-date-suggestion' }}{% endif %}
 {{ block.super }}
 {% endblock %}
 {% block scripts %}{{ block.super }}<script src="{% static 'js/ppm-usability.js' %}"></script>{% endblock %}

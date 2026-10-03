@@ -2,7 +2,12 @@
 {% load i18n %}
 {% load static %}
 {% block content %}
-<div class="content-heading"><div><h1>{{ title|default:_("Prepare periodic report") }}</h1><p>{% translate "Choose the period, recipients and information you want to present. Fields marked with asterisk are required." %}</p></div></div>
+<div class="content-heading">
+  <div>
+    <h1>{{ title|default:_("Prepare periodic report") }}</h1>
+    <p>{% translate "Choose the period, recipients and information you want to present. Fields marked with asterisk are required." %}</p>
+  </div>
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <form method="post" class="panel form-panel" id="grc-report-form" data-track-unsaved>

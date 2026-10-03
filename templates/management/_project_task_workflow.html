@@ -7,11 +7,35 @@
 {{ workflow_form.non_field_errors }}{{ workflow_form.task_workflow_version.errors }}
 <table class="task-workflow-matrix">
 <caption>{% translate "Allowed transitions by source and destination" %}</caption>
-<thead><tr><th scope="col">{% translate "From / To" %}</th>{% for label in workflow_form.status_labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
-<tbody>{% for source,cells in workflow_form.rows %}<tr><th scope="row">{{ source }}</th>{% for field in cells %}<td>{% if field %}<label class="workflow-cell-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% else %}<span aria-label="{% translate 'No change' %}">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+<thead>
+  <tr>
+    <th scope="col">{% translate "From / To" %}</th>
+    {% for label in workflow_form.status_labels %}
+    <th scope="col">{{ label }}</th>
+    {% endfor %}
+  </tr>
+</thead>
+<tbody>
+  {% for source,cells in workflow_form.rows %}
+  <tr>
+    <th scope="row">{{ source }}</th>
+    {% for field in cells %}
+    <td>
+      {% if field %}<label class="workflow-cell-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% else %}<span aria-label="{% translate 'No change' %}">—</span>{% endif %}
+    </td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</tbody>
 </table>
 <p data-workflow-warning role="status" hidden>{% translate "A status has no outgoing transition. Save only if this restriction is intentional." %}</p>
-<fieldset><legend>{% translate "Additional restrictions" %}</legend>{% for field in workflow_form.restrictions %}<p>{{ field }} <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field.errors }}</p>{% endfor %}</fieldset>
-<div class="flex flex-wrap gap-2 mt-4"><button type="submit" class="ui-button ui-button-primary">{% translate "Save task workflow" %}</button><button type="button" class="ui-button ui-button-secondary" data-workflow-restore>{% translate "Restore defaults" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span></div>
+<fieldset>
+  <legend>{% translate "Additional restrictions" %}</legend>{% for field in workflow_form.restrictions %}
+  <p>{{ field }} <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field.errors }}</p>
+  {% endfor %}
+</fieldset>
+<div class="flex flex-wrap gap-2 mt-4">
+  <button type="submit" class="ui-button ui-button-primary">{% translate "Save task workflow" %}</button><button type="button" class="ui-button ui-button-secondary" data-workflow-restore>{% translate "Restore defaults" %}</button><span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+</div>
 </form>
 </section>

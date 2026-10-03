@@ -1,10 +1,124 @@
 {% extends "management/base.html" %}
 {% load i18n semantic_versions %}
-{% block title %}{{ program.code }}{% endblock %}{% block content %}<header class="page-header content-heading"><div class="page-header-main"><span class="page-header-eyebrow">{{ program.unit|default:_("Organizational program") }}</span><h1>{{ program.code }} — {{ program.name }}</h1><p class="page-header-description detail-prose">{{ program.description|default:_("No description.") }}</p><span class="ui-badge {% if program.status == 'ARCHIVED' %}ui-tone-secondary{% elif program.status == 'ACTIVE' %}ui-tone-success{% else %}ui-tone-warning{% endif %}">{{ program.get_status_display }}</span></div><div class="page-header-actions">{% if can_manage and program.status != 'ARCHIVED' %}{% module_link "compliance:program-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:program-edit' program.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% module_link "compliance:baseline-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</a>{% endmodule_link %}{% endif %}{% if program.current_baseline and program.status != 'ARCHIVED' %}{% module_link "compliance:campaign-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:campaign-create' program.pk %}{% endscope_link %}">{% translate "New campaign" %}</a>{% endmodule_link %}{% endif %}<div data-action-menu="{% translate "More program actions" %}">{% if can_register_external_report and program.status != 'ARCHIVED' %}{% module_link "compliance:external-audit-engagement-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-engagement-create' program.pk %}{% endscope_link %}">{% translate "New external audit" %}</a>{% endmodule_link %}{% endif %}{% if program.current_baseline %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' program.pk %}{% endscope_link %}">{% translate "Export Results" %}</a>{% endmodule_link %}{% endif %}</div></div></header>
+{% block title %}{{ program.code }}{% endblock %}{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ program.unit|default:_("Organizational program") }}</span>
+    <h1>{{ program.code }} — {{ program.name }}</h1>
+    <p class="page-header-description detail-prose">{{ program.description|default:_("No description.") }}</p>
+    <span class="ui-badge {% if program.status == 'ARCHIVED' %}ui-tone-secondary{% elif program.status == 'ACTIVE' %}ui-tone-success{% else %}ui-tone-warning{% endif %}">{{ program.get_status_display }}</span>
+  </div>
+  <div class="page-header-actions">
+    {% if can_manage and program.status != 'ARCHIVED' %}{% module_link "compliance:program-edit" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:program-edit' program.pk %}{% endscope_link %}"
+        title="{% translate "Edit" %}"
+        aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% module_link "compliance:baseline-create" hide %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</a>{% endmodule_link %}{% endif %}{% if program.current_baseline and program.status != 'ARCHIVED' %}{% module_link "compliance:campaign-create" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:campaign-create' program.pk %}{% endscope_link %}">{% translate "New campaign" %}</a>{% endmodule_link %}{% endif %}
+    <div data-action-menu="{% translate "More program actions" %}">
+      {% if can_register_external_report and program.status != 'ARCHIVED' %}{% module_link "compliance:external-audit-engagement-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-engagement-create' program.pk %}{% endscope_link %}">{% translate "New external audit" %}</a>{% endmodule_link %}{% endif %}{% if program.current_baseline %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' program.pk %}{% endscope_link %}">{% translate "Export Results" %}</a>{% endmodule_link %}{% endif %}
+    </div>
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if program.baseline_outdated %}<div class="ui-alert ui-alert-warning"><strong>{% translate "Adoption pending." %}</strong> {% translate "The organizational review has changed. Create a review to analyze diff, resolve assignments/exceptions, and explicitly activate it." %}</div>{% endif %}
-{% if program.status == 'ARCHIVED' %}<div class="ui-alert ui-alert-secondary"><strong>{% translate "Program's on file." %}</strong> {{ program.archive_reason }}{% if program.archived_by %}<br><small>{% translate "For" %} {{ program.archived_by.get_full_name|default:program.archived_by.username }}{% translate "," %} {{ program.archived_at|date:"SHORT_DATETIME_FORMAT" }}.</small>{% endif %}</div>{% elif can_manage %}<section class="panel mb-4"><div class="panel-heading"><div><h2 class="text-base mb-1">{% translate "Close Program" %}</h2><p class="text-sm text-muted mb-0">{% translate "Archiving blocks new reviews and campaigns and preserves the entire history." %}</p></div><span class="ui-badge {% if active_campaign_count %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if active_campaign_count %}{{ active_campaign_count }} {% blocktranslate count count=active_campaign_count %}active campaign{% plural %}active campaigns{% endblocktranslate %}{% else %}{% translate "No active campaigns" %}{% endif %}</span></div><details class="sensitive-action" {% if active_campaign_count %}aria-disabled="true"{% endif %}><summary class="ui-button ui-button-destructive {% if active_campaign_count %}disabled{% endif %}">{% translate "File Program" %}</summary>{% if not active_campaign_count %}{% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale *" %}</label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program will no longer accept new cycles." %}">{% translate "Confirm archive" %}</button></form>{% endmodule_link %}{% endif %}</details></section>{% endif %}
-<div class="grid grid-cols-12 gap-4"><div class="col-span-12 lg:col-span-7"><div class="panel"><h2 class="text-base">{% translate "Revisions" %}</h2><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Review" %}</th><th>SCF</th><th>{% translate "Father" %}</th><th>{% translate "Controls" %}</th><th>{% translate "Status" %}</th></tr></thead><tbody>{% for item in baselines|semver_order %}<tr><td>{% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">r{{ item.semver }}</a>{% endmodule_link %}</td><td>{{ item.release.version }}</td><td>{% if item.parent_revision %}r{{ item.parent_revision.revision }}{% else %}—{% endif %}</td><td>{{ item.controls.count }}</td><td>{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "Create the first revision." %}</td></tr>{% endfor %}</tbody></table></div></div></div><div class="col-span-12 lg:col-span-5"><div class="panel"><h2 class="text-base">{% translate "Exceptions" %}</h2>{% for item in exceptions %}<div class="border rounded p-2 mb-2"><strong>{{ item.program_control.control.code }}</strong> · {{ item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}<details class="text-sm mt-1"><summary>{% translate "Justification and compensation" %}</summary><p class="mb-1"><strong>{% translate "Reason:" %}</strong> {{ item.justification }}</p><p class="mb-1"><strong>{% translate "Compensatory controls:" %}</strong> {{ item.compensating_controls }}</p>{% if item.decision_notes %}<p class="mb-1"><strong>{% translate "Decision:" %}</strong> {{ item.decision_notes }}</p>{% endif %}</details>{% if item.status == 'REQUESTED' and can_decide_exceptions %}<div class="mt-2">{% module_link "compliance:exception-decide" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Approve" %}</button></form>{% endmodule_link %} {% module_link "compliance:exception-decide" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive">{% translate "Reject" %}</button></form>{% endmodule_link %}</div>{% endif %}{% if item.status == 'REQUESTED' and item.requested_by == request.user %}<details class="sensitive-action mt-2"><summary class="ui-button ui-button-small ui-button-secondary">{% translate "Withdraw request" %}</summary>{% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale *" %}</label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm withdrawing this exception request?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}</details>{% elif item.status == 'APPROVED' and can_decide_exceptions %}<details class="sensitive-action mt-2"><summary class="ui-button ui-button-small ui-button-destructive">{% translate "Revoke exception" %}</summary>{% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale *" %}</label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm revoking this exception?" %}">{% translate "Confirm revocation" %}</button></form>{% endmodule_link %}</details>{% endif %}</div>{% empty %}{% include "management/_empty_state.html" with title=_("No exceptions.") variant="compact" %}{% endfor %}</div></div></div>{% endblock %}
+{% if program.baseline_outdated %}
+<div class="ui-alert ui-alert-warning">
+  <strong>{% translate "Adoption pending." %}</strong> {% translate "The organizational review has changed. Create a review to analyze diff, resolve assignments/exceptions, and explicitly activate it." %}</div>
+{% endif %}
+{% if program.status == 'ARCHIVED' %}
+<div class="ui-alert ui-alert-secondary">
+  <strong>{% translate "Program's on file." %}</strong> {{ program.archive_reason }}{% if program.archived_by %}<br><small>{% translate "For" %} {{ program.archived_by.get_full_name|default:program.archived_by.username }}{% translate "," %} {{ program.archived_at|date:"SHORT_DATETIME_FORMAT" }}.</small>{% endif %}
+</div>
+{% elif can_manage %}
+<section class="panel mb-4">
+  <div class="panel-heading">
+    <div>
+      <h2 class="text-base mb-1">{% translate "Close Program" %}</h2>
+      <p class="text-sm text-muted mb-0">{% translate "Archiving blocks new reviews and campaigns and preserves the entire history." %}</p>
+    </div>
+    <span class="ui-badge {% if active_campaign_count %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if active_campaign_count %}{{ active_campaign_count }} {% blocktranslate count count=active_campaign_count %}active campaign{% plural %}active campaigns{% endblocktranslate %}{% else %}{% translate "No active campaigns" %}{% endif %}</span>
+  </div>
+  <details class="sensitive-action" {% if active_campaign_count %}aria-disabled="true"{% endif %}>
+    <summary class="ui-button ui-button-destructive {% if active_campaign_count %}disabled{% endif %}">{% translate "File Program" %}</summary>
+    {% if not active_campaign_count %}{% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale *" %}</label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program will no longer accept new cycles." %}">{% translate "Confirm archive" %}</button></form>{% endmodule_link %}{% endif %}
+  </details>
+</section>
+{% endif %}
+<div class="grid grid-cols-12 gap-4">
+  <div class="col-span-12 lg:col-span-7">
+    <div class="panel">
+      <h2 class="text-base">{% translate "Revisions" %}</h2>
+      <div data-scroll-region class="ui-table-scroll">
+        <table class="ui-table">
+          <thead>
+            <tr>
+              <th>{% translate "Review" %}</th>
+              <th>SCF</th>
+              <th>{% translate "Father" %}</th>
+              <th>{% translate "Controls" %}</th>
+              <th>{% translate "Status" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in baselines|semver_order %}
+            <tr>
+              <td>
+                {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">r{{ item.semver }}</a>{% endmodule_link %}
+              </td>
+              <td>{{ item.release.version }}</td>
+              <td>
+                {% if item.parent_revision %}r{{ item.parent_revision.revision }}{% else %}—{% endif %}
+              </td>
+              <td>{{ item.controls.count }}</td>
+              <td>{{ item.get_state_display }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5">{% translate "Create the first revision." %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-span-12 lg:col-span-5">
+    <div class="panel">
+      <h2 class="text-base">{% translate "Exceptions" %}</h2>
+      {% for item in exceptions %}
+      <div class="border rounded p-2 mb-2">
+        <strong>{{ item.program_control.control.code }}</strong> · {{ item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}<details class="text-sm mt-1">
+          <summary>{% translate "Justification and compensation" %}</summary>
+          <p class="mb-1">
+            <strong>{% translate "Reason:" %}</strong> {{ item.justification }}</p>
+          <p class="mb-1">
+            <strong>{% translate "Compensatory controls:" %}</strong> {{ item.compensating_controls }}</p>
+          {% if item.decision_notes %}
+          <p class="mb-1">
+            <strong>{% translate "Decision:" %}</strong> {{ item.decision_notes }}</p>
+          {% endif %}
+        </details>
+        {% if item.status == 'REQUESTED' and can_decide_exceptions %}
+        <div class="mt-2">
+          {% module_link "compliance:exception-decide" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Approve" %}</button></form>{% endmodule_link %} {% module_link "compliance:exception-decide" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive">{% translate "Reject" %}</button></form>{% endmodule_link %}
+        </div>
+        {% endif %}{% if item.status == 'REQUESTED' and item.requested_by == request.user %}
+        <details class="sensitive-action mt-2">
+          <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Withdraw request" %}</summary>
+          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale *" %}</label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm withdrawing this exception request?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
+        </details>
+        {% elif item.status == 'APPROVED' and can_decide_exceptions %}
+        <details class="sensitive-action mt-2">
+          <summary class="ui-button ui-button-small ui-button-destructive">{% translate "Revoke exception" %}</summary>
+          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale *" %}</label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm revoking this exception?" %}">{% translate "Confirm revocation" %}</button></form>{% endmodule_link %}
+        </details>
+        {% endif %}
+      </div>
+      {% empty %}{% include "management/_empty_state.html" with title=_("No exceptions.") variant="compact" %}{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
 
 {% block local_navigation %}{% endblock %}

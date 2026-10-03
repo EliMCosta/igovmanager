@@ -1,5 +1,28 @@
 {% load i18n %}
 {% if catalog_can_read %}<section class="panel mb-4"><h2>{% translate "Version availability" %}</h2>
-<div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th scope="col">{% translate "Environment and public" %}</th><th scope="col">{% translate "Installed" %}</th><th scope="col">{% translate "Available" %}</th></tr></thead><tbody>
-{% for deployment in catalog_deployments %}<tr><td>{{ deployment.target_environment }}</td><td>{% if deployment.installed %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.installed_id %}{% endscope_link %}">{{ deployment.installed.label }}</a>{% else %}—{% endif %}</td><td>{% if deployment.available %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.available_id %}{% endscope_link %}">{{ deployment.available.label }}</a>{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="3">{% translate "No confirmed version availability." %}</td></tr>{% endfor %}
+<div data-scroll-region class="ui-table-scroll">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Environment and public" %}</th>
+        <th scope="col">{% translate "Installed" %}</th>
+        <th scope="col">{% translate "Available" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+{% for deployment in catalog_deployments %}
+<tr>
+  <td>{{ deployment.target_environment }}</td>
+  <td>
+    {% if deployment.installed %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.installed_id %}{% endscope_link %}">{{ deployment.installed.label }}</a>{% else %}—{% endif %}
+  </td>
+  <td>
+    {% if deployment.available %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.available_id %}{% endscope_link %}">{{ deployment.available.label }}</a>{% else %}—{% endif %}
+  </td>
+</tr>
+{% empty %}
+<tr>
+  <td colspan="3">{% translate "No confirmed version availability." %}</td>
+</tr>
+{% endfor %}
 </tbody></table></div></section>{% endif %}

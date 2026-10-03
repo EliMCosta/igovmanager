@@ -1,23 +1,97 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% block title %}SCF {{ release.version }}{% endblock %}{% block content %}
-<div class="content-heading"><div><h1>SCF {{ release.version }}</h1><p class="detail-prose">{{ release.summary.controls }} {% translate "controls ·" %} {{ release.summary.domains }} {% translate "domains ·" %} {{ release.summary.external_sources }} {% translate "external sources." %}</p></div></div>
+<div class="content-heading">
+  <div>
+    <h1>SCF {{ release.version }}</h1>
+    <p class="detail-prose">{{ release.summary.controls }} {% translate "controls ·" %} {{ release.summary.domains }} {% translate "domains ·" %} {{ release.summary.external_sources }} {% translate "external sources." %}</p>
+  </div>
+</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
-  <div class="filter-search"><label class="sr-only" for="q">{% translate "Search" %}</label><input id="q" class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}"></div>
+  <div class="filter-search">
+    <label class="sr-only" for="q">{% translate "Search" %}</label><input id="q" class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}">
+  </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="ui-label" for="catalog-domain">{% translate "Domain" %}</label><select class="ui-select" id="catalog-domain" name="domain"><option value="">{% translate "All domains" %}</option>{% for item in domains %}<option value="{{ item.pk }}"{% if domain == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }} — {{ item.name }}</option>{% endfor %}</select></div>
+        <div class="filter-field">
+          <label class="ui-label" for="catalog-domain">{% translate "Domain" %}</label><select class="ui-select" id="catalog-domain" name="domain"><option value="">{% translate "All domains" %}</option>{% for item in domains %}<option value="{{ item.pk }}"{% if domain == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }} — {{ item.name }}</option>{% endfor %}</select>
+        </div>
       </div>
     </div>
   </details>
   <button class="ui-button ui-button-primary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
-<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Code" %}</th><th>{% translate "Domain" %}</th><th>{% translate "Control" %}</th><th>{% translate "Weight" %}</th><th>{% translate "Cadence" %}</th></tr></thead><tbody>{% for item in page %}<tr><td>{% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code }}</a>{% endmodule_link %}</td><td>{{ item.domain.code }}</td><td>{{ item.title }}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}</td><td>{{ item.weight }}</td><td>{{ item.get_cadence_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No controls found." %}</td></tr>{% endfor %}</tbody></table></div>{% include "management/_pagination.html" %}
-{% if sources %}<section class="panel mt-4"><div class="panel-heading"><div><h2 class="text-base">{% translate "Mapped fonts and profiles" %}</h2><p class="mb-0 text-muted">{% translate "Use an imported font to fill in a new normative review and its SCF controls." %}</p></div></div><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Mapping" %}</th><th></th></tr></thead><tbody>{% for source in sources %}<tr><td>{{ source.name }}</td><td>{{ source.get_kind_display }}</td><td>{{ source.mapping_count }}</td><td>{% if 'governance.guiding_documents.create' in capabilities %}{% module_link "management:guiding-document-create" %}<a href="{% scope_link %}{% url 'management:guiding-document-create' %}?source={{ source.pk }}{% endscope_link %}">{% translate "Start normative" %}</a>{% endmodule_link %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}{% include "compliance/_attribution.html" %}{% endblock %}
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>{% translate "Code" %}</th>
+        <th>{% translate "Domain" %}</th>
+        <th>{% translate "Control" %}</th>
+        <th>{% translate "Weight" %}</th>
+        <th>{% translate "Cadence" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page %}
+      <tr>
+        <td>
+          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.pk %}{% endscope_link %}">{{ item.code }}</a>{% endmodule_link %}
+        </td>
+        <td>{{ item.domain.code }}</td>
+        <td>{{ item.title }}{% if item.deprecated %} <span class="ui-badge ui-tone-secondary">{% translate "Discontinued" %}</span>{% endif %}
+        </td>
+        <td>{{ item.weight }}</td>
+        <td>{{ item.get_cadence_display }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5">{% translate "No controls found." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% if sources %}
+<section class="panel mt-4">
+  <div class="panel-heading">
+    <div>
+      <h2 class="text-base">{% translate "Mapped fonts and profiles" %}</h2>
+      <p class="mb-0 text-muted">{% translate "Use an imported font to fill in a new normative review and its SCF controls." %}</p>
+    </div>
+  </div>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>{% translate "Source" %}</th>
+          <th>{% translate "Type" %}</th>
+          <th>{% translate "Mapping" %}</th>
+          <th>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in sources %}
+        <tr>
+          <td>{{ source.name }}</td>
+          <td>{{ source.get_kind_display }}</td>
+          <td>{{ source.mapping_count }}</td>
+          <td>
+            {% if 'governance.guiding_documents.create' in capabilities %}{% module_link "management:guiding-document-create" %}<a href="{% scope_link %}{% url 'management:guiding-document-create' %}?source={{ source.pk }}{% endscope_link %}">{% translate "Start normative" %}</a>{% endmodule_link %}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}{% include "compliance/_attribution.html" %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

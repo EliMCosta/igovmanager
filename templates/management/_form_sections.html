@@ -9,6 +9,8 @@
   <section class="form-section" aria-labelledby="{{ group.fields.0.auto_id }}_section">
     <h2 id="{{ group.fields.0.auto_id }}_section">{{ group.title }}</h2>
   {% endif %}
-    <div class="form-fields-grid">{% for field in group.fields %}{% include "management/_form_field.html" %}{% endfor %}</div>
+    <div class="form-fields-grid">
+      {% for field in group.fields %}{% include "management/_form_field.html" %}{% endfor %}
+    </div>
   {% if group.secondary %}</details>{% else %}</section>{% endif %}
 {% endfor %}

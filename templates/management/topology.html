@@ -4,8 +4,13 @@
 {% block title %}{% translate "Topology and impact" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><h1>{% translate "Topology and impact" %}</h1><p>{% translate "Explore dependencies from any node. The arrow points from the consumer to the dependency." %}</p></div>
-  <div class="flex gap-2 flex-wrap">{% module_link "management:topology-inventory-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-inventory-list' %}{% endscope_link %}">{% translate "View topology inventory" %}</a>{% endmodule_link %}{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}{% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:edge-create' %}{% endscope_link %}">{% translate "New Relationship" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div>
+    <h1>{% translate "Topology and impact" %}</h1>
+    <p>{% translate "Explore dependencies from any node. The arrow points from the consumer to the dependency." %}</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    {% module_link "management:topology-inventory-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-inventory-list' %}{% endscope_link %}">{% translate "View topology inventory" %}</a>{% endmodule_link %}{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}{% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:edge-create' %}{% endscope_link %}">{% translate "New Relationship" %}</a>{% endmodule_link %}{% endif %}
+  </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -13,7 +18,8 @@
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="topology-query">{% translate "Search node" %}</label>
-    <input class="ui-input" id="topology-query" name="q" value="{{ query }}" placeholder="{% translate "External name, origin or identifier" %}"></div>
+    <input class="ui-input" id="topology-query" name="q" value="{{ query }}" placeholder="{% translate "External name, origin or identifier" %}">
+    </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -40,24 +46,65 @@
 <div class="grid grid-cols-12 gap-4">
   <div class="col-span-12 xl:col-span-8">
     <section class="panel">
-      <div class="panel-heading"><div><h2>{% translate "Subgraph of" %} {{ root.label }}</h2><p class="text-sm text-muted mb-0">{% translate "Depth" %} {{ depth }}</p></div><span class="graph-loading" data-graph-loading role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {% translate "Loading" %}</span></div>
-      <div id="topology-graph" class="topology-graph" data-graph-url="{% url 'management:topology-graph' root.pk %}?depth={{ depth }}" role="img" aria-label="{% blocktranslate with value0=root.label %}Dependency graph for {{ value0 }}{% endblocktranslate %}" aria-busy="true"></div>
+      <div class="panel-heading">
+        <div>
+          <h2>{% translate "Subgraph of" %} {{ root.label }}</h2>
+          <p class="text-sm text-muted mb-0">{% translate "Depth" %} {{ depth }}</p>
+        </div>
+        <span class="graph-loading" data-graph-loading role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {% translate "Loading" %}</span>
+      </div>
+      <div id="topology-graph" class="topology-graph" data-graph-url="{% url 'management:topology-graph' root.pk %}?depth={{ depth }}" role="img" aria-label="{% blocktranslate with value0=root.label %}Dependency graph for {{ value0 }}{% endblocktranslate %}" aria-busy="true">
+      </div>
       <div id="graph-status" class="text-sm text-muted mt-2" aria-live="polite"></div>
       <details class="mt-4">
         <summary>{% translate "Affordable textual representation of the graph" %}</summary>
         <p class="text-sm text-muted mt-2">{% translate "Each item presents consumer, type of relationship and dependence." %}</p>
-        <ul class="impact-list">{% for edge in graph_relations %}<li><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<br><small>{{ edge.notes }}</small>{% endif %}</li>{% empty %}<li>{% translate "The selected node has no relations at this depth." %}</li>{% endfor %}</ul>
+        <ul class="impact-list">
+          {% for edge in graph_relations %}<li><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<br><small>{{ edge.notes }}</small>{% endif %}</li>{% empty %}<li>{% translate "The selected node has no relations at this depth." %}</li>{% endfor %}
+        </ul>
       </details>
     </section>
 
     <section class="panel mt-4">
-      <div class="panel-heading"><div><h2 class="text-base">{% translate "Direct relations" %}</h2><p class="text-sm text-muted mb-0">{% translate "Edit or remove links connected to the root node." %}</p></div></div>
-      <div class="operational-list">{% for edge in related_edges %}<article class="border rounded p-4 mb-2 flex justify-between gap-4 items-start"><div><strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<small class="block text-muted">{{ edge.notes }}</small>{% endif %}</div>{% if can_edit_edges %}<div class="flex gap-2 flex-wrap">{% module_link "management:edge-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:edge-edit' edge.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% module_link "management:edge-delete" hide %}<a class="ui-button ui-button-small ui-button-destructive" href="{% scope_link %}{% url 'management:edge-delete' edge.pk %}{% endscope_link %}">{% translate "Remove" %}</a>{% endmodule_link %}</div>{% endif %}</article>{% empty %}<p class="text-muted mb-0">{% translate "No direct connection." %}</p>{% endfor %}</div>
+      <div class="panel-heading">
+        <div>
+          <h2 class="text-base">{% translate "Direct relations" %}</h2>
+          <p class="text-sm text-muted mb-0">{% translate "Edit or remove links connected to the root node." %}</p>
+        </div>
+      </div>
+      <div class="operational-list">
+        {% for edge in related_edges %}
+        <article class="border rounded p-4 mb-2 flex justify-between gap-4 items-start">
+          <div>
+            <strong>{{ edge.source.label }}</strong> {{ edge.get_relation_display|lower }} <strong>{{ edge.target.label }}</strong>{% if edge.notes %}<small class="block text-muted">{{ edge.notes }}</small>{% endif %}
+          </div>
+          {% if can_edit_edges %}
+          <div class="flex gap-2 flex-wrap">
+            {% module_link "management:edge-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:edge-edit' edge.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% module_link "management:edge-delete" hide %}<a class="ui-button ui-button-small ui-button-destructive" href="{% scope_link %}{% url 'management:edge-delete' edge.pk %}{% endscope_link %}">{% translate "Remove" %}</a>{% endmodule_link %}
+          </div>
+          {% endif %}
+        </article>
+        {% empty %}
+        <p class="text-muted mb-0">{% translate "No direct connection." %}</p>
+        {% endfor %}
+      </div>
     </section>
   </div>
   <div class="col-span-12 xl:col-span-4">
-    <section class="panel mb-4"><h2>{% translate "Processes affected" %}</h2><p class="text-sm text-muted">{% translate "Consumer processes, including their macro processes." %}</p><ul class="impact-list">{% for item in impacted_processes %}<li>{{ item.label }}</li>{% empty %}<li>{% translate "No process affected." %}</li>{% endfor %}</ul></section>
-    <section class="panel"><h2>{% translate "Affected services" %}</h2><p class="text-sm text-muted">{% translate "Business services that consume this node directly or indirectly." %}</p><ul class="impact-list">{% for item in impacted_services %}<li>{{ item.label }}</li>{% empty %}<li>{% translate "No service affected." %}</li>{% endfor %}</ul></section>
+    <section class="panel mb-4">
+      <h2>{% translate "Processes affected" %}</h2>
+      <p class="text-sm text-muted">{% translate "Consumer processes, including their macro processes." %}</p>
+      <ul class="impact-list">
+        {% for item in impacted_processes %}<li>{{ item.label }}</li>{% empty %}<li>{% translate "No process affected." %}</li>{% endfor %}
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>{% translate "Affected services" %}</h2>
+      <p class="text-sm text-muted">{% translate "Business services that consume this node directly or indirectly." %}</p>
+      <ul class="impact-list">
+        {% for item in impacted_services %}<li>{{ item.label }}</li>{% empty %}<li>{% translate "No service affected." %}</li>{% endfor %}
+      </ul>
+    </section>
   </div>
 </div>
 {% else %}<div class="empty-state">{% translate "No node matches the search in its scope." %}</div>{% endif %}

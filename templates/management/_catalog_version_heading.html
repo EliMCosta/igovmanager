@@ -1,1 +1,8 @@
-{% if catalog_item %}<div class="mb-4"><span class="eyebrow">{{ catalog_type }}</span><p class="text-lg font-semibold"><a href="{% scope_link %}{{ catalog_overview_url }}{% endscope_link %}">{{ catalog_item }}</a></p></div>{% endif %}
+{% if catalog_item %}
+<div class="mb-4">
+  <span class="eyebrow">{{ catalog_type }}</span>
+  <p class="text-lg font-semibold">
+    <a href="{% scope_link %}{{ catalog_overview_url }}{% endscope_link %}">{{ catalog_item }}</a>
+  </p>
+</div>
+{% endif %}

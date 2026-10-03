@@ -4,30 +4,83 @@
 {% block title %}{% translate "Users" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1 id="management-user-list-heading">{% translate "Users" %}</h1><p class="page-header-description">{% translate "Reference identities and local or synchronized access assignments." %}</p></div>
-  <div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:responsible-create' %}{% endscope_link %}">{% translate "New user" %}</a></div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings" %}</span>
+    <h1 id="management-user-list-heading">{% translate "Users" %}</h1>
+    <p class="page-header-description">{% translate "Reference identities and local or synchronized access assignments." %}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:responsible-create' %}{% endscope_link %}">{% translate "New user" %}</a>
+  </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <section class="panel">
   <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
-  <div class="filter-search"><label class="sr-only" for="user-q">{% translate "Search" %}</label><input class="ui-input" id="user-q" name="q" value="{{ query }}" placeholder="{% translate "Name, identifier or email" %}"></div>
+  <div class="filter-search">
+    <label class="sr-only" for="user-q">{% translate "Search" %}</label><input class="ui-input" id="user-q" name="q" value="{{ query }}" placeholder="{% translate "Name, identifier or email" %}">
+  </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
-        <div class="filter-field"><label class="ui-label" for="user-state">{% translate "Status" %}</label><select class="ui-select" id="user-state" name="state"><option value="">{% translate "All situations" %}</option><option value="active"{% if state_filter == 'active' %} selected{% endif %}>{% translate "Assets" %}</option><option value="inactive"{% if state_filter == 'inactive' %} selected{% endif %}>{% translate "Inactive" %}</option></select></div>
-        <div class="filter-field"><label class="ui-label" for="user-source">{% translate "Origin" %}</label><select class="ui-select" id="user-source" name="source"><option value="">{% translate "All origins" %}</option>{% for value,label in identity_sources %}<option value="{{ value }}"{% if source_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="ui-label" for="user-role">{% translate "Role" %}</label><select class="ui-select" id="user-role" name="role"><option value="">{% translate "All roles" %}</option>{% for item in roles %}<option value="{{ item.code }}"{% if role_filter == item.code %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="ui-label" for="user-unit">{% translate "Unit" %}</label><select class="ui-select" id="user-unit" name="unit"><option value="">{% translate "All units" %}</option><option value="global"{% if unit_filter == 'global' %} selected{% endif %}>{% translate "Global Scope" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label class="ui-label" for="user-home-unit">{% translate "Home unit" %}</label><select class="ui-select" id="user-home-unit" name="home_unit"><option value="">{% translate "All units" %}</option><option value="none"{% if home_unit_filter == 'none' %} selected{% endif %}>{% translate "Without position" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if home_unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select></div>
+        <div class="filter-field">
+          <label class="ui-label" for="user-state">{% translate "Status" %}</label><select class="ui-select" id="user-state" name="state"><option value="">{% translate "All situations" %}</option><option value="active"{% if state_filter == 'active' %} selected{% endif %}>{% translate "Assets" %}</option><option value="inactive"{% if state_filter == 'inactive' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
+        </div>
+        <div class="filter-field">
+          <label class="ui-label" for="user-source">{% translate "Origin" %}</label><select class="ui-select" id="user-source" name="source"><option value="">{% translate "All origins" %}</option>{% for value,label in identity_sources %}<option value="{{ value }}"{% if source_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </div>
+        <div class="filter-field">
+          <label class="ui-label" for="user-role">{% translate "Role" %}</label><select class="ui-select" id="user-role" name="role"><option value="">{% translate "All roles" %}</option>{% for item in roles %}<option value="{{ item.code }}"{% if role_filter == item.code %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="filter-field">
+          <label class="ui-label" for="user-unit">{% translate "Unit" %}</label><select class="ui-select" id="user-unit" name="unit"><option value="">{% translate "All units" %}</option><option value="global"{% if unit_filter == 'global' %} selected{% endif %}>{% translate "Global Scope" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
+        </div>
+        <div class="filter-field">
+          <label class="ui-label" for="user-home-unit">{% translate "Home unit" %}</label><select class="ui-select" id="user-home-unit" name="home_unit"><option value="">{% translate "All units" %}</option><option value="none"{% if home_unit_filter == 'none' %} selected{% endif %}>{% translate "Without position" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if home_unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>
+        </div>
       </div>
     </div>
   </details>
   <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
-  <div data-scroll-region class="ui-table-scroll"><table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-user-list-heading"><thead><tr>{% sort_header "name" _("User") %}<th>{% translate "Staff position" %}</th><th>{% translate "Origin" %}</th><th>{% translate "Roles" %}</th>{% sort_header "status" _("Status") %}</tr></thead><tbody>{% for item in page %}<tr><td><a class="record-link" href="{% scope_link %}{% url 'management:user-detail' item.pk %}{% endscope_link %}"><strong>{{ item.get_full_name|default:item.username }}</strong></a><br><span class="text-muted">{{ item.username }} · {{ item.email|default:_("no email") }}</span></td><td>{% if item.position %}{{ item.position.unit.code }} · {{ item.position.career_position.name }}{% if item.position.function %} / {{ item.position.function.name }}{% endif %}{% else %}—{% endif %}</td><td>{{ item.identity_metadata.get_source_display|default:_("Local reference") }}</td><td>{% for assignment in item.role_assignments.all %}<span class="ui-badge ui-tone-light">{{ assignment.role.display_name }} · {{ assignment.unit.code|default:_("Global") }}</span> {% empty %}—{% endfor %}</td><td>{{ item.is_active|yesno:_("Active, Inactive") }}</td></tr>{% empty %}<tr><td colspan="5">{% if query or state_filter or source_filter or role_filter or unit_filter or home_unit_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No user matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No user matches the filters.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-user-list-heading">
+      <thead>
+        <tr>
+          {% sort_header "name" _("User") %}
+          <th>{% translate "Staff position" %}</th>
+          <th>{% translate "Origin" %}</th>
+          <th>{% translate "Roles" %}</th>
+          {% sort_header "status" _("Status") %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page %}
+        <tr>
+          <td>
+            <a class="record-link" href="{% scope_link %}{% url 'management:user-detail' item.pk %}{% endscope_link %}"><strong>{{ item.get_full_name|default:item.username }}</strong></a><br><span class="text-muted">{{ item.username }} · {{ item.email|default:_("no email") }}</span>
+          </td>
+          <td>
+            {% if item.position %}{{ item.position.unit.code }} · {{ item.position.career_position.name }}{% if item.position.function %} / {{ item.position.function.name }}{% endif %}{% else %}—{% endif %}
+          </td>
+          <td>{{ item.identity_metadata.get_source_display|default:_("Local reference") }}</td>
+          <td>
+            {% for assignment in item.role_assignments.all %}<span class="ui-badge ui-tone-light">{{ assignment.role.display_name }} · {{ assignment.unit.code|default:_("Global") }}</span> {% empty %}—{% endfor %}
+          </td>
+          <td>{{ item.is_active|yesno:_("Active, Inactive") }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5">
+            {% if query or state_filter or source_filter or role_filter or unit_filter or home_unit_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No user matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No user matches the filters.") variant="compact" %}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "management/_pagination.html" with page=page %}
 </section>
 {% endblock %}

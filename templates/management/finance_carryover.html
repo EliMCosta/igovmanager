@@ -3,13 +3,68 @@
 {% block title %}{% translate "Carried-over commitments" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1 id="finance-carryover-heading">{% translate "Carried-over commitments" %}</h1><p class="page-header-description">{% translate "Commitments of earlier fiscal years still unpaid on 1 January: what was already recognized, what was paid or cancelled during the year, and what remains." %}</p></div>
+  <div class="page-header-main">
+    <h1 id="finance-carryover-heading">{% translate "Carried-over commitments" %}</h1>
+    <p class="page-header-description">{% translate "Commitments of earlier fiscal years still unpaid on 1 January: what was already recognized, what was paid or cancelled during the year, and what remains." %}</p>
+  </div>
   <div class="page-header-actions">{% include "management/_finance_year.html" %}</div>
 </header>
 {% include "management/_finance_tabs.html" %}
-<div data-scroll-region class="panel ui-table-scroll operational-table"><table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-carryover-heading"><thead><tr><th>{% translate "Fiscal year" %}</th><th>{% translate "Contract or supplier" %}</th><th class="text-end">{% translate "Opening balance" %}</th><th class="text-end">{% translate "Of which recognized" %}</th><th class="text-end">{% translate "Of which not recognized" %}</th><th class="text-end">{% translate "Recognized in the year" %}</th><th class="text-end">{% translate "Paid in the year" %}</th><th class="text-end">{% translate "Cancelled in the year" %}</th><th class="text-end">{% translate "Closing balance" %}</th></tr></thead><tbody>
-{% for row in rows %}<tr><td>{{ row.fiscal_year }}</td><td>{% if row.contract_id %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract_id %}{% endscope_link %}">{{ row.label }}</a>{% endmodule_link %}{% else %}{{ row.label }}{% endif %}</td><td class="text-end">{{ row.opening|money }}</td><td class="text-end">{{ row.recognized|money }}</td><td class="text-end">{{ row.unrecognized|money }}</td><td class="text-end">{{ row.settled|money }}</td><td class="text-end">{{ row.paid|money }}</td><td class="text-end">{{ row.cancelled|money }}</td><td class="text-end"><strong>{{ row.closing|money }}</strong></td></tr>
-{% empty %}<tr><td colspan="9">{% include "management/_empty_state.html" with icon="inbox" title=_("No commitment carried over into this fiscal year.") variant="compact" %}</td></tr>{% endfor %}
-</tbody>{% if rows %}<tfoot><tr><th colspan="2">{% translate "Total" %}</th><th class="text-end">{{ totals.opening|money }}</th><th class="text-end">{{ totals.recognized|money }}</th><th class="text-end">{{ totals.unrecognized|money }}</th><th class="text-end">{{ totals.settled|money }}</th><th class="text-end">{{ totals.paid|money }}</th><th class="text-end">{{ totals.cancelled|money }}</th><th class="text-end">{{ totals.closing|money }}</th></tr></tfoot>{% endif %}</table></div>
+<div data-scroll-region class="panel ui-table-scroll operational-table">
+  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-carryover-heading">
+    <thead>
+      <tr>
+        <th>{% translate "Fiscal year" %}</th>
+        <th>{% translate "Contract or supplier" %}</th>
+        <th class="text-end">{% translate "Opening balance" %}</th>
+        <th class="text-end">{% translate "Of which recognized" %}</th>
+        <th class="text-end">{% translate "Of which not recognized" %}</th>
+        <th class="text-end">{% translate "Recognized in the year" %}</th>
+        <th class="text-end">{% translate "Paid in the year" %}</th>
+        <th class="text-end">{% translate "Cancelled in the year" %}</th>
+        <th class="text-end">{% translate "Closing balance" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+{% for row in rows %}
+<tr>
+  <td>{{ row.fiscal_year }}</td>
+  <td>
+    {% if row.contract_id %}{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract_id %}{% endscope_link %}">{{ row.label }}</a>{% endmodule_link %}{% else %}{{ row.label }}{% endif %}
+  </td>
+  <td class="text-end">{{ row.opening|money }}</td>
+  <td class="text-end">{{ row.recognized|money }}</td>
+  <td class="text-end">{{ row.unrecognized|money }}</td>
+  <td class="text-end">{{ row.settled|money }}</td>
+  <td class="text-end">{{ row.paid|money }}</td>
+  <td class="text-end">{{ row.cancelled|money }}</td>
+  <td class="text-end">
+    <strong>{{ row.closing|money }}</strong>
+  </td>
+</tr>
+{% empty %}
+<tr>
+  <td colspan="9">
+    {% include "management/_empty_state.html" with icon="inbox" title=_("No commitment carried over into this fiscal year.") variant="compact" %}
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+{% if rows %}
+<tfoot>
+<tr>
+  <th colspan="2">{% translate "Total" %}</th>
+  <th class="text-end">{{ totals.opening|money }}</th>
+  <th class="text-end">{{ totals.recognized|money }}</th>
+  <th class="text-end">{{ totals.unrecognized|money }}</th>
+  <th class="text-end">{{ totals.settled|money }}</th>
+  <th class="text-end">{{ totals.paid|money }}</th>
+  <th class="text-end">{{ totals.cancelled|money }}</th>
+  <th class="text-end">{{ totals.closing|money }}</th>
+</tr>
+</tfoot>
+{% endif %}
+</table>
+</div>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

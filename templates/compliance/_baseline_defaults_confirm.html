@@ -2,10 +2,17 @@
 {% load i18n %}
 {% block title %}{% translate "Confirm defaults" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow">{{ baseline.program.code }}</span><h1>{% translate "Confirm default RASCI and configuration" %}</h1></div></div>
+<div class="content-heading">
+  <div>
+    <span class="eyebrow">{{ baseline.program.code }}</span>
+    <h1>{% translate "Confirm default RASCI and configuration" %}</h1>
+  </div>
+</div>
 <div class="panel">
 <p>{% blocktranslate count count=affected %}This will change {{ count }} control.{% plural %}This will change {{ count }} controls.{% endblocktranslate %}</p>
-{% if not affected %}<p class="text-sm text-muted">{% translate "No control matches the chosen options and scope; applying now would have no effect." %}</p>{% endif %}
+{% if not affected %}
+<p class="text-sm text-muted">{% translate "No control matches the chosen options and scope; applying now would have no effect." %}</p>
+{% endif %}
 {% module_link "compliance:baseline-defaults" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-defaults' baseline.pk %}{% endscope_link %}">
 {% csrf_token %}
 {% for name, value in hidden_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}

@@ -27,6 +27,7 @@ from core.navigation import (
 from core.unit_scope import UnitOption
 from governance.models import GovernanceSettings
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
+from tests.support.client import compact_html
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 
 CONTEXTUAL_LISTS = {
@@ -75,7 +76,7 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
 
 
 def _sidebar(body):
-    return body[body.index('<aside class="sidebar"') : body.index("</aside>")]
+    return compact_html(body[body.index('<aside class="sidebar"') : body.index("</aside>")])
 
 
 @pytest.mark.django_db
@@ -402,7 +403,7 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     ]
     assert ">Tasks<" not in management
     nav = sidebar[sidebar.index("<nav ") : sidebar.index('<details class="sidebar-section')]
-    assert f'href="{reverse("management:task-list")}">\n          <svg class="icon"' in nav
+    assert f'href="{reverse("management:task-list")}"><svg class="icon"' in compact_html(nav)
     assert "#inbox" in nav
     state = {"item": "dashboard", "area": "", "section": ""}
     pinned = pinned_navigation(state, compliance_access=True)
@@ -430,7 +431,7 @@ def test_task_pages_keep_tasks_pinned_and_leave_management_collapsed():
     assert 'class="sidebar-section current-branch"' not in sidebar
     assert "<span>Management</span>" not in breadcrumbs
     assert f'href="{reverse("management:task-list")}">Tasks</a>' not in breadcrumbs
-    assert '<li aria-current="page">\n        <span>Tasks</span>' in breadcrumbs
+    assert '<li aria-current="page"><span>Tasks</span>' in compact_html(breadcrumbs)
 
 
 @pytest.mark.parametrize(
@@ -677,7 +678,7 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
     assert ">Findings</a>" not in desktop
     assert "module-navigation-secondary" not in body
     mobile = body[end : body.index("</details>", end)]
-    assert "<summary>Compliance: Results</summary>" in mobile
+    assert "<summary>Compliance: Results</summary>" in compact_html(mobile)
     assert "In this section" not in mobile
     for navigation in (desktop, mobile):
         assert navigation.count('aria-current="page"') == 1
@@ -733,7 +734,7 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
         assert (f'class="active" aria-current="page" href="{reverse(destination)}">{tab}</a>') in navigation
         assert f'href="{reverse("management:export-list")}">Exports</a>' in navigation
         assert f'href="{reverse("compliance:report-list")}">Compliance</a>' in navigation
-    assert f"<summary>Exports and reports: {tab}</summary>" in body
+    assert f"<summary>Exports and reports: {tab}</summary>" in compact_html(body)
 
 
 @pytest.mark.django_db
@@ -831,7 +832,7 @@ def test_breadcrumbs_use_dynamic_object_labels_and_link_to_the_parent_list():
     assert f'href="{reverse("management:index")}">Management area</a>' in breadcrumbs
     assert f'href="{reverse("management:portfolio-overview")}">Portfolio</a>' in breadcrumbs
     assert f'href="{reverse("management:service-list")}">Services</a>' in breadcrumbs
-    assert '<li aria-current="page">\n        <span>Corporate network</span>' in breadcrumbs
+    assert '<li aria-current="page"><span>Corporate network</span>' in compact_html(breadcrumbs)
 
 
 def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
@@ -1244,7 +1245,7 @@ def test_program_and_portfolio_crumbs_name_the_subject_under_projects():
         _render_management_base("management:ppm-detail", kwargs=kwargs, extra={"subject": "PORT-1"})
     )
     assert breadcrumbs.count("Projects") == 1
-    assert '<li aria-current="page">\n        <span>PORT-1</span>' in breadcrumbs
+    assert '<li aria-current="page"><span>PORT-1</span>' in compact_html(breadcrumbs)
     fallback = _breadcrumbs(_render_management_base("management:ppm-detail", kwargs=kwargs))
     assert "<span>Programs and portfolios</span>" in fallback
 
