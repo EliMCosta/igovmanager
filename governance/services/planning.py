@@ -103,7 +103,8 @@ from governance.models import (
     _add_months,
     planning_period_end,
 )
-from governance.services import pdca
+from governance.services import pdca, planning_assurance, planning_tactical
+from governance.services.acquisitions import action_snapshot, clone_action_items, clone_need_items
 from governance.services.files import inspect_safe_pdf
 from governance.services.planning_access import (
     _has_cycle_capability,
@@ -118,7 +119,17 @@ from governance.services.planning_access import (
     cycle_unit_ids,
     ensure_cycle_manager,
     ensure_need_campaign_collecting,
+    ensure_need_contributor,
     visible_indicator_measurements,
+)
+from governance.services.planning_assurance import DIMENSIONS, assessment_definition, create_tactical_plan
+from governance.services.planning_tactical import contract_budget_rows, decorate_snapshot
+from governance.services.planning_value import (
+    ensure_inventory_entry,
+    lock_plan_demands,
+    mark_plan_demands,
+    plan_solution_choices,
+    resource_position,
 )
 
 AUTOMATIC_RANK_REASON = gettext_lazy("Classification calculated automatically.")
@@ -440,21 +451,6 @@ def can_update_monitoring_item(user, cycle: PlanningCycle, *, owner_id=None, act
     except PermissionDenied:
         return False
     return True
-
-
-def ensure_need_contributor(user, campaign: PlanningNeedCampaign, unit: OrganizationUnit) -> None:
-    cycle = campaign.foundation.cycle
-    if cycle.scope == PlanningScope.SELECTED_UNITS and not cycle.covered_units.filter(pk=unit.pk).exists():
-        raise PermissionDenied(gettext("The unit is not covered by the cycle."))
-    if not _has_planning_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit.pk):
-        raise PermissionDenied(gettext("You can't contribute for this unit."))
-    authorized = campaign.foundation.cycle.team_memberships.filter(
-        user=user,
-        active=True,
-        role__in={PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR},
-    ).filter(Q(unit__isnull=True) | Q(unit=unit))
-    if not authorized.exists():
-        raise PermissionDenied(gettext("You're not authorized as a contributor in this cycle."))
 
 
 def need_contributor_units(user, campaign: PlanningNeedCampaign):
@@ -934,7 +930,6 @@ def diagnosis_payload(
         public=public,
         restricted=restricted,
     )
-    from governance.services.acquisitions import action_snapshot
 
     needs = PlanningNeed.objects.none()
     if campaign:
@@ -1176,10 +1171,7 @@ def plan_payload(
     live: bool = True,
 ) -> dict:
     from governance.acquisition_models import AcquisitionItem
-    from governance.services import planning_assurance, planning_tactical
-    from governance.services.acquisitions import action_snapshot
     from governance.services.action_alignment import alignment_payload
-    from governance.services.planning_value import plan_solution_choices, resource_position
 
     if revision.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW} and revision.snapshot:
         if _hash(revision.snapshot) != revision.snapshot_sha256:
@@ -1833,29 +1825,6 @@ def monitoring_payload(
     return payload
 
 
-def contract_budget_rows(period: PlanningMonitoringPeriod, *, restricted: bool = True) -> list[dict]:
-    """Net contract commitments, recognized obligations and payments per plan budget item, up to the period end."""
-    from governance.services.contracts import item_totals
-
-    items = period.plan_revision.planningbudgetitems.filter(action__isnull=False).select_related("action")
-    if not restricted:
-        items = items.exclude(visibility=PlanningVisibility.RESTRICTED)
-    rows = []
-    for item in items.order_by("fiscal_year", "action__code", "category"):
-        totals = item_totals(item, until=period.period_end)
-        if any(totals.values()):
-            rows.append(
-                {
-                    "budget_item_id": str(item.pk),
-                    "action": item.action.code,
-                    "fiscal_year": item.fiscal_year,
-                    "category": item.category,
-                    **totals,
-                }
-            )
-    return rows
-
-
 def apply_deliberation_evidence(target: Any, *, upload=None, url: str = "") -> None:
     """Store PDF-or-URL evidence on ``target`` (fields: evidence, evidence_name, evidence_sha256, evidence_url).
 
@@ -2313,8 +2282,6 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
 
 @transaction.atomic
 def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
-    from governance.services.planning_value import ensure_inventory_entry
-
     campaign_id = PlanningNeed.objects.values_list("campaign_id", flat=True).get(pk=need.pk)
     PlanningNeedCampaign.objects.select_for_update().get(pk=campaign_id)
     need = (
@@ -2846,8 +2813,6 @@ def _superseded_reference_issues(revision):
 
 
 def _resource_limit_issues(revision):
-    from governance.services.planning_value import resource_position
-
     errors = []
     if revision.plan.cycle.template.require_resource_envelopes or revision.planningresourceenvelopes.exists():
         if PlanningBudgetItem.objects.filter(plan_revision=revision, action__isnull=True).exists():
@@ -3271,8 +3236,6 @@ def plan_content_issues(
     *,
     lock_objectives: bool = False,
 ) -> list[str]:
-    from governance.services import planning_assurance
-
     errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
     errors += _superseded_reference_issues(revision)
     errors += _resource_limit_issues(revision)
@@ -3616,8 +3579,6 @@ def _approval_reuse_decisions(predecessor):
 
 
 def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
-    from governance.services.planning_value import mark_plan_demands
-
     predecessor = revision.predecessor
     decisions = _approval_reuse_decisions(predecessor)
     if decisions is None:
@@ -3673,7 +3634,6 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
 @transaction.atomic
 def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanRevision:
     from governance.services import architecture
-    from governance.services.planning_value import lock_plan_demands
 
     architecture.lock()
     revision = (
@@ -3750,8 +3710,7 @@ def decide_plan_revision(
     evidence_url: str = "",
     expected_state: str | None = None,
 ) -> ICTPlanRevision:
-    from governance.services import architecture, planning_assurance
-    from governance.services.planning_value import lock_plan_demands, mark_plan_demands
+    from governance.services import architecture
 
     architecture.lock()
     revision = (
@@ -3782,8 +3741,6 @@ def decide_plan_revision(
         _validate_plan_content(revision, lock_objectives=True)
     current_hash = revision.content_hash
     if outcome == PlanningDecisionOutcome.APPROVED:
-        from governance.services import planning_assurance
-
         if planning_assurance.payload(revision) != revision.snapshot.get("restricted", {}).get("assurance"):
             raise ValidationError(
                 gettext(
@@ -3949,8 +3906,6 @@ def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> 
 
 def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
     snapshot = deepcopy(revision.snapshot["public" if public else "restricted"])
-    from governance.services.planning_assurance import DIMENSIONS
-    from governance.services.planning_tactical import decorate_snapshot
 
     decorate_snapshot(snapshot)
 
@@ -4797,8 +4752,6 @@ def _clone_foundation(
     campaign_starts_on,
     campaign_ends_on,
 ) -> PlanningFoundationRevision:
-    from governance.services.acquisitions import clone_need_items
-
     foundation = PlanningFoundationRevision.objects.create(
         cycle=source.cycle,
         revision=source.revision + 1,
@@ -4917,8 +4870,6 @@ def _clone_plan_contents(
     *,
     need_by_key: dict[tuple[str, str], PlanningNeed],
 ) -> None:
-    from governance.services.acquisitions import clone_action_items
-
     for disposition in PlanningNeedDisposition.objects.filter(plan_revision=source).select_related("need"):
         need = need_by_key.get((str(disposition.need.unit_id), disposition.need.code))
         if need:
@@ -5137,7 +5088,6 @@ def _clone_plan_contents(
     for item in PlanningPlanSection.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
     from governance import architecture_models as architecture_models
-    from governance.services.planning_assurance import assessment_definition
 
     scenario_map = {}
     for scenario in source.architecture_scenarios.all():
@@ -5333,7 +5283,6 @@ def next_tactical_defaults(plan):
 @transaction.atomic
 def create_next_tactical_plan(plan, actor, *, code, title, start_date=None, end_date=None, next_review=None):
     from governance.services import architecture
-    from governance.services.planning_assurance import create_tactical_plan
 
     architecture.lock()
     cycle = PlanningCycle.objects.select_for_update().get(pk=plan.cycle_id)

@@ -17,7 +17,12 @@ from core.review import notify, record_transition
 from governance import models as m
 from governance.models import ICTPlanKind, PlanningMode
 from governance.services import architecture as arch
-from governance.services import planning_access
+from governance.services import planning_access, planning_solutions
+from governance.services.planning_access import editable, team
+from governance.services.planning_solutions import related as solution_related
+from governance.services.planning_solutions import visible as visible_solutions
+from governance.services.planning_value import related as value_related
+from governance.services.planning_value import require, solution_snapshot, visible
 from governance.services.scoped_records import apply_scoped_values
 from work.models import TaskStatus
 
@@ -41,23 +46,6 @@ DIMENSIONS = {
 }
 
 
-def team(actor, revision, *, consolidate=False, action="update"):
-    arch.require_module("planning-cycles")
-    cycle = revision.plan.cycle
-    membership = cycle.team_memberships.filter(user=actor, active=True)
-    if not membership.exists() or not planning_access.can_view_cycle(actor, cycle, restricted=True):
-        raise PermissionDenied(_("Only the formal cycle team can prepare solution assessments."))
-    if consolidate:
-        if not membership.filter(role="COORDINATOR").exists():
-            raise PermissionDenied(_("Only cycle coordination can consolidate the assessment."))
-        planning_access.ensure_cycle_manager(actor, cycle, action="execute")
-    elif not (
-        planning_access._has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
-        or planning_access._has_cycle_contributor_capability(actor, cycle, action=action)
-    ):
-        raise PermissionDenied
-
-
 def visible_assessments(actor):
     cycles = planning_access.scoped_planning_cycles(actor)
     rows = m.PlanningSolutionAssessment.objects.filter(plan_revision__plan__cycle__in=cycles).select_related(
@@ -70,11 +58,10 @@ def visible_assessments(actor):
             if planning_access.can_view_cycle(actor, r.plan_revision.plan.cycle, restricted=True)
         ]
     )
-    from governance.services.planning_solutions import visible as visible_solutions
-    from governance.services.planning_value import visible_demands
 
     rows = rows.filter(
-        Q(solution__in=visible_solutions(actor)) | Q(solution__isnull=True, demand__in=visible_demands(actor))
+        Q(solution__in=visible_solutions(actor))
+        | Q(solution__isnull=True, demand__in=planning_access.visible_demands(actor))
     )
     # Do not leak frozen evidence when access to one of its source records was withdrawn.
     for name in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
@@ -114,25 +101,16 @@ def related(actor, model):
         rows = model.objects.filter(action__in=related(actor, m.PlanningAction))
         return rows.exclude(service__in=m.Service.objects.exclude(pk__in=related(actor, m.Service)))
     if model in {m.PlanningSolution, m.PlanningNeed, m.PlanningGoal}:
-        from governance.services.planning_solutions import related as solution_related
-
         return solution_related(actor, model)
     if model is m.PlanningSolutionAssessment:
         return visible_assessments(actor)
     if model in {entry[0] for entry in arch.RESOURCES.values()} or model is m.ICTPlanRevision:
         return arch.related(actor, model)
     if model in {m.PlanningDemand, m.PlanningSolutionOption, m.PlanningProcurement}:
-        from governance.services.planning_value import visible
-
         return visible(actor, model)
     from governance.service_management_api import related_queryset
 
     return related_queryset(actor, model)
-
-
-def editable(revision):
-    if revision.state not in {"DRAFT", "RETURNED"}:
-        raise ValidationError(_("Return or revise the plan before editing its technical evidence."))
 
 
 @transaction.atomic
@@ -263,8 +241,6 @@ def create_tactical_plan(actor, cycle, code, title, body, unit):
 
 @transaction.atomic
 def save_assessment(actor, instance, values):
-    from governance.services import planning_solutions
-
     arch.lock()
     adding = instance._state.adding
     if not adding:
@@ -301,8 +277,6 @@ def save_assessment(actor, instance, values):
 
 
 def assessment_definition(item):
-    from governance.services.planning_value import solution_snapshot
-
     option = item.option
     # Never read the mutable global selection for an approved assessment.
     demand = item.solution or item.demand
@@ -564,8 +538,6 @@ def committed_budget_issues(revision):
 
 
 def plan_issues(revision):
-    from governance.services import planning_solutions
-
     issues = planning_solutions.plan_issues(revision)
     if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
         issues.append(_("Annual planning allocations cannot be negative."))
@@ -814,7 +786,6 @@ def save_allocation(actor, instance, values):
     adding = instance._state.adding
     if not adding:
         instance = m.PlanningProcurementAllocation.objects.select_for_update().get(pk=instance.pk)
-        from governance.services.planning_value import require
 
         require(actor, instance.procurement, "update")
         if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
@@ -825,7 +796,6 @@ def save_allocation(actor, instance, values):
         if not adding and name == "procurement" and value.pk != instance.procurement_id:
             raise ValidationError(_("The parent procurement is immutable."))
     apply_scoped_values(actor, instance, values, related)
-    from governance.services.planning_value import require
 
     require(actor, instance.procurement, "update")
     if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
@@ -840,7 +810,6 @@ def delete_allocation(actor, instance):
     """A wrong allocation goes away while the procurement still prepares; after selection it is preserved."""
     arch.lock()
     instance = m.PlanningProcurementAllocation.objects.select_for_update().get(pk=instance.pk)
-    from governance.services.planning_value import require
 
     require(actor, instance.procurement, "update")
     if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
@@ -851,8 +820,6 @@ def delete_allocation(actor, instance):
 @transaction.atomic
 def triage(actor, demand, disposition, reason, *, service=None, project=None):
     arch.lock()
-    from governance.services.planning_value import related as value_related
-    from governance.services.planning_value import require
 
     demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
     require(actor, demand)

@@ -7,24 +7,28 @@ from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.models import CapabilityCode
+from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
+    scope_queryset,
 )
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     PlanningCycle,
+    PlanningDemand,
     PlanningNeed,
     PlanningNeedCampaign,
     PlanningNeedCampaignState,
     PlanningNeedState,
     PlanningScope,
     PlanningTeamMember,
+    PlanningTeamRole,
     PlanningVisibility,
 )
+from governance.services.architecture import require_module
 
 
 def _planning_action(capability: str) -> str:
@@ -57,6 +61,19 @@ def _visible(queryset, *, public: bool, restricted: bool = True):
     if not restricted:
         return queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
     return queryset
+
+
+def visible_demands(actor):
+    rows = scope_queryset(PlanningDemand.objects.all(), actor, capability=CapabilityCode.PLANNING_MANAGE)
+    contributed = scope_queryset(
+        PlanningDemand.objects.filter(Q(owner=actor) | Q(requester=actor)),
+        actor,
+        capability=CapabilityCode.PLANNING_CONTRIBUTE,
+    )
+    rows = PlanningDemand.objects.filter(Q(pk__in=rows) | Q(pk__in=contributed))
+    if not actor.is_superuser:
+        rows = rows.filter(~Q(visibility="RESTRICTED") | Q(owner=actor) | Q(requester=actor))
+    return rows
 
 
 def covered_needs(revision):
@@ -279,6 +296,43 @@ def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") 
         raise PermissionDenied(gettext("You cannot elaborate planning in this scope."))
     if user.pk != cycle.owner_id and not _is_cycle_team_member(user, cycle):
         raise PermissionDenied(gettext("You're not part of the team of this cycle."))
+
+
+def ensure_need_contributor(user, campaign: PlanningNeedCampaign, unit: OrganizationUnit) -> None:
+    cycle = campaign.foundation.cycle
+    if cycle.scope == PlanningScope.SELECTED_UNITS and not cycle.covered_units.filter(pk=unit.pk).exists():
+        raise PermissionDenied(gettext("The unit is not covered by the cycle."))
+    if not _has_planning_capability(user, CapabilityCode.PLANNING_CONTRIBUTE, unit_id=unit.pk):
+        raise PermissionDenied(gettext("You can't contribute for this unit."))
+    authorized = campaign.foundation.cycle.team_memberships.filter(
+        user=user,
+        active=True,
+        role__in={PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR},
+    ).filter(Q(unit__isnull=True) | Q(unit=unit))
+    if not authorized.exists():
+        raise PermissionDenied(gettext("You're not authorized as a contributor in this cycle."))
+
+
+def team(actor, revision, *, consolidate=False, action="update"):
+    require_module("planning-cycles")
+    cycle = revision.plan.cycle
+    membership = cycle.team_memberships.filter(user=actor, active=True)
+    if not membership.exists() or not can_view_cycle(actor, cycle, restricted=True):
+        raise PermissionDenied(gettext("Only the formal cycle team can prepare solution assessments."))
+    if consolidate:
+        if not membership.filter(role="COORDINATOR").exists():
+            raise PermissionDenied(gettext("Only cycle coordination can consolidate the assessment."))
+        ensure_cycle_manager(actor, cycle, action="execute")
+    elif not (
+        _has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
+        or _has_cycle_contributor_capability(actor, cycle, action=action)
+    ):
+        raise PermissionDenied
+
+
+def editable(revision):
+    if revision.state not in {"DRAFT", "RETURNED"}:
+        raise ValidationError(gettext("Return or revise the plan before editing its technical evidence."))
 
 
 def ensure_need_campaign_collecting(campaign: PlanningNeedCampaign, *, need=None) -> None:

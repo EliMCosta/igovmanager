@@ -17,6 +17,11 @@ from governance import models as m
 from governance.models import PlanningScope
 from governance.performance import MET, evaluate
 from governance.services import planning_access
+from governance.services.planning_access import visible_demands
+from governance.services.planning_solutions import payload, save_option, save_solution
+from governance.services.planning_solutions import related as solution_related
+from governance.services.planning_solutions import require as require_solution
+from governance.services.planning_solutions import select_option as select_solution
 from governance.services.scoped_records import apply_scoped_values
 from work.models import TaskStatus
 
@@ -30,19 +35,6 @@ RESOURCES = {
 }
 
 
-def visible_demands(actor):
-    rows = scope_queryset(m.PlanningDemand.objects.all(), actor, capability=CapabilityCode.PLANNING_MANAGE)
-    contributed = scope_queryset(
-        m.PlanningDemand.objects.filter(Q(owner=actor) | Q(requester=actor)),
-        actor,
-        capability=CapabilityCode.PLANNING_CONTRIBUTE,
-    )
-    rows = m.PlanningDemand.objects.filter(Q(pk__in=rows) | Q(pk__in=contributed))
-    if not actor.is_superuser:
-        rows = rows.filter(~Q(visibility="RESTRICTED") | Q(owner=actor) | Q(requester=actor))
-    return rows
-
-
 def visible(actor, model):
     if model is m.PlanningDemand:
         return visible_demands(actor)
@@ -53,8 +45,6 @@ def visible(actor, model):
             Q(demand__in=demands) | Q(pk__in=participating.values("planningprocurement"))
         )
     if model in {m.PlanningSolution, m.PlanningSolutionOption}:
-        from governance.services.planning_solutions import related as solution_related
-
         return solution_related(actor, model)
     if model is m.ProcurementLot:
         return model.objects.filter(procurement__in=visible(actor, m.PlanningProcurement))
@@ -79,8 +69,6 @@ def lead_demand(record):
 
 def require(actor, record, action="update"):
     if isinstance(record, (m.PlanningSolution, m.PlanningSolutionOption)):
-        from governance.services.planning_solutions import require as require_solution
-
         return require_solution(
             actor, record if isinstance(record, m.PlanningSolution) else record.solution, action=action
         )
@@ -106,8 +94,6 @@ def related(actor, model):
     from integrations.operational_models import OperationalRecord
 
     if model in {m.PlanningSolution, m.PlanningNeed, m.PlanningGoal, m.ICTPlanRevision}:
-        from governance.services.planning_solutions import related as solution_related
-
         return solution_related(actor, model)
     if model is OperationalRecord:
         from governance.services.service_management import visible as service_visible
@@ -147,12 +133,8 @@ def save_record(actor, instance, values):
     from governance.services import architecture, planning_assurance
 
     if isinstance(instance, m.PlanningSolution):
-        from governance.services.planning_solutions import save_solution
-
         return save_solution(actor, instance, values)
     if isinstance(instance, m.PlanningSolutionOption):
-        from governance.services.planning_solutions import save_option
-
         return save_option(actor, instance, values)
     architecture.lock()
     adding = instance._state.adding
@@ -285,7 +267,6 @@ def _check_participants(actor, procurement, rows, adding, previous_state):
 
 def select_option(actor, demand, option, reason):
     """Internal compatibility entry point; decisions always belong to an explicit solution."""
-    from governance.services.planning_solutions import select_option as select_solution
 
     if not option.solution_id:
         raise ValidationError(_("Choose the alternative in its planning solution."))
@@ -320,8 +301,6 @@ def solution_snapshot(demand):
 
 
 def plan_solution_choices(revision, *, public=False, restricted=True):
-    from governance.services.planning_solutions import payload
-
     return payload(revision, public=public, restricted=restricted)
 
 

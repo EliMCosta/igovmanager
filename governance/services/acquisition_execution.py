@@ -26,6 +26,7 @@ from governance.acquisition_models import (
 )
 from governance.models import Contract
 from governance.services import acquisitions as catalog
+from governance.services.planning_access import ensure_need_contributor
 
 CAPABILITIES = {
     "terms": "management.acquisition-conditions.update",
@@ -50,8 +51,6 @@ def authorize(actor, item, operation):
         catalog.ensure_cycle_manager(actor, cycle)
         unit_id = str(item.action.execution_unit_id or "")
     else:
-        from governance.services.planning import ensure_need_contributor
-
         try:
             catalog.ensure_cycle_manager(actor, item.need.campaign.foundation.cycle)
         except PermissionDenied:

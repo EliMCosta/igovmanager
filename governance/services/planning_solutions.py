@@ -12,16 +12,14 @@ from core.permissions import has_action_capability
 from core.review import record_transition
 from governance import models as m
 from governance.models import ICTPlanKind
-from governance.services import planning, planning_access
+from governance.services import planning_access
 
 
 def visible(actor):
-    from governance.services.planning_value import visible_demands
-
     rows = m.PlanningSolution.objects.filter(
         plan_revision__plan__cycle__in=planning_access.scoped_planning_cycles(actor)
     )
-    hidden_needs = m.PlanningNeed.objects.exclude(inventory_item__in=visible_demands(actor))
+    hidden_needs = m.PlanningNeed.objects.exclude(inventory_item__in=planning_access.visible_demands(actor))
     rows = rows.exclude(needs__in=hidden_needs)
     if not actor.is_superuser:
         rows = rows.filter(
@@ -48,7 +46,7 @@ def related(actor, model):
         return model.objects.filter(solution__in=visible(actor))
     if model is m.PlanningNeed:
         return model.objects.filter(
-            inventory_item__in=planning_value.visible_demands(actor),
+            inventory_item__in=planning_access.visible_demands(actor),
             campaign__foundation__cycle__in=planning_access.scoped_planning_cycles(actor),
         )
     if model in {
@@ -78,10 +76,8 @@ def related(actor, model):
 
 
 def require(actor, solution, *, consolidate=False, action="update"):
-    from governance.services.planning_assurance import editable, team
-
-    team(actor, solution.plan_revision, consolidate=consolidate, action=action)
-    editable(solution.plan_revision)
+    planning_access.team(actor, solution.plan_revision, consolidate=consolidate, action=action)
+    planning_access.editable(solution.plan_revision)
     if not solution._state.adding and not visible(actor).filter(pk=solution.pk).exists():
         raise PermissionDenied
     if not has_action_capability(
@@ -231,7 +227,6 @@ def action_issues(action):
 @transaction.atomic
 def save_action(actor, instance, values):
     """Save the draft decomposition through the same operation for forms and API."""
-    from governance.services.planning_assurance import editable
     from governance.services.scoped_records import apply_scoped_values
 
     creating = instance._state.adding
@@ -243,7 +238,7 @@ def save_action(actor, instance, values):
     planning_access.ensure_cycle_manager(
         actor, instance.plan_revision.plan.cycle, action="create" if creating else "update"
     )
-    editable(instance.plan_revision)
+    planning_access.editable(instance.plan_revision)
     if instance.solution_id:
         needs = many.get("needs", instance.needs.all() if not creating else [])
         goals = list(
@@ -327,7 +322,7 @@ def payload(revision, *, public=False, restricted=True):
                 "title": solution.title,
                 "description": solution.description,
                 "unit": solution.unit.code,
-                "owner": planning._user_name(solution.owner),
+                "owner": solution.owner.get_full_name() or solution.owner.get_username(),
                 "state": solution.state,
                 "needs": list(needs.order_by("code").values_list("code", flat=True)),
                 "goals": list(

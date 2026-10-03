@@ -53,6 +53,8 @@ from governance.services.planning_access import (
     _has_cycle_capability,
     can_view_cycle,
     ensure_cycle_manager,
+    ensure_need_campaign_collecting,
+    ensure_need_contributor,
     scoped_planning_cycles,
 )
 
@@ -645,9 +647,6 @@ def parent_for(actor, kind, pk, *, write=False):
             raise PermissionDenied
         return parent
     if kind == "need":
-        from governance.services.planning import ensure_need_contributor
-        from governance.services.planning_access import ensure_need_campaign_collecting
-
         if not current_availability().allows(("planning-cycles",)):
             raise PermissionDenied
         parent = scoped_needs(actor).select_related("campaign__foundation__cycle", "unit").get(pk=pk)

@@ -14,8 +14,32 @@ from core.permissions import scope_queryset
 from governance import models as m
 from governance.acquisition_models import AcquisitionClassification, AcquisitionItem
 from governance.expense_nature import class_for, expenditure_classes
-from governance.services import planning, planning_access
+from governance.services import planning_access
 from governance.services.acquisitions import classification_path_hash
+from governance.services.planning_value import visible
+
+
+def contract_budget_rows(period: m.PlanningMonitoringPeriod, *, restricted: bool = True) -> list[dict]:
+    """Net contract commitments, recognized obligations and payments per plan budget item, up to the period end."""
+    from governance.services.contracts import item_totals
+
+    items = period.plan_revision.planningbudgetitems.filter(action__isnull=False).select_related("action")
+    if not restricted:
+        items = items.exclude(visibility=m.PlanningVisibility.RESTRICTED)
+    rows = []
+    for item in items.order_by("fiscal_year", "action__code", "category"):
+        totals = item_totals(item, until=period.period_end)
+        if any(totals.values()):
+            rows.append(
+                {
+                    "budget_item_id": str(item.pk),
+                    "action": item.action.code,
+                    "fiscal_year": item.fiscal_year,
+                    "category": item.category,
+                    **totals,
+                }
+            )
+    return rows
 
 
 def _actions(revision, restricted):
@@ -423,7 +447,7 @@ def contract_reported(periods):
     if period.state in {"REVIEW", "APPROVED"}:
         rows = (period.snapshot or {}).get("restricted", {}).get("contract_budget", [])
     else:
-        rows = planning.contract_budget_rows(period)
+        rows = contract_budget_rows(period)
     return {
         row["budget_item_id"]: (Decimal(str(row["committed"])), Decimal(str(row["settled"]))) for row in rows
     }
@@ -471,8 +495,6 @@ def budget_execution(revision, *, restricted=True, periods=None):
 
 
 def _procurements_in_scope(cycle, user):
-    from governance.services.planning_value import visible
-
     procurements = visible(user, m.PlanningProcurement)
     if cycle.scope != m.PlanningScope.INSTITUTIONAL:
         procurements = procurements.filter(demand__unit__in=cycle.covered_units.all())
