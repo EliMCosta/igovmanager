@@ -1297,6 +1297,7 @@ dd {
   min-height: 4rem;
   display: flex;
   flex-wrap: wrap;
+  gap: .5rem 1rem;
   align-items: center;
   padding: .5rem 1.25rem;
   border-bottom: 1px solid var(--gov-border);
@@ -1483,7 +1484,7 @@ dd {
 }
 
 .module-navigation {
-  margin: 0 0 1rem;
+  margin: 0 0 1.5rem;
   border-bottom: 1px solid var(--gov-border);
 }
 
@@ -4342,11 +4343,6 @@ a.panel:focus-visible {
     display: block;
   }
 
-  .management-content {
-    max-width: none;
-    padding: 0;
-  }
-
   .panel,
   .detail-panel,
   .metric-card {
@@ -4452,14 +4448,10 @@ a.panel:focus-visible {
 .sidebar nav a.active .icon { color: var(--gov-primary); }
 .sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }
 .topbar-context { display: none; flex-direction: column; line-height: 1.2; }
-/* Kept apart from .topbar: merged up, the 575px rule's .55rem gap would apply; merged down, the base padding would beat the narrow-screen padding. */
-.topbar { gap: .5rem 1rem; }
 .management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin: auto; }
 .management-content:has(> .form-panel) { max-width: 76rem; }
 .management-content:has([data-project-viewport]) { max-width: none; }
 @media (max-width: 767.98px) {  .management-content .form-panel { --panel-padding: 1rem; } }
-/* Kept apart from .module-navigation: it masks the 767px margin-top: -.35rem, while the base border-bottom must stay before that rule's border-bottom: 0. */
-.module-navigation { margin-block: 0 1.5rem; }
 /* Kept after .filter-toolbar .ui-button so icon buttons there keep 2.5rem instead of 2.25rem; the base padding must stay before that rule's padding. */
 .ui-button.ui-button-icon { height: auto; min-height: 2.5rem; }
 .ui-button-icon [data-action-label] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -4544,6 +4536,8 @@ a.panel:focus-visible {
   .ui-button.ui-button-icon, .ui-button.ui-button-icon.ui-button-small { min-width: 44px; min-height: 44px; }
 }
 @media print {
+  /* After the screen width and padding rules above, which would otherwise win in print. */
+  .management-content, .management-content:has(> .form-panel) { max-width: none; padding: 0; }
   .preferences, .public-shortcuts, .public-service-search { display: none; }
   body { background: #fff; }
 }
