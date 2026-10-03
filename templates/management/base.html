@@ -175,6 +175,11 @@
     </div>
   </div>
 
+  {% comment %}Script order matters: these files share state through window globals, so a script loads after
+     the ones it reads. theme.js -> govticTheme; localization.js -> govticLocale; action-ui.js ->
+     GovActionUI; dialog.js -> govticDialog; app.js -> govticToast. Page blocks that load
+     gantt-row-window.js, gantt-groups.js or gantt-dependencies.js must do so before gantt-editor.js,
+     ppm-gantt.js or project-workspace.js.{% endcomment %}
   <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
   <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
