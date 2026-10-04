@@ -1,11 +1,12 @@
 {% extends "management/base.html" %}
 {% load govtic %}
 {% load i18n %}
-{% block title %}{% translate "PDCA —" %} {{ revision.plan.code }}{% endblock %}
+{% block title %}{% translate "Commitments and PDCA" %} — {{ revision.plan.code }}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <h1>{% translate "PDCA —" %} {{ revision.plan.code }}</h1>
+    <span class="page-header-eyebrow">{{ revision.plan.code }} — {{ revision.plan.title }}</span>
+    <h1>{% translate "Commitments and PDCA" %}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
       <span class="ui-chip">{% translate "Business version" %} {{ revision.semver }}</span>
@@ -13,7 +14,7 @@
     </div>
   </div>
   <div class="page-header-actions">
-    {% module_link back_url hide %}<a href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Open Planning" %}</a>{% endmodule_link %}
+    {% module_link back_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -22,7 +23,7 @@
 <section class="panel mb-4"><h2>{% translate "Planning commitments" %}</h2>
 {% if editable %}
 <div class="flex flex-wrap gap-2 mb-4">
-  {% module_link "management:planning-baseline-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-baseline-create' revision.pk %}{% endscope_link %}">{% translate "Create Cycle Baseline" %}</a>{% endmodule_link %}
+  {% module_link "management:planning-baseline-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-baseline-create' revision.pk %}{% endscope_link %}">{% translate "Create compliance baseline" %}</a>{% endmodule_link %}
   <div data-action-menu="{% translate "More commitment actions" %}">
     {% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'commitment' revision.pk %}{% endscope_link %}">{% translate "Link baseline or continuity" %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'annex' revision.pk %}{% endscope_link %}">{% translate "Create Theme Attachment" %}</a>{% endmodule_link %}{% module_link "management:planning-authorization-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-authorization-request' revision.pk %}{% endscope_link %}">{% translate "Request urgent start" %}</a>{% endmodule_link %}
   </div>

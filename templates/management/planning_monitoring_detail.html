@@ -5,6 +5,7 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ period.plan_revision.plan.code }} — {{ period.plan_revision.plan.title }}</span>
     <h1>{% translate "Monitoring of" %} {{ period.plan_revision.plan.code }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ period.state|status_class }}">{{ period.get_state_display }}</span>
@@ -13,7 +14,7 @@
     </div>
   </div>
   <div class="page-header-actions">
-    {% module_link back_url hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}" title="{% translate "Back to plan" %}" aria-label="{% translate "Back to plan" %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% endmodule_link %}
+    {% module_link back_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

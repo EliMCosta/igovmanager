@@ -146,7 +146,7 @@
 {% endif %}
 {% if initiative_portfolio %}{% include 'management/_planning_tactical_portfolio.html' %}{% endif %}
 {% if section == 'actions' and can_export_planning %}
-<div class="flex gap-2 flex-wrap mb-4">
+<div class="flex gap-2 flex-wrap mb-4" data-action-menu="{% translate "Download spreadsheets" %}">
   {% module_link "management:planning-revision-spreadsheet" hide %}{% if revision.plan.kind != 'STRATEGIC' %}<a class="ui-button ui-button-secondary ui-button-small"
       href="{% scope_link %}{% url 'management:planning-revision-spreadsheet' revision.pk 'inventory' %}{% endscope_link %}"
       download>{% translate "Needs inventory (XLSX)" %}</a>{% endif %}<a class="ui-button ui-button-secondary ui-button-small"

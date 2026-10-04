@@ -39127,3 +39127,30 @@ msgstr "ciclos com plano aprovado"
 
 msgid "cycles needing attention"
 msgstr "ciclos que requerem atenção"
+
+msgid "Demands in this cycle"
+msgstr "Demandas deste ciclo"
+
+msgid "Other plans in this cycle"
+msgstr "Outros planos deste ciclo"
+
+msgid "Commitments and PDCA"
+msgstr "Compromissos e PDCA"
+
+msgid "Create compliance baseline"
+msgstr "Criar linha de base de conformidade"
+
+msgid "Assess a solution"
+msgstr "Avaliar uma solução"
+
+msgid "Download spreadsheets"
+msgstr "Baixar planilhas"
+
+msgid "New demand"
+msgstr "Nova demanda"
+
+msgid "New value stream"
+msgstr "Novo fluxo de valor"
+
+msgid "Nothing registered in this scope yet."
+msgstr "Nada registrado neste escopo ainda."

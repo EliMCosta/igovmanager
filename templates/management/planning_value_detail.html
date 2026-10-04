@@ -11,6 +11,7 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' kind %}{% endscope_link %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel mb-4">
   <dl class="detail-grid">
     {% for label,value,is_url in fields %}
@@ -196,3 +197,5 @@
 {% endif %}
 {% process_cycles record %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

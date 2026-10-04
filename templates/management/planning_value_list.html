@@ -1,19 +1,21 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "IT planning" %}</span>
     <h1 id="management-planning-value-list-heading">{{ title }}</h1>
     <p class="page-header-description">{% translate "Connect institutional outcomes, demands, delivery and verified results across planning periods." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% translate "New record" %}</a>{% endif %}
+    {% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% if kind == 'needs' %}{% translate "New demand" %}{% elif kind == 'solutions' %}{% translate "New solution" %}{% else %}{% translate "New value stream" %}{% endif %}</a>{% endif %}
   </div>
 </header>
-<nav class="ui-tabs mb-4" aria-label="{% translate 'Planning and value' %}">
-  <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}{% endscope_link %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Demand inventory" %}</a>
-  <a class="ui-tab{% if kind == 'solutions' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'solutions' %}{% endscope_link %}">{% translate "Solutions and goals" %}</a>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Planning and value' %}">
+  <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}{% endscope_link %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Demands" %}</a>
+  <a class="ui-tab{% if kind == 'solutions' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'solutions' %}{% endscope_link %}"{% if kind == 'solutions' %} aria-current="page"{% endif %}>{% translate "Solutions" %}</a>
   <a class="ui-tab{% if kind == 'streams' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'streams' %}{% endscope_link %}"{% if kind == 'streams' %} aria-current="page"{% endif %}>{% translate "Value streams" %}</a>
   <a class="ui-tab{% if kind == 'procurements' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'procurements' %}{% endscope_link %}"{% if kind == 'procurements' %} aria-current="page"{% endif %}>{% translate "Procurement references" %}</a>
 </nav>
@@ -36,13 +38,15 @@
   <td>
     {% if item.unit_id %}{{ item.unit }} · {{ item.owner }}{% else %}{{ item.demand.unit }} · {{ item.demand.owner }}{% endif %}
   </td>
-  <td>{{ item.get_state_display|default:'—' }}</td>
+  <td>{% if item.state %}<span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% else %}—{% endif %}</td>
 </tr>
 {% empty %}
 <tr>
-  <td colspan="3">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No records match this scope and filter.") variant="compact" %}{% endif %}</td>
+  <td colspan="3">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("Nothing registered in this scope yet.") variant="compact" %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

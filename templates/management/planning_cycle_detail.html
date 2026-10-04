@@ -1,61 +1,48 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% load govtic %}
-{% block title %}{{ cycle.code }} {% translate "— Planning" %}{% endblock %}
+{% block title %}{% if focused_plan %}{{ focused_plan.code }}{% else %}{{ cycle.code }}{% endif %} {% translate "— Planning" %}{% endblock %}
 {% block content %}
+{% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ workspace_title }}</span>
-    <h1>{{ cycle.code }} — {{ cycle.title }}</h1>
-    <p class="page-header-description">{{ cycle.get_scope_display }} {% translate "· coordination:" %} {{ cycle.owner.get_full_name|default:cycle.owner.username }}</p>
+    <span class="page-header-eyebrow">{% translate "Cycle" %} {{ cycle.code }} — {{ cycle.title }}</span>
+    <h1>{% if focused_plan %}{{ focused_plan.code }} — {{ focused_plan.title }}{% else %}{{ cycle.code }} — {{ cycle.title }}{% endif %}</h1>
+    <div class="detail-header-meta">
+      {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display }}</span>{% endif %}
+      {% if revision %}<span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
+      <span class="ui-chip">{% translate "Version" %} {{ revision.semver }}</span>
+      <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ revision.start_date|date:"SHORT_DATE_FORMAT" }} – {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</span>
+      {% elif foundation %}<span class="ui-chip">{% translate "Preparation and diagnosis · version" %} {{ foundation.semver }} · {{ foundation.get_state_display }}</span>
+      {% else %}<span class="ui-chip">{% translate "Start preparing to draw up the plan." %}</span>{% endif %}
+      <span class="ui-chip">{% if focused_plan.unit %}{{ focused_plan.unit.code }}{% elif cycle.scope == 'INSTITUTIONAL' %}{% translate "Institutional" %}{% else %}{{ cycle.get_scope_display }}{% endif %}</span>
+      <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ cycle.owner.get_full_name|default:cycle.owner.username|initials }}</span>{{ cycle.owner.get_full_name|default:cycle.owner.username }}</span>
+      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code }} · {{ revision.strategic_plan_revision.semver }}</a>{% endif %}
+    </div>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-quiet" href="{% scope_link %}{{ planning_list_url }}{% endscope_link %}">{{ workspace_title }}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}?cycle={{ cycle.pk }}{% endscope_link %}">{% translate "Trace needs and value" %}</a>{% if request.user.is_superuser %}<a class="ui-button ui-button-quiet" href="{% scope_link %}{% url 'management:planning-profile' cycle.template_id %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Evidence requirements" %}</a>{% endif %}
-    {% if can_manage %}
+    {% if revisions|length > 1 %}<form method="get" class="flex gap-2 items-end">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}">
+      <label for="planning-revision" class="sr-only">{% translate "Plan and business version" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Version" %} {{ item.semver }} · {{ item.get_state_display }}</option>{% endfor %}</select>
+      <button class="ui-button ui-button-secondary">{% translate "Open revision" %}</button>
+    </form>{% endif %}
     <div class="flex gap-2" data-action-menu="{% translate "More Cycle Actions" %}">
-      {% module_link "management:planning-cycle-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Configure Cycle" %}</a>{% endmodule_link %}{% module_link "management:planning-clone-annual" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>{% endmodule_link %}
+      <a href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}?cycle={{ cycle.pk }}{% endscope_link %}">{% translate "Demands in this cycle" %}</a>
+      {% if can_manage %}{% module_link "management:planning-cycle-edit" hide %}<a href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Configure Cycle" %}</a>{% endmodule_link %}{% module_link "management:planning-clone-annual" hide %}<a href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>{% endmodule_link %}{% if cycle.mode == 'SEPARATE' %}{% module_link "management:planning-tactical-create" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "New IT tactical plan" %}</a>{% endmodule_link %}{% endif %}{% if focused_plan.kind == 'TACTICAL' and focused_plan.current_revision_id %}{% module_link "management:planning-next-tactical" hide %}<a href="{% scope_link %}{% url 'management:planning-next-tactical' focused_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Create next tactical plan" %}</a>{% endmodule_link %}{% endif %}{% endif %}
+      {% if request.user.is_superuser %}<a href="{% scope_link %}{% url 'management:planning-profile' cycle.template_id %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Evidence requirements" %}</a>{% endif %}
     </div>
-    {% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-
-<section class="panel mb-4">
-{% if focused_plan.kind == 'CONSOLIDATED' %}
-<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>
+{% if related_plans %}
+<nav class="detail-header-meta mb-4" aria-label="{% translate "Other plans in this cycle" %}">
+  <span class="text-muted">{% translate "Other plans in this cycle" %}:</span>
+  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display }} · {{ related.code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
+</nav>
 {% endif %}
-{% if linked_strategy_url %}
-<p>{% translate "Aligned strategy" %}: <a href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{{ revision.strategic_plan_revision.plan.code }} · {{ revision.strategic_plan_revision.semver }}</a> · {{ revision.strategic_plan_revision.get_state_display }}</p>
+{% if focused_plan.kind == 'CONSOLIDATED' %}<p class="text-muted">{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
+{% if open_draft_url %}
+<p class="ui-alert ui-alert-info">{% translate "A draft revision is in progress for this plan." %} <a href="{% scope_link %}{{ open_draft_url }}{% endscope_link %}">{% translate "Open draft revision" %}</a></p>
 {% endif %}
-{% if focused_plan.unit %}<p>{% translate "Unit" %}: {{ focused_plan.unit.name }}</p>{% endif %}
-{% for related in related_plans %}
-<p>
-  <a href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display }} · {{ related.code }}</a>{% if related.unit %} · {{ related.unit.name }}{% endif %} · {% if related.current_revision %}{{ related.current_revision.get_state_display }}{% else %}{% translate "No version approved." %}{% endif %}
-</p>
-{% endfor %}
-{% if can_manage and cycle.mode == 'SEPARATE' %}{% module_link "management:planning-tactical-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "New IT tactical plan" %}</a>{% endmodule_link %}{% endif %}
-{% if can_manage and focused_plan.kind == 'TACTICAL' and focused_plan.current_revision_id %}{% module_link "management:planning-next-tactical" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-next-tactical' focused_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Create next tactical plan" %}</a>{% endmodule_link %}{% endif %}
-</section>
-<section class="panel mb-4">
-  <form method="get" class="grid grid-cols-12 gap-2 items-end">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-  <div class="col-span-12 md:col-span-9">
-    <label for="planning-revision" class="ui-label">{% translate "Plan and business version" %}</label><input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}"><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{{ item.plan.code }} {% translate "· version" %} {{ item.semver }} · {{ item.get_state_display }}</option>{% endfor %}</select>
-  </div>
-  <div class="col-span-12 md:col-span-3">
-    <button class="ui-button ui-button-secondary">{% translate "Open revision" %}</button>
-  </div>
-  </form>{% if revision %}
-  <p class="mt-2 mb-0">
-    <strong>{{ revision.plan.code }} {% translate "· version" %} {{ revision.semver }}</strong> · {% translate "Status" %}: {{ revision.get_state_display }} · {{ revision.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ revision.end_date|date:"SHORT_DATE_FORMAT" }} {% translate "· base" %} {{ revision.foundation.semver }}</p>
-  {% else %}
-  <p class="mt-2 mb-0">
-    {% if foundation %}{% translate "Preparation and diagnosis · version" %} {{ foundation.semver }} · {{ foundation.get_state_display }}{% else %}{% translate "Start preparing to draw up the plan." %}{% endif %}
-  </p>
-  {% endif %}{% if open_draft_url %}
-  <p class="ui-alert ui-alert-info mt-2 mb-0">{% translate "A draft revision is in progress for this plan." %} <a href="{% scope_link %}{{ open_draft_url }}{% endscope_link %}">{% translate "Open draft revision" %}</a>
-  </p>
-  {% endif %}
-</section>
 {% if revision %}{% include "management/_context_help.html" with label=_("Business version") text=_("The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately.") only %}{% endif %}
 {% if revision.predecessor_id %}
 <p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {{ revision.predecessor.semver }} · {% translate "Changes in preparation require re-evaluate the three approvals; diagnostic changes require approval of inventory and plan. The team should also review the destination of delayed needs. Similar content may reuse the previous deliberation." %}</p>
@@ -70,7 +57,7 @@
 </form>
 {% if revision %}
 <p>
-  {% module_link "management:planning-pdca" hide %}<a href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Commitments, baseline and PDCA" %}</a>{% endmodule_link %}
+  {% module_link "management:planning-pdca" hide %}<a href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Commitments and PDCA" %}</a>{% endmodule_link %}
 </p>
 {% endif %}
 {% if tab == 'overview' %}
@@ -121,9 +108,7 @@
   {% endfor %}
 </section>
 {% endif %}
-<div class="grid grid-cols-12 gap-4">
-  {% for plan in plans %}
-  <div class="col-span-12 lg:col-span-6">
+{% for plan in plans %}
     <section class="panel">
       <h2>{{ plan.code }}</h2>
       {% include "management/_planning_portfolio.html" %}{% if plan.current_revision %}
@@ -132,9 +117,7 @@
       <p>{% translate "No version approved." %}</p>
       {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}{% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Revise this plan" %}</a>{% endmodule_link %}{% endif %}
     </section>
-  </div>
-  {% endfor %}
-</div>
+{% endfor %}
 {% endif %}
 {% if tab == 'preparation' %}
 <section class="panel mb-4">

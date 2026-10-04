@@ -34,7 +34,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   try {
     await identity('manager');
     await go(data.workspace);
-    await page.getByRole('link', { name: 'Create Cycle Baseline', exact: true }).click();
+    await page.getByRole('link', { name: 'Create compliance baseline', exact: true }).click();
     await save({ program: data.program, release: data.release, action: data.action,
       scope: 'Digital services', expected_result: 'Effective controls',
       verification_method: 'Internal assessment with evidence', resources: 'Action team and budget' });

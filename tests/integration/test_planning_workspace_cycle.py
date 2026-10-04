@@ -62,8 +62,12 @@ planning_case = _fixture_planning_case
 @pytest.mark.parametrize("state", ["DRAFT", "APPROVED"])
 def test_open_revision_from_overview_displays_plan(client, planning_case, route, state):
     from tests.support.frontend import Elements
+    from tests.support.planning import _revision
 
-    manager, _, _, _, _, revision, _ = planning_case
+    manager, _, _, _, _, historical, _ = planning_case
+    # The revision selector appears once the plan has more than one revision.
+    type(historical).objects.filter(pk=historical.pk).update(state="SUPERSEDED")
+    revision = _revision(historical.plan, historical.foundation, manager, predecessor=historical)
     type(revision).objects.filter(pk=revision.pk).update(state=state)
     client.force_login(manager)
     # A consolidated plan opens from either detail route and starts on its strategy section.

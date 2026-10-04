@@ -26,8 +26,8 @@ from governance.services.scoped_records import apply_scoped_values
 from work.models import TaskStatus
 
 RESOURCES = {
-    "solutions": (m.PlanningSolution, gettext_lazy("Solutions and goals")),
-    "needs": (m.PlanningDemand, gettext_lazy("Demand inventory")),
+    "solutions": (m.PlanningSolution, gettext_lazy("Solutions")),
+    "needs": (m.PlanningDemand, gettext_lazy("Demands")),
     "streams": (m.ValueStream, gettext_lazy("Value streams")),
     "options": (m.PlanningSolutionOption, gettext_lazy("Solution options")),
     "procurements": (m.PlanningProcurement, gettext_lazy("Procurement references")),

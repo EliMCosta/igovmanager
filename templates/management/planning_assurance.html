@@ -9,9 +9,10 @@
     <p class="page-header-description">{% translate "The formal cycle team prepares the evidence. Coordination consolidates it for committee appraisal with the plan." %}</p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ workspace_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% if editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-assessment-create' revision.pk %}{% endscope_link %}">{% translate "Assess a need" %}</a>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ workspace_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% if editable %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-assessment-create' revision.pk %}{% endscope_link %}">{% translate "Assess a solution" %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <div class="flex flex-wrap gap-3 mb-4">
   {% if can_configure_authority %}<a href="{% scope_link %}{% url 'management:planning-authority' revision.plan_id %}?revision={{ revision.pk }}{% endscope_link %}">{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</a>{% else %}<span>{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</span>{% endif %}<span>{% translate "Committee" %}: {{ revision.plan.cycle.appraisal_body|default:'—' }}</span><a href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Enterprise architecture" %}</a>
 </div>
@@ -105,3 +106,5 @@
 </section>
 {% endif %}
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

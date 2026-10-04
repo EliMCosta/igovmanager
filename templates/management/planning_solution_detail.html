@@ -13,6 +13,7 @@
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' 'solutions' %}{% endscope_link %}">{% translate "Solutions and goals" %}</a>{% if editable %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' 'solutions' solution.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel mb-4">
   <h2>{% translate "Needs and measurable outcomes" %}</h2>
   <ul>
@@ -88,3 +89,5 @@
   {% endfor %}
 </section>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}
