@@ -52,6 +52,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     expect(await page.locator('body').innerText()).not.toContain('Server Error');
   }
   async function link(name) { await page.getByRole('link', {name, exact: true}).first().click(); }
+  // Cycle-level actions live in the header's overflow menu.
+  async function cycleAction(name) { await page.getByRole('button', {name:'More Cycle Actions', exact:true}).click(); await link(name); }
   async function area(name) { await page.getByRole('navigation', {name:'Planning Phases'}).getByRole('link', {name,exact:true}).click(); }
   async function section(name) { await page.getByRole('navigation', {name:'Content of the plan'}).getByRole('link', {name,exact:true}).click(); }
   // Gate submissions must finish before decide() swaps the session to the approver.
@@ -130,7 +132,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       async function newRevision(kind) {
         // Organization-wide separate cycles add one IT tactical plan per unit on demand.
         if (kind === 'TACTICAL') {
-          await go(cycleUrl); await link('New IT tactical plan');
+          await go(cycleUrl); await cycleAction('New IT tactical plan');
           await save({code:data.code+'-TACT',title:'Browser tactical plan',body:data.body,unit:data.unit});
         }
         await area('Overview');
