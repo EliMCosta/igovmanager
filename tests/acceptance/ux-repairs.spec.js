@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { login, showInstitutionalContext } = require('./helpers');
+const { login } = require('./helpers');
 
 async function language(page, code) {
   await page.locator('[data-preferences] summary').click();
@@ -87,16 +87,15 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   await login(page, 'bruno.governanca');
   await language(page, 'en');
   await page.goto('/manage/management/strategy/');
-  await showInstitutionalContext(page);
-  await page.locator('main h2 a[href*="/management/strategy/plans/"]').first().click();
+  await page.locator('main a.ui-chip[href*="/management/strategy/plans/"]').first().click();
   const period = page.locator('main a[href*="/planning/monitoring/"]').first();
   await period.click();
-  await expect(page).toHaveURL(/perspective=strategy/);
+  await expect(page).toHaveURL(/plan=/);
   await expect(page.getByRole('heading', { name: 'Closure and deliberation' })).toBeVisible();
   await expect(page.getByText('The authorized monitoring team submits the period', { exact: false })).toBeVisible();
   await page.locator('input[name=mine]').check();
   await page.locator('form.filter-toolbar button').click();
-  await expect(page).toHaveURL(/perspective=strategy/);
+  await expect(page).toHaveURL(/plan=.*mine=1|mine=1.*plan=/);
   await page.getByRole('link', { name: 'Back to plan', exact: true }).click();
   await expect(page).toHaveURL(/\/management\/strategy\/plans\/.*tab=execution/);
 });

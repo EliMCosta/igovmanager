@@ -204,9 +204,8 @@ def test_focus_does_not_select_another_plans_revision(client, separate_case, use
         ).status_code
         == 404
     )
-    assert client.get(reverse("management:planning-tactical-list") + "?cycle=broken").status_code == 404
-    assert client.get(reverse("management:planning-tactical-list") + "?year=broken").status_code == 404
-    assert client.get(reverse("management:planning-tactical-list")).status_code == 200
+    assert client.get(reverse("management:planning-list") + "?year=broken").status_code == 404
+    assert client.get(reverse("management:planning-list")).status_code == 200
     outsider = user_factory(role=None)
     with pytest.raises(PermissionDenied):
         create_plan_revision(plan, outsider)
@@ -286,6 +285,7 @@ def test_new_routes_retire_moved_paths(client, separate_case):
     client.force_login(manager)
     assert client.get("/manage/governance/planning/").status_code == 404
     assert client.get("/manage/governance/planning/value/needs/").status_code == 404
+    assert client.get("/manage/management/planning/").status_code == 404
     assert client.get("/manage/management/strategy/").status_code == 200
     assert client.get("/manage/management/planning/value/needs/").status_code == 200
 
@@ -298,7 +298,7 @@ def test_tactical_workspace_respects_existing_planning_module_switch(client, sep
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["planning-cycles"]})
     client.force_login(manager)
     for route, args in (
-        ("planning-tactical-list", []),
+        ("planning-list", []),
         ("planning-tactical-detail", [plan.pk]),
         ("planning-next-tactical", [plan.pk]),
         ("planning-value-list", ["needs"]),
@@ -386,8 +386,7 @@ def test_plan_api_commands_keep_the_cycle_and_return_revision(separate_case):
     assert str(result.data["predecessor"]) == str(first.pk)
 
 
-@pytest.mark.parametrize("route", ["planning-list", "planning-tactical-list"])
-def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separate_case, route):
+def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separate_case):
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
     plan = _tactical_plan(cycle)
@@ -396,11 +395,10 @@ def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separa
     plan.current_revision = revision
     plan.save()
     client.force_login(manager)
-    result = client.get(
-        reverse(f"management:{route}"), {"focus": "approved-plans", "scope_content": "institutional"}
-    )
-    assert {p.kind for p in result.context["plans"]} == {"STRATEGIC", "TACTICAL"}
-    for item in result.context["plans"]:
+    result = client.get(reverse("management:planning-list"), {"focus": "approved-plans"})
+    plans = [plan for cycle in result.context["cycles"] for plan in cycle.plan_rows]
+    assert {p.kind for p in plans} == {"STRATEGIC", "TACTICAL"}
+    for item in plans:
         assert client.get(item.workspace_url).status_code == 200
 
 
@@ -619,8 +617,9 @@ def test_management_overview_includes_both_planning_horizons(
     assert "IT strategy and tactical planning" in body
     assert all(link in body for link in expected_links)
     listing = client.get(institutional_url(metrics["Approved plans"]["url"]))
-    assert {p.kind for p in listing.context["plans"]} == {"STRATEGIC", "TACTICAL"}
-    for item in listing.context["plans"]:
+    plans = [plan for cycle in listing.context["cycles"] for plan in cycle.plan_rows]
+    assert {p.kind for p in plans} == {"STRATEGIC", "TACTICAL"}
+    for item in plans:
         assert client.get(institutional_url(item.workspace_url)).status_code == 200
     governance = client.get(institutional_url(reverse("management:governance-overview")))
     if disable_governance:
@@ -631,3 +630,26 @@ def test_management_overview_includes_both_planning_horizons(
         assert not any(item["domain_key"] == "pdca" for item in governance.context["priorities"])
         assert 'id="planning-overview-title"' not in without_analysis_html(governance.content.decode())
         assert 'id="objectives-chart-title"' not in without_analysis_html(governance.content.decode())
+
+
+def test_cycle_list_keeps_organization_cycles_and_follows_the_selected_unit(
+    client, separate_case, unit, other_unit
+):
+    manager, cycle, _ = separate_case
+    assert cycle.scope == "INSTITUTIONAL"
+    own = _tactical_plan(cycle, unit)
+    other = _tactical_plan(cycle, other_unit)
+    client.force_login(manager)
+    response = client.get(reverse("management:planning-list"))
+    [row] = response.context["cycles"]
+    assert {own.pk, other.pk} <= {plan.pk for plan in row.plan_rows}
+    body = without_analysis_html(response.content.decode())
+    assert "Institutional" in body
+    assert "Institutional context" not in body
+    scoped = client.get(
+        reverse("management:planning-list"), {"scope_unit": str(unit.pk), "scope_mode": "own"}
+    )
+    [row] = scoped.context["cycles"]
+    shown = {(plan.kind, plan.unit_id) for plan in row.plan_rows}
+    assert {("STRATEGIC", None), ("TACTICAL", unit.pk)} <= shown
+    assert ("TACTICAL", other_unit.pk) not in shown

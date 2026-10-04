@@ -85,9 +85,9 @@ const unscoped = href => {
           else await control.fill(String(value ?? ''));
         }
         await save();
-        // Institutional cycles start without tactical plans, so both lists open the strategic plan.
+        // Institutional cycles start without tactical plans, so a new cycle opens its strategic plan.
         await expect(page).toHaveURL(/\/management\/strategy\/plans\//);
-        await selected('Cycles and plans');
+        await selected('Cycles');
       }
       for (const form of data.forms) {
         await visit(form.path);
@@ -98,7 +98,7 @@ const unscoped = href => {
         await visit(form.path);
         await save();
         await expect(page).toHaveURL(url => unscoped(url.href) === form.destination);
-        await selected('Cycles and plans');
+        await selected('Cycles');
       }
       for (const path of data.service) {
         for (const suffix of ['', `?service=${data.serviceFilter}&q=missing&page=2`]) {

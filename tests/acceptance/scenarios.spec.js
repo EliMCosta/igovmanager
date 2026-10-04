@@ -53,8 +53,8 @@ test("dataset exposes valid states across all core workflows", async ({
     ["/manage/portfolio/processes/", "ACE-OPS"],
     ["/manage/portfolio/contracts/", "ACE-001"],
     ["/manage/management/strategy/ict-objectives/", "Improve digital service reliability"],
-    // The consolidated plan is institutional, listed apart from unit-scoped records.
-    ["/manage/management/strategy/?scope_content=institutional", "ACE-PLAN-2026"],
+    // The consolidated plan is institutional and stays listed beside the unit's own cycles.
+    ["/manage/management/strategy/", "ACE-PLAN-2026"],
     ["/manage/management/risks/", "ACE-RISK-01"],
     ["/manage/governance/guiding-documents/", "PAD-ARQ-ACE-02"],
     ["/manage/management/changes/", "CHG-ACE-001"],

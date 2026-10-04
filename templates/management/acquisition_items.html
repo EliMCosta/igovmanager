@@ -75,7 +75,7 @@
         <tr>
           <td colspan="4">
             {% if q or selected_view %}{% translate 'No acquisition items match these filters.' %} <a href="{% scope_link %}{% url 'management:acquisition-items' %}{% if parent %}?{{ kind }}={{ parent.pk }}{% endif %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% else %}{% translate 'No acquisition items registered.' %}<p>{% translate 'Register acquisition items from a need, a planning action, or a contract. Select the parent record to manage its items.' %}</p>
-            {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate 'Tactical planning' %}</a>{% endmodule_link %} {% module_link "management:contract-list" hide %}<a href="{% scope_link %}{% url 'management:contract-list' %}{% endscope_link %}">{% translate 'Contracts' %}</a>{% endmodule_link %}{% endif %}
+            {% module_link "management:planning-list" hide %}<a href="{% scope_link %}{% url 'management:planning-list' %}{% endscope_link %}">{% translate 'IT planning' %}</a>{% endmodule_link %} {% module_link "management:contract-list" hide %}<a href="{% scope_link %}{% url 'management:contract-list' %}{% endscope_link %}">{% translate 'Contracts' %}</a>{% endmodule_link %}{% endif %}
           </td>
         </tr>
         {% endfor %}

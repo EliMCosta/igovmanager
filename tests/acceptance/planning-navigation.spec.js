@@ -1,35 +1,28 @@
 const { expect, test } = require("@playwright/test");
-const { login, showInstitutionalContext } = require("./helpers");
+const { login } = require("./helpers");
 
 for (const width of [1440, 390]) {
-  test(`strategy and tactics share consolidated history at ${width}px`, async ({ page }) => {
+  test(`one planning list opens the consolidated plan at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await login(page, "bruno.governanca");
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto("/manage/management/strategy/");
-    await expect(page.getByRole("heading", { name: "IT strategy", exact: true })).toBeVisible();
-    await showInstitutionalContext(page);
-    const plan = page.locator('main h2 a[href*="/management/strategy/plans/"]').first();
+    await expect(page.getByRole("heading", { name: "IT planning", exact: true })).toBeVisible();
+    // The organization-wide cycle is listed without switching to an institutional tab.
+    await expect(page.getByRole("navigation", { name: "Information coverage" })).toHaveCount(0);
+    const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
+    await page.screenshot({ path: `artifacts/tests/acceptance/planning-cycles-${width}.png`, fullPage: true });
+    const plan = page.locator('main a.ui-chip[href*="/management/strategy/plans/"]').first();
     await expect(plan).toBeVisible();
     await plan.click();
     await expect(page.getByText("Consolidated plan: strategy and tactics share this document and its period.", { exact: false })).toBeVisible();
-    const strategyURL = page.url();
-    const switchView = page.locator('main a[href*="/management/planning/plans/"]').first();
-    await switchView.focus();
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/management\/planning\/plans\//);
-    const tacticalURL = page.url();
-    expect(new URL(strategyURL).pathname.split("/").at(-2)).toBe(new URL(tacticalURL).pathname.split("/").at(-2));
     await expect(page.locator('[aria-label="Content of the plan"]')).toHaveCount(0);
     if (width < 600) await page.locator("#planning-phase").selectOption("plan");
     else await page.getByRole("navigation", { name: "Planning Phases" }).getByRole("link", { name: "Plan", exact: true }).click();
-    await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Actions and delivery");
-    await page.goto("/manage/management/planning/");
-    await expect(page.getByRole("heading", { name: "Tactical planning", exact: true })).toBeVisible();
-    const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-    expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
-    await page.screenshot({ path: `artifacts/tests/acceptance/planning-tactical-${width}.png`, fullPage: true });
+    await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Strategy");
+    expect((await page.goto("/manage/management/planning/")).status()).toBe(404);
     expect(errors).toEqual([]);
   });
 }
@@ -45,9 +38,7 @@ test("planning navigation uses the English group and workspace labels", async ({
     await expect(page.locator("html")).toHaveAttribute("lang", code);
   }
   await language("en");
-  await expect(page.getByRole("heading", {name: "IT strategy", exact: true})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "IT planning", exact: true})).toBeVisible();
   await expect(page.locator(".sidebar-label", {hasText: "Governance"})).toBeVisible();
-  await page.goto("/manage/management/planning/");
-  await expect(page.getByRole("heading", {name: "Tactical planning", exact: true})).toBeVisible();
-  await page.screenshot({path: "artifacts/tests/acceptance/planning-tactical-en.png", fullPage: true});
+  await page.screenshot({path: "artifacts/tests/acceptance/planning-cycles-en.png", fullPage: true});
 });

@@ -212,23 +212,10 @@ def _planning_has_scope(
     return all(has_action_capability(user, capability, action, unit_id=str(unit_id)) for unit_id in unit_ids)
 
 
-def _planning_perspective(request, plan, section=None):
-    if plan.kind == ICTPlanKind.CONSOLIDATED and request.GET.get("perspective") in {"strategy", "tactical"}:
-        request.planning_perspective = request.GET["perspective"]
-    else:
-        tactical = plan.kind == ICTPlanKind.TACTICAL or (
-            plan.kind == ICTPlanKind.CONSOLIDATED and section in {"actions", "resources", "execution"}
-        )
-        request.planning_perspective = "tactical" if tactical else "strategy"
-
-
 def _monitoring_return_url(request, period):
     from governance.services.planning_workspace import monitoring_context
 
-    _planning_perspective(request, period.plan_revision.plan, "execution")
-    context = monitoring_context(
-        period, perspective=request.planning_perspective, mine=request.GET.get("mine") == "1"
-    )
+    context = monitoring_context(period, mine=request.GET.get("mine") == "1")
     return reverse("management:planning-monitoring-detail", args=[period.pk]) + "?" + urlencode(context)
 
 
@@ -249,9 +236,6 @@ def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundati
         except ValueError:
             raise Http404 from None
         plan = get_object_or_404(ICTPlan, pk=plan_pk, cycle_id=cycle_pk)
-    perspective = None
-    if plan and plan.kind == ICTPlanKind.CONSOLIDATED:
-        perspective = request.GET.get("perspective")
     section = None
     if tab in {"strategy", "actions", "resources", "approvals"}:
         section, tab = tab, "plan"
@@ -262,57 +246,45 @@ def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundati
         section=section,
         foundation=foundation,
         plan=plan,
-        perspective=perspective,
         filters=request.GET,
     )
 
 
 @navigation_read_required("planning")
-def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
+def planning_list(request: HttpRequest) -> HttpResponse:
+    from core.unit_scope import active_unit_scope
+    from governance.services.planning import planning_cycles_in_attention
     from governance.services.planning_workspace import cycle_url
 
-    request.planning_perspective = perspective
-    tactical = perspective == "tactical"
     cycles = scoped_planning_cycles(request.user)
-    focus = request.GET.get("focus", "")
-    kinds = ["TACTICAL", "CONSOLIDATED"] if tactical else ["STRATEGIC", "CONSOLIDATED"]
-    if focus == "approved-plans":
-        kinds = ["STRATEGIC", "TACTICAL", "CONSOLIDATED"]
     latest = ICTPlanRevision.objects.filter(plan_id=OuterRef("pk")).order_by("-revision")
-    plans = (
-        ICTPlan.objects.filter(cycle__in=cycles, kind__in=kinds)
-        .annotate(
-            display_state=Subquery(latest.values("state")[:1]),
-            display_start=Subquery(latest.values("start_date")[:1]),
-            display_end=Subquery(latest.values("end_date")[:1]),
-        )
-        .prefetch_related("revisions")
-        .select_related("cycle", "current_revision", "unit")
-        .order_by("-cycle__active", "cycle__code", "code")
+    plans = ICTPlan.objects.annotate(
+        display_state=Subquery(latest.values("state")[:1]),
+        display_start=Subquery(latest.values("start_date")[:1]),
+        display_end=Subquery(latest.values("end_date")[:1]),
     )
     query = request.GET.get("q", "").strip()
     if query:
-        plans = plans.filter(
-            Q(code__icontains=query) | Q(title__icontains=query) | Q(cycle__title__icontains=query)
+        cycles = cycles.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(plans__code__icontains=query)
+            | Q(plans__title__icontains=query)
         )
-    try:
-        cycle_id = UUID(request.GET["cycle"]) if request.GET.get("cycle") else None
-    except ValueError:
-        raise Http404(gettext("Select a valid strategy cycle.")) from None
-    if cycle_id:
-        plans = plans.filter(cycle_id=cycle_id)
     state = request.GET.get("state", "")
     if state in ICTPlanRevisionState.values:
-        plans = plans.filter(display_state=state)
+        cycles = cycles.filter(pk__in=plans.filter(display_state=state).values("cycle_id"))
     elif state == "UNAPPROVED":
-        plans = plans.filter(current_revision__isnull=True)
+        cycles = cycles.filter(plans__current_revision__isnull=True)
+    else:
+        state = ""
     focus = request.GET.get("focus", "")
     if focus == "approved-plans":
-        plans = plans.filter(current_revision__isnull=False)
+        cycles = cycles.filter(plans__current_revision__isnull=False)
     elif focus == "attention-cycles":
-        from governance.services.planning import planning_cycles_in_attention
-
-        plans = plans.filter(cycle__in=planning_cycles_in_attention(cycles))
+        cycles = cycles.filter(pk__in=planning_cycles_in_attention(cycles).values("pk"))
+    else:
+        focus = ""
     year = request.GET.get("year", "")
     if year:
         try:
@@ -321,91 +293,65 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
                 raise ValueError
         except ValueError:
             raise Http404(gettext("Select a valid year.")) from None
-        plans = plans.filter(
-            display_start__year__lte=year_number, display_end__year__gte=year_number
-        ).distinct()
-    page = _page(request, plans)
-    related = list(
-        ICTPlan.objects.filter(cycle_id__in={p.cycle_id for p in page}).select_related(
-            "current_revision", "unit"
+        cycles = cycles.filter(
+            pk__in=plans.filter(
+                display_start__year__lte=year_number, display_end__year__gte=year_number
+            ).values("cycle_id")
         )
-    )
-    for plan in page:
-        plan.display_revision = max(plan.revisions.all(), key=lambda r: r.revision, default=None)
-        plan.workspace_url = cycle_url(
-            plan.cycle,
-            "overview",
-            plan=plan,
-            perspective=perspective if plan.kind == ICTPlanKind.CONSOLIDATED else None,
-            filters=request.GET,
+    page = _page(request, cycles.distinct().order_by("-active", "-created_at", "code"))
+    scope = active_unit_scope(request.user)
+    rows = plans.filter(cycle__in=list(page)).select_related("unit").order_by("kind", "unit__name", "code")
+    if scope is not None and scope.unit_ids is not None:
+        # Unit tactical plans follow the selected units; the cycle's strategy frames them all.
+        rows = rows.exclude(Q(kind=ICTPlanKind.TACTICAL) & ~Q(unit_id__in=scope.unit_ids))
+    by_cycle = {}
+    for plan in rows:
+        plan.display_state_label = (
+            ICTPlanRevisionState(plan.display_state).label
+            if plan.display_state
+            else gettext("No revision yet")
         )
-        plan.related_plans = [
-            p
-            for p in related
-            if p.cycle_id == plan.cycle_id
-            and p.pk != plan.pk
-            and p.kind in (["STRATEGIC"] if plan.kind == ICTPlanKind.TACTICAL else ["TACTICAL"])
-        ]
-        for linked in plan.related_plans:
-            linked.workspace_url = cycle_url(plan.cycle, "overview", plan=linked, filters=request.GET)
-    clear_url = reverse("management:planning-tactical-list" if tactical else "management:planning-list")
-    cycle_choices = [(str(cycle.pk), cycle.code) for cycle in cycles]
-    state_choices = [*ICTPlanRevisionState.choices, ("UNAPPROVED", gettext("No version approved."))]
+        by_cycle.setdefault(plan.cycle_id, []).append(plan)
+    for cycle in page:
+        cycle.workspace_url = cycle_url(cycle, filters=request.GET)
+        cycle.plan_rows = by_cycle.get(cycle.pk, [])
+        for plan in cycle.plan_rows:
+            plan.workspace_url = cycle_url(cycle, plan=plan, filters=request.GET)
+    focus_labels = {
+        "approved-plans": gettext("cycles with an approved plan"),
+        "attention-cycles": gettext("cycles needing attention"),
+    }
+    state_choices = [*ICTPlanRevisionState.choices, ("UNAPPROVED", gettext("No approved revision"))]
     return render(
         request,
         "management/planning_list.html",
         {
-            "plans": page,
+            "cycles": page,
             "page": page,
-            "perspective": perspective,
-            "workspace_title": gettext("Approved plans")
-            if focus == "approved-plans"
-            else gettext("Tactical planning")
-            if tactical
-            else gettext("IT strategy"),
-            "workspace_group": gettext("Management"),
-            "workspace_description": gettext(
-                "Plan annual delivery, resources and results in alignment with IT strategy."
-            )
-            if tactical
-            else gettext("Set strategic direction and oversee the tactical plans that deliver it."),
             **list_filter_context(
-                clear_url=clear_url + (f"?{urlencode({'focus': focus})}" if focus else ""),
+                clear_url=reverse("management:planning-list"),
                 total=page.paginator.count,
                 filter_id="planning-filters",
                 hidden={"focus": focus},
                 controls=[
                     search_filter("q", gettext("Code or title"), query),
-                    choice_filter(
-                        "cycle",
-                        gettext("Strategy cycle"),
-                        str(cycle_id or ""),
-                        cycle_choices,
-                        empty_label=gettext("All cycles"),
-                    ),
                     {**search_filter("year", gettext("Year"), year, wide=False), "type": "number"},
-                    choice_filter("state", gettext("Status"), state, state_choices),
+                    choice_filter("state", gettext("Plan status"), state, state_choices),
                 ],
                 active_labels=[
                     gettext("search: “{value0}”").format(value0=query) if query else None,
-                    dict(cycle_choices).get(str(cycle_id or "")),
                     year,
                     dict(state_choices).get(state),
+                    focus_labels.get(focus),
                 ],
             ),
             "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create"),
-            "has_filters": bool(query or cycle_id or state or year or focus),
+            "has_filters": bool(query or state or year or focus),
         },
     )
 
 
-@login_required
-def planning_tactical_list(request):
-    return planning_list(request, perspective="tactical")
-
-
-def _planning_focused_detail(request, plan_pk, perspective):
-    kinds = ["TACTICAL", "CONSOLIDATED"] if perspective == "tactical" else ["STRATEGIC", "CONSOLIDATED"]
+def _planning_focused_detail(request, plan_pk, kinds):
     plan = get_object_or_404(
         ICTPlan.objects.select_related("cycle").filter(
             cycle__in=scoped_planning_cycles(request.user), kind__in=kinds
@@ -413,18 +359,17 @@ def _planning_focused_detail(request, plan_pk, perspective):
         pk=plan_pk,
     )
     request.planning_plan = plan
-    request.planning_perspective = perspective
     return planning_cycle_detail(request, plan.cycle_id)
 
 
 @login_required
 def planning_strategy_detail(request, plan_pk):
-    return _planning_focused_detail(request, plan_pk, "strategy")
+    return _planning_focused_detail(request, plan_pk, ["STRATEGIC", "CONSOLIDATED"])
 
 
 @login_required
 def planning_tactical_detail(request, plan_pk):
-    return _planning_focused_detail(request, plan_pk, "tactical")
+    return _planning_focused_detail(request, plan_pk, ["TACTICAL", "CONSOLIDATED"])
 
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
@@ -473,7 +418,8 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
             if cycle is None or (
                 item.mode != previous_mode and (request.GET.get("plan") or request.GET.get("revision"))
             ):
-                kind = "TACTICAL" if request.planning_perspective == "tactical" else "STRATEGIC"
+                origin = request.planning_form_plan
+                kind = "TACTICAL" if origin and origin.kind == ICTPlanKind.TACTICAL else "STRATEGIC"
                 plans = item.plans.order_by("code")
                 # Organization-wide cycles start without tactical plans; fall back to the strategy.
                 plan = (
@@ -481,14 +427,7 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     if item.mode == PlanningMode.SEPARATE
                     else plans.get(kind="CONSOLIDATED")
                 )
-                return_url = cycle_url(
-                    item,
-                    plan=plan,
-                    perspective=request.planning_perspective
-                    if plan.kind == ICTPlanKind.CONSOLIDATED
-                    else None,
-                    filters=request.GET,
-                )
+                return_url = cycle_url(item, plan=plan, filters=request.GET)
             return redirect(return_url)
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -974,8 +913,6 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     if kind in {"tactical-objective", "operational-objective"} and parent.plan.kind == ICTPlanKind.STRATEGIC:
         raise Http404
     cycle = parent.cycle if parent_field == "foundation" else parent.plan.cycle
-    if parent_field == "plan_revision":
-        _planning_perspective(request, parent.plan, _PLANNING_CONTENT_TABS[kind])
     parent_url = _planning_cycle_tab_url(
         request,
         cycle.pk,
@@ -1603,8 +1540,7 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
 def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpResponse:
     plan = get_object_or_404(ICTPlan.objects.select_related("cycle__current_foundation"), pk=plan_pk)
     ensure_cycle_manager(request.user, plan.cycle, action="update" if pk else "create")
-    _planning_perspective(request, plan)
-    section = "actions" if request.planning_perspective == "tactical" else "strategy"
+    section = "actions" if plan.kind == ICTPlanKind.TACTICAL else "strategy"
     revision = get_object_or_404(ICTPlanRevision, pk=pk, plan=plan) if pk else None
     if revision and revision.state not in {
         ICTPlanRevisionState.DRAFT,
@@ -1663,7 +1599,7 @@ def planning_next_tactical(request, plan_pk):
         initial = next_tactical_defaults(plan)
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
-        return redirect("management:planning-tactical-list")
+        return redirect("management:planning-list")
 
     class NextPeriodForm(forms.Form):
         code = forms.CharField(max_length=60, label=gettext("Code"))
@@ -1738,7 +1674,6 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         else CapabilityCode.PLANNING_APPROVE,
     ):
         raise PermissionDenied
-    _planning_perspective(request, revision.plan)
     form = PlanningDecisionForm(request.POST or None, request.FILES or None)
     form.fields["expected_state"] = forms.ChoiceField(
         choices=[("APPRAISAL", "APPRAISAL"), ("REVIEW", "REVIEW")],
@@ -1885,7 +1820,6 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="import")
 def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse:
     plan = get_object_or_404(ICTPlan.objects.select_related("cycle__final_body"), pk=plan_pk)
-    _planning_perspective(request, plan)
     ensure_cycle_manager(request.user, plan.cycle)
     form = PlanningLegacyPlanForm(
         request.POST or None,
@@ -1943,7 +1877,6 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="import")
 def planning_artifact_upload(request: HttpRequest, revision_pk) -> HttpResponse:
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=revision_pk)
-    _planning_perspective(request, revision.plan)
     form = PlanningSignedArtifactForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -2087,16 +2020,10 @@ def planning_monitoring_detail(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
         plan_revision__plan__cycle__in=scoped_planning_cycles(request.user),
     )
-    _planning_perspective(request, period.plan_revision.plan, "execution")
     return render(
         request,
         "management/planning_monitoring_detail.html",
-        monitoring_workspace(
-            period,
-            request.user,
-            mine=request.GET.get("mine") == "1",
-            perspective=request.planning_perspective,
-        ),
+        monitoring_workspace(period, request.user, mine=request.GET.get("mine") == "1"),
     )
 
 
@@ -2406,7 +2333,6 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
     period = get_object_or_404(
         PlanningMonitoringPeriod.objects.select_related("plan_revision__plan__cycle"), pk=pk
     )
-    _planning_perspective(request, period.plan_revision.plan, "execution")
     if not _planning_has_scope(
         request.user,
         period.plan_revision.plan.cycle,

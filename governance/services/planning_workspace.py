@@ -166,7 +166,6 @@ def cycle_url(
     section=None,
     foundation=None,
     plan=None,
-    perspective=None,
     filters=None,
 ):
     params = {
@@ -189,18 +188,9 @@ def cycle_url(
     if section:
         params["section"] = section
     if plan:
-        perspective = perspective or (
-            "tactical"
-            if plan.kind == ICTPlanKind.TACTICAL
-            or (
-                plan.kind == ICTPlanKind.CONSOLIDATED
-                and (section in {"solutions", "actions", "resources"} or tab == "execution")
-            )
-            else "strategy"
-        )
         route = (
             "management:planning-tactical-detail"
-            if perspective == "tactical"
+            if plan.kind == ICTPlanKind.TACTICAL
             else "management:planning-strategy-detail"
         )
         target = reverse(route, args=[plan.pk])
@@ -210,8 +200,7 @@ def cycle_url(
 
 
 def planning_form_return_url(request, *, cycle=None, template=None):
-    """Validate form context before writes and retain the selected planning area."""
-    perspective = "tactical" if request.GET.get("perspective") == "tactical" else "strategy"
+    """Validate form context before writes and return to the plan or the planning list."""
     identifiers = {}
     for key in ("plan", "revision"):
         if request.GET.get(key):
@@ -238,16 +227,10 @@ def planning_form_return_url(request, *, cycle=None, template=None):
                 revisions = revisions.filter(plan=plan)
             revision = get_object_or_404(revisions, pk=identifiers["revision"])
             plan = revision.plan
-        if plan.kind != ICTPlanKind.CONSOLIDATED:
-            perspective = "tactical" if plan.kind == ICTPlanKind.TACTICAL else "strategy"
-    request.planning_perspective = perspective
+    request.planning_form_plan = plan
     if plan is not None:
-        return cycle_url(
-            plan.cycle, plan=plan, revision=revision, perspective=perspective, filters=request.GET
-        )
-    target = reverse(
-        "management:planning-tactical-list" if perspective == "tactical" else "management:planning-list"
-    )
+        return cycle_url(plan.cycle, plan=plan, revision=revision, filters=request.GET)
+    target = reverse("management:planning-list")
     query = urlencode(
         {k: v for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v}
     )
@@ -585,10 +568,6 @@ def workspace(request, cycle):
             if revision
             else next((p for p in plans if p.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}), None)
         )
-    perspective = getattr(request, "planning_perspective", None) or (
-        "tactical" if focused_plan and focused_plan.kind == ICTPlanKind.TACTICAL else "strategy"
-    )
-    request.planning_perspective = perspective
     related_plans = [p for p in plans if not focused_plan or p.pk != focused_plan.pk]
     for related in related_plans:
         related.workspace_url = cycle_url(cycle, plan=related, filters=request.GET)
@@ -646,7 +625,9 @@ def workspace(request, cycle):
     tab = request.GET.get("tab", "overview" if revision and revision.state == "APPROVED" else current_phase)
     if tab not in dict(TABS):
         tab = "overview"
-    section = request.GET.get("section", "actions" if perspective == "tactical" else "strategy")
+    section = request.GET.get(
+        "section", "actions" if focused_plan and focused_plan.kind == ICTPlanKind.TACTICAL else "strategy"
+    )
     if section not in dict(SECTIONS):
         section = "strategy"
 
@@ -658,7 +639,6 @@ def workspace(request, cycle):
             section=sec,
             foundation=foundation if not revision else None,
             plan=focused_plan,
-            perspective=perspective,
             filters=request.GET,
         )
 
@@ -673,7 +653,6 @@ def workspace(request, cycle):
                 cycle,
                 revision=open_draft,
                 plan=focused_plan,
-                perspective=perspective,
                 filters=request.GET,
             )
     editable = bool(can_manage and revision and revision.state in {"DRAFT", "RETURNED"})
@@ -946,10 +925,7 @@ def workspace(request, cycle):
         "plans": [p for p in plans if focused_plan and p.pk == focused_plan.pk],
         "focused_plan": focused_plan,
         "related_plans": related_plans,
-        "perspective": perspective,
-        "planning_list_url": reverse(
-            "management:planning-tactical-list" if perspective == "tactical" else "management:planning-list"
-        )
+        "planning_list_url": reverse("management:planning-list")
         + "?"
         + urlencode(
             {k: v for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v}
@@ -966,21 +942,9 @@ def workspace(request, cycle):
                 },
                 **({"plan": str(focused_plan.pk)} if focused_plan else {}),
                 **({"revision": str(revision.pk)} if revision else {}),
-                "perspective": perspective,
             }
         ),
-        "workspace_title": gettext("Tactical planning")
-        if perspective == "tactical"
-        else gettext("IT strategy"),
-        "other_workspace_url": cycle_url(
-            cycle,
-            revision=revision,
-            plan=focused_plan,
-            perspective="strategy" if perspective == "tactical" else "tactical",
-            filters=request.GET,
-        )
-        if focused_plan and focused_plan.kind == ICTPlanKind.CONSOLIDATED
-        else None,
+        "workspace_title": gettext("IT planning"),
         "linked_strategy_url": cycle_url(
             cycle, revision=revision.strategic_plan_revision, filters=request.GET
         )
@@ -1096,24 +1060,21 @@ def monitoring_owner(item, kind):
     return item.owner_id
 
 
-def monitoring_context(period, *, perspective=None, mine=False):
-    plan = period.plan_revision.plan
-    if plan.kind != ICTPlanKind.CONSOLIDATED or perspective not in {"strategy", "tactical"}:
-        perspective = "strategy" if plan.kind == ICTPlanKind.STRATEGIC else "tactical"
-    params = {"perspective": perspective, "revision": str(period.plan_revision_id), "plan": str(plan.pk)}
+def monitoring_context(period, *, mine=False):
+    params = {"revision": str(period.plan_revision_id), "plan": str(period.plan_revision.plan_id)}
     if mine:
         params["mine"] = "1"
     return params
 
 
-def monitoring_workspace(period, user, *, mine=False, perspective=None):
+def monitoring_workspace(period, user, *, mine=False):
     from governance.services import planning_tactical
     from governance.services.contracts import item_totals
     from governance.services.planning_value import execution_evidence, logged_effort
     from work.planning import project_references
 
     cycle = period.plan_revision.plan.cycle
-    context = monitoring_context(period, perspective=perspective, mine=mine)
+    context = monitoring_context(period, mine=mine)
     visible_budget = [budget.pk for budget in monitoring_targets(period, "budget", user)]
     groups = []
     pending = False
@@ -1266,9 +1227,7 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
         ),
         "recorders": recorders(user, cycle, cycle.final_body) if can_monitor else [],
         "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
-        "back_url": cycle_url(
-            cycle, "execution", revision=period.plan_revision, perspective=context["perspective"]
-        ),
+        "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),
         "monitoring_context": context,
         "monitoring_query": urlencode(context),
         "monitoring_pending": pending,

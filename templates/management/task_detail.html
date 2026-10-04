@@ -4,7 +4,7 @@
 {% block content %}
 {% if planning_link_required %}
 <div class="ui-alert ui-alert-warning mb-4" role="status" id="planning-link-required">
-  <strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}
+  <strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-list" hide %}<a href="{% scope_link %}{% url 'management:planning-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}
 </div>
 {% endif %}
 {% if planning_context %}

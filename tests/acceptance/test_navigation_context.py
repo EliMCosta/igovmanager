@@ -47,13 +47,12 @@ def test_navigation_context_in_all_browsers(
     form = client.get(edit).context["form"]
     create_data = model_to_dict(cycle, fields=form._meta.fields)
     forms = []
-    for selected_cycle, plan, perspective, revision in (
-        (cycle, cycle.plans.get(kind="STRATEGIC"), "strategy", None),
-        (cycle, _tactical_plan(cycle), "tactical", None),
-        (consolidated, consolidated.plans.get(), "strategy", historical),
-        (consolidated, consolidated.plans.get(), "tactical", historical),
+    for selected_cycle, plan, revision in (
+        (cycle, cycle.plans.get(kind="STRATEGIC"), None),
+        (cycle, _tactical_plan(cycle), None),
+        (consolidated, consolidated.plans.get(), historical),
     ):
-        query = {"plan": plan.pk, "perspective": perspective}
+        query = {"plan": plan.pk}
         if revision:
             query["revision"] = revision.pk
         for route, pk in (
@@ -74,7 +73,7 @@ def test_navigation_context_in_all_browsers(
         "base": live_server.url,
         "session": client.session.session_key,
         "projectSession": project_client.session.session_key,
-        "lists": [reverse("management:planning-list"), reverse("management:planning-tactical-list")],
+        "lists": [reverse("management:planning-list")],
         "createData": create_data,
         "forms": forms,
         "service": [

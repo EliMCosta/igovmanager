@@ -93,7 +93,7 @@ const directoryPersonas = [
   [
     "bruno.governanca",
     "/manage/management/strategy/ict-objectives/",
-    "Strategic ICT Goals",
+    "Strategic IT objectives",
   ],
   [
     "carla.conformidade",

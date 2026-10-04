@@ -50,9 +50,6 @@ PARTITION_ROUTES = {
     "guiding-document-list": "governance.guidingdocument",
     "indicator-list": "governance.performanceindicator",
     "organization": "governance.governancebody",
-    "objective-list": "governance.ictstrategicobjective",
-    "planning-list": "governance.planningcycle",
-    "planning-tactical-list": "governance.planningcycle",
     "supplier-list": "governance.supplier",
     "publication-list": "governance.publication",
     "release-versions": "governance.itemversion",
@@ -423,15 +420,6 @@ def scope_label(request):
 
 def partition_query(scope, field, kind, content):
     narrowed = replace(scope, content=content)
-    if kind == "planning":
-        institutional = Q(scope="INSTITUTIONAL")
-        return (
-            institutional
-            if content == "institutional"
-            else (
-                ~institutional & (Q() if scope.unit_ids is None else Q(covered_units__id__in=scope.unit_ids))
-            )
-        )
     if kind == "supplier":
         return (
             Q()
@@ -527,8 +515,6 @@ def institutional_summary(request):
         "compliance.complianceprogram": ("compliance:program-list", gettext("Programs")),
         "governance.guidingdocument": ("guiding-document-list", gettext("Guiding documents")),
         "governance.performanceindicator": ("indicator-list", gettext("Indicators")),
-        "governance.ictstrategicobjective": ("objective-list", gettext("ICT objectives")),
-        "governance.planningcycle": ("planning-list", gettext("Planning cycles")),
         "governance.supplier": ("supplier-list", gettext("Shared catalog")),
         "governance.publication": ("publication-list", gettext("Publications")),
     }

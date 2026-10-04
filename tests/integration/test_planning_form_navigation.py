@@ -39,14 +39,10 @@ def payload(form):
     }
 
 
-@pytest.mark.parametrize("perspective", ["", "strategy", "tactical", "unknown"])
-def test_new_cycle_stays_in_the_entry_area(client, navigation_case, unit, perspective):
+def test_new_cycle_returns_to_the_list_and_opens_its_strategy(client, navigation_case, unit):
     _, _, cycle = navigation_case
-    area = "tactical" if perspective == "tactical" else "strategy"
-    list_url = reverse(
-        "management:planning-tactical-list" if area == "tactical" else "management:planning-list"
-    )
-    url = reverse("management:planning-cycle-create") + "?" + urlencode({"perspective": perspective})
+    list_url = reverse("management:planning-list")
+    url = reverse("management:planning-cycle-create")
     page = client.get(url)
     assert page.status_code == 200
     assert page.context["cancel_url"] == list_url
@@ -60,9 +56,9 @@ def test_new_cycle_stays_in_the_entry_area(client, navigation_case, unit, perspe
     assert saved.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-NAV")
     assert set(created.plans.values_list("kind", "unit")) == {("STRATEGIC", None), ("TACTICAL", unit.pk)}
-    plan = created.plans.get(kind="TACTICAL" if area == "tactical" else "STRATEGIC")
+    plan = created.plans.get(kind="STRATEGIC")
     assert urlsplit(without_analysis(saved.url)).path == reverse(
-        f"management:planning-{area}-detail", args=[plan.pk]
+        "management:planning-strategy-detail", args=[plan.pk]
     )
     opened = client.get(saved.url)
     assert opened.status_code == 200
@@ -71,28 +67,20 @@ def test_new_cycle_stays_in_the_entry_area(client, navigation_case, unit, perspe
 
 @pytest.mark.parametrize("target", ["cycle", "profile"])
 @pytest.mark.parametrize(
-    ("kind", "requested", "expected"),
-    [
-        ("STRATEGIC", "tactical", "strategy"),
-        ("TACTICAL", "strategy", "tactical"),
-        ("CONSOLIDATED", "strategy", "strategy"),
-        ("CONSOLIDATED", "tactical", "tactical"),
-    ],
+    ("kind", "expected"),
+    [("STRATEGIC", "strategy"), ("TACTICAL", "tactical"), ("CONSOLIDATED", "strategy")],
 )
-def test_form_save_cancel_and_errors_keep_selected_plan(
-    client, navigation_case, target, kind, requested, expected
-):
+def test_form_save_cancel_and_errors_keep_selected_plan(client, navigation_case, target, kind, expected):
     manager, _, cycle = navigation_case
     if kind == "CONSOLIDATED":
         cycle = configure_plan_organization(cycle, manager, "CONSOLIDATED")
     plan = _tactical_plan(cycle) if kind == "TACTICAL" else cycle.plans.get(kind=kind)
-    url = form_url(cycle, target, plan=plan.pk, perspective=requested, q="retained", year="2026")
+    url = form_url(cycle, target, plan=plan.pk, q="retained", year="2026")
     page = client.get(url)
     assert page.status_code == 200
     return_url = page.context["cancel_url"]
     assert urlsplit(return_url).path == reverse(f"management:planning-{expected}-detail", args=[plan.pk])
     assert parse_qs(urlsplit(return_url).query) == {"tab": ["overview"], "q": ["retained"], "year": ["2026"]}
-    assert page.wsgi_request.planning_perspective == expected
     data = payload(page.context["form"])
     invalid = client.post(
         url, data | ({"title": ""} if target == "cycle" else {"minimum_tactical_months": "bad"})
@@ -116,7 +104,7 @@ def test_historical_revision_and_revision_only_context_are_retained(client, navi
     ICTPlanRevision.objects.filter(pk=historical.pk).update(state="SUPERSEDED")
     historical.refresh_from_db()
     _revision(plan, foundation, manager, predecessor=historical)
-    url = form_url(cycle, target, revision=historical.pk, perspective="tactical")
+    url = form_url(cycle, target, revision=historical.pk)
     page = client.get(url)
     assert page.status_code == 200
     destination = page.context["cancel_url"]
@@ -127,16 +115,14 @@ def test_historical_revision_and_revision_only_context_are_retained(client, navi
     opened = client.get(destination)
     assert opened.status_code == 200
     assert opened.context["revision"].pk == historical.pk
-    assert opened.context["perspective"] == "tactical"
 
 
 @pytest.mark.parametrize("target", ["cycle", "profile"])
-@pytest.mark.parametrize("perspective", ["", "tactical"])
-def test_context_free_forms_return_to_the_requested_list(client, navigation_case, target, perspective):
+def test_context_free_forms_return_to_the_planning_list(client, navigation_case, target):
     _, _, cycle = navigation_case
-    url = form_url(cycle, target, perspective=perspective)
+    url = form_url(cycle, target)
     page = client.get(url)
-    expected = reverse("management:planning-tactical-list" if perspective else "management:planning-list")
+    expected = reverse("management:planning-list")
     assert page.context["cancel_url"] == expected
     assert without_analysis(client.post(url, payload(page.context["form"])).url) == expected
 
@@ -229,7 +215,7 @@ def test_switching_plan_organization_returns_to_the_replacement_plan(client, nav
     if mode == "CONSOLIDATED":
         cycle = configure_plan_organization(cycle, manager, mode)
     plan = _tactical_plan(cycle) if mode == "SEPARATE" else cycle.plans.get(kind="CONSOLIDATED")
-    url = form_url(cycle, "cycle", plan=plan.pk, perspective="tactical")
+    url = form_url(cycle, "cycle", plan=plan.pk)
     page = client.get(url)
     new_mode = "SEPARATE" if mode == "CONSOLIDATED" else "CONSOLIDATED"
     saved = client.post(url, payload(page.context["form"]) | {"plan_organization": new_mode})
@@ -237,6 +223,5 @@ def test_switching_plan_organization_returns_to_the_replacement_plan(client, nav
     opened = client.get(saved.url)
     assert opened.status_code == 200
     # An organization-wide cycle starts without tactical plans, so the strategy plan replaces it.
-    assert opened.context["perspective"] == ("strategy" if new_mode == "SEPARATE" else "tactical")
     assert opened.context["focused_plan"].pk != plan.pk
     assert opened.context["focused_plan"].kind == ("STRATEGIC" if new_mode == "SEPARATE" else "CONSOLIDATED")

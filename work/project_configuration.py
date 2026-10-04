@@ -158,7 +158,7 @@ def planning_issues(project):
     try:
         pdca.require_project(project)
     except ValidationError as exc:
-        planning_url = reverse("management:planning-tactical-list")
+        planning_url = reverse("management:planning-list")
         # Only an unlinked project gets the "link it" hint; linked ones fail on scope or authorization.
         hint = (
             []

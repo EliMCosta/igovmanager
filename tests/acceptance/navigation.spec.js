@@ -152,9 +152,10 @@ test("planning provides local navigation and six workspace areas", async ({
   page,
 }) => {
   await login(page, "bruno.governanca");
-  await page.goto("/manage/management/strategy/?scope_content=institutional");
+  await page.goto("/manage/management/strategy/");
   const localNavigation = page.locator(".module-navigation-desktop");
-  await expect(localNavigation.getByRole("link", { name: "Cycles and plans" })).toBeVisible();
+  await expect(localNavigation.getByRole("link", { name: "Cycles", exact: true })).toBeVisible();
+  await expect(localNavigation.getByRole("link", { name: "Demands and value" })).toBeVisible();
   await expect(
     localNavigation.getByRole("link", { name: "Strategic IT objectives" }),
   ).toBeVisible();
@@ -234,7 +235,7 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
   page,
 }) => {
   await login(page, "operator.local");
-  await page.goto("/manage/management/strategy/?scope_content=institutional");
+  await page.goto("/manage/management/strategy/");
   const cycleUrl = await page
     .getByRole("link", { name: /ACE-PLAN-2026/ })
     .first()

@@ -39097,3 +39097,33 @@ msgstr[1] "%(count)d tarefas estão bloqueadas."
 
 msgid "Remove this record?"
 msgstr "Remover este registro?"
+
+msgid "Cycles"
+msgstr "Ciclos"
+
+msgid "Each cycle holds the IT strategy and the tactical plans that deliver it."
+msgstr "Cada ciclo reúne a estratégia de TI e os planos táticos que a executam."
+
+msgid "Plans"
+msgstr "Planos"
+
+msgid "No plan in this scope."
+msgstr "Nenhum plano neste escopo."
+
+msgid "No planning cycle matches the filters."
+msgstr "Nenhum ciclo de planejamento corresponde aos filtros."
+
+msgid "Plan status"
+msgstr "Situação do plano"
+
+msgid "No approved revision"
+msgstr "Sem revisão aprovada"
+
+msgid "No revision yet"
+msgstr "Ainda sem revisão"
+
+msgid "cycles with an approved plan"
+msgstr "ciclos com plano aprovado"
+
+msgid "cycles needing attention"
+msgstr "ciclos que requerem atenção"

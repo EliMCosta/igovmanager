@@ -22,8 +22,7 @@
 
 <section class="panel mb-4">
 {% if focused_plan.kind == 'CONSOLIDATED' %}
-<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %} <a href="{% scope_link %}{{ other_workspace_url }}{% endscope_link %}">{% if perspective == 'tactical' %}{% translate "IT strategy" %}{% else %}{% translate "Tactical planning" %}{% endif %}</a>
-</p>
+<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>
 {% endif %}
 {% if linked_strategy_url %}
 <p>{% translate "Aligned strategy" %}: <a href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{{ revision.strategic_plan_revision.plan.code }} · {{ revision.strategic_plan_revision.semver }}</a> · {{ revision.strategic_plan_revision.get_state_display }}</p>

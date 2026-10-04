@@ -488,7 +488,6 @@ def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
     opened = client.get(href, follow=True)
     assert opened.status_code == 200
     assert opened.context["focused_plan"].pk == plan.pk
-    assert opened.wsgi_request.planning_perspective == "tactical"
 
 
 @pytest.mark.django_db

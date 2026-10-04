@@ -375,7 +375,7 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
     assert portfolio_issues(project, actor) == []
     issues = planning_issues(project)
     assert issues
-    assert all(issue.url == reverse("management:planning-tactical-list") for issue in issues)
+    assert all(issue.url == reverse("management:planning-list") for issue in issues)
     assert "A planning manager can link this project" in str(issues[0])
     client.force_login(actor)
     body = without_analysis_html(

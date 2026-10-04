@@ -2457,7 +2457,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -2560,7 +2560,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -2643,7 +2643,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -2728,7 +2728,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -2811,7 +2811,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -3544,7 +3544,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -3673,7 +3673,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -3707,7 +3707,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -3790,7 +3790,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -3877,7 +3877,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -3964,7 +3964,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -4121,8 +4121,8 @@
       ],
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -4251,8 +4251,8 @@
       "completion_evidence": "Tactical objectives, indicators, goals and actions. Verify the saved record and its source evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -4285,8 +4285,8 @@
       "completion_evidence": "Resource commitments and assurance. Verify the saved record and its source evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -4368,8 +4368,8 @@
       "completion_evidence": "Submitted tactical plan. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -4455,8 +4455,8 @@
       "completion_evidence": "Final plan approval or return. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -4540,8 +4540,8 @@
       "completion_evidence": "Effective frozen plan and queued artifacts. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -5230,8 +5230,8 @@
       ],
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -5343,8 +5343,8 @@
       "completion_evidence": "Assurance assessment. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -5426,8 +5426,8 @@
       "completion_evidence": "Completed current assessment. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -5509,8 +5509,8 @@
       "completion_evidence": "Resource allocation with lineage. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -5592,8 +5592,8 @@
       "completion_evidence": "Plan readiness result. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -9350,8 +9350,8 @@
       ],
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -9469,8 +9469,8 @@
       "completion_evidence": "Handover ownership and support requirements. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -9554,8 +9554,8 @@
       "completion_evidence": "Delivery readiness result. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -9639,8 +9639,8 @@
       "completion_evidence": "Accepted operational responsibility. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -12398,7 +12398,7 @@
       ],
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -12505,7 +12505,7 @@
       "completion_evidence": "Supply terms and contract ceiling. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -12588,7 +12588,7 @@
       "completion_evidence": "Validated execution context. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -12760,7 +12760,7 @@
       "completion_evidence": "Linked reversal event. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -12843,7 +12843,7 @@
       "completion_evidence": "Net acquisition position. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -21145,7 +21145,7 @@
       ],
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Execution authorization",
           "args": []
         }
@@ -21256,7 +21256,7 @@
       "completion_evidence": "Urgent authorization request. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Execution authorization",
           "args": []
         }
@@ -21339,7 +21339,7 @@
       "completion_evidence": "Approved or rejected authorization. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Execution authorization",
           "args": []
         }
@@ -21422,7 +21422,7 @@
       "completion_evidence": "Matching valid authorization check. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Execution authorization",
           "args": []
         }
@@ -21505,7 +21505,7 @@
       "completion_evidence": "Regularized planning coverage. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Execution authorization",
           "args": []
         }
@@ -25143,7 +25143,7 @@
       "destinations": [
         {
           "route": "management:planning-list",
-          "label": "IT strategy",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -25225,8 +25225,8 @@
       "completion_evidence": "Appraisal or return on that content. Verify the resulting source record and its recorded evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
-          "label": "Tactical planning",
+          "route": "management:planning-list",
+          "label": "IT planning",
           "args": []
         }
       ],
@@ -31443,7 +31443,7 @@
       "completion_evidence": "Provisional receipt event. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -31477,7 +31477,7 @@
       "completion_evidence": "Definitive acceptance event. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }
@@ -31511,7 +31511,7 @@
       "completion_evidence": "Operational acquisition event. Retain the source record and supporting evidence.",
       "destinations": [
         {
-          "route": "management:planning-tactical-list",
+          "route": "management:planning-list",
           "label": "Tactical acquisition commitments",
           "args": []
         }

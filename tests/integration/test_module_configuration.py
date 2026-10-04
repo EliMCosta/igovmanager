@@ -438,3 +438,29 @@ def test_module_labels_follow_the_active_language():
         assert str(MODULES["ppm"].label) == "Programas y carteras"
     with translation.override("pt-br"):
         assert str(MODULES["ppm"].label) == "Programas e portfólios"
+
+
+@pytest.mark.django_db
+def test_disabled_tactical_planning_becomes_the_demand_register_switch():
+    from importlib import import_module
+
+    from django.apps import apps
+
+    migration = import_module("core.migrations.0013_merge_tactical_planning_module")
+    configuration = ModuleConfiguration.objects.create(disabled_keys=["risks"])
+    # The retired key no longer validates, so store it as an older release did.
+    ModuleConfiguration.objects.filter(pk=configuration.pk).update(
+        disabled_keys=["risks", "tactical-planning"]
+    )
+    migration.forwards(apps, None)
+    configuration.refresh_from_db()
+    assert configuration.disabled_keys == ["planning-demands", "risks"]
+    assert not ModuleAvailability(configuration.disabled_keys).route_enabled(
+        "management:planning-value-create"
+    )
+    assert ModuleAvailability(configuration.disabled_keys).route_enabled(
+        "management:planning-tactical-detail"
+    )
+    migration.backwards(apps, None)
+    configuration.refresh_from_db()
+    assert configuration.disabled_keys == ["risks", "tactical-planning"]

@@ -450,7 +450,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">Guiding documents<",
         ">Decisions and supervision<",
         ">Organization<",
-        ">IT strategy<",
+        ">IT planning<",
         ">Risks<",
         ">Contracts<",
         '<span class="sidebar-label">Operation</span>',

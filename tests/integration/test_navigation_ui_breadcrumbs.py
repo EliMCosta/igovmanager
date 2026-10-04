@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from django.template.loader import render_to_string
@@ -50,7 +50,7 @@ def test_planning_uses_one_navigation_entry_for_cycles_and_objectives(route_name
     assert "Strategic IT objectives" not in sidebar
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
     breadcrumbs = _breadcrumbs(body)
-    assert "IT strategy" in breadcrumbs
+    assert "IT planning" in breadcrumbs
     if route_name.startswith("management:objective"):
         assert "Strategic IT objectives" in breadcrumbs
 
@@ -130,8 +130,9 @@ def test_compliance_horizontal_navigation_is_removed():
 def test_planning_local_navigation_connects_cycles_and_objectives():
     body = _render_management_base("management:objective-list")
 
-    assert 'aria-label="Navigation for Planning"' in body
-    assert f'href="{reverse("management:planning-list")}">Cycles and plans</a>' in body
+    assert 'aria-label="Navigation for IT planning"' in body
+    assert f'href="{reverse("management:planning-list")}">Cycles</a>' in body
+    assert f'href="{reverse("management:planning-value-list", args=["needs"])}">Demands and value</a>' in body
     assert (
         f'class="active" aria-current="page" href="{reverse("management:objective-list")}">'
         "Strategic IT objectives</a>"
@@ -139,44 +140,43 @@ def test_planning_local_navigation_connects_cycles_and_objectives():
     assert '<details class="module-navigation-mobile">' in body
 
 
+PLAN_ID = UUID("00000000-0000-4000-8000-000000000001")
+
+
 @pytest.mark.parametrize(
-    ("route_name", "kwargs", "perspective", "current"),
+    ("route_name", "kwargs", "current"),
     [
-        ("planning-tactical-list", {}, "", "tactical-planning"),
-        ("planning-tactical-detail", {"plan_pk": uuid4()}, "", "tactical-planning"),
-        ("planning-cycle-edit", {"pk": uuid4()}, "tactical", "tactical-planning"),
-        ("planning-value-list", {"kind": "needs"}, "", "planning-value"),
-        ("planning-value-list", {"kind": "streams"}, "", "planning-value"),
-        ("planning-value-detail", {"kind": "needs", "pk": uuid4()}, "", "planning-value"),
-        ("planning-value-create", {"kind": "needs"}, "", "planning-value"),
+        ("planning-strategy-detail", {"plan_pk": PLAN_ID}, "planning-cycles"),
+        ("planning-tactical-detail", {"plan_pk": PLAN_ID}, "planning-cycles"),
+        ("planning-cycle-edit", {"pk": PLAN_ID}, "planning-cycles"),
+        ("planning-value-list", {"kind": "needs"}, "planning-value"),
+        ("planning-value-list", {"kind": "streams"}, "planning-value"),
+        ("planning-value-detail", {"kind": "needs", "pk": PLAN_ID}, "planning-value"),
+        ("planning-value-create", {"kind": "needs"}, "planning-value"),
     ],
 )
-def test_tactical_navigation_keeps_plans_and_needs_in_the_tactical_workspace(
-    route_name, kwargs, perspective, current
-):
+def test_strategy_tactics_and_demands_share_one_planning_navigation(route_name, kwargs, current):
     from core.module_access import ModuleAvailability
 
     request = _request_for(f"management:{route_name}", kwargs=kwargs)
-    request.planning_perspective = perspective
     request.module_availability = ModuleAvailability()
-    navigation = management_navigation_state(request)["local_navigation"]
-    links = navigation["primary"]
+    state = management_navigation_state(request)
+    assert state["item"] == "planning"
+    links = state["local_navigation"]["primary"]
     assert [link["url"] for link in links] == [
-        reverse("management:planning-tactical-list"),
+        reverse("management:planning-list"),
+        reverse("management:objective-list"),
         reverse("management:planning-value-list", args=["needs"]),
     ]
     assert [link["key"] for link in links if link["active"]] == [current]
     assert [link["key"] for link in links if link["mobile_current"]] == [current]
-    body = render_to_string("management/_local_navigation.html", {"navigation": navigation})
+    body = render_to_string("management/_local_navigation.html", {"navigation": state["local_navigation"]})
     assert "Demands and value" in body
-    assert "Strategic IT objectives" not in body
     assert body.count('aria-current="page"') == 2  # Desktop and mobile each identify one destination.
 
-    for disabled in ("tactical-planning", "planning-cycles"):
-        availability = ModuleAvailability([disabled])
-        assert all(not availability.url_enabled(link["url"]) for link in links)
-        request.module_availability = availability
-        assert not management_navigation_state(request)["local_navigation"]["primary"]
+    request.module_availability = ModuleAvailability(["planning-demands"])
+    remaining = management_navigation_state(request)["local_navigation"]["primary"]
+    assert [link["key"] for link in remaining] == ["planning-cycles", "planning-objectives"]
 
 
 @pytest.mark.parametrize(

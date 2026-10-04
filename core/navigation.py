@@ -45,7 +45,8 @@ def current_management_link(link: str) -> str:
     if not suffix or segments[0] in {"ict-objectives", "objective-alignments"}:
         base = reverse("management:planning-list")
     else:
-        base = reverse("management:planning-tactical-list")
+        # The planning record pages still live under the retired tactical list's prefix.
+        base = reverse("management:planning-cycle-create").removesuffix("create/")
     return urlunsplit(("", "", base + suffix, parts.query, parts.fragment))
 
 
@@ -123,14 +124,7 @@ ITEMS = {
         for section in OVERVIEW_SECTIONS
     },
     "planning": NavigationItem(
-        "planning", gettext_lazy("IT strategy"), "management:planning-list", "management", icon="target"
-    ),
-    "tactical-planning": NavigationItem(
-        "tactical-planning",
-        gettext_lazy("Tactical planning"),
-        "management:planning-tactical-list",
-        "management",
-        icon="calendar",
+        "planning", gettext_lazy("IT planning"), "management:planning-list", "management", icon="target"
     ),
     "finance": NavigationItem(
         "finance",
@@ -418,7 +412,6 @@ READ_RULES = {
     "planning": _GOVERNANCE_READ,
     "planning-cycles": _GOVERNANCE_READ,
     "planning-objectives": _GOVERNANCE_READ,
-    "tactical-planning": _GOVERNANCE_READ,
     "planning-value": _read(_CODE.PLANNING_MANAGE, _CODE.PLANNING_CONTRIBUTE),
     "finance": _read(_CODE.BUDGET_MANAGE),
     "service-management": _read(
@@ -754,28 +747,15 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
     if item == "planning":
         return {
-            "label": gettext("Planning"),
+            "label": ITEMS[item].label,
             "primary": [
                 _local_link(
                     "planning-cycles",
                     item_key="planning",
-                    label=gettext("Cycles and plans"),
-                    active=local_item != "planning-objectives",
+                    label=gettext("Cycles"),
+                    active=local_item not in {"planning-objectives", "planning-value"},
                 ),
                 _local_link("planning-objectives", active=local_item == "planning-objectives"),
-            ],
-            "secondary": [],
-        }
-
-    if item == "tactical-planning":
-        return {
-            "label": gettext("Tactical planning"),
-            "primary": [
-                _local_link(
-                    "tactical-planning",
-                    label=gettext("Cycles and plans"),
-                    active=local_item != "planning-value",
-                ),
                 _local_link("planning-value", active=local_item == "planning-value", url_args=("needs",)),
             ],
             "secondary": [],
@@ -970,8 +950,6 @@ def management_navigation_state(
         return _empty_state()
 
     item = ITEMS[owner.item]
-    if owner.item == "planning" and getattr(request, "planning_perspective", "") == "tactical":
-        item = ITEMS["tactical-planning"]
     nav_section = "" if item.pinned else (item.section or "")
     state = {
         "section": item.section or "",

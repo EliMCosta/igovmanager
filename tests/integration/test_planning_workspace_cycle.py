@@ -58,15 +58,16 @@ planning_case = _fixture_planning_case
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("perspective,section", [("strategy", "strategy"), ("tactical", "actions")])
+@pytest.mark.parametrize("route", ["strategy", "tactical"])
 @pytest.mark.parametrize("state", ["DRAFT", "APPROVED"])
-def test_open_revision_from_overview_displays_plan(client, planning_case, perspective, section, state):
+def test_open_revision_from_overview_displays_plan(client, planning_case, route, state):
     from tests.support.frontend import Elements
 
     manager, _, _, _, _, revision, _ = planning_case
     type(revision).objects.filter(pk=revision.pk).update(state=state)
     client.force_login(manager)
-    url = reverse(f"management:planning-{perspective}-detail", args=[revision.plan_id])
+    # A consolidated plan opens from either detail route and starts on its strategy section.
+    url = reverse(f"management:planning-{route}-detail", args=[revision.plan_id])
     overview = client.get(url, {"tab": "overview", "revision": str(revision.pk), "q": "retained"})
     assert overview.status_code == 200
     # Submit the rendered revision selector, including its hidden navigation fields.
@@ -87,7 +88,7 @@ def test_open_revision_from_overview_displays_plan(client, planning_case, perspe
     assert opened.status_code == 200
     assert opened.context["revision"].pk == revision.pk
     assert opened.context["tab"] == "plan"
-    assert opened.context["section"] == section
+    assert opened.context["section"] == "strategy"
     assert ("q", "retained") in opened.context["list_filters"]
     assert "management/_planning_plan.html" in [template.name for template in opened.templates]
 

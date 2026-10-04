@@ -15,7 +15,7 @@ from core.permissions import (
     permitted_unit_ids,
     scope_queryset,
 )
-from core.unit_scope import active_unit_scope, partition_query, remember_collection
+from core.unit_scope import active_unit_scope
 from governance.models import (
     PlanningCycle,
     PlanningDemand,
@@ -175,10 +175,10 @@ def planning_cycles_for_units(user, unit_ids, scope):
         if unit_ids:
             authorization |= Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=unit_ids)
         authorized = queryset.filter(authorization).distinct()
-    if scope is not None:
-        remember_collection(authorized, "covered_units", "planning")
+    if scope is not None and scope.unit_ids is not None:
+        # Organization-wide cycles frame every unit's plans, so they stay beside the selected units' cycles.
         authorized = authorized.filter(
-            partition_query(scope, "covered_units", "planning", scope.content)
+            Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=scope.unit_ids)
         ).distinct()
     return authorized
 

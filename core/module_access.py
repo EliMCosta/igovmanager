@@ -58,6 +58,8 @@ def _catalog():
                         LOCAL_ITEMS["planning-objectives"].label,
                         LOCAL_ITEMS["planning-objectives"].url_name,
                     ),
+                    # The demand register lists one kind per page, so it has no argument-free entry.
+                    ("planning-demands", LOCAL_ITEMS["planning-value"].label, ""),
                 ),
                 "contracts": (
                     ("contracts-register", gettext_lazy("Contracts"), item.url_name),
@@ -132,7 +134,7 @@ def html_requirements(namespace, name):
     key = owner.local_item or owner.item
     key = {
         "planning": "planning-cycles",
-        "planning-value": "tactical-planning",
+        "planning-value": "planning-demands",
         "contracts": "contracts-register",
         "publications": "publications-register",
         "exports": "exports-contracts",
@@ -153,7 +155,8 @@ def html_requirements(namespace, name):
     if key not in MODULES:
         raise ImproperlyConfigured(gettext("Unknown module: {value0}").format(value0=f"{key}"))
     requirements = (key,)
-    if key == "tactical-planning":
+    if key == "planning-demands":
+        # Demands become plan needs through cycle campaigns.
         requirements += ("planning-cycles",)
     if namespace == "compliance":
         requirements += ("compliance",)

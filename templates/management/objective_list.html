@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
 {% load i18n %}{% load govtic %}
-{% block title %}{% translate "Strategic ICT Goals" %}{% endblock %}
+{% block title %}{% translate "Strategic IT objectives" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "IT strategy" %}</span>
-    <h1 id="management-objective-list-heading">{% translate "Strategic ICT Goals" %}</h1>
+    <span class="page-header-eyebrow">{% translate "IT planning" %}</span>
+    <h1 id="management-objective-list-heading">{% translate "Strategic IT objectives" %}</h1>
     <p class="page-header-description">{% translate "Catalog of approved definitions and formal monitoring of IT strategic objectives." %}</p>
   </div>
 </header>
@@ -34,7 +34,7 @@
           {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' item.pk %}{% endscope_link %}">{{ item.display_definition.title }}</a>{% endmodule_link %}
         </td>
         <td>
-          {% record_coverage item %}
+          {% if item.unit_id %}{{ item.unit.code }}{% else %}<span class="ui-badge ui-tone-info">{% translate "Institutional" %}</span>{% endif %}
         </td>
         <td>{{ item.display_definition.owner.get_full_name|default:item.display_definition.owner.username }}</td>
         <td>{{ item.progress_percent }}%</td>

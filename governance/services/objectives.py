@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import date
 
 from django.db.models import Count, DateField, Exists, OuterRef, Prefetch, Q, Subquery
 from django.utils import timezone
 
-from core.permissions import apply_active_unit_scope
-from core.unit_scope import apply_analysis_scope, authorization_only, collection_scope
+from core.unit_scope import active_unit_scope, apply_analysis_scope, authorization_only, collection_scope
 from governance.models import (
     ICTPlanRevisionState,
     ICTStrategicObjective,
@@ -104,7 +104,9 @@ def objective_catalog(
     queryset = ICTStrategicObjective.objects.select_related("unit", "last_monitoring_period")
     definitions = _definition_queryset(user)
     queryset = queryset.filter(pk__in=definitions.values("objective_id"))
-    queryset = apply_active_unit_scope(queryset, user)
+    if (scope := active_unit_scope(user)) is not None:
+        # Organization-wide objectives guide every unit, so they stay beside the selected units' own.
+        queryset = queryset.filter(replace(scope, content="local", includes_institutional=True).query())
     if identities is not None:
         ids = [item.pk for item in identities]
         queryset = queryset.filter(pk__in=ids)

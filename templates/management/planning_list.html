@@ -1,45 +1,58 @@
 {% extends "management/base.html" %}
 {% load i18n govtic %}
-{% block title %}{{ workspace_title }}{% endblock %}
+{% block title %}{% translate "IT planning" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ workspace_group }}</span>
-    <h1>{{ workspace_title }}</h1>
-    <p class="page-header-description">{{ workspace_description }}</p>
+    <span class="page-header-eyebrow">{% translate "Management" %}</span>
+    <h1 id="planning-cycle-list-heading">{% translate "IT planning" %}</h1>
+    <p class="page-header-description">{% translate "Each cycle holds the IT strategy and the tactical plans that deliver it." %}</p>
   </div>
-  <div class="page-header-actions">
-    {% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% if perspective == 'tactical' %}?perspective=tactical{% endif %}{% endscope_link %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}
-  </div>
+  {% if can_create and cycles %}<div class="page-header-actions">
+    {% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% endscope_link %}">{% translate "New Cycle" %}</a>{% endmodule_link %}
+  </div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_list_filters.html" %}
-<div class="grid grid-cols-12 gap-4">
-{% for plan in plans %}<section class="panel col-span-12 lg:col-span-6">
-  <span class="service-type">{{ plan.get_kind_display }}</span>
-  <h2><a href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.code }} — {{ plan.title }}</a></h2>
-  <p>{{ plan.cycle.get_scope_display }} · {{ plan.cycle.code }}{% if plan.unit %} · {% translate "Unit" %}: {{ plan.unit.name }}{% endif %}
-  </p>
-  {% if plan.display_revision %}
-  <p>{{ plan.display_revision.start_date|date:"SHORT_DATE_FORMAT" }} — {{ plan.display_revision.end_date|date:"SHORT_DATE_FORMAT" }} · {{ plan.display_revision.get_state_display }}</p>
-  {% else %}
-  <p>{% translate "No version approved." %}</p>
-  {% endif %}
-  {% if plan.kind == 'CONSOLIDATED' %}
-  <p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>
-  {% endif %}
-  {% for related in plan.related_plans %}
-  <p>
-    <a href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display }} · {{ related.code }}</a>{% if related.unit %} · {{ related.unit.name }}{% endif %} · {% if related.current_revision %}{{ related.current_revision.get_state_display }}{% else %}{% translate "No version approved." %}{% endif %}
-  </p>
-  {% endfor %}
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{% translate "Open Panel →" %}</a>
-</section>
-{% empty %}
-<div class="col-span-12">
-{% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle is available in its scope.") message=_("Adjust or clear the filters to see more results.") %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New Cycle") %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") %}{% endif %}
-</div>
-{% endfor %}
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table align-middle" aria-labelledby="planning-cycle-list-heading">
+    <thead>
+      <tr>
+        <th>{% translate "Cycle" %}</th>
+        <th>{% translate "Coverage" %}</th>
+        <th>{% translate "Plans" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for cycle in cycles %}
+      <tr>
+        <td>
+          <a href="{% scope_link %}{{ cycle.workspace_url }}{% endscope_link %}"><strong>{{ cycle.code }}</strong> — {{ cycle.title }}</a>
+          {% if not cycle.active %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
+        </td>
+        <td>
+          {% if cycle.scope == "INSTITUTIONAL" %}<span class="ui-badge ui-tone-info">{% translate "Institutional" %}</span>{% else %}{% for unit in cycle.covered_units.all %}{{ unit.code }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+        </td>
+        <td>
+          <div class="detail-header-meta">
+            {% for plan in cycle.plan_rows %}
+            <span><a class="ui-chip" href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.get_kind_display }}{% if plan.unit %} · {{ plan.unit.code }}{% endif %}</a>
+              <span class="ui-badge ui-tone-{{ plan.display_state|default:'secondary'|status_class }}">{{ plan.display_state_label }}</span>{% if plan.display_start %} <span class="text-muted">{{ plan.display_start|date:"Y" }}–{{ plan.display_end|date:"Y" }}</span>{% endif %}</span>
+            {% empty %}
+            <span class="text-muted">{% translate "No plan in this scope." %}</span>
+            {% endfor %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="3">
+          {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New Cycle") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}

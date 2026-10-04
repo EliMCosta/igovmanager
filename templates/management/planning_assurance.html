@@ -13,7 +13,7 @@
   </div>
 </header>
 <div class="flex flex-wrap gap-3 mb-4">
-  {% if can_configure_authority %}<a href="{% scope_link %}{% url 'management:planning-authority' revision.plan_id %}?revision={{ revision.pk }}{% if request.GET.perspective %}&amp;perspective={{ request.GET.perspective|urlencode }}{% endif %}{% endscope_link %}">{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</a>{% else %}<span>{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</span>{% endif %}<span>{% translate "Committee" %}: {{ revision.plan.cycle.appraisal_body|default:'—' }}</span><a href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Enterprise architecture" %}</a>
+  {% if can_configure_authority %}<a href="{% scope_link %}{% url 'management:planning-authority' revision.plan_id %}?revision={{ revision.pk }}{% endscope_link %}">{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</a>{% else %}<span>{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</span>{% endif %}<span>{% translate "Committee" %}: {{ revision.plan.cycle.appraisal_body|default:'—' }}</span><a href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Enterprise architecture" %}</a>
 </div>
 <dl class="detail-grid mb-4">
   <div>

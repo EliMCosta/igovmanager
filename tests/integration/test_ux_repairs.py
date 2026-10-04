@@ -80,8 +80,7 @@ def test_notification_open_falls_back_to_list_for_unsafe_or_empty_link(client, u
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
-@pytest.mark.parametrize("perspective", ["strategy", "tactical"])
-def test_monitoring_context_survives_forms_and_failed_submission(client, planning_case, perspective):
+def test_monitoring_context_survives_forms_and_failed_submission(client, planning_case):
     from governance.services.planning import submit_plan_revision
 
     manager, approver, _, _, _, revision, action = planning_case
@@ -91,25 +90,19 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     client.force_login(manager)
     response = client.get(
         reverse("management:planning-monitoring-detail", args=[period.pk]),
-        {"perspective": perspective, "mine": "1"},
+        {"mine": "1"},
     )
     assert response.status_code == 200
-    assert (
-        f"/{'management/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
-        in response.context["back_url"]
-    )
+    plan_path = f"/plans/{revision.plan_id}/"
+    assert plan_path in response.context["back_url"]
     assert "Required updates are still pending" in without_analysis_html(response.content.decode())
     pdca = client.get(
         reverse("management:planning-pdca", args=[revision.pk]),
-        {"period": period.pk, "perspective": perspective},
+        {"period": period.pk},
     )
     assert pdca.status_code == 200
-    assert pdca.context["perspective"] == perspective
-    assert f"perspective={perspective}" in pdca.context["monitoring_query"]
-    assert (
-        f"/{'management/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
-        in pdca.context["back_url"]
-    )
+    assert f"plan={revision.plan_id}" in pdca.context["monitoring_query"]
+    assert plan_path in pdca.context["back_url"]
 
     row = next(g for g in response.context["monitoring_groups"] if g["kind"] == "action")["rows"][0]
     assert row["editable"]
@@ -117,7 +110,7 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     assert form_response.status_code == 200
     assert str(form_response.context["form"]["action"].value()) == str(action.pk)
     params = parse_qs(urlsplit(form_response.context["cancel_url"]).query)
-    assert params["perspective"] == [perspective] and params["mine"] == ["1"]
+    assert params["plan"] == [str(revision.plan_id)] and params["mine"] == ["1"]
     invalid = client.post(row["url"], {})
     assert invalid.status_code == 200
     assert invalid.context["form"].errors
@@ -129,7 +122,7 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     )
     submitted = client.post(submit_url, {"recorder": approver.pk})
     assert submitted.status_code == 302
-    assert parse_qs(urlsplit(without_analysis(submitted.url)).query)["perspective"] == [perspective]
+    assert parse_qs(urlsplit(without_analysis(submitted.url)).query)["plan"] == [str(revision.plan_id)]
     period.refresh_from_db()
     assert period.state == "OPEN"
 
@@ -278,11 +271,13 @@ def test_monitoring_closure_states_and_assigned_recorder(client, planning_case):
         assert expected in without_analysis_html(response.content.decode())
         assert f'href="{decide}?' not in without_analysis_html(response.content.decode())
     client.force_login(approver)
-    response = client.get(detail, {"perspective": "strategy"})
+    response = client.get(detail)
     assert f'href="{decide}?' in without_analysis_html(response.content.decode())
-    response = client.get(decide, {"perspective": "strategy"})
+    response = client.get(decide)
     assert response.status_code == 200
-    assert parse_qs(urlsplit(response.context["cancel_url"]).query)["perspective"] == ["strategy"]
+    assert parse_qs(urlsplit(response.context["cancel_url"]).query)["revision"] == [
+        str(period.plan_revision_id)
+    ]
 
 
 @pytest.mark.django_db
@@ -346,25 +341,14 @@ def test_closed_need_preserves_review_and_reopening_actions(client, user_factory
         assert f'href="{urls["triage"]}"' in without_analysis_html(client.get(detail_url).content.decode())
 
 
-@pytest.mark.parametrize(
-    "kind,requested,expected",
-    [
-        ("STRATEGIC", "tactical", "strategy"),
-        ("TACTICAL", "strategy", "tactical"),
-        ("CONSOLIDATED", "strategy", "strategy"),
-        ("CONSOLIDATED", "tactical", "tactical"),
-        ("CONSOLIDATED", "invalid", "tactical"),
-    ],
-)
-def test_monitoring_context_uses_plan_kind(kind, requested, expected):
+def test_monitoring_context_identifies_the_plan_revision():
     from types import SimpleNamespace
 
     from governance.services.planning_workspace import monitoring_context
 
-    period = SimpleNamespace(
-        plan_revision_id="revision", plan_revision=SimpleNamespace(plan=SimpleNamespace(kind=kind, pk="plan"))
-    )
-    assert monitoring_context(period, perspective=requested)["perspective"] == expected
+    period = SimpleNamespace(plan_revision_id="revision", plan_revision=SimpleNamespace(plan_id="plan"))
+    assert monitoring_context(period) == {"revision": "revision", "plan": "plan"}
+    assert monitoring_context(period, mine=True)["mine"] == "1"
 
 
 @pytest.mark.django_db

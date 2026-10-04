@@ -61,7 +61,6 @@ def destination_allowed(actor, route):
         "management:grc-report-list": (cap.GOVERNANCE_MANAGE, cap.COMPLIANCE_VIEW),
         "management:indicator-list": (cap.INDICATORS_MANAGE, cap.INDICATORS_REVIEW),
         "management:planning-list": planning,
-        "management:planning-tactical-list": planning,
         "management:planning-value-list": planning,
         "management:ppm-dashboard": (cap.PROGRAMS_MANAGE, cap.MANAGEMENT_PORTFOLIOS_MANAGE),
         "management:process-list": processes,
