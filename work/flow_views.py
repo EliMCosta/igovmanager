@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance.management_views.common import global_capabilities_required
@@ -43,6 +44,8 @@ def flow_template_list(request):
         templates = templates.filter(flow_type=selected["flow_type"])
     if selected["active"] in {"0", "1"}:
         templates = templates.filter(active=selected["active"] == "1")
+    type_choices = [(code, item.label) for code, item in sorted(flow_types().items())]
+    active_choices = [("1", _("Active")), ("0", _("Inactive"))]
     rows = []
     for template in templates:
         definitions = flows.template_definitions(template)
@@ -57,8 +60,16 @@ def flow_template_list(request):
             "can_manage": can_manage_templates(request.user),
             "has_types": bool(flow_types()),
             "holidays": CalendarDay.objects.count(),
-            "selected": selected,
-            "types": [(code, item.label) for code, item in sorted(flow_types().items())],
+            **list_filter_context(
+                clear_url=reverse("management:flow-template-list"),
+                total=len(rows),
+                filter_id="flow-template-filters",
+                controls=[
+                    choice_filter("flow_type", _("Flow type"), selected["flow_type"], type_choices),
+                    choice_filter("active", _("Status"), selected["active"], active_choices),
+                ],
+                active_labels=[dict(type_choices).get(selected["flow_type"]), dict(active_choices).get(selected["active"])],
+            ),
         },
     )
 
@@ -184,10 +195,21 @@ def flow_calendar(request):
     days = CalendarDay.objects.all()
     if year.isdigit():
         days = days.filter(date__year=int(year))
+    page = Paginator(days, 60).get_page(request.GET.get("page"))
     return render(
         request,
         "management/flow_calendar.html",
-        {"form": form, "page_obj": Paginator(days, 60).get_page(request.GET.get("page")), "year": year},
+        {
+            "form": form,
+            "page_obj": page,
+            **list_filter_context(
+                clear_url=reverse("management:flow-calendar"),
+                total=page.paginator.count,
+                filter_id="flow-calendar-filters",
+                controls=[search_filter("year", _("Year"), year, wide=False)],
+                active_labels=[year if year.isdigit() else None],
+            ),
+        },
     )
 
 
@@ -327,15 +349,28 @@ def flow_run_list(request):
         runs = runs.filter(state=selected["state"])
     if selected["schedule"] in ScheduleStatus.values:
         runs = runs.filter(schedule_status=selected["schedule"])
+    page = Paginator(runs, PAGE_SIZE).get_page(request.GET.get("page"))
+    types = [(code, item.label) for code, item in sorted(flow_types().items())]
     return render(
         request,
         "management/flow_run_list.html",
         {
-            "page_obj": Paginator(runs, 30).get_page(request.GET.get("page")),
-            "selected": selected,
-            "types": [(code, item.label) for code, item in sorted(flow_types().items())],
-            "states": FlowRunState.choices,
-            "schedules": ScheduleStatus.choices,
+            "page_obj": page,
+            **list_filter_context(
+                clear_url=reverse("management:flow-run-list"),
+                total=page.paginator.count,
+                filter_id="flow-run-filters",
+                controls=[
+                    choice_filter("flow_type", _("Flow type"), selected["flow_type"], types),
+                    choice_filter("state", _("Status"), selected["state"], FlowRunState.choices),
+                    choice_filter("schedule", _("Schedule"), selected["schedule"], ScheduleStatus.choices),
+                ],
+                active_labels=[
+                    dict(types).get(selected["flow_type"]),
+                    dict(FlowRunState.choices).get(selected["state"]),
+                    dict(ScheduleStatus.choices).get(selected["schedule"]),
+                ],
+            ),
             "overdue_starts": flows.overdue_starts(request.user, limit=20),
         },
     )

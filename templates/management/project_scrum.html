@@ -55,6 +55,7 @@
 <section class="panel mb-4" aria-labelledby="velocity-title">
   <h3 id="velocity-title" class="text-base">{% translate "Velocity" %}</h3>
 <p>{% blocktranslate with average=velocity.average %}Average of {{ average }} story points completed per closed Sprint.{% endblocktranslate %}</p>
+<div data-scroll-region class="ui-table-scroll">
 <table class="ui-table">
   <thead>
     <tr>
@@ -75,6 +76,7 @@
   {% endfor %}
 </tbody>
 </table>
+</div>
 </section>
 {% endif %}
 {% for sprint in sprints %}

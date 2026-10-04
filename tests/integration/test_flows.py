@@ -245,6 +245,13 @@ def test_settings_and_run_views_are_guarded(client, manager, template, renewal, 
         ("flow-run-list", []),
     ]:
         assert client.get(reverse(f"management:{name}", args=args)).status_code == 200, name
+    run_detail = reverse("management:flow-run-detail", args=[run.pk])
+    for name in ("flow-template-list", "flow-calendar", "flow-run-list"):
+        assert 'class="filter-toolbar' in client.get(reverse(f"management:{name}")).content.decode(), name
+    client.force_login(manager)
+    listing = reverse("management:flow-run-list")
+    assert run_detail in client.get(listing, {"state": ""}).content.decode()
+    assert run_detail not in client.get(listing, {"state": FlowRunState.CANCELLED}).content.decode()
 
 
 def test_admin_builds_a_template_in_settings(client, user_factory, manager):

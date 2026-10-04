@@ -7,7 +7,7 @@
     <p>{% translate "Configurable flows in progress, projected from the actual progress of their steps." %}</p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% url 'management:task-list' %}">{% translate "Tasks" %}</a>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Tasks" %}</a>
   </div>
 </header>
 {% if overdue_starts %}
@@ -18,10 +18,7 @@
   </ul>
 </section>
 {% endif %}
-<form method="get" class="filter-bar"><label for="flow-type">{% translate "Flow type" %}</label><select id="flow-type" name="flow_type" class="ui-select"><option value="">{% translate "All" %}</option>{% for value, label in types %}<option value="{{ value }}"{% if selected.flow_type == value %}
-    selected{% endif %}>{{ label }}</option>{% endfor %}</select><label for="flow-state">{% translate "Status" %}</label><select id="flow-state" name="state" class="ui-select"><option value="all">{% translate "All" %}</option>{% for value, label in states %}<option value="{{ value }}"{% if selected.state == value %}
-    selected{% endif %}>{{ label }}</option>{% endfor %}</select><label for="flow-schedule">{% translate "Schedule" %}</label><select id="flow-schedule" name="schedule" class="ui-select"><option value="">{% translate "All" %}</option>{% for value, label in schedules %}<option value="{{ value }}"{% if selected.schedule == value %}
-    selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Filter" %}</button></form>
+{% include "management/_list_filters.html" %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table">
@@ -39,7 +36,7 @@
 {% for run in page_obj %}
 <tr>
   <td>
-    <a href="{% url 'management:flow-run-detail' run.pk %}">{{ run.subject_label }}</a>
+    <a class="record-link" href="{% scope_link %}{% url 'management:flow-run-detail' run.pk %}{% endscope_link %}">{{ run.subject_label }}</a>
   </td>
   <td>{{ run.template }}</td>
   <td>{{ run.unit|default:"—" }}</td>
@@ -49,9 +46,7 @@
     {% include "management/_flow_status_badge.html" %}
   </td>
 </tr>
-{% empty %}<tr><td colspan="6">{% translate "No flows in this view." %}</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No flows in this view.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No flows in this view.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div></section>
-<nav aria-label="{% translate 'Pagination' %}">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&flow_type={{ selected.flow_type|urlencode }}&state={{ selected.state|urlencode }}&schedule={{ selected.schedule|urlencode }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&flow_type={{ selected.flow_type|urlencode }}&state={{ selected.state|urlencode }}&schedule={{ selected.schedule|urlencode }}">{% translate "Next" %}</a>{% endif %}
-</nav>
+{% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}

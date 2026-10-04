@@ -12,6 +12,7 @@
   </div>
 </header>
 <form method="post" class="panel">{% csrf_token %}
+  <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table" aria-labelledby="notification-settings-heading">
     <thead>
       <tr>
@@ -32,6 +33,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   <button class="ui-button ui-button-primary mt-4">{% translate "Save" %}</button>
 </form>
 {% endblock %}

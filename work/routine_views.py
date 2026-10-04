@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.localization import organization_settings
+from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from governance.forms import StyledModelForm
@@ -103,13 +104,23 @@ def routine_list(request):
     selected_state = request.GET.get("state", "")
     if selected_state in dict(states):
         rows = rows.filter(state=selected_state)
+    query = request.GET.get("q", "")
+    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
         "management/routine_list.html",
         {
-            "page_obj": Paginator(rows, 30).get_page(request.GET.get("page")),
-            "states": states,
-            "selected_state": selected_state,
+            "page_obj": page,
+            **list_filter_context(
+                clear_url=reverse("management:routine-list"),
+                total=page.paginator.count,
+                filter_id="routine-filters",
+                controls=[
+                    search_filter("q", _("Search"), query),
+                    choice_filter("state", _("Status"), selected_state, states),
+                ],
+                active_labels=[_("search: “{value0}”").format(value0=query) if query else None, dict(states).get(selected_state)],
+            ),
             "can_create": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
         },
     )

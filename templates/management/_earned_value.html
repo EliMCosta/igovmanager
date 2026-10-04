@@ -3,6 +3,7 @@
   <h3 id="earned-value-title" class="text-base">{% translate "Earned value" %}</h3>
   <p class="small text-muted">{% blocktranslate with day=ev.status_date|date:"SHORT_DATE_FORMAT" %}Status date {{ day }}.{% endblocktranslate %} {% if ev.baseline %}{% blocktranslate with title=ev.baseline.title %}Planned value follows the baseline “{{ title }}”.{% endblocktranslate %}{% else %}{% translate "No baseline registered: planned value follows the current schedule." %}{% endif %}
   </p>
+  <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table">
     <tbody>
       <tr><th scope="row">{% translate "Budget at completion (BAC)" %}</th><td>{{ ev.budget|money }}</td></tr>
@@ -43,4 +44,5 @@
       </tr>
     </tbody>
   </table>
+  </div>
 </section>

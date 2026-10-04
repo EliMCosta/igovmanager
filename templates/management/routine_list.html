@@ -7,22 +7,20 @@
     <p>{% translate "Recurring work with a fixed calendar and traceable occurrences." %}</p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% url 'management:task-list' %}">{% translate "Tasks" %}</a>{% if can_create %}<a class="ui-button ui-button-primary" href="{% url 'management:routine-create' %}">{% translate "New routine" %}</a>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Tasks" %}</a>{% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:routine-create' %}{% endscope_link %}">{% translate "New routine" %}</a>{% endif %}
   </div>
 </header>
-<form method="get" class="filter-bar"><label for="routine-search">{% translate "Search" %}</label><input id="routine-search" name="q" value="{{ request.GET.q }}" class="ui-input"><label for="routine-state">{% translate "Status" %}</label><select id="routine-state" name="state" class="ui-select"><option value="">{% translate "All" %}</option>{% for value,label in states %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Filter" %}</button></form>
+{% include "management/_list_filters.html" %}
 <section class="panel">
   {% for item in page_obj %}
   <div class="version-row">
-    <a href="{% url 'management:routine-detail' item.pk %}">{{ item.title }}</a><span>{{ item.unit }} · {{ item.get_state_display }}</span>{% if item.last_error %}
+    <a class="record-link" href="{% scope_link %}{% url 'management:routine-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a><span>{{ item.unit }} · {{ item.get_state_display }}</span>{% if item.last_error %}
     <p role="status">{{ item.last_error }}</p>
     {% endif %}
   </div>
   {% empty %}
-  <p>{% translate "No routines visible in this scope." %}</p>
+  {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No routines visible in this scope.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No routines visible in this scope.") variant="compact" %}{% endif %}
   {% endfor %}
 </section>
-<nav aria-label="{% translate 'Pagination' %}">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ request.GET.q|urlencode }}&state={{ selected_state|urlencode }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ request.GET.q|urlencode }}&state={{ selected_state|urlencode }}">{% translate "Next" %}</a>{% endif %}
-</nav>
+{% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}

@@ -173,7 +173,7 @@ textarea {
 
 .skip-link {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--gov-z-toast);
   top: -6rem;
   left: 1rem;
   padding: .75rem 1rem;
@@ -1029,7 +1029,7 @@ dd {
 
 .sidebar {
   position: sticky;
-  z-index: 1040;
+  z-index: calc(var(--gov-z-sidebar) + 1);
   top: 0;
   height: 100dvh;
   display: flex;
@@ -1278,7 +1278,7 @@ dd {
 
 .sidebar-overlay {
   position: fixed;
-  z-index: 1035;
+  z-index: var(--gov-z-sidebar);
   inset: 0;
   display: none;
   border: 0;
@@ -1312,7 +1312,7 @@ dd {
 .topbar-context span {
   margin-top: .2rem;
   color: var(--gov-muted);
-  font-size: .69rem;
+  font-size: var(--gov-text-xs);
 }
 
 .sidebar-toggle {
@@ -1432,7 +1432,7 @@ dd {
   border-radius: 2rem;
   color: var(--gov-on-solid);
   background: var(--gov-danger-solid);
-  font-size: .6rem;
+  font-size: var(--gov-text-xs);
   font-weight: 760;
   line-height: 1;
 }
@@ -2546,7 +2546,7 @@ dd {
 .dashboard-coverage-ring small {
   margin-top: .35rem;
   color: var(--gov-muted);
-  font-size: .67rem;
+  font-size: var(--gov-text-xs);
 }
 
 .dashboard-donut a,
@@ -3189,12 +3189,11 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 }
 
 .readiness-item.is-ready .readiness-icon {
-  background: var(--gov-success);
+  background: var(--gov-success-solid);
 }
 
 .readiness-item.has-issues .readiness-icon {
-  background: var(--gov-warning);
-  color: #432b00;
+  background: var(--gov-warning-solid);
 }
 
 .sensitive-action {
@@ -3543,7 +3542,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   display: block;
   margin-bottom: .25rem;
   color: var(--gov-primary);
-  font-size: .62rem;
+  font-size: var(--gov-text-xs);
 }
 
 .matrix-linked {
@@ -3994,7 +3993,7 @@ a.panel:focus-visible {
   .module-navigation-mobile-heading {
     margin: .35rem .7rem .15rem;
     color: var(--gov-muted);
-    font-size: .65rem;
+    font-size: var(--gov-text-xs);
     font-weight: 760;
     letter-spacing: .08em;
     text-transform: uppercase;
@@ -4443,7 +4442,7 @@ a.panel:focus-visible {
 
 .preferences { position: relative; font-size: .875rem; }
 .preferences > summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .75rem; border-radius: .375rem; border: 1px solid var(--gov-border); white-space: nowrap; }
-.preferences-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .5rem); width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: var(--gov-shadow); z-index: 1050; }
+.preferences-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .5rem); width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: var(--gov-shadow); z-index: var(--gov-z-popover); }
 .sidebar nav a.active, .sidebar-settings.active, .sidebar nav a.active:hover { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
 .sidebar nav a.active .icon { color: var(--gov-primary); }
 .sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }
@@ -4503,7 +4502,7 @@ a.panel:focus-visible {
 .dashboard-donut > span a { display: grid; justify-items: center; gap: .2rem; }
 .dashboard-indicator-visual .dashboard-legend { width: 100%; }
 .dashboard-chart-panel .dashboard-risk-matrix { min-width: 0; border-spacing: .25rem; }
-.dashboard-chart-panel .dashboard-risk-matrix th:first-child { width: 4.5rem; font-size: .6875rem; }
+.dashboard-chart-panel .dashboard-risk-matrix th:first-child { width: 4.5rem; font-size: var(--gov-text-xs); }
 .dashboard-chart-panel .dashboard-risk-axis { font-size: .8125rem; text-align: start; }
 .dashboard-chart-panel .dashboard-chart-empty { min-height: 12rem; flex: 1; padding: 1.5rem 1rem; align-content: center; gap: 1rem; border: 0; background: var(--visual-soft); }
 .dashboard-chart-panel .dashboard-chart-empty > .icon { width: 2rem; height: 2rem; color: var(--visual-accent); }
@@ -4542,7 +4541,7 @@ a.panel:focus-visible {
   body { background: #fff; }
 }
 
-.public-brand small, .sidebar-brand small { display: block; margin-top: var(--gov-space-1); font-size: .6875rem; font-weight: var(--gov-font-medium); color: var(--gov-ink-soft); letter-spacing: 0; }
+.public-brand small, .sidebar-brand small { display: block; margin-top: var(--gov-space-1); font-size: var(--gov-text-xs); font-weight: var(--gov-font-medium); color: var(--gov-ink-soft); letter-spacing: 0; }
 .public-brand strong { display: block; font-size: var(--gov-text-md); }
 .public-brand { min-width: 0; }
 @media (max-width: 767.98px) { .public-brand small { max-width: 11rem; } }
@@ -4735,7 +4734,7 @@ a.panel:focus-visible {
 .analysis-selector > summary { cursor: pointer; padding: .35rem .6rem; border: 1px solid var(--gov-border); border-radius: .4rem; max-width: 26rem; }
 .analysis-selector > summary span { font-size: .75rem; margin-inline-end: .5rem; }
 .analysis-selector > summary strong { overflow-wrap: anywhere; font-size: .875rem; }
-.analysis-selector-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .4rem); z-index: 80; width: min(25rem, calc(100vw - 2rem)); display: grid; gap: .6rem; padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: 0 8px 24px #0002; }
+.analysis-selector-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .4rem); z-index: var(--gov-z-popover); width: min(25rem, calc(100vw - 2rem)); display: grid; gap: .6rem; padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: 0 8px 24px #0002; }
 .analysis-selector-panel .ui-select { width: 100%; max-width: 100%; }
 .analysis-note { padding: .6rem .8rem; margin-block: 0 1rem; border-inline-start: 3px solid var(--gov-border); font-size: .875rem; }
 @media (max-width: 1023px) {

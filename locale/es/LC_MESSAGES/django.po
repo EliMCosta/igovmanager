@@ -28965,11 +28965,20 @@ msgstr "Nueva plantilla"
 msgid "Critical path (working days)"
 msgstr "Ruta crítica (días hábiles)"
 
-msgid ""
-"No flow templates yet. Create one per flow type and mark it as the default."
-msgstr ""
-"Aún no hay plantillas de flujo. Cree una por tipo de flujo y márquela como "
-"predeterminada."
+msgid "No flow templates yet."
+msgstr "Aún no hay plantillas de flujo."
+
+msgid "Create one per flow type and mark it as the default."
+msgstr "Cree una por tipo de flujo y márquela como predeterminada."
+
+msgid "No flow templates match these filters."
+msgstr "Ninguna plantilla de flujo coincide con estos filtros."
+
+msgid "Remove this calendar day?"
+msgstr "¿Eliminar este día del calendario?"
+
+msgid "Cancel this flow and all its open tasks?"
+msgstr "¿Cancelar este flujo y todas sus tareas abiertas?"
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Los campos obligatorios están marcados con un asterisco (*)."

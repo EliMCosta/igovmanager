@@ -276,7 +276,7 @@
 .project-board-view .project-view-toolbar h2 { margin: 0; }
 html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 [data-project-viewport][data-project-view-mode="workspace"] {
-  position: fixed; z-index: 1030; box-sizing: border-box;
+  position: fixed; z-index: calc(var(--gov-z-header) - 1); /* above in-page sticky, below topbar popovers */ box-sizing: border-box;
   left: var(--project-workspace-left); top: var(--project-workspace-top);
   width: var(--project-workspace-width); height: var(--project-workspace-height);
   margin: 0 !important; padding: .75rem; border-radius: var(--gov-radius-sm);

@@ -11,6 +11,7 @@
 {% if simulation %}
 <section class="panel">
   <h2>{% translate "Proposed impact" %}</h2>
+  <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table">
     <thead>
       <tr>
@@ -37,6 +38,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 {% for id,dates in simulation.project_dates.items %}
 <p>{% translate "Proposed project period:" %} {{ dates.start }}–{{ dates.end }}</p>
 {% endfor %}

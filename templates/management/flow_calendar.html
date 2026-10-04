@@ -7,11 +7,11 @@
     <p>{% translate "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project." %}</p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% url 'management:flow-template-list' %}">{% translate "Templates" %}</a>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:flow-template-list' %}{% endscope_link %}">{% translate "Templates" %}</a>
   </div>
 </header>
-<form method="post" class="panel">{% csrf_token %}<input type="hidden" name="operation" value="add">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Add day" %}</button></form>
-<form method="get" class="filter-bar"><label for="calendar-year">{% translate "Year" %}</label><input id="calendar-year" name="year" value="{{ year }}" class="ui-input" inputmode="numeric"><button class="ui-button ui-button-secondary">{% translate "Filter" %}</button></form>
+<form method="post" class="panel mb-4">{% csrf_token %}<input type="hidden" name="operation" value="add">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Add day" %}</button></form>
+{% include "management/_list_filters.html" %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table">
@@ -33,16 +33,14 @@
     {% if day.working %}{% translate "Working day" %}{% else %}{% translate "Non-working day" %}{% endif %}
   </td>
   <td>
-    <form method="post">{% csrf_token %}<input type="hidden" name="operation" value="remove"><input type="hidden" name="day" value="{{ day.pk }}"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Remove" %}</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="operation" value="remove"><input type="hidden" name="day" value="{{ day.pk }}"><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this calendar day?" %}">{% translate "Remove" %}</button></form>
   </td>
 </tr>
 {% empty %}
 <tr>
-  <td colspan="4">{% translate "No calendar exceptions: flows count Monday to Friday." %}</td>
+  <td colspan="4">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No calendar exceptions: flows count Monday to Friday.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No calendar exceptions: flows count Monday to Friday.") variant="compact" %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div></section>
-<nav aria-label="{% translate 'Pagination' %}">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&year={{ year|urlencode }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&year={{ year|urlencode }}">{% translate "Next" %}</a>{% endif %}
-</nav>
+{% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}

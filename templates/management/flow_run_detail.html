@@ -8,7 +8,7 @@
     </p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% url 'management:flow-run-list' %}">{% translate "Flows" %}</a>{% if subject_url %}<a class="ui-button ui-button-secondary" href="{{ subject_url }}">{% translate "Open record" %}</a>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:flow-run-list' %}{% endscope_link %}">{% translate "Flows" %}</a>{% if subject_url %}<a class="ui-button ui-button-secondary" href="{{ subject_url }}">{% translate "Open record" %}</a>{% endif %}
   </div>
 </header>
 {% if run.last_error %}<p class="panel" role="alert">{{ run.last_error }}</p>{% endif %}
@@ -51,7 +51,7 @@
 <tr>
   <td>{{ step.position }}</td>
   <td>
-    <a href="{% url 'management:task-detail' task.pk %}">{{ step.title }}</a>{% if step.predecessor_codes %}
+    <a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ step.title }}</a>{% if step.predecessor_codes %}
     <div class="text-sm text-muted">{% translate "After" %} {{ step.predecessor_codes|join:", " }}</div>
     {% endif %}
   </td>
@@ -72,7 +72,7 @@
 {% if can_operate %}
 <section class="panel mt-4">
   <h2 class="text-base">{% translate "Cancel flow" %}</h2>
-  <form method="post" action="{% url 'management:flow-run-cancel' run.pk %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-secondary">{% translate "Cancel flow and its open tasks" %}</button></form>
+  <form method="post" action="{% scope_link %}{% url 'management:flow-run-cancel' run.pk %}{% endscope_link %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Cancel this flow and all its open tasks?" %}">{% translate "Cancel flow and its open tasks" %}</button></form>
 </section>
 {% endif %}
 {% endblock %}

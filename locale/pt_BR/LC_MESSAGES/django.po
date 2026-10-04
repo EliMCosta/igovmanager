@@ -28646,11 +28646,20 @@ msgstr "Novo modelo"
 msgid "Critical path (working days)"
 msgstr "Caminho crítico (dias úteis)"
 
-msgid ""
-"No flow templates yet. Create one per flow type and mark it as the default."
-msgstr ""
-"Ainda não há modelos de fluxo. Crie um por tipo de fluxo e marque-o como "
-"padrão."
+msgid "No flow templates yet."
+msgstr "Ainda não há modelos de fluxo."
+
+msgid "Create one per flow type and mark it as the default."
+msgstr "Crie um por tipo de fluxo e marque-o como padrão."
+
+msgid "No flow templates match these filters."
+msgstr "Nenhum modelo de fluxo corresponde a estes filtros."
+
+msgid "Remove this calendar day?"
+msgstr "Remover este dia do calendário?"
+
+msgid "Cancel this flow and all its open tasks?"
+msgstr "Cancelar este fluxo e todas as suas tarefas abertas?"
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Os campos obrigatórios são marcados com um asterisco (*)."

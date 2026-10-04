@@ -2,14 +2,14 @@
 <section class="panel mt-4" aria-labelledby="flow-panel-{{ flow_type.code }}">
   <div class="panel-heading">
     <h2 id="flow-panel-{{ flow_type.code }}">{% blocktranslate with label=flow_type.label %}{{ label }} flow{% endblocktranslate %}</h2>
-    {% if run %}<a href="{% url 'management:flow-run-detail' run.pk %}">{% translate "Open flow" %}</a>{% endif %}
+    {% if run %}<a href="{% scope_link %}{% url 'management:flow-run-detail' run.pk %}{% endscope_link %}">{% translate "Open flow" %}</a>{% endif %}
   </div>
 {% if running %}
 <p>
   {% include "management/_flow_status_badge.html" %} {% translate "Projected end" %} <strong>{{ run.projected_end|date:"SHORT_DATE_FORMAT" }}</strong>{% if run.target_date %} · {% translate "Target date" %} {{ run.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %} · {% blocktranslate %}{{ done }} of {{ total }} steps closed{% endblocktranslate %}</p>
 {% if next_steps %}
 <ul class="text-sm">
-  {% for step in next_steps %}<li><a href="{% url 'management:task-detail' step.task.pk %}">{{ step.title }}</a> · {{ step.task.get_status_display }} · {% translate "until" %} {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}{% if step.projected_end < today %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}</li>{% endfor %}
+  {% for step in next_steps %}<li><a href="{% scope_link %}{% url 'management:task-detail' step.task.pk %}{% endscope_link %}">{{ step.title }}</a> · {{ step.task.get_status_display }} · {% translate "until" %} {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}{% if step.projected_end < today %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}
 {% else %}{% if run %}
@@ -19,10 +19,10 @@
 <p>{% translate "Latest start to finish before the target date" %}: <strong{% if deadline < today %} class="text-danger"{% endif %}>{{ deadline|date:"SHORT_DATE_FORMAT" }}</strong>
 </p>
 {% endif %}
-{% if can_start %}<a class="ui-button ui-button-primary" href="{% url 'management:flow-run-start' flow_type.code subject.pk %}">{% translate "Start flow" %}</a>{% else %}{% if not run %}
+{% if can_start %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:flow-run-start' flow_type.code subject.pk %}{% endscope_link %}">{% translate "Start flow" %}</a>{% else %}{% if not run %}
 <p class="text-sm text-muted">{% translate "No flow started." %}</p>
 {% endif %}{% if is_open and not has_templates %}
-<p class="text-sm">{% translate "No active template exists for this flow type, so it cannot be started yet." %} {% if can_configure %}<a href="{% url 'management:flow-template-create' %}?flow_type={{ flow_type.code }}">{% translate "Create a template" %}</a>{% else %}{% translate "Ask an administrator to create one in Settings → Configurable flows." %}{% endif %}
+<p class="text-sm">{% translate "No active template exists for this flow type, so it cannot be started yet." %} {% if can_configure %}<a href="{% scope_link %}{% url 'management:flow-template-create' %}?flow_type={{ flow_type.code }}{% endscope_link %}">{% translate "Create a template" %}</a>{% else %}{% translate "Ask an administrator to create one in Settings → Configurable flows." %}{% endif %}
 </p>
 {% endif %}{% endif %}{% endif %}
 </section>
