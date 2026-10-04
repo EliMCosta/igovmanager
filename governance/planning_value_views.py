@@ -150,6 +150,8 @@ def edit(request, kind, pk=None):
         model, form=StyledModelForm, fields=fields, widgets=widgets, labels=FIELD_LABELS
     )
     initial = {}
+    # A record created from its parent cancels back to that parent.
+    parent_url = None
     try:
         if kind == "solutions":
             if not pk:  # initial overrides the instance: an edit keeps the accountable owner
@@ -163,12 +165,19 @@ def edit(request, kind, pk=None):
                 )
                 instance.plan_revision = revision
                 initial["plan_revision"] = revision.pk
+                if not pk:
+                    from governance.services.planning_workspace import cycle_url
+
+                    parent_url = cycle_url(
+                        revision.plan.cycle, "plan", revision=revision, section="solutions"
+                    )
         if kind == "options" and not pk:
             solution = get_object_or_404(
                 services.visible(request.user, m.PlanningSolution), pk=request.GET.get("solution")
             )
             instance.solution = solution
             initial["solution"] = solution.pk
+            parent_url = url("solutions", solution.pk)
     except ValidationError as exc:  # a malformed id in the query
         raise Http404 from exc
     if kind == "procurements" and not pk:
@@ -178,6 +187,7 @@ def edit(request, kind, pk=None):
             raise Http404 from exc
         instance.demand = demand
         initial["demand"] = demand.pk
+        parent_url = url("needs", demand.pk)
     if kind == "lots" and not pk:
         try:
             procurement = get_object_or_404(
@@ -187,6 +197,7 @@ def edit(request, kind, pk=None):
             raise Http404 from exc
         instance.procurement = procurement
         initial.update(procurement=procurement.pk, number=procurement.lots.count() + 1)
+        parent_url = url("procurements", procurement.pk)
     form = form_class(request.POST or None, instance=instance, initial=initial)
     if kind == "needs" and not pk:
         form.instance.requester = request.user
@@ -272,7 +283,7 @@ def edit(request, kind, pk=None):
             if process_context
             else url(kind, pk)
             if pk
-            else url(kind),
+            else parent_url or url(kind),
         },
     )
 
@@ -325,7 +336,19 @@ def detail(request, kind, pk):
             fields.append(
                 (FIELD_LABELS.get(field.name, field.verbose_name), value, isinstance(field, models.URLField))
             )
-    context = {"kind": kind, "title": title, "record": record, "fields": fields, "can_edit": editable}
+    context = {
+        "kind": kind,
+        "title": title,
+        "record": record,
+        "fields": fields,
+        "can_edit": editable,
+        "back_url": url("needs", record.demand_id)
+        if kind == "procurements"
+        and services.visible_demands(request.user).filter(pk=record.demand_id).exists()
+        else url("procurements", record.procurement_id)
+        if kind == "lots"
+        else url(kind),
+    }
     if kind == "procurements":
         from governance.services import planning_assurance
 
@@ -367,10 +390,6 @@ def detail(request, kind, pk):
             reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
             can_control=editable,
             can_triage=editable and record.state not in {"SATISFIED", "WITHDRAWN"},
-            can_select=has_action_capability(
-                request.user, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(record.unit_id)
-            )
-            and record.state not in {"SATISFIED", "WITHDRAWN"},
             can_appraise=has_action_capability(
                 request.user, CapabilityCode.PLANNING_MANAGE, "create", unit_id=str(record.unit_id)
             )
@@ -408,7 +427,6 @@ def detail(request, kind, pk):
         context["solutions"] = (
             services.visible(request.user, m.PlanningSolution).filter(needs__inventory_item=record).distinct()
         )
-        context["can_select"] = False
     if kind == "streams":
         context["demands"] = services.visible_demands(request.user).filter(value_stream=record)
         context["stream_processes"] = services.related(request.user, m.ITProcess).filter(value_streams=record)
@@ -455,11 +473,6 @@ def command(request, pk, operation):
                 required=False,
             ),
         }
-    elif operation == "select":
-        fields = {
-            "option": forms.ModelChoiceField(queryset=demand.options.all(), label=_("Solution option")),
-            "reason": forms.CharField(widget=forms.Textarea, label=_("Comparison and decision rationale")),
-        }
     elif operation == "adopt":
         fields = {
             "campaign": forms.ModelChoiceField(
@@ -487,7 +500,6 @@ def command(request, pk, operation):
     if request.method == "POST" and form.is_valid():
         try:
             functions = {
-                "select": services.select_option,
                 "adopt": services.adopt_demand,
                 "transition": services.transition_demand,
             }

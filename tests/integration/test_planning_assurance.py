@@ -501,6 +501,8 @@ def test_handover_page_uses_shared_fields_and_confirms_the_save(planning_case, c
     url = reverse("management:planning-handover", args=[action.pk])
     response = client.get(url)
     assert b"form-fields-block" in response.content
+    assert f"/plans/{action.plan_revision.plan_id}/" in response.context["back_url"]
+    assert response.context["back_url"].endswith(f"#item-{action.pk}")
     values = {
         field.name: field.value() for field in response.context["form"] if field.value() not in (None, "")
     }

@@ -5,11 +5,15 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ action.plan_revision.plan.code }} — {{ action.plan_revision.plan.title }}</span>
     <h1>{{ title }}</h1>
-    <p>{{ action }}</p>
+    <p class="page-header-description">{{ action }}</p>
   </div>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assurance' action.plan_revision_id %}{% endscope_link %}">{% translate "Back to plan" %}</a>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>
+  </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel mb-4">
   <h2>{% translate "Approved operational requirements" %}</h2>
   <p class="detail-prose">{{ action.handover_requirements }}</p>
@@ -23,3 +27,5 @@
 </div>
 {% endif %}</form>
 {% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -104,8 +104,21 @@ def test_lot_item_form_lists_allocated_planned_items(allocated, client):
     assert response.status_code == 302, response.context["form"].errors
     created = first.acquisition_items.get()
     assert created.maximum_quantity == 4
-    assert client.get(reverse("management:acquisition-item-detail", args=[created.pk])).status_code == 200
-    assert client.get(reverse("management:acquisition-items") + f"?lot={first.pk}").status_code == 200
+    detail = client.get(reverse("management:acquisition-item-detail", args=[created.pk]))
+    assert detail.status_code == 200
+    lot_items = reverse("management:acquisition-items") + f"?lot={first.pk}"
+    assert detail.context["list_url"] == lot_items
+    listing = client.get(lot_items)
+    assert listing.status_code == 200
+    lot_url = reverse("management:planning-value-detail", args=["lots", first.pk])
+    assert listing.context["parent_url"] == lot_url
+    # The lot page and the lot form lead back to the procurement they belong to.
+    procurement_url = reverse("management:planning-value-detail", args=["procurements", first.procurement_id])
+    assert client.get(lot_url).context["back_url"] == procurement_url
+    create_lot = (
+        reverse("management:planning-value-create", args=["lots"]) + f"?procurement={first.procurement_id}"
+    )
+    assert client.get(create_lot).context["cancel_url"] == procurement_url
     assert client.get(f"/api/v1/management/acquisition-items/{created.pk}/").json()["lot"] == str(first.pk)
 
 

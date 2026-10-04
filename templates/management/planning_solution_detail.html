@@ -4,20 +4,24 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <p class="page-header-eyebrow">{{ solution.plan_revision }}</p>
+    <a class="page-header-eyebrow" href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{{ solution.plan_revision }}</a>
     <h1>{{ solution }}</h1>
-    <p>{{ solution.description }}</p>
-    <p>{{ solution.get_state_display }} · {{ solution.unit }} · {{ solution.owner }}</p>
+    <p class="page-header-description">{{ solution.description }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ solution.state|status_class }}">{{ solution.get_state_display }}</span>
+      <span class="ui-chip">{{ solution.unit }}</span>
+      <span class="ui-chip">{{ solution.owner }}</span>
+    </div>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' 'solutions' %}{% endscope_link %}">{% translate "Solutions and goals" %}</a>{% if editable %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' 'solutions' solution.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Back to plan" %}</a>{% if editable %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' 'solutions' solution.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel mb-4">
   <h2>{% translate "Needs and measurable outcomes" %}</h2>
   <ul>
-    {% for need in needs %}<li>{{ need.code }} · {{ need.unit }} — {{ need.title }}<p>{{ need.expected_outcome }}</p>
+    {% for need in needs %}<li><a href="{% scope_link %}{{ need.workspace_url }}{% endscope_link %}">{{ need.code }}</a> · {{ need.unit }} — {{ need.title }}<p>{{ need.expected_outcome }}</p>
     </li>{% empty %}<li>{% translate "Link accepted needs from the inventory." %}</li>{% endfor %}
   </ul>
   <h3>{% translate "Goals" %}</h3>

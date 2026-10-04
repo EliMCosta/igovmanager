@@ -83,7 +83,7 @@
   <summary>{% translate "Target" %} {{ goal.code }} — {{ goal.title }}</summary>
   {% if editable and revision.plan.kind == 'STRATEGIC' %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'action' revision.pk %}?goal={{ goal.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add macro action" %}</a>{% endmodule_link %}{% endif %}
   <ul>
-    {% for action in goal.ui_actions %}<li>{% translate "Macro action" %} {{ action.code }} — {{ action.title }}{% for need in action.ui_needs %} · {% translate "Need" %} {{ need.code }}{% endfor %}</li>{% endfor %}
+    {% for action in goal.ui_actions %}<li>{% translate "Macro action" %} {{ action.code }} — {{ action.title }}{% for need in action.ui_needs %} · {% translate "Need" %} <a href="{% scope_link %}{% url 'management:planning-cycle-detail' cycle.pk %}?tab=needs&amp;foundation={{ revision.foundation_id }}#need-{{ need.pk }}{% endscope_link %}">{{ need.code }}</a>{% endfor %}</li>{% endfor %}
   </ul>
 </details>
 {% endfor %}{% endif %}
@@ -109,7 +109,7 @@
   {% include "management/_planning_objective_level.html" with node=operational param="operational_objective" %}
 {% if editable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'action' revision.pk %}?operational_objective={{ operational.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add Action" %}</a>{% endmodule_link %}{% endif %}
 <ul>
-  {% for action in operational.ui_actions %}<li>{% translate "Action" %} {{ action.code }} — {{ action.title }}{% for need in action.ui_needs %} · {% translate "Need" %} {{ need.code }}{% endfor %}{% for project in action.ui_projects %} · {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }}</a>{% endmodule_link %}{% endfor %} · {% module_link "management:planning-action-projects" hide %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Action execution" %}</a>{% endmodule_link %}</li>{% empty %}<li>{% translate "No action." %}</li>{% endfor %}
+  {% for action in operational.ui_actions %}<li>{% translate "Action" %} {{ action.code }} — {{ action.title }}{% for need in action.ui_needs %} · {% translate "Need" %} <a href="{% scope_link %}{% url 'management:planning-cycle-detail' cycle.pk %}?tab=needs&amp;foundation={{ revision.foundation_id }}#need-{{ need.pk }}{% endscope_link %}">{{ need.code }}</a>{% endfor %}{% for project in action.ui_projects %} · {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }}</a>{% endmodule_link %}{% endfor %} · {% module_link "management:planning-action-projects" hide %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Action execution" %}</a>{% endmodule_link %}</li>{% empty %}<li>{% translate "No action." %}</li>{% endfor %}
 </ul>
 </details>
 {% endfor %}

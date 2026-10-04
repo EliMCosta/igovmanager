@@ -207,6 +207,10 @@ def handover(request, pk):
             "saved": not instance._state.adding,
             "title": _("Operational handover"),
             "action": action,
+            "back_url": cycle_url(
+                action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="actions"
+            )
+            + f"#item-{action.pk}",
         },
     )
 
@@ -266,6 +270,8 @@ def consolidate(request, pk):
             messages.error(request, " · ".join(exc.messages))
         else:
             messages.success(request, _("Assessment completed."))
+        if request.GET.get("origin") == "assurance":
+            return redirect("management:planning-assurance", pk=item.plan_revision_id)
         return redirect("management:planning-value-detail", kind="solutions", pk=item.solution_id)
 
     return execute(request)

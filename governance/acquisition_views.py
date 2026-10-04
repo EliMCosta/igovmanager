@@ -269,6 +269,24 @@ def _parent(request):
     return kind, service.parent_for(request.user, kind, pk)
 
 
+def _parent_url(kind, parent):
+    """The parent record's page, so an item list opened from it can lead back."""
+    from governance.services.planning_workspace import cycle_url
+
+    if kind == "need":
+        foundation = parent.campaign.foundation
+        return cycle_url(foundation.cycle, "needs", foundation=foundation) + f"#need-{parent.pk}"
+    if kind == "action":
+        revision = parent.plan_revision
+        return (
+            cycle_url(revision.plan.cycle, "plan", revision=revision, section="actions")
+            + f"#item-{parent.pk}"
+        )
+    if kind == "lot":
+        return reverse("management:planning-value-detail", args=["lots", parent.pk])
+    return reverse("management:contract-detail", args=[parent.pk])
+
+
 def _can_edit_parent(actor, kind, parent):
     try:
         with transaction.atomic():
@@ -310,6 +328,7 @@ def items(request):
             "page": page,
             "parent": parent,
             "kind": kind,
+            "parent_url": _parent_url(kind, parent) if parent else None,
             "can_edit": bool(parent) and _can_edit_parent(request.user, kind, parent),
             "totals": execution.totals(queryset),
             "q": query,
@@ -577,6 +596,8 @@ def item_detail(request, pk):
         "management/acquisition_item_detail.html",
         {
             "item": item,
+            "list_url": reverse("management:acquisition-items")
+            + f"?{_kind(item)}={getattr(item, _kind(item) + '_id')}",
             "qualification": qualification,
             "summary": execution.summary(item),
             "coverage": execution.coverage(request.user, item),

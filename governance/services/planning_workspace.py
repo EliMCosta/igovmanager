@@ -307,6 +307,14 @@ def relation_links(item, user, cycle):
                 (str(target), reverse("management:" + route, args=[target.pk]))
                 for target in related_items(item, field, user, cycle)
             )
+    if "needs" in names:
+        links.extend(
+            (
+                str(need),
+                cycle_url(cycle, "needs", foundation=need.campaign.foundation_id) + f"#need-{need.pk}",
+            )
+            for need in related_items(item, "needs", user, cycle).select_related("campaign")
+        )
     return links
 
 

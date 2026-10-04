@@ -7,7 +7,7 @@
     <p class="page-header-description">{{ item.description }}</p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}{% endscope_link %}">{% translate 'Portfolio' %}</a>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ list_url }}{% endscope_link %}">{% translate 'Back to items' %}</a>
   </div>
 </header>
 <section class="panel mb-4">

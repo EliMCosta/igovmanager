@@ -8,6 +8,7 @@ from django.utils.translation import gettext as _
 from governance import models as m
 from governance.planning_value_views import CommandForm
 from governance.services import planning_assurance, planning_solutions
+from governance.services.planning_workspace import cycle_url
 
 
 @login_required
@@ -19,6 +20,13 @@ def detail(request, pk):
     except (PermissionDenied, ValidationError):
         editable = False
     assessment = planning_assurance.visible_assessments(request.user).filter(solution=solution).first()
+    revision = solution.plan_revision
+    needs = list(solution.needs.select_related("campaign"))
+    for need in needs:
+        need.workspace_url = (
+            cycle_url(revision.plan.cycle, "needs", foundation=need.campaign.foundation_id)
+            + f"#need-{need.pk}"
+        )
     return render(
         request,
         "management/planning_solution_detail.html",
@@ -28,7 +36,8 @@ def detail(request, pk):
             "assessment": assessment,
             "issues": planning_assurance.assessment_issues(assessment, current=True) if assessment else [],
             "options": solution.options.all(),
-            "needs": solution.needs.all(),
+            "needs": needs,
+            "plan_url": cycle_url(revision.plan.cycle, "plan", revision=revision, section="solutions"),
             "goals": planning_solutions.related(request.user, m.PlanningGoal).filter(solutions=solution),
             "actions": planning_solutions.related(request.user, m.PlanningAction).filter(solution=solution),
         },

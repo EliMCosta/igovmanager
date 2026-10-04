@@ -8,7 +8,7 @@
     <h1>{{ record }}</h1>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' kind %}{% endscope_link %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -54,7 +54,7 @@
   <h2>{% translate "ICT needs in planning cycles" %}</h2>
   {% for entry in plan_entries %}
   <p>
-    {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' entry.campaign.foundation.cycle_id %}?tab=needs#need-{{ entry.pk }}{% endscope_link %}">{{ entry.campaign.foundation.cycle.code }} · {{ entry.code }} — {{ entry.title }}</a>{% endmodule_link %} · {{ entry.get_state_display }}</p>
+    {% module_link "management:planning-cycle-detail" %}<a href="{% scope_link %}{% url 'management:planning-cycle-detail' entry.campaign.foundation.cycle_id %}?tab=needs&amp;foundation={{ entry.campaign.foundation_id }}#need-{{ entry.pk }}{% endscope_link %}">{{ entry.campaign.foundation.cycle.code }} · {{ entry.code }} — {{ entry.title }}</a>{% endmodule_link %} · {{ entry.get_state_display }}</p>
   {% empty %}
   <p>{% translate "Not yet proposed to a planning cycle." %}</p>
   {% endfor %}

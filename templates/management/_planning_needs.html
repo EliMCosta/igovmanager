@@ -74,7 +74,7 @@
   </summary>
 <p class="mt-4">{{ need.description }}</p>
 <p>
-  {% module_link "management:acquisition-items" hide %}<a href="{% scope_link %}{% url 'management:acquisition-items' %}?need={{ need.pk }}{% endscope_link %}">{% translate "Acquisition items" %}</a>{% endmodule_link %}
+  {% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link "management:acquisition-items" hide %}<a href="{% scope_link %}{% url 'management:acquisition-items' %}?need={{ need.pk }}{% endscope_link %}">{% translate "Acquisition items" %}</a>{% endmodule_link %}{% endif %}
 </p>
 <p>
   <strong>{% translate "Reason:" %}</strong> {{ need.justification }}</p>
