@@ -26472,9 +26472,6 @@ msgstr "Controlada pelo módulo de origem."
 msgid "Open source"
 msgstr "Abrir origem"
 
-msgid "You can just sort this card."
-msgstr "Você pode apenas ordenar este cartão."
-
 msgid "Task actions"
 msgstr "Ações da tarefa"
 
@@ -26494,9 +26491,6 @@ msgstr "Informe o motivo, se exigido pela ação"
 
 msgid "Move to the end"
 msgstr "Mover para o fim"
-
-msgid "Only the person responsible or a manager can move this card."
-msgstr "Somente o responsável ou um gestor pode mover este cartão."
 
 msgid "No Tasks"
 msgstr "Nenhuma tarefa"
@@ -26873,9 +26867,6 @@ msgstr "Tarefas por situação"
 
 msgid "Standalone"
 msgstr "Avulsa"
-
-msgid "No movement available."
-msgstr "Nenhuma movimentação disponível."
 
 msgid "No assignments found."
 msgstr "Nenhuma tarefa encontrada."

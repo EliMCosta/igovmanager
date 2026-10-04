@@ -53,6 +53,8 @@
     GovKanban.restoreScroll(root.querySelector(".project-board"), scroll);
   }
   async function save(form, data, revert) {
+    const card = form.closest("[data-work-card]");
+    card?.setAttribute("aria-busy", "true");
     setBusy(true);
     announce(gettext("Saving move..."));
     try {
@@ -71,9 +73,11 @@
       announce(result.message || gettext("Could not move card."), !response.ok);
     } catch (error) {
       revert?.();
-      announce(error.message || gettext("Connection failure. Refresh the board before trying again."), true);
+      // fetch rejects with a TypeError whose message is the browser's raw English text.
+      announce(error instanceof TypeError ? gettext("Connection failure. Refresh the board before trying again.") : error.message, true);
       root.querySelector("[data-work-refresh]").hidden = false;
     } finally {
+      card?.removeAttribute("aria-busy");
       setBusy(false);
       clearDrag();
     }
@@ -135,7 +139,7 @@
         if (link.href) history.replaceState(null, "", link.href);
         announce(gettext("Board updated."));
       } catch (error) {
-        announce(error.message, true);
+        announce(error instanceof TypeError ? gettext("Connection failure. Refresh the board before trying again.") : error.message, true);
       } finally { setBusy(false); }
     });
     root.addEventListener("dragstart", event => {
@@ -175,7 +179,8 @@
         const select = form.elements.target_status || form.elements.namedItem("action");
         const action = form.elements.target_status ? column.dataset.workColumn : actions[column.dataset.workColumn];
         const option = [...select.options].find(option => option.value === action);
-        if (column === card.closest("[data-work-column]") || !option || option.disabled) {
+        if (column === card.closest("[data-work-column]")) { announce(gettext("Move cancelled.")); return; }
+        if (!option || option.disabled) {
           announce(option?.dataset.denial || gettext("Movement unavailable for this situation."), true); return;
         }
         data.set(select.name, action);

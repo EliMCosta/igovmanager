@@ -33,7 +33,7 @@ async function setup(page, kind = "tasks") {
     window.fetch = async (url, options = {}) => {
       if (options.method === "POST") {
         window.moves.push(Object.fromEntries(options.body));
-        if (window.networkError) throw new TypeError("Connection failure");
+        if (window.networkError) throw new TypeError("Failed to fetch");
         if (window.hold) await new Promise(resolve => { window.release = resolve; });
         return new Response(JSON.stringify({ message: window.responseStatus === 200 ? "Saved." : "Move rejected." }), { status: window.responseStatus, headers: { "Content-Type": "application/json" } });
       }
@@ -112,6 +112,20 @@ test("tasks: prevent repeated submissions and recover after network failure", as
   await page.evaluate(() => { window.hold = false; window.networkError = true; });
   await card.getByRole("button").click();
   await expect(page.getByRole("button", { name: "Refresh board" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Connection failure. Refresh the board before trying again.");
+});
+
+test("tasks: a card shows it is saving, and dropping it on its own column is a quiet no-op", async ({ page }) => {
+  await setup(page);
+  await page.locator('[data-work-card="a"] h3 a').dragTo(page.locator('[data-work-column="TODO"]'));
+  await expect(page.getByRole("status")).toHaveText("Move cancelled.");
+  await expect(page.getByRole("status")).not.toHaveClass(/is-error/);
+  expect(await page.evaluate(() => window.moves.length)).toBe(0);
+  await page.evaluate(() => { window.hold = true; });
+  await page.locator('[data-work-card="a"] h3 a').dragTo(page.locator('[data-work-column="IN_PROGRESS"]'));
+  await expect(page.locator('[data-work-card="a"]')).toHaveAttribute("aria-busy", "true");
+  await page.evaluate(() => window.release());
+  await expect(page.getByRole("status")).toHaveText("Move rejected.");
 });
 
 test("Scrum: dragging orders and transfers with source and version", async ({ page }) => {

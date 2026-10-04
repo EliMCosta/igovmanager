@@ -58,7 +58,6 @@
         </p>
         {% endif %}
         {% if row.can_order or row.board_actions %}
-        {% if not row.board_actions %}<p>{% translate "You can just sort this card." %}</p>{% endif %}
         {% module_link "management:project-card-move" hide %}
         <details class="project-card-actions">
           <summary>{% translate "Task actions" %}</summary>
@@ -72,7 +71,7 @@
             <button class="ui-button ui-button-small ui-button-secondary" type="submit" data-action-submit>{% translate "Move to the end" %}</button>
           </form>
         </details>{% endmodule_link %}
-        {% else %}<p>{% translate "Only the person responsible or a manager can move this card." %}</p>{% endif %}
+        {% endif %}
       </article>
     {% empty %}
     <div class="project-column-empty">

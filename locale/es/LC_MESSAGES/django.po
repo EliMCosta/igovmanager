@@ -26782,9 +26782,6 @@ msgstr "Controlado por el módulo fuente."
 msgid "Open source"
 msgstr "Fuente abierta"
 
-msgid "You can just sort this card."
-msgstr "Puedes ordenar esta tarjeta."
-
 msgid "Task actions"
 msgstr "Acciones de tareas"
 
@@ -26806,9 +26803,6 @@ msgstr "Diga la razón, si es necesario por la acción"
 
 msgid "Move to the end"
 msgstr "Muévete al final"
-
-msgid "Only the person responsible or a manager can move this card."
-msgstr "Sólo la persona responsable o un gerente puede mover esta tarjeta."
 
 msgid "No Tasks"
 msgstr "No hay tareas"
@@ -27183,9 +27177,6 @@ msgstr "Tareas sobre la situación"
 
 msgid "Standalone"
 msgstr "Independiente"
-
-msgid "No movement available."
-msgstr "No hay movimiento disponible."
 
 msgid "No assignments found."
 msgstr "No se han encontrado asignaciones."

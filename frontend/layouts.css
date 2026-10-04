@@ -4692,7 +4692,7 @@ a.panel:focus-visible {
 .workspace-toolbar .filter-search { flex: 1 1 12rem; max-width: 26rem; }
 .workspace-toolbar .ui-button { min-height: 2.25rem; padding: .375rem .75rem; font-size: .8125rem; }
 @media (max-width: 767.98px), (pointer: coarse) {
-  .workspace-toolbar :is(.ui-button, .ui-input, .ui-select, .filter-toggle) { min-height: 2.75rem; }
+  :is(.workspace-toolbar, .project-view-toolbar) :is(.ui-button, .ui-input, .ui-select, .filter-toggle) { min-height: 2.75rem; }
 }
 @media (max-width: 767.98px) {
   .workspace-toolbar .filter-toolbar { flex-basis: 100%; }

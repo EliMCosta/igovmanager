@@ -85,8 +85,10 @@
 .project-board.is-compact .project-card-top, .project-board.is-compact .project-card :is(h3, h4) { margin-bottom: .4rem; }
 .project-card.is-dragging { opacity: .4; transform: none; transition: none; }
 .project-card[data-kanban-drag-preview] { border-color: var(--project-color); box-shadow: var(--gov-elevation-3); cursor: grabbing; }
-.project-board-announcement { flex-shrink: 0; min-height: 1lh; margin: 0 0 .5rem; color: var(--gov-ink-soft); font-size: .875rem; }
-.project-board-announcement:empty { visibility: hidden; }
+.project-board-announcement, [data-work-announcement] { flex-shrink: 0; min-height: 1lh; margin: 0 0 .5rem; color: var(--gov-ink-soft); font-size: .875rem; }
+.project-board-announcement:empty, [data-work-announcement]:empty { visibility: hidden; }
+/* A card waiting for the server to confirm its move; saves can take several seconds. */
+.project-card[aria-busy="true"] { opacity: .6; cursor: progress; }
 [data-board-announcement].is-error, [data-work-announcement].is-error { color: var(--gov-danger); font-weight: 600; }
 .project-column.is-drag-over { box-shadow: inset 0 0 0 2px var(--project-color); }
 .project-card.is-drop-before { box-shadow: 0 -4px 0 var(--project-color); }
@@ -385,7 +387,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .task-board-view > [data-work-board] > :not(.project-board) { flex-shrink: 0; }
 .task-board-view .project-board { flex: 1; min-height: 0; }
 .task-board-view .project-column:not(.is-collapsed) { height: 100%; min-height: 0; }
-.task-board-view [data-work-announcement]:empty { display: none; }
 
 /* Gantt readability: quiet grid, labels that stay legible, and an explicit editing strip. */
 #project-gantt { --gantt-weekend-color: color-mix(in srgb, var(--gov-bg-strong) 45%, var(--gov-surface)); }

@@ -2,7 +2,7 @@
 .bpm-model-layout:not(:has(.bpm-properties)) { grid-template-columns: minmax(0, 1fr); }
 .bpm-canvas { height: 520px; min-width: 0; background: #fff; color: #17212f; border: 1px solid #667085; border-radius: .5rem; overflow: hidden; }
 .bpm-properties { height: 520px; overflow: auto; min-width: 0; background: #fff; color: #17212f; }
-.bpm-error { color: var(--color-danger, #b42318); font-weight: 700; }
+.bpm-error { color: var(--gov-danger); font-weight: 700; }
 .bpm-editor input[type=file] { max-width: 15rem; }
 .bpm-editor .djs-palette { background: #fff; color: #17212f; }
 .bpm-editor .djs-palette:not(.open) { display: none; }

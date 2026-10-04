@@ -478,7 +478,7 @@
     const response = await fetch(url, { method: data ? "POST" : "GET", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRFToken": toolbar.querySelector('[name="csrfmiddlewaretoken"]').value },
       ...(data ? { body: JSON.stringify(data) } : {}),
-    });
+    }).catch(() => { throw new Error(gettext("Unable to complete the request. Try again.")); });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       const texts = value => value && typeof value === "object" ? Object.values(value).flatMap(texts) : [String(value)];

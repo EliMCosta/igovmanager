@@ -492,6 +492,7 @@
     } else {
       submitting = true;
       board.setAttribute("aria-busy", "true");
+      form.closest(".project-card")?.setAttribute("aria-busy", "true");
       announce(gettext("Applying move..."));
       try {
         const response = await fetch(form.getAttribute("action"), {
@@ -516,6 +517,7 @@
       } finally {
         submitting = false;
         board.removeAttribute("aria-busy");
+        form.closest(".project-card")?.removeAttribute("aria-busy");
       }
     }
   });
