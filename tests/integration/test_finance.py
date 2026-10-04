@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Role
+from core.models import Role, RoleAssignment
 from governance import models as m
 from governance.services import finance, finance_imports
 from tests.support.contract_integrity import financial_entry, month_period
@@ -848,6 +848,27 @@ def test_finance_links_from_planning_suppliers_and_search(planning_case, unit, u
     assert item_totals(item, user=user_factory(role=None))["committed"] == 0
     detail = client.get(reverse("management:finance-appropriation-detail", args=[appropriation.pk]))
     assert detail.status_code == 200
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=appropriation)
+    m.PlanningAction.objects.filter(pk=item.action_id).update(visibility="RESTRICTED")
+    [funded] = client.get(
+        reverse("management:finance-appropriation-detail", args=[appropriation.pk])
+    ).context["budget_items"]
+    # The budget manager reaches the plan but not its restricted action.
+    assert funded.plan_url.endswith(f"#item-{item.pk}") and not funded.action_visible
+    planner = revision.plan.cycle.owner
+    client.force_login(planner)
+    RoleAssignment.objects.get_or_create(user=planner, role_id=Role.BUDGET_MANAGER, unit=unit)
+    [funded] = client.get(
+        reverse("management:finance-appropriation-detail", args=[appropriation.pk])
+    ).context["budget_items"]
+    assert funded.plan_url.endswith(f"#item-{item.pk}") and funded.action_visible
+    plan_page = client.get(funded.plan_url.split("#")[0])
+    group = next(g for g in plan_page.context["groups"] if g["kind"] == "budget")
+    assert ("Appropriation", reverse("management:finance-appropriation-detail", args=[appropriation.pk])) in [
+        link for row in group["rows"] for link in row["links"]
+    ]
+    client.force_login(manager)
     supplier_page = client.get(reverse("management:supplier-detail", args=[supplier.pk]))
     assert supplier_page.status_code == 200
     assert supplier_page.context["ledger"]["committed"] == Decimal("15")

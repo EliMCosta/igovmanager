@@ -42,3 +42,20 @@ def test_execution_panel_reads_the_latest_approved_period(planning_case):
     assert panel["overdue"] >= 1
     assert panel["plans"] == 1
     assert isinstance(panel["budget_planned"], Decimal)
+
+
+def test_execution_panel_counts_budget_once_per_cycle(planning_case):
+    from datetime import date
+
+    manager, _approver, cycle, _foundation, _need, revision, _action = planning_case
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    period = create_monitoring_periods(revision)[0]
+    PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    item = revision.planningbudgetitems.get()
+    in_year = date(item.fiscal_year, 6, 30)
+    assert execution_panel(manager, [cycle], today=in_year)["budget_planned"] == item.planned_amount
+    # Tactical plans detail the strategy's envelopes, so strategic items stay out of the total.
+    ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
+    assert execution_panel(manager, [cycle], today=in_year)["budget_planned"] == 0

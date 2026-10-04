@@ -280,7 +280,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(page.getByText('Task pools', { exact: true })).toHaveCount(0);
         await expect(page.locator('.dashboard-kpi')).toHaveCount(4);
         await page.goto('http://frontend.test/dashboard-planning.html');
-        await expect(page.getByRole('heading', { name: 'IT strategy and tactical planning', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'IT planning', exact: true })).toBeVisible();
         await expect(page.locator('#objectives-chart-title')).toBeVisible();
         await expect(page.locator('#indicators-chart-title')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

@@ -430,6 +430,21 @@ def _budget_ledger(item, user, values, links):
     return values, links
 
 
+def _appropriation_link(item, user, links):
+    """Lead a funded budget item to its appropriation for budget readers who may open it."""
+    from core.navigation import can_read_navigation
+    from governance.services.finance import appropriations_for
+
+    if (
+        item.appropriation_id
+        and can_read_navigation(user, "finance")
+        and appropriations_for(user).filter(pk=item.appropriation_id).exists()
+    ):
+        url = reverse("management:finance-appropriation-detail", args=[item.appropriation_id])
+        links = [*links, (gettext("Appropriation"), url)]
+    return links
+
+
 def content_groups(key, parent, user, cycle, editable):
     result = []
     if not parent:
@@ -498,6 +513,8 @@ def content_groups(key, parent, user, cycle, editable):
             links = relation_links(item, user, cycle)
             if kind == "budget" and item.action_id:
                 values, links = _budget_ledger(item, user, values, links)
+            if kind == "budget":
+                links = _appropriation_link(item, user, links)
             rows.append(
                 {
                     "item": item,
@@ -1322,18 +1339,20 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
                 )
             ).values_list("progress_percent", flat=True)
         )
-        items = seen(
-            m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), cycle
-        )
-        planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
-        executed += m.PlanningBudgetExecution.objects.filter(
-            budget_item__in=items, period__state="APPROVED"
-        ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
-        contracted = planning_tactical.contract_reported([period])
-        executed += sum(
-            (contracted.get(str(pk), (0, Decimal("0")))[1] for pk in items.values_list("pk", flat=True)),
-            Decimal("0"),
-        )
+        # Tactical plans detail the strategy's budget envelopes; count each amount once, as finance does.
+        if plan.kind != ICTPlanKind.STRATEGIC:
+            items = seen(
+                m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), cycle
+            )
+            planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
+            executed += m.PlanningBudgetExecution.objects.filter(
+                budget_item__in=items, period__state="APPROVED"
+            ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
+            contracted = planning_tactical.contract_reported([period])
+            executed += sum(
+                (contracted.get(str(pk), (0, Decimal("0")))[1] for pk in items.values_list("pk", flat=True)),
+                Decimal("0"),
+            )
     if not plans:
         return None
     return {

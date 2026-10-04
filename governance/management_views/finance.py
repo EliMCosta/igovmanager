@@ -152,10 +152,13 @@ def appropriation_detail(request: HttpRequest, pk) -> HttpResponse:
             appropriation=appropriation,
             row=row,
             movements=[(movement, movement.signed_amount(appropriation)) for movement in movements],
-            budget_items=_with_totals(
-                finance.in_force_items()
-                .filter(appropriation=appropriation)
-                .select_related("action", "plan_revision__plan"),
+            budget_items=_plan_links(
+                _with_totals(
+                    finance.in_force_items()
+                    .filter(appropriation=appropriation)
+                    .select_related("action", "plan_revision__plan__cycle"),
+                    request.user,
+                ),
                 request.user,
             ),
             entries=finance.entries_for(request.user)
@@ -265,6 +268,27 @@ def export_appropriations(request: HttpRequest) -> HttpResponse:
         for row in rows
     ]
     return _workbook(request, data, headers, gettext("Appropriations"), f"appropriations-{year}")
+
+
+def _plan_links(items, user) -> list:
+    """Link each budget item to its plan for its readers; restricted actions stay hidden from the rest."""
+    from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
+    from governance.services.planning_workspace import cycle_url
+
+    readable = set(scoped_planning_cycles(user).values_list("pk", flat=True))
+    for item in items:
+        cycle = item.plan_revision.plan.cycle
+        visible = cycle.pk in readable
+        item.plan_url = (
+            cycle_url(cycle, "plan", revision=item.plan_revision, section="resources") + f"#item-{item.pk}"
+            if visible
+            else None
+        )
+        item.action_visible = bool(
+            item.action_id
+            and (item.action.visibility != "RESTRICTED" or can_view_cycle(user, cycle, restricted=True))
+        )
+    return items
 
 
 def _with_totals(items, user) -> list:

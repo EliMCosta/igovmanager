@@ -605,6 +605,9 @@ def test_management_overview_includes_both_planning_horizons(
     assert response.status_code == 200
     metrics = {item["label"]: item for item in response.context["planning_overview"]}
     assert metrics["Approved plans"]["value"] == 2
+    assert metrics["Demands awaiting triage"]["url"] == reverse(
+        "management:planning-value-list", args=["needs"]
+    )
     assert metrics["Pending authorizations"]["value"] == 2
     expected_links = {reverse("management:planning-pdca", args=[r.pk]) for r in (strategy, tactical)}
     assert {
@@ -614,7 +617,7 @@ def test_management_overview_includes_both_planning_horizons(
     assert 'id="planning-overview-title"' in body
     assert 'id="objectives-chart-title"' in body
     assert 'id="indicators-chart-title"' in body
-    assert "IT strategy and tactical planning" in body
+    assert "IT planning" in body
     assert all(link in body for link in expected_links)
     listing = client.get(institutional_url(metrics["Approved plans"]["url"]))
     plans = [plan for cycle in listing.context["cycles"] for plan in cycle.plan_rows]

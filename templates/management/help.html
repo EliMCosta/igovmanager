@@ -22,7 +22,8 @@
       <li class="col-span-12 md:col-span-6"><a href="#contracts">{% translate "Contracts and suppliers" %}</a></li>
       <li class="col-span-12 md:col-span-6"><a href="#finance">{% translate "Budget and finance" %}</a></li>
       <li class="col-span-12 md:col-span-6"><a href="#documents">{% translate "Guiding documents and organizational planning" %}</a></li>
-      <li class="col-span-12 md:col-span-6"><a href="#planning">{% translate "Strategic/Tactic IT Planning and OKRs" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#planning">{% translate "IT planning and OKRs" %}</a></li>
+      <li class="col-span-12 md:col-span-6"><a href="#demands">{% translate "Demands, solutions and procurement" %}</a></li>
       <li class="col-span-12 md:col-span-6"><a href="#pdca">{% translate "Monitoring and PDCA" %}</a></li>
       <li class="col-span-12 md:col-span-6"><a href="#work">{% translate "Projects and tasks" %}</a></li>
       <li class="col-span-12 md:col-span-6"><a href="#governance">{% translate "Decisions and risks" %}</a></li>
@@ -120,6 +121,7 @@
       <li>{% translate "In" %} <strong>{% translate "Management → Budget and finance" %}</strong>{% translate ", register the fiscal year's appropriations and record supplements, reductions and transfers on each one." %}</li>
       <li>{% translate "Record contract entries on the contract. Under Financial entries, record or import expenses without a contract." %}</li>
       <li>{% translate "Follow the accrual projection and the cash flow month by month, adjusting a contract month where needed." %}</li>
+      <li>{% translate "Plan budget items name the appropriation that funds them: the plan links to the appropriation, and the appropriation lists the plan items it funds." %}</li>
     </ol>
     <p>
       <strong>{% translate "Result:" %}</strong> {% translate "IT spending followed from authorized credit to payment." %}</p>
@@ -147,12 +149,12 @@
   </section>
 
   <section class="panel mb-4" aria-labelledby="planning">
-    <h2 id="planning" tabindex="-1">{% translate "Strategic/Tactic IT Planning and OKRs" %}</h2>
+    <h2 id="planning" tabindex="-1">{% translate "IT planning and OKRs" %}</h2>
     <p>
       <strong>{% translate "For whom:" %}</strong> {% translate "coordination, planning team and deliberation registers. It is necessary a current and approved organizational plan, with organizational objectives." %}</p>
     <ol>
-      <li>{% translate "In" %} <strong>{% translate "Management → IT strategy" %}</strong>{% translate ", create the shared cycle and strategic plan. New cycles use separate strategic and tactical documents." %}</li>
-      <li>{% translate "Strategy defaults to five years with annual reviews. In Management → Tactical planning, prepare annual plans linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period." %}</li>
+      <li>{% translate "In" %} <strong>{% translate "Management → IT planning" %}</strong>{% translate ", create the cycle. Each cycle holds the IT strategic plan and its tactical plans; organization-wide cycles carry the Institutional badge and stay listed beside your units' own." %}</li>
+      <li>{% translate "Strategy defaults to five years with annual reviews. From the cycle's actions menu, add the annual tactical plan of each unit, linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period." %}</li>
       <li>{% translate "Use" %} <strong>{% translate "Start Preparation" %}</strong>{% translate ", assemble the team, select the organizational documents and complete the work plan." %} <strong>{% translate "Submit Work Plan" %}</strong>{% translate "; the specified register uses" %} <strong>{% translate "Register deliberation" %}</strong>.</li>
       <li>{% translate "In the diagnosis, open the collection of needs, do the screening, justify the prioritization and solve the pending items. Submit the inventory for the second deliberation." %}</li>
       <li>{% translate "After the inventory has been approved, create a review of the plan. Fold organizational goals into strategic IT objectives, goals and actions, indicating responsible, deadlines, resources and destination of needs. Key results exist only on the strategic IT objectives of the plan." %}</li>
@@ -165,6 +167,22 @@
       <strong>{% translate "Result:" %}</strong> {% translate "approved plan, with frozen content and generation of requested documents." %}</p>
     <p>
       <strong>{% translate "If a door doesn't open:" %}</strong> {% translate "Resolve the pending items of the previous phase. The decision recorder must be eligible and different from the submitter. For returns, correct the indicated phase. In the annual review, changes in preparation or inventory may require further deliberations." %}</p>
+    <a href="#index">{% translate "Back to index" %}</a>
+  </section>
+
+  <section class="panel mb-4" aria-labelledby="demands">
+    <h2 id="demands" tabindex="-1">{% translate "Demands, solutions and procurement" %}</h2>
+    <p>
+      <strong>{% translate "For whom:" %}</strong> {% translate "units that request IT, the planning team and procurement. A cycle with an open needs collection receives the demands." %}</p>
+    <ol>
+      <li>{% translate "In" %} <strong>{% translate "Management → IT planning → Demands and value" %}</strong>{% translate ", register a demand, or use Register as a demand from a risk, decision, service improvement or contract. Triage routes it to an existing service, an improvement, an existing initiative or the plan." %}</li>
+      <li>{% translate "Propose demands routed to the plan to a cycle's needs collection. There they become plan needs, scored and accepted in the needs inventory." %}</li>
+      <li>{% translate "In the plan's Solutions and goals section, describe a solution for accepted needs, assess its alternatives and choose one." %}</li>
+      <li>{% translate "Procurement references group the demands to buy: organize lots, allocate approved budget items and award each lot to a contract." %}</li>
+      <li>{% translate "Acquisition items record what each need, action, lot or contract plans to buy and consume." %}</li>
+    </ol>
+    <p>
+      <strong>{% translate "Result:" %}</strong> {% translate "each demand traces to the plan needs, solutions, actions and contracts that answer it." %}</p>
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 

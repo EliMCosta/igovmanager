@@ -5343,12 +5343,6 @@ msgstr "Resultados"
 msgid "Overview"
 msgstr "Vista general"
 
-msgid "IT strategy"
-msgstr "Estrategia de TI"
-
-msgid "Tactical planning"
-msgstr "Planificación táctica"
-
 msgid "Service management"
 msgstr "Gestión de servicios"
 
@@ -6024,9 +6018,6 @@ msgstr "Confirmar aceptación de la transición"
 msgid "Record architecture evidence"
 msgstr "Registrar evidencia arquitectónica"
 
-msgid "PDCA and commitments"
-msgstr "PDCA y compromisos"
-
 msgid "Include in organizational program"
 msgstr "Incluir en el programa organizacional"
 
@@ -6184,10 +6175,6 @@ msgstr "Catálogo compartido"
 
 msgid "Institutional context"
 msgstr "Contexto institucional"
-
-# | msgid "See objectives"
-msgid "ICT objectives"
-msgstr "Objetivos de TIC"
 
 msgid "Planning cycles"
 msgstr "Ciclos de planificación"
@@ -11264,25 +11251,11 @@ msgstr "leídas"
 msgid "Notification settings saved."
 msgstr "Configuración de notificaciones guardada."
 
-msgid "Select a valid strategy cycle."
-msgstr "Seleccione un ciclo estratégico válido."
-
 msgid "Select a valid year."
 msgstr "Seleccione un año válido."
 
 msgid "Approved plans"
 msgstr "Planes aprobados"
-
-msgid ""
-"Plan annual delivery, resources and results in alignment with IT strategy."
-msgstr ""
-"Planifique entregas anuales, recursos y resultados alineados con la "
-"estrategia de TI."
-
-msgid "Set strategic direction and oversee the tactical plans that deliver it."
-msgstr ""
-"Defina la dirección estratégica y supervise los planes tácticos que la "
-"ejecutan."
 
 msgid "Planning cycle saved."
 msgstr "Ciclo de planificación ahorrado."
@@ -20317,9 +20290,6 @@ msgstr "Calculado por el sistema: %(source)s"
 msgid "Solutions and goals"
 msgstr "Soluciones y metas"
 
-msgid "Demand inventory"
-msgstr "Inventario de demandas"
-
 msgid "Value streams"
 msgstr "Flujos de valor"
 
@@ -25144,9 +25114,6 @@ msgstr "Ver objetivos"
 msgid "Management and monitoring"
 msgstr "Gestión y supervisión"
 
-msgid "IT strategy and tactical planning"
-msgstr "Estrategia de TI y planificación táctica"
-
 #, python-format
 msgid "Latest approved monitoring of %(count)s plan"
 msgid_plural "Latest approved monitoring of %(count)s plans"
@@ -29039,9 +29006,6 @@ msgstr "Servicios, procesos y topología"
 msgid "Guiding documents and organizational planning"
 msgstr "Documentos directivos y planificación institucional"
 
-msgid "Strategic/Tactic IT Planning and OKRs"
-msgstr "Planificación Estratégica/Tactica de la TI y OKRs"
-
 msgid "Monitoring and PDCA"
 msgstr "Seguimiento y PDCA"
 
@@ -29469,26 +29433,6 @@ msgstr ""
 "necesario un plan de organización actual y aprobado, con objetivos de "
 "organización."
 
-msgid "Management → IT strategy"
-msgstr "Gestión → Estrategia de TI"
-
-msgid ""
-", create the shared cycle and strategic plan. New cycles use separate "
-"strategic and tactical documents."
-msgstr ""
-", cree el ciclo compartido y el plan estratégico. Los nuevos ciclos utilizan "
-"documentos estratégicos y tácticos separados."
-
-msgid ""
-"Strategy defaults to five years with annual reviews. In Management → "
-"Tactical planning, prepare annual plans linked to the approved strategy. "
-"Revise either plan on demand; use Create next tactical plan for a new period."
-msgstr ""
-"La estrategia tiene una vigencia sugerida de cinco años, con revisiones "
-"anuales. En Gestión → Planificación táctica, prepare planes anuales "
-"vinculados a la estrategia aprobada. Revise cualquier plan bajo demanda; use "
-"Crear siguiente plan táctico para un nuevo período."
-
 msgid "Start Preparation"
 msgstr "Preparación de inicio"
 
@@ -29584,9 +29528,6 @@ msgstr ""
 
 msgid "Open cycle review and"
 msgstr "Revisión y revisión del ciclo abierto"
-
-msgid "Commitments, baseline and PDCA"
-msgstr "Compromisos, base de referencia y PDCA"
 
 msgid ""
 ". During the elaboration, link baseline or continuity to actions, with "
@@ -31253,9 +31194,6 @@ msgstr ""
 "El equipo formal del ciclo elabora las evidencias. La coordinación las "
 "consolida para su evaluación por el Comité junto con el plan."
 
-msgid "Assess a need"
-msgstr "Analizar una necesidad"
-
 msgid "Committee"
 msgstr "Comité"
 
@@ -31312,14 +31250,8 @@ msgstr "Configurar controles, tutores y evaluaciones"
 msgid "— Planning"
 msgstr "- Planificación"
 
-msgid "Trace needs and value"
-msgstr "Rastrear necesidades y valor"
-
 msgid "Evidence requirements"
 msgstr "Requisitos de evidencia"
-
-msgid "· coordination:"
-msgstr "· coordinación:"
 
 msgid "More Cycle Actions"
 msgstr "Más Acciones Ciclo"
@@ -31353,9 +31285,6 @@ msgstr "· versión"
 
 msgid "Open revision"
 msgstr "Revisión abierta"
-
-msgid "· base"
-msgstr "· base"
 
 msgid "Preparation and diagnosis · version"
 msgstr "Preparación y diagnóstico · versión"
@@ -31506,15 +31435,6 @@ msgstr "Guardar transferencia a operación"
 
 msgid "Accept operational responsibility"
 msgstr "Aceptar responsabilidad operativa"
-
-msgid "Strategy cycle"
-msgstr "Ciclo estratégico"
-
-msgid "Open Panel →"
-msgstr "Panel abierto →"
-
-msgid "No planning cycle is available in its scope."
-msgstr "No existe ningún ciclo de planificación en su ámbito."
 
 msgid "No planning cycle yet."
 msgstr "Aún no hay ningún ciclo de planificación."
@@ -31781,12 +31701,6 @@ msgstr "Aún no hay necesidades aceptadas."
 msgid "Save scores"
 msgstr "Guardar notas"
 
-msgid "PDCA —"
-msgstr "PDCA —"
-
-msgid "Open Planning"
-msgstr "Planificación abierta"
-
 msgid ""
 "Plan → Do → Check → Act. Execution, evaluation, and improvement continue "
 "throughout the plan period."
@@ -31796,9 +31710,6 @@ msgstr ""
 
 msgid "Planning commitments"
 msgstr "Compromisos de planificación"
-
-msgid "Create Cycle Baseline"
-msgstr "Crear Ciclo Base de referencia"
 
 msgid "More commitment actions"
 msgstr "Más medidas de compromiso"
@@ -39482,3 +39393,48 @@ msgstr "Presentado por"
 msgctxt "planning need state"
 msgid "Accepted"
 msgstr "Aceptada"
+
+msgid "Demands awaiting triage"
+msgstr "Demandas pendientes de triaje"
+
+msgid "IT planning and OKRs"
+msgstr "Planificación de TI y OKR"
+
+msgid "Management → IT planning"
+msgstr "Gestión → Planificación de TI"
+
+msgid "Management → IT planning → Demands and value"
+msgstr "Gestión → Planificación de TI → Demandas y valor"
+
+msgid ", create the cycle. Each cycle holds the IT strategic plan and its tactical plans; organization-wide cycles carry the Institutional badge and stay listed beside your units' own."
+msgstr ", cree el ciclo. Cada ciclo reúne el plan estratégico de TI y sus planes tácticos; los ciclos de toda la organización llevan la etiqueta Institucional y siguen listados junto a los de sus unidades."
+
+msgid "Strategy defaults to five years with annual reviews. From the cycle's actions menu, add the annual tactical plan of each unit, linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period."
+msgstr "La estrategia dura cinco años por defecto, con revisiones anuales. Desde el menú de acciones del ciclo, agregue el plan táctico anual de cada unidad, vinculado a la estrategia aprobada. Revise cualquiera de los planes cuando sea necesario; use Crear siguiente plan táctico para un nuevo período."
+
+msgid "Plan budget items name the appropriation that funds them: the plan links to the appropriation, and the appropriation lists the plan items it funds."
+msgstr "Las partidas presupuestarias del plan indican la asignación que las financia: el plan enlaza con la asignación y la asignación lista las partidas del plan que financia."
+
+msgid "Demands, solutions and procurement"
+msgstr "Demandas, soluciones y contratación"
+
+msgid "units that request IT, the planning team and procurement. A cycle with an open needs collection receives the demands."
+msgstr "unidades que solicitan TI, el equipo de planificación y el área de contrataciones. Un ciclo con una recogida de necesidades abierta recibe las demandas."
+
+msgid ", register a demand, or use Register as a demand from a risk, decision, service improvement or contract. Triage routes it to an existing service, an improvement, an existing initiative or the plan."
+msgstr ", registre una demanda o use Registrar como demanda desde un riesgo, una decisión, una mejora de servicio o un contrato. El triaje la dirige a un servicio existente, una mejora, una iniciativa existente o el plan."
+
+msgid "Propose demands routed to the plan to a cycle's needs collection. There they become plan needs, scored and accepted in the needs inventory."
+msgstr "Proponga las demandas dirigidas al plan a la recogida de necesidades de un ciclo. Allí se convierten en necesidades del plan, puntuadas y aceptadas en el inventario de necesidades."
+
+msgid "In the plan's Solutions and goals section, describe a solution for accepted needs, assess its alternatives and choose one."
+msgstr "En la sección Soluciones y metas del plan, describa una solución para las necesidades aceptadas, evalúe sus alternativas y elija una."
+
+msgid "Procurement references group the demands to buy: organize lots, allocate approved budget items and award each lot to a contract."
+msgstr "Las referencias de contratación agrupan las demandas a contratar: organice lotes, asigne partidas presupuestarias aprobadas y adjudique cada lote a un contrato."
+
+msgid "Acquisition items record what each need, action, lot or contract plans to buy and consume."
+msgstr "Los artículos de adquisición registran lo que cada necesidad, acción, lote o contrato prevé adquirir y consumir."
+
+msgid "each demand traces to the plan needs, solutions, actions and contracts that answer it."
+msgstr "cada demanda se vincula a las necesidades del plan, soluciones, acciones y contratos que la atienden."

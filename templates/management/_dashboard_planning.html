@@ -4,8 +4,8 @@
 <section class="mb-4" aria-labelledby="planning-overview-title">
   <div class="dashboard-section-heading">
     <div>
-      <span class="eyebrow text-primary">{% translate "Management and monitoring" %}</span>
-      <h2 id="planning-overview-title">{% translate "IT strategy and tactical planning" %}</h2>
+      <span class="eyebrow">{% translate "Management and monitoring" %}</span>
+      <h2 id="planning-overview-title">{% translate "IT planning" %}</h2>
     </div>
   </div>
   <div class="grid grid-cols-12 gap-4 dashboard-metrics">
@@ -28,6 +28,7 @@
       <span class="eyebrow">{% blocktranslate count count=planning_execution.plans %}Latest approved monitoring of {{ count }} plan{% plural %}Latest approved monitoring of {{ count }} plans{% endblocktranslate %}</span>
       <h2 class="text-base mb-0" id="planning-execution-title">{% translate "Plan execution" %}</h2>
     </div>
+    {% url 'management:planning-list' as planning_list_url %}{% module_link planning_list_url %}<a href="{% scope_link %}{{ planning_list_url }}?focus=approved-plans{% endscope_link %}">{% translate "Approved plans" %}</a>{% endmodule_link %}
   </div>
   <div class="grid grid-cols-12 gap-4">
     <div class="col-span-12 md:col-span-6">

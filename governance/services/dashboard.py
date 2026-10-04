@@ -1024,6 +1024,19 @@ def _planning_overview(*, access, section, selected_scope, today, user):
             ]
         ],
     ]
+    if can_read_navigation(user, "planning-value"):
+        from governance.services.planning_access import visible_demands
+
+        planning_overview.append(
+            {
+                "label": gettext("Demands awaiting triage"),
+                "value": visible_demands(user)
+                .filter(triage="PENDING")
+                .exclude(state__in=["SATISFIED", "WITHDRAWN"])
+                .count(),
+                "url": reverse("management:planning-value-list", args=["needs"]),
+            }
+        )
     for metric in planning_overview[2:]:
         metric["attention"] = bool(metric["value"])
     return pdca_attention, planning_overview, visible_cycles

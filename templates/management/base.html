@@ -94,7 +94,7 @@
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
           </button>
           {% include "_preferences.html" %}
-          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{% endscope_link %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
+          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{{ management_navigation.help_anchor }}{% endscope_link %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
           <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}" data-dialog-open="notification-drawer" hx-get="{% scope_link %}{% url 'management:notification-list' %}?_fragment=drawer{% endscope_link %}" hx-target="#notification-drawer-body" hx-swap="innerHTML" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">

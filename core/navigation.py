@@ -692,6 +692,13 @@ def _empty_state() -> dict[str, object]:
     }
 
 
+# The help page section that explains each destination; the topbar help link opens it.
+HELP_ANCHORS = {
+    "planning": "#planning",
+    "planning-value": "#demands",
+    "finance": "#finance",
+}
+
 LOCAL_ITEMS = {
     "compliance-reports": NavigationItem(
         "compliance-reports", gettext_lazy("Compliance"), "compliance:report-list"
@@ -951,7 +958,9 @@ def management_navigation_state(
 
     item = ITEMS[owner.item]
     nav_section = "" if item.pinned else (item.section or "")
+    local_key = owner.local_item or item.key
     state = {
+        "help_anchor": HELP_ANCHORS.get(local_key, HELP_ANCHORS.get(item.key, "")),
         "section": item.section or "",
         "area": item.area or "",
         "branch": item.branch or "",

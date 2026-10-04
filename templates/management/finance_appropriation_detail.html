@@ -110,9 +110,9 @@
       <tbody>
         {% for item in budget_items %}
         <tr>
-          <td>{{ item.plan_revision.plan }}</td>
+          <td>{% if item.plan_url %}<a href="{% scope_link %}{{ item.plan_url }}{% endscope_link %}">{{ item.plan_revision.plan }}</a>{% else %}{{ item.plan_revision.plan }}{% endif %}</td>
           <td>
-            {% if item.action %}{{ item.action.code }} · {{ item.action.title }}{% else %}—{% endif %}
+            {% if item.action_visible %}{{ item.action.code }} · {{ item.action.title }}{% elif item.action_id %}{% translate "Restricted" %}{% else %}—{% endif %}
           </td>
           <td>
             <a href="{% scope_link %}{% url 'management:finance-entry-list' %}?item={{ item.pk }}{% endscope_link %}">{{ item.category }}</a>
