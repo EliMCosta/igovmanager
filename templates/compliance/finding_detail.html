@@ -108,7 +108,7 @@
         <details class="sensitive-action mt-2">
           <summary class="ui-button ui-button-small ui-button-destructive">{% translate "Cancel action" %}</summary>
           {% module_link "compliance:finding-action-cancel" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:finding-action-cancel' action.pk %}{% endscope_link %}">{% csrf_token %}
-            <label class="ui-label" for="action-cancel-reason-{{ action.pk }}">{% translate "Rationale *" %}</label>
+            <label class="ui-label" for="action-cancel-reason-{{ action.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label>
             <textarea class="ui-input mb-2" id="action-cancel-reason-{{ action.pk }}" name="reason" rows="3" required></textarea>
             <button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm the cancellation of this action?" %}">{% translate "Confirm cancellation" %}</button>
           </form>{% endmodule_link %}

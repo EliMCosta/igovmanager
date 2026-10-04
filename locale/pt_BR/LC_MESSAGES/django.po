@@ -22907,9 +22907,6 @@ msgstr[1] ""
 "%(count)s avaliações em aberto serão removidas da campanha com esta "
 "justificativa."
 
-msgid "Rationale *"
-msgstr "Justificativa *"
-
 msgid "Close campaign"
 msgstr "Encerrar campanha"
 
@@ -27909,9 +27906,6 @@ msgstr "Nenhuma mudança avaliada."
 
 msgid "Confirmation required"
 msgstr "Confirmação necessária"
-
-msgid "Do you confirm this action?"
-msgstr "Confirma esta ação?"
 
 msgid "Confirm"
 msgstr "Confirmar"
@@ -39121,3 +39115,6 @@ msgid "%(count)d task is blocked."
 msgid_plural "%(count)d tasks are blocked."
 msgstr[0] "%(count)d tarefa está bloqueada."
 msgstr[1] "%(count)d tarefas estão bloqueadas."
+
+msgid "Remove this record?"
+msgstr "Remover este registro?"

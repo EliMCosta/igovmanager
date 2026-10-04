@@ -15,7 +15,7 @@
       {% module_link "compliance:campaign-close" hide %}<form class="panel mt-2" method="post" action="{% scope_link %}{% url 'compliance:campaign-close' campaign.pk %}{% endscope_link %}">
         {% csrf_token %}
         <p class="text-sm text-muted">{% blocktranslate count count=open_count %}{{ count }} open assessment will be removed from the campaign with this reason.{% plural %}{{ count }} open assessments will be removed from the campaign with this reason.{% endblocktranslate %}</p>
-        <label class="ui-label" for="campaign-close-reason">{% translate "Rationale *" %}</label>
+        <label class="ui-label" for="campaign-close-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label>
         <textarea class="ui-input" id="campaign-close-reason" name="reason" rows="3" required></textarea>
         <button class="ui-button ui-button-primary ui-button-small mt-4">{% translate "Close campaign" %}</button>
       </form>{% endmodule_link %}
@@ -26,7 +26,7 @@
       <summary class="ui-button ui-button-destructive">{% translate "Cancel campaign" %}</summary>
       {% module_link "compliance:campaign-cancel" hide %}<form class="panel mt-2" method="post" action="{% scope_link %}{% url 'compliance:campaign-cancel' campaign.pk %}{% endscope_link %}">
         {% csrf_token %}
-        <label class="ui-label" for="campaign-cancel-reason">{% translate "Rationale *" %}</label>
+        <label class="ui-label" for="campaign-cancel-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label>
         <textarea class="ui-input" id="campaign-cancel-reason" name="reason" rows="3" required></textarea>
         <button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "Open reviews will be preserved for history only. Can you confirm the cancellation?" %}">{% translate "Confirm cancellation" %}</button>
       </form>{% endmodule_link %}

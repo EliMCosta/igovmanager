@@ -413,20 +413,30 @@
       event.preventDefault();
       return;
     }
-    if (event.target.matches("[data-track-unsaved]")) {
-      event.target.dataset.submitted = "true";
-      if (submitter?.classList.contains("ui-button")) {
-        submitter.classList.add("is-loading");
-        submitter.setAttribute("aria-busy", "true");
-      }
+    // Scripted forms (htmx, boards, dialogs) prevent the default and guard themselves.
+    const form = event.target;
+    if (event.defaultPrevented || form.getAttribute("method")?.toLowerCase() !== "post" || form.hasAttribute("target")) return;
+    if (form.dataset.submitted === "true") {
+      event.preventDefault();
+      return;
     }
+    form.dataset.submitted = "true";
+    if (submitter?.classList.contains("ui-button")) {
+      submitter.classList.add("is-loading");
+      submitter.setAttribute("aria-busy", "true");
+    }
+    // ponytail: a download response never unloads the page, so release the lock after a pause.
+    setTimeout(() => releaseSubmit(form), 10000);
   });
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
-    document.querySelectorAll(".ui-button.is-loading").forEach((button) => {
+  const releaseSubmit = (form) => {
+    delete form.dataset.submitted;
+    form.querySelectorAll(".ui-button.is-loading").forEach((button) => {
       button.classList.remove("is-loading");
       button.removeAttribute("aria-busy");
     });
+  };
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) document.querySelectorAll("form[data-submitted]").forEach(releaseSubmit);
   });
 
   const trackedForms = document.querySelectorAll(
@@ -667,16 +677,11 @@
   // Toast notifications. Server responses can trigger one via the HTMX
   // header HX-Trigger: {"govticToast": {"message": "…", "tone": "success"}}
   // and client code can call window.govticToast(message, tone).
-  const toastRegion = () => {
-    let region = document.querySelector(".ui-toast-region");
-    if (!region) {
-      region = document.createElement("div");
-      region.className = "ui-toast-region";
-      region.setAttribute("aria-live", "polite");
-      document.body.append(region);
-    }
-    return region;
-  };
+  // Created up front: a live region added together with its first message is not announced.
+  const toastRegion = document.createElement("div");
+  toastRegion.className = "ui-toast-region";
+  toastRegion.setAttribute("aria-live", "polite");
+  document.body.append(toastRegion);
   const TOAST_TONES = { success: "check-circle", error: "x-circle", info: "info" };
   const showToast = (message, tone = "info") => {
     if (!message) return;
@@ -704,10 +709,33 @@
     };
     dismiss.addEventListener("click", remove);
     toast.append(icon, body, dismiss);
-    toastRegion().append(toast);
-    setTimeout(remove, 6000);
+    // A modal dialog sits in the top layer and makes the page inert, so the toast has to live inside it.
+    const host = document.querySelector("dialog:modal") || document.body;
+    if (toastRegion.parentElement !== host) host.append(toastRegion);
+    toastRegion.append(toast);
+    let timer = setTimeout(remove, 6000);
+    const hold = () => clearTimeout(timer);
+    const resume = () => {
+      if (!toast.matches(":hover, :focus-within")) timer = setTimeout(remove, 6000);
+    };
+    toast.addEventListener("mouseenter", hold);
+    toast.addEventListener("focusin", hold);
+    toast.addEventListener("mouseleave", resume);
+    toast.addEventListener("focusout", resume);
   };
   window.govticToast = showToast;
+  // htmx failures were silent: the drawer stayed on "Loading…" and polling just stopped updating.
+  let lastRequestError = 0;
+  const requestFailed = (event) => {
+    const message = gettext("Unable to complete the request. Try again.");
+    const loading = event.detail?.target?.querySelector?.(".notification-drawer-loading");
+    if (loading) loading.textContent = message;
+    // Polling retries every few seconds; one toast per outage is enough.
+    if (Date.now() - lastRequestError > 15000) showToast(message, "error");
+    lastRequestError = Date.now();
+  };
+  document.body.addEventListener("htmx:responseError", requestFailed);
+  document.body.addEventListener("htmx:sendError", requestFailed);
   document.body.addEventListener("govticToast", (event) => {
     const detail = event.detail || {};
     if (typeof detail === "string") showToast(detail);

@@ -34,8 +34,8 @@
   .ui-button:active:not(:disabled) { transform: translateY(.5px); box-shadow: none; }
   .ui-button-primary { color: var(--gov-on-solid); background: var(--gov-primary-solid); border-color: var(--gov-primary-solid); }
   .ui-button-primary:hover, .ui-button-primary:active { background: var(--gov-primary-pressed); border-color: var(--gov-primary-pressed); color: var(--gov-on-solid); }
-  .ui-button-danger { color: #fff; background: var(--gov-danger-solid); border-color: var(--gov-danger-solid); }
-  .ui-button-danger:hover, .ui-button-danger:active { color: #fff; background: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); border-color: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); }
+  .ui-button-danger { color: var(--gov-on-solid); background: var(--gov-danger-solid); border-color: var(--gov-danger-solid); }
+  .ui-button-danger:hover, .ui-button-danger:active { color: var(--gov-on-solid); background: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); border-color: color-mix(in srgb, var(--gov-danger-solid) 88%, #000); }
   .ui-button-destructive { color: var(--gov-danger); border-color: var(--gov-danger-border); }
   .ui-button-destructive:hover { background: var(--gov-danger-soft); }
   .ui-button-quiet { border-color: transparent; background: transparent; color: var(--gov-primary); box-shadow: none; }

@@ -1,14 +1,28 @@
-{% extends "management/base.html" %}{% load i18n %}
+{% extends "management/base.html" %}{% load i18n static %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+{% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header">
-  <h1>{{ title }}</h1>
-  <a href="{{ cancel_url }}">{% translate "Back" %}</a>
+  <div class="page-header-main">
+    <h1>{{ title }}</h1>
+    <p>{% translate "Review the calendar preview before activating the routine." %} {% translate "Required fields are marked with an asterisk (*)." %}</p>
+  </div>
 </header>
-<form method="post" class="panel">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}{% if schedule_form %}
-<fieldset>
-  <legend>{% translate "Initial schedule" %}</legend>{% include "management/_form_fields.html" with form=schedule_form %}
-</fieldset>
-{% endif %}<button class="ui-button ui-button-primary">{% translate "Save" %}</button>
-<p>{% translate "Review the calendar preview before activating the routine." %}</p>
-</form>{% endblock %}
+<div class="panel form-panel">
+  <form method="post" data-track-unsaved>{% csrf_token %}
+    {% include "management/_form_errors.html" with form=form %}
+    {% if schedule_form %}{% include "management/_form_errors.html" with form=schedule_form %}{% endif %}
+    {% include "management/_form_fields.html" with form=form %}
+    {% if schedule_form %}
+    <fieldset>
+      <legend>{% translate "Initial schedule" %}</legend>{% include "management/_form_fields.html" with form=schedule_form %}
+    </fieldset>
+    {% endif %}
+    <div class="form-actions-sticky">
+      <button class="ui-button ui-button-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% translate "Save" %}</button>
+      <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>
+      <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+    </div>
+  </form>
+</div>
+{% endblock %}
