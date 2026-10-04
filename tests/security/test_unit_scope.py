@@ -607,15 +607,16 @@ def test_planning_preserves_institutional_visibility_and_deduplicates_subtree(us
         )
         cycle.covered_units.add(*units)
         cycles[key] = cycle
+    # Organization-wide cycles stay beside the selected units' own; cycles outside the scope never appear.
     bind(owner, scope_tree["root"])
     assert list(scoped_planning_cycles(owner)) == sorted(
-        [cycles[key] for key in ["tic", "adm"]], key=lambda item: item.code
+        [cycles[key] for key in ["tic", "adm", "institutional"]], key=lambda item: item.code
     )
     bind(owner, scope_tree["tic"])
-    assert set(scoped_planning_cycles(owner)) == {cycles["tic"]}
-    assert scoped_planning_cycles(owner).count() == 1
+    assert set(scoped_planning_cycles(owner)) == {cycles["tic"], cycles["institutional"]}
+    assert scoped_planning_cycles(owner).count() == 2
     restricted = user_factory(role=Role.GOVERNANCE_MANAGER, unit=scope_tree["root"])
     bind(restricted, scope_tree["root"])
-    assert set(scoped_planning_cycles(restricted)) == {cycles[key] for key in ["tic", "adm"]}
+    assert set(scoped_planning_cycles(restricted)) == {cycles[key] for key in ["tic", "adm", "institutional"]}
     leaf_reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=scope_tree["leaf"])
     assert set(scoped_planning_cycles(leaf_reader)) == {cycles["tic"], cycles["institutional"]}
