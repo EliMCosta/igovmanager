@@ -281,5 +281,4 @@
 /* Shared keyframes (no-ops under reduced motion via media query in components) */
 @keyframes gov-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gov-slide-up { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
-@keyframes gov-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 @keyframes gov-spin { to { transform: rotate(1turn); } }

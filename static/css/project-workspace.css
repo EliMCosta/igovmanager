@@ -241,7 +241,7 @@
 #project-gantt .gantt .gantt-dependency-target:focus { stroke: color-mix(in srgb, var(--gov-primary) 55%, transparent); outline: none; }
 .gantt-drag-preview { fill: color-mix(in srgb, var(--gov-primary) 25%, transparent); stroke: var(--gov-primary); stroke-width: 2; pointer-events: none; }
 .gantt-drag-preview.gantt-link-preview { fill: none; stroke-dasharray: 5 4; stroke-linecap: round; opacity: .6; }
-@media (max-width: 700px) { .gantt-editor-dialog form { grid-template-columns: 1fr; } }
+@media (max-width: 767.98px) { .gantt-editor-dialog form { grid-template-columns: 1fr; } }
 
 .gantt-typed-line { stroke: var(--gov-muted); stroke-width: 1.4; pointer-events: none; }
 .gantt-dependency-outline { stroke: var(--gov-surface); stroke-width: 4; pointer-events: none; }

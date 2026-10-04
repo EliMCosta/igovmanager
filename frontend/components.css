@@ -96,7 +96,7 @@
   .ui-tab.active, .ui-tab[aria-current] { color: var(--gov-primary); font-weight: 600; border-bottom-color: var(--gov-primary); }
   .ui-list { list-style: none; padding: 0; }
   .ui-list-item { display: block; padding: .75rem 0; border-bottom: 1px solid var(--gov-border); }
-  .ui-list-numbered { list-style: decimal inside; }
+
   .ui-pagination { display: flex; flex-wrap: wrap; gap: .375rem; list-style: none; padding: 0; }
   .ui-page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; padding: .375rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); }
   .ui-menu { position: relative; display: inline-flex; }
@@ -165,7 +165,7 @@
   }
   dialog.ui-dialog::backdrop { background: rgb(16 20 27 / 45%); }
   dialog.ui-dialog[open] { animation: gov-slide-up var(--gov-dur) var(--gov-ease-enter); }
-  .ui-dialog-sm { width: min(26rem, calc(100vw - 2rem)); }
+
   .ui-dialog-lg { width: min(56rem, calc(100vw - 2rem)); }
   dialog.ui-dialog-drawer {
     margin: 0 0 0 auto; width: min(28rem, 100vw); height: 100dvh; max-height: 100dvh;
@@ -195,16 +195,6 @@
   .ui-toast-body { flex: 1 1 auto; min-width: 0; }
   .ui-toast.is-leaving { opacity: 0; transition: opacity var(--gov-dur) var(--gov-ease-exit); }
 
-  /* Skeletons */
-  .ui-skeleton {
-    display: block; border-radius: var(--gov-radius-sm);
-    background: linear-gradient(90deg, var(--gov-bg-strong) 25%, var(--gov-surface) 50%, var(--gov-bg-strong) 75%);
-    background-size: 200% 100%; animation: gov-shimmer 1.2s linear infinite;
-  }
-  .ui-skeleton-text { height: .875rem; margin-block: .375rem; }
-  .ui-skeleton-row { height: 2.75rem; margin-block: .25rem; }
-  .ui-skeleton-card { height: 7rem; border-radius: var(--gov-radius-lg); }
-
   /* Chips (active filters) and avatars */
   .ui-chip {
     display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .375rem .25rem .75rem;
@@ -222,9 +212,6 @@
   .ui-avatar-sm { width: 1.5rem; height: 1.5rem; font-size: var(--gov-text-xs); }
   .ui-avatar-lg { width: 2.75rem; height: 2.75rem; font-size: var(--gov-text-md); }
 
-  /* Badges with leading dot */
-  .ui-badge .ui-badge-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; margin-inline-end: .125rem; }
-
   /* Page header */
   .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1.5rem; margin-bottom: 1.5rem; }
   .page-header-main { flex: 1 1 22rem; min-width: 0; }
@@ -232,12 +219,6 @@
   .page-header h1 { margin: 0; }
   .page-header-description { margin: .375rem 0 0; color: var(--gov-muted); max-width: 60rem; }
   .page-header-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-inline-start: auto; }
-
-  /* Metric card delta + sparkline slot */
-  .metric-delta { display: inline-flex; align-items: center; gap: .25rem; font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); }
-  .metric-delta-up { color: var(--gov-success); }
-  .metric-delta-down { color: var(--gov-danger); }
-  .metric-delta-flat { color: var(--gov-muted); }
 
   /* Empty state variants (compose with existing .empty-state) */
   .empty-state-title { margin: 0 0 .375rem; font-size: var(--gov-text-lg); font-weight: var(--gov-font-semibold); color: var(--gov-ink); }
@@ -247,7 +228,7 @@
 
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
-    .ui-skeleton, .ui-toast, dialog.ui-dialog[open], dialog.ui-dialog-drawer[open] { animation: none; }
+    .ui-toast, dialog.ui-dialog[open], dialog.ui-dialog-drawer[open] { animation: none; }
     .ui-button.is-loading::after, .ui-spinner { animation-duration: 1.6s; }
   }
 }
