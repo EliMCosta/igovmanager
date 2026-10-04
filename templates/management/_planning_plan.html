@@ -32,7 +32,7 @@
     <h2>{% translate "Objectives and strategic alignment" %}</h2>
     {% if editable %}
     <div class="flex gap-2">
-      {% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'objective' revision.pk %}?mode=new&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "New IT strategic goal" %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'objective' revision.pk %}?mode=existing&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Incorporating IT strategic goal" %}</a>{% endmodule_link %}
+      {% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'objective' revision.pk %}?mode=new&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "New strategic IT objective" %}</a>{% endmodule_link %}{% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'objective' revision.pk %}?mode=existing&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Reuse a strategic IT objective" %}</a>{% endmodule_link %}
     </div>
     {% endif %}
   </div>
@@ -43,7 +43,7 @@
     <strong>{{ objective.code }} — {{ objective.title }}</strong>
   </summary>
   <p class="mt-2">{{ objective.description }}</p>
-  {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{% translate "Consult IT Strategic Goal" %}</a>{% endmodule_link %}{% if editable and revision.plan.kind != 'TACTICAL' %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'objective' revision.pk objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit Definition" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
+  {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{% translate "Open strategic IT objective" %}</a>{% endmodule_link %}{% if editable and revision.plan.kind != 'TACTICAL' %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'objective' revision.pk objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit Definition" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
       method="post"
       action="{% scope_link %}{% url 'management:planning-content-delete' 'objective' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger"
       data-confirm="{% translate "Remove this strategic IT objective from the review? Solve your dependent links first." %}">{% translate "Remove IT strategic goal" %}</button></form>{% endmodule_link %} · {% module_link "management:planning-ict-alignment-create" %}<a href="{% scope_link %}{% url 'management:planning-ict-alignment-create' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Link organizational goal" %}</a>{% endmodule_link %}{% endif %}

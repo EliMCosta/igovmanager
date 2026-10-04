@@ -167,7 +167,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         return {solutionId,revisionId,workspaceUrl};
       }
       await newRevision(data.mode === 'SEPARATE' ? 'STRATEGIC' : 'CONSOLIDATED');
-      await link('New IT strategic goal');
+      await link('New strategic IT objective');
       await save({new_code:data.code+'-OBJ',title:'Raise availability',description:'Reduce outages',target_description:'99.9% availability',owner:data.manager,visibility:'PUBLIC'});
       await page.locator('summary').filter({hasText:data.code+'-OBJ'}).click();
       await link('Link organizational goal'); await save({institutional_objective_version:data.oei,contribution:'Turn continuity into measurable availability',visibility:'PUBLIC'});

@@ -173,7 +173,8 @@
         {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}
         {% analysis_notice %}
-        {% include "management/_analysis_tabs.html" %}
+        {# Lists render the coverage tabs in their toolbar, below the page header. #}
+        {% block analysis_tabs %}{% if not filter_id %}{% include "management/_analysis_tabs.html" %}{% endif %}{% endblock %}
         {% block content %}{% endblock %}
       </main>
     </div>

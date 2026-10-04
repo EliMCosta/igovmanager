@@ -9,7 +9,7 @@
     <span class="page-header-eyebrow">{% translate "Cycle" %} {{ cycle.code }} — {{ cycle.title }}</span>
     <h1>{% if focused_plan %}{{ focused_plan.code }} — {{ focused_plan.title }}{% else %}{{ cycle.code }} — {{ cycle.title }}{% endif %}</h1>
     <div class="detail-header-meta">
-      {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display }}</span>{% endif %}
+      {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
       {% if revision %}<span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
       <span class="ui-chip">{% translate "Version" %} {{ revision.semver }}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ revision.start_date|date:"SHORT_DATE_FORMAT" }} – {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</span>
@@ -36,7 +36,7 @@
 {% if related_plans %}
 <nav class="detail-header-meta mb-4" aria-label="{% translate "Other plans in this cycle" %}">
   <span class="text-muted">{% translate "Other plans in this cycle" %}:</span>
-  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display }} · {{ related.code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
+  {% for related in related_plans %}<a class="ui-chip" href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display|capfirst }} · {{ related.code }}{% if related.unit %} · {{ related.unit.code }}{% endif %}</a>{% endfor %}
 </nav>
 {% endif %}
 {% if focused_plan.kind == 'CONSOLIDATED' %}<p class="text-muted">{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}

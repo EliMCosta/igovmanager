@@ -32,6 +32,8 @@ def detail(request, pk):
         "management/planning_solution_detail.html",
         {
             "solution": solution,
+            "record": solution,
+            "kind": "solutions",
             "editable": editable,
             "assessment": assessment,
             "issues": planning_assurance.assessment_issues(assessment, current=True) if assessment else [],

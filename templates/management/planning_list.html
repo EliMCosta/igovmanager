@@ -36,7 +36,7 @@
         <td>
           <div class="detail-header-meta">
             {% for plan in cycle.plan_rows %}
-            <span><a class="ui-chip" href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.get_kind_display }}{% if plan.unit %} · {{ plan.unit.code }}{% endif %}</a>
+            <span><a class="ui-chip" href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.get_kind_display|capfirst }}{% if plan.unit %} · {{ plan.unit.code }}{% endif %}</a>
               <span class="ui-badge ui-tone-{{ plan.display_state|default:'secondary'|status_class }}">{{ plan.display_state_label }}</span>{% if plan.display_start %} <span class="text-muted">{{ plan.display_start|date:"Y" }}–{{ plan.display_end|date:"Y" }}</span>{% endif %}</span>
             {% empty %}
             <span class="text-muted">{% translate "No plan in this scope." %}</span>

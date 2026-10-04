@@ -299,8 +299,7 @@ textarea {
   margin-bottom: var(--gov-space-5);
 }
 
-.section-heading h2,
-.content-heading h1 {
+.section-heading h2 {
   margin: .42rem 0 0;
   font-weight: 740;
   line-height: 1.15;
@@ -1910,21 +1909,6 @@ dd {
   font-size: .9rem;
 }
 
-.content-heading {
-  align-items: center;
-  gap: .75rem 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.content-heading h1 {
-  color: var(--gov-ink);
-  margin-top: .2rem;
-  letter-spacing: -.025em;
-  line-height: 1.25;
-  font-size: 1.75rem;
-  font-weight: 600;
-}
-
 .content-heading p {
   max-width: 75ch;
   margin: .5rem 0 0;
@@ -3322,7 +3306,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: .65rem 0;
+  padding: var(--gov-space-3) 0;
   overflow-wrap: anywhere;
   border-top: 1px solid var(--gov-border);
 }
@@ -3336,7 +3320,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .version-row span,
 .version-row small {
   color: var(--gov-muted);
-  font-size: .875rem;
+  font-size: var(--gov-text-sm);
 }
 
 .version-row-danger,

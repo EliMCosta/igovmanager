@@ -25687,17 +25687,8 @@ msgstr ""
 msgid "Objectives and strategic alignment"
 msgstr "Objetivos y alineación estratégica"
 
-msgid "New IT strategic goal"
-msgstr "Nuevo objetivo estratégico de TI"
-
-msgid "Incorporating IT strategic goal"
-msgstr "Incorporación de la meta estratégica de TI"
-
 msgid "Strategy of the linked IT strategic plan"
 msgstr "Estrategia del plan estratégico de TI vinculado"
-
-msgid "Consult IT Strategic Goal"
-msgstr "Consultar el Objetivo Estratégico de TI"
 
 msgid "Edit Definition"
 msgstr "Editar definición"
@@ -39438,3 +39429,12 @@ msgstr "Los artículos de adquisición registran lo que cada necesidad, acción,
 
 msgid "each demand traces to the plan needs, solutions, actions and contracts that answer it."
 msgstr "cada demanda se vincula a las necesidades del plan, soluciones, acciones y contratos que la atienden."
+
+msgid "New strategic IT objective"
+msgstr "Nuevo objetivo estratégico de TI"
+
+msgid "Reuse a strategic IT objective"
+msgstr "Incorporar un objetivo estratégico de TI"
+
+msgid "Open strategic IT objective"
+msgstr "Consultar el objetivo estratégico de TI"

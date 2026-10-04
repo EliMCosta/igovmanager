@@ -345,6 +345,9 @@ urlpatterns = [
         name="planning-value-list",
         item="planning",
         local_item="planning-value",
+        label=gettext_lazy("Demands and value"),
+        label_source="title",
+        context_parents=(BreadcrumbSpec(gettext_lazy("Demands and value")),),
         list_destination=True,
     ),
     nav_path(
@@ -353,6 +356,14 @@ urlpatterns = [
         name="planning-value-create",
         item="planning",
         local_item="planning-value",
+        label=gettext_lazy("New"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Demands and value"),
+                url_name="management:planning-value-list",
+                url_arg_sources=("kind",),
+            ),
+        ),
     ),
     nav_path(
         "management/planning/value/<str:kind>/<uuid:pk>/",
@@ -360,6 +371,15 @@ urlpatterns = [
         name="planning-value-detail",
         item="planning",
         local_item="planning-value",
+        label=gettext_lazy("Record"),
+        label_source="record",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Demands and value"),
+                url_name="management:planning-value-list",
+                url_arg_sources=("kind",),
+            ),
+        ),
     ),
     nav_path(
         "management/planning/value/<str:kind>/<uuid:pk>/edit/",
@@ -367,6 +387,14 @@ urlpatterns = [
         name="planning-value-edit",
         item="planning",
         local_item="planning-value",
+        label=gettext_lazy("Edit"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Demands and value"),
+                url_name="management:planning-value-list",
+                url_arg_sources=("kind",),
+            ),
+        ),
     ),
     nav_path(
         "management/planning/demands/<uuid:pk>/<str:operation>/",
@@ -374,6 +402,8 @@ urlpatterns = [
         name="planning-value-command",
         item="planning",
         local_item="planning-value",
+        label=gettext_lazy("Demand"),
+        label_source="title",
     ),
     nav_path(
         "management/planning/lots/<uuid:pk>/<str:operation>/",
@@ -381,6 +411,8 @@ urlpatterns = [
         name="planning-lot-command",
         item="planning",
         local_item="planning-value",
+        label=gettext_lazy("Procurement lots"),
+        label_source="title",
     ),
     nav_path(
         "management/planning/referrals/<str:kind>/<uuid:pk>/",

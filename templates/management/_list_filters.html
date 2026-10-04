@@ -1,4 +1,5 @@
 {% load i18n %}
+{% include "management/_analysis_tabs.html" %}
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   {% if status_filter_selected != None %}<input type="hidden" name="{{ status_filter_parameter }}" value="{{ status_filter_selected }}">{% endif %}
   {% for name, value in filter_hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
