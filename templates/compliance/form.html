@@ -2,13 +2,13 @@
 {% load i18n %}{% load static govtic %}{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Compliance" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
     <h1>{{ title }}</h1>
-    <p>{% translate "Fields marked with asterisk are mandatory." %}</p>
+    <p class="page-header-description">{% translate "Fields marked with asterisk are mandatory." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if campaign_preparation and finding %}

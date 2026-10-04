@@ -3,22 +3,21 @@
 {% load govtic %}
 {% block title %}{{ cycle.code }} {% translate "— Planning" %}{% endblock %}
 {% block content %}
-<div class="flex flex-wrap gap-2 mb-4">
-  <a class="ui-button ui-button-quiet" href="{% scope_link %}{{ planning_list_url }}{% endscope_link %}">{{ workspace_title }}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}?cycle={{ cycle.pk }}{% endscope_link %}">{% translate "Trace needs and value" %}</a>{% if request.user.is_superuser %}<a class="ui-button ui-button-quiet" href="{% scope_link %}{% url 'management:planning-profile' cycle.template_id %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Evidence requirements" %}</a>{% endif %}
-</div>
-
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ workspace_title }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ workspace_title }}</span>
     <h1>{{ cycle.code }} — {{ cycle.title }}</h1>
-    <p>{{ cycle.get_scope_display }} {% translate "· coordination:" %} {{ cycle.owner.get_full_name|default:cycle.owner.username }}</p>
+    <p class="page-header-description">{{ cycle.get_scope_display }} {% translate "· coordination:" %} {{ cycle.owner.get_full_name|default:cycle.owner.username }}</p>
   </div>
-  {% if can_manage %}
-  <div class="flex gap-2" data-action-menu="{% translate "More Cycle Actions" %}">
-    {% module_link "management:planning-cycle-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Configure Cycle" %}</a>{% endmodule_link %}{% module_link "management:planning-clone-annual" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>{% endmodule_link %}
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-quiet" href="{% scope_link %}{{ planning_list_url }}{% endscope_link %}">{{ workspace_title }}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}?cycle={{ cycle.pk }}{% endscope_link %}">{% translate "Trace needs and value" %}</a>{% if request.user.is_superuser %}<a class="ui-button ui-button-quiet" href="{% scope_link %}{% url 'management:planning-profile' cycle.template_id %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Evidence requirements" %}</a>{% endif %}
+    {% if can_manage %}
+    <div class="flex gap-2" data-action-menu="{% translate "More Cycle Actions" %}">
+      {% module_link "management:planning-cycle-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Configure Cycle" %}</a>{% endmodule_link %}{% module_link "management:planning-clone-annual" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>{% endmodule_link %}
+    </div>
+    {% endif %}
   </div>
-  {% endif %}
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <section class="panel mb-4">

@@ -16,14 +16,14 @@
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-objective-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Code" %}</th>
-        <th>{% translate "IT strategic objective" %}</th>
+        {% sort_header "code" _("Code") %}
+        {% sort_header "title" _("IT strategic objective") %}
         <th>{% translate "Scope" %}</th>
         <th>{% translate "Owner" %}</th>
         <th>{% translate "Progress" %}</th>
-        <th class="ui-cell-numeric">{% translate "Time limit" %}</th>
+        {% sort_header "target" _("Time limit") "ui-cell-numeric" %}
         <th>{% translate "Validity" %}</th>
-        <th>{% translate "Status" %}</th>
+        {% sort_header "status" _("Status") %}
       </tr>
     </thead>
     <tbody>

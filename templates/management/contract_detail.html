@@ -21,6 +21,7 @@
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'CONTRACT' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if close_warnings %}
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Before closing:" %}</strong>
@@ -29,7 +30,6 @@
   </ul>
 </div>
 {% endif %}
-{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if quality_issues %}
 <div class="ui-alert ui-alert-warning">
@@ -420,7 +420,7 @@
   <p>{% translate "This contract comprises the lots awarded to it." %}</p>
   {% for lot in procurement_lots %}
   <p>
-    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a> · {{ lot.awarded_on|default_if_none:'' }}</p>
+    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a> · {{ lot.awarded_on|date:"SHORT_DATE_FORMAT" }}</p>
   {% endfor %}
 </section>
 {% endif %}

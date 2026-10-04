@@ -2,18 +2,18 @@
 {% load i18n %}
 {% block title %}{{ record.name }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ title }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ title }}</span>
     <h1>{{ record.name }}</h1>
-    <p>{{ record.unit }}</p>
+    <p class="page-header-description">{{ record.unit }}</p>
   </div>
   {% if can_edit %}
-  <div class="flex gap-2">
+  <div class="page-header-actions">
     {% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url %}{% module_link edit_route hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}
   </div>
   {% endif %}
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 {% include "management/_catalog_availability.html" %}

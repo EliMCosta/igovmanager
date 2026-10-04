@@ -170,6 +170,9 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
     )
 
 
+UNIT_SORT_FIELDS = {"code": "code", "name": "name", "parent": "parent__name", "status": "active"}
+
+
 @global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
 def unit_list(request: HttpRequest) -> HttpResponse:
     units = (
@@ -193,7 +196,7 @@ def unit_list(request: HttpRequest) -> HttpResponse:
         )
     if active:
         units = units.filter(active=active == "yes")
-    page = _page(request, units)
+    page = _page(request, apply_sort(units, request, UNIT_SORT_FIELDS))
     filters = list_filter_context(
         clear_url=reverse("management:unit-list"),
         total=page.paginator.count,

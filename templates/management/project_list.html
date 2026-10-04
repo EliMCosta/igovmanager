@@ -43,8 +43,8 @@
         <label><input name="unassigned" type="checkbox"{% if filter_form.unassigned.value %} checked{% endif %}> {{ filter_form.unassigned.label }}</label>{{ filter_form.unassigned.errors }}</div>
     </div>{{ filter_form.non_field_errors }}</div>
   </details>
-  <button class="ui-button ui-button-primary" type="submit">{% translate "Apply Filters" %}</button>
-  {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear Filter" %}</a>{% endif %}
+  <button class="ui-button ui-button-primary" type="submit">{% translate "Apply filters" %}</button>
+  {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filter" %}</a>{% endif %}
   <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
   <nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate 'View' %}">
     <a class="ui-tab{% if selected_view == 'list' %} active{% endif %}"{% if selected_view == 'list' %} aria-current="page"{% endif %} href="{% scope_link %}?{{ list_query }}{% endscope_link %}">{% translate "Table" %}</a><a class="ui-tab{% if selected_view == 'gantt' %} active{% endif %}"{% if selected_view == 'gantt' %} aria-current="page"{% endif %} href="{% scope_link %}?{{ gantt_query }}{% endscope_link %}">{% translate "Gantt" %}</a>
@@ -69,7 +69,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-primary" type="submit">{% translate "Apply Filters" %}</button>
+  <button class="ui-button ui-button-primary" type="submit">{% translate "Apply filters" %}</button>
 </form>
 {% endif %}
 

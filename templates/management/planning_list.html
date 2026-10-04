@@ -13,21 +13,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="flex flex-wrap gap-2 items-end mb-4">{% scope_fields %}
-  <div>
-    <label class="ui-label" for="planning-search">{% translate "Code or title" %}</label><input class="ui-input" id="planning-search" name="q" value="{{ query }}">
-  </div>
-  <div>
-    <label class="ui-label" for="planning-cycle">{% translate "Strategy cycle" %}</label><select class="ui-select" id="planning-cycle" name="cycle"><option value="">{% translate "All cycles" %}</option>{% for cycle in strategy_cycles %}<option value="{{ cycle.pk }}"{% if selected_cycle == cycle.pk|stringformat:"s" %} selected{% endif %}>{{ cycle.code }}</option>{% endfor %}</select>
-  </div>
-  <div>
-    <label class="ui-label" for="planning-year">{% translate "Year" %}</label><input class="ui-input" id="planning-year" name="year" type="number" min="1" max="9999" value="{{ selected_year }}">
-  </div>
-  <div>
-    <label class="ui-label" for="planning-status">{% translate "Status" %}</label><select class="ui-select" id="planning-status" name="state"><option value="">{% translate "All" %}</option>{% for key,label in state_choices %}<option value="{{ key }}"{% if selected_state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}<option value="UNAPPROVED"{% if selected_state == 'UNAPPROVED' %} selected{% endif %}>{% translate "No version approved." %}</option></select>
-  </div>
-  {% if focus %}<input type="hidden" name="focus" value="{{ focus }}">{% endif %}<button class="ui-button ui-button-primary">{% translate "Apply Filters" %}</button>{% if request.GET %}<a class="ui-button ui-button-quiet" href="{% scope_link %}{{ clear_filters_url }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
-</form>
+{% include "management/_list_filters.html" %}
 <div class="grid grid-cols-12 gap-4">
 {% for plan in plans %}<section class="panel col-span-12 lg:col-span-6">
   <span class="service-type">{{ plan.get_kind_display }}</span>

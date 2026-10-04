@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
+from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import authorized_queryset, has_action_capability
@@ -289,6 +290,29 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     )
     for execution in page:
         execution.current = names.get(active.get(execution.pk, ""), "")
+    controls = [
+        search_filter("q", gettext("Record"), filters.get("q", "")),
+        choice_filter("state", gettext("Status"), filters.get("state", ""), ExecutionState.choices),
+        choice_filter(
+            "activity",
+            gettext("Waiting in"),
+            filters.get("activity", ""),
+            names.items(),
+            empty_label=gettext("Any activity"),
+        ),
+        choice_filter(
+            "attention",
+            gettext("Attention"),
+            filters.get("attention", ""),
+            [("rework", gettext("With returns")), ("divergent", gettext("Divergent from the source record"))],
+        ),
+        choice_filter(
+            "coverage",
+            gettext("History"),
+            filters.get("coverage", ""),
+            [("FULL", gettext("Complete history")), ("PARTIAL", gettext("Partial history"))],
+        ),
+    ]
     return render(
         request,
         "management/process_execution_list.html",
@@ -298,11 +322,21 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
             "entry": entry,
             "key": key,
             "page": page,
-            "filters": filters,
             "drill": drill,
-            "activities": names,
-            "states": ExecutionState.choices,
-            "active_filter": bool(filters or drill),
+            **list_filter_context(
+                clear_url=reverse("management:process-execution-list", args=[key]),
+                total=page.paginator.count,
+                filter_id="execution-filters",
+                controls=controls,
+                active_labels=[
+                    gettext("search: “{value0}”").format(value0=filters["q"]) if filters.get("q") else None,
+                    *(
+                        dict(control["choices"]).get(control["value"])
+                        for control in controls
+                        if control["type"] == "select"
+                    ),
+                ],
+            ),
         },
     )
 

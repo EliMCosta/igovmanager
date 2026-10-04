@@ -2,14 +2,16 @@
 {% load i18n %}
 {% block title %}{{ managed_user.get_full_name|default:managed_user.username }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Settings · Users" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings · Users" %}</span>
     <h1>{{ managed_user.get_full_name|default:managed_user.username }}</h1>
-    <p>{{ managed_user.username }} · {{ managed_user.email|default:_("No email") }}</p>
+    <div class="detail-header-meta"><span class="ui-chip">{{ managed_user.username }}</span><span class="ui-chip">{{ managed_user.email|default:_("No email") }}</span></div>
   </div>
-  {% if can_edit_user and not managed_user.is_superuser %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:responsible-edit' managed_user.pk %}{% endscope_link %}" title="{% translate "Edit User" %}" aria-label="{% translate "Edit User" %}">{% include "_action_icon.html" with name="edit" label=_("Edit User") %}</a>{% endif %}
-</div>
+  <div class="page-header-actions">
+    {% if can_edit_user and not managed_user.is_superuser %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:responsible-edit' managed_user.pk %}{% endscope_link %}" title="{% translate "Edit User" %}" aria-label="{% translate "Edit User" %}">{% include "_action_icon.html" with name="edit" label=_("Edit User") %}</a>{% endif %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="grid grid-cols-12 gap-4">

@@ -1,15 +1,17 @@
 {% extends 'management/base.html' %}
 {% load i18n %}
 {% load i18n %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1 id="grc-report-list-heading">{% translate "Periodic IT reports" %}</h1>
-    <p>{% translate "Risk management, compliance and performance. Documents intended for DIGER and other bodies." %}</p>
+    <p class="page-header-description">{% translate "Risk management, compliance and performance. Documents intended for DIGER and other bodies." %}</p>
   </div>
-  {% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare Report" %}</a>{% endmodule_link %}
-</div>
+  <div class="page-header-actions">
+    {% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare Report" %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="report-search">{% translate "Consignee, unit or program" %}</label><input id="report-search" name="q" type="search" value="{{ query }}" class="ui-input" placeholder="{% translate "Consignee, unit or program" %}">
   </div>
@@ -24,7 +26,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <details class="panel mb-4">
   <summary>{% translate "Reporting templates" %}</summary>

@@ -4,13 +4,13 @@
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Canon portfolio" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Canon portfolio" %}</span>
     <h1>{{ title }}</h1>
-    <p>{% translate "The definition is shared by the central panel and the strategic/tactical IT plan commitments." %}</p>
+    <p class="page-header-description">{% translate "The definition is shared by the central panel and the strategic/tactical IT plan commitments." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="panel form-panel">

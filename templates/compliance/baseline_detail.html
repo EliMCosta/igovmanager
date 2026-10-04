@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% load i18n %}{% block title %}{% translate "Controls baseline" %} {{ baseline.semver }}{% endblock %}{% block content %}
 <section class="panel mb-4">
   <h2 class="text-base">{% translate "Cycle planning" %}</h2>
@@ -13,14 +13,20 @@
   {% endif %}{% endfor %}
 </section>
 
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ baseline.program.code }} {% translate "· SCF" %} {{ baseline.release.version }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ baseline.program.code }} {% translate "· SCF" %} {{ baseline.release.version }}</span>
     <h1>{% translate "Controls baseline" %} {{ baseline.semver }}</h1>
-    <p>{{ baseline.get_state_display }} · {{ page.paginator.count }} {% translate "controls" %}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ baseline.state|status_class }}">{{ baseline.get_state_display }}</span>
+      <span class="ui-chip">{{ page.paginator.count }} {% translate "controls" %}</span>
+    </div>
   </div>
-  {% module_link "compliance:baseline-procedures" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-procedures' baseline.pk %}{% endscope_link %}">{% translate "Test procedures" %}</a>{% endmodule_link %}{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-activate" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-activate' baseline.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" {% if not baseline_ready %}disabled aria-describedby="baseline-readiness-summary"{% else %}data-confirm="{% translate "Activation makes this revision unchangeable. Can you confirm the activation of the baseline?" %}"{% endif %}>{% translate "Enable revision" %}</button></form>{% endmodule_link %}{% endif %}
-</div>
+  <div class="page-header-actions">
+    {% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-activate" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-activate' baseline.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" {% if not baseline_ready %}disabled aria-describedby="baseline-readiness-summary"{% else %}data-confirm="{% translate "Activation makes this revision unchangeable. Can you confirm the activation of the baseline?" %}"{% endif %}>{% translate "Enable revision" %}</button></form>{% endmodule_link %}{% endif %}
+    {% module_link "compliance:baseline-procedures" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-procedures' baseline.pk %}{% endscope_link %}">{% translate "Test procedures" %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 

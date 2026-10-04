@@ -17,15 +17,15 @@
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-entry-heading">
     <thead>
       <tr>
-        <th>{% translate "Date" %}</th>
+        {% sort_header "date" _("Date") %}
         <th>{% translate "Type" %}</th>
-        <th>{% translate "Reference" %}</th>
+        {% sort_header "reference" _("Reference") %}
         <th>{% translate "Contract or supplier" %}</th>
-        <th>{% translate "Appropriation" %}</th>
+        {% sort_header "appropriation" _("Appropriation") %}
         <th>{% translate "Plan budget item" %}</th>
         <th>{% translate "Year" %}</th>
         <th>{% translate "Accrual month" %}</th>
-        <th class="text-end">{% translate "Amount" %}</th>
+        {% sort_header "amount" _("Amount") "text-end" %}
       </tr>
     </thead>
     <tbody>

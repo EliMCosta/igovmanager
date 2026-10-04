@@ -32,7 +32,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}{% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <input type="hidden" name="mine" value="0">
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -65,19 +65,19 @@
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-contract-review-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Period" %}</th>
-        <th>{% translate "Contract" %}</th>
-        <th>{% translate "Unit" %}</th>
+        {% sort_header "period" _("Period") %}
+        {% sort_header "contract" _("Contract") %}
+        {% sort_header "unit" _("Unit") %}
         <th>{% translate "Responsible" %}</th>
         <th class="ui-cell-numeric">{% translate "Accepted value" %}</th>
-        <th>{% translate "Status" %}</th>
+        {% sort_header "status" _("Status") %}
         <th class="ui-cell-actions">{% translate "Actions" %}</th>
       </tr>
     </thead>

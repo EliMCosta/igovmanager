@@ -3,13 +3,19 @@
 {% load i18n %}
 {% block title %}{% translate "PDCA —" %} {{ revision.plan.code }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate "PDCA —" %} {{ revision.plan.code }}</h1>
-    <p>{% translate "Business version" %} {{ revision.semver }} · {{ revision.get_state_display }} · {{ revision.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
+      <span class="ui-chip">{% translate "Business version" %} {{ revision.semver }}</span>
+      <span class="ui-chip">{{ revision.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</span>
+    </div>
   </div>
-  {% module_link back_url hide %}<a href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Open Planning" %}</a>{% endmodule_link %}
-</div>
+  <div class="page-header-actions">
+    {% module_link back_url hide %}<a href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Open Planning" %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <p>{% translate "Plan → Do → Check → Act. Execution, evaluation, and improvement continue throughout the plan period." %}</p>
@@ -105,7 +111,7 @@
 {% if previous_improvements %}
 <h3 class="text-base mt-4">{% translate "Pending of the previous review to re-evaluate" %}</h3>
 {% for item in previous_improvements %}
-<p>{{ item.description }} {% translate "· time limit" %} {{ item.improvement__due_date }}{% if editable %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'improvement-proposal' revision.pk item.id %}{% endscope_link %}">{% translate "Re-evaluate proposal" %}</a>{% endmodule_link %}{% endif %}
+<p>{{ item.description }} {% translate "· time limit" %} {{ item.improvement__due_date|date:"SHORT_DATE_FORMAT" }}{% if editable %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'improvement-proposal' revision.pk item.id %}{% endscope_link %}">{% translate "Re-evaluate proposal" %}</a>{% endmodule_link %}{% endif %}
 </p>
 {% endfor %}{% endif %}
 </section>

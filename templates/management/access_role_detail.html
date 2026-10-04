@@ -2,17 +2,20 @@
 {% load i18n %}
 {% block title %}{{ access_role.display_name }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Settings · roles and permissions" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings · roles and permissions" %}</span>
     <h1>{{ access_role.display_name }}</h1>
-    <p>
-      <code>{{ access_role.code }}</code> · {{ access_role.protected|yesno:_("Standard Model, Custom role") }} · {{ access_role.active|yesno:_("Active, Inactive") }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{% if access_role.active %}success{% else %}secondary{% endif %}">{{ access_role.active|yesno:_("Active, Inactive") }}</span>
+      <span class="ui-chip"><code>{{ access_role.code }}</code></span>
+      <span class="ui-chip">{{ access_role.protected|yesno:_("Standard Model, Custom role") }}</span>
+    </div>
   </div>
-  <div class="flex gap-2">
+  <div class="page-header-actions">
     {% if can_clone_role %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:access-role-clone' access_role.code %}{% endscope_link %}">{% translate "Duplicate" %}</a>{% endif %}{% if can_update_role %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:access-role-edit' access_role.code %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="grid grid-cols-12 gap-4">

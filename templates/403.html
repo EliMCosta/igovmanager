@@ -9,8 +9,7 @@
     <span class="error-page-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#lock"></use></svg></span>
     <span class="eyebrow text-primary">{% translate "Error 403" %}</span>
     <h1>{% translate "You don't have access to this content" %}</h1>
-    {% if reason %}<p>{{ reason }}</p>{% endif %}
-    <p>{% translate "Your profile or unit scope does not allow you to perform this operation." %}</p>
+    <p>{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
     <div class="error-page-actions">
       {% if request.user.is_authenticated %}<a class="ui-button ui-button-primary" href="{% url 'management:index' %}">{% translate "Return to the management area" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'login' %}">{% translate "Sign in" %}</a>{% endif %}
       <a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>

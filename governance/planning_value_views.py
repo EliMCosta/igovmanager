@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import PAGE_SIZE
+from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.unit_scope import authorization_only
@@ -97,16 +97,30 @@ def workspace(request, kind="needs"):
                 raise Http404 from exc
             rows = rows.filter(plan_entries__campaign__foundation__cycle=cycle).distinct()
         rows = rows.select_related("owner", "unit", "value_stream")
+    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
+    states = m.PlanningDemand._meta.get_field("state").choices
+    selected_state = request.GET.get("state", "") if kind == "needs" else ""
+    controls = [search_filter("q", _("Search"), query)]
+    if kind == "needs":
+        controls.append(choice_filter("state", _("Status"), selected_state, states))
     return render(
         request,
         "management/planning_value_list.html",
         {
             "kind": kind,
             "title": title,
-            "page_obj": Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page")),
-            "query": query,
-            "states": m.PlanningDemand._meta.get_field("state").choices,
-            "selected_state": request.GET.get("state", ""),
+            "page_obj": page,
+            **list_filter_context(
+                clear_url=url(kind),
+                total=page.paginator.count,
+                filter_id="planning-value-filters",
+                hidden={"cycle": request.GET.get("cycle", "")},
+                controls=controls,
+                active_labels=[
+                    _("search: “{value0}”").format(value0=query) if query else None,
+                    dict(states).get(selected_state, selected_state),
+                ],
+            ),
             "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create")
             or (
                 kind == "needs"

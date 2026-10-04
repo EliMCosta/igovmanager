@@ -1,14 +1,20 @@
 {% extends "management/base.html" %}
-{% load i18n %}
-{% load i18n %}{% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}{% if assessment.state == 'APROVADA' %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
+{% load i18n govtic %}
+{% load i18n %}{% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
     <h1>{{ assessment.program_control.control.code }} — {{ assessment.program_control.control.title }}</h1>
-    <p>{{ assessment.get_state_display }} {% translate "· time limit" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment.get_state_display }}</span>
+      <span class="ui-chip">{% translate "Time limit" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+    </div>
   </div>
-  {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% translate "Execute evaluation" %}</a>{% endmodule_link %}{% endif %}
-</div>
+  <div class="page-header-actions">
+    {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% translate "Execute evaluation" %}</a>{% endmodule_link %}{% endif %}
+    {% if assessment.state == 'APROVADA' %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if central_result %}

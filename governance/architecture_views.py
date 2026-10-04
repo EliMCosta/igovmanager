@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core.list_filters import PAGE_SIZE
+from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
 from core.models import OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
@@ -183,12 +183,16 @@ def workspace(request, kind="elements"):
     query = request.GET.get("q", "").strip()
     if query:
         rows = rows.filter(title__icontains=query)
-    if kind == "elements" and request.GET.get("domain"):
-        rows = rows.filter(kind=request.GET["domain"])
-    if kind in {"elements", "relations"} and request.GET.get("pending"):
+    domain = request.GET.get("domain", "") if kind == "elements" else ""
+    pending = request.GET.get("pending", "") if kind in {"elements", "relations"} else ""
+    if domain:
+        rows = rows.filter(kind=domain)
+    if pending:
         rows = rows.filter(
             pk__in=[row.pk for row in service.with_definitions(rows) if not service.is_current(row)]
         )
+    domains = m.ArchitectureElement.Kind.choices
+    pending_choices = [("1", _("Pending verification or reconciliation"))]
     return render(
         request,
         "management/architecture_list.html",
@@ -197,8 +201,22 @@ def workspace(request, kind="elements"):
             "kind": kind,
             "query": query,
             "resources": service.RESOURCES,
-            "page_obj": Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page")),
-            "domains": m.ArchitectureElement.Kind.choices,
+            "page_obj": (page := Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))),
+            **list_filter_context(
+                clear_url=reverse("management:architecture-list", args=[kind]),
+                total=page.paginator.count,
+                filter_id="architecture-filters",
+                controls=[
+                    search_filter("q", _("Search"), query),
+                    *([choice_filter("domain", _("Domain"), domain, domains)] if kind == "elements" else []),
+                    *([choice_filter("pending", _("Status"), pending, pending_choices)] if kind in {"elements", "relations"} else []),
+                ],
+                active_labels=[
+                    _("search: “{value0}”").format(value0=query) if query else None,
+                    dict(domains).get(domain),
+                    dict(pending_choices).get(pending),
+                ],
+            ),
             "can_create": kind != "snapshots" and action_units(request.user, "create").exists(),
             "can_read": has_action_capability(request.user, service.CAP, "read"),
             "can_capture": action_units(request.user, "review").exists(),

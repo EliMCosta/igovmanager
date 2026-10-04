@@ -2,15 +2,15 @@
 {% load i18n %}
 {% block title %}{% translate "Process improvement" %} · {{ process.name }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ process.code }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ process.code }}</span>
     <h1>{% translate "Process improvement" %}</h1>
-    <p>{{ process.name }}</p>
+    <p class="page-header-description">{{ process.name }}</p>
   </div>
-  <div class="flex gap-2 flex-wrap">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{% translate "Process overview" %}</a>{% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}
+  <div class="page-header-actions">
+    {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{% translate "Process overview" %}</a>
   </div>
-</div>
+</header>
 <section class="panel">{% include "management/_process_improvement_summary.html" %}</section>
 {% endblock %}

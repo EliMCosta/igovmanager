@@ -17,18 +17,7 @@
   <a class="ui-tab{% if kind == 'streams' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'streams' %}{% endscope_link %}"{% if kind == 'streams' %} aria-current="page"{% endif %}>{% translate "Value streams" %}</a>
   <a class="ui-tab{% if kind == 'procurements' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'procurements' %}{% endscope_link %}"{% if kind == 'procurements' %} aria-current="page"{% endif %}>{% translate "Procurement references" %}</a>
 </nav>
-<form method="get" class="flex flex-wrap items-end gap-3 mb-4">{% scope_fields %}
-  {% if request.GET.cycle %}<input type="hidden" name="cycle" value="{{ request.GET.cycle }}">{% endif %}
-  <div>
-    <label for="value-search">{% translate "Search" %}</label><input id="value-search" class="ui-input" name="q" value="{{ query }}">
-  </div>
-  {% if kind == 'needs' %}
-  <div>
-    <label for="value-state">{% translate "Status" %}</label><select id="value-state" class="ui-select" name="state"><option value="">{% translate "All" %}</option>{% for value,label in states %}<option value="{{ value }}"{% if value == selected_state %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  </div>
-  {% endif %}
-  <button class="ui-button ui-button-secondary">{% translate "Filter" %}</button>
-</form>
+{% include "management/_list_filters.html" %}
 <div class="panel ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{{ title }}">
   <table class="ui-table" aria-labelledby="management-planning-value-list-heading">
     <thead>
@@ -51,7 +40,7 @@
 </tr>
 {% empty %}
 <tr>
-  <td colspan="3">{% translate "No records match this scope and filter." %}</td>
+  <td colspan="3">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No records match this scope and filter.") variant="compact" %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>

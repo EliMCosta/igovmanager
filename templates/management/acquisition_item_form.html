@@ -1,12 +1,14 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% block title %}{% translate 'Acquisition item' %}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate 'Acquisition item' %}</h1>
-    <p>{{ parent }}</p>
+    <p class="page-header-description">{{ parent }}</p>
   </div>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?{{ kind }}={{ parent.pk }}{% endscope_link %}">{% translate 'Back to items' %}</a>
-</div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}?{{ kind }}={{ parent.pk }}{% endscope_link %}">{% translate 'Back to items' %}</a>
+  </div>
+</header>
 {% if selected %}
 <section class="panel mb-4">
   <h2>{% translate 'Selected classification' %}</h2>

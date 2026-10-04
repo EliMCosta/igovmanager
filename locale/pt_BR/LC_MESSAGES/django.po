@@ -22982,7 +22982,7 @@ msgstr "domínios ·"
 msgid "external sources."
 msgstr "fontes externas."
 
-msgid "Filter List"
+msgid "Filter list"
 msgstr "Filtrar lista"
 
 msgid "All domains"
@@ -22990,9 +22990,6 @@ msgstr "Todos os domínios"
 
 msgid "Filter"
 msgstr "Filtrar"
-
-msgid "Clear Filters"
-msgstr "Limpar filtros"
 
 msgid "Discontinued"
 msgstr "Descontinuado"
@@ -23105,7 +23102,7 @@ msgstr "Maturidade média atual / meta"
 msgid "Filter applied:"
 msgstr "Filtro aplicado:"
 
-msgid "Clear Filter"
+msgid "Clear filter"
 msgstr "Limpar filtro"
 
 msgid "Filter effective controls"
@@ -23316,9 +23313,6 @@ msgstr "Encerrar diligência"
 
 msgid "· independent audit"
 msgstr "· auditoria independente"
-
-msgid "· started at"
-msgstr "· iniciada em"
 
 msgid "Register diligence"
 msgstr "Registrar diligência"
@@ -24298,12 +24292,6 @@ msgstr ""
 "registrada. Verifique a documentação antes de incluir no programa "
 "organizacional."
 
-msgid "· Version"
-msgstr "· Versão"
-
-msgid "· Responsible:"
-msgstr "· Responsável:"
-
 msgid "Back to reports"
 msgstr "Voltar aos relatórios"
 
@@ -24724,7 +24712,7 @@ msgstr[1] ""
 msgid "No active test — register before creating the campaign."
 msgstr "Sem teste ativo — cadastre antes de criar a campanha."
 
-msgid "Controls pagetion"
+msgid "Controls pagination"
 msgstr "Paginação dos controles"
 
 msgid "Prev"
@@ -25169,7 +25157,7 @@ msgstr ""
 msgid "Confirm change"
 msgstr "Confirmar alteração"
 
-msgid "Apply Filters"
+msgid "Apply filters"
 msgstr "Aplicar filtros"
 
 msgid "result"
@@ -27799,8 +27787,8 @@ msgstr "Avaliar impacto"
 msgid "Responsible for the decision"
 msgstr "Responsável pela decisão"
 
-msgid "Voluntary allocation impact and send"
-msgstr "Atribuição voluntáriar impacto e enviar"
+msgid "Assess impact and send"
+msgstr "Avaliar impacto e enviar"
 
 msgid "Last return:"
 msgstr "Última devolução:"
@@ -28215,7 +28203,7 @@ msgstr "Acesso rápido"
 msgid "Propose planning need"
 msgstr "Propor necessidade ao planejamento"
 
-msgid "Edit Followup"
+msgid "Edit follow-up"
 msgstr "Editar acompanhamento"
 
 msgid "Confirm implementation"
@@ -33532,7 +33520,7 @@ msgstr "Criar projeto"
 msgid "Download Artifact"
 msgstr "Baixar artefato"
 
-msgid "Readyness"
+msgid "Readiness"
 msgstr "Prontidão"
 
 msgid "Prerequisites met. Execution will revalidate the conditions and window."

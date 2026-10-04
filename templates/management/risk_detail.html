@@ -1,7 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load govtic static %}{% block title %}{{ risk.code }}{% endblock %}{% block content %}
-{% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'risk' risk.pk %}{% endscope_link %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}{% endif %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -16,6 +15,7 @@
   </div>
   <div class="page-header-actions">{% audit_history_link risk %}
     {% module_link "management:risk-treatment" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:risk-treatment' risk.pk %}{% endscope_link %}">{% translate "Follow treatment" %}</a>{% endmodule_link %}
+    {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'risk' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}{% endif %}
     {% module_link "management:risk-program" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:risk-program' %}{% endscope_link %}">{% translate "Organizational program" %}</a>{% endmodule_link %}
     {% if can_manage_risk %}{% module_link "management:risk-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>

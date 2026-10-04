@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -193,6 +195,15 @@ def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
+# The catalog is resolved in Python (definitions per objective), so it sorts in memory.
+OBJECTIVE_SORT_KEYS = {
+    "code": lambda item: item.code,
+    "title": lambda item: getattr(item.display_definition, "title", "").casefold(),
+    "target": lambda item: getattr(item.display_definition, "target_date", None) or date.max,
+    "status": lambda item: item.status,
+}
+
+
 @navigation_read_required("planning-objectives")
 def objective_list(request: HttpRequest) -> HttpResponse:
     items = objective_catalog(request.user)
@@ -227,6 +238,9 @@ def objective_list(request: HttpRequest) -> HttpResponse:
         items = [item for item in items if item.status == ObjectiveStatus.AT_RISK or item.is_overdue]
     if status:
         items = [item for item in items if item.status == status]
+    sort = request.GET.get("sort", "")
+    if sort_key := OBJECTIVE_SORT_KEYS.get(sort.removeprefix("-")):
+        items = sorted(items, key=sort_key, reverse=sort.startswith("-"))
     page = _page(request, items)
     labels = {
         "current": gettext("objectives with current definition"),

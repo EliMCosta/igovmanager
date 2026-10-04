@@ -7,18 +7,18 @@
 <nav aria-label="{% translate "Process hierarchy" %}" class="mb-4">
   <a href="{% scope_link %}{% url 'management:process-list' %}{% endscope_link %}">{% translate "Processes" %}</a>{% for ancestor in ancestors %} / <a href="{% scope_link %}{% url 'management:process-detail' ancestor.pk %}{% endscope_link %}">{{ ancestor.name }}</a>{% endfor %}
 </nav>
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ process.code }} · {{ process.category.display_label }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ process.code }} · {{ process.category.display_label }}</span>
     <h1>{{ process.name }}</h1>
-    <p>{{ process.unit }}</p>
+    <div class="detail-header-meta"><span class="ui-chip">{{ process.unit }}</span></div>
   </div>
-  <div class="flex gap-2 flex-wrap">
+  <div class="page-header-actions">
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' process.pk %}{% endscope_link %}">{% translate "Process improvement" %}</a>
     {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-edit' process.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
-    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
-</div>
+</header>
 <nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}">
   <a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#monitoring">{% translate "Monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a>
 </nav>

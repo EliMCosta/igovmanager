@@ -3,21 +3,21 @@
 {% load govtic %}
 {% block title %}{{ item.code }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ item.get_kind_display }} · {{ item.code }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ item.get_kind_display }} · {{ item.code }}</span>
     <h1>{{ item.current_revision.title|default:item.code }}</h1>
-    <p>{{ item.unit|default:_("Organizational Scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p>
+    <p class="page-header-description">{{ item.unit|default:_("Organizational Scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p>
   </div>
-  <div class="flex gap-2 flex-wrap">
-    {% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary"
+  <div class="page-header-actions">
+    {% if can_create_revision %}{% module_link "management:guiding-document-revision-create" hide %}<a class="ui-button ui-button-primary"
+        href="{% scope_link %}{% url 'management:guiding-document-revision-create' item.pk %}{% endscope_link %}">{% translate "New revision" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and item.visibility == 'PUBLISHABLE' and item.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post"
+        action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'management:guiding-document-edit' item.pk %}{% endscope_link %}"
         title="{% translate "Edit Document" %}"
-        aria-label="{% translate "Edit Document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Document") %}</a>{% endmodule_link %}{% endif %}{% if can_create_revision %}{% module_link "management:guiding-document-revision-create" hide %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'management:guiding-document-revision-create' item.pk %}{% endscope_link %}">{% translate "New revision" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and item.visibility == 'PUBLISHABLE' and item.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post"
-        action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+        aria-label="{% translate "Edit Document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Document") %}</a>{% endmodule_link %}{% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 {% include "management/_catalog_availability.html" %}

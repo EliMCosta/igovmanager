@@ -1,13 +1,15 @@
 {% extends 'management/base.html' %}
 {% load i18n semantic_versions %}
 {% load i18n %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate "Procedure ·" %} {{ test.name }}</h1>
-    <p>{{ test.program_control.control.code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p>
+    <p class="page-header-description">{{ test.program_control.control.code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p>
   </div>
-  {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% translate "Back to control" %}</a>{% endmodule_link %}
-</div>
+  <div class="page-header-actions">
+    {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% translate "Back to control" %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% for revision in revisions|semver_order %}
 <section class="panel mb-4">

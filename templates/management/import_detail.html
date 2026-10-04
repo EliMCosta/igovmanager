@@ -5,16 +5,20 @@
 {% endblock %}
 {% block content %}
 <div id="import-status-summary"{% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %} hx-get="{% scope_link %}{% url 'management:import-detail' batch.pk %}?row_status={{ row_status }}&page={{ page.number }}{% endscope_link %}" hx-trigger="every 2s" hx-select="#import-status-summary" hx-swap="outerHTML"{% endif %}>
-  <div class="content-heading">
-    <div>
-      <span class="eyebrow text-primary">{% translate "Contractual import" %}</span>
+  <header class="page-header content-heading">
+    <div class="page-header-main">
+      <span class="page-header-eyebrow">{% translate "Contractual import" %}</span>
       <h1>{{ batch.original_name }}</h1>
-      <p class="detail-prose"><span class="ui-badge ui-tone-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span> · {{ batch.summary.rows|default:0 }} {% translate "lines" %}</p>
+      <div class="detail-header-meta">
+        <span class="ui-badge ui-tone-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span>
+        <span class="ui-chip">{{ batch.summary.rows|default:0 }} {% translate "lines" %}</span>
+      </div>
     </div>
-    <div class="flex gap-2 flex-wrap">
-      {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}{% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}{% module_link "management:import-confirm" hide %}<form method="post" action="{% scope_link %}{% url 'management:import-confirm' batch.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of validated lines?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
+    <div class="page-header-actions">
+      {% if batch.status == 'VALIDATED' and not batch.summary.INVALID %}{% module_link "management:import-confirm" hide %}<form method="post" action="{% scope_link %}{% url 'management:import-confirm' batch.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of validated lines?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
+      {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
     </div>
-  </div>
+  </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
   {% if batch.error %}<div data-error-message class="ui-alert ui-alert-danger">{{ batch.error }}</div>{% endif %}
@@ -53,7 +57,7 @@
 {% endif %}
 
 {% if batch.summary.rows %}
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -65,7 +69,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <section data-scroll-region class="panel ui-table-scroll operational-table">
   <div class="panel-heading">

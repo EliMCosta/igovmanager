@@ -25,10 +25,12 @@ from compliance.permissions import (
     can_import_catalog,
 )
 from compliance.services.catalog import create_catalog_import
-from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
+from core.list_filters import PAGE_SIZE, apply_sort, list_filter_context, search_filter
 from core.models import BackgroundJob, JobStatus
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
+
+CATALOG_SORT_FIELDS = {"version": "version", "imported": "created_at"}
 
 
 @compliance_access
@@ -45,7 +47,7 @@ def catalog_list(request: HttpRequest) -> HttpResponse:
             | Q(imported_by__first_name__icontains=source)
             | Q(imported_by__last_name__icontains=source)
         )
-    page = _page(request, releases)
+    page = _page(request, apply_sort(releases, request, CATALOG_SORT_FIELDS))
     filters = list_filter_context(
         clear_url=reverse("compliance:catalog-list"),
         total=page.paginator.count,

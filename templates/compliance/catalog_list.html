@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% load i18n %}{% block title %}{% translate "SCF catalog" %}{% endblock %}{% block content %}
 <header class="page-header">
   <div class="page-header-main">
@@ -17,11 +17,11 @@
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-catalog-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Version" %}</th>
+        {% sort_header "version" _("Version") %}
         <th class="ui-cell-numeric">{% translate "Controls" %}</th>
         <th class="ui-cell-numeric">{% translate "Sources" %}</th>
         <th>{% translate "Origin hash" %}</th>
-        <th class="ui-cell-numeric">{% translate "Imported in" %}</th>
+        {% sort_header "imported" _("Imported in") "ui-cell-numeric" %}
       </tr>
     </thead>
     <tbody>

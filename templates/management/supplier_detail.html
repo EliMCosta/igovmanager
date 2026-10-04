@@ -1,15 +1,19 @@
 {% extends "management/base.html" %}
 {% load i18n govtic %}{% block title %}{{ supplier.legal_name }}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Supplier" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Supplier" %}</span>
     <h1>{{ supplier.legal_name }}</h1>
-    <p>{{ supplier.tax_id }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>
+      <span class="ui-chip">{{ supplier.tax_id }}</span>
+    </div>
   </div>
-  <div class="flex gap-2">
-    {% if 'contracts.suppliers.update' in global_capabilities %}{% module_link "management:supplier-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:supplier-edit' supplier.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions">
+    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
+    {% if 'contracts.suppliers.update' in global_capabilities %}{% module_link "management:supplier-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:supplier-edit' supplier.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <div class="grid grid-cols-12 gap-4">
   <div class="col-span-12 lg:col-span-5">

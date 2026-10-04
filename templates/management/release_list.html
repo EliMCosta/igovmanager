@@ -18,7 +18,7 @@
 <nav data-context-tabs class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate "Release management" %}">
   {% for key,label in tabs %}<a class="ui-tab{% if key == kind %} active{% endif %}"{% if key == kind %} aria-current="page"{% endif %} href="{% scope_link %}{% url 'management:release-workspace' key %}{% endscope_link %}">{{ label }}</a>{% endfor %}
 </nav>
-{% if kind == 'releases' %}<form class="flex gap-2 mb-4" method="get">{% scope_fields %}<label class="sr-only" for="release-q">{% translate "Search Releases" %}</label><input class="ui-input" id="release-q" name="q" value="{{ q }}" placeholder="{% translate "Code or title" %}"><label class="sr-only" for="release-state">{% translate "Status" %}</label><select class="ui-select" id="release-state" name="state"><option value="">{% translate "All situations" %}</option>{% for value,label in states %}<option value="{{ value }}"{% if value == selected_state %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Search" %}</button></form>{% endif %}
+{% if kind == 'releases' %}{% include "management/_list_filters.html" %}{% endif %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">
     <table class="ui-table ui-table-sticky" aria-labelledby="release-list-heading">
@@ -54,7 +54,7 @@
         {% empty %}
         <tr>
           <td colspan="{% if kind == 'versions' %}4{% else %}2{% endif %}">
-            {% if q or selected_state %}{% include "management/_empty_state.html" with icon="filter" title=_("No record of this scope.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No record of this scope.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

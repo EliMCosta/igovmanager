@@ -72,7 +72,7 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.getByRole('link', {name:'List', exact:true}).click();
   await expect(page.getByText('Shared project', {exact:true}).first()).toBeVisible();
   await page.getByLabel('Search code or name').fill('modernization');
-  await page.getByRole('button', {name:'Apply Filters'}).click();
+  await page.getByRole('button', {name:'Apply filters'}).click();
   await page.getByRole('link', {name:'Gantt', exact:true}).click();
   await expect(page).toHaveURL(/q=modernization/);
   await page.setViewportSize({width:390,height:844});

@@ -2,12 +2,12 @@
 {% load i18n %}
 {% block title %}{% translate "Confirm defaults" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ baseline.program.code }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ baseline.program.code }}</span>
     <h1>{% translate "Confirm default RASCI and configuration" %}</h1>
   </div>
-</div>
+</header>
 <div class="panel">
 <p>{% blocktranslate count count=affected %}This will change {{ count }} control.{% plural %}This will change {{ count }} controls.{% endblocktranslate %}</p>
 {% if not affected %}

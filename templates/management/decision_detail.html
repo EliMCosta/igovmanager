@@ -1,16 +1,19 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% load govtic %}{% block title %}{{ decision.reference }}{% endblock %}{% block content %}
-{% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}{% endif %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ decision.reference }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ decision.reference }}</span>
     <h1>{{ decision.title }}</h1>
-    <p class="detail-prose">{{ decision.decision_body.name }} · <span class="ui-badge ui-tone-{{ decision.status|status_class }}">{{ decision.get_status_display }}</span></p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ decision.status|status_class }}">{{ decision.get_status_display }}</span>
+      <span class="ui-chip">{{ decision.decision_body.name }}</span>
+    </div>
   </div>
+  {% if can_propose_need or can_edit %}
+  <div class="page-header-actions">
+  {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}{% endif %}
   {% if can_edit %}
-  <div class="flex gap-2 flex-wrap">
-    {% module_link "management:decision-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:decision-edit' decision.pk %}#id_owner_section{% endscope_link %}" title="{% translate "Edit Followup" %}" aria-label="{% translate "Edit Followup" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Followup") %}</a>{% endmodule_link %}
   {% module_link "management:decision-implement" hide %}<details class="workflow-action">
     <summary class="ui-button ui-button-secondary">{% translate "Mark implemented" %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:decision-implement' decision.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
@@ -27,7 +30,11 @@
       <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this decision?" %}">{% translate "Confirm cancellation" %}</button>
     </form>
   </details>{% endmodule_link %}
-</div>{% endif %}</div>
+    {% module_link "management:decision-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:decision-edit' decision.pk %}#id_owner_section{% endscope_link %}" title="{% translate "Edit follow-up" %}" aria-label="{% translate "Edit follow-up" %}">{% include "_action_icon.html" with name="edit" label=_("Edit follow-up") %}</a>{% endmodule_link %}
+  {% endif %}
+  </div>
+  {% endif %}
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="grid grid-cols-12 gap-4">

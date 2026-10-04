@@ -1,16 +1,22 @@
 {% extends "management/base.html" %}
-{% load i18n semantic_versions %}
+{% load i18n govtic semantic_versions %}
 {% block title %}{{ diligence.reference }}{% endblock %}
 {% block content %}
 
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}{% endscope_link %}">{{ diligence.engagement.reference }}</a>{% endmodule_link %} {% translate "· External diligence" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}{% endscope_link %}">{{ diligence.engagement.reference }}</a>{% endmodule_link %} {% translate "· External diligence" %}</span>
     <h1>{{ diligence.reference }} — {{ diligence.title }}</h1>
-    <p>{% translate "Received in" %} {{ diligence.received_on|date:"SHORT_DATE_FORMAT" }} {% translate "· responsible:" %} {{ diligence.owner }} · {{ diligence.get_status_display }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ diligence.status|status_class }}">{{ diligence.get_status_display }}</span>
+      <span class="ui-chip">{% translate "Received in" %} {{ diligence.received_on|date:"SHORT_DATE_FORMAT" }}</span>
+      <span class="ui-chip">{% translate "Responsible:" %} {{ diligence.owner }}</span>
+    </div>
   </div>
-  {% if can_handle and diligence.status != 'RESPONDED' and diligence.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-request' diligence.pk %}{% endscope_link %}">{% translate "Request extension" %}</a>{% endmodule_link %}{% endif %}
-</div>
+  <div class="page-header-actions">
+    {% if can_handle and diligence.status != 'RESPONDED' and diligence.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-request' diligence.pk %}{% endscope_link %}">{% translate "Request extension" %}</a>{% endmodule_link %}{% endif %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <section class="panel workflow-next-action mb-4" aria-labelledby="diligence-next-action">

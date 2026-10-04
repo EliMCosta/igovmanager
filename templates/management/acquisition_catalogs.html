@@ -1,15 +1,15 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% block title %}{% translate 'Acquisition catalogs' %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate 'Acquisition catalogs' %}</h1>
-    <p>{% translate 'Versioned classifications for goods and services. Original acquisition references remain available.' %}</p>
+    <p class="page-header-description">{% translate 'Versioned classifications for goods and services. Original acquisition references remain available.' %}</p>
   </div>
-  <div class="flex gap-2 flex-wrap">
+  <div class="page-header-actions">
     {% if can_import %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-catalog-create' %}{% endscope_link %}">{% translate 'New catalog' %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-profile-create' %}{% endscope_link %}">{% translate 'New import profile' %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-template' %}{% endscope_link %}">{% translate 'Download CSV template' %}</a>
   </div>
-</div>
+</header>
 <form method="get" class="panel mb-4">{% scope_fields %}<label for="catalog-search">{% translate 'Search catalogs' %}</label><input class="ui-input" id="catalog-search" name="q" value="{{ q }}"><label for="nature-filter">{% translate 'Nature' %}</label><select class="ui-select" id="nature-filter" name="nature"><option value="">{% translate 'All' %}</option><option value="GOODS" {% if request.GET.nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option><option value="SERVICES" {% if request.GET.nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option><option value="MIXED" {% if request.GET.nature == 'MIXED' %}selected{% endif %}>{% translate 'Mixed' %}</option></select><button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
 <section class="panel">
   <ul>

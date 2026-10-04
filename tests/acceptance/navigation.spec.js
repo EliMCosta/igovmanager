@@ -334,9 +334,9 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
       page.getByRole("heading", { name: "Effective controls", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("Filter applied:", { exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Clear Filter" }).first().focus();
+    await page.getByRole("link", { name: "Clear filter" }).first().focus();
     await expect(
-      page.getByRole("link", { name: "Clear Filter" }).first(),
+      page.getByRole("link", { name: "Clear filter" }).first(),
     ).toBeFocused();
 
     await page.goto("/manage/management/compliance/tracking/");

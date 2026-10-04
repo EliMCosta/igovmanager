@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Organizational units" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -20,12 +20,12 @@
     <table class="ui-table ui-table-sticky" aria-labelledby="management-unit-list-heading">
       <thead>
         <tr>
-          <th>{% translate "Code" %}</th>
-          <th>{% translate "Name" %}</th>
-          <th>{% translate "Upper unit" %}</th>
+          {% sort_header "code" _("Code") %}
+          {% sort_header "name" _("Name") %}
+          {% sort_header "parent" _("Upper unit") %}
           <th>{% translate "Unit head" %}</th>
           <th>{% translate "Positions" %}</th>
-          <th>{% translate "Status" %}</th>
+          {% sort_header "status" _("Status") %}
           <th class="ui-cell-actions">
           </th>
         </tr>

@@ -1,13 +1,18 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% load govtic %}
 {% block title %}{{ version.source_name }}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{{ version.catalog.name }}</h1>
-    <p>{{ version.source_name }} · {{ version.created_at|localized_date }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-chip">{{ version.source_name }}</span>
+      <span class="ui-chip">{{ version.created_at|localized_date }}</span>
+    </div>
   </div>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-detail' version.catalog_id %}{% endscope_link %}">{% translate 'All versions' %}</a>
-</div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-detail' version.catalog_id %}{% endscope_link %}">{% translate 'All versions' %}</a>
+  </div>
+</header>
 <section class="panel" aria-live="polite">
   <h2>{{ version.get_state_display }}</h2>
   <p>{% translate 'Processed rows' %}: {{ version.processed_rows }} · {% translate 'Compatibility records processed' %}: {{ version.compatibility_count }}</p>

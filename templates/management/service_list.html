@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Services" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -20,11 +20,11 @@
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-service-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Name" %}</th>
+        {% sort_header "name" _("Name") %}
         <th>{% translate "Type" %}</th>
-        <th>{% translate "Unit" %}</th>
+        {% sort_header "unit" _("Unit") %}
         <th>{% translate "Criticality" %}</th>
-        <th>{% translate "Lifecycle" %}</th>
+        {% sort_header "lifecycle" _("Lifecycle") %}
       </tr>
     </thead>
     <tbody>

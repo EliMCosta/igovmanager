@@ -27,6 +27,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import (
     AuditEvent,
@@ -347,6 +348,9 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
         ]
         for linked in plan.related_plans:
             linked.workspace_url = cycle_url(plan.cycle, "overview", plan=linked, filters=request.GET)
+    clear_url = reverse("management:planning-tactical-list" if tactical else "management:planning-list")
+    cycle_choices = [(str(cycle.pk), cycle.code) for cycle in cycles]
+    state_choices = [*ICTPlanRevisionState.choices, ("UNAPPROVED", gettext("No version approved."))]
     return render(
         request,
         "management/planning_list.html",
@@ -360,21 +364,35 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             if tactical
             else gettext("IT strategy"),
             "workspace_group": gettext("Management"),
-            "clear_filters_url": reverse(
-                "management:planning-tactical-list" if tactical else "management:planning-list"
-            ),
             "workspace_description": gettext(
                 "Plan annual delivery, resources and results in alignment with IT strategy."
             )
             if tactical
             else gettext("Set strategic direction and oversee the tactical plans that deliver it."),
-            "strategy_cycles": cycles,
-            "selected_cycle": str(cycle_id or ""),
-            "query": query,
-            "selected_state": state,
-            "state_choices": ICTPlanRevisionState.choices,
-            "focus": focus,
-            "selected_year": year,
+            **list_filter_context(
+                clear_url=clear_url + (f"?{urlencode({'focus': focus})}" if focus else ""),
+                total=page.paginator.count,
+                filter_id="planning-filters",
+                hidden={"focus": focus},
+                controls=[
+                    search_filter("q", gettext("Code or title"), query),
+                    choice_filter(
+                        "cycle",
+                        gettext("Strategy cycle"),
+                        str(cycle_id or ""),
+                        cycle_choices,
+                        empty_label=gettext("All cycles"),
+                    ),
+                    {**search_filter("year", gettext("Year"), year, wide=False), "type": "number"},
+                    choice_filter("state", gettext("Status"), state, state_choices),
+                ],
+                active_labels=[
+                    gettext("search: “{value0}”").format(value0=query) if query else None,
+                    dict(cycle_choices).get(str(cycle_id or "")),
+                    year,
+                    dict(state_choices).get(state),
+                ],
+            ),
             "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create"),
             "has_filters": bool(query or cycle_id or state or year or focus),
         },

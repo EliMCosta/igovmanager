@@ -1,13 +1,13 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% block title %}{{ control.code }}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">SCF {{ control.release.version }} · {{ control.domain.code }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">SCF {{ control.release.version }} · {{ control.domain.code }}</span>
     <h1>{{ control.code }} — {{ control.title }}</h1>
-    <p class="detail-prose">{{ control.description }}</p>
+    <p class="page-header-description detail-prose">{{ control.description }}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="grid grid-cols-12 gap-4">

@@ -4,15 +4,19 @@
 {% block title %}{% translate "Work" %} {{ job.pk }}{% endblock %}
 {% block content %}
 <div id="job-status"{% if job.status == 'PENDING' or job.status == 'RUNNING' or job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#job-status" hx-swap="outerHTML"{% endif %}>
-  <div class="content-heading">
-    <div>
-      <span class="eyebrow">{% translate "Queue ·" %} {{ job.job_type }}</span>
+  <header class="page-header content-heading">
+    <div class="page-header-main">
+      <span class="page-header-eyebrow">{% translate "Queue ·" %} {{ job.job_type }}</span>
       <h1>{% translate "Job detail" %}</h1>
-      <p>
-        <span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span> · {{ job.pk }}</p>
+      <div class="detail-header-meta">
+        <span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span>
+        <span class="ui-chip">{{ job.pk }}</span>
+      </div>
     </div>
-    {% module_link "management:job-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:job-list' %}{% endscope_link %}" title="{% translate "Back to the queue" %}" aria-label="{% translate "Back to the queue" %}">{% include "_action_icon.html" with name="back" label=_("Back to the queue") %}</a>{% endmodule_link %}
-  </div>
+    <div class="page-header-actions">
+      {% module_link "management:job-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:job-list' %}{% endscope_link %}" title="{% translate "Back to the queue" %}" aria-label="{% translate "Back to the queue" %}">{% include "_action_icon.html" with name="back" label=_("Back to the queue") %}</a>{% endmodule_link %}
+    </div>
+  </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
   <div class="grid grid-cols-12 gap-4">

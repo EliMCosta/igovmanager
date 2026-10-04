@@ -24,7 +24,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await go(data.reference);
       await check('catalog-desktop');
       await page.getByLabel('Search workflows', { exact: true }).fill('indicator measurements');
-      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      await page.getByLabel('Search workflows', { exact: true }).press('Enter');
       await page.getByRole('link', { name: /Record and approve indicator measurements/ }).click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       for (const width of [1440, 768, 390]) {

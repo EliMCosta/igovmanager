@@ -16,7 +16,7 @@
   <div class="flex flex-wrap justify-between gap-2 items-center">
     <p class="mb-0">
       <strong>{{ total }}</strong> {% blocktranslate count count=total %}record found{% plural %}records found{% endblocktranslate %}</p>
-    {% if applied_filters %}{% module_link "compliance:tracking-list" %}<a href="{% scope_link %}{% url 'compliance:tracking-list' %}{% endscope_link %}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
+    {% if applied_filters %}{% module_link "compliance:tracking-list" %}<a href="{% scope_link %}{% url 'compliance:tracking-list' %}{% endscope_link %}">{% translate "Clear filter" %}</a>{% endmodule_link %}{% endif %}
   </div>
   {% if applied_filters %}
   <div class="filter-summary mt-4" role="status">
@@ -42,7 +42,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">

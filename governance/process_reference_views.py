@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods
 
+from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode, OrganizationUnit
 from core.module_access import current_availability
 from core.navigation import can_read_navigation
@@ -216,16 +217,30 @@ def catalog(request):
             ]
             if processes:
                 groups.append({"category": category, "group": group, "processes": processes})
+    category_choices = [(row["key"], f'{row["code"]} · {row["name"]}') for row in reference.children("")]
+    process_count = sum(len(group["processes"]) for group in groups)
     return render(
         request,
         "management/process_reference_list.html",
         {
             "groups": groups,
-            "categories": reference.children(""),
-            "query": query,
-            "category_key": category_key,
+            "process_count": process_count,
+            **list_filter_context(
+                clear_url=reverse("management:process-reference-list"),
+                total=process_count,
+                filter_id="process-reference-filters",
+                controls=[
+                    search_filter("q", _("Search workflows"), query),
+                    choice_filter(
+                        "category", _("Category"), category_key, category_choices, empty_label=_("All categories")
+                    ),
+                ],
+                active_labels=[
+                    _("search: “{value0}”").format(value0=query) if query else None,
+                    dict(category_choices).get(category_key),
+                ],
+            ),
             "reference_version": reference.catalog()["version"],
-            "process_count": sum(len(group["processes"]) for group in groups),
             "reference_tab": True,
         },
     )

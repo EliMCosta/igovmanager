@@ -1,13 +1,20 @@
 {% extends 'management/base.html' %}
-{% load i18n %}
+{% load i18n govtic %}
 {% load i18n %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{{ report.get_kind_display }}</h1>
-    <p>{{ report.recipients }} · {{ report.get_state_display }} {% translate "· Version" %} {{ report.semver }} {% translate "· Responsible:" %} {{ report.created_by }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ report.state|status_class }}">{{ report.get_state_display }}</span>
+      <span class="ui-chip">{{ report.recipients }}</span>
+      <span class="ui-chip">{% translate "Version" %} {{ report.semver }}</span>
+      <span class="ui-chip">{% translate "Responsible:" %} {{ report.created_by }}</span>
+    </div>
   </div>
-  {% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Back to reports" %}</a>{% endmodule_link %}
-</div>
+  <div class="page-header-actions">
+    {% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Back to reports" %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if report.review_notes %}
 <div class="ui-alert ui-alert-info">{{ report.review_notes }}</div>

@@ -2,13 +2,15 @@
 {% load i18n %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{{ title }}</h1>
-    <p>{% translate "Responsibilities, evidence and results across the service lifecycle." %}</p>
+    <p class="page-header-description">{% translate "Responsibilities, evidence and results across the service lifecycle." %}</p>
   </div>
-{% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-create' kind %}{% endscope_link %}">{% translate "Create record" %}</a>{% endif %}
-</div>
+  <div class="page-header-actions">
+    {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-create' kind %}{% endscope_link %}">{% translate "Create record" %}</a>{% endif %}
+  </div>
+</header>
 <details class="panel mb-4">
   <summary>{% translate "Service management" %} · {{ title }}</summary>
   <nav class="flex flex-wrap gap-2 mt-4" aria-label="{% translate 'Service management' %}">

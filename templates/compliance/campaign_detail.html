@@ -1,14 +1,17 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ campaign.program.code }} {% translate "· baseline r" %}{{ campaign.baseline.revision }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ campaign.program.code }} {% translate "· baseline r" %}{{ campaign.baseline.revision }}</span>
     <h1>{{ campaign.name }}</h1>
-    <p>{{ campaign.starts_on|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ campaign.due_date|date:"SHORT_DATE_FORMAT" }} · {{ campaign.get_status_display }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ campaign.status|status_class }}">{{ campaign.get_status_display }}</span>
+      <span class="ui-chip">{{ campaign.starts_on|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ campaign.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+    </div>
   </div>
-  {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export Results" %}" aria-label="{% translate "Export Results" %}">{% include "_action_icon.html" with name="download" label=_("Export Results") %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions">
   {% if can_manage and campaign.status == 'ACTIVE' and open_count and progress.approved %}
     <details class="sensitive-action">
       <summary class="ui-button ui-button-secondary">{% translate "Close with open items" %}</summary>
@@ -32,7 +35,9 @@
       </form>{% endmodule_link %}
     </details>
   {% endif %}
-</div>
+    {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export Results" %}" aria-label="{% translate "Export Results" %}">{% include "_action_icon.html" with name="download" label=_("Export Results") %}</a>{% endmodule_link %}{% endif %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 

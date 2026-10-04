@@ -608,6 +608,14 @@ def _attach_contract_review_workflows(user, reviews) -> None:
         )
 
 
+CONTRACT_REVIEW_SORT_FIELDS = {
+    "period": "period_start",
+    "contract": ("contract__year", "contract__number"),
+    "unit": "contract__unit__code",
+    "status": "state",
+}
+
+
 @capabilities_required(*CONTRACT_WRITE_ROLES, *CONTRACT_REVIEW_ROLES)
 def contract_review_list(request: HttpRequest) -> HttpResponse:
     visible_contracts = scope_queryset(
@@ -668,7 +676,7 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
     else:
         selected_month = ""
 
-    page = _page(request, reviews)
+    page = _page(request, apply_sort(reviews, request, CONTRACT_REVIEW_SORT_FIELDS))
     _attach_contract_review_workflows(request.user, page.object_list)
     eligible_contracts = scope_queryset(
         visible_contracts,

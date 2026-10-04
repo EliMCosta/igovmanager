@@ -1,13 +1,18 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% load govtic %}
 {% block title %}{% translate 'Reconcile classifications' %}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate 'Reconcile classifications' %}</h1>
-    <p>{{ version.catalog.name }} · {{ version.source_name }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-chip">{{ version.catalog.name }}</span>
+      <span class="ui-chip">{{ version.source_name }}</span>
+    </div>
   </div>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% querystring all='1' page=None %}{% endscope_link %}">{% translate 'Include older acquisitions' %}</a>
-</div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% querystring all='1' page=None %}{% endscope_link %}">{% translate 'Include older acquisitions' %}</a>
+  </div>
+</header>
 {% if error %}<div class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
 <form method="get" class="panel mb-4">{% scope_fields %}<label for="code">{% translate 'Original code' %}</label><input class="ui-input" id="code" name="code" value="{{ request.GET.code }}"><label for="replacement">{% translate 'Search replacement code or description' %}</label><input class="ui-input" id="replacement" name="q" value="{{ q }}">{% if request.GET.all %}<input type="hidden" name="all" value="1">{% endif %}<button class="ui-button ui-button-secondary">{% translate 'Search' %}</button></form>
 <form method="post" class="panel">{% csrf_token %}

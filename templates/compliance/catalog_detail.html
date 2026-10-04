@@ -1,15 +1,15 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% block title %}SCF {{ release.version }}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>SCF {{ release.version }}</h1>
-    <p class="detail-prose">{{ release.summary.controls }} {% translate "controls ·" %} {{ release.summary.domains }} {% translate "domains ·" %} {{ release.summary.external_sources }} {% translate "external sources." %}</p>
+    <p class="page-header-description detail-prose">{{ release.summary.controls }} {% translate "controls ·" %} {{ release.summary.domains }} {% translate "domains ·" %} {{ release.summary.external_sources }} {% translate "external sources." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="q">{% translate "Search" %}</label><input id="q" class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}">
   </div>
@@ -24,7 +24,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-primary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table">

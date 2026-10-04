@@ -2,16 +2,18 @@
 {% load i18n %}
 {% block title %}{% translate "Copy SCF catalog controls" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate "Copy SCF catalog controls" %}</h1>
-    <p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p>
+    <p class="page-header-description">{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p>
   </div>
-  {% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}
-</div>
+  <div class="page-header-actions">
+    {% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="q">{% translate "Code or text" %}</label><input id="q" name="q" type="search" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Code or text" %}">
   </div>
@@ -26,7 +28,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-primary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}

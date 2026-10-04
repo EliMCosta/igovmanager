@@ -61,7 +61,7 @@ def test_queries_filter_order_and_reject_unknown_fields(project_setup, client): 
     assert [task.title for task in response.context["page"]] == ["Later docs"]
     html = response.content.decode()
     assert "Query: <strong>title ~ docs</strong>" in html
-    assert "Clear Filters" in html
+    assert "Clear filters" in html
     assert "Invalid query" in client.get(url, {"query": "nope = 1"}).content.decode()
     client.post(reverse("management:task-filter-save"), {"name": "Docs", "query": "title ~ docs"})
     assert SavedTaskFilter.objects.get(owner=actor).query == "title ~ docs"

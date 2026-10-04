@@ -1,16 +1,17 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% load govtic %}{% block title %}{% translate "Organization" %}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Structure and accountability" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Structure and accountability" %}</span>
     <h1>{% translate "Organization" %}</h1>
-    <p>{% translate "Organizational profile, decision-making structure and RASCI responsibilities of SCF controls." %}</p>
+    <p class="page-header-description">{% translate "Organizational profile, decision-making structure and RASCI responsibilities of SCF controls." %}</p>
   </div>
-  <div class="flex gap-2 flex-wrap">
-    {% if can_edit_profile %}{% module_link "management:governance-profile-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}" title="{% translate "Edit Profile" %}" aria-label="{% translate "Edit Profile" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Profile") %}</a>{% endmodule_link %}{% endif %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% translate "New instance" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions">
+    {% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% translate "New instance" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_edit_profile %}{% module_link "management:governance-profile-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}" title="{% translate "Edit Profile" %}" aria-label="{% translate "Edit Profile" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Profile") %}</a>{% endmodule_link %}{% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 

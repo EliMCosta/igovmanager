@@ -3,15 +3,15 @@
 {% load i18n process_cycles %}
 {% block title %}{{ record.title }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{{ record.title }}</h1>
-    <p>{{ title }} · {{ record.unit }}</p>
+    <div class="detail-header-meta"><span class="ui-chip">{{ title }}</span><span class="ui-chip">{{ record.unit }}</span></div>
   </div>
-  <div class="flex gap-2">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
+  <div class="page-header-actions">
+    {% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:service-management-edit' kind record.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:service-management-list' kind %}{% endscope_link %}">{% translate "Back" %}</a>
   </div>
-</div>
+</header>
 <div class="panel">
   <dl class="detail-grid">
     {% for label,value,url in fields %}

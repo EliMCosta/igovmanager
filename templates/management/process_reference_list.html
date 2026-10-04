@@ -11,16 +11,7 @@
 </header>
 {% include "management/_process_catalog_tabs.html" %}
 <p class="text-muted mb-4">{% translate "Category → Process group → Process → Activity → Task" %} · {% translate "GovTIC reference" %} {{ reference_version }}</p>
-<form method="get" class="panel mb-4 flex flex-wrap gap-4 items-end" role="search">{% scope_fields %}
-  <div>
-    <label for="reference-search">{% translate "Search workflows" %}</label><input id="reference-search" class="ui-input" type="search" name="q" value="{{ query }}">
-  </div>
-  <div>
-    <label for="reference-category">{% translate "Category" %}</label><select id="reference-category" class="ui-input" name="category"><option value="">{% translate "All categories" %}</option>{% for category in categories %}<option value="{{ category.key }}"{% if category_key == category.key %} selected{% endif %}>{{ category.code }} · {{ category.name }}</option>{% endfor %}</select>
-  </div>
-  <button class="ui-button ui-button-primary">{% translate "Search" %}</button><a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "Clear filters" %}</a>
-</form>
-<p class="mb-4">{% translate "Processes" %}: {{ process_count }}</p>
+{% include "management/_list_filters.html" %}
 {% regroup groups by category.key as categories_grouped %}
 {% for category_group in categories_grouped %}
 <section class="panel mb-4">
@@ -40,6 +31,6 @@
 </div>
 {% endfor %}
 </section>
-{% empty %}<section class="panel"><p>{% translate "No workflows match these filters." %}</p></section>{% endfor %}
+{% empty %}<section class="panel">{% include "management/_empty_state.html" with icon="filter" title=_("No workflows match these filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}</section>{% endfor %}
 {% endblock %}
 {% block local_navigation %}{% endblock %}

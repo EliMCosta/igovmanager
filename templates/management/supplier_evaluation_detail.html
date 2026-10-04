@@ -3,16 +3,19 @@
 {% load govtic %}
 {% block title %}{% translate "Evaluation of" %} {{ evaluation.supplier.legal_name }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ evaluation.unit.code }} · {{ evaluation.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ evaluation.period_end|date:"SHORT_DATE_FORMAT" }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ evaluation.unit.code }} · {{ evaluation.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ evaluation.period_end|date:"SHORT_DATE_FORMAT" }}</span>
     <h1>{{ evaluation.supplier.legal_name }}</h1>
-    <p>{{ evaluation.get_state_display }} {% translate "· average" %} {{ evaluation.overall_score }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ evaluation.state|status_class }}">{{ evaluation.get_state_display }}</span>
+      <span class="ui-chip">{% translate "· average" %} {{ evaluation.overall_score }}</span>
+    </div>
   </div>
-  <div class="flex gap-2 flex-wrap">
+  <div class="page-header-actions">
     {% url 'management:supplier-evaluation-edit' evaluation.pk as edit_url %}{% url 'management:supplier-evaluation-submit' evaluation.pk as submit_url %}{% url 'management:supplier-evaluation-return' evaluation.pk as return_url %}{% url 'management:supplier-evaluation-approve' evaluation.pk as approve_url %}{% url 'management:supplier-evaluation-reassign' evaluation.pk as reassign_url %}{% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approving evaluation") csrf_token=csrf_token only %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if evaluation.return_reason %}

@@ -1,14 +1,14 @@
 {% extends 'management/base.html' %}{% load i18n govtic %}
 {% block title %}{% translate 'Acquisition items' %}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{% translate 'Acquisition items' %}</h1>
-    <p>
+    <p class="page-header-description">
       {% if parent %}{{ parent }}{% else %}{% translate 'Planning, supply and actual consumption are independent views.' %}{% endif %}
     </p>
   </div>
-  {% if can_edit %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-item-edit' %}?{{ kind }}={{ parent.pk }}{% endscope_link %}">{% translate 'Add item' %}</a>{% endif %}
-</div>
+  {% if can_edit %}<div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-item-edit' %}?{{ kind }}={{ parent.pk }}{% endscope_link %}">{% translate 'Add item' %}</a></div>{% endif %}
+</header>
 <section class="panel mb-4">
   <form method="get">{% scope_fields %}{% if parent %}<input type="hidden" name="{{ kind }}" value="{{ parent.pk }}">{% endif %}<label for="acquisition-query">{% translate 'Code or description' %}</label><input class="ui-input" id="acquisition-query" name="q" value="{{ q }}"><label for="acquisition-view">{% translate 'View' %}</label><select class="ui-select" id="acquisition-view" name="view"><option value="">{% translate 'All' %}</option>{% for key,label in views %}<option value="{{ key }}" {% if selected_view == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><label><input type="checkbox" name="history" value="1" {% if request.GET.history == '1' %}checked{% endif %}> {% translate 'Include previous plan revisions' %}</label><button class="ui-button ui-button-secondary">{% translate 'Filter' %}</button></form>
 </section>

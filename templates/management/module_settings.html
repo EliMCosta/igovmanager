@@ -3,13 +3,13 @@
 {% load static %}
 {% block title %}{% translate "Modules and menus" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Settings" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings" %}</span>
     <h1>{% translate "Modules and menus" %}</h1>
-    <p>{% translate "Select the modules and submenus enabled for all users." %}</p>
+    <p class="page-header-description">{% translate "Select the modules and submenus enabled for all users." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <p>{% translate "Disable an item hides its menus and blocks its screens, actions and APIs, including for administrators. Data is preserved. Submenus choices are kept when the module is rehabilitated." %}</p>

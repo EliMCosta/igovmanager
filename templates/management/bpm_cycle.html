@@ -3,16 +3,19 @@
 {% load i18n semantic_versions %}
 {% block title %}{{ cycle.title }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ cycle.process.code }} · {{ cycle.get_state_display }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ cycle.process.code }}</span>
     <h1>{{ cycle.title }}</h1>
-    <p>{{ cycle.expected_outcome }}</p>
+    <p class="page-header-description">{{ cycle.expected_outcome }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ cycle.state|status_class }}">{{ cycle.get_state_display }}</span>
+    </div>
   </div>
-  <div class="flex gap-2 flex-wrap">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' cycle.process_id %}{% endscope_link %}">{% translate "All cycles" %}</a>{% if can_edit and designing %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% translate "Analyze and define outcome" %}</a>{% endif %}
+  <div class="page-header-actions">
+    {% if can_edit and designing %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% translate "Analyze and define outcome" %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' cycle.process_id %}{% endscope_link %}">{% translate "All cycles" %}</a>
   </div>
-</div>
+</header>
 <nav aria-label="{% translate "Improvement stages" %}" class="mb-4">
   <ol class="bpm-stages">
     {% for state,label in stages %}<li{% if cycle.state == state %} aria-current="step" class="font-bold"{% endif %}>{{ forloop.counter }}. {{ label }}</li>{% endfor %}

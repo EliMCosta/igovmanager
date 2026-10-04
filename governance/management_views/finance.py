@@ -15,7 +15,7 @@ from django.utils.http import content_disposition_header, url_has_allowed_host_a
 from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
@@ -87,6 +87,9 @@ def overview(request: HttpRequest) -> HttpResponse:
     )
 
 
+APPROPRIATION_SORT_FIELDS = {"code": "code", "name": "name", "unit": "unit__code"}
+
+
 @navigation_read_required("finance")
 def appropriation_list(request: HttpRequest) -> HttpResponse:
     year = _year(request)
@@ -96,7 +99,9 @@ def appropriation_list(request: HttpRequest) -> HttpResponse:
         appropriations = appropriations.filter(code__icontains=query) | appropriations.filter(
             name__icontains=query
         )
-    rows = finance.appropriation_rows(appropriations.order_by("code"))
+    rows = finance.appropriation_rows(
+        apply_sort(appropriations, request, APPROPRIATION_SORT_FIELDS, ("code",))
+    )
     filters = list_filter_context(
         clear_url=reverse("management:finance-appropriation-list"),
         total=len(rows),
@@ -289,6 +294,14 @@ def _workbook(
 # Ledger ------------------------------------------------------------------------------------------------
 
 
+ENTRY_SORT_FIELDS = {
+    "date": "occurred_on",
+    "reference": "reference",
+    "appropriation": "appropriation__code",
+    "amount": "amount",
+}
+
+
 @navigation_read_required("finance")
 def entry_list(request: HttpRequest) -> HttpResponse:
     year = request.GET.get("year", "").strip()
@@ -306,7 +319,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         scope=scope,
         item=item,
     ).select_related("contract__supplier", "supplier", "appropriation", "budget_item__action")
-    page = _page(request, entries.order_by("-occurred_on", "reference"))
+    page = _page(request, apply_sort(entries, request, ENTRY_SORT_FIELDS, ("-occurred_on", "reference")))
     current = timezone.localdate().year
     scopes = [("contract", gettext("Contracts")), ("direct", gettext("Without a contract"))]
     filters = list_filter_context(

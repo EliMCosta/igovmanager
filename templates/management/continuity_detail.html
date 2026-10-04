@@ -3,26 +3,28 @@
 {% load govtic %}
 {% block title %}{{ plan.code }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ plan.code }} · {{ plan.strategy.label }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ plan.code }} · {{ plan.strategy.label }}</span>
     <h1>{{ plan.title }}</h1>
-    <p>
-      {% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ plan.status|status_class }}">{{ plan.get_status_display }}</span>
+      <span class="ui-chip">{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
       {% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
       {% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
       {% elif plan.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' plan.process.pk %}{% endscope_link %}">{{ plan.process.name }}</a>{% endmodule_link %}
       {% else %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' plan.service.pk %}{% endscope_link %}">{{ plan.service.name }}</a>{% endmodule_link %}
-      {% endif %} · {{ plan.get_status_display }}</p>
+      {% endif %}</span>
+    </div>
   </div>
-  <div class="flex gap-2 flex-wrap">
-    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions">
     {% url 'management:continuity-edit' plan.pk as edit_url %}
     {% url 'management:continuity-submit' plan.pk as submit_url %}
     {% url 'management:continuity-return' plan.pk as return_url %}
     {% url 'management:continuity-approve' plan.pk as approve_url %}
     {% url 'management:continuity-reassign' plan.pk as reassign_url %}
     {% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve plan") csrf_token=csrf_token only %}
+    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
     {% if can_operate %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-destructive">{% translate "Withdraw Plan" %}</summary>
@@ -30,7 +32,7 @@
       </details>
     {% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 

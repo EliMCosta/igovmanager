@@ -20,7 +20,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
-from core.list_filters import PAGE_SIZE, apply_sort
+from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
@@ -156,6 +156,7 @@ def workspace(request, kind="releases"):
     stages = (
         api.scoped(request.user, ReleaseStage).order_by("planned_start")[:100] if kind == "releases" else []
     )
+    selected_state = request.GET.get("state", "")
     return render(
         request,
         "management/release_list.html",
@@ -164,11 +165,34 @@ def workspace(request, kind="releases"):
             "title": title,
             "rows": [row_data(kind, obj) for obj in page],
             "page": page,
-            "q": query,
             "calendar": stages,
             "tabs": [(key, RESOURCES[key][2]) for key in TABS if _readable(request.user, key)],
-            "states": Release.State.choices,
-            "selected_state": request.GET.get("state", ""),
+            **(
+                list_filter_context(
+                    clear_url=reverse("management:release-workspace", args=[kind]),
+                    total=page.paginator.count,
+                    filter_id="release-filters",
+                    hidden={"project": request.GET.get("project", "")},
+                    controls=[
+                        search_filter(
+                            "q", gettext("Search Releases"), query, placeholder=gettext("Code or title")
+                        ),
+                        choice_filter(
+                            "state",
+                            gettext("Status"),
+                            selected_state,
+                            Release.State.choices,
+                            empty_label=gettext("All situations"),
+                        ),
+                    ],
+                    active_labels=[
+                        gettext("search: “{value0}”").format(value0=query) if query else None,
+                        dict(Release.State.choices).get(selected_state),
+                    ],
+                )
+                if kind == "releases"
+                else {}
+            ),
             "can_create": kind != "versions"
             and has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "create"),
         },

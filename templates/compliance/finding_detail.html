@@ -237,7 +237,7 @@
     </div>
     <div>
       <dt>{% translate "Date of previous validation" %}</dt>
-      <dd>{{ finding.legacy_workflow.completed_at|default:"—" }}</dd>
+      <dd>{{ finding.legacy_workflow.completed_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</dd>
     </div>
     <div class="detail-field-wide">
       <dt>{% translate "Registered external manifestation" %}</dt>

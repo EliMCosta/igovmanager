@@ -3,14 +3,16 @@
 {% load govtic %}
 {% block title %}{% translate "Conflict" %} {{ mapping.external_id }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ mapping.connection.name }} · {{ mapping.get_entity_type_display }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ mapping.connection.name }} · {{ mapping.get_entity_type_display }}</span>
     <h1>{% translate "Compare conflict" %} {{ mapping.external_id }}</h1>
-    <p>{{ mapping.conflict.reason|default:mapping.last_error }}</p>
+    <p class="page-header-description">{{ mapping.conflict.reason|default:mapping.last_error }}</p>
   </div>
-  <a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" title="{% translate "Back to Integrations" %}" aria-label="{% translate "Back to Integrations" %}">{% include "_action_icon.html" with name="back" label=_("Back to Integrations") %}</a>
-</div>
+  <div class="page-header-actions">
+    <a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" title="{% translate "Back to Integrations" %}" aria-label="{% translate "Back to Integrations" %}">{% include "_action_icon.html" with name="back" label=_("Back to Integrations") %}</a>
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <section class="panel mb-4">

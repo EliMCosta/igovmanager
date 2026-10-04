@@ -4,15 +4,16 @@
 {% block title %}{{ change.external_reference }}{% endblock %}
 {% load release_links process_cycles %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{{ change.external_reference }} · {{ change.change_type.display_label }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ change.external_reference }} · {{ change.change_type.display_label }}</span>
     <h1>{{ change.title }}</h1>
-    <p>{{ change.unit }} · {{ change.get_status_display }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ change.status|status_class }}">{{ change.get_status_display }}</span>
+      <span class="ui-chip">{{ change.unit }}</span>
+    </div>
   </div>
-  <div class="flex gap-2 flex-wrap items-center">
-    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ change.glpi_url }}{% endscope_link %}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
-    {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-edit' change.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+  <div class="page-header-actions">
     {% if workflow.can_submit %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-primary">{% translate "Evaluate impact" %}</summary>
@@ -24,13 +25,15 @@
               {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
           </label>{% else %}<p>{{ change.policy }}</p>{% endif %}
-          <button class="ui-button ui-button-primary">{% translate "Voluntary allocation impact and send" %}</button>
+          <button class="ui-button ui-button-primary">{% translate "Assess impact and send" %}</button>
         </form>{% endmodule_link %}
       </details>
     {% endif %}
     {% if workflow.is_in_review and workflow.reviewer %}<span class="workflow-assignee">{% translate "Waiting" %} {{ workflow.reviewer.get_full_name|default:workflow.reviewer.username }}</span>{% endif %}
+    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ change.glpi_url }}{% endscope_link %}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
+    {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-edit' change.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 

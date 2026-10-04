@@ -17,9 +17,9 @@
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-appropriation-heading">
     <thead>
       <tr>
-        <th>{% translate "Code" %}</th>
-        <th>{% translate "Name" %}</th>
-        <th>{% translate "Unit" %}</th>
+        {% sort_header "code" _("Code") %}
+        {% sort_header "name" _("Name") %}
+        {% sort_header "unit" _("Unit") %}
         <th class="text-end">{% translate "Authorized" %}</th>
         <th class="text-end">{% translate "Planned" %}</th>
         <th class="text-end">{% translate "Committed" %}</th>

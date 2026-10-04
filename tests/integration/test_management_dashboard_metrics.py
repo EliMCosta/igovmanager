@@ -533,7 +533,7 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
         "search: “portal” · high or critical open risks · Open · residual probability 4 · residual impact 3"
     )
     body = without_analysis_html(response.content.decode())
-    assert 'aria-label="Filter List"' in body
+    assert 'aria-label="Filter list"' in body
     assert '<option value="high" selected>High or critical open</option>' in body
     assert 'name="probability"' in body
     assert 'name="impact"' in body
@@ -542,10 +542,10 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     cleared_body = without_analysis_html(cleared.content.decode())
     assert cleared.status_code == 200
     assert len(cleared.context["filter_controls"]) == 6
-    assert 'aria-label="Filter List"' in cleared_body
+    assert 'aria-label="Filter list"' in cleared_body
     assert "Filter applied:" not in cleared_body
-    assert 'href="{}">Clear Filter</a>'.format(reverse("management:risk-list")) in body
-    assert "Clear Filter</a>" not in cleared_body
+    assert 'href="{}">Clear filter</a>'.format(reverse("management:risk-list")) in body
+    assert "Clear filter</a>" not in cleared_body
 
 
 @pytest.mark.django_db

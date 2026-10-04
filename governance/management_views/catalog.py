@@ -68,6 +68,8 @@ from governance.services.topology import (
     scoped_topology_nodes,
 )
 
+SERVICE_SORT_FIELDS = {"name": "name", "unit": "unit__code", "lifecycle": "lifecycle"}
+
 
 @navigation_read_required("services")
 def service_list(request: HttpRequest) -> HttpResponse:
@@ -102,6 +104,7 @@ def service_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality__in=["HIGH", "CRITICAL"])
     elif focus == "critical":
         queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
+    queryset = apply_sort(queryset, request, SERVICE_SORT_FIELDS)
     page = _page(request, queryset)
     labels = {
         "active": gettext("active services"),

@@ -3,22 +3,22 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if kind != "documents" %}{% include "management/_catalog_version_heading.html" %}{% endif %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{% if kind == "documents" %}{{ catalog_type }}{% elif catalog_item %}{% translate "Versions" %}{% else %}{% translate "Releases" %}{% endif %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% if kind == "documents" %}{{ catalog_type }}{% elif catalog_item %}{% translate "Versions" %}{% else %}{% translate "Releases" %}{% endif %}</span>
     <h1>{{ title }}</h1>
   </div>
-  <div class="flex gap-2 flex-wrap">
-    {% if edit_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if new_version_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ new_version_url }}{% endscope_link %}">{% translate "Create next version" %}</a>{% endif %}{% if new_project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ new_project_url }}{% endscope_link %}">{% translate "Create Project" %}</a>{% endif %}{% if download_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ download_url }}{% endscope_link %}">{% translate "Download Artifact" %}</a>{% endif %}
+  <div class="page-header-actions">
+    {% if new_version_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ new_version_url }}{% endscope_link %}">{% translate "Create next version" %}</a>{% endif %}{% if edit_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if new_project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ new_project_url }}{% endscope_link %}">{% translate "Create Project" %}</a>{% endif %}{% if download_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ download_url }}{% endscope_link %}">{% translate "Download Artifact" %}</a>{% endif %}
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 
 {% if kind == "documents" %}{% include "management/_catalog_availability.html" %}{% endif %}
 {% if readiness %}
 <section class="panel mb-4">
-  <h2>{% translate "Readyness" %}</h2>
+  <h2>{% translate "Readiness" %}</h2>
   {% if readiness.ready %}
   <p class="text-success">{% translate "Prerequisites met. Execution will revalidate the conditions and window." %}</p>
   {% else %}
@@ -148,7 +148,7 @@
   <h2>{% translate "History" %}</h2>
   {% for event in events %}
   <p>
-    <time>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }}</time> · {{ event.action_label }} · {{ event.actor|default:'Executor / sistema' }}<br>{{ event.notes }}</p>
+    <time>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }}</time> · {{ event.action_label }} · {% if event.actor %}{{ event.actor }}{% else %}{% translate "System" %}{% endif %}<br>{{ event.notes }}</p>
   {% endfor %}
 </section>
 {% endif %}

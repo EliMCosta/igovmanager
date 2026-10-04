@@ -2,13 +2,13 @@
 {% load i18n %}
 {% block title %}{% translate "Execute evaluation" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
     <h1>{% translate "Run" %} {{ assessment.program_control.control.code }}</h1>
-    <p>{% translate "Register tests, completion, risks and evidence. Save to continue later or submit to review." %}</p>
+    <p class="page-header-description">{% translate "Register tests, completion, risks and evidence. Save to continue later or submit to review." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if assessment.review_notes %}

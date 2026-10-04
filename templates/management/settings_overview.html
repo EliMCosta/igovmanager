@@ -2,13 +2,13 @@
 {% load i18n %}
 {% block title %}{% translate "Settings" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Administration" %}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Administration" %}</span>
     <h1>{% translate "Settings" %}</h1>
-    <p>{% translate "Manage access, organizational structure and application settings." %}</p>
+    <p class="page-header-description">{% translate "Manage access, organizational structure and application settings." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="settings-overview">

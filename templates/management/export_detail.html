@@ -4,13 +4,13 @@
 {% block title %}{% translate "Export" %}{% endblock %}
 {% block content %}
 <div id="export-status" {% if export.status == 'PENDING' or export.status == 'PROCESSING' %}hx-get="{% scope_link %}{% url 'management:export-detail' export.pk %}{% endscope_link %}" hx-trigger="every 2s" hx-select="#export-status" hx-swap="outerHTML"{% endif %}>
-  <div class="content-heading">
-    <div>
-      <span class="eyebrow text-primary">{% translate "Export" %} {{ export.get_format_display }}</span>
+  <header class="page-header content-heading">
+    <div class="page-header-main">
+      <span class="page-header-eyebrow">{% translate "Export" %} {{ export.get_format_display }}</span>
       <h1>{{ export.resource_label }}</h1>
-      <p>{% translate "Requested in" %} {{ export.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+      <p class="page-header-description">{% translate "Requested in" %} {{ export.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
     </div>
-  </div>
+  </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
   <section class="panel">

@@ -1,6 +1,10 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% block content %}<div class="content-heading"><h1>{% translate "New version" %}</h1></div>
+{% block content %}<header class="page-header content-heading">
+  <div class="page-header-main">
+    <h1>{% translate "New version" %}</h1>
+  </div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel">
   <form method="get">{% scope_fields %}<label class="ui-label" for="version-target">{% translate "Select the item that will receive the new version" %}</label><select class="ui-select mb-4" id="version-target" name="target" required>{% for key,label in choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary">{% translate "Continue" %}</button></form>

@@ -1,16 +1,19 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ objective.code }}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Strategic ICT Objective (strategic IT objective) ·" %} {{ objective.code }}</span>
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Strategic ICT Objective (strategic IT objective) ·" %} {{ objective.code }}</span>
     <h1>
       {% if definition %}{{ definition.title }}{% else %}{{ objective.code }}{% endif %}
     </h1>
-    <p>{{ objective.unit|default:_("Organizational") }} · {{ objective.get_status_display }}</p>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ objective.status|status_class }}">{{ objective.get_status_display }}</span>
+      <span class="ui-chip">{{ objective.unit|default:_("Organizational") }}</span>
+    </div>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if objective.next_definition %}

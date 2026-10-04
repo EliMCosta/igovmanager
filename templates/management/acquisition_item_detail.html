@@ -1,13 +1,15 @@
 {% extends 'management/base.html' %}{% load i18n %}
 {% load govtic %}
 {% block title %}{% translate 'Acquisition item' %}{% endblock %}{% block content %}
-<div class="content-heading">
-  <div>
+<header class="page-header content-heading">
+  <div class="page-header-main">
     <h1>{{ item.original_item.code }} — {% translate 'Acquisition item' %}</h1>
-    <p>{{ item.description }}</p>
+    <p class="page-header-description">{{ item.description }}</p>
   </div>
-  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}{% endscope_link %}">{% translate 'Portfolio' %}</a>
-</div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-items' %}{% endscope_link %}">{% translate 'Portfolio' %}</a>
+  </div>
+</header>
 <section class="panel mb-4">
   <h2>{% translate 'Classification and provenance' %}</h2>
   <p>{% translate 'Original classification' %}: {{ item.original_item }}</p>
