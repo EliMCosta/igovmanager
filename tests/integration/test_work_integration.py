@@ -959,3 +959,68 @@ def test_every_grc_pending_type_has_adapter():
     from work.adapters import get_adapter
 
     assert all(get_adapter(source_type) for source_type in PENDING)
+
+
+@pytest.mark.django_db
+def test_mentions_match_sentence_end_and_report_unnotified_handles(client, unit, user_factory):
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="ana.lima")
+    grant_work_management(actor, unit=unit)
+    peer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="carla.dias")
+    grant_work_management(peer, unit=unit)
+    # A username with the final dot must not capture the sentence-ending mention.
+    grant_work_management(
+        user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="carla.dias."), unit=unit
+    )
+    user_factory(username="olga.fora")
+    task = create_task(actor=actor, title="Mentioned task", unit=unit, assignee=actor)
+
+    client.force_login(actor)
+    response = client.post(
+        reverse("management:task-comment", args=[task.pk]),
+        {"body": "Please review, @carla.dias. Also @olga.fora and @nobody.here, @nobody.here. See @..."},
+        follow=True,
+    )
+
+    assert Notification.objects.filter(recipient=peer, title="You were mentioned in a task").count() == 1
+    assert (
+        not Notification.objects.filter(title="You were mentioned in a task").exclude(recipient=peer).exists()
+    )
+    warnings = [str(message) for message in response.context["messages"] if message.level_tag == "warning"]
+    assert warnings == ["Not notified (unknown user or no access to this task): @nobody.here, @olga.fora"]
+
+
+@pytest.mark.django_db
+def test_new_task_assignee_picker_lists_people_eligible_for_the_chosen_unit(
+    client, unit, other_unit, user_factory
+):
+    from work.forms import TaskForm
+
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="ana.lima")
+    grant_work_management(actor, unit=unit)
+    peer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="carla.dias")
+    grant_work_management(peer, unit=unit)
+    peer.first_name, peer.last_name = "Carla", "Dias"
+    peer.save()
+    elsewhere = user_factory(role=None, username="other.unit")
+    grant_work_management(elsewhere, unit=other_unit)
+    outsider = user_factory(role=None, username="no.roles")
+
+    field = TaskForm(actor=actor, initial={"unit": unit}).fields["assignee"]
+    assert peer in field.queryset and actor in field.queryset
+    assert elsewhere not in field.queryset and outsider not in field.queryset
+    assert field.label_from_instance(peer) == "Carla Dias"
+
+    # A submitted assignee is checked against the submitted unit.
+    form = TaskForm({"title": "T", "unit": str(unit.pk), "assignee": str(elsewhere.pk)}, actor=actor)
+    assert not form.is_valid()
+    assert form.errors["assignee"] == ["The person responsible cannot access tasks in this unit."]
+
+    # Changing the unit in the form fetches the matching people.
+    client.force_login(actor)
+    url = reverse("management:task-assignee-options")
+    page = client.get(reverse("management:task-create")).content.decode()
+    assert f'hx-get="{url}"' in page and 'hx-target="#id_assignee"' in page
+    response = client.get(url, {"unit": str(unit.pk), "assignee": str(peer.pk)})
+    assert f'<option value="{peer.pk}" selected>Carla Dias</option>' in response.content.decode()
+    assert f'value="{elsewhere.pk}"' not in response.content.decode()
+    assert f'value="{elsewhere.pk}"' in client.get(url, {"unit": str(other_unit.pk)}).content.decode()

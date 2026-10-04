@@ -49,6 +49,9 @@ from .forms import (
     TaskForm,
     TaskPoolPolicyForm,
     TimeEntryForm,
+    assignee_candidates,
+    person_label,
+    selected_pk,
 )
 from .models import (
     TERMINAL_TASK_STATUSES,
@@ -765,6 +768,30 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+def task_assignee_options(request: HttpRequest) -> HttpResponse:
+    """Assignee options for the new-task form after its unit or requirements change."""
+    if not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
+        raise PermissionDenied
+    projects = project_queryset_for_user(request.user, detail=True)
+    project_id = selected_pk(projects, request.GET.get("project"))
+    users = assignee_candidates(
+        unit=request.GET.get("unit"),
+        required_role=request.GET.get("required_role"),
+        required_capability=request.GET.get("required_capability"),
+        fallback_unit_id=projects.filter(pk=project_id).values_list("unit_id", flat=True).first(),
+    )
+    return render(
+        request,
+        "management/_assignee_options.html",
+        {
+            "empty_label": TaskForm.base_fields["assignee"].empty_label,
+            "options": [(str(user.pk), person_label(user)) for user in users],
+            "selected": request.GET.get("assignee", ""),
+        },
+    )
+
+
+@login_required
 def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
     from governance.services.pdca import planning_enforced
 
@@ -1239,8 +1266,14 @@ def task_comment(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     form = CommentForm(request.POST)
     if form.is_valid():
-        add_comment(actor=request.user, task=task, body=form.cleaned_data["body"])
+        comment = add_comment(actor=request.user, task=task, body=form.cleaned_data["body"])
         messages.success(request, gettext("Comment added."))
+        if comment.unnotified_mentions:
+            messages.warning(
+                request,
+                gettext("Not notified (unknown user or no access to this task): %(names)s")
+                % {"names": ", ".join(f"@{name}" for name in comment.unnotified_mentions)},
+            )
     else:
         messages.error(request, gettext("Write a comment."))
     return redirect("management:task-detail", pk=task.pk)

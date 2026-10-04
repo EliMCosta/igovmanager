@@ -28,7 +28,7 @@
     <span>{% translate "Progress" %}</span><strong>{{ project.progress_percent }}%</strong>
   </article>
   <article class="metric-card compact">
-    <span>{% translate "Health" %}</span><strong class="metric-state">{% if project.health == 'OVERDUE' %}{% translate "Late" %}{% elif project.health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</strong>
+    {% with health=project.health_signal %}<span>{% translate "Health" %}</span><strong class="metric-state">{% if health.0 == 'OVERDUE' %}{% translate "Late" %}{% elif health.0 == 'ATTENTION' %}{% translate "Warning" %}{% elif health.0 == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</strong>{% if health.1 %}<small class="text-muted">{{ health.1 }}</small>{% endif %}{% endwith %}
   </article>
   <article class="metric-card compact">
     <span>{% translate "Period" %}</span><strong class="metric-date"><span>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }}</span> – <span>{{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span></strong>

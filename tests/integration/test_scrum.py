@@ -150,7 +150,7 @@ def test_validation_and_ordering(scrum_setup):
             actor, project, end_date=project.planned_start.replace(year=project.planned_start.year - 1)
         )
     empty = sprint_for(actor, project, goal="")
-    with pytest.raises(ValidationError, match="target"):
+    with pytest.raises(ValidationError, match="sprint goal"):
         act(actor, project, "start", sprint=empty.pk)
 
 

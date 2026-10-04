@@ -3,7 +3,7 @@
 {% block title %}{{ task.display_title }}{% endblock %}
 {% block content %}
 {% if planning_link_required %}
-<div class="ui-alert ui-alert-warning mb-4" role="status">
+<div class="ui-alert ui-alert-warning mb-4" role="status" id="planning-link-required">
   <strong>{% translate "Plan action required to start" %}</strong> {% translate "This activity is not linked to an authorized plan action. A planning manager can link it in the plan action's execution links; the start stays blocked until then." %} {% module_link "management:planning-tactical-list" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-list' %}{% endscope_link %}">{% translate "Open planning" %}</a>{% endmodule_link %}
 </div>
 {% endif %}
@@ -54,8 +54,8 @@
         {% if can_claim %}{% module_link "management:task-claim" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-claim' task.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Claim task" %}</button></form>{% endmodule_link %}{% endif %}
         {% if task.project_id %}{% include "management/_task_transitions.html" %}{% endif %}
         {% if not task.project_id and can_execute and not task.is_terminal %}
-          {% if task.status == 'TODO' or task.status == 'WAITING' or task.status == 'BLOCKED' %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'start' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Start/resume" %}</button></form>{% endmodule_link %}{% endif %}
-          {% if not task.completion_managed_by_source %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'done' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Finish" %}</button></form>{% endmodule_link %}{% endif %}
+          {% if task.status == 'TODO' or task.status == 'WAITING' or task.status == 'BLOCKED' %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'start' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit"{% if planning_link_required %} disabled aria-describedby="planning-link-required"{% endif %}>{% translate "Start/resume" %}</button></form>{% endmodule_link %}{% endif %}
+          {% if not task.completion_managed_by_source %}{% module_link "management:task-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'done' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit"{% if planning_link_required %} disabled aria-describedby="planning-link-required"{% endif %}>{% translate "Finish" %}</button></form>{% endmodule_link %}{% endif %}
           {% if task.status == 'IN_PROGRESS' %}{% module_link "management:task-transition" hide %}
           <details class="workflow-action task-action" data-secondary-action>
             <summary class="ui-button ui-button-secondary">{% translate "Wait" %}</summary>
@@ -179,7 +179,7 @@
         {% for item in task.checklist.all %}<li class="ui-list-item flex justify-between items-center flex-wrap gap-2">
         <span>{% if item.not_applicable %}<span class="line-through text-muted">{{ item.title }}</span> <small class="ui-badge ui-tone-secondary">{% translate "N/A" %}</small><br><small class="text-muted">{{ item.not_applicable_reason }}</small>{% else %}<span{% if item.completed %} class="line-through text-muted"{% endif %}>{{ item.title }}</span>{% endif %}</span>
         {% if can_edit_content %}<div class="flex gap-1 flex-wrap items-center">
-          {% if not item.not_applicable %}{% module_link "management:task-checklist-toggle" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-toggle' task.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% if item.completed %}{% translate "Reopen" %}{% else %}{% translate "Finish" %}{% endif %}</button></form>{% endmodule_link %}{% endif %}
+          {% if not item.not_applicable %}{% module_link "management:task-checklist-toggle" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-toggle' task.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% if item.completed %}{% translate "Reopen" %}{% else %}{% translate "Mark done" %}{% endif %}</button></form>{% endmodule_link %}{% endif %}
           {% module_link "management:task-checklist-move" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-move' task.pk item.pk 'up' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" {% if forloop.first %}disabled{% endif %} aria-label="{% translate "Move up" %}">↑</button></form>{% endmodule_link %}
           {% module_link "management:task-checklist-move" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-move' task.pk item.pk 'down' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" {% if forloop.last %}disabled{% endif %} aria-label="{% translate "Move down" %}">↓</button></form>{% endmodule_link %}
           {% module_link "management:task-checklist-edit" hide %}
@@ -241,7 +241,7 @@
               {% if comment.can_attach %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="comment" value="{{ comment.pk }}">{{ attachment_form.file }}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% translate "Attach to comment" %}</button></form>{% endmodule_link %}{% endif %}
             </div>
           </article>
-        {% empty %}<p class="text-muted">{% translate "No comment." %}</p>{% endfor %}
+        {% empty %}<p class="text-muted">{% translate "No comments yet." %}</p>{% endfor %}
       </div>
       {% if can_comment %}{% module_link "management:task-comment" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-comment' task.pk %}{% endscope_link %}">{% csrf_token %}{{ comment_form.body }}<button class="ui-button ui-button-primary mt-2" type="submit">{% translate "Comment" %}</button></form>{% endmodule_link %}{% endif %}
     </section>

@@ -207,6 +207,8 @@ def test_project_list_health_filter_matches_display(
         created_by=actor,
     )
     assert project.health == expected
+    # Late and Warning always say why; on-track and closed projects need no reason.
+    assert bool(project.health_signal()[1]) == (expected in {"ATTENTION", "OVERDUE"})
     assert ManagementData(actor).project_metrics[project.pk]["automatic_health"] == expected
     client.force_login(actor)
     for health in ("ON_TRACK", "ATTENTION", "OVERDUE", "ACTION_REQUIRED"):

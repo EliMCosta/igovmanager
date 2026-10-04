@@ -342,9 +342,9 @@
   <div class="panel-heading">
     <h2>{% translate "Indicators and IMR" %}</h2>
   </div>
-  {% if contract.active_indicator_weight_total != 100 %}
-  <div class="ui-alert ui-alert-warning">{% blocktranslate with value0=contract.active_indicator_weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
-  {% endif %}{% for item in contract.indicators.all %}
+  {% with weight_total=contract.active_indicator_weight_total %}{% if weight_total is not None and weight_total != 100 %}
+  <div class="ui-alert ui-alert-warning">{% blocktranslate with value0=weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
+  {% endif %}{% endwith %}{% for item in contract.indicators.all %}
   <div class="person-row">
     {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value }} {{ item.unit_of_measure.display_label }} {% translate "· weight" %} {{ item.weight }}%</span>
   </div>

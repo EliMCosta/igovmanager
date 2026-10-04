@@ -13,7 +13,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from core.models import (
     AccessRole,
@@ -502,17 +502,42 @@ class Project(TimeStampedUUIDModel):
 
     def health_from_tasks(self, tasks, *, today=None) -> str:
         """Use the same health rules for a project and batched portfolio queries."""
+        return self._health(tasks, today)[0]
+
+    def health_signal(self) -> tuple[str, str]:
+        """Health state and the reason behind it (empty when on track or closed)."""
+        state, cause, count = self._health(self.tasks.all(), None)
+        if cause == "ended":
+            return state, gettext("The planned end date has passed.")
+        if cause == "overdue":
+            return state, ngettext(
+                "%(count)d open task is past its due date.",
+                "%(count)d open tasks are past their due date.",
+                count,
+            ) % {"count": count}
+        if cause == "blocked":
+            return state, ngettext("%(count)d task is blocked.", "%(count)d tasks are blocked.", count) % {
+                "count": count
+            }
+        if cause == "incomplete":
+            return state, gettext("The planned end is less than two weeks away and work is not complete.")
+        return state, ""
+
+    def _health(self, tasks, today) -> tuple[str, str, int]:
+        """Health state, the rule that set it and how many tasks tripped that rule."""
         if self.status in TERMINAL_PROJECT_STATUSES:
-            return self.status
+            return self.status, "", 0
         today = today or timezone.localdate()
         if self.planned_end < today:
-            return "OVERDUE"
+            return "OVERDUE", "ended", 0
         tasks = list(tasks)
         open_tasks = [task for task in tasks if task.status not in TERMINAL_TASK_STATUSES]
-        if any(task.due_date and task.due_date < today for task in open_tasks):
-            return "OVERDUE"
-        if any(task.status == TaskStatus.BLOCKED for task in open_tasks):
-            return "ATTENTION"
+        overdue = sum(bool(task.due_date and task.due_date < today) for task in open_tasks)
+        if overdue:
+            return "OVERDUE", "overdue", overdue
+        blocked = sum(task.status == TaskStatus.BLOCKED for task in open_tasks)
+        if blocked:
+            return "ATTENTION", "blocked", blocked
         if self.planned_end <= today + timedelta(days=14):
             parents = {task.parent_id for task in tasks}
             leaves = [
@@ -534,8 +559,8 @@ class Project(TimeStampedUUIDModel):
                 else 0
             )
             if progress < 100:
-                return "ATTENTION"
-        return "ON_TRACK"
+                return "ATTENTION", "incomplete", 0
+        return "ON_TRACK", "", 0
 
 
 class ProjectMember(TimeStampedUUIDModel):

@@ -113,7 +113,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
   await page.getByLabel(/Title/).fill(taskTitle);
-  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "operator.local" });
+  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "Acceptance Operator" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();

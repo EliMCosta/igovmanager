@@ -453,9 +453,14 @@ def test_unlinked_manual_task_explains_planning_requirement(project_setup, unit,
     task = create_task(actor=actor, title="Unlinked", assignee=actor, unit=unit)
     client.force_login(actor)
     url = reverse("management:task-detail", args=[task.pk])
-    assert b"Plan action required to start" in client.get(url).content
+    content = client.get(url).content
+    assert b"Plan action required to start" in content
+    # Start and Finish would be refused, so they are shown disabled and point to the explanation.
+    assert content.count(b'disabled aria-describedby="planning-link-required"') == 2
     with pytest.raises(ValidationError, match="authorized plan action"):
         transition_task(actor=actor, task=task, action="start")
     grant_work_management(action.owner)
     link_execution(actor=action.owner, action=action, target=task, kind="tasks")
-    assert b"Plan action required to start" not in client.get(url).content
+    content = client.get(url).content
+    assert b"Plan action required to start" not in content
+    assert b'aria-describedby="planning-link-required"' not in content

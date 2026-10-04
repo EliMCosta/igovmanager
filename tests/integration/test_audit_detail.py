@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from django.urls import reverse
 
@@ -70,3 +72,47 @@ def test_audit_detail_renders_nested_metadata_as_json(client, user_factory):
     client.force_login(auditor)
     response = client.get(reverse("management:audit-detail", args=[event.pk]))
     assert response.context["metadata"] == [("items", '{"a": 1}')]
+
+
+def test_audit_search_by_record_id_includes_records_that_reference_it(client, user_factory):
+    auditor = user_factory(role=Role.AUDITOR)
+    task_id = "0c6375f4-39ab-486c-80c7-783d0613c0e6"
+    AuditEvent.append(action="CREATE", object_type="work.task", object_id=task_id, actor=None)
+    AuditEvent.append(
+        action="CREATE", object_type="work.taskcomment", object_id="c1", actor=None, after={"task": task_id}
+    )
+    AuditEvent.append(
+        action="DELETE",
+        object_type="work.taskattachment",
+        object_id="a1",
+        actor=None,
+        before={"task": task_id},
+    )
+    AuditEvent.append(
+        action="CREATE", object_type="work.taskcomment", object_id="c2", actor=None, after={"task": "other"}
+    )
+    client.force_login(auditor)
+
+    by_id = client.get(reverse("management:audit-list"), {"q": task_id}).context["page"]
+    assert sorted(event.object_type for event in by_id) == [
+        "work.task",
+        "work.taskattachment",
+        "work.taskcomment",
+    ]
+    dashless = client.get(reverse("management:audit-list"), {"q": task_id.replace("-", "")}).context["page"]
+    assert len(list(dashless)) == 3
+    request_id = uuid.uuid4()
+    AuditEvent.append(
+        action="UPDATE", object_type="work.task", object_id="t9", actor=None, request_id=request_id
+    )
+    AuditEvent.append(
+        action="UPDATE",
+        object_type="work.taskcomment",
+        object_id="c9",
+        actor=None,
+        after={"r": str(request_id)},
+    )
+    by_request = client.get(reverse("management:audit-list"), {"q": request_id.hex}).context["page"]
+    assert [event.object_id for event in by_request] == ["t9"]
+    # Free text keeps matching the event columns only.
+    assert not list(client.get(reverse("management:audit-list"), {"q": "other"}).context["page"])

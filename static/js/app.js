@@ -721,7 +721,12 @@ document.querySelectorAll("select[data-searchable]").forEach(select => {
   if (!search) return;
   search.hidden = false;
   const query = search.querySelector("input");
-  const options = Array.from(select.options);
+  let options = Array.from(select.options);
+  // Dependent pickers get fresh options from htmx; search those from now on.
+  select.addEventListener("htmx:afterSwap", () => {
+    options = Array.from(select.options);
+    query.value = "";
+  });
   query.addEventListener("input", () => {
     const term = query.value.trim().toLocaleLowerCase();
     // Keep already-selected options so multi-selects don't drop hidden selections; re-inserting

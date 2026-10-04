@@ -1,0 +1,2 @@
+<option value="">{{ empty_label }}</option>{% for value, label in options %}
+<option value="{{ value }}"{% if value == selected %} selected{% endif %}>{{ label }}</option>{% endfor %}

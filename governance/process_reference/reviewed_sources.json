@@ -261,7 +261,7 @@
   },
   "project-delivery": {
     "governance/services/pdca.py#require_project": "bbe69977fd2065daaa1857a48815eff8120bb41ddd3be07b654fc4c288dde53f",
-    "work/services.py": "1a3a103d200c33a78474be83d08c654c2d39d2080c4750ae7f01f641e053e258",
+    "work/services.py": "c21731ff0d79444834cd67013c280a1764df923ecd87ba5ad9e028297cb5db67",
     "work/services.py#create_project": "b30c1039cf07a142403b5a91859c17530aacdbc581fdcfcd402c5df5ac2ca8b3",
     "work/services.py#transition_project": "a05a8262c63f34dc4a98489e8c1769157301aec7d121fa2345cc020eab40898b"
   },
@@ -323,9 +323,9 @@
     "work/services.py#transition_task": "46f88a15ba8a33967e0cb4016a3f7b1d65b9e9e15b739261759be810b2c94a8b"
   },
   "scrum-delivery": {
-    "work/scrum_services.py": "45f5e52523a7e8dcb9f130f51aee6a4ac5844f986601b6266bae48d2f4e60607",
+    "work/scrum_services.py": "1f0c6f1649749f0cb757c49a5245724868a78c8b881ef86a82847b94e6da2568",
     "work/scrum_services.py#move_scrum_card": "448a83179b249058f7948f6b496f2f5b3d7b1ea4b765bfab6d07b1289f1fec39",
-    "work/scrum_services.py#scrum_action": "e040a14c0b88ff3018a622058f607792cb804e0950a354299f2e8a9e8e06b8fe",
+    "work/scrum_services.py#scrum_action": "d013ce5d63fd2ff67a95a30d8b7993e6d20b1e5e75134c66917e777e2b5b841f",
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944"
   },
   "service-handover": {
@@ -392,7 +392,7 @@
     "work/jobs.py#reconcile_work": "03f2d9c151651d225e3e858951e46c816e731a973e8eedecd447a6b8aaf66fa0",
     "work/jobs.py#work_deadline_alerts": "ef180904efe0124ec0c1b118c3cb9b24249b8f76e741b8213ede015541d8e443",
     "work/reconciliation.py#reconcile_all_tasks": "85fd9f1a5300d643607c0143f6f87ba169e8bb15bd441b47c35fa227fd600ec3",
-    "work/services.py": "1a3a103d200c33a78474be83d08c654c2d39d2080c4750ae7f01f641e053e258",
+    "work/services.py": "c21731ff0d79444834cd67013c280a1764df923ecd87ba5ad9e028297cb5db67",
     "work/services.py#assign_task": "84bad56e9af7120cf544f5a98643d258c5b135f36fcee57784881fbb44de15c7",
     "work/services.py#claim_task": "62093dd90f44c04ca9a7b799c8b2bc202be9d1bab546e790bdd67852e2497424",
     "work/services.py#close_source_task": "fa42878085b18c98be4d998efba5a65c9f9829ea0c3577f7457cf7fb6bcba992",

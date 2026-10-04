@@ -405,7 +405,7 @@ def scrum_action(
             if sprint.state != "PLANNED":
                 raise ProjectConflict(gettext("Only planned sprints can start."))
             if not sprint.goal.strip():
-                raise ValidationError(gettext("Inform the target before starting Sprint."))
+                raise ValidationError(gettext("Enter the sprint goal before starting the sprint."))
             if sprint.end_date < timezone.localdate():
                 raise ValidationError(gettext("The Sprint period has already ended; adjust the dates first."))
             if project.sprints.filter(state="ACTIVE").exists():

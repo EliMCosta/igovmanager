@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
@@ -17,7 +19,35 @@ from work.project_models import TaskFieldType
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import WIP_STATUSES, Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy, TaskStatus
-from .permissions import project_objective_queryset, project_queryset_for_user, task_queryset_for_user
+from .permissions import (
+    project_objective_queryset,
+    project_queryset_for_user,
+    task_assignee_queryset,
+    task_queryset_for_user,
+)
+
+
+def selected_pk(queryset, value):
+    """The pk of a chosen object, pk or raw submitted value when it belongs to `queryset`."""
+    value = getattr(value, "pk", value)
+    if not value:
+        return None
+    try:
+        return queryset.filter(pk=value).values_list("pk", flat=True).first()
+    except (ValueError, TypeError, forms.ValidationError):
+        return None
+
+
+def assignee_candidates(*, unit, required_role, required_capability, fallback_unit_id=None, assignee_id=None):
+    """People `create_task` would accept for these choices; a blank unit falls back to the project's."""
+    return task_assignee_queryset(
+        Task(
+            unit_id=selected_pk(OrganizationUnit.objects.filter(active=True), unit) or fallback_unit_id,
+            required_role_id=selected_pk(AccessRole.objects.filter(active=True), required_role),
+            required_capability_id=selected_pk(Capability.objects.all(), required_capability),
+            assignee_id=assignee_id,
+        )
+    )
 
 
 def person_label(user):
@@ -483,9 +513,7 @@ class TaskForm(StyledModelForm):
                 self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
                     pk__in=permitted_unit_ids(actor, action_capabilities)
                 )
-        self.fields["assignee"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
-        )
+        self.fields["assignee"].label_from_instance = person_label
         self.fields["assignee"].widget.attrs["data-searchable"] = "true"
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
         self.fields["required_capability"].queryset = Capability.objects.all()
@@ -497,6 +525,32 @@ class TaskForm(StyledModelForm):
             self.fields["unit"].initial = project.unit
         if actor and not self.is_bound and not project and self.instance._state.adding:
             self.fields["assignee"].initial = actor
+        # Only people the service accepts for the unit and requirements being saved.
+        self.fields["assignee"].queryset = assignee_candidates(
+            unit=self["unit"].value(),
+            required_role=self["required_role"].value(),
+            required_capability=self["required_capability"].value(),
+            fallback_unit_id=getattr(current_project, "unit_id", None),
+            assignee_id=self.instance.assignee_id,
+        )
+        self.fields["assignee"].error_messages["invalid_choice"] = gettext(
+            "The person responsible cannot access tasks in this unit."
+        )
+        if self.instance._state.adding:
+            # Refresh the picker when the unit or the requirements change (task edits lock the assignee).
+            refresh = {
+                "hx-get": reverse("management:task-assignee-options"),
+                "hx-trigger": "change",
+                "hx-target": f"#{self['assignee'].auto_id}",
+                "hx-include": ", ".join(
+                    f"#{self[name].auto_id}"
+                    for name in ("project", "unit", "required_role", "required_capability", "assignee")
+                ),
+            }
+            if project:
+                refresh["hx-vals"] = json.dumps({"project": str(project.pk)})
+            for name in ("project", "unit", "required_role", "required_capability"):
+                self.fields[name].widget.attrs.update(refresh)
         if current_project and current_project.is_agile:
             self.layout_sections = (
                 {

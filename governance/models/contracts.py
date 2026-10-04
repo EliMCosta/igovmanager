@@ -373,8 +373,12 @@ class Contract(TimeStampedUUIDModel):
         return self.current_value + adjustments - self.committed_amount
 
     @property
-    def active_indicator_weight_total(self) -> Decimal:
-        return sum((item.weight for item in self.indicators.all() if item.active), Decimal("0"))
+    def active_indicator_weight_total(self) -> Decimal | None:
+        """Sum of active indicator weights; None when the contract has no indicators."""
+        indicators = self.indicators.all()
+        if not indicators:
+            return None
+        return sum((item.weight for item in indicators if item.active), Decimal("0"))
 
     @property
     def is_closed(self) -> bool:

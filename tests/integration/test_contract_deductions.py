@@ -252,3 +252,15 @@ def test_met_guard_reports_bad_values_and_spares_legacy_drafts(unit, user_factor
     submit_measurement(legacy, inspector, approver)
     legacy.refresh_from_db()
     assert legacy.state == "REVIEW"
+
+
+def test_indicator_weight_total_is_none_only_without_indicators(unit, user_factory):
+    contract = Contract.objects.create(
+        number="22", year=2026, object="No SLA", supplier=Supplier.objects.create(legal_name="S"), unit=unit
+    )
+    assert contract.active_indicator_weight_total is None
+    *_, indicator = _contract_case(unit, user_factory)
+    assert indicator.contract.active_indicator_weight_total == indicator.weight
+    indicator.active = False
+    indicator.save(update_fields=["active"])
+    assert indicator.contract.active_indicator_weight_total == 0

@@ -889,6 +889,9 @@ urlpatterns = [
         item="tasks",
         label=gettext_lazy("New Task"),
     ),
+    nav_path(
+        "tasks/assignees/", work_views.task_assignee_options, name="task-assignee-options", item="tasks"
+    ),
     nav_path("tasks/bulk/", work_views.task_bulk, name="task-bulk", item="tasks"),
     nav_path("tasks/filters/", work_views.task_filter_save, name="task-filter-save", item="tasks"),
     nav_path(

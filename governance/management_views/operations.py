@@ -777,13 +777,26 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         if object_type:
             queryset = queryset.filter(object_type=object_type)
     if query:
-        queryset = queryset.filter(
+        matches = (
             Q(action__icontains=query)
             | Q(object_type__icontains=query)
             | Q(object_id__icontains=query)
             | Q(actor_identifier__icontains=query)
             | Q(request_id__icontains=query)
         )
+        try:
+            record_id = str(UUID(query))
+        except ValueError:
+            pass
+        else:
+            matches |= Q(object_id=record_id) | Q(request_id=record_id)
+            # A record ID also finds the events of records that point to it (a task's comments,
+            # attachments, checklist...); request IDs, the usual pasted UUID, skip that scan.
+            # ponytail: scans the snapshots (~+200 ms at 100k events); index the referenced IDs
+            # if the trail grows by orders of magnitude.
+            if not AuditEvent.objects.filter(request_id=record_id).exists():
+                matches |= Q(after__icontains=record_id) | Q(before__icontains=record_id)
+        queryset = queryset.filter(matches)
     if source:
         queryset = queryset.filter(source=source)
     if date_from:

@@ -123,19 +123,35 @@ def task_actions(task):
     ).distinct()
 
 
-def require_task_start(task):
-    """Mark the first authorized start; source callbacks call this before their mutation."""
+def _start_gated(task):
+    """Whether starting the task still has to pass the planning gate."""
     if task.planning_started_at:
-        return
+        return False
     if task.source_managed:
         from .adapters import get_adapter
 
         adapter = get_adapter(task.source_type)
         if adapter and (adapter.planning_policy(task) != "EXECUTION" or adapter.planning_started(task)):
-            return
+            return False
     from .project_services import execution_not_started
 
-    if not execution_not_started(task):
+    return execution_not_started(task)
+
+
+def _lacks_plan_action(task, actions):
+    from governance.services.pdca import planning_enforced
+
+    return (
+        not task.project_id
+        and task.kind in {TaskKind.EXECUTE, TaskKind.ALERT}
+        and planning_enforced()
+        and not actions.exists()
+    )
+
+
+def require_task_start(task):
+    """Mark the first authorized start; source callbacks call this before their mutation."""
+    if not _start_gated(task):
         return
     actions = task_actions(task)
     from governance.services.planning_solutions import check_execution_scope
@@ -152,9 +168,7 @@ def require_task_start(task):
         require_project(task.project)
         task.planning_started_at = timezone.now()
         return
-    from governance.services.pdca import planning_enforced
-
-    if not actions.exists() and planning_enforced() and task.kind in {TaskKind.EXECUTE, TaskKind.ALERT}:
+    if _lacks_plan_action(task, actions):
         raise ValidationError(
             _("Link this activity or its routine to an authorized plan action before starting.")
         )
@@ -255,18 +269,8 @@ def consolidated_effort(actor, actions, *, start=None, end=None):
 
 
 def planning_link_required(task):
-    """Manual activities that `require_task_start` would refuse for lack of a plan action."""
-    from governance.services.pdca import planning_enforced
-
-    return (
-        not task.planning_started_at
-        and not task.source_managed
-        and not task.project_id
-        and task.kind in {TaskKind.EXECUTE, TaskKind.ALERT}
-        and not task.is_terminal
-        and planning_enforced()
-        and not task_actions(task).exists()
-    )
+    """Open activities that `require_task_start` would refuse for lack of a plan action."""
+    return not task.is_terminal and _lacks_plan_action(task, task_actions(task)) and _start_gated(task)
 
 
 def task_planning_context(actor, task):

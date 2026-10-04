@@ -61,7 +61,8 @@ from .permissions import (
     user_meets_task_requirement,
 )
 
-MENTION_RE = re.compile(r"(?<![\w@])@([\w.@+-]{1,150})", re.UNICODE)
+# A handle never ends with a dot, so "@ana.silva." at the end of a sentence mentions "ana.silva".
+MENTION_RE = re.compile(r"(?<![\w@])@([\w.@+-]{0,149}[\w@+-])", re.UNICODE)
 
 
 class TaskClaimConflict(ValidationError):
@@ -1592,11 +1593,17 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
     TaskFollower.objects.get_or_create(task=task, user=actor)
     _task_activity(task, actor, "COMMENTED", gettext("Comment added."))
 
-    usernames = set(MENTION_RE.findall(comment.body))
-    mentioned = get_user_model().objects.filter(username__in=usernames, is_active=True)
+    handles = set(MENTION_RE.findall(comment.body))
+    users = {
+        user.username: user for user in get_user_model().objects.filter(username__in=handles, is_active=True)
+    }
     mentioned_ids = set()
-    for user in mentioned:
-        if not can_view_task(user, task):
+    # Unknown users and users without access are reported together, without revealing which is which.
+    comment.unnotified_mentions = []
+    for handle in sorted(handles):
+        user = users.get(handle)
+        if user is None or not can_view_task(user, task):
+            comment.unnotified_mentions.append(handle)
             continue
         mentioned_ids.add(user.pk)
         _notify(
@@ -1619,7 +1626,7 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
             key="work:task:{value0}:comment:{value1}:follower:{value2}".format(
                 value0=f"{task.pk}", value1=f"{comment.pk}", value2=f"{follower.user_id}"
             ),
-            title=gettext_lazy("New comment on task accompanied"),
+            title=gettext_lazy("New comment on a task you follow"),
             message=f"{actor.get_username()}: {comment.body[:300]}",
             link=_task_link(task),
         )

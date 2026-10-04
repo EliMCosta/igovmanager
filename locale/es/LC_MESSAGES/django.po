@@ -33824,9 +33824,6 @@ msgstr ""
 "Seleccione una fuente elegible dentro de su ámbito editorial. La preparación "
 "crea o actualiza un borrador con los campos públicos autorizados."
 
-msgid "Search Fonts"
-msgstr "Buscar fuentes"
-
 msgid "Code, name, number or title"
 msgstr "Código, nombre, número o título"
 
@@ -34752,9 +34749,6 @@ msgstr "Comentarios"
 
 msgid "Attach to comment"
 msgstr "Adjunta a comentario"
-
-msgid "No comment."
-msgstr "Sin comentarios."
 
 msgid "Comment"
 msgstr "Comentario"
@@ -37968,9 +37962,6 @@ msgstr "El artículo ya se asigna a un Sprint."
 msgid "Only planned sprints can start."
 msgstr "Sólo pueden empezar las sprints planificados."
 
-msgid "Inform the target before starting Sprint."
-msgstr "Informar al objetivo antes de iniciar Sprint."
-
 msgid "The Sprint period has already ended; adjust the dates first."
 msgstr "El período del Sprint ya terminó; ajuste las fechas primero."
 
@@ -38411,9 +38402,6 @@ msgstr "Comentario añadido."
 
 msgid "You were mentioned in a task"
 msgstr "Usted fue mencionado en una tarea"
-
-msgid "New comment on task accompanied"
-msgstr "Nuevo comentario sobre la tarea acompañada"
 
 msgid "Closed task attachments are immutable."
 msgstr "Los adjuntos de tareas cerrados son inmutables."
@@ -39461,3 +39449,46 @@ msgstr "El recurso %(resource)s no es un integrante activo del proyecto."
 #, python-format
 msgid "Resource %(resource)s matches more than one project member. Use the resource code from a GovTIC export."
 msgstr "El recurso %(resource)s corresponde a más de un integrante del proyecto. Use el código del recurso de una exportación de GovTIC."
+
+msgid "Prepare"
+msgstr "Preparar"
+
+msgid "Search sources"
+msgstr "Buscar fuentes"
+
+msgid "Open review"
+msgstr "Abrir revisión"
+
+msgid "No comments yet."
+msgstr "Aún no hay comentarios."
+
+msgid "Mark done"
+msgstr "Marcar como hecho"
+
+msgid "New comment on a task you follow"
+msgstr "Nuevo comentario en una tarea que sigues"
+
+msgid "Enter the sprint goal before starting the sprint."
+msgstr "Indique la meta del sprint antes de iniciarlo."
+
+#, python-format
+msgid "Not notified (unknown user or no access to this task): %(names)s"
+msgstr "No notificados (usuario desconocido o sin acceso a esta tarea): %(names)s"
+
+msgid "The planned end date has passed."
+msgstr "La fecha de fin prevista ya pasó."
+
+msgid "The planned end is less than two weeks away and work is not complete."
+msgstr "El fin previsto es en menos de dos semanas y el trabajo no está terminado."
+
+#, python-format
+msgid "%(count)d open task is past its due date."
+msgid_plural "%(count)d open tasks are past their due date."
+msgstr[0] "%(count)d tarea abierta está atrasada."
+msgstr[1] "%(count)d tareas abiertas están atrasadas."
+
+#, python-format
+msgid "%(count)d task is blocked."
+msgid_plural "%(count)d tasks are blocked."
+msgstr[0] "%(count)d tarea está bloqueada."
+msgstr[1] "%(count)d tareas están bloqueadas."
