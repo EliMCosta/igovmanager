@@ -183,9 +183,11 @@ def _seed_work(people, units, project_rows, role, reader, start):
     from django.contrib.auth import get_user_model
     from django.utils import timezone
 
-    from core.models import BackgroundJob, JobStatus, ModuleConfiguration, RoleAssignment
+    from core.models import BackgroundJob, JobStatus, RoleAssignment
     from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision, Service
-    from work.models import ProjectMember
+    from governance.services.planning_solutions import execution_scope_snapshot
+    from tests.support.planning_helpers import plan_execution
+    from work.models import PlanningActionProjectLink, ProjectMember
     from work.ppm_services import associate, save_group
     from work.project_services import save_dependency
     from work.reconciliation import reconcile_operational_tasks
@@ -193,12 +195,19 @@ def _seed_work(people, units, project_rows, role, reader, start):
     from work.services import create_project, create_task, transition_project, update_project
 
     actor, today = people[0], timezone.localdate()
-    # Projects start without the planning gate (a supported install mode) so tasks can move.
-    configuration = ModuleConfiguration(pk=1, disabled_keys=["planning"])
-    configuration.full_clean()
-    configuration.save()
+    # Every module stays enabled: one authorized plan action covers all projects so they can start.
     for project in project_rows:
         project.services.add(Service.objects.filter(unit=project.unit).order_by("name").first())
+    plan_execution(project=project_rows[0])
+    action = PlanningActionProjectLink.objects.get(project=project_rows[0]).action
+    for project in project_rows:
+        if project != project_rows[0]:
+            PlanningActionProjectLink.objects.create(
+                action=action,
+                project=project,
+                created_by=actor,
+                scope_snapshot=execution_scope_snapshot(action, project),
+            )
         transition_project(actor=actor, project=project, target_status="ACTIVE")
     scoped = []
     # Unit-scoped managers and plain participants exercise the non-global access path.

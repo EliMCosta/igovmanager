@@ -20,16 +20,15 @@ from django.utils import timezone
 
 from core.models import (
     AssignmentSource,
-    ModuleConfiguration,
     Role,
     RoleAssignment,
     UserIdentity,
     UserIdentitySource,
 )
-from core.module_access import MODULES, ModuleAvailability
 from governance.models import ContractPhase, ContractStatus, ImportBatch, ImportRowStatus, Lifecycle, Product
 from governance.services.imports import TEMPLATE_HEADERS, confirm_import, stage_csv
 from tests.support.acceptance import _bootstrap_units_and_role_admin, require_acceptance_mode
+from tests.support.planning_helpers import plan_execution
 from tests.support.synthetic_data import _ensure_seed_operator
 from work.models import Project
 from work.reconciliation import reconcile_all_tasks
@@ -38,31 +37,6 @@ from work.services import add_project_member, create_project, create_task, trans
 
 PROJECT_CODE = "GOVTIC-DEV"
 TESTER_ROLES = (Role.PROJECT_MANAGER, Role.CONTRACT_MANAGER, Role.VIEWER)
-# Testing covers projects and contracts for now. Turning Planning off also lifts its
-# execution gate, so the seeded project can start. Admins can re-enable modules in settings.
-OUT_OF_SCOPE_MODULES = (
-    "guiding_documents",
-    "architecture",
-    "decisions",
-    "planning",
-    "tactical-planning",
-    "service-management",
-    "releases",
-    "compliance",
-    "risks",
-    "indicators",
-    "changes",
-    "continuity",
-    "topology",
-    "applications",
-    "configuration-items",
-    "processes",
-    "acquisition-items",
-    "acquisition-catalogs",
-    "publications",
-    "pages",
-)
-
 # Headers and values of the source contract panel spreadsheet (a pt-BR export), mapped to
 # the importer template columns. They describe input data, not UI text.
 PANEL_COLUMNS = {
@@ -195,10 +169,6 @@ def _import_contracts(path: Path, operator) -> dict:
 def _seed_project(operator, testers, unit) -> None:
     if Project.objects.filter(code=PROJECT_CODE).exists():
         return
-    availability = ModuleAvailability(OUT_OF_SCOPE_MODULES)
-    ModuleConfiguration.objects.update_or_create(
-        pk=1, defaults={"disabled_keys": sorted(key for key in MODULES if not availability.enabled(key))}
-    )
     today = timezone.localdate()
     lead, *team = testers
     # Starting a project requires a portfolio item with an active owner.
@@ -230,6 +200,8 @@ def _seed_project(operator, testers, unit) -> None:
     )
     for user in team:
         add_project_member(actor=operator, project=project, user=user, unit=unit)
+    # Every module stays enabled, so the project needs an authorized plan action to start.
+    plan_execution(project=project)
     project = transition_project(actor=operator, project=project, target_status="ACTIVE")
     sprints = [
         save_scrum(
