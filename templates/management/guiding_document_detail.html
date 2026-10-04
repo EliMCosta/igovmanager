@@ -75,7 +75,7 @@
   {% for revision in revisions|semver_order %}
     <details class="version-row" id="revision-{{ revision.pk }}"{% if selected_revision or revision.pk == item.current_revision_id or revision.state != 'SUPERSEDED' and revision.state != 'REVOKED' %} open{% endif %}>
       <summary>
-        <strong>{% translate "Review" %} {{ revision.semver }} · {{ revision.title }}</strong> · {{ revision.get_state_display }}</summary>
+        <strong>{% translate "Revision" %} {{ revision.semver }} · {{ revision.title }}</strong> · {{ revision.get_state_display }}</summary>
       <div class="flex justify-between gap-4 flex-wrap">
         <div>
           <span class="block">{{ revision.get_state_display }}{% if revision.effective_status == 'EXPIRED' %} {% translate "· Expired" %}{% endif %}{% if revision.catalog_release %} {% translate "· catalog" %} {{ revision.catalog_release }}{% endif %}</span>{% if revision.workflow.is_in_review and revision.reviewer %}<small class="workflow-assignee inline-block mt-2">{% translate "Waiting" %} {{ revision.reviewer.get_full_name|default:revision.reviewer.username }}</small>{% endif %}
@@ -209,7 +209,7 @@
         {% endfor %}
         </div>
       {% else %}<small>{{ revision.controls.count }} {% blocktranslate count count=revision.controls.count %}mapped SCF control{% plural %}mapped SCF controls{% endblocktranslate %}</small>{% endif %}
-      {% if revision.submitted_by %}<small class="block">{% translate "SUBMITTED BY" %} {{ revision.submitted_by }} {% translate "ed" %} {{ revision.submitted_at|date:"SHORT_DATETIME_FORMAT" }}{% if revision.approved_by %} {% translate "· approved by" %} {{ revision.approved_by }} {% translate "ed" %} {{ revision.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</small>{% endif %}
+      {% if revision.submitted_by %}<small class="block">{% translate "Submitted by" %} {{ revision.submitted_by }} {% translate "ed" %} {{ revision.submitted_at|date:"SHORT_DATETIME_FORMAT" }}{% if revision.approved_by %} {% translate "· approved by" %} {{ revision.approved_by }} {% translate "ed" %} {{ revision.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</small>{% endif %}
       {% if revision.source_sha256 %}
       <details class="mt-2">
         <summary>{% translate "Audit information" %}</summary>

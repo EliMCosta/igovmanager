@@ -810,7 +810,7 @@ class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
             for need in attrs.get("needs", ())
         ):
             raise serializers.ValidationError(
-                {"needs": gettext("Select accepted ICT staff needs from the foundation of this plan.")}
+                {"needs": gettext("Select accepted IT staff needs from the foundation of this plan.")}
             )
         return attrs
 

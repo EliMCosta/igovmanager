@@ -18,7 +18,7 @@
       <a class="ui-button ui-button-primary" href="{% url 'public:planning-download' snapshot.slug %}" title="{% translate "Download public PDF" %}" aria-label="{% translate "Download public PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download public PDF") %}</a>
     </div>
     <dl class="detail-grid mt-6">
-      <div><dt>{% translate "Review" %}</dt><dd>{{ snapshot.payload.revision }}</dd></div>
+      <div><dt>{% translate "Revision" %}</dt><dd>{{ snapshot.payload.revision }}</dd></div>
       <div><dt>{% translate "Approval" %}</dt><dd>{{ snapshot.payload.approved_at|localized_date }}</dd></div>
       <div>
         <dt>{% translate "Duration" %}</dt>

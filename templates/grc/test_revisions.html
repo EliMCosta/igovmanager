@@ -13,7 +13,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% for revision in revisions|semver_order %}
 <section class="panel mb-4">
-  <h2 class="text-base">{% translate "Review" %} {{ revision.semver }} · {{ revision.get_state_display }}</h2>
+  <h2 class="text-base">{% translate "Revision" %} {{ revision.semver }} · {{ revision.get_state_display }}</h2>
   <p>{% translate "Prepared by:" %} {{ revision.author|default:_("Previous log") }} {% translate "· Reviewer:" %} {{ revision.reviewer|default:_("Unassigned") }}</p>
   <dl>
     <dt>{% translate "Objective" %}</dt>

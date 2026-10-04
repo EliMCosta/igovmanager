@@ -187,7 +187,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         await section('Resources and risks');await link('Add budget');
         await pick('action',{index:1});
         await save({fiscal_year:data.today.slice(0,4),category:'Continuity',planned_amount:'100000',visibility:'PUBLIC'});
-        await section('Review and submit');await submit('#recorder-plan','Commit draft');await decide();await decide();
+        await section('Review and submit');await submit('#recorder-plan','Submit for approval');await decide();await decide();
         await newRevision('TACTICAL');
         chosen = await chooseSolution();
       }
@@ -224,13 +224,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await save({code:'RISCO-BROWSER',title:'Delivery delay',description:'Risk to availability',probability:'2',impact:'3',response:'MITIGATE',treatment:'Track deliveries',risk_register_justification:'Risk limited to the schedule, below escalation thresholds; tracked in this plan.',owner:data.manager,due_date:data.end,visibility:'PUBLIC'});
       await link('Add critical success factors');await save({title:'Management support',description:'Timely decisions',visibility:'PUBLIC'});
       await section('Review and submit');await expect(page.locator('body')).toContainText('Content ready for submission');
-      await submit('#recorder-plan','Commit draft');await decide();await decide();
+      await submit('#recorder-plan','Submit for approval');await decide();await decide();
       console.log(JSON.stringify({resumeUrl:page.url(),cycleUrl}));
       return;
     }
     await go(data.resumeUrl);
     await area('Plan');await section('Actions and delivery');await page.locator('#group-action summary').first().click();await link('Action execution');await link('Create project from action');await save({code:data.code+'-PROJ'});
-    await expect(page.getByRole('heading',{name:'Links with ICT planning'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Links with IT planning'})).toBeVisible();
     await page.getByRole('link',{name:'ACAO-BROWSER — Deploy redundancy',exact:true}).click();
     await area('Monitoring');await page.locator('a.version-row').first().click();
     const periodUrl = page.url();

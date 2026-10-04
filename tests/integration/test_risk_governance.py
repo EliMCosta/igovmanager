@@ -253,7 +253,7 @@ def test_risk_detail_hides_refer_button_without_planning_access(client, unit, us
     risk = create_risk(unit, owner)
 
     # A role that can see the risk (GOVERNANCE_MANAGE) but has no planning
-    # capability must not see the "Propose planning need" referral button.
+    # capability must not see the "Register as a demand" referral button.
     viewer_role = AccessRole.objects.create(code="RISK_VIEW_ONLY", name="Risk viewer")
     viewer_role.capabilities.add(
         *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.GOVERNANCE_MANAGE))
@@ -262,11 +262,11 @@ def test_risk_detail_hides_refer_button_without_planning_access(client, unit, us
     client.force_login(viewer)
     response = client.get(reverse("management:risk-detail", args=[risk.pk]))
     assert response.status_code == 200
-    assert b"Propose planning need" not in response.content
+    assert b"Register as a demand" not in response.content
 
     # A manager who also holds planning capability sees the button.
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     client.force_login(manager)
     response = client.get(reverse("management:risk-detail", args=[risk.pk]))
     assert response.status_code == 200
-    assert b"Propose planning need" in response.content
+    assert b"Register as a demand" in response.content

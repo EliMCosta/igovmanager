@@ -166,7 +166,7 @@
   {% else %}
     <h3>{% translate "Results of the previous plan" %}</h3>
     <p>{{ snapshot.foundation.diagnosis.previous_plan_results|linebreaksbr }}</p>
-    <h3>{% translate "Organization and capacity of ICT" %}</h3>
+    <h3>{% translate "IT organization and capacity" %}</h3>
     <p>{{ snapshot.foundation.diagnosis.ict_organization|linebreaksbr }}</p>
     <p>{{ snapshot.foundation.diagnosis.execution_capacity|linebreaksbr }}</p>
   {% endif %}
@@ -280,7 +280,7 @@
   </tbody></table>
 
   {% if snapshot.themes or snapshot.objectives %}
-  <h2 class="break">{% translate "Strategic ICT Goals" %}</h2>
+  <h2 class="break">{% translate "Strategic IT objectives" %}</h2>
   {% for theme in snapshot.themes %}
   <h3>{{ theme.code }} — {{ theme.title }}</h3>
   <p>{{ theme.description|linebreaksbr }}</p>
@@ -374,7 +374,7 @@
     <thead>
       <tr>
         <th>{% translate "Tactical objective" %}</th>
-        <th>{% translate "Strategic ICT Goal" %}</th>
+        <th>{% translate "Strategic IT objective" %}</th>
         <th>{% translate "Programs and initiatives" %}</th>
         <th>{% translate "Operational objectives" %}</th>
       </tr>

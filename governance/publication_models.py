@@ -35,7 +35,7 @@ class PublicationResource(models.TextChoices):
     PAGE = "PAGE", gettext_lazy("Organizational Page")
     GUIDING_DOCUMENT = "GUIDING_DOCUMENT", gettext_lazy("Reference document")
     INDICATOR = "INDICATOR", gettext_lazy("Performance indicator")
-    PLAN = "PLAN", gettext_lazy("ICT Plan")
+    PLAN = "PLAN", gettext_lazy("IT plan")
 
 
 # Resource kinds the public portal actually serves. INDICATOR is deliberately absent: its public

@@ -1205,9 +1205,6 @@ msgstr "Riesgos"
 msgid "Snapshot"
 msgstr "Instantánea"
 
-msgid "Submitted by"
-msgstr "Presentado por"
-
 msgid "Submitted at"
 msgstr "Presentada en"
 
@@ -5543,9 +5540,6 @@ msgstr "Deliberación del seguimiento"
 msgid "Strategic IT objectives"
 msgstr "Objetivos estratégicos de TI"
 
-msgid "Strategic ICT Goal"
-msgstr "Objetivo estratégico de TIC"
-
 msgid "New decision"
 msgstr "Nueva decisión"
 
@@ -8078,9 +8072,6 @@ msgstr "Valor estimado"
 msgid "Planned response"
 msgstr "Respuesta prevista"
 
-msgid "Strategic ICT target"
-msgstr "Objetivo estratégico de TIC"
-
 msgid "Model section"
 msgstr "Sección modelo"
 
@@ -8432,9 +8423,6 @@ msgstr "Capacidad de ejecución"
 
 msgid "Body of the final draft"
 msgstr "Instancia del borrador final"
-
-msgid "Organization and capacity of ICT"
-msgstr "Organización y capacidad de las TIC"
 
 msgid "Plan indicator"
 msgstr "Indicador del plan"
@@ -9345,9 +9333,6 @@ msgid ""
 "Select the instance that will deliberate on the final draft of the plan."
 msgstr ""
 "Seleccione la instancia que deliberará sobre el borrador final del plan."
-
-msgid "Describe the current ICT structure, governance and capabilities."
-msgstr "Describir la actual estructura, gobernanza y capacidades de TIC."
 
 msgid "Select the plan indicator whose result will be updated in this period."
 msgstr ""
@@ -11368,9 +11353,6 @@ msgstr "sección de narración de la base"
 msgid "Prioritization criteria"
 msgstr "Criterios de prioridades"
 
-msgid "Strategic ICT objective (strategic IT objective)"
-msgstr "Objetivo estratégico de TIC (objetivo estratégico de TI)"
-
 msgid "Indicator commitment"
 msgstr "Compromiso de indicadores"
 
@@ -11451,9 +11433,6 @@ msgstr "Unidad llena de su contexto. Revisar antes de ahorrar."
 
 msgid "Need saved as draft."
 msgstr "Necesidad guardada como borrador."
-
-msgid "Need for ICT"
-msgstr "Necesidad de las TIC"
 
 msgid "Need updated."
 msgstr "Necesidad actualizada."
@@ -13245,18 +13224,6 @@ msgstr "Campaña de necesidades de planificación"
 msgid "Planning need campaigns"
 msgstr "Campañas de necesidad de planificación"
 
-msgid "ICT service"
-msgstr "Servicio de TIC"
-
-msgid "ICT infrastructure"
-msgstr "Infraestructura de las TIC"
-
-msgid "ICT hiring"
-msgstr "Contratación de tecnologías de la información y las comunicaciones"
-
-msgid "ICT staff"
-msgstr "Personal de TIC"
-
 msgid "Accept"
 msgstr "Aceptar"
 
@@ -13371,9 +13338,6 @@ msgstr "Autoridad que aprueba este plan"
 
 msgid "Current revision"
 msgstr "Revisión actual"
-
-msgid "IT plan"
-msgstr "Plan de trabajo"
 
 msgid "IT plans"
 msgstr "Planes informáticos"
@@ -15517,9 +15481,6 @@ msgstr "Clasificación no registrada"
 msgid "Triage and route the demand"
 msgstr "Clasificar y derivar la demanda"
 
-msgid "Propose to a planning campaign"
-msgstr "Proponer a una campaña de planificación"
-
 msgid "Update demand status"
 msgstr "Actualizar estado de la demanda"
 
@@ -15603,9 +15564,6 @@ msgstr "Fin"
 
 msgid "Exports exceed the limit of 10,000 records."
 msgstr "La exportación supera el límite de 10.000 registros."
-
-msgid "ICT Plan"
-msgstr "Plan de TIC"
 
 msgid "Resource type"
 msgstr "Tipo de recurso"
@@ -16067,9 +16025,6 @@ msgstr "Comienzo real"
 msgid "Real end"
 msgstr "Final real"
 
-msgid "Accepted"
-msgstr "Aceptado"
-
 msgid "Evidence of acceptance"
 msgstr "Pruebas de aceptación"
 
@@ -16115,10 +16070,6 @@ msgstr "El código y el alcance de la identidad son inmutables."
 
 msgid "Report an existing goal or exactly a new code."
 msgstr "Informe un objetivo existente o exactamente un nuevo código."
-
-msgid "Select accepted ICT staff needs from the foundation of this plan."
-msgstr ""
-"Seleccione necesidades aceptadas de personal de TIC de la base de este plan."
 
 # | msgid "The contract is outside the scope of your unit."
 msgid "The appropriation is outside the scope of your unit."
@@ -19473,10 +19424,6 @@ msgstr ""
 "Aceptar la definición actual de los indicadores antes de presentar el plan: "
 "{value0}."
 
-msgid "List at least one Strategic ICT Goal (strategic IT objective)."
-msgstr ""
-"Lista al menos un Objetivo estratégico de TIC (objetivo estratégico de TI)."
-
 #, python-brace-format
 msgid ""
 "The IT strategic objective {value0} shall be derived from at least one "
@@ -19546,14 +19493,6 @@ msgid ""
 msgstr ""
 "La acción de {value0} debe cubrir una necesidad con un objetivo organizativo "
 "común con su objetivo estratégico de TI."
-
-#, python-brace-format
-msgid ""
-"The personnel action {value0} must only meet accepted ICT staff needs of "
-"this plan."
-msgstr ""
-"La acción de personal {value0} solo puede atender necesidades aceptadas de "
-"personal de TIC de este plan."
 
 #, python-brace-format
 msgid "Define the destination of the need {value0}: include or postpone."
@@ -24399,9 +24338,6 @@ msgstr "Necesidades prioritarias"
 msgid "related organizational objectives"
 msgstr "objetivos de organización conexos"
 
-msgid "Strategic ICT Goals"
-msgstr "Objetivos estratégicos de la TIC"
-
 msgid "Description and measurable result"
 msgstr "Descripción y resultado mensurable"
 
@@ -25547,9 +25483,6 @@ msgstr "Sin registro."
 msgid "Use “Add” to fill this section."
 msgstr "Use “Add” para rellenar esta sección."
 
-msgid "SUBMITTED BY"
-msgstr "ENVIADO POR"
-
 msgid "· registered by"
 msgstr "· registrado por"
 
@@ -25659,9 +25592,6 @@ msgstr ""
 msgid "Use the GUT criteria"
 msgstr "Usar los criterios GUT"
 
-msgid "Consolidate inventory and classification"
-msgstr "Inventario y clasificación consolidados"
-
 msgid ""
 "Closed collection. Solve triage and returns of needs sent before "
 "consolidating."
@@ -25685,17 +25615,11 @@ msgstr "Listar criterios con pesos que totalizan el 100%%."
 msgid "· Not sent — out of inventory"
 msgstr "n No enviados - fuera del inventario"
 
-msgid "· note"
-msgstr "· Nota"
-
 msgid "· position"
 msgstr "· posición"
 
 msgid "Expected result:"
 msgstr "Resultado previsto:"
-
-msgid "Sorting decision:"
-msgstr "Decisión de clasificación:"
 
 msgid "Consolidated in"
 msgstr "Consolidado en"
@@ -25733,9 +25657,6 @@ msgstr "Seleccione una necesidad aceptada"
 msgid "Justification of classification:"
 msgstr "Justificación de la clasificación:"
 
-msgid "Justification of note"
-msgstr "Justificación de la nota"
-
 msgid "Save Score"
 msgstr "Guardar puntuación"
 
@@ -25747,9 +25668,6 @@ msgstr "Justificación de la clasificación"
 
 msgid "Adjust Classification"
 msgstr "Clasificación ajustada"
-
-msgid "No need to be registered."
-msgstr "No hay necesidad de estar registrado."
 
 msgid "Approval of the inventory"
 msgstr "Aprobación del inventario"
@@ -25771,9 +25689,6 @@ msgstr "Progreso calculado"
 
 msgid "Add indicator"
 msgstr "Indicador"
-
-msgid "Add Meta"
-msgstr "Añadir Meta"
 
 msgid "KPIs and KRIs"
 msgstr "KPIs y KRIs"
@@ -25886,12 +25801,6 @@ msgstr ""
 msgid "Definition updated in the catalog. Check before accepting."
 msgstr "Definición actualizada en el catálogo. Check before accepting."
 
-msgid "Edit commit"
-msgstr "Editar commit"
-
-msgid "Remove engagement?"
-msgstr "¿Retirar el compromiso?"
-
 msgid "Accept new definition"
 msgstr "Aceptar nueva definición"
 
@@ -25992,9 +25901,6 @@ msgstr ""
 "Contenido listo para la presentación. Las reglas se revisarán de nuevo en la "
 "carga."
 
-msgid "Commit draft"
-msgstr "Enviar borrador"
-
 msgid "Associate IT Tactical Plan portfolio"
 msgstr "Cartera de plan táctico de TI asociada"
 
@@ -26013,9 +25919,6 @@ msgstr ""
 "comprobar la composición del órgano de gobernanza y los permisos de "
 "aprobación. En las decisiones internas, quien registra debe ser distinto de "
 "quien envía."
-
-msgid "Links with ICT planning"
-msgstr "Vínculos con la planificación de las TIC"
 
 msgid "Commitments against available resources"
 msgstr "Compromisos y recursos disponibles"
@@ -26186,9 +26089,6 @@ msgstr ""
 "Contratos del alcance del plan que finalizan durante su vigencia. La "
 "renovación está cubierta cuando el contrato está vinculado a una acción del "
 "plan, a una necesidad de este ciclo o a una necesidad propuesta."
-
-msgid "Plan renewal as a need"
-msgstr "Planificar la renovación como necesidad"
 
 msgid "No contract of the plan scope ends within its term."
 msgstr "Ningún contrato del alcance del plan finaliza durante su vigencia."
@@ -28505,9 +28405,6 @@ msgstr "Contexto del Grupo Especial"
 msgid "Quick access"
 msgstr "Acceso rápido"
 
-msgid "Propose planning need"
-msgstr "Proponer necesidad a la planificación"
-
 msgid "Edit follow-up"
 msgstr "Editar seguimiento"
 
@@ -29546,13 +29443,6 @@ msgstr ""
 "reenvíe."
 
 msgid ""
-"To change approved content, open a new review. Check out the ICT plans that "
-"will need to update the font alignment."
-msgstr ""
-"Para cambiar el contenido aprobado, abra una nueva revisión. Echa un vistazo "
-"a los planes de TIC que tendrán que actualizar la alineación de fuentes."
-
-msgid ""
 "review approved and preserved in the history, available to the flows that "
 "depend on it."
 msgstr ""
@@ -29648,15 +29538,6 @@ msgstr ""
 "de cada unidad, los objetivos tácticos derivan de un objetivo estratégico de "
 "TI y reúnen KPIs/KRIs, metas y programas; los objetivos operativos debajo de "
 "ellos reúnen KPIs, metas y las acciones que ejecutan los proyectos."
-
-msgid ""
-"In the Actions section, download the needs inventory, the goals and actions "
-"plan and the personnel plan as spreadsheets. Personnel actions can meet ICT "
-"staff needs."
-msgstr ""
-"En la sección Acciones, descargue el inventario de necesidades, el plan de "
-"metas y acciones y el plan de gestión de personas en hojas de cálculo. Las "
-"acciones de personal pueden atender necesidades de personal de TIC."
 
 msgid ""
 "Review the pending items and submit the draft to the third deliberation. In "
@@ -29878,15 +29759,6 @@ msgstr ""
 
 msgid "Governance → Decisions and supervision"
 msgstr "Gobernanza → Decisiones y supervisión"
-
-msgid ""
-", register the decision, the instance, the foundation and the person "
-"responsible. Link the ICT objective when pertinent and follow the "
-"implementation with evidence."
-msgstr ""
-", registrar la decisión, la instancia, la fundación y la persona "
-"responsable. Vincular el objetivo de TIC cuando sea pertinente y seguir la "
-"implementación con pruebas."
 
 msgid "Management → Risks"
 msgstr "Gestión → Riesgos"
@@ -30572,13 +30444,6 @@ msgstr ""
 msgid "IT strategic plan and IT tactical plan"
 msgstr "Plan estratégico de TI y plan táctico"
 
-msgid ""
-"ICT Strategic Plan and ICT Master Plan. They organize goals, goals, actions "
-"and resources of the cycle."
-msgstr ""
-"Plan Estratégico de TIC y Plan Maestro de TIC. Organizan objetivos, metas, "
-"acciones y recursos del ciclo."
-
 msgid "Tactical and operational objectives"
 msgstr "Objetivos tácticos y operativos"
 
@@ -31199,9 +31064,6 @@ msgstr "Notificaciones sobre"
 msgid "E-mail"
 msgstr "Correo"
 
-msgid "Strategic ICT Objective (strategic IT objective) ·"
-msgstr "Objetivo estratégico de TIC (objetivo estratégico de TI) ·"
-
 msgid "There is an approved definition to apply in"
 msgstr "Hay una definición aprobada para aplicar en"
 
@@ -31510,16 +31372,6 @@ msgstr "Abrir minuta en elaboración"
 msgid "Revision based on"
 msgstr "Revisión basada en"
 
-msgid ""
-"Changes in preparation require re-evaluate the three approvals; diagnostic "
-"changes require approval of inventory and plan. The team should also review "
-"the destination of delayed needs. Similar content may reuse the previous "
-"deliberation."
-msgstr ""
-"Los cambios en la preparación requieren reevaluar las tres aprobaciones; los "
-"cambios de diagnóstico requieren la aprobación del inventario y el plan. El "
-"equipo también debe revisar el destino de las necesidades retrasadas."
-
 msgid "Planning Phases"
 msgstr "Fases de planificación"
 
@@ -31602,13 +31454,6 @@ msgstr "Documentos organizacionales"
 
 msgid "Select Document"
 msgstr "Seleccionar documento"
-
-msgid ""
-"The source is out of date or out of date. Review the alignments before the "
-"next submission."
-msgstr ""
-"La fuente está fuera de la fecha o fuera de la fecha. Revisar las "
-"alineaciones antes de la próxima presentación."
 
 msgid "Objective affected:"
 msgstr "Objetivo afectado:"
@@ -32134,18 +31979,12 @@ msgstr ""
 msgid "Reassess routing"
 msgstr "Reevaluar derivación"
 
-msgid "Propose to a plan"
-msgstr "Proponer a un plan"
-
 msgid "Solutions in planning revisions"
 msgstr "Soluciones en las revisiones de planificación"
 
 msgid "Propose the demand to a planning cycle to assess its response."
 msgstr ""
 "Proponga la demanda a un ciclo de planificación para evaluar su atención."
-
-msgid "ICT needs in planning cycles"
-msgstr "Necesidades de TIC en los ciclos de planificación"
 
 msgid "Not yet proposed to a planning cycle."
 msgstr "Aún no propuesta a un ciclo de planificación."
@@ -39534,3 +39373,112 @@ msgstr "Nuevo flujo de valor"
 
 msgid "Nothing registered in this scope yet."
 msgstr "Aún no hay registros en este ámbito."
+
+msgid "Strategic IT objective"
+msgstr "Objetivo estratégico de TI"
+
+msgid "Strategic IT objective ·"
+msgstr "Objetivo estratégico de TI ·"
+
+msgid "List at least one strategic IT objective."
+msgstr "Registre al menos un objetivo estratégico de TI."
+
+msgid "Plan need"
+msgstr "Necesidad del plan"
+
+msgid "Links with IT planning"
+msgstr "Vínculos con la planificación de TI"
+
+msgid "Plan needs from this demand"
+msgstr "Necesidades del plan originadas de esta demanda"
+
+msgid "Select accepted IT staff needs from the foundation of this plan."
+msgstr "Seleccione necesidades aceptadas de personal de TI de la base de este plan."
+
+msgid "Describe the current IT structure, governance and capabilities."
+msgstr "Describa la estructura, la gobernanza y las capacidades actuales de TI."
+
+msgid "IT organization and capacity"
+msgstr "Organización y capacidad de TI"
+
+msgid "IT hiring"
+msgstr "Contratación de TI"
+
+msgid "IT service"
+msgstr "Servicio de TI"
+
+msgid "IT infrastructure"
+msgstr "Infraestructura de TI"
+
+msgid "IT staff"
+msgstr "Personal de TI"
+
+msgid "IT plan"
+msgstr "Plan de TI"
+
+msgid "The personnel action {value0} must only meet accepted IT staff needs of this plan."
+msgstr "La acción de personal {value0} solo puede atender necesidades aceptadas de personal de TI de este plan."
+
+msgid "To change approved content, open a new revision. Check which IT plans need to update their alignment to the source."
+msgstr "Para cambiar contenido aprobado, abra una nueva revisión. Compruebe qué planes de TI deben actualizar su alineación con la fuente."
+
+msgid "IT strategic plan and IT tactical plans. They organize the cycle's objectives, targets, actions and resources."
+msgstr "Plan estratégico de TI y planes tácticos de TI. Organizan objetivos, metas, acciones y recursos del ciclo."
+
+msgid "In the Actions section, download the needs inventory, the goals and actions plan and the personnel plan as spreadsheets. Personnel actions can meet IT staff needs."
+msgstr "En la sección Acciones, descargue el inventario de necesidades, el plan de metas y acciones y el plan de personal en hojas de cálculo. Las acciones de personal pueden atender necesidades de personal de TI."
+
+msgid ", register the decision, the body, the rationale and the person responsible. Link the IT objective when pertinent and follow the implementation with evidence."
+msgstr ", registre la decisión, la instancia, la fundamentación y el responsable. Vincule el objetivo de TI cuando corresponda y siga la implementación con evidencia."
+
+msgid "Register as a demand"
+msgstr "Registrar como demanda"
+
+msgid "Register renewal demand"
+msgstr "Registrar demanda de renovación"
+
+msgid "Propose to a needs collection"
+msgstr "Proponer a la recogida de necesidades"
+
+msgid "Add target"
+msgstr "Añadir meta"
+
+msgid "Submit for approval"
+msgstr "Enviar para aprobación"
+
+msgid "Edit commitment"
+msgstr "Editar compromiso"
+
+msgid "Remove commitment?"
+msgstr "¿Retirar el compromiso?"
+
+msgid "· score"
+msgstr "· puntuación"
+
+msgid "Score justification"
+msgstr "Justificación de la puntuación"
+
+msgid "Triage decision:"
+msgstr "Decisión de triaje:"
+
+msgid "No needs registered yet."
+msgstr "Aún no hay necesidades registradas."
+
+msgid "The source has changed. Review the alignments before the next submission."
+msgstr "La fuente cambió. Revise las alineaciones antes de la próxima presentación."
+
+msgid "Changes in preparation require the three approvals again; diagnosis changes require approving the inventory and the plan again. The team should also review where deferred needs go. Unchanged content may reuse the previous deliberation."
+msgstr "Los cambios en la preparación requieren de nuevo las tres aprobaciones; los cambios en el diagnóstico requieren aprobar otra vez el inventario y el plan. El equipo también debe revisar el destino de las necesidades aplazadas. El contenido sin cambios puede reutilizar la deliberación anterior."
+
+msgid "Consolidate inventory and classification"
+msgstr "Consolidar inventario y clasificación"
+
+msgid "Accepted"
+msgstr "Aceptado"
+
+msgid "Submitted by"
+msgstr "Presentado por"
+
+msgctxt "planning need state"
+msgid "Accepted"
+msgstr "Aceptada"

@@ -77,7 +77,7 @@
     {% for item in objective.ui_key_results %}<li>{{ item.definition_snapshot.code }} — {{ item.definition_snapshot.name }} · {% include "management/_key_result.html" with kr=item.ui_key_result %}</li>{% empty %}<li>—</li>{% endfor %}
   </ul>
 </div>
-{% if editable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'goal' revision.pk %}?strategic_objective={{ objective.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add Meta" %}</a>{% endmodule_link %}{% endif %}
+{% if editable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'goal' revision.pk %}?strategic_objective={{ objective.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add target" %}</a>{% endmodule_link %}{% endif %}
 {% for goal in objective.ui_goals %}
 <details class="ms-4 mt-2">
   <summary>{% translate "Target" %} {{ goal.code }} — {{ goal.title }}</summary>
@@ -133,10 +133,10 @@
     <p class="text-warning">{% translate "This indicator measures inputs or deliveries; a key result should measure an outcome." %}</p>
     {% endif %}{% if item.definition_stale %}
     <p class="text-warning">{% translate "Definition updated in the catalog. Check before accepting." %}</p>
-    {% endif %}{% if editable and item.plan_revision_id == revision.pk %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'indicator' revision.pk item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit commit" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
+    {% endif %}{% if editable and item.plan_revision_id == revision.pk %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'indicator' revision.pk item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit commitment" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
         method="post"
         action="{% scope_link %}{% url 'management:planning-content-delete' 'indicator' item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger"
-        data-confirm="{% translate "Remove engagement?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% if item.definition_stale %}{% module_link "management:planning-indicator-commitment-sync" hide %}<form method="post"
+        data-confirm="{% translate "Remove commitment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% if item.definition_stale %}{% module_link "management:planning-indicator-commitment-sync" hide %}<form method="post"
         action="{% scope_link %}{% url 'management:planning-indicator-commitment-sync' item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Accept new definition" %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
   </div>
   {% empty %}
@@ -240,7 +240,7 @@
   <p>{% translate "Strategy" %} → {% translate "Solutions and goals" %} → {% translate "Actions and delivery" %} → {% translate "Resources and risks" %}</p>
   {% elif editable %}
   <p>{% translate "Content ready for submission. Rules will be checked again on upload." %}</p>
-  {% endif %}{% if editable and can_submit %}{% module_link "management:planning-plan-submit" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-submit' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=final_recorders gate="plan" button_label=_("Commit draft") %}</form>{% endmodule_link %}{% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
+  {% endif %}{% if editable and can_submit %}{% module_link "management:planning-plan-submit" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-submit' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=final_recorders gate="plan" button_label=_("Submit for approval") %}</form>{% endmodule_link %}{% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
   <p>{% translate "Waiting" %} {{ revision.decision_recorder }}.</p>
   {% if can_approve and revision.decision_recorder_id == request.user.pk %}{% module_link "management:planning-plan-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-decide' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% if can_submit and revision.submitted_by_id == request.user.pk %}{% module_link "management:planning-plan-withdraw" hide %}
   <details class="workflow-action">

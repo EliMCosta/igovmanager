@@ -54,7 +54,7 @@ def test_linked_projects_are_operational_idempotent_and_scope_checked(client, pl
         client.get(reverse("management:planning-action-project-create", args=[action.pk])).status_code == 200
     )
     assert (
-        "Links with ICT planning"
+        "Links with IT planning"
         in client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
     )
     link_project(actor=manager, action=action, project=project, remove=True)

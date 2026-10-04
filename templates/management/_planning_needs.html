@@ -70,7 +70,7 @@
 {% for need in needs %}
 <details class="version-row" id="need-{{ need.pk }}">
   <summary>
-    <strong>{{ need.code }} — {{ need.title }}</strong> · {{ need.unit.code }} · {{ need.get_state_display }}{% if campaign.state != 'OPEN' and need.state == 'DRAFT' %} {% translate "· Not sent — out of inventory" %}{% endif %}{% if need.state == 'ACCEPTED' %} {% translate "· note" %} {{ need.weighted_score }} {% translate "· position" %} {{ need.manual_rank|default:"—" }}{% endif %}
+    <strong>{{ need.code }} — {{ need.title }}</strong> · {{ need.unit.code }} · {{ need.get_state_display }}{% if campaign.state != 'OPEN' and need.state == 'DRAFT' %} {% translate "· Not sent — out of inventory" %}{% endif %}{% if need.state == 'ACCEPTED' %} {% translate "· score" %} {{ need.weighted_score }} {% translate "· position" %} {{ need.manual_rank|default:"—" }}{% endif %}
   </summary>
 <p class="mt-4">{{ need.description }}</p>
 <p>
@@ -82,7 +82,7 @@
   <strong>{% translate "Expected result:" %}</strong> {{ need.expected_outcome }}</p>
 {% if need.decision_reason %}
 <p>
-  <strong>{% translate "Sorting decision:" %}</strong> {{ need.decision_reason }}</p>
+  <strong>{% translate "Triage decision:" %}</strong> {{ need.decision_reason }}</p>
 {% endif %}{% if need.merged_into_id %}
 <p>{% translate "Consolidated in" %} {{ need.merged_into }}.</p>
 {% endif %}
@@ -131,13 +131,13 @@
     <label for="score-{{ need.pk }}-{{ criterion.pk }}">{{ criterion.name }} (0–5)</label><input class="ui-input" id="score-{{ need.pk }}-{{ criterion.pk }}" type="number" min="0" max="5" name="score_{{ criterion.code }}" value="{{ score.value }}" required>
   </div>
   <div class="col-span-12 md:col-span-9">
-    <label for="rationale-{{ need.pk }}-{{ criterion.pk }}">{% translate "Justification of note" %}</label><input class="ui-input" id="rationale-{{ need.pk }}-{{ criterion.pk }}" name="rationale_{{ criterion.code }}" value="{{ score.rationale }}">
+    <label for="rationale-{{ need.pk }}-{{ criterion.pk }}">{% translate "Score justification" %}</label><input class="ui-input" id="rationale-{{ need.pk }}-{{ criterion.pk }}" name="rationale_{{ criterion.code }}" value="{{ score.rationale }}">
   </div>
 </div>
 {% endfor %}<button class="ui-button ui-button-secondary">{% translate "Save Score" %}</button></form>{% endmodule_link %}{% module_link "management:planning-need-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-need-action' need.pk 'rank' %}?{{ planning_context_query }}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="rank-{{ need.pk }}">{% translate "Manual position" %}</label><input class="ui-input" id="rank-{{ need.pk }}" type="number" min="1" name="rank" value="{{ need.manual_rank|default_if_none:'' }}" required><label for="rank-reason-{{ need.pk }}">{% translate "Justification of classification" %}</label><input class="ui-input" id="rank-reason-{{ need.pk }}" name="reason" required value="{{ need.rank_override_reason }}"><button class="ui-button ui-button-secondary mt-2">{% translate "Adjust Classification" %}</button></form>{% endmodule_link %}{% else %}{% for criterion,score in need.ui_scores %}
 <p>{{ criterion.name }}: {{ score.value|default_if_none:_("Pending") }} — {{ score.rationale }}</p>
 {% endfor %}{% endif %}{% endif %}
-</details>{% empty %}<p>{% translate "No need to be registered." %}</p>{% endfor %}</section>
+</details>{% empty %}<p>{% translate "No needs registered yet." %}</p>{% endfor %}</section>
 <section class="panel">
   <h2>{% translate "Approval of the inventory" %}</h2>
   {% if foundation_issues %}

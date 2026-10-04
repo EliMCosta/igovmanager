@@ -628,7 +628,7 @@ _PLANNING_CONTENT = {
     "objective": (
         ICTStrategicObjectiveVersion,
         "plan_revision",
-        gettext_lazy("Strategic ICT objective (strategic IT objective)"),
+        gettext_lazy("Strategic IT objective"),
     ),
     "indicator": (
         PlanningIndicatorCommitment,
@@ -1372,7 +1372,7 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Need for ICT"),
+            "title": gettext_lazy("Plan need"),
             "cancel_url": _planning_cycle_tab_url(
                 request, campaign.foundation.cycle_id, "needs", foundation=campaign.foundation
             ),

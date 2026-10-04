@@ -2899,7 +2899,7 @@ def _strategic_objective_issues(revision, source_revision_ids, *, lock_objective
     if not objectives.exists():
         errors.append(
             Issue(
-                gettext("List at least one Strategic ICT Goal (strategic IT objective)."),
+                gettext("List at least one strategic IT objective."),
                 section="strategy",
             )
         )
@@ -3102,7 +3102,7 @@ def _personnel_issues(revision, covered_need_ids):
             errors.append(
                 Issue(
                     gettext(
-                        "The personnel action {value0} must only meet accepted ICT staff needs of this plan."
+                        "The personnel action {value0} must only meet accepted IT staff needs of this plan."
                     ).format(value0=f"{personnel_action.code}"),
                     section="resources",
                 )

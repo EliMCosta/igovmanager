@@ -442,7 +442,7 @@ def command(request, pk, operation):
     fields = {}
     titles = {
         "triage": _("Triage and route the demand"),
-        "adopt": _("Propose to a planning campaign"),
+        "adopt": _("Propose to a needs collection"),
         "transition": _("Update demand status"),
         "review": _("Verify the outcome"),
     }

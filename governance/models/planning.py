@@ -14,7 +14,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
@@ -495,7 +495,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         blank=True, verbose_name=gettext_lazy("Results of the previous plan")
     )
     ict_organization = models.TextField(
-        blank=True, verbose_name=gettext_lazy("Organization and capacity of ICT")
+        blank=True, verbose_name=gettext_lazy("IT organization and capacity")
     )
     execution_capacity = models.TextField(blank=True, verbose_name=gettext_lazy("Execution capacity"))
     diagnosis_visibility = models.CharField(
@@ -1095,10 +1095,10 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
 
 class PlanningNeedCategory(models.TextChoices):
     INFORMATION = "INFORMATION", gettext_lazy("Information")
-    SERVICE = "SERVICE", gettext_lazy("ICT service")
-    INFRASTRUCTURE = "INFRASTRUCTURE", gettext_lazy("ICT infrastructure")
-    CONTRACTING = "CONTRACTING", gettext_lazy("ICT hiring")
-    PERSONNEL = "PERSONNEL", gettext_lazy("ICT staff")
+    SERVICE = "SERVICE", gettext_lazy("IT service")
+    INFRASTRUCTURE = "INFRASTRUCTURE", gettext_lazy("IT infrastructure")
+    CONTRACTING = "CONTRACTING", gettext_lazy("IT hiring")
+    PERSONNEL = "PERSONNEL", gettext_lazy("IT staff")
     OTHER = "OTHER", gettext_lazy("Other")
 
 
@@ -1106,7 +1106,7 @@ class PlanningNeedState(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
     SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
     RETURNED = "RETURNED", gettext_lazy("Returned")
-    ACCEPTED = "ACCEPTED", gettext_lazy("Accept")
+    ACCEPTED = "ACCEPTED", pgettext_lazy("planning need state", "Accepted")
     MERGED = "MERGED", gettext_lazy("Merged")
     REJECTED = "REJECTED", gettext_lazy("Rejected")
 
@@ -2725,7 +2725,7 @@ class PlanningGoal(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="goals",
-        verbose_name=gettext_lazy("Strategic ICT target"),
+        verbose_name=gettext_lazy("Strategic IT objective"),
     )
     tactical_objective = models.ForeignKey(
         PlanningTacticalObjective,

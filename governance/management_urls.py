@@ -2219,7 +2219,7 @@ urlpatterns = [
         strategy.objective_detail,
         name="objective-detail",
         item="planning",
-        label=gettext_lazy("Strategic ICT Goal"),
+        label=gettext_lazy("Strategic IT objective"),
         label_source="objective.title",
         parents=((gettext_lazy("Strategic IT objectives"), "management:objective-list"),),
         local_item="planning-objectives",

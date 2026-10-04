@@ -22,7 +22,7 @@
     {% endfor %}
   </dl>
 </div>
-{% if kind == 'improvements' %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' record.pk %}{% endscope_link %}" class="my-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}{% endif %}
+{% if kind == 'improvements' %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' record.pk %}{% endscope_link %}" class="my-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
 {% if kind == 'benefits' %}{% if can_edit and record.owner_id == request.user.pk %}
 <p>
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-benefit-review' record.pk %}{% endscope_link %}">{% translate "Review realized benefit" %}</a>
