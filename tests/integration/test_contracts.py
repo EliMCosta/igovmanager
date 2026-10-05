@@ -145,6 +145,10 @@ def test_administrative_change_has_no_end_date(contract):
         (-1, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, True, RenewalState.EXPIRED),
         (None, ContractStatus.NORMAL, Decision.NEW_PROCUREMENT, True, RenewalState.NO_DATE),
         (30, ContractStatus.NORMAL, Decision.WILL_NOT_RENEW, True, RenewalState.NO_RENEWAL),
+        # Not renewing still leaves an expired contract to close.
+        (-1, ContractStatus.NORMAL, Decision.WILL_NOT_RENEW, False, RenewalState.EXPIRED),
+        (None, ContractStatus.NORMAL, Decision.WILL_NOT_RENEW, False, RenewalState.NO_RENEWAL),
+        (-1, ContractStatus.CLOSED, Decision.WILL_NOT_RENEW, False, RenewalState.NO_RENEWAL),
         (30, ContractStatus.CLOSED, Decision.RENEW, True, RenewalState.NO_RENEWAL),
     ],
 )

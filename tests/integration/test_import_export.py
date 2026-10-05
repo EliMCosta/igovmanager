@@ -654,16 +654,17 @@ def test_contract_report_figures_agree_with_contract_records(reported_contracts,
     assert kpis["count"] == summary["count"] == 3
     assert kpis["value"] == summary["current_value"] == 1500
     assert kpis["action"] == summary["action_required"]
-    horizons = {item["key"]: item["count"] for item in report["breakdowns"][1]["slices"]}
+    charts = {chart["key"]: chart for chart in report["breakdowns"]}
+    horizons = {item["key"]: item["count"] for item in charts["horizon"]["slices"]}
     assert kpis["expired"] == horizons["expired"] == summary["expired"] == 1
     assert kpis["pending"] == len(report["pending"])
     assert kpis["paid"] == 200
     for chart in report["breakdowns"]:
         measure = chart["measure"]
         assert sum(item[measure] for item in chart["slices"]) == chart["total"]
-        if chart["key"] in {"state", "status", "decision"}:
+        if chart["key"] == "state":
             assert chart["total"] == 3
-    execution = {item["key"]: item["value"] for item in report["breakdowns"][4]["slices"]}
+    execution = {item["key"]: item["value"] for item in charts["execution"]["slices"]}
     # 1050 (value + adjustment) for DATED and 500 for OLD: 200 paid, 200 recognized unpaid, 200 committed only.
     assert execution == {"paid": 200, "unpaid": 200, "unrecognized": 200, "uncommitted": 950}
     this_month = report["finance_months"][-1]
@@ -737,7 +738,7 @@ def test_contract_xlsx_opens_on_an_overview_with_pie_charts(reported_contracts, 
     assert values["Ends within 30 days"][:2] == (1, 1000)
     with zipfile.ZipFile(io.BytesIO(bytes(export.content))) as archive:
         charts = [archive.read(name) for name in archive.namelist() if name.startswith("xl/charts/chart")]
-    assert sum(b"pieChart>" in chart for chart in charts) == 6
+    assert sum(b"pieChart>" in chart for chart in charts) == 4
     assert sum(b"barChart>" in chart for chart in charts) == 2
     register = list(workbook["Contracts"].iter_rows(values_only=True))
     header = register[0]
@@ -760,7 +761,7 @@ def test_contract_html_export_is_an_offline_interactive_report(reported_contract
     assert export.filename.endswith(".html") and export.content_type.startswith("text/html")
     assert "default-src 'none'" in html
     assert "<script>alert(1)" not in html
-    assert html.count('<svg class="pie"') == 6
+    assert html.count('<svg class="pie"') == 4
     data = json.loads(
         re.search(r'<script id="report-data" type="application/json">(.*?)</script>', html).group(1)
     )

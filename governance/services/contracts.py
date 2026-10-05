@@ -76,15 +76,15 @@ def scoped_suppliers(user):
 def contract_renewal_state(contract, settings=None, today=None) -> str:
     settings = settings or GovernanceSettings.load()
     today = today or timezone.localdate()
-    if (
-        contract.status == ContractStatus.CLOSED
-        or contract.renewal_decision == ContractRenewalDecision.WILL_NOT_RENEW
-    ):
+    if contract.status == ContractStatus.CLOSED:
+        return RenewalState.NO_RENEWAL
+    # Not renewing still leaves an expired contract to close.
+    if contract.current_end_date and contract.current_end_date < today:
+        return RenewalState.EXPIRED
+    if contract.renewal_decision == ContractRenewalDecision.WILL_NOT_RENEW:
         return RenewalState.NO_RENEWAL
     if not contract.current_end_date:
         return RenewalState.NO_DATE
-    if contract.current_end_date < today:
-        return RenewalState.EXPIRED
     if contract.renewal_decision == ContractRenewalDecision.NEW_PROCUREMENT:
         return RenewalState.NEW_PROCUREMENT
     if contract.renewal_decision == ContractRenewalDecision.RENEW or contract.renewal_started_at:

@@ -396,8 +396,10 @@ def renewal_schedule(revision, contracts):
             "classifications": sorted(groups[contract.pk]["classifications"]),
             "economic_classes": sorted(groups[contract.pk]["classes"]),
             "covered": contract.pk in covered,
-            # Contracts that will not be renewed need no planned coverage.
-            "uncovered": contract.pk not in covered and contract._dashboard_renewal_state != "NO_RENEWAL",
+            # Closed contracts, and those that will not be renewed, need no planned coverage, even once expired.
+            "uncovered": contract.pk not in covered
+            and contract.status != m.ContractStatus.CLOSED
+            and contract.renewal_decision != m.ContractRenewalDecision.WILL_NOT_RENEW,
         }
         for contract in contracts
     ]

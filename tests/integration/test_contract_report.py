@@ -367,3 +367,36 @@ def test_report_exports_reconcile_and_respect_unit_permissions(
                 assert rows[1][-1] == format_money(400)
             else:
                 assert "25,0%" in text
+
+
+def test_report_without_ledger_entries_states_it_once(report_records):
+    make, _ = report_records
+    contract = make("Plain")
+    Contract.objects.filter(pk=contract.pk).update(
+        procurement_process="PROC-0001/2026", payment_process="PROC-0001/2026"
+    )
+    report = build_contract_report(Contract.objects.filter(pk=contract.pk))
+    html = render_report(report, interactive=False)
+
+    assert [chart["key"] for chart in report["breakdowns"]] == ["state", "horizon", "execution", "unit"]
+    assert not report["has_finance"]
+    assert "No financial entries recorded for these contracts." in html
+    assert "data-total" not in html
+    # The unit chart already lists every unit, and the shared procedure number shows once.
+    assert [table["title"] for table in report["group_tables"]] == ["By supplier"]
+    assert html.count("PROC-0001/2026") == 1
+    assert "Financial movements by month" not in html
+
+
+def test_report_keeps_per_unit_figures_and_ledgers_that_cancel_out(report_records):
+    make, entry = report_records
+    first = make("First")
+    second = make("Second", owner_unit=OrganizationUnit.objects.create(code="OTHER", name="Other unit"))
+    Contract.objects.filter(pk=second.pk).update(status="SUSPENDED")
+    entry(first, "ADJUSTMENT", "100")
+    entry(second, "ADJUSTMENT", "-100")
+    report = build_contract_report(Contract.objects.all())
+
+    assert report["totals"]["adjustments"] == 0 and report["has_finance"]
+    assert [table["title"] for table in report["group_tables"]] == ["By unit", "By supplier"]
+    assert report["kpis"][0]["note"] == "2 active, including 1 suspended"

@@ -27,10 +27,8 @@ from core.localization import format_money, organization_settings
 from core.models import AuditEvent
 from governance.models import (
     CONTRACT_EFFECTIVE_STATUSES,
-    CONTRACT_EXPIRED_STATUS,
     Contract,
     ContractAssignmentRole,
-    ContractRenewalDecision,
     ContractStatus,
     FinancialEntry,
     FinancialEntryType,
@@ -57,20 +55,7 @@ RENEWAL_COLORS = {
     RenewalState.NO_DATE: NEUTRAL,
     RenewalState.NO_RENEWAL: LIGHT_NEUTRAL,
 }
-STATUS_COLORS = {
-    ContractStatus.NORMAL: "#0ca30c",
-    CONTRACT_EXPIRED_STATUS: "#9b2226",
-    ContractStatus.SUSPENDED: "#eda100",
-    ContractStatus.CLOSED: NEUTRAL,
-}
-DECISION_COLORS = {
-    ContractRenewalDecision.UNDECIDED: NEUTRAL,
-    ContractRenewalDecision.RENEW: "#2a78d6",
-    ContractRenewalDecision.NEW_PROCUREMENT: "#4a3aa7",
-    ContractRenewalDecision.WILL_NOT_RENEW: "#eb6834",
-}
-# "expired" is any open contract past its end date, suspended ones too; the status chart's
-# "Expired, closure pending" leaves suspended contracts under their own status.
+# "expired" is any open contract past its end date, suspended ones too.
 EXPIRY_HORIZONS = [
     ("expired", -1, gettext_lazy("Expired"), "#9b2226"),
     ("30", 30, gettext_lazy("Ends within 30 days"), "#e34948"),
@@ -555,18 +540,6 @@ def build_contract_report(contracts, *, scope_label="", today=None) -> dict:
             ],
             facet="horizon",
         ),
-        _breakdown(
-            "status",
-            gettext("Contracts by status"),
-            _grouped(rows, "status", CONTRACT_EFFECTIVE_STATUSES, STATUS_COLORS),
-            facet="status",
-        ),
-        _breakdown(
-            "decision",
-            gettext("Renewal decision"),
-            _grouped(rows, "decision", ContractRenewalDecision.choices, DECISION_COLORS),
-            facet="decision",
-        ),
         _execution(rows),
         _breakdown(
             "unit",
@@ -580,13 +553,24 @@ def build_contract_report(contracts, *, scope_label="", today=None) -> dict:
     within_90 = [row for row in rows if row["horizon"] in {"30", "90"}]
     expired = sum(row["horizon"] == "expired" for row in rows)
     pending = [row for row in rows if row["issues"] or row["finance_warnings"]]
+    suspended = sum(row["status"] == ContractStatus.SUSPENDED for row in rows)
+    # Suspended contracts are in force, so they count among the active ones.
+    active_note = (
+        ngettext(
+            "{count} active, including {suspended} suspended",
+            "{count} active, including {suspended} suspended",
+            suspended,
+        )
+        if suspended
+        else gettext("{count} active")
+    ).format(count=totals["active"], suspended=suspended)
     kpis = [
         {
             "key": "count",
             "label": gettext("Contracts"),
             "value": totals["count"],
             "kind": "count",
-            "note": gettext("{count} active").format(count=totals["active"]),
+            "note": active_note,
         },
         {
             "key": "value",
@@ -660,6 +644,10 @@ def build_contract_report(contracts, *, scope_label="", today=None) -> dict:
         "recently_closed": recently_closed,
         "recently_closed_days": RECENT_CLOSURE_DAYS,
         "totals": totals,
+        # Without ledger entries every financial figure is zero; the report says so once. Checked per
+        # contract, since net amounts of different contracts can cancel out in the totals.
+        "has_finance": any(row[key] for row in rows for key in FINANCE_KEYS.values())
+        or any(month[key] for month in finance_months for key, _, _ in MONTH_SERIES),
         "kpis": kpis,
         "breakdowns": breakdowns,
         "expiry_months": expiry_months,
@@ -672,8 +660,13 @@ def build_contract_report(contracts, *, scope_label="", today=None) -> dict:
         "by_unit": by_unit,
         "unit_groups": unit_groups,
         "by_supplier": by_supplier,
+        # A single unit's row would only repeat the report totals.
         "group_tables": [
-            {"title": gettext("By unit"), "label": gettext("Unit"), "rows": by_unit},
+            *(
+                [{"title": gettext("By unit"), "label": gettext("Unit"), "rows": by_unit}]
+                if len(by_unit) > 1
+                else []
+            ),
             {"title": gettext("By supplier"), "label": gettext("Supplier"), "rows": by_supplier},
         ],
     }
@@ -697,8 +690,6 @@ def report_facets(report) -> dict:
                 "unit": row["unit"],
                 "state": row["state"],
                 "horizon": row["horizon"] or "",
-                "status": row["status"],
-                "decision": row["decision"],
                 "value": money_units(row["value"]),
                 **{key: money_units(row[key]) for key in ("adjustments", "committed", "settled", "paid")},
                 "text": " ".join(

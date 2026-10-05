@@ -387,12 +387,14 @@ RECENT_EXPIRY_DAYS = 30
 def _with_contract_renewal_state(queryset, *, today: date, settings: GovernanceSettings):
     return queryset.annotate(
         _dashboard_renewal_state=Case(
+            When(status=ContractStatus.CLOSED, then=Value(RenewalState.NO_RENEWAL)),
+            # Not renewing still leaves an expired contract to close.
+            When(current_end_date__lt=today, then=Value(RenewalState.EXPIRED)),
             When(
-                Q(status=ContractStatus.CLOSED) | Q(renewal_decision=ContractRenewalDecision.WILL_NOT_RENEW),
+                renewal_decision=ContractRenewalDecision.WILL_NOT_RENEW,
                 then=Value(RenewalState.NO_RENEWAL),
             ),
             When(current_end_date__isnull=True, then=Value(RenewalState.NO_DATE)),
-            When(current_end_date__lt=today, then=Value(RenewalState.EXPIRED)),
             When(
                 renewal_decision=ContractRenewalDecision.NEW_PROCUREMENT,
                 then=Value(RenewalState.NEW_PROCUREMENT),

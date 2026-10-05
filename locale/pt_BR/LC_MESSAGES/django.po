@@ -16993,7 +16993,7 @@ msgid "Not committed"
 msgstr "Não empenhado"
 
 msgid "Recognized obligations"
-msgstr "Liquidações"
+msgstr "Liquidado"
 
 # | msgid "Executioner disabled."
 msgid "Execution of the contract value"
@@ -17050,6 +17050,15 @@ msgstr "Outras unidades"
 #, python-brace-format
 msgid "{count} active"
 msgstr "{count} ativos"
+
+#, python-brace-format
+msgid "{count} active, including {suspended} suspended"
+msgid_plural "{count} active, including {suspended} suspended"
+msgstr[0] "{count} ativos, incluindo {suspended} suspenso"
+msgstr[1] "{count} ativos, incluindo {suspended} suspensos"
+
+msgid "No financial entries recorded for these contracts."
+msgstr "Nenhum lançamento financeiro registrado para estes contratos."
 
 #, python-brace-format
 msgid "{share} of the value"

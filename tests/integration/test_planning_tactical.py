@@ -663,3 +663,25 @@ def test_final_submission_locks_lessons_until_snapshot(
     assert period.state == "REVIEW"
     assert period.lessons_learned == "Text from the submitting request."
     assert period.snapshot["restricted"]["lessons_learned"] == period.lessons_learned
+
+
+def test_renewal_schedule_needs_no_coverage_for_an_expired_contract_not_renewed(planning_case, monkeypatch):
+    *_, need, revision, _ = planning_case
+    supplier = m.Supplier.objects.create(legal_name="Supplier", tax_id="11222333000181", tax_country="BR")
+    ended = m.Contract.objects.create(
+        number="78", year=2026, object="Old links", supplier=supplier, unit=need.unit
+    )
+    m.ContractInstrument.objects.create(
+        contract=ended,
+        instrument_type="ORIGINAL",
+        start_date=revision.start_date - timedelta(days=200),
+        end_date=revision.start_date + timedelta(days=90),
+        signed_at=revision.start_date - timedelta(days=200),
+    )
+    m.Contract.objects.filter(pk=ended.pk).update(renewal_decision=m.ContractRenewalDecision.WILL_NOT_RENEW)
+    monkeypatch.setattr(
+        planning_tactical.timezone, "localdate", lambda: revision.start_date + timedelta(days=91)
+    )
+    [row] = planning_tactical.renewal_schedule(revision, m.Contract.objects.all())
+    # Expired, so it still needs closing, but no planned coverage.
+    assert row["state"] == m.RenewalState.EXPIRED and not row["uncovered"]
