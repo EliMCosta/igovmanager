@@ -11,7 +11,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset, unit_tree
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    has_action_capability,
+    scope_queryset,
+    unit_tree,
+)
 from core.review import record_transition
 from governance import models as m
 from governance.models import PlanningScope
@@ -816,7 +822,7 @@ def linked_project_progress(evidence) -> int | None:
     return round(weighted / total) if total else None
 
 
-def _lot_command(actor, lot):
+def _lot_command(actor, lot, *, award=False):
     """Lock in the planning order (global, catalogs, procurement, lot) and authorize."""
     from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem
     from governance.services import architecture
@@ -827,11 +833,12 @@ def _lot_command(actor, lot):
         AcquisitionCatalog.objects.select_for_update().get(pk=catalog_id)
     procurement = m.PlanningProcurement.objects.select_for_update().get(pk=lot.procurement_id)
     lot = m.ProcurementLot.objects.select_for_update().get(pk=lot.pk)
-    require(actor, lot)
-    if not has_action_capability(
-        actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(procurement.demand.unit_id)
-    ):
-        raise PermissionDenied
+    if not (award and awardable_lots(actor).filter(pk=lot.pk).exists()):
+        require(actor, lot)
+        if not has_action_capability(
+            actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(procurement.demand.unit_id)
+        ):
+            raise PermissionDenied
     if lot.state != "OPEN" or procurement.state in {"CONTRACTED", "CANCELLED"}:
         raise ValidationError(_("Preserve concluded lots as history."))
     return procurement, lot, lot_items
@@ -851,6 +858,26 @@ def award_unit_ids(procurement) -> set[str]:
     return unit_tree().descendant_ids(unit for unit in units if unit)
 
 
+def awardable_lots(actor):
+    """Open lots under supplier selection that the contracts area may award without planning access.
+
+    The award lands on a contract, so updating contracts in one of the procurement's award units is
+    enough; the procurement itself stays with planning.
+    """
+    lots = m.ProcurementLot.objects.filter(state="OPEN", procurement__state="SELECTION")
+    units = CapabilityGrants(actor).units(CapabilityCode.CONTRACTS_MANAGE, "update")
+    if units is None:
+        return lots
+    # A contract unit lies at or below a need unit: match need units against these and their ancestors.
+    tree = unit_tree()
+    reach = units.union(*(tree.ancestor_ids(unit) for unit in units))
+    return lots.filter(
+        procurement__in=m.PlanningProcurement.objects.filter(
+            Q(demand__unit_id__in=reach) | Q(participating_demands__unit_id__in=reach)
+        )
+    )
+
+
 def award_contracts(actor, lot):
     """Open contracts the actor may update in the lot's award units: the award form's choices."""
     return scope_queryset(
@@ -867,11 +894,13 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
     from governance.acquisition_models import AcquisitionItem
     from governance.services import acquisitions, planning_assurance
 
-    procurement, lot, lot_items = _lot_command(actor, lot)
+    procurement, lot, lot_items = _lot_command(actor, lot, award=True)
     if procurement.state != "SELECTION":
         raise ValidationError(_("Award lots during supplier selection."))
     if not reason.strip():
         raise ValidationError(_("A justification is required."))
+    if awarded_on and awarded_on > timezone.localdate():
+        raise ValidationError(_("The award date cannot be in the future."))
     contract = acquisitions.parent_for(actor, "contract", contract.pk, write=True)
     if not contract.active or contract.status == "CLOSED":
         raise ValidationError(_("Select an active contract."))

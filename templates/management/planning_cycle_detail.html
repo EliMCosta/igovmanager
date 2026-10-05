@@ -138,13 +138,13 @@
   </div>
   {% if foundation.preparation_visibility != 'RESTRICTED' or can_view_restricted %}
   <dl class="detail-grid">
-    <dt>{% translate "IT mission" %}</dt>
-    <dd class="preline detail-prose">{{ foundation.ict_mission|default:"—" }}</dd>
-    <dt>{% translate "IT vision" %}</dt>
-    <dd class="preline detail-prose">{{ foundation.ict_vision|default:"—" }}</dd>
+    <div><dt>{% translate "IT mission" %}</dt>
+    <dd class="preline detail-prose">{{ foundation.ict_mission|default:"—" }}</dd></div>
+    <div><dt>{% translate "IT vision" %}</dt>
+    <dd class="preline detail-prose">{{ foundation.ict_vision|default:"—" }}</dd></div>
     {% if foundation.value_chain %}
-    <dt>{% translate "Value chain" %}</dt>
-    <dd class="preline detail-prose">{{ foundation.value_chain }}</dd>
+    <div><dt>{% translate "Value chain" %}</dt>
+    <dd class="preline detail-prose">{{ foundation.value_chain }}</dd></div>
     {% endif %}
   </dl>
   {% endif %}

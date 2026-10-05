@@ -649,3 +649,30 @@ def test_value_stream_links_only_business_capabilities(client, planning_case):
     ]
     page = client.get(reverse("management:planning-value-detail", args=["streams", stream.pk]))
     assert "Delivery" in page.text
+
+
+def test_need_offers_goal_link_only_while_a_goal_is_left(client, planning_case):
+    actor, _, cycle, foundation, original, _, _ = planning_case
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(actor, demand(actor, original.unit), foundation.need_campaign, "GOAL-NEED")
+    client.force_login(actor)
+    link = reverse("management:planning-need-alignment-create", args=[adopted.pk])
+
+    def needs_tab():
+        return client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]), {"tab": "needs"})
+
+    assert link in needs_tab().content.decode()
+    linked = set(
+        adopted.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
+    )
+    m.PlanningNeedAlignment.objects.bulk_create(  # The fixture's inventory is already consolidated.
+        m.PlanningNeedAlignment(need=adopted, institutional_objective_version=version, rationale="Linked")
+        for version in m.InstitutionalObjectiveVersion.objects.filter(
+            document_revision__planning_sources__foundation=foundation
+        ).exclude(pk__in=linked)
+    )
+    page = needs_tab().content.decode()
+    assert link not in page
+    # Existing links stay editable once nothing is left to link.
+    alignment = adopted.institutional_alignments.first()
+    assert reverse("management:planning-need-alignment-edit", args=[adopted.pk, alignment.pk]) in page

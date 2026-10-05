@@ -284,6 +284,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         gettext_lazy("Contract manager"),
         gettext_lazy("Administers suppliers, contracts, execution monitoring and contractual imports."),
         {
+            # Awarded lots bring their classified items onto the contract.
+            CapabilityCode.ACQUISITION_CATALOG_READ,
             CapabilityCode.SUPPLIERS_MANAGE,
             CapabilityCode.CONTRACTS_MANAGE,
             CapabilityCode.CONTRACTS_INSPECT,

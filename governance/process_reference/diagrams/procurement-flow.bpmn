@@ -54,7 +54,7 @@
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_award" name="Conclude procurement lots" calledElement="Process_procurement-flow-award">
-      <bpmn:documentation>During SELECTION choose an active contract in an eligible demand unit, validate supplier and current item classifications, and record the award reason and date. Record FAILED, DESERTED or CANCELLED with a reason. Failed or deserted lots must be in supplier selection; procurement conclusion follows its lot outcomes.</bpmn:documentation>
+      <bpmn:documentation>During SELECTION planning or the contracts area of an award unit picks an active contract, validates supplier and item classifications, and records reason and past date. Record FAILED, DESERTED or CANCELLED with a reason. Failed or deserted lots must be in supplier selection; procurement conclusion follows its lot outcomes.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_12</bpmn:outgoing>

@@ -18,7 +18,12 @@ from core.models import CapabilityCode
 from core.permissions import scope_queryset
 from governance import models as m
 from governance.forms import FIELD_LABELS
-from governance.models import ICTPlanKind, PlanningFoundationState, PlanningNeedState
+from governance.models import (
+    ICTPlanKind,
+    InstitutionalObjectiveVersion,
+    PlanningFoundationState,
+    PlanningNeedState,
+)
 from governance.services import planning as domain
 from governance.services import planning_access
 from governance.services.planning_spreadsheets import can_export_planning
@@ -697,6 +702,16 @@ def workspace(request, cycle):
     )
     criteria = list(visible(foundation.priority_criteria.all(), user, cycle)) if foundation else []
     coordinated = domain.coordinator_units(user, cycle) if needs else set()
+    # Organizational goals a need can still link: those of the foundation's guiding documents.
+    objective_versions = (
+        set(
+            InstitutionalObjectiveVersion.objects.filter(
+                document_revision__planning_sources__foundation=foundation
+            ).values_list("pk", flat=True)
+        )
+        if needs
+        else set()
+    )
     contributor_checks = {}
     origins = {}
     if any(need.inventory_item_id for need in needs):
@@ -712,6 +727,7 @@ def workspace(request, cycle):
         need.ui_can_edit = False
         need.ui_can_submit = False
         need.ui_can_align = False
+        need.ui_can_add_alignment = False
         # Rework after a return: same triage controls as a submitted need, just also
         # shown for a prior decision while the foundation is back for correction.
         need.ui_can_retriage = bool(
@@ -719,9 +735,11 @@ def workspace(request, cycle):
             and foundation.state == PlanningFoundationState.INVENTORY_RETURNED
             and need.state in {"ACCEPTED", "REJECTED", "MERGED"}
         )
+        linked = {row.institutional_objective_version_id for row in need.institutional_alignments.all()}
         try:
             domain.ensure_need_alignment_editor(user, need)
             need.ui_can_align = True
+            need.ui_can_add_alignment = bool(objective_versions - linked)
         except (PermissionDenied, ValidationError):
             pass
         if need.state in {"DRAFT", "RETURNED"} and domain.can_submit_need_for(

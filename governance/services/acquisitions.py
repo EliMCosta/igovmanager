@@ -611,6 +611,8 @@ def scoped_items(actor):
     actions = scoped_actions(actor)
     needs = scoped_needs(actor)
     lots = planning_value.visible(actor, ProcurementLot)
+    # The contracts area also reads the items of lots it may award or has received on its contracts.
+    awarding = planning_value.awardable_lots(actor)
     available = current_availability()
     if not available.allows(("contracts-register",)):
         contracts = contracts.none()
@@ -618,8 +620,14 @@ def scoped_items(actor):
         actions = actions.none()
         needs = needs.none()
         lots = lots.none()
+        awarding = awarding.none()
     return AcquisitionItem.objects.filter(
-        Q(contract__in=contracts) | Q(action__in=actions) | Q(need__in=needs) | Q(lot__in=lots)
+        Q(contract__in=contracts)
+        | Q(action__in=actions)
+        | Q(need__in=needs)
+        | Q(lot__in=lots)
+        | Q(lot__in=awarding)
+        | Q(lot__contract__in=contracts)
     ).select_related(
         "original_item__version__catalog__current_version",
         "contract",

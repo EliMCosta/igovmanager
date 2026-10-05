@@ -1,13 +1,23 @@
+from decimal import Decimal
+
 from babel.numbers import NumberFormatError, parse_decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import get_language
 
-from core.localization import validate_money
+from core.localization import money_quantum, validate_money
 
 
 class MoneyFormField(forms.DecimalField):
+    def prepare_value(self, value):
+        # Stored with four places; show the currency's own (220000,00, not 220000,0000).
+        if isinstance(value, Decimal) and value.is_finite():
+            quantum = money_quantum()
+            if value == value.quantize(quantum):
+                value = value.quantize(quantum)
+        return super().prepare_value(value)
+
     def to_python(self, value):
         if isinstance(value, str) and value.strip():
             try:

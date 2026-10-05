@@ -133,7 +133,7 @@
             <tr>
               <td>{{ item.get_instrument_type_display }}{% if item.sequence %} {{ item.sequence }}{% endif %}{% if can_update_records %} {% module_link "management:instrument-edit" %}<a href="{% scope_link %}{% url 'management:instrument-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
               </td>
-              <td>{{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ item.end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
+              <td>{% if item.instrument_type == "APOSTILLE" %}{% translate "Effective from" %} {{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% else %}{{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ item.end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}</td>
               <td class="text-end">{{ item.value|money }}</td>
             </tr>
             {% empty %}
@@ -154,7 +154,7 @@
       </div>
       {% for item in contract.assignments.all %}
       <div class="person-row">
-        <strong>{{ item.name }}</strong><span>{{ item.get_role_display }} · {{ item.registration|default:_("No enrollment") }} · {{ item.is_current|yesno:_("Active, Inactive") }}{% if item.act_reference %} · {{ item.act_reference }}{% endif %}{% if item.starts_on or item.ends_on %} · {{ item.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ item.ends_on|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}</span>{% if not item.user %}<span class="ui-badge ui-tone-warning">{% translate "Will not receive alerts" %}</span>{% endif %}{% if can_update_records %}{% module_link "management:assignment-edit" %}<a href="{% scope_link %}{% url 'management:assignment-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+        <strong>{{ item.name }}</strong><span>{{ item.get_role_display }} · {{ item.registration|default:_("No enrollment") }} · {% if item.is_current %}{% translate "Active" %}{% elif item.is_scheduled %}{% translate "Scheduled" %}{% else %}{% translate "Inactive" %}{% endif %}{% if item.act_reference %} · {{ item.act_reference }}{% endif %}{% if item.starts_on or item.ends_on %} · {{ item.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ item.ends_on|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}</span>{% if not item.user %}<span class="ui-badge ui-tone-warning">{% translate "Will not receive alerts" %}</span>{% endif %}{% if can_update_records %}{% module_link "management:assignment-edit" %}<a href="{% scope_link %}{% url 'management:assignment-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% empty %}
       <p>{% translate "No one responsible." %}</p>
@@ -420,7 +420,7 @@
   <p>{% translate "This contract comprises the lots awarded to it." %}</p>
   {% for lot in procurement_lots %}
   <p>
-    <a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a> · {{ lot.awarded_on|date:"SHORT_DATE_FORMAT" }}</p>
+    {% if lot.pk in readable_lot_ids %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a>{% else %}{{ lot.procurement }} · {{ lot }}{% endif %} · {{ lot.awarded_on|date:"SHORT_DATE_FORMAT" }}</p>
   {% endfor %}
 </section>
 {% endif %}

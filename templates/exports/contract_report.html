@@ -38,8 +38,9 @@ figcaption { margin-bottom:6px; }
 .series-legend { margin:4px 0 0; font-size:11.5px; color:var(--ink-2); } .series-legend > span { margin-right:14px; }
 table.data { width:100%; border-collapse:collapse; background:var(--surface); font-size:12px; }
 table.data th { background:var(--brand); color:#fff; text-align:left; padding:5px 6px; font-weight:600; }
-table.data th.num { text-align:right; }
-table.data td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+table.data th.num { text-align:right; white-space:normal; }
+table.data td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:break-word; }
+table.data .code { overflow-wrap:anywhere; }
 table.data tbody tr:nth-child(even) { background:#f4f7f6; }
 table.data tfoot td { font-weight:bold; border-top:2px solid var(--brand); }
 .flag { color:#9b2226; font-weight:600; }
@@ -375,7 +376,7 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
       {% for row in report.rows %}
       <tr data-id="{{ row.id }}">
         <td>{{ row.number }}</td>
-        <td>{{ row.supplier }}{% if row.tax_id %}<br><small>{{ row.tax_id }}</small>{% endif %}
+        <td>{{ row.supplier }}{% if row.tax_id %}<br><small class="code">{{ row.tax_id }}</small>{% endif %}
         </td>
         <td>{{ row.object }}</td>
         <td>{{ row.unit }}</td>
@@ -387,7 +388,7 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
         <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
         <td>{{ row.managers|join:"; "|default:"—" }}</td>
         <td>{{ row.reviewers|join:"; "|default:"—" }}</td>
-        <td>{{ row.procurement_process|default:"—" }}{% if row.payment_process %}<br><small>{{ row.payment_process }}</small>{% endif %}
+        <td class="code">{{ row.procurement_process|default:"—" }}{% if row.payment_process %}<br><small>{{ row.payment_process }}</small>{% endif %}
         </td>
       </tr>
       {% empty %}

@@ -179,7 +179,7 @@ FIELD_LABELS = {
     "tax_country": gettext_lazy("Issuing country"),
     "code": gettext_lazy("Code"),
     "communication_plan": gettext_lazy("Communication plan"),
-    "compliance_score": "Compliance (1–5)",
+    "compliance_score": gettext_lazy("Compliance (1–5)"),
     "contract": gettext_lazy("Contract"),
     "contracts": gettext_lazy("Contracts"),
     "corrective_actions": gettext_lazy("Remedial actions"),
@@ -194,7 +194,7 @@ FIELD_LABELS = {
     "direction": gettext_lazy("Target direction"),
     "document_url": gettext_lazy("Document address"),
     "due_date": gettext_lazy("Time limit"),
-    "email": "E-mail",
+    "email": gettext_lazy("E-mail"),
     "enabled": gettext_lazy("Active"),
     "end_date": gettext_lazy("End date"),
     "entry_type": gettext_lazy("Entry type"),
@@ -223,7 +223,7 @@ FIELD_LABELS = {
     "led_by": gettext_lazy("Exercise lead"),
     "legal_name": gettext_lazy("Legal name"),
     "lifecycle": gettext_lazy("Lifecycle"),
-    "likelihood": "Probability (1–5)",
+    "likelihood": gettext_lazy("Probability (1–5)"),
     "measurements": gettext_lazy("Measurements approved"),
     "management_level": gettext_lazy("Management level"),
     "name": gettext_lazy("Name"),
@@ -263,9 +263,9 @@ FIELD_LABELS = {
     "process_reference": gettext_lazy("Case reference"),
     "processes": gettext_lazy("Processes"),
     "procurement_process": gettext_lazy("Procurement reference"),
-    "progress_percent": "Progress (%)",
+    "progress_percent": gettext_lazy("Progress (%)"),
     "purpose": gettext_lazy("Purpose"),
-    "quality_score": "Quality (1–5)",
+    "quality_score": gettext_lazy("Quality (1–5)"),
     "rationale": gettext_lazy("Reason"),
     "recommendation": gettext_lazy("Recommendation for acceptance"),
     "recovery_procedure": gettext_lazy("Recovery procedure"),
@@ -281,8 +281,8 @@ FIELD_LABELS = {
     "residual_probability": gettext_lazy("Residual probability (1–5)"),
     "response": gettext_lazy("Risk response"),
     "role": gettext_lazy("Role"),
-    "rpo_hours": "RPO (hours)",
-    "rto_hours": "RTO (hours)",
+    "rpo_hours": gettext_lazy("RPO (hours)"),
+    "rto_hours": gettext_lazy("RTO (hours)"),
     "scheduled_for": gettext_lazy("Planned date"),
     "sequence": gettext_lazy("Sequence"),
     "service": gettext_lazy("Service"),
@@ -307,10 +307,10 @@ FIELD_LABELS = {
     "summary": gettext_lazy("Summary"),
     "supplier": gettext_lazy("Supplier"),
     "support_contact": gettext_lazy("Support contact"),
-    "support_score": "Support (1–5)",
+    "support_score": gettext_lazy("Support (1–5)"),
     "sync_interval_minutes": gettext_lazy("Synchronization interval (minutes)"),
     "target": gettext_lazy("Destination"),
-    "target_date": "Target date",
+    "target_date": gettext_lazy("Target date"),
     "target_description": gettext_lazy("Expected result"),
     "target_nodes": gettext_lazy("Processes, services, products, applications, CIs or contracts affected"),
     "target_value": gettext_lazy("Target value"),
@@ -352,7 +352,6 @@ FIELD_LABELS = {
     "presentation": gettext_lazy("Presentation"),
     "previous_plan_results": gettext_lazy("Results of the previous plan"),
     "risk": gettext_lazy("Risk of the plan"),
-    "scope": gettext_lazy("Coverage"),
     "alignment_rationale": gettext_lazy("General justification of alignment"),
     "strategic_plan_revision": gettext_lazy("Approved revision of the IT strategic plan"),
     "template": gettext_lazy("Template"),
@@ -713,7 +712,6 @@ FIELD_DESCRIPTIONS = {
         "Evaluate deliveries, goals, pending items and learning from previous planning."
     ),
     "risk": gettext_lazy("Select the risk of the plan whose situation will be updated during this period."),
-    "scope": gettext_lazy("Indicate whether the cycle covers the entire institution or only selected units."),
     "alignment_rationale": (
         gettext_lazy(
             "Contextualize alignment; structured links with organizational objectives are registered separately."
@@ -3134,6 +3132,12 @@ class GLPIConnectionForm(StyledModelForm):
 
 
 class PlanningCycleForm(StyledModelForm):
+    # Other models also have a "scope" (a charter, an authorization); this text is the cycle's.
+    field_descriptions = {
+        "scope": gettext_lazy(
+            "Indicate whether the cycle covers the entire institution or only selected units."
+        )
+    }
     plan_organization = forms.ChoiceField(
         label=gettext_lazy("Plan organization"),
         choices=[

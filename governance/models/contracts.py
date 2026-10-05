@@ -506,9 +506,7 @@ class Contract(TimeStampedUUIDModel):
     def recalculate(self) -> None:
         instruments = list(self.instruments.all())
         valued = [item for item in instruments if item.value is not None]
-        dated = [
-            item for item in instruments if item.end_date and item.instrument_type != InstrumentType.APOSTILLE
-        ]
+        dated = [item for item in instruments if item.end_date]
         latest_valued = max(
             valued,
             key=lambda item: (
@@ -602,6 +600,10 @@ class ContractAssignment(TimeStampedUUIDModel):
             and (not self.ends_on or self.ends_on >= today)
         )
 
+    def is_scheduled(self, on=None) -> bool:
+        """Designated, but the designation starts later."""
+        return self.active and bool(self.starts_on) and self.starts_on > (on or timezone.localdate())
+
     class Meta:
         verbose_name = gettext_lazy("Contract assignment")
         verbose_name_plural = gettext_lazy("Contract assignments")
@@ -646,10 +648,17 @@ class ContractInstrument(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["contract", "instrument_type", "sequence"], name="uniq_contract_instrument_seq"
-            )
+            ),
+            # An administrative change formalizes e.g. a price adjustment: it has no end and never sets the term.
+            models.CheckConstraint(
+                condition=~models.Q(instrument_type="APOSTILLE") | models.Q(end_date__isnull=True),
+                name="apostille_without_end_date",
+            ),
         ]
 
     def clean(self) -> None:
+        if self.instrument_type == InstrumentType.APOSTILLE and self.end_date:
+            raise ValidationError({"end_date": gettext("An administrative change has no end date.")})
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": gettext("The end date cannot precede the initial date.")})
         if self.instrument_type == InstrumentType.ORIGINAL and self.sequence != 0:

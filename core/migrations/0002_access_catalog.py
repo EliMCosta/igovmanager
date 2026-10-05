@@ -3421,6 +3421,7 @@ ROLES = {
             "governance.supplier-evaluations.reassign",
             "governance.supplier-evaluations.review",
             "governance.supplier-evaluations.update",
+            "management.acquisition-catalogs.read",
             "management.tasks.assign",
             "management.tasks.create",
             "management.tasks.execute",

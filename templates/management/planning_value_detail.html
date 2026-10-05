@@ -110,9 +110,11 @@
   {% endif %}{% for allocation in allocations %}
   <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% translate "Remove" %}</button></form>{% endif %}
   </p>
-  {% empty %}
+  {% empty %}{% if not hidden_allocations %}
   <p>{% translate "No approved allocation linked." %}</p>
-  {% endfor %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% translate "Allocate approved procurement scope" %}</a>{% endif %}
+  {% endif %}{% endfor %}{% if hidden_allocations %}
+  <p>{% blocktranslate count counter=hidden_allocations %}{{ counter }} approved allocation belongs to a technical assessment outside your access.{% plural %}{{ counter }} approved allocations belong to technical assessments outside your access.{% endblocktranslate %}</p>
+  {% endif %}{% if can_organize_lots %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-allocation-create' record.pk %}{% endscope_link %}">{% translate "Allocate approved procurement scope" %}</a>{% endif %}
 </section>
 <section class="panel mt-4">
   <div class="panel-heading">

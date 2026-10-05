@@ -192,6 +192,7 @@ def test_assignment_validity_drives_quality_alerts_and_exports(contract_case, ac
         ends_on=today + timedelta(days=ends) if ends is not None else None,
     )
     assert assignment.is_current() == current
+    assert assignment.is_scheduled() == (starts == 1)  # Shown as scheduled, not inactive.
     assert contract.assignments.current().exists() == current
     assert ("manager" not in contract.quality_issues()) == current
     prefetched = Contract.objects.prefetch_related("assignments").get(pk=contract.pk)

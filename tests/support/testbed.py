@@ -63,10 +63,11 @@ PANEL_COLUMNS = {
         for n in range(1, 5)
         for prefix, suffix in (("INICIAL", "start_date"), ("FINAL", "end_date"), ("VALOR", "value"))
     },
+    # Administrative changes have no end date, so the panel's "FINAL nºA" cells are not imported.
     **{
         f"{prefix} {n}ºA": f"amendment_{n}_{suffix}"
         for n in range(1, 3)
-        for prefix, suffix in (("INICIAL", "start_date"), ("FINAL", "end_date"), ("VALOR", "value"))
+        for prefix, suffix in (("INICIAL", "start_date"), ("VALOR", "value"))
     },
 }
 PANEL_STATUS = {

@@ -539,3 +539,55 @@ def test_service_work_needs_a_new_urgent_decision_after_delivery_scope_changes(p
     transition_task(actor=actor, task=request.triage_task, action="start")
     request.triage_task.refresh_from_db()
     assert request.triage_task.status == "IN_PROGRESS"
+
+
+def test_planning_manager_classifies_a_decomposed_action(planning_case, user_factory):
+    from core.models import Role
+    from tests.support.planning_workspace import add_team_member
+
+    _, _, cycle, _, _, _, action = planning_case
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    add_team_member(cycle, manager, "COORDINATOR")
+    cloud = m.ReferenceValue.objects.get(kind="INITIATIVE_TYPE", code="INFRASTRUCTURE_CLOUD")
+    action = solutions.save_action(manager, action, {"initiative_type": cloud})
+    assert action.initiative_type == cloud
+
+
+def test_complete_assessment_leads_to_its_target_scenario_and_back(planning_case, client):
+    from core.models import Role, RoleAssignment
+    from governance.services import architecture as arch
+
+    actor, _, _, _, need, revision, action = planning_case
+    RoleAssignment.objects.get_or_create(user=actor, role_id=Role.SERVICE_ARCHITECT, unit=need.unit)
+    m.PlanningSolution.objects.filter(pk=action.solution_id).update(analysis_level="COMPLETE")
+    m.ArchitectureScenario.objects.filter(plan_revision=revision).delete()
+    client.force_login(actor)
+    assess = (
+        reverse("management:planning-assessment-create", args=[revision.pk])
+        + f"?solution={action.solution_id}"
+    )
+    page = client.get(assess)
+    link = next(link["url"] for link in page.context["heading_links"])
+    create = client.get(link)
+    assert create.context["form"].initial["plan_revision"] == str(revision.pk)
+    from tests.support.architecture import element
+
+    arch.verify(actor, element(actor, need.unit), "Current platform verified")
+    baseline = arch.capture(actor, need.unit, "Scenario baseline")
+    response = client.post(
+        link,
+        {
+            "unit": need.unit.pk,
+            "owner": actor.pk,
+            "title": "Target for the assessment",
+            "visibility": "INTERNAL",
+            "baseline": baseline.pk,
+            "plan_revision": revision.pk,
+            "target_description": "Redundant platform",
+            "gaps": "Single server",
+            "transition_strategy": "Parallel run, then retire",
+        },
+    )
+    assert response.status_code == 302 and response.url.startswith(assess)  # Back to the assessment.
+    scenario = m.ArchitectureScenario.objects.get(title="Target for the assessment")
+    assert list(client.get(assess).context["form"].fields["scenario"].queryset) == [scenario]

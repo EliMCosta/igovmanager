@@ -10,6 +10,7 @@ from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
@@ -209,7 +210,11 @@ def workspace(request, kind="elements"):
                 controls=[
                     search_filter("q", _("Search"), query),
                     *([choice_filter("domain", _("Domain"), domain, domains)] if kind == "elements" else []),
-                    *([choice_filter("pending", _("Status"), pending, pending_choices)] if kind in {"elements", "relations"} else []),
+                    *(
+                        [choice_filter("pending", _("Status"), pending, pending_choices)]
+                        if kind in {"elements", "relations"}
+                        else []
+                    ),
                 ],
                 active_labels=[
                     _("search: “{value0}”").format(value0=query) if query else None,
@@ -236,6 +241,14 @@ def edit(request, kind, pk=None):
     if pk:
         service.require(request.user, item)
     form = record_form(model, request.user, request.POST or None, instance=item)
+    # A solution assessment links here to create its target scenario and expects to come back.
+    back = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, {request.get_host()}, require_https=request.is_secure()):
+        back = ""
+    if not pk:
+        for name in ("plan_revision", "unit"):
+            if name in form.fields and request.GET.get(name):
+                form.initial[name] = request.GET[name]
     if request.method == "POST" and form.is_valid():
         try:
             values = form.cleaned_data.copy()
@@ -252,11 +265,11 @@ def edit(request, kind, pk=None):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            return redirect(url(kind, item.pk))
+            return redirect(back or url(kind, item.pk))
     return render(
         request,
         "management/form.html",
-        {"title": title, "form": form, "item": item, "kind": kind, "cancel_url": url(kind, pk)},
+        {"title": title, "form": form, "item": item, "kind": kind, "cancel_url": back or url(kind, pk)},
     )
 
 

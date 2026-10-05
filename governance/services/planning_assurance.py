@@ -108,6 +108,10 @@ def related(actor, model):
         return arch.related(actor, model)
     if model in {m.PlanningDemand, m.PlanningSolutionOption, m.PlanningProcurement}:
         return visible(actor, model)
+    if model is m.ReferenceValue:
+        # Managed selection lists are a shared catalog: the referencing model checks the list kind and
+        # forms offer only active values, while a record keeps the value it already has.
+        return model.objects.all()
     from governance.service_management_api import related_queryset
 
     return related_queryset(actor, model)
@@ -670,6 +674,13 @@ def _action_in_force(action):
     )
 
 
+def approved_procurement_scope(assessment):
+    """The acquisition scope the technical assessment authorized."""
+    if assessment.conclusion in {"EXISTING", "ADAPT"}:
+        return assessment.complementary_scope
+    return assessment.procurement_scope
+
+
 def procurement_issues(procurement):
     from governance.services.contracts import uncovered_committed
 
@@ -715,11 +726,7 @@ def procurement_issues(procurement):
                 issues.append(_("Limit the acquisition to the approved complementary scope."))
         if assessment.option.approach == "NO_CHANGE":
             issues.append(_("The approved solution does not authorize procurement."))
-        approved_scope = (
-            assessment.complementary_scope
-            if assessment.conclusion in {"EXISTING", "ADAPT"}
-            else assessment.procurement_scope
-        )
+        approved_scope = approved_procurement_scope(assessment)
         if not approved_scope.strip() or row.scope.strip() != approved_scope.strip():
             issues.append(
                 _("The acquisition must match the scope explicitly approved in the technical assessment.")

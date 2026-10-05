@@ -22,6 +22,7 @@ from governance.models import (
     ExportRequest,
     ImportBatch,
     ImportRowStatus,
+    InstrumentType,
 )
 from governance.services.exports import generate_export
 from governance.services.imports import (
@@ -497,6 +498,36 @@ def test_import_upload_page_shows_template_link_and_columns_table(client, user_f
     body = response.content.decode()
     assert reverse("management:import-template") in body
     assert "supplier_name" in body
+
+
+@pytest.mark.django_db
+def test_import_keeps_the_renewal_decision_of_a_row_whose_addendum_extends_the_term(unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    content = (
+        b"number;year;supplier_name;object;unit;renewal_decision;renewal_started;start_date;end_date;value;"
+        b"addendum_1_start_date;addendum_1_end_date;addendum_1_value\n"
+        b"EXT-1;2026;Supplier A;Service;TIC;WILL_NOT_RENEW;TRUE;2026-01-01;2026-12-31;100;"
+        b"2027-01-01;2027-12-31;110\n"
+    )
+    confirm_import(stage_csv(content, "a.csv", admin))
+    contract = Contract.objects.get()
+    assert (contract.current_end_date, contract.renewal_decision) == (date(2027, 12, 31), "WILL_NOT_RENEW")
+    assert contract.renewal_started_at == timezone.localdate()
+
+
+@pytest.mark.django_db
+def test_import_records_an_administrative_change_without_end_date(unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    content = (
+        b"number;year;supplier_name;object;unit;start_date;end_date;value;"
+        b"amendment_1_start_date;amendment_1_end_date;amendment_1_value\n"
+        b"ADJ-1;2026;Supplier A;Service;TIC;2026-01-01;2026-12-31;100;2026-06-01;2028-12-31;108\n"
+    )
+    confirm_import(stage_csv(content, "a.csv", admin))
+    contract = Contract.objects.get()
+    apostille = contract.instruments.get(instrument_type=InstrumentType.APOSTILLE)
+    assert (apostille.start_date, apostille.end_date, apostille.value) == (date(2026, 6, 1), None, 108)
+    assert (contract.current_end_date, contract.current_value) == (date(2026, 12, 31), 108)
 
 
 @pytest.mark.django_db

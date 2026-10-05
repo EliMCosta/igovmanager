@@ -7250,7 +7250,7 @@ msgid "Baseline performance or measurement gaps"
 msgstr "Desempenho inicial ou lacunas de medição"
 
 msgid "Target date"
-msgstr "Data- Alvo"
+msgstr "Data-alvo"
 
 msgid "Target value"
 msgstr "Valor da meta"
@@ -12000,7 +12000,7 @@ msgid "RTO (hours)"
 msgstr "RTO (horas)"
 
 msgid "RPO (hours)"
-msgstr "OPR (horas)"
+msgstr "RPO (horas)"
 
 msgid "Select a business or technical service."
 msgstr "Selecione um serviço de negócio ou técnico."
@@ -20227,7 +20227,7 @@ msgid "Goals"
 msgstr "Metas"
 
 msgid "Milestones"
-msgstr "Micronia"
+msgstr "Marcos"
 
 msgid "Staff"
 msgstr "Pessoal"
@@ -39058,3 +39058,48 @@ msgstr "Incorporar objetivo estratégico de TI"
 
 msgid "Open strategic IT objective"
 msgstr "Consultar objetivo estratégico de TI"
+
+msgid "Triage"
+msgstr "Triagem"
+
+msgid "Triage rationale"
+msgstr "Fundamentação da triagem"
+
+msgid "Triage task"
+msgstr "Tarefa de triagem"
+
+msgid "Migration cost"
+msgstr "Custo de migração"
+
+msgid "Retirement cost"
+msgstr "Custo de desativação"
+
+msgid "The award date cannot be in the future."
+msgstr "A data da adjudicação não pode estar no futuro."
+
+#, python-format
+msgid "%(counter)s approved allocation belongs to a technical assessment outside your access."
+msgid_plural "%(counter)s approved allocations belong to technical assessments outside your access."
+msgstr[0] "%(counter)s alocação aprovada pertence a um parecer técnico fora do seu acesso."
+msgstr[1] "%(counter)s alocações aprovadas pertencem a pareceres técnicos fora do seu acesso."
+
+msgid "Lots awaiting award"
+msgstr "Lotes aguardando adjudicação"
+
+msgid "Procurements under supplier selection in your units. Award each lot to an existing contract or create the contract from the lot."
+msgstr "Contratações em seleção do fornecedor nas suas unidades. Adjudique cada lote a um contrato existente ou crie o contrato a partir do lote."
+
+msgid "Lot {value0} · {value1} · {value2}"
+msgstr "Lote {value0} · {value1} · {value2}"
+
+msgid "Leave blank to use the acquisition scope approved in the assessment."
+msgstr "Deixe em branco para usar o escopo de aquisição aprovado no parecer."
+
+msgid "A complete analysis of a change needs a target scenario of this plan revision in Enterprise architecture."
+msgstr "A análise completa de uma mudança precisa de um cenário pretendido desta revisão do plano na Arquitetura Empresarial."
+
+msgid "Create the target scenario"
+msgstr "Criar o cenário pretendido"
+
+msgid "An administrative change has no end date."
+msgstr "O apostilamento não tem data final."

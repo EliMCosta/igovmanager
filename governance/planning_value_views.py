@@ -1,5 +1,7 @@
 """Demands and outcomes workspace using the existing management form components."""
 
+from datetime import date
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,6 +17,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.localization import format_date
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.unit_scope import authorization_only
@@ -44,6 +47,14 @@ FIELD_LABELS = {
     "annual_running_cost": gettext_lazy("Annual running cost"),
     "fiscal_year": gettext_lazy("Fiscal year"),
     "contract": gettext_lazy("Contract"),
+    "triage": gettext_lazy("Triage"),
+    "triage_reason": gettext_lazy("Triage rationale"),
+    "triage_task": gettext_lazy("Triage task"),
+    "triage_improvement": gettext_lazy("Service improvement"),
+    "triage_project": gettext_lazy("Existing initiative"),
+    "triage_service": gettext_lazy("Responsible service"),
+    "migration_cost": gettext_lazy("Migration cost"),
+    "retirement_cost": gettext_lazy("Retirement cost"),
 }
 
 
@@ -325,6 +336,10 @@ def detail(request, kind, pk):
             value = _("Restricted")
         elif field.choices:
             value = getattr(record, "get_" + field.name + "_display")()
+        elif isinstance(value, bool):
+            value = _("Yes") if value else _("No")
+        elif isinstance(value, date):
+            value = format_date(value)
         if (
             kind == "needs"
             and field.name == "triage"
@@ -356,6 +371,8 @@ def detail(request, kind, pk):
         context["allocations"] = record.allocations.filter(
             assessment__in=planning_assurance.visible_assessments(request.user)
         ).select_related("action", "assessment", "budget_item")
+        # Allocations whose assessment the user may not read stay hidden, but not unmentioned.
+        context["hidden_allocations"] = record.allocations.count() - len(context["allocations"])
         context["lots"] = list(record.lots.select_related("contract"))
         # Planning access does not grant access to the awarded contracts.
         contracts = set(
@@ -523,8 +540,13 @@ def command(request, pk, operation):
 
 @login_required
 def lot_command(request, pk, operation):
-    lot = get_object_or_404(services.visible(request.user, m.ProcurementLot), pk=pk)
-    services.require(request.user, lot)
+    # The contracts area awards lots of its units without access to the procurement itself.
+    awarding = operation == "award" and services.awardable_lots(request.user).filter(pk=pk).exists()
+    lots = m.ProcurementLot.objects.all() if awarding else services.visible(request.user, m.ProcurementLot)
+    lot = get_object_or_404(lots.select_related("procurement"), pk=pk)
+    if not awarding:
+        services.require(request.user, lot)
+    planning_view = services.visible(request.user, m.ProcurementLot).filter(pk=lot.pk).exists()
     heading_links = []
     initial = {}
     if operation == "award":
@@ -564,13 +586,30 @@ def lot_command(request, pk, operation):
                 services.close_lot(request.user, lot, **form.cleaned_data)
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
+        except PermissionDenied as exc:
+            # Awarding copies the lot's classified items, which also needs acquisition catalog access.
+            form.add_error(None, str(exc) or _("You do not have permission for this action in this unit."))
         else:
             messages.success(request, _("Decision recorded."))
-            return redirect(url("procurements", lot.procurement_id))
+            if planning_view:
+                return redirect(url("procurements", lot.procurement_id))
+            return redirect("management:contract-detail", pk=form.cleaned_data["contract"].pk)
+    if operation == "award":
+        context_line = _("Lot {value0} · {value1} · {value2}").format(
+            value0=lot.number, value1=lot.title, value2=lot.procurement.title
+        )
+    else:
+        context_line = ""
     return render(
         request,
         "management/form.html",
-        {"title": title, "form": form, "cancel_url": url("lots", lot.pk), "heading_links": heading_links},
+        {
+            "title": title,
+            "description": context_line,
+            "form": form,
+            "cancel_url": url("lots", lot.pk) if planning_view else reverse("management:contract-list"),
+            "heading_links": heading_links,
+        },
     )
 
 

@@ -220,7 +220,9 @@ def _decimal(value: Any) -> str | None:
         ) from exc
 
 
-def _instrument(data: dict[str, Any], instrument_type: str, sequence: int, labels: tuple[str, str, str]):
+def _instrument(
+    data: dict[str, Any], instrument_type: str, sequence: int, labels: tuple[str, str | None, str]
+):
     values = []
     errors = []
     for label, convert in zip(labels, (_date, _date, _decimal), strict=True):
@@ -315,7 +317,8 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
                 raw,
                 InstrumentType.APOSTILLE,
                 sequence,
-                (f"{ordinal}_start_date", f"{ordinal}_end_date", f"{ordinal}_value"),
+                # An administrative change (e.g. price adjustment) takes effect from a date and has no end.
+                (f"{ordinal}_start_date", None, f"{ordinal}_value"),
             )
         )
     instruments = [item for item in instruments if item]
@@ -541,6 +544,25 @@ def stage_csv(content: bytes, filename: str, user) -> ImportBatch:
     return _populate_staging(batch, content)
 
 
+def _apply_row_renewal(contract: Contract, data: dict[str, Any]) -> None:
+    """The row's renewal cells describe the term its instruments end on, so they apply after them:
+    each saved instrument that extends the term opens a new cycle and resets the decision."""
+    contract.refresh_from_db(fields=["renewal_decision", "renewal_evaluation", "renewal_started_at"])
+    fields = []
+    if data["renewal_decision"] and data["renewal_decision"] != contract.renewal_decision:
+        contract.renewal_decision = data["renewal_decision"]
+        contract.renewal_evaluation = None
+        fields += ["renewal_decision", "renewal_evaluation"]
+    if data["renewal_started"] is False and contract.renewal_started_at:
+        contract.renewal_started_at = None
+        fields.append("renewal_started_at")
+    elif data["renewal_started"] and not contract.renewal_started_at:
+        contract.renewal_started_at = timezone.localdate()
+        fields.append("renewal_started_at")
+    if fields:
+        contract.save(update_fields=[*fields, "updated_at"])
+
+
 @bounded_import
 @transaction.atomic
 def confirm_import(batch: ImportBatch) -> ImportBatch:
@@ -598,15 +620,6 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
         }
         if data["status"]:
             defaults["status"] = data["status"]
-        if data["renewal_decision"] and data["renewal_decision"] != getattr(
-            existing, "renewal_decision", None
-        ):
-            defaults["renewal_decision"] = data["renewal_decision"]
-            defaults["renewal_evaluation"] = None
-        if data["renewal_started"] is False:
-            defaults["renewal_started_at"] = None
-        elif data["renewal_started"] and not getattr(existing, "renewal_started_at", None):
-            defaults["renewal_started_at"] = timezone.localdate()
         contract, _ = Contract.objects.update_or_create(**lookup, defaults=defaults)
         if data["manager"]:
             ContractAssignment.objects.update_or_create(
@@ -634,6 +647,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                 },
             )
         contract.recalculate()
+        _apply_row_renewal(contract, data)
         row.contract = contract
         row.status = ImportRowStatus.IMPORTED
         row.save(update_fields=["contract", "status"])

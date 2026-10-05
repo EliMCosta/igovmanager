@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Conclude procurement lots" processRef="Process_procurement-flow-award" />
   </bpmn:collaboration>
   <bpmn:process id="Process_procurement-flow-award" isExecutable="false">
-    <bpmn:documentation>During SELECTION choose an active contract in an eligible demand unit, validate supplier and current item classifications, and record the award reason and date. Record FAILED, DESERTED or CANCELLED with a reason. Failed or deserted lots must be in supplier selection; procurement conclusion follows its lot outcomes.</bpmn:documentation>
+    <bpmn:documentation>During SELECTION planning or the contracts area of an award unit picks an active contract, validates supplier and item classifications, and records reason and past date. Record FAILED, DESERTED or CANCELLED with a reason. Failed or deserted lots must be in supplier selection; procurement conclusion follows its lot outcomes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Procurement manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -19,7 +19,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_procurement_flow_award_award" name="Award a lot to a contract">
-      <bpmn:documentation>During SELECTION choose an active contract in an eligible demand unit, validate supplier and current item classifications, and record the award reason and date.</bpmn:documentation>
+      <bpmn:documentation>During SELECTION planning or the contracts area of an award unit picks an active contract, validates supplier and item classifications, and records reason and past date.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>

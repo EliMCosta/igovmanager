@@ -90,6 +90,7 @@ from governance.models import (
     InstitutionalObjectiveVersion,
     ITProcess,
     MeasurementState,
+    MonitoringCadence,
     PerformanceIndicator,
     PlanningAction,
     PlanningActionUpdate,
@@ -145,6 +146,7 @@ from governance.models import (
 from governance.planning_value_models import PlanningResourceEnvelope, PlanningStrategicReference
 from governance.services.objectives import objective_catalog
 from governance.services.planning import (
+    cadence_months,
     carry_over_action_updates,
     clone_annual_cycle,
     close_need_campaign,
@@ -842,8 +844,13 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         form.fields["governance_risks"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     if "indicator" in form.fields:
         current_indicator_id = getattr(form.instance, "indicator_id", None)
+        # An indicator measured at the plan's cadence or a multiple of it (an annual index in a
+        # quarterly plan) is due only in some periods; the model enforces the same rule.
+        cadence = cadence_months(parent.plan.cycle.monitoring_cadence)
         indicators = PerformanceIndicator.objects.filter(
-            periodicity=parent.plan.cycle.monitoring_cadence,
+            periodicity__in=[
+                value for value in MonitoringCadence.values if cadence_months(value) % cadence == 0
+            ],
         ).filter(Q(active=True) | Q(pk=current_indicator_id))
         if parent.plan.kind == ICTPlanKind.STRATEGIC:
             indicators = indicators.filter(management_level=IndicatorManagementLevel.STRATEGIC)

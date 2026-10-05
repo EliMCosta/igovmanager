@@ -28,6 +28,7 @@ from core.list_filters import (
     search_filter,
 )
 from core.models import CapabilityCode, OrganizationUnit
+from core.module_access import current_availability
 from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
@@ -194,6 +195,11 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             "filter_summary_format": "currency",
             "has_filter_summary": bool(query or focus or state or horizon),
             "can_export": can_export(request.user, "CONTRACTS"),
+            "awardable_lots": (
+                planning_value.awardable_lots(request.user).select_related("procurement")
+                if current_availability().allows(("planning-cycles",))
+                else ()
+            ),
             **status_tabs,
             **filters,
         },
@@ -216,9 +222,12 @@ def _lot_for_contract(request: HttpRequest):
     lot_pk = request.GET.get("lot", "").strip()
     if not lot_pk:
         return None
+    lots = planning_value.visible(request.user, value_models.ProcurementLot) | planning_value.awardable_lots(
+        request.user
+    )
     try:
         return (
-            planning_value.visible(request.user, value_models.ProcurementLot)
+            lots.distinct()
             .select_related("procurement__demand")
             .filter(state=value_models.ProcurementLot.State.OPEN)
             .get(pk=lot_pk)
@@ -228,10 +237,11 @@ def _lot_for_contract(request: HttpRequest):
 
 
 def _can_award_with(user, lot, contract) -> bool:
-    try:
-        planning_value.require(user, lot)
-    except PermissionDenied:
-        return False
+    if not planning_value.awardable_lots(user).filter(pk=lot.pk).exists():
+        try:
+            planning_value.require(user, lot)
+        except PermissionDenied:
+            return False
     return planning_value.award_contracts(user, lot).filter(pk=contract.pk).exists()
 
 
@@ -363,9 +373,15 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "quality_issues": contract.quality_issues(),
             "can_view_supplier": can_view_supplier,
             "can_propose_need": planning_value.can_refer(request.user, contract, "source_contract"),
-            "procurement_lots": planning_value.visible(request.user, ProcurementLot)
-            .filter(contract=contract)
-            .select_related("procurement"),
+            # The lots awarded to this contract belong to its record, with or without planning access.
+            "procurement_lots": ProcurementLot.objects.filter(contract=contract).select_related(
+                "procurement"
+            ),
+            "readable_lot_ids": set(
+                planning_value.visible(request.user, ProcurementLot)
+                .filter(contract=contract)
+                .values_list("pk", flat=True)
+            ),
             "close_warnings": close_contract_warnings(contract) if not contract.is_closed else [],
             "close_targets": [(ContractStatus.CLOSED, gettext("Close contract"), True)],
             "close_url": reverse("management:contract-close", args=[contract.pk]),

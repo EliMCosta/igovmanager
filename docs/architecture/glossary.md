@@ -96,7 +96,7 @@ English source strings were machine-translated and are full of false friends (fo
 | Public service | Serviço público | Servicio público | Service in the Service Charter (Carta de Serviços). |
 | Committed | Empenhado | Comprometido | Budget already committed/encumbered, not "promised". |
 | Addendum | Aditivo | Adenda | Bilateral contract modification; can change term and value. |
-| Administrative change | Apostilamento | Modificación administrativa | Unilateral record (e.g. price adjustment) that never changes the term. Stored code `APOSTILLE`. |
+| Administrative change | Apostilamento | Modificación administrativa | Unilateral record (e.g. price adjustment) that takes effect from a date, has no end date and never changes the term. Stored code `APOSTILLE`. |
 | Deduction | Glosa | Deducción | Amount withheld from a period's payment after a performance review; never "glosa" in English source. |
 | Task pool | Fila de tarefas | Bolsa de tareas | Unclaimed work available to an eligible role/capability population. |
 | Revision | Revisão | Revisión | A plan/document revision (not the generic "Review" action or the `REVIEW` work state). |

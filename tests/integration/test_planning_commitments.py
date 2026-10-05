@@ -179,6 +179,21 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         periodicity=IndicatorPeriodicity.MONTHLY,
         calculation_method="Monthly calculation.",
     )
+    annual_index = PerformanceIndicator.objects.create(
+        code="IND-ANNUAL-INDEX",
+        name="Annual index measured in some periods",
+        description="Annual index in a plan with a shorter cadence.",
+        unit=None,
+        owner=manager,
+        objective=objective.objective,
+        unit_of_measure=commitment.indicator.unit_of_measure,
+        management_level=IndicatorManagementLevel.STRATEGIC,
+        nature=IndicatorNature.OUTCOME,
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("90"),
+        periodicity=IndicatorPeriodicity.ANNUAL,
+        calculation_method="Annual calculation.",
+    )
     with pytest.raises(ValidationError, match="periodicity of the indicator"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=revision,
@@ -305,9 +320,10 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         )
     )
     assert edit_page.status_code == 200
-    assert commitment.indicator_id in {
-        item.pk for item in edit_page.context["form"].fields["indicator"].queryset
-    }
+    offered = {item.pk for item in edit_page.context["form"].fields["indicator"].queryset}
+    assert commitment.indicator_id in offered
+    # The plan cadence or a multiple of it, matching the model rule.
+    assert annual_index.pk in offered and wrong_cadence.pk not in offered
     commitment.indicator.active = True
     commitment.indicator.save(update_fields=["active"])
 

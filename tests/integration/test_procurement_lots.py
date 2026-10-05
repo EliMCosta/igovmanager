@@ -252,6 +252,8 @@ def test_awarded_lots_create_contract_items_and_sync_phases(allocated, unit, cli
     assert AuditEvent.objects.filter(
         action="WORKFLOW_UPDATE", object_id=str(record.pk), metadata={"from": "PLANNED", "to": "SELECTION"}
     ).exists()
+    with pytest.raises(ValidationError, match="cannot be in the future"):
+        value.award_lot(manager, first, shared, "Best bid", timezone.localdate() + timedelta(days=1))
     client.force_login(manager)
     command = reverse("management:planning-lot-command", args=[first.pk, "award"])
     assert client.get(command).status_code == 200
@@ -417,3 +419,87 @@ def test_award_units_include_subordinates_and_bind_the_service(allocated, unit, 
     )
     created = m.Contract.objects.get(number="88")
     assert response["Location"].startswith(reverse("management:contract-detail", args=[created.pk]))
+
+
+def test_procurement_page_mentions_allocations_outside_access(allocated, client, user_factory):
+    _, record, *_ = allocated
+    reader = user_factory(role=Role.GOVERNANCE_MANAGER)  # Not on the cycle team: assessments stay hidden.
+    client.force_login(reader)
+    response = client.get(reverse("management:planning-value-detail", args=["procurements", record.pk]))
+    assert response.status_code == 200
+    assert not response.context["allocations"] and response.context["hidden_allocations"] == 1
+    assert (
+        "1 approved allocation belongs to a technical assessment outside your access."
+        in response.content.decode()
+    )
+
+
+def test_contracts_area_awards_a_lot_without_planning_access(allocated, unit, client, user_factory):
+    manager, record, first, planned, desk = allocated
+    lot_item(manager, first, desk, (planned, Decimal("4")))
+    value.save_record(manager, record, {"state": "SELECTION"})
+    clerk = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)  # No planning capability.
+    client.force_login(clerk)
+    command = reverse("management:planning-lot-command", args=[first.pk, "award"])
+    assert command in client.get(reverse("management:contract-list")).content.decode()
+    assert client.get(command).status_code == 200
+    created = client.post(
+        reverse("management:contract-create") + f"?lot={first.pk}",
+        {
+            "number": "77",
+            "year": "2026",
+            "supplier": contract(unit, "seed").supplier_id,
+            "unit": unit.pk,
+            "object": "Lots",
+            "status": "NORMAL",
+            "phase": "PROCUREMENT",
+            "renewal_decision": "UNDECIDED",
+        },
+    )
+    assert created.status_code == 302 and created.url.startswith(command), created
+    new = m.Contract.objects.get(number="77")
+    response = client.post(command, {"contract": new.pk, "reason": "Best bid"})
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("management:contract-detail", args=[new.pk]))
+    first.refresh_from_db()
+    assert first.state == "AWARDED" and new.acquisition_items.count() == 1
+    assert first.title in client.get(response.url).content.decode()  # Listed on its contract.
+    # Another unit's contracts area does not see the procurement's lots.
+    client.force_login(
+        user_factory(
+            role=Role.CONTRACT_MANAGER, unit=m.OrganizationUnit.objects.create(code="OTHER", name="Other")
+        )
+    )
+    assert client.get(command).status_code == 404
+
+
+def test_allocation_form_proposes_the_authorizing_assessment_and_scope(planning_case, client):
+    manager, *_, need, _, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    record = value.save_record(
+        manager,
+        m.PlanningProcurement(),
+        {
+            "demand": need.inventory_item,
+            "title": "Form allocation",
+            "fiscal_year": action.planned_start.year,
+            "pca_reference": "PCA-FORM",
+            "dfd_url": "https://example.org/dfd",
+            "external_url": "https://example.org/procurement",
+        },
+    )
+    client.force_login(manager)
+    url = reverse("management:planning-allocation-create", args=[record.pk])
+    form = client.get(url).context["form"]
+    budget_item = action.budget_items.get(fiscal_year=record.fiscal_year)
+    assert form.initial["assessment"] == assessment.pk and form.initial["budget_item"] == budget_item.pk
+    assert list(form.fields["assessment"].queryset) == [assessment]  # Only those of the procurement's needs.
+    # Not the shared texts of the planning cycle's "scope" or a financial entry's "amount".
+    assert "cycle" not in str(form.fields["scope"].description) and not form.fields["amount"].description
+    response = client.post(
+        url, {"assessment": assessment.pk, "budget_item": budget_item.pk, "amount": "1000"}
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert (
+        record.allocations.get().scope == assessment.procurement_scope
+    )  # Blank scope takes the approved one.

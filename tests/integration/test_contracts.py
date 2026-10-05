@@ -97,12 +97,35 @@ def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(
         instrument_type=InstrumentType.APOSTILLE,
         sequence=1,
         start_date=today - timedelta(days=10),
-        end_date=today + timedelta(days=400),
         value=Decimal("250.00"),
     )
     contract.refresh_from_db()
     assert contract.current_value == Decimal("250.00")
     assert contract.current_end_date == today + timedelta(days=500)
+    # Without the addendum the term falls back to the original.
+    contract.instruments.get(instrument_type=InstrumentType.ADDENDUM).delete()
+    contract.refresh_from_db()
+    assert contract.current_end_date == today + timedelta(days=30)
+
+
+@pytest.mark.django_db
+def test_administrative_change_has_no_end_date(contract):
+    from django.core.exceptions import ValidationError
+    from django.db import IntegrityError, transaction
+
+    apostille = ContractInstrument(
+        contract=contract,
+        instrument_type=InstrumentType.APOSTILLE,
+        sequence=1,
+        start_date=timezone.localdate(),
+        end_date=timezone.localdate() + timedelta(days=365),
+        value=Decimal("250.00"),
+    )
+    with pytest.raises(ValidationError) as error:
+        apostille.full_clean()
+    assert list(error.value.message_dict) == ["end_date"]
+    with pytest.raises(IntegrityError), transaction.atomic():
+        apostille.save()
 
 
 @pytest.mark.django_db

@@ -1,11 +1,13 @@
 """Planning-team assessment forms and procurement authorization allocations."""
 
+from urllib.parse import urlencode
 from uuid import UUID
 
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,6 +16,7 @@ from django.views.decorators.http import require_POST
 
 from core.localization import format_money
 from core.models import OrganizationUnit
+from core.permissions import has_action_capability
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
@@ -234,6 +237,26 @@ def edit(request, revision_pk, pk=None):
     form = assessment_form(request.user, request.POST or None, instance=item)
     form.fields["plan_revision"].disabled = True
     form.initial["plan_revision"] = revision.pk
+    # The target scenario belongs to this revision; offer to create it when a complete analysis lacks one.
+    scenarios = form.fields["scenario"].queryset.filter(plan_revision=revision)
+    form.fields["scenario"].queryset = scenarios
+    heading_links, description = [], ""
+    if not scenarios.exists() and not (item.solution_id and item.solution.analysis_level == "SIMPLIFIED"):
+        description = _(
+            "A complete analysis of a change needs a target scenario of this plan revision in Enterprise "
+            "architecture."
+        )
+        query = {"plan_revision": revision.pk, "next": request.get_full_path()}
+        unit = str(item.solution.unit_id) if item.solution_id else None
+        if unit:
+            query["unit"] = unit
+        if has_action_capability(request.user, arch.CAP, "create", unit_id=unit):
+            heading_links.append(
+                {
+                    "url": f"{reverse('management:architecture-create', args=['scenarios'])}?{urlencode(query)}",
+                    "label": _("Create the target scenario"),
+                }
+            )
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data.copy()
         values["dimensions"] = {
@@ -253,6 +276,8 @@ def edit(request, revision_pk, pk=None):
         "management/form.html",
         {
             "title": _("Assess solution and alternatives"),
+            "description": description,
+            "heading_links": heading_links,
             "form": form,
             "cancel_url": reverse("management:planning-assurance", args=[revision.pk]),
         },
@@ -303,12 +328,45 @@ def allocation(request, procurement_pk, pk=None):
             field.queryset = service.related(request.user, field.queryset.model)
     form.fields["procurement"].disabled = True
     form.initial["procurement"] = procurement.pk
+    # The shared label calls any amount "Amount"; the relations have no translated model name.
+    labels = {
+        "procurement": _("Procurement"),
+        "assessment": _("Assessment"),
+        "amount": _("Projected amount"),
+    }
+    for name, label in labels.items():
+        form.fields[name].label = label
+    # Offer what can authorize this procurement: assessments and budget items of its needs,
+    # keeping an earlier allocation's own choices editable.
+    demands = procurement.demand_ids()
+    assessment = form.fields["assessment"]
+    assessment.queryset = assessment.queryset.filter(
+        Q(solution__needs__inventory_item__in=demands)
+        | Q(solution__isnull=True, demand__in=demands)
+        | Q(pk=item.assessment_id)
+    ).distinct()
     budget = form.fields["budget_item"]
     budget.queryset = (
-        budget.queryset.filter(plan_revision__state="APPROVED")
+        budget.queryset.filter(
+            # Keep an earlier allocation's item editable; procurement_issues flags it if it no longer fits.
+            Q(plan_revision__state="APPROVED", action__needs__inventory_item__in=demands)
+            | Q(pk=item.budget_item_id)
+        )
+        .distinct()
         .select_related("action")
         .order_by("action__code", "fiscal_year", "category")
     )
+    if not pk:
+        for name in ("assessment", "budget_item"):
+            choices = list(form.fields[name].queryset[:2])
+            if len(choices) == 1:
+                form.initial[name] = choices[0].pk
+    scope = form.fields["scope"]
+    scope.required = False
+    scope.description = _("Leave blank to use the acquisition scope approved in the assessment.")
+    # The shared descriptions of "amount" and "budget_item" speak of financial entries.
+    form.fields["amount"].description = ""
+    budget.description = ""
     budget.label_from_instance = lambda row: (
         f"{row.action.code} · {row.fiscal_year} · {row.category} · {format_money(row.planned_amount)}"
     )
@@ -317,8 +375,11 @@ def allocation(request, procurement_pk, pk=None):
         "per fiscal year and category."
     )
     if request.method == "POST" and form.is_valid():
+        values = dict(form.cleaned_data)
+        if not (values.get("scope") or "").strip() and values.get("assessment"):
+            values["scope"] = service.approved_procurement_scope(values["assessment"])
         try:
-            service.save_allocation(request.user, item, form.cleaned_data)
+            service.save_allocation(request.user, item, values)
         except ValidationError as exc:
             form.add_error(None, exc)
         else:

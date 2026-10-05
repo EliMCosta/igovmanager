@@ -39438,3 +39438,48 @@ msgstr "Incorporar un objetivo estratégico de TI"
 
 msgid "Open strategic IT objective"
 msgstr "Consultar el objetivo estratégico de TI"
+
+msgid "Triage"
+msgstr "Clasificación"
+
+msgid "Triage rationale"
+msgstr "Fundamento de la clasificación"
+
+msgid "Triage task"
+msgstr "Tarea de clasificación"
+
+msgid "Migration cost"
+msgstr "Costo de migración"
+
+msgid "Retirement cost"
+msgstr "Costo de retiro"
+
+msgid "The award date cannot be in the future."
+msgstr "La fecha de adjudicación no puede ser futura."
+
+#, python-format
+msgid "%(counter)s approved allocation belongs to a technical assessment outside your access."
+msgid_plural "%(counter)s approved allocations belong to technical assessments outside your access."
+msgstr[0] "%(counter)s asignación aprobada pertenece a una evaluación técnica fuera de su acceso."
+msgstr[1] "%(counter)s asignaciones aprobadas pertenecen a evaluaciones técnicas fuera de su acceso."
+
+msgid "Lots awaiting award"
+msgstr "Lotes pendientes de adjudicación"
+
+msgid "Procurements under supplier selection in your units. Award each lot to an existing contract or create the contract from the lot."
+msgstr "Contrataciones en selección del proveedor en sus unidades. Adjudique cada lote a un contrato existente o cree el contrato a partir del lote."
+
+msgid "Lot {value0} · {value1} · {value2}"
+msgstr "Lote {value0} · {value1} · {value2}"
+
+msgid "Leave blank to use the acquisition scope approved in the assessment."
+msgstr "Déjelo en blanco para usar el alcance de adquisición aprobado en la evaluación."
+
+msgid "A complete analysis of a change needs a target scenario of this plan revision in Enterprise architecture."
+msgstr "El análisis completo de un cambio necesita un escenario objetivo de esta revisión del plan en Arquitectura empresarial."
+
+msgid "Create the target scenario"
+msgstr "Crear el escenario objetivo"
+
+msgid "An administrative change has no end date."
+msgstr "La modificación administrativa no tiene fecha final."

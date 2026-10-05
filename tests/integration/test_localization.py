@@ -197,6 +197,10 @@ def test_money_model_form_localized_input_and_no_silent_rounding():
             assert form.is_valid(), form.errors
             assert form.cleaned_data["value"] == Decimal("1234.56")
             assert not Form(data={"value": value + "7"}).is_valid()
+    with organization_locale(profile, language="pt-br"):
+        stored = Form(instance=ContractInstrument(value=Decimal("220000.0000")))
+        assert stored["value"].value() == Decimal("220000.00")  # Currency places, not storage places.
+        assert 'value="220000,00"' in str(stored["value"])
 
 
 def test_notification_recipient_language_and_worker_context(user_factory, mailoutbox):

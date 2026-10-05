@@ -91,7 +91,7 @@
       href="{% scope_link %}{% url 'management:planning-need-edit' campaign.pk need.pk %}?{{ planning_context_query }}{% endscope_link %}"
       title="{% translate "Edit Need" %}"
       aria-label="{% translate "Edit Need" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Need") %}</a>{% endmodule_link %}{% endif %}{% if need.ui_can_submit %}{% module_link "management:planning-need-action" hide %}<form method="post"
-      action="{% scope_link %}{% url 'management:planning-need-action' need.pk 'submit' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Send Need" %}</button></form>{% endmodule_link %}{% endif %}{% if need.ui_can_align %}{% module_link "management:planning-need-alignment-create" hide %}<a class="ui-button ui-button-small ui-button-secondary"
+      action="{% scope_link %}{% url 'management:planning-need-action' need.pk 'submit' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Send Need" %}</button></form>{% endmodule_link %}{% endif %}{% if need.ui_can_add_alignment %}{% module_link "management:planning-need-alignment-create" hide %}<a class="ui-button ui-button-small ui-button-secondary"
       href="{% scope_link %}{% url 'management:planning-need-alignment-create' need.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Link organizational goal" %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% if need.ui_origin %}
