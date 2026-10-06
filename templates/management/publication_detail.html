@@ -97,7 +97,7 @@
       <div class="mt-4">
         {% for snapshot in publication.snapshots.all|semver_order %}
         <div class="version-row">
-          <strong>{% translate "Version" %} {{ snapshot.semver }}</strong><span>{{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }} · {{ snapshot.approved_by }}</span>{% if snapshot.withdrawn_at %}<small>{% translate "Withdrawal in" %} {{ snapshot.withdrawn_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% else %}<small class="text-success">{% translate "Current public version" %}</small>{% endif %}
+          <strong>{% translate "Version" %} {{ snapshot.revision }}</strong><span>{{ snapshot.published_at|date:"SHORT_DATETIME_FORMAT" }} · {{ snapshot.approved_by }}</span>{% if snapshot.withdrawn_at %}<small>{% translate "Withdrawal in" %} {{ snapshot.withdrawn_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% else %}<small class="text-success">{% translate "Current public version" %}</small>{% endif %}
         </div>
         {% empty %}
         <p>{% translate "No published version." %}</p>

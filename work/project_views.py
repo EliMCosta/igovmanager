@@ -16,6 +16,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE
+from core.localization import display_value
 from core.models import CapabilityCode
 from core.module_access import availability_for_request
 from core.permissions import has_action_capability
@@ -445,8 +446,16 @@ def resource_list(request, pk, kind):
                 if not can_reference(request.user, value):
                     value = gettext("Restricted reference")
             field = obj._meta.get_field(name)
-            if field.choices:
-                value = getattr(obj, f"get_{name}_display")()
+            value = display_value(field, value)
+            if kind == "changes" and obj.state == "PENDING" and value not in (None, ""):
+                # The decider weighs the proposal against what is in force today.
+                current = {
+                    "planned_start": project.planned_start,
+                    "planned_end": project.planned_end,
+                    "proposed_estimated": obj.cost.estimated if obj.cost_id else None,
+                }.get(name)
+                if current is not None:
+                    value = f"{display_value(field, current)} → {value}"
             if name == "risk_owner":
                 value = obj.owner
             values.append((field.verbose_name, value))
@@ -632,6 +641,12 @@ def dependency_edit(request, pk, dependency_pk=None):
 
             _add_form_error(form, exc)
         else:
+            messages.success(
+                request,
+                gettext("Dependency removed.")
+                if form.cleaned_data.get("remove")
+                else gettext("Dependency saved."),
+            )
             return redirect(workspace_url(project, "gantt"))
     return render(
         request,
@@ -816,4 +831,13 @@ def record_action(request, pk, kind, record_pk):
                 },
             )
         messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(
+            request,
+            gettext("Removed.")
+            if kind == "calendar"
+            else gettext("Change approved and applied.")
+            if request.POST["action"] == "approve"
+            else gettext("Change rejected."),
+        )
     return redirect("management:project-records", pk=pk, kind=kind)

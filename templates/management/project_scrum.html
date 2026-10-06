@@ -84,7 +84,7 @@
   <h3 class="text-base">
     <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{{ sprint.title }}</a>
   </h3>
-  <p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+  <p>{{ sprint.get_state_display }} · {% blocktranslate with start=sprint.start_date|date:"SHORT_DATE_FORMAT" end=sprint.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   <p class="preline">{{ sprint.goal }}</p>
   {% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit Sprint" %}</a>{% endif %}
 </article>

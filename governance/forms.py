@@ -36,7 +36,7 @@ from core.models import (
     UserIdentity,
 )
 from core.permissions import missing_read_capabilities
-from core.semver_forms import SemVerField, configure_version_form
+from core.semver_forms import configure_version_form
 from core.widgets import PrivateFileInput
 from governance.models import (
     Application,
@@ -220,7 +220,6 @@ FIELD_LABELS = {
     "inputs": gettext_lazy("Inputs"),
     "instrument_type": gettext_lazy("Instrument type"),
     "is_active": gettext_lazy("Active"),
-    "kind": gettext_lazy("List"),
     "label": gettext_lazy("Label"),
     "last_name": gettext_lazy("Surname"),
     "last_review": gettext_lazy("Last revision"),
@@ -334,7 +333,6 @@ FIELD_LABELS = {
     "committed_amount": gettext_lazy("Compromised value"),
     "covered_units": gettext_lazy("Units concerned"),
     "diagnosis_visibility": gettext_lazy("Visibility of diagnosis"),
-    "ends_on": gettext_lazy("End of campaign"),
     "executed_amount": gettext_lazy("Executed value"),
     "execution_capacity": gettext_lazy("Execution capacity"),
     "expected_outcome": gettext_lazy("Expected result"),
@@ -548,7 +546,6 @@ FIELD_DESCRIPTIONS = {
     "jurisdiction": gettext_lazy(
         "Please inform the territory, sector or scope in which the instrument applies."
     ),
-    "kind": gettext_lazy("Select the configurable list to which this value belongs."),
     "label": gettext_lazy("Inform the text that will be displayed in the selection options."),
     "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
     "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
@@ -558,7 +555,6 @@ FIELD_DESCRIPTIONS = {
     "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
     "members": gettext_lazy("Select the active members that make up the governance instance."),
     "navigation_order": gettext_lazy("Enter the page position in the menu; smaller numbers appear first."),
-    "number": gettext_lazy("Report the official contract number."),
     "oauth_password": gettext_lazy("Enter the technical user password used in OAuth authentication."),
     "oauth_username": gettext_lazy("Inform the technical user used in OAuth authentication."),
     "object": gettext_lazy("Describe the object, purpose and main scope of the contract."),
@@ -574,8 +570,6 @@ FIELD_DESCRIPTIONS = {
     "period_start": gettext_lazy("Inform the first day of the period evaluated."),
     "periodicity": gettext_lazy("Select how often the indicator should be measured."),
     "phase": gettext_lazy("Select the current stage of the contractual cycle."),
-    "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
-    "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
     "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
     "process_reference": gettext_lazy("Enter the administrative process number for this financial entry."),
     "processes": gettext_lazy("Select the IT processes related to this record."),
@@ -759,7 +753,9 @@ class StyledModelForm(forms.ModelForm):
         labels = FIELD_LABELS | self.field_labels
         descriptions = FIELD_DESCRIPTIONS | self.field_descriptions
         for field in self.fields.values():
-            if isinstance(field.widget, forms.DateInput) and field.widget.input_type == "date":
+            # Model dates default to a text box; use the native picker (month pickers stay as they are).
+            if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
+                field.widget.input_type = "date"
                 field.widget.format = "%Y-%m-%d"
             if isinstance(field.widget, forms.Textarea) and str(field.widget.attrs.get("rows")) == "10":
                 field.widget.attrs["rows"] = 4
@@ -1374,6 +1370,9 @@ class SegregationRuleForm(StyledModelForm):
 
 
 class ReferenceValueForm(StyledModelForm):
+    field_labels = {"kind": gettext_lazy("List")}
+    field_descriptions = {"kind": gettext_lazy("Select the configurable list to which this value belongs.")}
+
     class Meta:
         model = ReferenceValue
         fields = ["kind", "code", "label", "description", "sort_order", "match_prefix", "active"]
@@ -1381,6 +1380,7 @@ class ReferenceValueForm(StyledModelForm):
 
 
 class ContractForm(StyledModelForm):
+    field_descriptions = {"number": gettext_lazy("Report the official contract number.")}
     layout_sections = (
         {"title": gettext_lazy("Identification"), "fields": ("number", "year", "supplier", "object")},
         {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "status", "phase")},
@@ -1523,12 +1523,13 @@ class ContractAssignmentForm(StyledModelForm):
 
         self.fields["name"].required = False
         # Designated people record the inspection, which needs inspection create in the contract unit.
-        self.fields["user"].queryset = eligible_users(
-            {self.instance.contract.unit_id},
-            capability=CapabilityCode.CONTRACTS_INSPECT,
-            action="create",
-            include=[self.instance.user_id],
-        )
+        if self.instance.contract_id:
+            self.fields["user"].queryset = eligible_users(
+                {self.instance.contract.unit_id},
+                capability=CapabilityCode.CONTRACTS_INSPECT,
+                action="create",
+                include=[self.instance.user_id],
+            )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -1579,6 +1580,7 @@ class FinancialEntryForm(StyledModelForm):
 
     field_labels = {"occurred_on": gettext_lazy("Release date")}
     field_descriptions = {
+        "budget_item": "",  # the model help text explains it; the shared one speaks of monitoring periods
         "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred."),
         "fiscal_year": gettext_lazy("Leave blank to use the year of the release date."),
     }
@@ -2065,6 +2067,8 @@ class GovernanceBodyForm(StyledModelForm):
 
 
 class GuidingDocumentForm(StyledModelForm):
+    field_labels = {"kind": gettext_lazy("Document type")}
+
     class Meta:
         model = GuidingDocument
         fields = ["code", "kind", "unit", "owner", "visibility"]
@@ -2088,7 +2092,6 @@ class GuidingDocumentForm(StyledModelForm):
 
 class GuidingDocumentRevisionForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Identification"),
             "fields": ("reference", "title", "summary", "issuer", "jurisdiction"),
@@ -2574,7 +2577,6 @@ class GovernanceRiskForm(StyledModelForm):
 
 class RiskPolicyForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Risk classification"),
             "fields": ("medium_threshold", "high_threshold", "critical_threshold"),
@@ -2770,6 +2772,10 @@ class ChangeAssessmentForm(StyledModelForm):
         },
     )
     field_presentation = {"external_reference": {"size": "medium"}, "title": {"size": "wide"}}
+    field_descriptions = {
+        "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
+        "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
+    }
 
     class Meta:
         model = ChangeAssessment
@@ -3000,11 +3006,9 @@ class TopologyNodeScopeForm(StyledModelForm):
 
 
 class PublicationDraftForm(StyledModelForm):
-    draft_semver = SemVerField()
-
     class Meta:
         model = Publication
-        fields = ["draft_semver", "title"]
+        fields = ["title"]
 
 
 class ImportUploadForm(forms.Form):
@@ -3253,7 +3257,6 @@ class PlanningTeamMemberForm(StyledModelForm):
 
 class PlanningFoundationForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("IT strategic direction"),
             "fields": ("ict_mission", "ict_vision", "value_chain"),
@@ -3314,7 +3317,10 @@ class PlanningFoundationForm(StyledModelForm):
 
 
 class PlanningNeedCampaignForm(StyledModelForm):
-    field_labels = {"starts_on": gettext_lazy("Start of campaign")}
+    field_labels = {
+        "starts_on": gettext_lazy("Start of campaign"),
+        "ends_on": gettext_lazy("End of campaign"),
+    }
 
     class Meta:
         model = PlanningNeedCampaign
@@ -3383,7 +3389,6 @@ class PlanningNeedForm(StyledModelForm):
 
 class ICTPlanRevisionForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Plan and period"),
             "fields": ("strategic_plan_revision", "start_date", "end_date", "next_review"),

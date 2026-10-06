@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime
-from decimal import Decimal
 from urllib.parse import urlencode
 
 from django import forms, template
@@ -10,7 +9,7 @@ from django.db import DatabaseError
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
-from django.utils.formats import date_format, number_format
+from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
@@ -258,12 +257,9 @@ def money(value) -> str:
 
 @register.filter
 def localized_number(value) -> str:
-    if value in (None, ""):
-        return "—"
-    number = Decimal(str(value))
-    # Stored decimals carry the field scale (99.9000); show only significant places.
-    number = number.quantize(Decimal(1)) if number == number.to_integral() else number.normalize()
-    return number_format(number, use_l10n=True, force_grouping=True)
+    from core.localization import format_number
+
+    return format_number(value)
 
 
 @register.filter

@@ -56,7 +56,9 @@ def assignee_candidates(*, unit, required_role, required_capability, project=Non
 class StyledFormMixin:
     def _style_fields(self, *, aria_label=False):
         for field in self.fields.values():
-            if isinstance(field.widget, forms.DateInput) and field.widget.input_type == "date":
+            # Model dates default to a text box; use the native picker (month pickers stay as they are).
+            if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
+                field.widget.input_type = "date"
                 field.widget.format = "%Y-%m-%d"
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "ui-choice")

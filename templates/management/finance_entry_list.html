@@ -44,7 +44,7 @@
     {% if entry.budget_item %}{{ entry.budget_item.action.code|default:"—" }} · {{ entry.budget_item.category }}{% else %}—{% endif %}
   </td>
   <td data-label="{% translate "Year" %}">{{ entry.fiscal_year }}</td>
-  <td data-label="{% translate "Accrual month" %}">{{ entry.accrual_period|date:"Y-m"|default:"—" }}</td>
+  <td data-label="{% translate "Accrual month" %}">{{ entry.accrual_period|date:"m/Y"|default:"—" }}</td>
   <td class="text-end">{{ entry.amount|money }}</td>
 </tr>
 {% empty %}

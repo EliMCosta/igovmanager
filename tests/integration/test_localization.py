@@ -785,3 +785,55 @@ def test_pt_br_catalog_has_no_false_friend_msgids():
         (pattern, msgid) for pattern in BANNED_PATTERNS for msgid in msgids if re.search(pattern, msgid, re.I)
     ]
     assert not offenders
+
+
+def test_display_values_and_record_names_follow_the_reader_locale():
+    from datetime import date
+
+    from django.db import models
+    from django.template.loader import render_to_string
+
+    from core.localization import display_value
+    from governance.models import FinancialEntry, PlanningSWOTItem
+    from work.project_models import ProjectCost
+
+    profile = GovernanceSettings.load()
+    entry = FinancialEntry._meta
+    with organization_locale(profile, language="pt-br"):
+        assert display_value(entry.get_field("amount"), Decimal("150000.0000")) == format_money(150000)
+        assert "150.000,00" in display_value(entry.get_field("amount"), Decimal("150000.0000"))
+        assert display_value(entry.get_field("occurred_on"), date(2027, 2, 1)) == "01/02/2027"
+        assert display_value(ContractInstrument._meta.get_field("start_date"), None) is None
+        assert display_value(entry.get_field("entry_type"), "PAYMENT") == str(
+            dict(entry.get_field("entry_type").flatchoices)["PAYMENT"]
+        )
+        assert display_value(models.DecimalField(), Decimal("60.00")) == "60"
+        assert display_value(models.DecimalField(), Decimal("2.50")) == "2,5"
+        assert display_value(models.BooleanField(), True) == "Sim"
+        assert str(ProjectCost(description="Servers", estimated=Decimal("1500.5000"))) == (
+            f"Servers · {format_money(Decimal('1500.50'))}"
+        )
+        pdf = render_to_string(
+            "exports/grc_report_pdf.html",
+            {"period_start": "2026-11-01", "period_end": "2027-10-31", "as_of": "2027-10-31", "version": 2},
+        )
+        assert "01/11/2026 a 31/10/2027" in pdf
+        assert "Versão 2" in pdf
+    with translation.override("en"):
+        item = PlanningSWOTItem(kind="STRENGTH", description="Stable team " * 10)
+        assert str(item).startswith("Strength: Stable team")
+        assert len(str(item)) == len("Strength: ") + 80
+
+
+def test_model_dates_use_the_native_date_picker():
+    from datetime import date
+
+    from django.forms import modelform_factory
+
+    from governance.forms import StyledModelForm
+
+    Form = modelform_factory(ContractInstrument, form=StyledModelForm, fields=["start_date"])
+    with organization_locale(GovernanceSettings.load(), language="pt-br"):
+        field = str(Form(instance=ContractInstrument(start_date=date(2027, 2, 1)))["start_date"])
+    assert 'type="date"' in field
+    assert 'value="2027-02-01"' in field

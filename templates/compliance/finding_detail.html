@@ -100,7 +100,7 @@
           {% include "management/_form_fields.html" with form=action.evidence_form %}<button class="ui-button ui-button-small ui-button-secondary" formaction="{% url 'compliance:finding-action-evidence-upload' action.pk %}" formnovalidate>{% translate "Add Evidence" %}</button>
           </details>
           {% endmodule_link %}
-          <label class="ui-label mt-2" for="action-notes-{{ action.pk }}">{% translate "Conclusion" %}</label><textarea class="ui-input mb-2" id="action-notes-{{ action.pk }}" name="completion_notes" required></textarea>
+          <label class="ui-label mt-2" for="action-notes-{{ action.pk }}">{% translate "Conclusion" %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span></label><textarea class="ui-input mb-2" id="action-notes-{{ action.pk }}" name="completion_notes" required></textarea>
           <p class="text-sm">{% translate "You can attach the proof and complete it directly. Start action is optional." %}</p>
           <button class="ui-button ui-button-small ui-button-primary">{% translate "Conclude action" %}</button>
         </form>{% endmodule_link %}
@@ -129,7 +129,7 @@
       {% for response in finding.responses.all|semver_order %}
       <article class="border rounded p-4 mb-4">
         <div class="flex justify-between">
-          <strong>{% translate "Version" %} {{ response.semver }}</strong><span>{{ response.get_status_display }}</span>
+          <strong>{% translate "Version" %} {{ response.revision }}</strong><span>{{ response.get_status_display }}</span>
         </div>
         <p class="mt-2 detail-prose">{{ response.response_text }}</p>
         <p class="text-sm">{% translate "Prepared by" %} {{ response.prepared_by }} {% translate "ed" %} {{ response.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>

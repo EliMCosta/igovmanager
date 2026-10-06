@@ -462,7 +462,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} · revision {value1} — {value2}").format(
-            value0=f"{self.document.code}", value1=f"{self.semver}", value2=f"{self.title}"
+            value0=f"{self.document.code}", value1=f"{self.revision}", value2=f"{self.title}"
         )
 
 

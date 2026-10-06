@@ -71,7 +71,7 @@
   <dl class="detail-grid">
     <div>
       <dt>{% translate "Planned Window" %}</dt>
-      <dd>{{ change.planned_start|date:"SHORT_DATETIME_FORMAT" }} {% translate "to" %} {{ change.planned_end|date:"SHORT_DATETIME_FORMAT" }}</dd>
+      <dd>{% blocktranslate with start=change.planned_start|date:"SHORT_DATETIME_FORMAT" end=change.planned_end|date:"SHORT_DATETIME_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
     </div>
     <div><dt>{% translate "Owner" %}</dt><dd>{{ change.owner.get_full_name|default:change.owner.username }}</dd></div>
     <div>
@@ -142,7 +142,7 @@
     <h2>{% translate "Competing changes" %}</h2>
     {% for item in change.impact_snapshot.concurrent_changes %}
     <div class="person-row">
-      <strong>{{ item.reference }} · {{ item.title }}</strong><span>{{ item.planned_start|localized_date }} {% translate "to" %} {{ item.planned_end|localized_date }}</span>
+      <strong>{{ item.reference }} · {{ item.title }}</strong><span>{% blocktranslate with start=item.planned_start|localized_date end=item.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
     </div>
     {% empty %}
     <p>{% translate "No window conflict detected at the time of evaluation." %}</p>

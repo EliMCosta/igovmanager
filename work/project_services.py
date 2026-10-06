@@ -1306,17 +1306,13 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
             setattr(obj, field, value)
     obj.project = project
     if project_is_baselined(project):
-        # After activation the scope and cost baseline change only through an approved change request.
-        baseline = {ProjectCharter: ("scope",), ProjectCost: ("estimated", "delivery_id")}.get(model, ())
+        baseline = BASELINE_FIELDS.get(model, ())
         stored = model.objects.get(pk=obj.pk) if instance and baseline else None
         for locked in baseline:
-            if stored and getattr(stored, locked) != getattr(obj, locked):
+            attname = model._meta.get_field(locked).attname
+            if stored and getattr(stored, attname) != getattr(obj, attname):
                 raise ValidationError(
-                    {
-                        locked.removesuffix("_id"): gettext(
-                            "The project is active: request a change to alter its baseline."
-                        )
-                    }
+                    {locked: gettext("The project is active: request a change to alter its baseline.")}
                 )
     if not instance and any(f.name == "created_by" for f in model._meta.fields):
         obj.created_by = actor
@@ -1371,6 +1367,10 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
 
 def can_request_change(user, project) -> bool:
     return can_manage_project(user, project) or project.memberships.filter(user=user).exists()
+
+
+# After activation the scope and cost baseline change only through an approved change request.
+BASELINE_FIELDS = {ProjectCharter: ("scope",), ProjectCost: ("estimated", "delivery")}
 
 
 def project_is_baselined(project) -> bool:

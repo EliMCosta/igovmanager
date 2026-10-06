@@ -40,7 +40,7 @@
           </td>
           <td>{{ item.unit|default:_("Organizational") }}</td>
           <td>
-            {% if item.current_baseline %}r{{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
+            {% if item.current_baseline %}{% translate "Baseline" %} {{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
           </td>
           <td>{{ item.get_status_display }}</td>
           <td class="ui-cell-actions">

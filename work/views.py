@@ -784,6 +784,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         from .permissions import eligible_users
 
         context["bulk_actions"] = TASK_BULK_ACTIONS.items()
+        context["bulk_retry"] = request.session.pop("task_bulk_retry", {})
         context["bulk_assignees"] = eligible_users(
             {task.unit_id for task in context["page"] if task.unit_id},
             capability=CapabilityCode.TASKS_MANAGE,
@@ -1188,20 +1189,30 @@ def task_bulk(request: HttpRequest) -> HttpResponse:
         messages.error(request, gettext("Select at least one task."))
         return redirect(target)
     reason = request.POST.get("justification", "").strip()
-    if action in {"assign", "cancel"} and len(reason) < 3:
-        messages.error(request, gettext("State the reason for this bulk action."))
+    assignee_id = request.POST.get("assignee", "").strip()
+
+    def retry(message):
+        messages.error(request, message)
+        # The list restores the selection, action, person and reason so only the missing part is added.
+        request.session["task_bulk_retry"] = {
+            "ids": [str(pk) for pk in ids],
+            "action": action,
+            "assignee": assignee_id,
+            "justification": reason,
+        }
         return redirect(target)
+
+    if action in {"assign", "cancel"} and len(reason) < 3:
+        return retry(gettext("State the reason for this bulk action."))
     assignee = None
     if action == "assign":
-        assignee_id = request.POST.get("assignee", "").strip()
         assignee = (
             get_user_model().objects.filter(pk=assignee_id, is_active=True).first()
             if assignee_id.isascii() and assignee_id.isdigit()
             else None
         )
         if assignee is None:
-            messages.error(request, gettext("Select the person responsible."))
-            return redirect(target)
+            return retry(gettext("Select the person responsible."))
     tasks = {
         task.pk: task
         for task in Task.objects.select_related("project", "required_role", "required_capability").filter(
@@ -1319,6 +1330,8 @@ def task_checklist_add(request: HttpRequest, pk) -> HttpResponse:
             add_checklist_item(actor=request.user, task=task, title=form.cleaned_data["title"])
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, gettext("Item added."))
     else:
         messages.error(request, gettext("Enter a valid title for the item."))
     return redirect("management:task-detail", pk=task.pk)

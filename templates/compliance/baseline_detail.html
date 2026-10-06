@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n govtic %}
-{% load i18n %}{% block title %}{% translate "Controls baseline" %} {{ baseline.semver }}{% endblock %}{% block content %}
+{% load i18n %}{% block title %}{% translate "Controls baseline" %} {{ baseline.revision }}{% endblock %}{% block content %}
 <section class="panel mb-4">
   <h2 class="text-base">{% translate "Cycle planning" %}</h2>
   {% for item in planning_references %}
@@ -16,7 +16,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ baseline.program.code }} {% translate "· SCF" %} {{ baseline.release.version }}</span>
-    <h1>{% translate "Controls baseline" %} {{ baseline.semver }}</h1>
+    <h1>{% translate "Controls baseline" %} {{ baseline.revision }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ baseline.state|status_class }}">{{ baseline.get_state_display }}</span>
       <span class="ui-chip">{{ page.paginator.count }} {% translate "controls" %}</span>
@@ -184,7 +184,7 @@
         <h3 class="text-sm">{% translate "Regulatory snapshots" %}</h3>
         {% for selected in baseline.requirements.all %}
         <div class="flex justify-between gap-4 mb-4">
-          <span><strong>{{ selected.classification }}</strong> · {{ selected.reference }} — {{ selected.title }}<br><small>{{ selected.get_source_type_display }} {% translate "· hash" %} <code>{{ selected.content_hash|slice:":12" }}…</code>{% if selected.starts_on or selected.ends_on %} {% translate "· duration" %} {{ selected.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ selected.ends_on|date:"SHORT_DATE_FORMAT"|default:_("Open-ended") }}{% endif %}</small>{% if selected.rationale %}<br><small>{{ selected.rationale }}</small>{% endif %}</span>{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-remove-requirement" hide %}<form method="post"
+          <span><strong>{{ selected.classification }}</strong> · {{ selected.reference }} — {{ selected.title }}<br><small>{{ selected.get_source_type_display }} {% translate "· hash" %} <code>{{ selected.content_hash|slice:":12" }}…</code>{% if selected.starts_on or selected.ends_on %} {% translate "· duration" %} {% blocktranslate with start=selected.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" end=selected.ends_on|date:"SHORT_DATE_FORMAT"|default:_("Open-ended") %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}</small>{% if selected.rationale %}<br><small>{{ selected.rationale }}</small>{% endif %}</span>{% if can_manage and baseline.state == 'DRAFT' %}{% module_link "compliance:baseline-remove-requirement" hide %}<form method="post"
               action="{% scope_link %}{% url 'compliance:baseline-remove-requirement' selected.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive"
               data-confirm="{% translate "Do you confirm the removal of this requirement from the draft?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
         </div>

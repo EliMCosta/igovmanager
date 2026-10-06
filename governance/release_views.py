@@ -1,6 +1,5 @@
 """Server-rendered release workspace using the same services as the API."""
 
-from datetime import datetime
 from uuid import UUID
 
 from django import forms
@@ -14,14 +13,13 @@ from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
-from core.localization import localized_date
+from core.localization import display_value
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
 from core.semver_forms import SemVerField
@@ -781,18 +779,14 @@ def record_detail(request, kind="releases", pk=None):
         }:
             continue
         value = getattr(obj, field.name)
-        if field.choices:
-            value = getattr(obj, f"get_{field.name}_display")()
-        elif isinstance(value, datetime):
-            value = str(localized_date(timezone.localtime(value)))
-        elif isinstance(value, bool):
-            value = gettext("Yes") if value else gettext("No")
-        elif field.is_relation and value:
+        if field.is_relation and value:
             value = (
                 str(value)
                 if api.scoped(request.user, field.related_model).filter(pk=value.pk).exists()
                 else gettext("No log access")
             )
+        else:
+            value = display_value(field, value)
         fields.append((labels.get(field.name, field.verbose_name), value))
     context["fields"] = fields
     editable = has_action_capability(

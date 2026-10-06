@@ -18,7 +18,7 @@
   <td>{{ row.user.get_full_name|default:row.user.username }}{% if row.user.pk == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if row.portfolio_owner %} <span class="ui-badge ui-tone-secondary">{% translate "Portfolio owner" %}</span>{% endif %}
   </td>
   <td>
-    {% if row.membership %}{% record_coverage row %}{% else %}—{% endif %}
+    {% if row.membership %}{% record_coverage row.membership %}{% else %}—{% endif %}
   </td>
   <td>
     {% if row.membership %}{{ row.membership.allocation_percent }}%{% else %}100%{% endif %}

@@ -9,8 +9,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.localization import organization_settings
 from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.localization import organization_settings
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from governance.forms import StyledModelForm
@@ -76,6 +76,9 @@ class ScheduleForm(StyledModelForm):
             )
         ),
         widget=forms.CheckboxSelectMultiple,
+        help_text=gettext_lazy(
+            "A weekly routine with no day ticked repeats on the weekday of its start date."
+        ),
     )
 
     class Meta:
@@ -93,6 +96,13 @@ class ScheduleForm(StyledModelForm):
             key: forms.DateInput(attrs={"type": "date"})
             for key in ("effective_from", "start_date", "end_date")
         }
+
+    def clean(self):
+        data = super().clean()
+        # A weekly routine with no day ticked repeats on the weekday of its start date.
+        if data.get("frequency") == "WEEKLY" and not data.get("weekdays") and data.get("start_date"):
+            data["weekdays"] = [data["start_date"].weekday()]
+        return data
 
 
 @login_required
@@ -119,7 +129,10 @@ def routine_list(request):
                     search_filter("q", _("Search"), query),
                     choice_filter("state", _("Status"), selected_state, states),
                 ],
-                active_labels=[_("search: “{value0}”").format(value0=query) if query else None, dict(states).get(selected_state)],
+                active_labels=[
+                    _("search: “{value0}”").format(value0=query) if query else None,
+                    dict(states).get(selected_state),
+                ],
             ),
             "can_create": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
         },
@@ -146,7 +159,6 @@ def routine_edit(request, pk=None):
                 "start_date": today,
                 "effective_from": today,
                 "frequency": "WEEKLY",
-                "weekdays": [today.weekday()],
                 "interval": 1,
                 "due_after_days": 0,
             },
@@ -165,6 +177,7 @@ def routine_edit(request, pk=None):
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
+            messages.success(request, _("Routine updated.") if routine else _("Routine created."))
             return redirect("management:routine-detail", pk=item.pk)
     return render(
         request,

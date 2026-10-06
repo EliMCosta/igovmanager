@@ -185,6 +185,24 @@ def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, u
 
 
 @pytest.mark.django_db
+def test_publication_without_a_version_is_numbered_on_approval(client, contract, unit, user_factory):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    Publication.objects.filter(pk=publication.pk).update(draft_semver="")
+    publication.refresh_from_db()
+    submit_for_review(publication, editor, publisher)
+
+    snapshot = approve(publication, publisher)
+
+    assert (snapshot.semver, snapshot.revision) == ("0.1.0-alpha.1", 1)
+    client.force_login(editor)
+    page = client.get(reverse("management:publication-detail", args=[publication.pk])).content.decode()
+    assert "Version 1" in page
+    assert "0.1.0-alpha.1" not in page
+
+
+@pytest.mark.django_db
 def test_proxy_submission_keeps_draft_editor_out_of_review(contract, unit, user_factory):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     reviewer_role = AccessRole.objects.create(code="PROXY_EDITOR_REVIEWER", name="Proxy editor reviewer")

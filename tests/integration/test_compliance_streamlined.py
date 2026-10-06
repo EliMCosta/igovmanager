@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -316,7 +317,11 @@ def test_owner_can_create_and_complete_action_with_evidence(client, execution, u
         "title": "Proof",
         "file": SimpleUploadedFile("correction.txt", b"Reviewed"),
     }
-    assert client.post(url, data).status_code == 302
+    response = client.post(url, data)
+    assert response.status_code == 302
+    assert "Action completed; awaiting verification by a new assessment." in [
+        str(m) for m in get_messages(response.wsgi_request)
+    ]
     action.refresh_from_db()
     assert action.status == FindingActionStatus.COMPLETED and action.completed_by == owner
     assert action.evidence.get().file.read() == b"Reviewed"
@@ -348,7 +353,10 @@ def test_completion_requires_notes_and_evidence(client, execution):
     )
     client.force_login(owner)
     url = reverse("compliance:finding-action-move", args=[action.pk, "COMPLETED"])
-    client.post(url, {"title": "Evidence", "url": "https://example.org"})
+    response = client.post(url, {"title": "Evidence", "url": "https://example.org"})
+    assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        "Conclusion of action: This field is required."
+    ]
     assert not action.evidence.exists()
     client.post(url, {"completion_notes": "Done"})
     action.refresh_from_db()

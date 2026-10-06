@@ -619,15 +619,6 @@ def model(request, pk):
     cycle = revision.cycle
     bpm.require(request.user, cycle, "read")
     form = decision_form(request.POST or None, revision=revision)
-    from core.semver import suggest
-    from core.semver_forms import SemVerField
-
-    if request.method != "POST" or request.POST.get("operation") == "derive":
-        form.fields["semver"] = SemVerField()
-        form.initial["semver"] = suggest(
-            revision.semver, change="phase" if "-" in revision.semver else "patch"
-        )
-        form.fields["semver"].widget.attrs["data-origin"] = revision.semver
     if revision.purpose == "TO_BE" and revision.state == "DRAFT":
         form.fields["solution"] = forms.ModelChoiceField(
             label=_("Planning alternative (optional)"),
@@ -646,9 +637,7 @@ def model(request, pk):
                 messages.success(request, _("Element link removed."))
                 return redirect("management:bpm-model", pk=pk)
             if operation == "derive":
-                new = bpm.create_revision(
-                    request.user, cycle, revision.purpose, parent=revision, semver=form.cleaned_data["semver"]
-                )
+                new = bpm.create_revision(request.user, cycle, revision.purpose, parent=revision)
                 messages.success(request, _("New model revision created."))
                 return redirect("management:bpm-model", pk=new.pk)
             bpm.model_decision(request.user, revision, operation, **form.cleaned_data)

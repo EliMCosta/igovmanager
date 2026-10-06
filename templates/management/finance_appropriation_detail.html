@@ -178,7 +178,7 @@
       <tbody>
         {% for forecast in forecasts %}
         <tr>
-          <td>{{ forecast.period|date:"Y-m" }}</td>
+          <td>{{ forecast.period|date:"m/Y" }}</td>
           <td>{{ forecast.supplier.legal_name }}</td>
           <td>
             {% if can_edit %}{% module_link "management:finance-forecast-edit" %}<a href="{% scope_link %}{% url 'management:finance-forecast-edit' forecast.pk %}?next={{ request.path|urlencode }}{% endscope_link %}">{{ forecast.description }}</a>{% endmodule_link %}{% else %}{{ forecast.description }}{% endif %}

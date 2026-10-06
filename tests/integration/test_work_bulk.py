@@ -91,6 +91,34 @@ def test_bulk_assign_requires_reason_and_checks_each_task(client, unit, other_un
     assert set(Task.objects.filter(pk__in=ids).values_list("assignee", flat=True)) == {first.pk}
 
 
+def test_bulk_error_keeps_the_selection_action_and_person(client, unit, user_factory):
+    _admin, first, second, tasks = _pool(unit, user_factory)
+    client.force_login(first)
+    ids = [str(task.pk) for task in tasks[:2]]
+
+    response = client.post(
+        reverse("management:task-bulk"),
+        {
+            "action": "assign",
+            "ids": ids,
+            "assignee": second.pk,
+            "next": reverse("management:task-list") + "?tab=pools",
+        },
+        follow=True,
+    )
+
+    page = response.content.decode()
+    assert "State the reason for this bulk action." in page
+    checked = [tag for tag in page.split("<input") if 'name="ids"' in tag and " checked" in tag]
+    assert sorted(ids) == sorted(tag.split('value="')[1].split('"')[0] for tag in checked)
+    assert '<option value="assign" selected>' in page
+    assert f'<option value="{second.pk}" selected>' in page
+    # The restored state is shown once.
+    assert 'name="ids" value="' + ids[0] + '" form="task-bulk-form" data-bulk-item checked' not in (
+        client.get(reverse("management:task-list") + "?tab=pools").content.decode()
+    )
+
+
 def test_bulk_cancel_hides_tasks_the_viewer_cannot_see(client, unit, other_unit, user_factory):
     admin, _first, _second, tasks = _pool(unit, user_factory)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)

@@ -96,7 +96,7 @@
   <h2 class="text-base" id="diligence-response">{% translate "3. Response, review and sending" %}</h2>
   {% for response in diligence.responses.all|semver_order %}
   <article class="border rounded p-4 mb-4">
-    <strong>{% translate "Version" %} {{ response.semver }} · {{ response.get_status_display }}</strong>
+    <strong>{% translate "Version" %} {{ response.revision }} · {{ response.get_status_display }}</strong>
     <p class="detail-prose">{{ response.response_text|linebreaksbr }}</p>
     <small>{% translate "Prepared by" %} {{ response.prepared_by }} {% translate "ed" %} {{ response.created_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% if response.reviewed_by %}
     <p class="mb-1 mt-2">

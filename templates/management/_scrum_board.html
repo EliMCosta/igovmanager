@@ -15,7 +15,7 @@
   <span class="project-column-tools"><span class="project-column-count">{{ column.cards|length }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span>
 </header>
 {% if column.sprint %}
-<p class="px-4 text-sm">{{ column.sprint.get_state_display }} · {{ column.sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ column.sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+<p class="px-4 text-sm">{{ column.sprint.get_state_display }} · {% blocktranslate with start=column.sprint.start_date|date:"SHORT_DATE_FORMAT" end=column.sprint.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
 {% endif %}
 <div class="project-column-cards">
 {% for item in column.cards %}

@@ -245,7 +245,7 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
     if route == "test-revisions":
         assert f'href="{reverse("compliance:program-detail", args=[program.pk])}">PRG-NAV</a>' in breadcrumbs
         assert (
-            f'href="{reverse("compliance:baseline-detail", args=[baseline.pk])}">Baseline r3</a>'
+            f'href="{reverse("compliance:baseline-detail", args=[baseline.pk])}">Baseline 3</a>'
             in breadcrumbs
         )
     else:
@@ -620,7 +620,7 @@ def test_compliance_breadcrumbs_resolve_program_baseline_campaign_and_assessment
 
     expected = (
         ("compliance:program-detail", [program_id], "PRG-2027"),
-        ("compliance:baseline-detail", [baseline_id], "Baseline r3"),
+        ("compliance:baseline-detail", [baseline_id], "Baseline 3"),
         ("compliance:campaign-detail", [campaign_id], "Annual campaign"),
     )
     positions = []

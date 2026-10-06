@@ -136,11 +136,11 @@
   {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
   <span class="task-bulk-count" data-bulk-count aria-live="polite">{% translate "Select tasks in the table to act on several at once." %}</span>
   <label class="sr-only" for="task-bulk-action">{% translate "Bulk action" %}</label>
-  <select class="ui-select" id="task-bulk-action" name="action" required><option value="">{% translate "Bulk action" %}</option>{% for value, label in bulk_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+  <select class="ui-select" id="task-bulk-action" name="action" required><option value="">{% translate "Bulk action" %}</option>{% for value, label in bulk_actions %}<option value="{{ value }}"{% if value == bulk_retry.action %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
   <label class="sr-only" for="task-bulk-assignee">{% translate "Owner (for Assign to)" %}</label>
-  <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for Assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
+  <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for Assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == bulk_retry.assignee %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
   <label class="sr-only" for="task-bulk-reason">{% translate "Reason (required to assign or cancel)" %}</label>
-  <input class="ui-input" id="task-bulk-reason" name="justification" maxlength="500" placeholder="{% translate "Reason (required to assign or cancel)" %}">
+  <input class="ui-input" id="task-bulk-reason" name="justification" maxlength="500" value="{{ bulk_retry.justification }}" placeholder="{% translate "Reason (required to assign or cancel)" %}">
   <button class="ui-button ui-button-primary" type="submit">{% translate "Apply to selected" %}</button>
 </form>
 {% endmodule_link %}{% endif %}
@@ -164,7 +164,7 @@
           <tr>
             {% if bulk_actions %}
             <td>
-              <input class="ui-choice" type="checkbox" name="ids" value="{{ task.pk }}" form="task-bulk-form" data-bulk-item aria-label="{% blocktranslate with title=task.display_title %}Select {{ title }}{% endblocktranslate %}">
+              <input class="ui-choice" type="checkbox" name="ids" value="{{ task.pk }}" form="task-bulk-form" data-bulk-item{% if task.pk|stringformat:"s" in bulk_retry.ids %} checked{% endif %} aria-label="{% blocktranslate with title=task.display_title %}Select {{ title }}{% endblocktranslate %}">
             </td>
             {% endif %}
             <td data-label="{% translate "Task" %}">

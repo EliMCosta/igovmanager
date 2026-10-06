@@ -11,7 +11,7 @@
 {% if sprint %}
 <section class="panel mb-4">
   <h2>{{ sprint.title }}</h2>
-  <p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>
+  <p>{{ sprint.get_state_display }} · {% blocktranslate with start=sprint.start_date|date:"SHORT_DATE_FORMAT" end=sprint.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   <p class="preline">{{ sprint.goal }}</p>
 {% if sprint.cancellation_reason %}
 <p>{% translate "Justification of cancellation:" %} {{ sprint.cancellation_reason }}</p>

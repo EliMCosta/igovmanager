@@ -302,6 +302,14 @@ def group_edit(request, kind, pk=None):
         except ValidationError as exc:
             form.add_error(None, exc.messages)
         else:
+            messages.success(
+                request,
+                gettext("Record updated.")
+                if instance
+                else gettext("Program created.")
+                if kind == "program"
+                else gettext("Portfolio created."),
+            )
             return redirect(record_url(obj))
     return render(
         request,

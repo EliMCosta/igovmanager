@@ -129,7 +129,7 @@
             <tr>
               <td>{{ item.get_instrument_type_display }}{% if item.sequence %} {{ item.sequence }}{% endif %}{% if can_update_records %} {% module_link "management:instrument-edit" %}<a href="{% scope_link %}{% url 'management:instrument-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
               </td>
-              <td>{% if item.instrument_type == "APOSTILLE" %}{% translate "Effective from" %} {{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% else %}{{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ item.end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}</td>
+              <td>{% if item.instrument_type == "APOSTILLE" %}{% translate "Effective from" %} {{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% else %}{% blocktranslate with start=item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" end=item.end_date|date:"SHORT_DATE_FORMAT"|default:"—" %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}</td>
               <td class="text-end">{% if item.value_delta is not None %}{{ item.previous_value|money }} → {{ item.value|money }} ({% if item.value_delta >= 0 %}+{% endif %}{{ item.value_delta|money }}){% else %}{{ item.value|money }}{% endif %}</td>
             </tr>
             {% empty %}
@@ -150,7 +150,7 @@
       </div>
       {% for item in contract.assignments.all %}
       <div class="person-row">
-        <strong>{{ item.name }}</strong><span>{{ item.get_role_display }} · {{ item.registration|default:_("No enrollment") }} · {% if item.is_current %}{% translate "Active" %}{% elif item.is_scheduled %}{% translate "Scheduled" %}{% else %}{% translate "Inactive" %}{% endif %}{% if item.act_reference %} · {{ item.act_reference }}{% endif %}{% if item.starts_on or item.ends_on %} · {{ item.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" }} {% translate "to" %} {{ item.ends_on|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}</span>{% if not item.user %}<span class="ui-badge ui-tone-warning">{% translate "Will not receive alerts" %}</span>{% endif %}{% if can_update_records %}{% module_link "management:assignment-edit" %}<a href="{% scope_link %}{% url 'management:assignment-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+        <strong>{{ item.name }}</strong><span>{{ item.get_role_display }} · {{ item.registration|default:_("No enrollment") }} · {% if item.is_current %}{% translate "Active" %}{% elif item.is_scheduled %}{% translate "Scheduled" %}{% else %}{% translate "Inactive" %}{% endif %}{% if item.act_reference %} · {{ item.act_reference }}{% endif %}{% if item.starts_on or item.ends_on %} · {% blocktranslate with start=item.starts_on|date:"SHORT_DATE_FORMAT"|default:"—" end=item.ends_on|date:"SHORT_DATE_FORMAT"|default:"—" %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}</span>{% if not item.user %}<span class="ui-badge ui-tone-warning">{% translate "Will not receive alerts" %}</span>{% endif %}{% if can_update_records %}{% module_link "management:assignment-edit" %}<a href="{% scope_link %}{% url 'management:assignment-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% empty %}
       <p>{% translate "No one responsible." %}</p>
@@ -184,7 +184,7 @@
           <td>{{ item.reference }}{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
           </td>
           <td>{{ item.fiscal_year }}</td>
-          <td>{{ item.accrual_period|date:"Y-m"|default:"—" }}</td>
+          <td>{{ item.accrual_period|date:"m/Y"|default:"—" }}</td>
           <td>
             {% if item.budget_item %}{{ item.budget_item.action.code }} · {{ item.budget_item.category }}{% else %}—{% endif %}
           </td>

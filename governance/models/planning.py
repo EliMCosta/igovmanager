@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
-from django.utils.text import slugify
+from django.utils.text import Truncator, slugify
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.fields import MoneyField
@@ -619,7 +619,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
-        return f"{self.cycle.code} · base {self.semver}"
+        return f"{self.cycle.code} · base {self.revision}"
 
 
 class FoundationItemPhase(models.TextChoices):
@@ -796,6 +796,9 @@ class PlanningSWOTItem(PlanningFoundationContent):
     class Meta:
         verbose_name = gettext_lazy("Planning swot item")
         verbose_name_plural = gettext_lazy("Planning swot items")
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()}: {Truncator(self.description).chars(80)}"
 
 
 class PlanningFoundationSection(PlanningFoundationContent):
@@ -1944,7 +1947,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} · revision {value1}").format(
-            value0=f"{self.plan.code}", value1=f"{self.semver}"
+            value0=f"{self.plan.code}", value1=f"{self.revision}"
         )
 
     @property

@@ -129,7 +129,7 @@
       <tbody>
         {% for item in evaluations %}
         <tr>
-          <td>{{ item.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</td>
+          <td>{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</td>
           <td>{{ item.unit.code }}</td>
           <td>
             <strong>{{ item.overall_score }}</strong>

@@ -254,6 +254,18 @@ def test_add_person_form_is_only_in_settings(setup_project, client):
     )
 
 
+def test_team_shows_each_member_unit(setup_project, client, user_factory):
+    actor, project = setup_project
+    member = user_factory(unit=project.unit)
+    ProjectMember.objects.create(project=project, user=member, unit=project.unit, added_by=actor)
+    client.force_login(actor)
+    page = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
+    name = member.get_full_name() or member.username
+    row = next(part for part in page.split("<tr")[1:] if name in part)
+    assert project.unit.code in row
+    assert "No unit" not in row
+
+
 def test_settings_hides_add_person_without_assign_permission(setup_project, client):
     from core.models import AccessRole
 

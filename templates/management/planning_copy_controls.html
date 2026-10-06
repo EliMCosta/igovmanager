@@ -5,7 +5,7 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{% translate "Copy SCF catalog controls" %}</h1>
-    <p class="page-header-description">{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p>
+    <p class="page-header-description">{{ revision.plan.code }} {% translate "· review" %} {{ revision.revision }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p>
   </div>
   <div class="page-header-actions">
     {% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}

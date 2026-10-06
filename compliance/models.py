@@ -554,7 +554,7 @@ class BaselineRevision(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} · revision {value1} · SCF {value2}").format(
-            value0=f"{self.program.code}", value1=f"{self.semver}", value2=f"{self.release.version}"
+            value0=f"{self.program.code}", value1=f"{self.revision}", value2=f"{self.release.version}"
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1864,7 +1864,7 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
     direction = models.CharField(
         max_length=12,
         choices=DiligenceArtifactDirection.choices,
-        verbose_name=gettext_lazy("Target direction"),
+        verbose_name=gettext_lazy("Document type"),
     )
     title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
     description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
@@ -1873,7 +1873,7 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
         upload_to=diligence_artifact_upload_path,
         max_length=500,
         blank=True,
-        verbose_name=gettext_lazy("CSV File"),
+        verbose_name=gettext_lazy("File"),
     )
     original_name = models.CharField(
         max_length=255, blank=True, editable=False, verbose_name=gettext_lazy("Original name")

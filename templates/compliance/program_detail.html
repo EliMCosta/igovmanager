@@ -64,7 +64,7 @@
             {% for item in baselines|semver_order %}
             <tr>
               <td>
-                {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">r{{ item.semver }}</a>{% endmodule_link %}
+                {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">{% translate "Baseline" %} {{ item.revision }}</a>{% endmodule_link %}
               </td>
               <td>{{ item.release.version }}</td>
               <td>

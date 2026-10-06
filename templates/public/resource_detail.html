@@ -107,7 +107,7 @@
       </div>
       <div>
         <dt>{% translate "Duration" %}</dt>
-        <dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd>
+        <dd>{% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
       </div>
       <div><dt>{% translate "Current value" %}</dt><dd>{{ snapshot.payload.current_value|money }}</dd></div>
       <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>

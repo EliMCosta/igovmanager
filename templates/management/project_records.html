@@ -26,6 +26,7 @@
   <strong>{{ delivery.title }}</strong> · {% module_link "management:project-records" %}<a href="{% scope_link %}{% url 'management:project-records' project.pk kind %}{% endscope_link %}">{% translate "See all project costs" %}</a>{% endmodule_link %}
 </p>
 {% endif %}{% endif %}
+{% if kind == 'changes' %}<p>{% translate "Pending requests show dates and cost as current value → proposed value." %}</p>{% endif %}
 {% for obj,values in records %}
 <article class="panel mb-4">
   <dl class="grid grid-cols-12">

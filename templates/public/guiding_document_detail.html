@@ -30,7 +30,7 @@
       </div>
       <div>
         <dt>{% translate "Duration" %}</dt>
-        <dd>{{ snapshot.payload.effective_from|localized_date }} {% translate "to" %} {% if snapshot.payload.effective_to %}{{ snapshot.payload.effective_to|localized_date }}{% else %}{% translate "undetermined" %}{% endif %}
+        <dd>{% if snapshot.payload.effective_to %}{% blocktranslate with start=snapshot.payload.effective_from|localized_date end=snapshot.payload.effective_to|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}{% else %}{% blocktranslate with start=snapshot.payload.effective_from|localized_date end=_("undetermined") %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}
         </dd>
       </div>
       <div>

@@ -16,7 +16,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone, translation
-from django.utils.formats import date_format
+from django.utils.formats import date_format, number_format
 from django.utils.functional import Promise, lazy
 
 # ponytail: private Django helper behind format_lazy, needed to recognise its recipes; a test pins it.
@@ -195,6 +195,34 @@ def format_date(value):
 
 
 localized_date = lazy(format_date, str)
+
+
+def format_number(value):
+    if value in (None, ""):
+        return "—"
+    number = Decimal(str(value))
+    # Stored decimals carry the field scale (99.9000); show only significant places.
+    number = number.quantize(Decimal(1)) if number == number.to_integral() else number.normalize()
+    return number_format(number, use_l10n=True, force_grouping=True)
+
+
+def display_value(field, value):
+    """A model field value as readers see it: choice label, localized money, date and number, Yes/No."""
+    from core.fields import MoneyField
+
+    if value is None or value == "":
+        return value
+    if field.choices:
+        return dict(field.flatchoices).get(value, value)
+    if isinstance(field, MoneyField):
+        return format_money(value)
+    if isinstance(value, bool):
+        return gettext("Yes") if value else gettext("No")
+    if isinstance(value, date):
+        return format_date(value)
+    if isinstance(value, (Decimal, float)):
+        return format_number(value)
+    return value
 
 
 BUILTIN_REFERENCE_LABELS = {

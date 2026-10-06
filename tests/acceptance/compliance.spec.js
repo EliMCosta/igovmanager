@@ -88,7 +88,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.goto(WEB + `programs/${programId}/revisions/create/`);
   await page.locator('[name="release"]').selectOption(release.id);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Controls baseline 0.1.0-alpha.1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Controls baseline 1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Enable revision" })).toBeDisabled();
   const control = (await list(page, "controls"))[0];

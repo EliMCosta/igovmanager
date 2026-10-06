@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
@@ -62,6 +63,7 @@ def select(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, _("Solution selected."))
             return redirect("management:planning-value-detail", kind="solutions", pk=pk)
     return render(
         request,

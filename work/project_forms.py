@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 
 from .forms import StyledFormMixin
@@ -9,7 +11,13 @@ from .models import (
     TaskDependency,
 )
 from .permissions import project_queryset_for_user, task_queryset_for_user
-from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS, can_reference
+from .project_services import (
+    BASELINE_FIELDS,
+    RESOURCE_FIELDS,
+    RESOURCE_MODELS,
+    can_reference,
+    project_is_baselined,
+)
 
 
 class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
@@ -42,6 +50,18 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
             self.fields["actual"].help_text = gettext(
                 "Value so far; report zero if there has been no expense."
             )
+        locked = BASELINE_FIELDS.get(type(self.instance), ())
+        if locked and not self.instance._state.adding and project_is_baselined(project):
+            # Say so before saving; the other fields (lessons learned, actual cost) stay editable.
+            hint = format_html(
+                '{} <a href="{}">{}</a>',
+                gettext("The project is active: request a change to alter its baseline."),
+                reverse("management:project-resource-create", args=[project.pk, "changes"]),
+                gettext("Request a change"),
+            )
+            for name in locked:
+                self.fields[name].disabled = True
+                self.fields[name].help_text = hint
         self._style_fields()
 
     def _post_clean(self):

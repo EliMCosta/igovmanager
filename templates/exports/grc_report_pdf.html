@@ -6,7 +6,7 @@ body {font: 10pt sans-serif; color:#172b4d; line-height:1.45} h1 {font-size:19pt
 </style><body>
   <div class="brand">{% translate "GovTIC · IT Management" %}</div>
   <h1>{{ title }}</h1>
-  <div class="meta">{% translate "Addressees:" %} {{ recipients }}<br>{% translate "Period:" %} {{ period_start|localized_date }} {% translate "to" %} {{ period_end|localized_date }} {% translate "· Base date:" %} {{ as_of|localized_date }}<br>{% translate "Version" %} {{ semver|default:version }} {% translate "Consolidation:" %} {{ consolidated_at|localized_date }} {% translate "· Emission:" %} {{ emitted_on|default:as_of }}</div>
+  <div class="meta">{% translate "Addressees:" %} {{ recipients }}<br>{% translate "Period:" %} {% blocktranslate with start=period_start|localized_date end=period_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %} {% translate "· Base date:" %} {{ as_of|localized_date }}<br>{% translate "Version" %} {{ version }} {% translate "Consolidation:" %} {{ consolidated_at|localized_date }} {% translate "· Emission:" %} {{ emitted_on|default:as_of }}</div>
 {% if layout == 'TABLE' %}
 <table>
   <thead>

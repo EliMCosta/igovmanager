@@ -95,7 +95,7 @@
       <tbody>
         {% for item in measurements %}
           <tr>
-            <td data-label="{% translate "Period" %}">{{ item.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.period_end|date:"SHORT_DATE_FORMAT" }}</td>
+            <td data-label="{% translate "Period" %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</td>
             <td data-label="{% translate "Amount" %}">{{ item.actual_value }} {{ indicator.unit_of_measure.display_label }}</td>
             <td data-label="{% translate "Result" %}">
               <span class="ui-badge ui-tone-{{ item.result|status_class }}">{{ item.result_label }}</span>

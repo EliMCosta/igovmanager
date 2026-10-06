@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -818,3 +819,64 @@ def test_active_cost_baseline_locks_delivery_and_cancelled_tasks_reject_new_link
     transition_task(actor=actor, task=a, action="cancel", justification="Cancelled")
     with pytest.raises(ValidationError, match="cancelled tasks"):
         save_dependency(actor=actor, predecessor=a, successor=b)
+
+
+def test_decider_sees_current_and_proposed_values_and_a_confirmation(project_setup, client, user_factory):
+    from core.localization import format_date, format_money
+
+    actor, project = project_setup
+    delivery = task_for(actor, project, "Delivery", structure_type="PACKAGE")
+    cost = save_resource(
+        actor=actor,
+        project=project,
+        kind="costs",
+        values={"delivery": delivery, "description": "Servers", "estimated": Decimal(100), "actual": 0},
+    )
+    member = user_factory()
+    ProjectMember.objects.create(project=project, user=member, added_by=actor)
+    target = project.planned_end + timedelta(days=30)
+    change = _change_request(member, project, planned_end=target, cost=cost, proposed_estimated=Decimal(150))
+    client.force_login(actor)
+    records = reverse("management:project-records", args=[project.pk, "changes"])
+
+    page = client.get(records).content.decode()
+
+    assert f"{format_date(project.planned_end)} → {format_date(target)}" in page
+    assert f"{format_money(100)} → {format_money(150)}" in page
+    assert "150.0000" not in page
+    response = client.post(
+        reverse("management:project-record-action", args=[project.pk, "changes", change.pk]),
+        {"action": "approve", "justification": "Agreed"},
+        follow=True,
+    )
+    assert "Change approved and applied." in response.content.decode()
+
+
+def test_active_project_charter_locks_scope_in_the_form_and_saves_the_rest(project_setup, client):
+    actor, project = project_setup
+    charter = save_resource(
+        actor=actor,
+        project=project,
+        kind="charter",
+        values={"justification": "N", "scope": "Initial", "sponsor": "Board", "success_criteria": "OK"},
+    )
+    client.force_login(actor)
+    url = reverse("management:project-resource-edit", args=[project.pk, "charter", charter.pk])
+
+    page = client.get(url).content.decode()
+
+    assert re.search(r'<textarea[^>]*name="scope"[^>]*disabled', page)
+    assert reverse("management:project-resource-create", args=[project.pk, "changes"]) in page
+    response = client.post(
+        url,
+        {
+            "justification": "N",
+            "scope": "Wider",
+            "sponsor": "Board",
+            "success_criteria": "OK",
+            "lessons_learned": "Plan the migration window earlier.",
+        },
+    )
+    assert response.status_code == 302
+    charter.refresh_from_db()
+    assert (charter.scope, charter.lessons_learned) == ("Initial", "Plan the migration window earlier.")

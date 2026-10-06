@@ -22,7 +22,7 @@
   <article class="version-row">
     <div class="flex justify-between">
       <div>
-        <strong>{% translate "Revision" %} {{ revision.semver }} · {{ revision.get_state_display }}</strong>{% if revision.uses_legacy_alignment %} <span class="ui-badge ui-tone-warning">{% translate "legacy alignment" %}</span>{% endif %}{% if revision.requires_strategic_realignment %} <span class="ui-badge ui-tone-danger">{% translate "outstanding realignment" %}</span>{% endif %}<span class="block">{{ revision.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ revision.end_date|date:"SHORT_DATE_FORMAT" }} {% translate "· source" %} {{ revision.get_origin_display }}</span>{% if revision.snapshot_sha256 %}
+        <strong>{% translate "Version" %} {{ revision.revision }} · {{ revision.get_state_display }}</strong>{% if revision.uses_legacy_alignment %} <span class="ui-badge ui-tone-warning">{% translate "legacy alignment" %}</span>{% endif %}{% if revision.requires_strategic_realignment %} <span class="ui-badge ui-tone-danger">{% translate "outstanding realignment" %}</span>{% endif %}<span class="block">{% blocktranslate with start=revision.start_date|date:"SHORT_DATE_FORMAT" end=revision.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} {% translate "· source" %} {{ revision.get_origin_display }}</span>{% if revision.snapshot_sha256 %}
         <details>
           <summary>{% translate "Audit information" %}</summary>SHA-256 <code>{{ revision.snapshot_sha256 }}</code>
         </details>

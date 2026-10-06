@@ -9,8 +9,8 @@
     <h1>{% translate "Monitoring of" %} {{ period.plan_revision.plan.code }}</h1>
     <div class="detail-header-meta">
       {% if period.is_future %}<span class="ui-badge">{% translate "Scheduled" %}</span>{% else %}<span class="ui-badge ui-tone-{{ period.state|status_class }}">{{ period.get_state_display }}</span>{% endif %}
-      <span class="ui-chip">{% translate "Business version" %} {{ period.plan_revision.semver }}</span>
-      <span class="ui-chip">{{ period.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ period.period_end|date:"SHORT_DATE_FORMAT" }} {% translate "· due" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+      <span class="ui-chip">{% translate "Version" %} {{ period.plan_revision.revision }}</span>
+      <span class="ui-chip">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} {% translate "· due" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
   <div class="page-header-actions">

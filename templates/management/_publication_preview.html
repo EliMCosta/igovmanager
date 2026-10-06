@@ -100,7 +100,7 @@
         </div>
         <div>
           <dt>{% translate "Duration" %}</dt>
-          <dd>{{ payload.start_date|localized_date }} {% translate "to" %} {{ payload.end_date|localized_date }}</dd>
+          <dd>{% blocktranslate with start=payload.start_date|localized_date end=payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
         </div>
         <div>
           <dt>{% translate "Current value" %}</dt>
@@ -137,7 +137,7 @@
         </div>
         <div>
           <dt>{% translate "Duration" %}</dt>
-          <dd>{{ payload.effective_from|localized_date }} {% translate "to" %} {{ payload.effective_to|localized_date }}</dd>
+          <dd>{% blocktranslate with start=payload.effective_from|localized_date end=payload.effective_to|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
         </div>
         <div>
           <dt>{% translate "SCF Controls" %}</dt>
@@ -162,7 +162,7 @@
         </div>
         <div>
           <dt>{% translate "Last period approved" %}</dt>
-          <dd>{{ payload.last_measurement.period_start|localized_date }} {% translate "to" %} {{ payload.last_measurement.period_end|localized_date }}</dd>
+          <dd>{% blocktranslate with start=payload.last_measurement.period_start|localized_date end=payload.last_measurement.period_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
         </div>
         <div>
           <dt>{% translate "Last value approved" %}</dt>
@@ -175,7 +175,7 @@
       </dl>
     {% elif publication.resource_type == 'PLAN' %}
       <p>{{ payload.kind }} · {{ payload.code }} {% translate "· Review" %} {{ payload.revision }}</p>
-      <p>{% translate "Duration:" %} {{ payload.start_date|localized_date }} {% translate "to" %} {{ payload.end_date|localized_date }}</p>
+      <p>{% translate "Duration:" %} {% blocktranslate with start=payload.start_date|localized_date end=payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
       <p class="preline detail-prose">{{ payload.content.plan.presentation }}</p>
       {% include "public/_planning_content.html" with payload=payload only %}
       {% module_link "management:publication-plan-preview-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:publication-plan-preview-download' publication.pk %}{% endscope_link %}">{% translate "Check out public PDF of this publication" %}</a>{% endmodule_link %}

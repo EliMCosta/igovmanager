@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import display_value
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
 from governance import models as m
@@ -515,7 +516,8 @@ def content_groups(key, parent, user, cycle, editable):
                     if not allowed.exists():
                         continue
                 if value is not None and value != "":
-                    values.append((FIELD_LABELS.get(f.name, str(f.verbose_name).capitalize()), str(value)))
+                    label = FIELD_LABELS.get(f.name, str(f.verbose_name).capitalize())
+                    values.append((label, str(display_value(f, value))))
             for f in item._meta.many_to_many:
                 values.append(
                     (

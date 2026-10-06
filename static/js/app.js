@@ -358,7 +358,9 @@
     const updateCount = () => {
       const selected = Array.from(details.querySelectorAll("input, select"))
         .filter((control) => control.type !== "hidden" && !control.disabled
-          && (control.type === "checkbox" || control.type === "radio" ? control.checked : control.value));
+          && (control.type === "checkbox" || control.type === "radio" ? control.checked
+            // The first option of a filter select is its default ("All", "Unit and subordinate units").
+            : control.type === "select-one" ? control.selectedIndex > 0 : control.value));
       count.hidden = selected.length === 0;
       count.textContent = selected.length;
       count.setAttribute("aria-label", interpolate(ngettext("%s filter selected", "%s filters selected", selected.length), [selected.length]));

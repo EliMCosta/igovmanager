@@ -286,7 +286,10 @@ class Project(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Priority"),
     )
     default_scheduling_mode = models.CharField(
-        max_length=6, choices=SchedulingMode.choices, default=SchedulingMode.AUTO
+        max_length=6,
+        choices=SchedulingMode.choices,
+        default=SchedulingMode.AUTO,
+        verbose_name=gettext_lazy("Default scheduling mode"),
     )
     schedule_needs_recalculation = models.BooleanField(default=False, editable=False)
     planned_start = models.DateField(verbose_name=gettext_lazy("Planned Start"))
@@ -706,7 +709,10 @@ class Task(TimeStampedUUIDModel):
     )
     domain = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Domain"))
     scheduling_mode = models.CharField(
-        max_length=6, choices=SchedulingMode.choices, default=SchedulingMode.MANUAL
+        max_length=6,
+        choices=SchedulingMode.choices,
+        default=SchedulingMode.MANUAL,
+        verbose_name=gettext_lazy("Scheduling mode"),
     )
     working_duration = models.PositiveIntegerField(
         null=True,

@@ -32,7 +32,7 @@
   <p>
     <strong>{% translate "Objective:" %}</strong> {{ subject.objective }}</p>
   {% endif %}
-  <p>{{ subject_row.manager }} · {{ subject_row.status_label }} {% translate "· Planned:" %} {{ subject_row.planned_start|localized_date }} {% translate "to" %} {{ subject_row.planned_end|localized_date }}</p>
+  <p>{{ subject_row.manager }} · {{ subject_row.status_label }} {% translate "· Planned:" %} {% blocktranslate with start=subject_row.planned_start|localized_date end=subject_row.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   {% if project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ project_url }}{% endscope_link %}">{% translate "Open Project" %}</a>{% elif can_manage %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-edit' kind subject.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}
 </section>
 {% endif %}
@@ -126,7 +126,7 @@
     <strong>{{ row.code }} — {{ row.title }}</strong> · {{ row.metrics.projects }} {% translate "projects ·" %} {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary>
   <p>
     <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% translate "Open Program" %}</a> · {{ row.manager }} · {{ row.status_label }} · {{ row.report.health_label|default:_("No report") }}</p>
-  <p>{% translate "Implementation:" %} {{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %} {% translate "· Planned:" %} {{ row.planned_start|localized_date }} {% translate "to" %} {{ row.planned_end|localized_date }} {% translate "· Project period:" %} {{ row.start|default:_("No data") }} {% translate "to" %} {{ row.end|default:_("No data") }}{% if row.metrics.overdue %} · {% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.metrics.pending_dependencies %} · {% blocktranslate count count=row.metrics.pending_dependencies %}{{ count }} pending dependency{% plural %}{{ count }} pending dependencies{% endblocktranslate %}{% endif %}
+  <p>{% translate "Implementation:" %} {{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %} {% translate "· Planned:" %} {% blocktranslate with start=row.planned_start|localized_date end=row.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %} {% translate "· Project period:" %} {% blocktranslate with start=row.start|default:_("No data") end=row.end|default:_("No data") %}{{ start }} to {{ end }}{% endblocktranslate %}{% if row.metrics.overdue %} · {% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.metrics.pending_dependencies %} · {% blocktranslate count count=row.metrics.pending_dependencies %}{{ count }} pending dependency{% plural %}{{ count }} pending dependencies{% endblocktranslate %}{% endif %}
   </p>
   {% if row.report %}
   <p>{{ row.report.comment }} <small>{{ row.report.date_label }}</small>

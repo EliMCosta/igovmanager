@@ -174,6 +174,11 @@ class ProjectCost(TimeStampedUUIDModel):
         ):
             raise ValidationError(gettext("Select a delivery or a work package from this project."))
 
+    def __str__(self):
+        from core.localization import format_money
+
+        return f"{self.description} · {format_money(self.estimated)}"
+
     class Meta:
         verbose_name = gettext_lazy("Project cost")
         verbose_name_plural = gettext_lazy("Project costs")

@@ -1,7 +1,5 @@
 """Demands and outcomes workspace using the existing management form components."""
 
-from datetime import date
-
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -18,7 +16,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
-from core.localization import format_date
+from core.localization import display_value
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.unit_scope import authorization_only
@@ -377,12 +375,8 @@ def detail(request, kind, pk):
             and not services.related(request.user, type(value)).filter(pk=value.pk).exists()
         ):
             value = _("Restricted")
-        elif field.choices:
-            value = getattr(record, "get_" + field.name + "_display")()
-        elif isinstance(value, bool):
-            value = _("Yes") if value else _("No")
-        elif isinstance(value, date):
-            value = format_date(value)
+        else:
+            value = display_value(field, value)
         if (
             kind == "needs"
             and field.name == "triage"

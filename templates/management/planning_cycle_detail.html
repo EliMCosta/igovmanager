@@ -11,18 +11,18 @@
     <div class="detail-header-meta">
       {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
       {% if revision %}<span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>
-      <span class="ui-chip">{% translate "Version" %} {{ revision.semver }}</span>
+      <span class="ui-chip">{% translate "Version" %} {{ revision.revision }}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ revision.start_date|date:"SHORT_DATE_FORMAT" }} – {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</span>
-      {% elif foundation %}<span class="ui-chip">{% translate "Preparation and diagnosis · version" %} {{ foundation.semver }} · {{ foundation.get_state_display }}</span>
+      {% elif foundation %}<span class="ui-chip">{% translate "Preparation and diagnosis · version" %} {{ foundation.revision }} · {{ foundation.get_state_display }}</span>
       {% else %}<span class="ui-chip">{% translate "Start preparing to draw up the plan." %}</span>{% endif %}
       <span class="ui-chip">{% if focused_plan.unit %}{{ focused_plan.unit.code }}{% elif cycle.scope == 'INSTITUTIONAL' %}{% translate "Institutional" %}{% else %}{{ cycle.get_scope_display }}{% endif %}</span>
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ cycle.owner.get_full_name|default:cycle.owner.username|initials }}</span>{{ cycle.owner.get_full_name|default:cycle.owner.username }}</span>
-      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code }} · {{ revision.strategic_plan_revision.semver }}</a>{% endif %}
+      {% if linked_strategy_url %}<a class="ui-chip" href="{% scope_link %}{{ linked_strategy_url }}{% endscope_link %}">{% translate "Aligned strategy" %}: {{ revision.strategic_plan_revision.plan.code }} · {% translate "Version" %} {{ revision.strategic_plan_revision.revision }}</a>{% endif %}
     </div>
   </div>
   <div class="page-header-actions">
     {% if revisions|length > 1 %}<form method="get" class="flex gap-2 items-end">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}">
-      <label for="planning-revision" class="sr-only">{% translate "Plan and business version" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Version" %} {{ item.semver }} · {{ item.get_state_display }}</option>{% endfor %}</select>
+      <label for="planning-revision" class="sr-only">{% translate "Plan and business version" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Version" %} {{ item.revision }} · {{ item.get_state_display }}</option>{% endfor %}</select>
       <button class="ui-button ui-button-secondary">{% translate "Open revision" %}</button>
     </form>{% endif %}
     <div class="flex gap-2" data-action-menu="{% translate "More Cycle Actions" %}">
@@ -45,7 +45,7 @@
 {% endif %}
 {% if revision %}{% include "management/_context_help.html" with label=_("Business version") text=_("The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately.") only %}{% endif %}
 {% if revision.predecessor_id %}
-<p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {{ revision.predecessor.semver }} · {% translate "Changes in preparation require the three approvals again; diagnosis changes require approving the inventory and the plan again. The team should also review where deferred needs go. Unchanged content may reuse the previous deliberation." %}</p>
+<p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {% translate "Version" %} {{ revision.predecessor.revision }} · {% translate "Changes in preparation require the three approvals again; diagnosis changes require approving the inventory and the plan again. The team should also review where deferred needs go. Unchanged content may reuse the previous deliberation." %}</p>
 {% endif %}
 <nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning Phases" %}">
   {% for key,label,url in phase_links %}{% module_link url hide %}<a class="ui-tab{% if tab == key %} active{% endif %}"{% if tab == key %} aria-current="page"{% endif %} href="{% scope_link %}{{ url }}{% endscope_link %}">{% if current_phase == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endmodule_link %}{% endfor %}
@@ -109,7 +109,7 @@
   <h2>{% translate "Open monitoring" %}</h2>
   {% for period in pending_periods %}
   <div class="version-row{% if period.is_overdue or period.state == 'RETURNED' %} version-row-danger{% endif %}">
-    {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{{ period.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ period.period_end|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %} · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· time limit" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}<span class="block">{% translate "Responsible:" %} {% if period.state == 'REVIEW' %}{{ period.decision_recorder }}{% else %}{{ cycle.owner }} {% translate "and responsible for the items" %}{% endif %}</span>
+    {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· time limit" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}<span class="block">{% translate "Responsible:" %} {% if period.state == 'REVIEW' %}{{ period.decision_recorder }}{% else %}{{ cycle.owner }} {% translate "and responsible for the items" %}{% endif %}</span>
   </div>
   {% endfor %}
 </section>
@@ -118,7 +118,7 @@
     <section class="panel">
       <h2>{{ plan.code }}</h2>
       {% include "management/_planning_portfolio.html" %}{% if plan.current_revision %}
-      <p>{% translate "Business version" %} {{ plan.current_revision.semver }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
+      <p>{% translate "Version" %} {{ plan.current_revision.revision }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
       {% else %}
       <p>{% translate "No version approved." %}</p>
       {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}{% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft a new revision" %}</a>{% endmodule_link %}{% endif %}
@@ -161,7 +161,7 @@
     <h2>{% translate "Work plan" %}</h2>
     {% if preparation_editable %}{% module_link "management:planning-foundation-edit" %}<a href="{% scope_link %}{% url 'management:planning-foundation-edit' cycle.pk foundation.pk %}?{{ planning_context_query }}#id_methodology_section{% endscope_link %}">{% translate "Edit Preparation" %}</a>{% endmodule_link %}{% endif %}
   </div>
-  <p>{{ foundation.work_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ foundation.work_end|date:"SHORT_DATE_FORMAT" }}</p>
+  <p>{% blocktranslate with start=foundation.work_start|date:"SHORT_DATE_FORMAT" end=foundation.work_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   {% if foundation.preparation_visibility != 'RESTRICTED' or can_view_restricted %}
   <p class="preline detail-prose">{{ foundation.methodology }}</p>
   <p class="preline detail-prose">{{ foundation.organizational_strategies }}</p>
@@ -223,7 +223,7 @@
 <section class="panel">
   <h2>{% translate "Monitoring periods" %}</h2>
   <p>{% translate "Official results consider only approved periods. Open updates are provisional." %}</p>
-  {% if revision %}{% for period in revision.monitoring_periods.all %}{% module_link "management:planning-monitoring-detail" %}<a class="version-row block{% if period.is_overdue or period.state == 'RETURNED' %} version-row-danger{% endif %}" href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}"><strong>{{ period.period_start|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ period.period_end|date:"SHORT_DATE_FORMAT" }}</strong> · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· due" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}{% empty %}
+  {% if revision %}{% for period in revision.monitoring_periods.all %}{% module_link "management:planning-monitoring-detail" %}<a class="version-row block{% if period.is_overdue or period.state == 'RETURNED' %} version-row-danger{% endif %}" href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}"><strong>{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</strong> · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· due" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}</a>{% endmodule_link %}{% empty %}
   <p>{% translate "Follow-up begins after approval of the plan." %}</p>
   {% endfor %}{% endif %}
 </section>

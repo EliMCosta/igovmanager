@@ -18,7 +18,7 @@
     {% if diagnosis_editable and not campaign or diagnosis_editable and campaign.state == 'DRAFT' %}{% module_link "management:planning-campaign-edit" %}<a href="{% scope_link %}{% url 'management:planning-campaign-edit' foundation.pk %}?{{ planning_context_query }}{% endscope_link %}">{% if campaign %}{% translate "Configure Campaign" %}{% else %}{% translate "Create Campaign" %}{% endif %}</a>{% endmodule_link %}{% endif %}
   </div>
 {% if campaign %}
-<p>{{ campaign.title }} · {{ campaign.starts_on|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ campaign.ends_on|date:"SHORT_DATE_FORMAT" }} · {% if campaign.state == 'CLOSED' %}{% translate "Collection closed · in triage" %}{% else %}{{ campaign.get_state_display }}{% endif %}
+<p>{{ campaign.title }} · {% blocktranslate with start=campaign.starts_on|date:"SHORT_DATE_FORMAT" end=campaign.ends_on|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} · {% if campaign.state == 'CLOSED' %}{% translate "Collection closed · in triage" %}{% else %}{{ campaign.get_state_display }}{% endif %}
 </p>
 <p>{{ campaign.instructions }}</p>
 <div class="flex gap-2 flex-wrap">

@@ -45,7 +45,6 @@ from core.forms import person_label
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import authorized_queryset
 from core.review import reviewer_queryset
-from core.semver_forms import SemVerField
 from governance.models import (
     GovernanceRisk,
     GuidingDocumentKind,
@@ -187,7 +186,6 @@ class ProgramForm(ComplianceStyledForm):
 
 
 class BaselineCreateForm(forms.Form):
-    semver = SemVerField()
     release = forms.ModelChoiceField(
         label=gettext_lazy("SCF catalog version"), queryset=SCFCatalogRelease.objects.none()
     )
@@ -198,11 +196,6 @@ class BaselineCreateForm(forms.Form):
 
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from core.semver import automatic
-
-        self.initial["semver"] = (
-            automatic(program.baselines.values_list("semver", flat=True)) if program else "0.1.0-alpha.1"
-        )
         self.program = program
         self.fields["release"].queryset = SCFCatalogRelease.objects.all()
         self.fields["release"].widget.attrs["class"] = "ui-select"
@@ -1092,14 +1085,10 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
 
 
 class FindingResponseForm(forms.Form):
-    semver = SemVerField()
     response_text = forms.CharField(label=gettext_lazy("Administration response"), widget=forms.Textarea)
 
-    def __init__(self, *args, existing=(), **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from core.semver import automatic
-
-        self.initial["semver"] = automatic(existing)
         self.fields["response_text"].widget.attrs["class"] = "ui-input"
 
 

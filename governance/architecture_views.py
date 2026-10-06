@@ -14,6 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from core.list_filters import PAGE_SIZE, choice_filter, list_filter_context, search_filter
+from core.localization import display_value
 from core.models import OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
@@ -292,7 +293,7 @@ def detail(request, kind, pk):
                 else _("Unavailable")
             )
         else:
-            value = getattr(item, f"get_{name}_display")() if field.choices else value
+            value = display_value(field, value)
         fields.append((field_label(field), value))
     return render(
         request,

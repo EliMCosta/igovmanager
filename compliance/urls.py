@@ -27,7 +27,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="test.program_control.baseline.revision",
-                label_prefix=gettext_lazy("Baseline r"),
+                label_prefix=gettext_lazy("Baseline "),
                 url_arg_sources=("test.program_control.baseline_id",),
             ),
         ),
@@ -49,7 +49,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="baseline.revision",
-                label_prefix=gettext_lazy("Baseline r"),
+                label_prefix=gettext_lazy("Baseline "),
                 url_arg_sources=("baseline.pk",),
             ),
         ),
@@ -184,7 +184,7 @@ urlpatterns = [
         item="compliance-programs",
         label=gettext_lazy("Baseline"),
         label_source="baseline.revision",
-        label_prefix=gettext_lazy("Baseline r"),
+        label_prefix=gettext_lazy("Baseline "),
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Program"),
@@ -330,7 +330,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="campaign.baseline.revision",
-                label_prefix=gettext_lazy("Baseline r"),
+                label_prefix=gettext_lazy("Baseline "),
                 url_arg_sources=("campaign.baseline_id",),
             ),
         ),
@@ -382,7 +382,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="assessment.campaign.baseline.revision",
-                label_prefix=gettext_lazy("Baseline r"),
+                label_prefix=gettext_lazy("Baseline "),
                 url_arg_sources=("assessment.campaign.baseline_id",),
             ),
             BreadcrumbSpec(
@@ -418,7 +418,7 @@ urlpatterns = [
                 gettext_lazy("Baseline"),
                 url_name="compliance:baseline-detail",
                 label_source="assessment.campaign.baseline.revision",
-                label_prefix=gettext_lazy("Baseline r"),
+                label_prefix=gettext_lazy("Baseline "),
                 url_arg_sources=("assessment.campaign.baseline_id",),
             ),
             BreadcrumbSpec(

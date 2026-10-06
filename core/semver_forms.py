@@ -1,9 +1,7 @@
-import json
-
 from django import forms
 from django.utils.translation import gettext_lazy
 
-from core.semver import INITIAL_VERSION, PATTERN, automatic, suggest, validate
+from core.semver import INITIAL_VERSION, PATTERN, validate
 
 VERSION_HELP = gettext_lazy(
     "The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately."
@@ -49,44 +47,16 @@ class SemVerField(forms.CharField):
 
 
 def configure_version_form(form):
-    """Enhance only forms that explicitly include the business version field."""
+    """Business revisions number themselves: the version stays hidden and the model fills it on save."""
     if "semver" not in form.fields:
         return
     field = form.fields["semver"]
-    field.widget = SemVerWidget()
+    field.widget = forms.HiddenInput()
+    field.required = False
+    field.strip = False
+    field.validators.append(validate)
     instance = getattr(form, "instance", None)
     if instance and not instance._state.adding:
         field.disabled = True
     elif instance:
-        scope = instance.version_scope()
-        if all(value is not None for value in scope.values()):
-            values = list(type(instance).objects.filter(**scope).values_list("semver", flat=True))
-            field.initial = automatic(values)
-            field.widget.attrs["data-existing"] = json.dumps(values)
-            if values:
-                from core.semver import parse
-
-                field.widget.attrs["data-origin"] = max(values, key=parse)
-        else:
-            field.initial = INITIAL_VERSION
-    if instance and instance._state.adding:
-        form.initial["semver"] = field.initial or INITIAL_VERSION
-    field.label = gettext_lazy("Business version")
-    field.help_text = VERSION_HELP
-    field.validators.append(validate)
-    field.required = True
-    field.strip = False
-
-
-class SuccessorVersionForm(forms.Form):
-    semver = SemVerField()
-
-    def __init__(self, *args, origin, existing=(), **kwargs):
-        super().__init__(*args, **kwargs)
-        values = list(existing)
-        self.initial["semver"] = suggest(
-            origin, change="phase" if "-" in origin else "patch", existing=values
-        )
-        self.fields["semver"].widget.attrs.update(
-            {"data-origin": origin, "data-existing": json.dumps(values)}
-        )
+        form.initial["semver"] = ""

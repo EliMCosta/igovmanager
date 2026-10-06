@@ -4,11 +4,11 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ campaign.program.code }} {% translate "· baseline r" %}{{ campaign.baseline.revision }}</span>
+    <span class="page-header-eyebrow">{{ campaign.program.code }} {% translate "· baseline" %} {{ campaign.baseline.revision }}</span>
     <h1>{{ campaign.name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ campaign.status|status_class }}">{{ campaign.get_status_display }}</span>
-      <span class="ui-chip">{{ campaign.starts_on|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ campaign.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+      <span class="ui-chip">{% blocktranslate with start=campaign.starts_on|date:"SHORT_DATE_FORMAT" end=campaign.due_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
     </div>
   </div>
   <div class="page-header-actions">

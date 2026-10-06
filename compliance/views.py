@@ -855,7 +855,6 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
                 request.user,
                 parent_revision=form.cleaned_data.get("parent_revision"),
                 notes=form.cleaned_data["notes"],
-                semver=form.cleaned_data["semver"],
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -2488,9 +2487,7 @@ def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=N
             "can_manage": can_manage,
             "can_review": can_review_program(request.user, diligence.engagement.program),
             "artifact_form": ExternalAuditDiligenceArtifactForm(can_manage=can_manage),
-            "response_form": response_form
-            if response_form is not None
-            else FindingResponseForm(existing=diligence.responses.values_list("semver", flat=True)),
+            "response_form": response_form if response_form is not None else FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "next_action": diligence_next_action(diligence),
@@ -2584,15 +2581,9 @@ def external_audit_diligence_response_submit(request: HttpRequest, pk) -> HttpRe
                 diligence,
                 request.user,
                 response_text=form.cleaned_data["response_text"],
-                semver=form.cleaned_data["semver"],
             )
         except ValidationError as exc:
-            form.add_error(
-                "semver" if hasattr(exc, "message_dict") and "semver" in exc.message_dict else None,
-                exc.message_dict["semver"]
-                if hasattr(exc, "message_dict") and "semver" in exc.message_dict
-                else _error_message(exc),
-            )
+            form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Response submitted to revision of the 2nd line."))
     if form.errors:
@@ -3139,9 +3130,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "readable_risk_ids": set(
                 visible_risks(request.user).filter(compliance_findings=finding).values_list("pk", flat=True)
             ),
-            "response_form": response_form
-            if response_form is not None
-            else FindingResponseForm(existing=finding.responses.values_list("semver", flat=True)),
+            "response_form": response_form if response_form is not None else FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
@@ -3275,7 +3264,10 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
     valid = all([form is None or form.is_valid(), evidence_form is None or evidence_form.is_valid()])
     if not valid:
         errors = [
-            bound.errors.as_text() for bound in (form, evidence_form) if bound is not None and bound.errors
+            f"{bound.fields[name].label}: {' '.join(texts)}" if name in bound.fields else " ".join(texts)
+            for bound in (form, evidence_form)
+            if bound is not None
+            for name, texts in bound.errors.items()
         ]
         messages.error(request, " ".join(errors))
     else:
@@ -3301,7 +3293,12 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Status of the updated action."))
+            messages.success(
+                request,
+                gettext("Action completed; awaiting verification by a new assessment.")
+                if target == FindingActionStatus.COMPLETED
+                else gettext("Status of the updated action."),
+            )
     return redirect("compliance:finding-detail", pk=action.finding_id)
 
 
@@ -3416,15 +3413,9 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
                 finding,
                 request.user,
                 response_text=form.cleaned_data["response_text"],
-                semver=form.cleaned_data["semver"],
             )
         except ValidationError as exc:
-            form.add_error(
-                "semver" if hasattr(exc, "message_dict") and "semver" in exc.message_dict else None,
-                exc.message_dict["semver"]
-                if hasattr(exc, "message_dict") and "semver" in exc.message_dict
-                else _error_message(exc),
-            )
+            form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("New version of the response submitted to the 2nd line."))
     if form.errors:

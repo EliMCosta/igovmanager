@@ -23,7 +23,7 @@
 <body>
   <h1>{{ snapshot.plan.title }}</h1>
   <p class="meta">{{ snapshot.plan.code }}{% if snapshot.plan.unit %} · {{ snapshot.plan.unit }}{% endif %} {% translate "· review" %} {{ snapshot.plan.revision }} ·
-    {{ snapshot.plan.start_date|localized_date }} {% translate "to" %} {{ snapshot.plan.end_date|localized_date }}</p>
+    {% blocktranslate with start=snapshot.plan.start_date|localized_date end=snapshot.plan.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   <p class="meta">
     {% if public_version %}{% translate "Public version" %}{% else %}{% translate "Full internal version" %}{% endif %} {% translate "· approved by" %} {{ approved_by }} {% translate "ed" %} {{ approved_at|date:"SHORT_DATETIME_FORMAT" }}</p>
 
@@ -114,7 +114,7 @@
   {% for document in snapshot.foundation.preparation.guiding_documents %}
     {% if document.redacted %}<p class="omitted">{{ document.marker }}</p>{% else %}
       <p>
-        <strong>{{ document.code }} — {{ document.title }}</strong><br>{% translate "Revision" %} {{ document.revision }} {% translate "· reference" %} {{ document.reference }} {% translate "· duration" %} {{ document.effective_from|localized_date }} {% translate "to" %} {% if document.effective_to %}{{ document.effective_to|localized_date }}{% else %}{% translate "undetermined" %}{% endif %}
+        <strong>{{ document.code }} — {{ document.title }}</strong><br>{% translate "Revision" %} {{ document.revision }} {% translate "· reference" %} {{ document.reference }} {% translate "· duration" %} {% if document.effective_to %}{% blocktranslate with start=document.effective_from|localized_date end=document.effective_to|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}{% else %}{% blocktranslate with start=document.effective_from|localized_date end=_("undetermined") %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}
       </p>
       <table>
         <thead>
@@ -432,7 +432,7 @@
         {% if item.operational_objective %}{{ item.operational_objective }}{% if item.goal %} / {% endif %}{% endif %}{{ item.goal }}{% for code in item.contributing_goals %}{% if code != item.goal %}<br>{{ code }}{% endif %}{% endfor %}
       </td>
       <td>{{ item.owner }}<br>{% translate "Executing unit" %}: {{ item.execution_unit|default:"—" }}<br>{% translate "Requesting units" %}: {{ item.requesting_units|join:", " }}</td>
-      <td>{{ item.planned_start|localized_date }} {% translate "to" %} {{ item.planned_end|localized_date }}</td>
+      <td>{% blocktranslate with start=item.planned_start|localized_date end=item.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</td>
       <td>{{ item.estimated_cost|money }}</td>
     </tr>
     {% empty %}

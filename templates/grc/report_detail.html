@@ -7,7 +7,7 @@
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ report.state|status_class }}">{{ report.get_state_display }}</span>
       <span class="ui-chip">{{ report.recipients }}</span>
-      <span class="ui-chip">{% translate "Version" %} {{ report.semver }}</span>
+      <span class="ui-chip">{% translate "Version" %} {{ report.version }}</span>
       <span class="ui-chip">{% translate "Responsible:" %} {{ report.created_by }}</span>
     </div>
   </div>
@@ -35,7 +35,7 @@
   <p class="text-danger">{% translate "Generation failed:" %} {{ report.error }}</p>
   {% else %}
   <p role="status">{% translate "Files in preparation. Update the page to follow." %}</p>
-  {% endif %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=successor_form %}<button class="ui-button ui-button-secondary">{% translate "Create corrected version" %}</button></form>{% endif %}
+  {% endif %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Create corrected version" %}</button></form>{% endif %}
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Preview" %}</h2>

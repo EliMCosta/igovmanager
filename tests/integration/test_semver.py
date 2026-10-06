@@ -1,7 +1,9 @@
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 
+from core.models import Role
 from core.semver import INITIAL_VERSION, automatic, parse, suggest, validate
 from governance.models import RiskPolicy
 
@@ -134,7 +136,7 @@ def test_concurrent_automatic_and_explicit_policy_versions():
 
 
 @pytest.mark.django_db
-def test_policy_form_only_requires_semantic_identifier():
+def test_policy_form_numbers_the_business_version_itself(client, user_factory):
     from governance.forms import RiskPolicyForm
 
     defaults = RiskPolicy()
@@ -148,14 +150,18 @@ def test_policy_form_only_requires_semantic_identifier():
         "effective_from",
         "next_review",
     ]
-    form = RiskPolicyForm(
-        data={**{name: getattr(defaults, name) for name in fields}, "semver": "1.0.0", "version": 9999}
-    )
+    form = RiskPolicyForm(data={**{name: getattr(defaults, name) for name in fields}, "version": 9999})
     assert form.is_valid(), form.errors
     assert form.fields["version"].widget.is_hidden
+    assert form.fields["semver"].widget.is_hidden
+    assert not form.fields["semver"].required
     policy = form.save()
-    assert policy.semver == "1.0.0"
+    validate(policy.semver)  # numbered automatically
     assert policy.version != 9999
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    page = client.get(reverse("management:risk-policy-list")).content.decode()
+    assert f"<strong>{policy.version}</strong>" in page
+    assert policy.semver not in page
 
 
 @pytest.mark.django_db

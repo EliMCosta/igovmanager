@@ -5874,8 +5874,8 @@ msgstr "Novo programa"
 msgid "Edit Program"
 msgstr "Editar programa"
 
-msgid "Baseline r"
-msgstr "Linha de base r"
+msgid "Baseline "
+msgstr "Linha de base "
 
 msgid "Configure Control"
 msgstr "Configurar controle"
@@ -39425,3 +39425,52 @@ msgstr "Obrigatório a partir da seleção do fornecedor."
 #, python-brace-format
 msgid "Close the task: {value0}"
 msgstr "Encerrar a tarefa: {value0}"
+
+msgid "Action completed; awaiting verification by a new assessment."
+msgstr "Providência concluída; aguardando verificação por uma nova avaliação."
+
+#, python-format
+msgid "Assessed under baseline %(revision)s"
+msgstr "Avaliado na linha de base %(revision)s"
+
+msgid "A weekly routine with no day ticked repeats on the weekday of its start date."
+msgstr "Uma rotina semanal sem dia marcado se repete no dia da semana da data de início."
+
+msgid "Change approved and applied."
+msgstr "Mudança aprovada e aplicada."
+
+msgid "Change rejected."
+msgstr "Mudança rejeitada."
+
+msgid "Default scheduling mode"
+msgstr "Modo de agendamento padrão"
+
+msgid "Dependency removed."
+msgstr "Dependência removida."
+
+msgid "Dependency saved."
+msgstr "Dependência salva."
+
+msgid "Document type"
+msgstr "Tipo de documento"
+
+msgid "Item added."
+msgstr "Item adicionado."
+
+msgid "Pending requests show dates and cost as current value → proposed value."
+msgstr "Solicitações pendentes mostram datas e custo como valor atual → valor proposto."
+
+msgid "Portfolio created."
+msgstr "Portfólio criado."
+
+msgid "Program created."
+msgstr "Programa criado."
+
+msgid "Request a change"
+msgstr "Solicitar uma mudança"
+
+msgid "Routine created."
+msgstr "Rotina criada."
+
+msgid "Solution selected."
+msgstr "Solução selecionada."

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -231,7 +232,12 @@ def _csv_content(snapshot: dict) -> bytes:
                 item["target_maturity"],
                 item["executor"],
                 item["approver"],
-                item["approved_at"],
+                # Local time to the minute, like the ISO dates beside it; the snapshot keeps the UTC instant.
+                (
+                    timezone.localtime(datetime.fromisoformat(item["approved_at"])).strftime("%Y-%m-%d %H:%M")
+                    if item["approved_at"]
+                    else ""
+                ),
                 item["justification"],
             ]
         )

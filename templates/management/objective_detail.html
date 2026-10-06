@@ -31,7 +31,7 @@
         </div>
         <div>
           <dt>{% translate "Period" %}</dt>
-          <dd>{{ definition.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ definition.target_date|date:"SHORT_DATE_FORMAT" }}</dd>
+          <dd>{% blocktranslate with start=definition.start_date|date:"SHORT_DATE_FORMAT" end=definition.target_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
         </div>
         <div>
           <dt>{% translate "Progress approved" %}</dt>
@@ -122,7 +122,7 @@
   </div>
   {% for item in objective.definition_history %}
   <div class="version-row">
-    <strong>{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }}</strong><span class="block">{{ item.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }} · {{ item.plan_revision.get_state_display }}</span>
+    <strong>{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }}</strong><span class="block">{% blocktranslate with start=item.start_date|date:"SHORT_DATE_FORMAT" end=item.target_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %} · {{ item.plan_revision.get_state_display }}</span>
     <p class="mb-0">{{ item.title }}</p>
   </div>
   {% empty %}

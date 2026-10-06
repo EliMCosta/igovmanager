@@ -631,6 +631,8 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
         assert rows[1][4] == control.code
         assert rows[1][8] == assessment.get_result_display()
         assert rows[1][14] == assessment.justification
+        assessment.refresh_from_db()
+        assert rows[1][13] == timezone.localtime(assessment.approved_at).strftime("%Y-%m-%d %H:%M")
         assert {item["sha256"] for item in report.snapshot["evidence_manifest"]} == {
             evidence.sha256,
             action_evidence.sha256,

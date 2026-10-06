@@ -230,3 +230,34 @@ def test_generation_skips_closed_and_up_to_date_routines(routine_setup):
         routines.change_state(actor, routine, "close", reason="Replaced")
         routines.generate_all(routine.pk)
     generate.assert_not_called()
+
+
+def test_weekly_schedule_preselects_no_day_and_falls_back_to_the_start_weekday(client, unit, user_factory):
+    from django.urls import reverse
+
+    actor = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    client.force_login(actor)
+    page = client.get(reverse("management:routine-create")).content.decode()
+    assert 'name="schedule-weekdays"' in page
+    assert not [tag for tag in page.split("<input") if 'name="schedule-weekdays"' in tag and "checked" in tag]
+
+    start = date(2026, 10, 7)  # a Wednesday
+    response = client.post(
+        reverse("management:routine-create"),
+        {
+            "title": "Weekly backup check",
+            "unit": unit.pk,
+            "owner": actor.pk,
+            "assignee": actor.pk,
+            "priority": "NORMAL",
+            "time_zone": "America/Sao_Paulo",
+            "schedule-effective_from": start,
+            "schedule-start_date": start,
+            "schedule-frequency": "WEEKLY",
+            "schedule-interval": 1,
+            "schedule-due_after_days": 0,
+        },
+        follow=True,
+    )
+    assert "Routine created." in response.content.decode()
+    assert RoutineSchedule.objects.get(routine__title="Weekly backup check").weekdays == [start.weekday()]
