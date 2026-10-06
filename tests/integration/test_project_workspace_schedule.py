@@ -370,6 +370,27 @@ def test_gantt_omits_filtered_predecessors_and_lists_unscheduled_tasks(project_s
     assert [row["id"] for row in response.context["unscheduled_rows"]] == [str(unscheduled.pk)]
 
 
+def test_gantt_orders_siblings_without_position_by_start_then_title(project_setup, client):
+    actor, project = project_setup
+    today = timezone.localdate()
+    late = task_for(
+        actor, project, "Late start", start_date=today + timedelta(days=5), due_date=today + timedelta(days=8)
+    )
+    beta = task_for(
+        actor, project, "Beta", start_date=today + timedelta(days=1), due_date=today + timedelta(days=3)
+    )
+    alpha = task_for(
+        actor, project, "Alpha", start_date=today + timedelta(days=1), due_date=today + timedelta(days=3)
+    )
+    Task.objects.filter(pk__in=[late.pk, beta.pk, alpha.pk]).update(position=0)
+    client.force_login(actor)
+    response = client.get(reverse("management:project-workspace", args=[project.pk, "gantt"]))
+    ids = [row["id"] for row in response.context["scheduled_rows"]]
+    assert [ids.index(str(task.pk)) for task in (alpha, beta, late)] == sorted(
+        ids.index(str(task.pk)) for task in (alpha, beta, late)
+    )
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_cycle_creation_serialized_postgresql(project_setup):

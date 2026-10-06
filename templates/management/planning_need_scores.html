@@ -21,14 +21,14 @@
 {% endif %}
 {% if not criteria %}{% include "management/_empty_state.html" with icon="inbox" title=_("Define the prioritization criteria first.") variant="compact" %}{% else %}
 <form method="post">{% csrf_token %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll relative">
   <table class="ui-table ui-table-compact ui-table-sticky" aria-labelledby="need-scores-heading">
     <thead>
       <tr>
         <th scope="col">{% translate "Need" %}</th>
         {% for criterion in criteria %}
         <th scope="col">
-          <span title="{{ criterion.description }}">{{ criterion.name }}</span><small class="block text-muted">{% blocktranslate with weight=criterion.weight|floatformat:"-2" %}weight {{ weight }}{% endblocktranslate %}</small><small class="block text-muted font-normal">{{ criterion.description|truncatechars:90 }}</small>
+          <span title="{{ criterion.description }}">{{ criterion.name }}</span><small class="block text-muted">{% blocktranslate with weight=criterion.weight|floatformat:"-2" %}weight {{ weight }}%{% endblocktranslate %}</small><small class="block text-muted font-normal">{{ criterion.description|truncatechars:90 }}</small>
         </th>
         {% endfor %}
       </tr>

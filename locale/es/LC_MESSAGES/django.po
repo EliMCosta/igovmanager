@@ -31677,8 +31677,8 @@ msgid "Define the prioritization criteria first."
 msgstr "Defina primero los criterios de priorización."
 
 #, python-format
-msgid "weight %(weight)s"
-msgstr "peso %(weight)s"
+msgid "weight %(weight)s%%"
+msgstr "peso %(weight)s%%"
 
 msgid "incomplete"
 msgstr "incompleta"

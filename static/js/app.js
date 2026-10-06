@@ -6,6 +6,11 @@
   // after the flash-messages markup above it in the document has been parsed.
   document.getElementById("flash-messages")?.focus();
 
+  // Phones open the list instead of a chart too narrow to read.
+  if (matchMedia("(max-width: 767.98px)").matches) {
+    document.querySelectorAll("a[data-narrow-href]").forEach(link => { link.href = link.dataset.narrowHref; });
+  }
+
   document.querySelectorAll("form[data-csrf-url]").forEach(form => {
     let loading = false;
     form.addEventListener("submit", async event => {

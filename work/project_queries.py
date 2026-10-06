@@ -130,9 +130,10 @@ def _summary_rows(projects, actor, *, unit_scope=None):
     if unit_scope is not None:
         queryset = queryset.filter(unit_scope.query("unit_id"))
     from .project_services import dependency_ready
+    from .workspace_facts import HIERARCHY_ORDER
 
     tasks = list(
-        queryset.order_by("position", "pk").values(
+        queryset.order_by(*HIERARCHY_ORDER).values(
             "pk",
             "project_id",
             "parent_id",

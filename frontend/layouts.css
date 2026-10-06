@@ -3963,6 +3963,12 @@ a.panel:focus-visible {
   .operational-table tbody td > * {
     min-width: 0;
     grid-column: 2;
+    justify-self: start;
+  }
+
+  .operational-table tbody td,
+  .operational-table tbody td.ui-cell-numeric {
+    text-align: start;
   }
 
   .operational-table tbody td:has(.record-link) {
@@ -4340,6 +4346,10 @@ a.panel:focus-visible {
   .management-content { padding: 1rem; }
   .catalog-comparison .catalog-record { display: block; }
   .topbar-actions { flex-wrap: wrap; }
+  /* One row of icons beside the menu button; the account menu's Preferences item still opens this panel. */
+  /* Wrapped footer links would strand separators at line ends; the flex gap separates them. */
+  .public-footer .footer-meta > span[aria-hidden="true"] { display: none; }
+  .topbar .preferences > summary { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 }
 @media (pointer: coarse), (max-width: 1023.98px) {
   .ui-button.ui-button-icon, .ui-button.ui-button-icon.ui-button-small { min-width: 44px; min-height: 44px; }

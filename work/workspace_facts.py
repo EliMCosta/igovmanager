@@ -2,10 +2,13 @@
 
 from collections import defaultdict
 
-from django.db.models import Q, prefetch_related_objects
+from django.db.models import F, Q, prefetch_related_objects
 
 from .models import Task, TaskDependency
 from .project_services import execution_not_started, execution_start
+
+# Siblings without an explicit order follow the schedule, so the outline and the Gantt read top-down.
+HIERARCHY_ORDER = ("position", F("start_date").asc(nulls_last=True), "title", "pk")
 
 
 class WorkspaceFacts:
@@ -21,7 +24,7 @@ class WorkspaceFacts:
                 "parent", "assignee", "required_role", "required_capability", "unit"
             )
             .prefetch_related("activities", "followers", "checklist")
-            .order_by("position", "pk")
+            .order_by(*HIERARCHY_ORDER)
         }
         for task in self.tasks.values():
             task.project = self.projects[task.project_id]

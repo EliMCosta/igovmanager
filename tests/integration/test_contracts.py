@@ -237,6 +237,15 @@ def test_contract_term_state_in_list_detail_and_export(
 
 
 @pytest.mark.django_db
+def test_contract_list_cards_label_term_and_value_on_phones(client, contract, user_factory):
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit))
+    html = client.get(reverse("management:contract-list")).content.decode()
+    assert 'class="panel ui-table-scroll operational-table"' in html
+    for label in ("Supplier", "End of validity", "Term and renewal", "Current value"):
+        assert f'data-label="{label}"' in html
+
+
+@pytest.mark.django_db
 def test_close_contract_requires_reason_warns_and_derives_active_and_phase(contract, unit, user_factory):
     from django.core.exceptions import ValidationError
 

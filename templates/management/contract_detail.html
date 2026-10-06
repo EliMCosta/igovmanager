@@ -115,22 +115,22 @@
         <h2>{% translate "Instruments" %}</h2>
         {% if can_create_records %}{% module_link "management:instrument-create" %}<a href="{% scope_link %}{% url 'management:instrument-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add instrument" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
       </div>
-      <div data-scroll-region class="ui-table-scroll">
+      <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table">
           <thead>
             <tr>
               <th>{% translate "Type" %}</th>
               <th>{% translate "Period" %}</th>
-              <th class="text-end">{% translate "Amount" %}</th>
+              <th class="ui-cell-numeric">{% translate "Amount" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for item in contract.instruments.all %}
             <tr>
-              <td>{{ item.get_instrument_type_display }}{% if item.sequence %} {{ item.sequence }}{% endif %}{% if can_update_records %} {% module_link "management:instrument-edit" %}<a href="{% scope_link %}{% url 'management:instrument-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+              <td data-label="{% translate "Type" %}">{{ item.get_instrument_type_display }}{% if item.sequence %} {{ item.sequence }}{% endif %}{% if can_update_records %} {% module_link "management:instrument-edit" %}<a href="{% scope_link %}{% url 'management:instrument-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
               </td>
-              <td>{% if item.instrument_type == "APOSTILLE" %}{% translate "Effective from" %} {{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% else %}{% blocktranslate with start=item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" end=item.end_date|date:"SHORT_DATE_FORMAT"|default:"—" %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}</td>
-              <td class="text-end">{% if item.value_delta is not None %}{{ item.previous_value|money }} → {{ item.value|money }} ({% if item.value_delta >= 0 %}+{% endif %}{{ item.value_delta|money }}){% else %}{{ item.value|money }}{% endif %}</td>
+              <td data-label="{% translate "Period" %}">{% if item.instrument_type == "APOSTILLE" %}{% translate "Effective from" %} {{ item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% else %}{% blocktranslate with start=item.start_date|date:"SHORT_DATE_FORMAT"|default:"—" end=item.end_date|date:"SHORT_DATE_FORMAT"|default:"—" %}{{ start }} to {{ end }}{% endblocktranslate %}{% endif %}</td>
+              <td data-label="{% translate "Amount" %}" class="ui-cell-numeric">{% if item.value_delta is not None %}{{ item.previous_value|money }} → {{ item.value|money }} ({% if item.value_delta >= 0 %}+{% endif %}{{ item.value_delta|money }}){% else %}{{ item.value|money }}{% endif %}</td>
             </tr>
             {% empty %}
             <tr>
@@ -163,7 +163,7 @@
     <h2>{% translate "Financial entries" %}</h2>
     {% if can_record_financial %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add financial entry" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -173,22 +173,22 @@
           <th>{% translate "Year" %}</th>
           <th>{% translate "Accrual month" %}</th>
           <th>{% translate "Plan budget item" %}</th>
-          <th class="text-end">{% translate "Amount" %}</th>
+          <th class="ui-cell-numeric">{% translate "Amount" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in contract.financial_entries.all %}
         <tr>
-          <td>{{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td>{{ item.get_entry_type_display }}</td>
-          <td>{{ item.reference }}{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+          <td data-label="{% translate "Date" %}">{{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
+          <td data-label="{% translate "Type" %}">{{ item.get_entry_type_display }}</td>
+          <td data-label="{% translate "Reference" %}">{{ item.reference }}{% if can_update_financial %} {% module_link "management:financial-edit" %}<a href="{% scope_link %}{% url 'management:financial-edit' contract.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
           </td>
-          <td>{{ item.fiscal_year }}</td>
-          <td>{{ item.accrual_period|date:"m/Y"|default:"—" }}</td>
-          <td>
+          <td data-label="{% translate "Year" %}">{{ item.fiscal_year }}</td>
+          <td data-label="{% translate "Accrual month" %}">{{ item.accrual_period|date:"m/Y"|default:"—" }}</td>
+          <td data-label="{% translate "Plan budget item" %}">
             {% if item.budget_item %}{{ item.budget_item.action.code }} · {{ item.budget_item.category }}{% else %}—{% endif %}
           </td>
-          <td class="text-end">{{ item.amount|money }}</td>
+          <td data-label="{% translate "Amount" %}" class="ui-cell-numeric">{{ item.amount|money }}</td>
         </tr>
         {% empty %}
         <tr>
@@ -243,33 +243,33 @@
       <p class="mb-0 text-muted">{% translate "Annual budget of the plan actions served by this contract. Commitments cannot exceed the limit, which all contracts of the action share." %}</p>
     </div>
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
           <th>{% translate "Action" %}</th>
           <th>{% translate "Category" %}</th>
           <th>{% translate "Year" %}</th>
-          <th class="text-end">{% translate "Limit" %}</th>
-          <th class="text-end">{% translate "Committed (all contracts)" %}</th>
-          <th class="text-end">{% translate "Available" %}</th>
-          <th class="text-end">{% translate "Committed by this contract" %}</th>
-          <th class="text-end">{% translate "Accrued" %}</th>
-          <th class="text-end">{% translate "Paid" %}</th>
+          <th class="ui-cell-numeric">{% translate "Limit" %}</th>
+          <th class="ui-cell-numeric">{% translate "Committed (all contracts)" %}</th>
+          <th class="ui-cell-numeric">{% translate "Available" %}</th>
+          <th class="ui-cell-numeric">{% translate "Committed by this contract" %}</th>
+          <th class="ui-cell-numeric">{% translate "Accrued" %}</th>
+          <th class="ui-cell-numeric">{% translate "Paid" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in budget_rows %}
         <tr>
-          <td>{{ row.item.action.code }} · {{ row.item.action.title }}</td>
-          <td>{{ row.item.category }}</td>
-          <td>{{ row.item.fiscal_year }}</td>
-          <td class="text-end">{{ row.item.planned_amount|money }}</td>
-          <td class="text-end">{{ row.total.committed|money }}</td>
-          <td class="text-end">{{ row.available|money }}</td>
-          <td class="text-end">{{ row.own.committed|money }}</td>
-          <td class="text-end">{{ row.own.settled|money }}</td>
-          <td class="text-end">{{ row.own.paid|money }}</td>
+          <td data-label="{% translate "Action" %}">{{ row.item.action.code }} · {{ row.item.action.title }}</td>
+          <td data-label="{% translate "Category" %}">{{ row.item.category }}</td>
+          <td data-label="{% translate "Year" %}">{{ row.item.fiscal_year }}</td>
+          <td data-label="{% translate "Limit" %}" class="ui-cell-numeric">{{ row.item.planned_amount|money }}</td>
+          <td data-label="{% translate "Committed (all contracts)" %}" class="ui-cell-numeric">{{ row.total.committed|money }}</td>
+          <td data-label="{% translate "Available" %}" class="ui-cell-numeric">{{ row.available|money }}</td>
+          <td data-label="{% translate "Committed by this contract" %}" class="ui-cell-numeric">{{ row.own.committed|money }}</td>
+          <td data-label="{% translate "Accrued" %}" class="ui-cell-numeric">{{ row.own.settled|money }}</td>
+          <td data-label="{% translate "Paid" %}" class="ui-cell-numeric">{{ row.own.paid|money }}</td>
         </tr>
         {% endfor %}
       </tbody>

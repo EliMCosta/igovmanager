@@ -12,7 +12,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-decision-list-heading">
     <thead>
       <tr>
@@ -29,22 +29,22 @@
       {% for item in page %}
       <tr>
         <td>
-          {% module_link "management:decision-detail" %}<a href="{% scope_link %}{% url 'management:decision-detail' item.pk %}{% endscope_link %}">{{ item.reference }}</a>{% endmodule_link %}
+          {% module_link "management:decision-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:decision-detail' item.pk %}{% endscope_link %}">{{ item.reference }}</a>{% endmodule_link %}
         </td>
-        <td>
+        <td data-label="{% translate "Decision" %}">
           <strong>{{ item.title }}</strong>
           <div class="text-sm text-muted">{{ item.decision|truncatewords:15 }}</div>
         </td>
-        <td>{{ item.decision_body.name }}</td>
-        <td class="ui-cell-numeric">{{ item.decided_on|date:"SHORT_DATE_FORMAT" }}</td>
-        <td>{{ item.owner.get_full_name|default:item.owner.username }}</td>
-        <td class="ui-cell-numeric">
+        <td data-label="{% translate "Decision-making body" %}">{{ item.decision_body.name }}</td>
+        <td data-label="{% translate "Date" %}" class="ui-cell-numeric">{{ item.decided_on|date:"SHORT_DATE_FORMAT" }}</td>
+        <td data-label="{% translate "Owner" %}">{{ item.owner.get_full_name|default:item.owner.username }}</td>
+        <td data-label="{% translate "Time limit" %}" class="ui-cell-numeric">
           {% if item.is_overdue %}<span class="text-danger">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}
         </td>
-        <td>
+        <td data-label="{% translate "Status" %}">
           <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>
         </td>
-        <td class="ui-cell-actions">
+        <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
           {% if item.can_edit %}{% module_link "management:decision-edit" %}<a href="{% scope_link %}{% url 'management:decision-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
         </td>
       </tr>

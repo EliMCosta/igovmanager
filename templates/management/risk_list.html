@@ -17,7 +17,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-risk-list-heading">
     <thead>
       <tr>
@@ -35,21 +35,21 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td>{{ item.code }}</td>
+        <td data-label="{% translate "Code" %}">{{ item.code }}</td>
         <td>
-          {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
+          {% module_link "management:risk-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
         </td>
-        <td>{{ item.category.display_label }}</td>
-        <td>{{ item.unit.code }}</td>
-        <td>{{ item.owner.get_full_name|default:item.owner.username }}</td>
-        <td>{{ item.inherent_level }} ({{ item.inherent_score }})</td>
-        <td>
+        <td data-label="{% translate "Category" %}">{{ item.category.display_label }}</td>
+        <td data-label="{% translate "Unit" %}">{{ item.unit.code }}</td>
+        <td data-label="{% translate "Owner" %}">{{ item.owner.get_full_name|default:item.owner.username }}</td>
+        <td data-label="{% translate "Inherent" %}">{{ item.inherent_level }} ({{ item.inherent_score }})</td>
+        <td data-label="{% translate "Residual" %}">
           {% with level=item.residual_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{{ level.label }} ({{ item.residual_score }})</span>{% endwith %}
         </td>
-        <td class="ui-cell-numeric">
+        <td data-label="{% translate "Review" context "noun" %}" class="ui-cell-numeric">
           {% if item.review_overdue %}<span class="text-danger">{{ item.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}
         </td>
-        <td>
+        <td data-label="{% translate "Status" %}">
           <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>
         </td>
       </tr>
