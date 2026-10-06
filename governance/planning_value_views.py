@@ -319,8 +319,6 @@ def edit(request, kind, pk=None):
             return redirect(
                 url("solutions", record.solution_id)
                 if kind == "options"
-                else url("needs", record.demand_id)
-                if kind == "procurements"
                 else url("procurements", record.procurement_id)
                 if kind == "lots"
                 else url(kind, record.pk)
@@ -329,7 +327,7 @@ def edit(request, kind, pk=None):
         request,
         "management/form.html",
         {
-            "title": title,
+            "title": _("New procurement") if kind == "procurements" and not pk else title,
             "form": form,
             "cancel_url": reverse("management:process-detail", args=[process_context.pk])
             if process_context

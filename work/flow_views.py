@@ -68,7 +68,10 @@ def flow_template_list(request):
                     choice_filter("flow_type", _("Flow type"), selected["flow_type"], type_choices),
                     choice_filter("active", _("Status"), selected["active"], active_choices),
                 ],
-                active_labels=[dict(type_choices).get(selected["flow_type"]), dict(active_choices).get(selected["active"])],
+                active_labels=[
+                    dict(type_choices).get(selected["flow_type"]),
+                    dict(active_choices).get(selected["active"]),
+                ],
             ),
         },
     )
@@ -372,5 +375,7 @@ def flow_run_list(request):
                 ],
             ),
             "overdue_starts": flows.overdue_starts(request.user, limit=20),
+            # An empty list explains where flows come from and which templates exist.
+            "flow_templates": FlowTemplate.objects.filter(active=True) if not page.paginator.count else (),
         },
     )

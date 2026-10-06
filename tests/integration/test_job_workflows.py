@@ -631,6 +631,19 @@ def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
         assert schedule_periodic_jobs() == first - 1
 
 
+def test_every_job_type_has_a_readable_label_in_the_queue(client, user_factory):
+    from django.urls import reverse
+
+    from core.jobs import JOB_TYPE_LABELS, handlers, load_handlers
+
+    load_handlers()
+    assert set(handlers) == set(JOB_TYPE_LABELS)
+    BackgroundJob.objects.create(job_type="export.generate", payload={})
+    client.force_login(user_factory(role=Role.AUDITOR, unit=None))
+    html = client.get(reverse("management:job-list")).content.decode()
+    assert "Export generation</a>" in html
+
+
 def test_failed_export_records_error_refuses_download_and_recovers_on_retry(
     client, user_factory, monkeypatch
 ):

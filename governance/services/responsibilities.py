@@ -138,6 +138,7 @@ def _responsibility_item(*, source, assignment_field: str, **values) -> dict:
         "_source_model": source._meta.label_lower,
         "_source_object_id": str(source.pk),
         "_assignment_field": assignment_field,
+        "_source_description": str(getattr(source, "description", "") or ""),
     }
 
 

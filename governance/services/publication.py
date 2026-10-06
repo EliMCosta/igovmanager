@@ -475,9 +475,6 @@ def resource_payload(
                 "end_date": _json_value(resource.current_end_date),
                 "current_value": _json_value(resource.current_value),
                 "status": resource.get_status_display(),
-                "renewal_state": resource.get_renewal_state_display()
-                if hasattr(resource, "get_renewal_state_display")
-                else str(resource.renewal_state.label),
             },
         )
     raise TypeError(gettext("Unpublished appeal: {value0}").format(value0=f"{type(resource)!r}"))

@@ -34,11 +34,11 @@
   {% endif %}
 </section>
 {% if can_record %}
-<section class="panel mb-4">
-  <h2>{% translate "Register Upload" %}</h2>
+<details class="panel mb-4"{% if referral_form.errors %} open{% endif %}>
+  <summary class="text-base">{% translate "Register Upload" %}</summary>
   <p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %}</p>
   <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register Upload" %}</button></form>
-</section>
+</details>
 {% endif %}
 <section class="panel">
   <h2>{% translate "Forwarding and decisions" %}</h2>

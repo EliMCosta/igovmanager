@@ -63,9 +63,11 @@ const AxeBuilder = require('@axe-core/playwright').default;
               const summary = await page.locator('.public-summary').boundingBox();
               if (width >= 1024) expect(summary.x).toBeGreaterThan(hero.x + hero.width);
               else expect(summary.y).toBeGreaterThanOrEqual(hero.y + hero.height);
-              if (width >= 1536) {
+              if (width >= 1024) {
                 await expect(page.locator('#publicNav')).toBeVisible();
                 await expect(page.locator('.public-navigation-toggle')).toBeHidden();
+              }
+              if (width >= 1536) {
                 const rows = await page.locator('.public-navigation-list > li').evaluateAll(items => new Set(items.map(el => Math.round(el.getBoundingClientRect().y))).size);
                 expect(rows).toBe(1);
               }

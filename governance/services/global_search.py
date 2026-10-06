@@ -35,7 +35,11 @@ def _tasks(user, query):
     tasks = task_queryset_for_user(
         user, Task.objects.filter(structure_type="ACTIVITY").filter(title__icontains=query)
     ).order_by("-updated_at")[:RESULTS_PER_TYPE]
-    return [(task.display_title, reverse("management:task-detail", args=[task.pk])) for task in tasks]
+    # The third item flags tasks that mirror a source record (renewal, action plan...).
+    return [
+        (task.display_title, reverse("management:task-detail", args=[task.pk]), bool(task.source_type))
+        for task in tasks
+    ]
 
 
 def _projects(user, query):
@@ -159,14 +163,15 @@ def search_records(request, query: str) -> list[dict]:
     if len(query) < SEARCH_MIN_LENGTH or len(query) > SEARCH_MAX_LENGTH:
         return []
     availability = availability_for_request(request)
-    results = []
+    results, mirrors = [], []
     for provider in PROVIDERS:
         if not can_read_navigation(request.user, provider.read_key):
             continue
         if not availability.allows(html_requirements(*provider.list_route)):
             continue
-        results += [
-            {"label": label, "url": url, "section": str(provider.section)}
-            for label, url in provider.search(request.user, query)
-        ]
-    return results
+        for label, url, *mirror in provider.search(request.user, query):
+            # Mirror tasks rank after the records they track, so the source comes first.
+            (mirrors if any(mirror) else results).append(
+                {"label": label, "url": url, "section": str(provider.section)}
+            )
+    return results + mirrors

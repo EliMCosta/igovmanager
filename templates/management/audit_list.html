@@ -30,7 +30,7 @@
         <td class="ui-cell-numeric">
           {% module_link "management:audit-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:audit-detail' event.pk %}{% endscope_link %}">{{ event.id }}</a>{% endmodule_link %}
         </td>
-        <td class="ui-cell-numeric">{{ event.occurred_at|date:"DATETIME_FORMAT" }}</td>
+        <td class="ui-cell-numeric">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         <td>{{ event.actor_identifier|default:_("System") }}</td>
         <td>{{ event.action|audit_action }}<small class="block text-muted"><code>{{ event.action }}</code></small>
         </td>

@@ -43,7 +43,7 @@
         <strong>{% translate "Last execution" %}</strong>{% if can_view_synced_data %}{% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' item.latest_job.pk %}{% endscope_link %}">{% translate "View Work" %}</a>{% endmodule_link %}{% endif %}
       </div>
       <p class="mb-1">
-        <span class="ui-badge ui-tone-{{ item.latest_job.status|status_class }}">{{ item.latest_job.get_status_display }}</span> · {{ item.latest_job.updated_at|date:"DATETIME_FORMAT" }}</p>
+        <span class="ui-badge ui-tone-{{ item.latest_job.status|status_class }}">{{ item.latest_job.get_status_display }}</span> · {{ item.latest_job.updated_at|date:"SHORT_DATETIME_FORMAT" }}</p>
       {% if can_view_synced_data and item.latest_job.result %}<pre class="payload-preview compact-json">{{ item.latest_job.result|pretty_json }}</pre>{% endif %}</div>
     {% endif %}
     {% if 'settings.integrations.execute' in global_capabilities %}
@@ -105,7 +105,7 @@
     {% for mapping in conflict_page %}
     <tr>
       <td data-label="{% translate "Connection" %}">{{ mapping.connection.name }}</td>
-      <td data-label="{% translate "Type" %}">{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td>
+      <td data-label="{% translate "Type" %}">{{ mapping.get_entity_type_display }}{% if mapping.external_type|lower != mapping.entity_type|lower %} · {{ mapping.external_type }}{% endif %}</td>
       <td data-label="{% translate "Identifier" %}">{{ mapping.external_id }}</td>
       <td data-label="{% translate "Reason" %}">{{ mapping.conflict.reason }}</td>
       <td data-label="{% translate "Action" %}" class="ui-cell-actions">

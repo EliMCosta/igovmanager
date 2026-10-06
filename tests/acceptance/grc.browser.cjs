@@ -36,6 +36,7 @@ const { chromium, expect } = require('@playwright/test');
       await page.getByRole('button',{name:'Registration destination',exact:true}).click();
       await expect(page).toHaveURL(/\/findings\/[\w-]+\/(\?.*)?$/);
       await page.goto(s.treatmentURL);
+      await page.locator('summary',{hasText:'Register Upload'}).click();
       const send = page.locator('form').filter({has:page.locator('[name=action][value=send]')});
       await send.locator('[name=authority]').fill('Governance committee');
       await send.locator('[name=reference]').fill('GRC-BROWSER');

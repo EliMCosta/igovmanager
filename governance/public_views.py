@@ -26,7 +26,6 @@ from governance.models import (
     PublishedSnapshot,
 )
 from governance.services.publication import published_snapshots
-from governance.snapshot_choices import snapshot_choice_code
 
 PUBLIC_SEARCH_MAX_LENGTH = 100
 PUBLIC_SEARCH_MAX_RESULTS = 500
@@ -125,11 +124,6 @@ def home(request: HttpRequest) -> HttpResponse:
         "portfolio_value": sum(
             (_decimal(item.payload.get("current_value")) for item in contracts), Decimal("0")
         ),
-        "risk_count": sum(
-            snapshot_choice_code(item.payload.get("renewal_state"), "RenewalState")
-            in {"START", "URGENT", "EXPIRED", "NO_DATE"}
-            for item in contracts
-        ),
         "institutional": institutional,
     }
     return _cache_response(request, render(request, "public/home.html", context))
@@ -183,6 +177,10 @@ def contracts(request: HttpRequest) -> HttpResponse:
 
 def planning(request: HttpRequest) -> HttpResponse:
     return resource_list(request, PublicationResource.PLAN, gettext("IT planning"))
+
+
+def pages(request: HttpRequest) -> HttpResponse:
+    return resource_list(request, PublicationResource.PAGE, gettext("Institutional pages"))
 
 
 def _public_guiding_document_snapshots():
@@ -262,6 +260,9 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
     return _cache_response(request, response, checksum, include_last_modified=False)
 
 
+# Internal state some older snapshots still carry; the portal never shows it.
+INTERNAL_PAYLOAD_KEYS = {"renewal_state"}
+
 OPEN_DATA_RESOURCES = {
     "services": PublicationResource.SERVICE,
     "processes": PublicationResource.PROCESS,
@@ -299,7 +300,11 @@ def open_data(request: HttpRequest, resource: str, extension: str) -> HttpRespon
             "title": snapshot.title,
             "published_at": snapshot.published_at.isoformat() if snapshot.published_at else "",
             # Internal id lists (e.g. a process's linked services) may name unpublished records.
-            **{key: value for key, value in snapshot.payload.items() if not key.endswith("_ids")},
+            **{
+                key: value
+                for key, value in snapshot.payload.items()
+                if not key.endswith("_ids") and key not in INTERNAL_PAYLOAD_KEYS
+            },
         }
         for snapshot in snapshots.iterator(chunk_size=200)
     ]

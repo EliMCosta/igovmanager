@@ -46,6 +46,7 @@
             <li class="ui-nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
             <li class="ui-nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
             <li class="ui-nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
+            <li class="ui-nav-item"><a {% nav_attrs 'pages' 'page-detail' base_class='ui-tab' %} href="{% url 'public:pages' %}">{% translate "Institutional pages" %}</a></li>
             <li class="ui-nav-item"><a class="ui-button ui-button-secondary" href="{% url 'management:index' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
           </ul>
         </div>
@@ -71,7 +72,6 @@
         {% if organization.ombudsman_url %}<a href="{{ organization.ombudsman_url }}" rel="noopener">{% translate "Ombudsman" %}</a><span aria-hidden="true">·</span>{% endif %}
         <a href="{% url 'public:accessibility' %}">{% translate "Accessibility" %}</a>
         <span aria-hidden="true">·</span>
-        {% public_pages as footer_pages %}{% for footer_page in footer_pages %}<a href="{% url 'public:page-detail' footer_page.slug %}">{{ footer_page.title }}</a><span aria-hidden="true">·</span>{% endfor %}
         <span>{% translate "Free Software · AGPL-3.0" %}</span>
       </div>
     </div>

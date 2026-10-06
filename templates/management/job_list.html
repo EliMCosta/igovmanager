@@ -45,20 +45,20 @@
 {% for job in page %}
 <tr>
   <td data-label="{% translate "Type" %}">
-    {% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}"><code>{{ job.job_type }}</code></a>{% endmodule_link %}<small class="block text-muted">{{ job.pk }}</small>
+    {% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}">{{ job.type_label }}</a>{% endmodule_link %}<small class="block text-muted"><code>{{ job.job_type }}</code></small>
   </td>
   <td data-label="{% translate "Status" %}">
     <span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span>
   </td>
   <td data-label="{% translate "Attempted" %}" class="ui-cell-numeric">{{ job.attempts }}/{{ job.max_attempts }}</td>
-  <td data-label="{% translate "Schedule" %}" class="ui-cell-numeric">{{ job.run_at|date:"DATETIME_FORMAT" }}</td>
-  <td data-label="{% translate "Conclusion" %}" class="ui-cell-numeric">{{ job.finished_at|date:"DATETIME_FORMAT"|default:"—" }}</td>
+  <td data-label="{% translate "Schedule" %}" class="ui-cell-numeric">{{ job.run_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+  <td data-label="{% translate "Conclusion" %}" class="ui-cell-numeric">{{ job.finished_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
   <td data-label="{% translate "Error" %}" class="job-error">{{ job.sanitized_error|truncatechars:160|default:"—" }}</td>
 </tr>
 {% empty %}
 <tr>
   <td colspan="6">
-    {% if query or selected_status %}{% include "management/_empty_state.html" with icon="filter" title=_("No work matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No work matches the filters.") variant="compact" %}{% endif %}
+    {% if query or selected_status %}{% include "management/_empty_state.html" with icon="filter" title=_("No work matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No queued work yet.") variant="compact" %}{% endif %}
   </td>
 </tr>
 {% endfor %}

@@ -148,10 +148,10 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           { message: `${name}: help heading hidden by the header at ${width}` }).toBeGreaterThanOrEqual(headerBottom);
       }
       await page.goto('http://frontend.test/public.html');
-      for (const width of [320, 390, 768, 1024, 1279, 1280, 1440, 1535, 1536, 1920]) {
+      for (const width of [320, 390, 768, 1023, 1024, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: overflow at ${width}`).toBe(true);
-        if (width < 1536) {
+        if (width < 1024) {
           await page.locator('.public-navigation-toggle').click();
           await expect(page.locator('#publicNav')).toBeVisible();
           await expect(page.locator('.public-navigation-toggle')).toHaveAttribute('aria-expanded', 'true');

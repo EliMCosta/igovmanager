@@ -17,16 +17,21 @@
   {% if can_manage %}
     {% if engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" hide %}<a class="ui-button ui-button-primary"
         href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "Register diligence" %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'IN_PROGRESS' or engagement.status == 'REPORT_RECEIVED' %}{% module_link "compliance:external-audit-engagement-close" hide %}<form method="post"
+        href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'REPORT_RECEIVED' %}{% module_link "compliance:external-audit-engagement-close" hide %}<form method="post"
+        action="{% scope_link %}{% url 'compliance:external-audit-engagement-close' engagement.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary"{% if closure_issues %}
+        disabled
+        aria-describedby="audit-closure-issues"{% endif %}>{% translate "Close audit" %}</button></form>{% endmodule_link %}{% elif engagement.status == 'IN_PROGRESS' %}{% module_link "compliance:external-audit-engagement-close" hide %}<details class="workflow-action" data-secondary-action>
+        <summary class="ui-button ui-button-secondary">{% translate "Close audit" %}</summary>
+        <form method="post"
         action="{% scope_link %}{% url 'compliance:external-audit-engagement-close' engagement.pk %}{% endscope_link %}"
-        class="flex gap-2 items-start">{% csrf_token %}{% if engagement.status == 'IN_PROGRESS' %}<label class="sr-only" for="audit-close-justification">{% translate "Closure justification" %}</label><textarea id="audit-close-justification"
+        class="workflow-popover">{% csrf_token %}<label class="ui-label" for="audit-close-justification">{% translate "Closure justification" %}</label><textarea id="audit-close-justification"
         name="justification"
         class="ui-input"
-        rows="1"
-        placeholder="{% translate "Closure justification" %}"
-        required></textarea>{% endif %}<button class="ui-button ui-button-primary"{% if closure_issues %}
+        rows="2"
+        required></textarea><button class="ui-button ui-button-primary"{% if closure_issues %}
         disabled
-        aria-describedby="audit-closure-issues"{% endif %}>{% translate "Close audit" %}</button></form>{% endmodule_link %}{% endif %}
+        aria-describedby="audit-closure-issues"{% endif %}>{% translate "Close audit" %}</button></form>
+      </details>{% endmodule_link %}{% endif %}
   {% endif %}
   </div>
 </header>

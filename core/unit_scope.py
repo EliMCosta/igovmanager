@@ -492,9 +492,19 @@ def analysis_context(request, assignment_rows=None):
                 for capability, action, global_only in rule
                 for allowed in [grants.units(capability, action)]
             )
+    # Empty lists offer to widen a narrowed scope (same page, every unit in the user's scope).
+    widen_url = ""
+    if scope.unit_id != "all" and request.analysis_policy == "collection":
+        params = request.GET.copy()
+        for key in [key for key in params if key.startswith("page")]:
+            params.pop(key)
+        for key, value in replace(scope, unit_id="all", mode="subtree").parameters().items():
+            params[key] = value
+        widen_url = request.path + "?" + params.urlencode()
     return {
         "scope": scope,
         "label": scope_label(request),
+        "widen_url": widen_url,
         "policy": request.analysis_policy,
         "tabs": tabs,
         "no_access": no_access,

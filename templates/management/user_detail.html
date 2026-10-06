@@ -60,39 +60,9 @@
           <h2>{% translate "Assignments" %}</h2>
           <p class="mb-0 text-muted">{% translate "Role, scope and origin of each responsibility." %}</p>
         </div>
-        {% if can_create_assignment %}<a href="{% scope_link %}{% url 'management:role-assignment-create' %}{% endscope_link %}">{% translate "Add Allocation" %}</a>{% endif %}
+        {% if can_create_assignment %}<a href="{% scope_link %}{% url 'management:role-assignment-create' %}?user={{ managed_user.pk }}{% endscope_link %}">{% translate "Add assignment" %}</a>{% endif %}
       </div>
-      <div data-scroll-region class="ui-table-scroll">
-        <table class="ui-table">
-          <thead>
-            <tr>
-              <th>{% translate "Role" %}</th>
-              <th>{% translate "Scope" %}</th>
-              <th>{% translate "Origin" %}</th>
-              <th>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in assignments %}
-            <tr>
-              <td>
-                <a href="{% scope_link %}{% url 'management:access-role-detail' item.role_id %}{% endscope_link %}">{{ item.role.display_name }}</a>{% if not item.role.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
-              </td>
-              <td>{{ item.unit|default:_("Global") }}</td>
-              <td>{{ item.get_source_display }}</td>
-              <td>
-                {% if item.source == 'LOCAL' and can_update_assignment %}<a class="me-2" href="{% scope_link %}{% url 'management:role-assignment-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if item.source == 'LOCAL' and can_delete_assignment %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:role-assignment-delete' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this local assignment?" %}">{% translate "Remove" %}</button></form>{% elif item.source != 'LOCAL' %}<span class="text-muted">{% translate "Read only" %}</span>{% endif %}
-              </td>
-            </tr>
-            {% empty %}
-            <tr>
-              <td colspan="4">{% translate "No assignments." %}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% include "management/_role_assignments_table.html" %}
     </section>
   </div>
 </div>

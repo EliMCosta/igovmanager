@@ -143,6 +143,8 @@ def test_new_personal_task_form_uses_short_layout_without_a_project(client, user
     assert str(layout["sections"][1]["title"]) == "Assignment requirements"
     assert layout["sections"][1]["secondary"] is True
     assert layout["sections"][2]["secondary"] is True
+    # Every visible field has a named section; no generic leftover tab.
+    assert len(layout["sections"]) == 3
     hidden_names = {field.name for field in form.hidden_fields()}
     assert {"parent", "position", "scheduling_mode", "working_duration", "earliest_start"} <= hidden_names
 

@@ -566,16 +566,3 @@ def organization_profile():
         return organization_settings()
     except DatabaseError:
         return None
-
-
-@register.simple_tag
-def public_pages():
-    from governance.models import PublicationResource
-    from governance.services.publication import published_snapshots
-
-    try:
-        return list(published_snapshots(PublicationResource.PAGE))
-    except DatabaseError:
-        # Error pages (403/404/500) and the login screen extend base.html too;
-        # the footer pages menu must not break the page it is rendered on.
-        return []

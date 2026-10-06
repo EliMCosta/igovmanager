@@ -10,8 +10,10 @@
     <span class="eyebrow text-primary">{% translate "Error 500" %}</span>
     <h1>{% translate "Unable to complete the request" %}</h1>
     <p>{% translate "The incident has been recorded. Try again in a few moments." %}</p>
+    {% if request_id %}<p>{% translate "Request ID" %}: <code>{{ request_id }}</code></p>{% endif %}
     <div class="error-page-actions">
       <a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>
+      <a class="ui-button ui-button-secondary" href="{% url 'management:index' %}">{% translate "Management area" %}</a>
     </div>
   </div>
 </section>

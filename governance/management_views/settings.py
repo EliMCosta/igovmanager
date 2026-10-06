@@ -1043,7 +1043,10 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
     if assignment and assignment.source == AssignmentSource.POSITION:
         raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
-    form = RoleAssignmentForm(request.POST or None, instance=assignment)
+    # "Add assignment" on a user's page arrives with ?user=<pk>: start from that person.
+    user_id = "" if assignment else request.GET.get("user", "")
+    user_id = user_id if user_id.isdigit() else ""
+    form = RoleAssignmentForm(request.POST or None, instance=assignment, initial={"user": user_id or None})
     if request.method == "POST" and form.is_valid():
         _require_config_action(
             request,
@@ -1079,8 +1082,8 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "form": form,
             "title": gettext_lazy("role assignment"),
             "cancel_url": (
-                reverse("management:user-detail", args=[assignment.user_id])
-                if assignment
+                reverse("management:user-detail", args=[assignment.user_id if assignment else user_id])
+                if assignment or user_id
                 else reverse("management:user-list")
             ),
         },

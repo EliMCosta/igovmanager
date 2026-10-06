@@ -959,7 +959,7 @@ class Task(TimeStampedUUIDModel):
                 }
             )
         if self.start_date and self.due_date and self.due_date < self.start_date:
-            raise ValidationError({"due_date": gettext("The time limit shall not precede the initial date.")})
+            raise ValidationError({"due_date": gettext("Due date cannot precede the scheduled start.")})
         if self.custom_values:
             from .custom_fields import clean_custom_values
 

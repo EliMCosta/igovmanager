@@ -5,7 +5,7 @@ from functools import wraps
 from typing import Any
 
 from django.utils.module_loading import autodiscover_modules
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 JobHandler = Callable[[dict[str, Any]], dict[str, Any] | None]
 handlers: dict[str, JobHandler] = {}
@@ -32,3 +32,44 @@ def job_handler(name: str):
 
 def load_handlers() -> None:
     autodiscover_modules("jobs")
+
+
+# What each queued job does, in words for the people following the queue.
+JOB_TYPE_LABELS = {
+    "acquisition.compatibility": gettext_lazy("Acquisition catalog compatibility check"),
+    "acquisition.import": gettext_lazy("Acquisition catalog import"),
+    "acquisition.item_compatibility": gettext_lazy("Acquisition item compatibility check"),
+    "compliance.catalog.import": gettext_lazy("Control catalog import"),
+    "compliance.catalog.validate": gettext_lazy("Control catalog validation"),
+    "compliance.report.generate": gettext_lazy("Compliance report generation"),
+    "compliance.schedule": gettext_lazy("Compliance schedule"),
+    "contract.import_batch": gettext_lazy("Contract import"),
+    "contract.renewal_alerts": gettext_lazy("Contract renewal alerts"),
+    "contract.stage_import": gettext_lazy("Contract import validation"),
+    "export.generate": gettext_lazy("Export generation"),
+    "glpi.governance_update": gettext_lazy("GLPI update"),
+    "glpi.process_webhook": gettext_lazy("GLPI notification processing"),
+    "glpi.reconcile_mapping": gettext_lazy("GLPI conflict reconciliation"),
+    "glpi.sync_connection": gettext_lazy("GLPI synchronization"),
+    "grc.report.generate": gettext_lazy("GRC report generation"),
+    "grc.report.schedule": gettext_lazy("Scheduled GRC reports"),
+    "guiding_document.schedule_alerts": gettext_lazy("Guiding document alerts"),
+    "notification.digest": gettext_lazy("Notification digest"),
+    "notification.email": gettext_lazy("Notification email"),
+    "planning.generate_artifacts": gettext_lazy("Planning document generation"),
+    "planning.schedule_alerts": gettext_lazy("Planning alerts"),
+    "process_monitoring.maintain": gettext_lazy("Process monitoring maintenance"),
+    "release.dispatch": gettext_lazy("Release dispatch"),
+    "risk.schedule_reviews": gettext_lazy("Risk review scheduling"),
+    "service_management.collect_evidence": gettext_lazy("Service evidence collection"),
+    "service_management.reviews": gettext_lazy("Service reviews"),
+    "service_management.rollback": gettext_lazy("Service change rollback"),
+    "work.deadline_alerts": gettext_lazy("Task deadline alerts"),
+    "work.flows": gettext_lazy("Flow maintenance"),
+    "work.reconcile": gettext_lazy("Task reconciliation"),
+    "work.routines": gettext_lazy("Recurring tasks"),
+}
+
+
+def job_type_label(job_type: str) -> str:
+    return str(JOB_TYPE_LABELS.get(job_type, job_type))

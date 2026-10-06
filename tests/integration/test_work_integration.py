@@ -954,6 +954,34 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
     assert change.owner == owner
 
 
+@pytest.mark.django_db
+def test_responsibility_task_describes_the_source_and_keeps_its_status_apart(client, unit, user_factory):
+    from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="SOURCE-DESCRIPTION",
+        title="Change with a description",
+        description="Replace the edge firewall",
+        unit=unit,
+        change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
+        owner=owner,
+        requester=owner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    task = Task.objects.get(source_type="governance", source_object_id=str(change.pk))
+    assert task.description == "Replace the edge firewall"
+
+    client.force_login(owner)
+    content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert "Status at source" in content and "Evaluate impact and send" in content
+    assert "Deadline" not in content
+
+
 def test_every_grc_pending_type_has_adapter():
     from governance.services.grc_work import PENDING
     from work.adapters import get_adapter

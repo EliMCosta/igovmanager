@@ -11,8 +11,27 @@ pytestmark = pytest.mark.django_db
 
 
 def test_action_labels_are_readable():
-    assert action_label("WORKFLOW_APPROVE").endswith("Approve")
-    assert action_label("COMPLIANCE_BASELINE_SCHEDULED") == "Compliance baseline scheduled"
+    assert action_label("WORKFLOW_APPROVE") == "Approved"
+    assert action_label("COMPLIANCE_BASELINE_SCHEDULED") == "Scheduled"
+    assert action_label("settings.user.created") == "Created"
+    assert action_label("AUTH_LOGIN_FAILED") == "Sign-in failed"
+    assert action_label("ACQUISITION_SUPPLY_TERMS") == "Acquisition supply terms"
+
+
+def test_audit_detail_names_the_event_and_shows_initial_values_on_creation(client, user_factory):
+    auditor = user_factory(role=Role.AUDITOR)
+    event = AuditEvent.append(
+        action="WORKFLOW_CREATE",
+        object_type="governance.contract",
+        object_id="9",
+        actor=None,
+        after={"object": "X"},
+    )
+    client.force_login(auditor)
+    html = client.get(reverse("management:audit-detail", args=[event.pk])).content.decode()
+    assert '<h1 id="audit-event-heading">Created · Contract</h1>' in html
+    assert "Initial value" in html
+    assert ">changed<" not in html
 
 
 def test_audit_detail_shows_field_changes_and_record_history(client, unit, user_factory):

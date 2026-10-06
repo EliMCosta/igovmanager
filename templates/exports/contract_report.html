@@ -40,6 +40,7 @@ table.data th { background:var(--brand); color:#fff; text-align:left; padding:5p
 table.data th.num { text-align:right; white-space:normal; }
 table.data td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:break-word; }
 table.data .code { overflow-wrap:anywhere; }
+table.data .tax-id { white-space:nowrap; overflow-wrap:normal; }
 table.data tbody tr:nth-child(even) { background:#f4f7f6; }
 table.data tfoot td { font-weight:bold; border-top:2px solid var(--brand); }
 .flag { color:#9b2226; font-weight:600; }
@@ -355,7 +356,7 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
       {% for row in report.rows %}
       <tr data-id="{{ row.id }}">
         <td>{{ row.number }}</td>
-        <td>{{ row.supplier }}{% if row.tax_id %}<br><small class="code">{{ row.tax_id }}</small>{% endif %}
+        <td>{{ row.supplier }}{% if row.tax_id %}<br><small class="code tax-id">{{ row.tax_id }}</small>{% endif %}
         </td>
         <td>{{ row.object }}</td>
         <td>{{ row.unit }}</td>

@@ -12,10 +12,10 @@
   <form method="post" data-track-unsaved>{% csrf_token %}
     {% include "management/_form_errors.html" with form=form %}
     {% if schedule_form %}{% include "management/_form_errors.html" with form=schedule_form %}{% endif %}
-    {% include "management/_form_fields.html" with form=form %}
+    {% include "management/_form_fields.html" with form=form include_errors=False %}
     {% if schedule_form %}
     <fieldset>
-      <legend>{% translate "Initial schedule" %}</legend>{% include "management/_form_fields.html" with form=schedule_form %}
+      <legend>{% translate "Initial schedule" %}</legend>{% include "management/_form_fields.html" with form=schedule_form include_errors=False %}
     </fieldset>
     {% endif %}
     <div class="form-actions-sticky">

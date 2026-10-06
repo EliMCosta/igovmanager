@@ -5,9 +5,8 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Traceability" %}</span>
-    <h1 id="audit-event-heading">{{ action_label }}</h1>
-    <p class="page-header-description">{{ object_label }} · <code>{{ event.object_id|default:"—" }}</code>
-    </p>
+    <h1 id="audit-event-heading">{{ action_label }} · {{ object_label }}</h1>
+    <p class="page-header-description"><code>{{ event.object_id|default:"—" }}</code></p>
   </div>
   <div class="page-header-actions">
     {% if record_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ record_url }}{% endscope_link %}">{% translate "Open record" %}</a>{% endif %}
@@ -18,7 +17,7 @@
   <h2 class="text-base" id="audit-event-facts">{% translate "Event" %}</h2>
   <dl class="grid grid-cols-12 gap-2 text-sm">
     <dt class="col-span-12 md:col-span-3">{% translate "Date" %}</dt>
-    <dd class="col-span-12 md:col-span-9">{{ event.occurred_at|date:"DATETIME_FORMAT" }}</dd>
+    <dd class="col-span-12 md:col-span-9">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}</dd>
     <dt class="col-span-12 md:col-span-3">{% translate "Actor" %}</dt>
     <dd class="col-span-12 md:col-span-9">{{ event.actor_identifier|default:_("System") }}</dd>
     <dt class="col-span-12 md:col-span-3">{% translate "Action code" %}</dt>
@@ -45,17 +44,18 @@
       <thead>
         <tr>
           <th>{% translate "Field" %}</th>
-          <th>{% translate "Before" %}</th>
-          <th>{% translate "After" %}</th>
+          {% if is_creation %}<th>{% translate "Initial value" %}</th>{% else %}
+          <th>{% translate "Before" context "audit value" %}</th>
+          <th>{% translate "After" context "audit value" %}</th>{% endif %}
         </tr>
       </thead>
       <tbody>
-  {% for row in changes %}<tr{% if row.changed %} class="font-semibold"{% endif %}>
+  {% for row in changes %}{% if is_creation %}<tr><td>{{ row.field }}</td><td>{{ row.after }}</td></tr>{% else %}<tr{% if row.changed %} class="font-semibold"{% endif %}>
   <td>{{ row.field }}{% if row.changed %} <span class="ui-badge ui-tone-warning">{% translate "changed" %}</span>{% endif %}
   </td>
   <td>{{ row.before }}</td>
   <td>{{ row.after }}</td>
-  </tr>
+  </tr>{% endif %}
   {% endfor %}
   </tbody></table></div>
   {% else %}<p class="text-muted">{% translate "This event recorded no field values." %}</p>{% endif %}

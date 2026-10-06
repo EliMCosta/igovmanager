@@ -6,8 +6,8 @@
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Cycle" %} {{ cycle.code }} — {{ cycle.title }}</span>
-    <h1>{% if focused_plan %}{{ focused_plan.code }} — {{ focused_plan.title }}{% else %}{{ cycle.code }} — {{ cycle.title }}{% endif %}</h1>
+    <span class="page-header-eyebrow">{% if focused_plan %}{{ focused_plan.code }} · {% translate "Cycle" %} {{ cycle.code }}{% else %}{% translate "Cycle" %} {{ cycle.code }}{% endif %}</span>
+    <h1>{% if focused_plan %}{{ focused_plan.title }}{% else %}{{ cycle.title }}{% endif %}</h1>
     <div class="detail-header-meta">
       {% if focused_plan %}<span class="ui-badge ui-tone-info">{{ focused_plan.get_kind_display|capfirst }}</span>{% endif %}
       {% if revision %}<span class="ui-badge ui-tone-{{ revision.state|status_class }}">{{ revision.get_state_display }}</span>

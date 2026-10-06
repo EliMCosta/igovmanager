@@ -1,14 +1,13 @@
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from .health import live, ready
-from .views import LoginView, csrf_token, health, set_language, totp_setup, totp_setup_qr
+from .views import LoginView, LogoutView, csrf_token, health, set_language, totp_setup, totp_setup_qr
 
 urlpatterns = [
     path("csrf/", csrf_token, name="csrf-token"),
     path("language/", set_language, name="set-language"),
     path("login/", LoginView.as_view(), name="login"),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("logout/", LogoutView.as_view(), name="logout"),
     path("mfa/setup/", totp_setup, name="totp-setup"),
     path("mfa/setup/qr.svg", totp_setup_qr, name="totp-setup-qr"),
     path("live/", live, name="health-live"),

@@ -89,7 +89,12 @@ def evaluate_project_transition(
 ):
     from .models import ProjectStatus, TaskStructure
     from .permissions import can_manage_task
-    from .project_services import dependency_conflicts, is_group, successor_event_executed
+    from .project_services import (
+        dependency_conflicts,
+        is_group,
+        pending_dependency_message,
+        successor_event_executed,
+    )
     from .services import _require_task_executor, _require_task_planning
 
     policy = task.project.task_workflow
@@ -154,10 +159,7 @@ def evaluate_project_transition(
         checked("planning", lambda: _require_task_planning(task))
         action = "start" if target == "IN_PROGRESS" else "done"
         if dependency_conflicts(task, action, dependencies):
-            restriction(
-                "require_dependencies",
-                gettext("Pending dependency: predecessor event or working-day interval not satisfied."),
-            )
+            restriction("require_dependencies", pending_dependency_message(task, action, dependencies))
     if target == "DONE":
         checklist = getattr(task, "_prefetched_objects_cache", {}).get("checklist") if _checks else None
         incomplete = (

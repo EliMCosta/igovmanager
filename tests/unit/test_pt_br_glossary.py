@@ -3,10 +3,11 @@ from pathlib import Path
 
 from babel.messages.pofile import read_po
 
-# European Portuguese spellings that read as foreign to Brazilian users.
+# European Portuguese spellings that read as foreign to Brazilian users, and machine-translation
+# false friends ("hash" as the drug).
 EUROPEAN_PORTUGUESE = re.compile(
     r"utilizador|registad|\b(des|in)?activ|\bactua(l|is|liz)|governaç|ligaç|\bpartilh|\bcontrolos?\b"
-    r"|ficheiro|ecrã|\bequipas?\b|projecto|\bacç|\bfacto\b|planeament",
+    r"|ficheiro|ecrã|\bequipas?\b|projecto|\bacç|\bfacto\b|planeament|haxixe",
     re.IGNORECASE,
 )
 PLACEHOLDER = re.compile(r"%\([^)]*\)[a-z]|\{[^}]*\}")

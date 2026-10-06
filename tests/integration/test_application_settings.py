@@ -272,6 +272,19 @@ def test_scoped_role_assignment_web_audit_serializes_unit(client, unit, user_fac
 
 
 @pytest.mark.django_db
+def test_add_assignment_from_user_page_preselects_that_user(client, user_factory):
+    admin = user_factory(role=Role.ADMIN, unit=None)
+    target = user_factory(role=None)
+    client.force_login(admin)
+
+    detail = client.get(reverse("management:user-detail", args=[target.pk])).content.decode()
+    assert f"{reverse('management:role-assignment-create')}?user={target.pk}" in detail
+    form = client.get(reverse("management:role-assignment-create"), {"user": target.pk}).context["form"]
+    assert str(form["user"].value()) == str(target.pk)
+    assert not form.fields["unit"].help_text
+
+
+@pytest.mark.django_db
 def test_integration_manager_can_open_mapping_details(client, user_factory):
     role = AccessRole.objects.create(
         code="INTEGRATION_MANAGER",
@@ -684,3 +697,20 @@ def test_concurrent_incompatible_assignments_never_both_persist(user_factory):
 
     assert sorted(results) == ["conflict", "created"]
     assert RoleAssignment.objects.filter(user=user).count() == 1
+
+
+@pytest.mark.django_db
+def test_my_access_lists_only_the_signed_in_users_roles_read_only(client, unit, user_factory):
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    user_factory(role=Role.ADMIN, unit=None)
+    client.force_login(viewer)
+
+    menu = client.get(reverse("management:help")).content.decode()
+    assert reverse("management:my-access") in menu
+    response = client.get(reverse("management:my-access"))
+    assert response.status_code == 200
+    assert {(item.user_id, item.role.code) for item in response.context["assignments"]} == {
+        (viewer.pk, Role.VIEWER)
+    }
+    html = response.content.decode()
+    assert "role-assignment-edit" not in html and "/settings/assignments/" not in html

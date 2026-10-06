@@ -51,6 +51,13 @@ class LoginView(auth_views.LoginView):
         return resolve_url("management:index")
 
 
+class LogoutView(auth_views.LogoutView):
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        messages.success(request, gettext("You have signed out."))
+        return response
+
+
 def _totp_enrollment_success_url(request: HttpRequest) -> str:
     target = request.session.pop(MFA_ENROLLMENT_NEXT_SESSION_KEY, "")
     if target and url_has_allowed_host_and_scheme(
@@ -226,7 +233,8 @@ def error_404(request: HttpRequest, exception=None) -> HttpResponse:
 
 def error_500(request: HttpRequest) -> HttpResponse:
     # Avoid database-backed context processors while handling a possible database failure.
-    return HttpResponse(get_template("500.html").render(), status=500)
+    request_id = getattr(request, "request_id", "")
+    return HttpResponse(get_template("500.html").render({"request_id": request_id}), status=500)
 
 
 @require_POST

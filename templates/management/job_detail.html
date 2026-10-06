@@ -6,8 +6,8 @@
 <div id="job-status"{% if job.status == 'PENDING' or job.status == 'RUNNING' or job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#job-status" hx-swap="outerHTML"{% endif %}>
   <header class="page-header content-heading">
     <div class="page-header-main">
-      <span class="page-header-eyebrow">{% translate "Queue ·" %} {{ job.job_type }}</span>
-      <h1>{% translate "Job detail" %}</h1>
+      <span class="page-header-eyebrow">{% translate "Queue ·" %} <code>{{ job.job_type }}</code></span>
+      <h1>{{ job_type_label }}</h1>
       <div class="detail-header-meta">
         <span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span>
         <span class="ui-chip">{{ job.pk }}</span>

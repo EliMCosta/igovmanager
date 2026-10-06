@@ -1,0 +1,31 @@
+{% load i18n govtic %}
+<div data-scroll-region class="ui-table-scroll">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th>{% translate "Role" %}</th>
+        <th>{% translate "Scope" %}</th>
+        <th>{% translate "Origin" %}</th>
+        {% if not read_only %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in assignments %}
+      <tr>
+        <td>
+          {% if read_only %}{{ item.role.display_name }}{% else %}<a href="{% scope_link %}{% url 'management:access-role-detail' item.role_id %}{% endscope_link %}">{{ item.role.display_name }}</a>{% endif %}{% if not item.role.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
+        </td>
+        <td>{{ item.unit|default:_("Global") }}</td>
+        <td>{{ item.get_source_display }}</td>
+        {% if not read_only %}<td>
+          {% if item.source == 'LOCAL' and can_update_assignment %}<a class="me-2" href="{% scope_link %}{% url 'management:role-assignment-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if item.source == 'LOCAL' and can_delete_assignment %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:role-assignment-delete' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this local assignment?" %}">{% translate "Remove" %}</button></form>{% elif item.source != 'LOCAL' %}<span class="text-muted">{% translate "Read only" %}</span>{% endif %}
+        </td>{% endif %}
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{% if read_only %}3{% else %}4{% endif %}">{% translate "No assignments." %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

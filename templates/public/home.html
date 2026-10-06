@@ -21,6 +21,8 @@
         <a href="{% url 'public:processes' %}">{% translate "Processes" %}</a>
         <a href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a>
         <a href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a>
+        <a href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a>
+        <a href="{% url 'public:planning' %}">{% translate "Planning" %}</a>
       </nav>
     </div>
     <section class="public-summary" aria-labelledby="resumo-title">
@@ -35,10 +37,6 @@
         <div><dt>{% translate "Published processes" %}</dt><dd>{{ counts.processes }}</dd></div>
         <div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>
         <div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>
-        <div class="public-summary-attention">
-          <dt>{% translate "Contracts needing renewal attention" %}</dt>
-          <dd>{{ risk_count }}</dd>
-        </div>
       </dl>
     </section>
   </div>

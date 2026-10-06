@@ -46,6 +46,25 @@ def test_incomplete_login_never_clears_account_failures(client, user_factory, pa
     assert record.blocked_until > timezone.now()
 
 
+def test_wrong_password_shows_only_the_sign_in_error_and_logout_confirms(client, user_factory):
+    user = user_factory(username="banner-account")
+    page = client.post(reverse("login"), {"username": user.username, "password": "wrong"}).content.decode()
+    assert "error-summary" in page and "Review the indicated fields" not in page
+
+    client.force_login(user)
+    response = client.post(reverse("logout"), follow=True)
+    assert "You have signed out." in response.content.decode()
+
+
+def test_server_error_page_shows_the_request_id():
+    from core.views import error_500
+
+    request = RequestFactory().get("/manage/")
+    request.request_id = "0f1e2d3c-request"
+    body = error_500(request).content.decode()
+    assert "0f1e2d3c-request" in body and reverse("management:index") in body
+
+
 def test_throttle_canonicalization_and_proxy_boundary(settings):
     req = RequestFactory().get("/", REMOTE_ADDR="192.0.2.1", HTTP_X_REAL_IP="198.51.100.8")
     assert _keys(req, "ａｌｉｃｅ")[0] == _keys(req, "alice")[0]

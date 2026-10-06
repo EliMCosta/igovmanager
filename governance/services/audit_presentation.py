@@ -3,21 +3,92 @@
 from __future__ import annotations
 
 import json
+import re
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.urls import NoReverseMatch, reverse
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import pgettext_lazy
 
+# Whole codes whose last word alone would mislead.
+ACTION_LABELS = {
+    "AUTH_LOGIN": pgettext_lazy("audit action", "Signed in"),
+    "LOGIN": pgettext_lazy("audit action", "Signed in"),
+    "AUTH_LOGOUT": pgettext_lazy("audit action", "Signed out"),
+    "LOGOUT": pgettext_lazy("audit action", "Signed out"),
+    "AUTH_LOGIN_FAILED": pgettext_lazy("audit action", "Sign-in failed"),
+    "ARTIFACT_INTEGRITY_FAILED": pgettext_lazy("audit action", "Integrity check failed"),
+    "COMPLIANCE_CAMPAIGN_CLOSED_WITH_OPEN_ITEMS": pgettext_lazy("audit action", "Closed with open items"),
+    "EXTERNAL_EXECUTION_WITHOUT_PLANNING": pgettext_lazy("audit action", "Executed without planning"),
+}
+
+# The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;
+# the event's object type says to what.
+_CREATED = pgettext_lazy("audit action", "Created")
+_UPDATED = pgettext_lazy("audit action", "Updated")
+_SAVED = pgettext_lazy("audit action", "Saved")
+_REMOVED = pgettext_lazy("audit action", "Removed")
+_APPROVED = pgettext_lazy("audit action", "Approved")
+_CLOSED = pgettext_lazy("audit action", "Closed")
+_ACTIVATED = pgettext_lazy("audit action", "Activated")
+_DEACTIVATED = pgettext_lazy("audit action", "Deactivated")
+_REVISED = pgettext_lazy("audit action", "Revised")
 VERB_LABELS = {
-    "CREATE": gettext_lazy("Created"),
-    "CREATED": gettext_lazy("Created"),
-    "UPDATE": gettext_lazy("Updated"),
-    "UPDATED": gettext_lazy("Updated"),
-    "DELETE": gettext_lazy("Deleted"),
-    "DELETED": gettext_lazy("Deleted"),
-    "LOGIN": gettext_lazy("Signed in"),
-    "LOGOUT": gettext_lazy("Signed out"),
+    "CREATE": _CREATED,
+    "CREATED": _CREATED,
+    "INITIALIZE": _CREATED,
+    "REGISTER": _CREATED,
+    "UPDATE": _UPDATED,
+    "UPDATED": _UPDATED,
+    "SAVE": _SAVED,
+    "SAVED": _SAVED,
+    "DELETE": _REMOVED,
+    "DELETED": _REMOVED,
+    "REMOVED": _REMOVED,
+    "APPROVE": _APPROVED,
+    "APPROVED": _APPROVED,
+    "SUBMIT": pgettext_lazy("audit action", "Submitted"),
+    "VALIDATE": pgettext_lazy("audit action", "Validated"),
+    "VERIFIED": pgettext_lazy("audit action", "Verified"),
+    "CONFIRMED": pgettext_lazy("audit action", "Confirmed"),
+    "ACCEPTED": pgettext_lazy("audit action", "Accepted"),
+    "OPEN": pgettext_lazy("audit action", "Opened"),
+    "CLOSE": _CLOSED,
+    "CLOSED": _CLOSED,
+    "COMPLETED": pgettext_lazy("audit action", "Completed"),
+    "CANCELLED": pgettext_lazy("audit action", "Cancelled"),
+    "REVISE": _REVISED,
+    "REPLANNED": _REVISED,
+    "CONSOLIDATE": pgettext_lazy("audit action", "Consolidated"),
+    "CARRY": pgettext_lazy("audit action", "Carried over"),
+    "SCORE": pgettext_lazy("audit action", "Scored"),
+    "ASSESSED": pgettext_lazy("audit action", "Assessed"),
+    "STARTED": pgettext_lazy("audit action", "Started"),
+    "SCHEDULED": pgettext_lazy("audit action", "Scheduled"),
+    "PUBLISH": pgettext_lazy("audit action", "Published"),
+    "ARCHIVED": pgettext_lazy("audit action", "Archived"),
+    "RETIRED": pgettext_lazy("audit action", "Retired"),
+    "SUPERSEDED": pgettext_lazy("audit action", "Superseded"),
+    "ACTIVATE": _ACTIVATED,
+    "ACTIVATED": _ACTIVATED,
+    "DEACTIVATE": _DEACTIVATED,
+    "DEACTIVATED": _DEACTIVATED,
+    "VACATED": pgettext_lazy("audit action", "Vacated"),
+    "CLONED": pgettext_lazy("audit action", "Duplicated"),
+    "LINKED": pgettext_lazy("audit action", "Linked"),
+    "RECONCILED": pgettext_lazy("audit action", "Reconciled"),
+    "APPLIED": pgettext_lazy("audit action", "Applied"),
+    "CONFIGURED": pgettext_lazy("audit action", "Configured"),
+    "ENROLLED": pgettext_lazy("audit action", "Enrolled"),
+    "RESET": pgettext_lazy("audit action", "Reset"),
+    "IMPORTED": pgettext_lazy("audit action", "Imported"),
+    "UPLOAD": pgettext_lazy("audit action", "File attached"),
+    "DOWNLOAD": pgettext_lazy("audit action", "Downloaded"),
+    "EXPORT": pgettext_lazy("audit action", "Exported"),
+    "DEPLOY": pgettext_lazy("audit action", "Deployed"),
+    "ROLLBACK": pgettext_lazy("audit action", "Rolled back"),
+    "RETRY": pgettext_lazy("audit action", "Retried"),
+    "CONTRACTED": pgettext_lazy("audit action", "Contracted"),
 }
 
 
@@ -25,12 +96,14 @@ def action_label(action: str) -> str:
     """Turn a stored action code (e.g. WORKFLOW_APPROVE) into words for people."""
     if not action:
         return ""
-    if action in VERB_LABELS:
-        return str(VERB_LABELS[action])
-    workflow = action.startswith("WORKFLOW_")
-    words = action.removeprefix("WORKFLOW_").replace("_", " ").strip().lower()
-    words = words[:1].upper() + words[1:]
-    return gettext("Workflow: {value0}").format(value0=words) if workflow else words
+    code = action.upper()
+    if code in ACTION_LABELS:
+        return str(ACTION_LABELS[code])
+    verb = re.split(r"[_.]", code)[-1]
+    if verb in VERB_LABELS:
+        return str(VERB_LABELS[verb])
+    words = code.removeprefix("WORKFLOW_").replace("_", " ").replace(".", " ").strip().lower()
+    return words[:1].upper() + words[1:]
 
 
 def object_model(object_type: str):

@@ -54,6 +54,7 @@
   <span class="project-summary-done"><strong>{{ workspace_summary.done }}</strong> {% blocktranslate count count=workspace_summary.done %}completed item{% plural %}completed items{% endblocktranslate %}</span>
   <span class="project-summary-overdue"><strong>{{ workspace_summary.overdue }}</strong> {% blocktranslate count count=workspace_summary.overdue %}overdue item{% plural %}overdue items{% endblocktranslate %}</span>
   <span class="project-summary-blocked"><strong>{{ workspace_summary.blocked }}</strong> {% blocktranslate count count=workspace_summary.blocked %}blocked item{% plural %}blocked items{% endblocktranslate %}</span>
+  {% if workspace_summary.pending_dependency %}<span class="project-summary-blocked"><strong>{{ workspace_summary.pending_dependency }}</strong> {% blocktranslate count count=workspace_summary.pending_dependency %}item with a pending dependency{% plural %}items with a pending dependency{% endblocktranslate %}</span>{% endif %}
   <small>{% translate "In current filters" %}</small>
 </div>
 {% endif %}

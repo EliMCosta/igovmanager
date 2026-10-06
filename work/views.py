@@ -926,6 +926,8 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from work.execution import planning_link_required, task_planning_context
 
+    from .project_services import pending_dependencies
+
     checklist_items = list(task.checklist.all())
     link_required = planning_link_required(task)
     context = {
@@ -955,6 +957,13 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
         "transitions": transition_options(request.user, task),
+        "pending_predecessors": [
+            dep.predecessor
+            for dep in pending_dependencies(task)
+            if can_view_task(request.user, dep.predecessor)
+        ]
+        if task.project_id and not task.is_terminal
+        else [],
         "reason_form": ReasonForm(),
         "checklist_form": ChecklistItemForm(),
         "time_entries": list(task.time_entries.select_related("user")[:20]),

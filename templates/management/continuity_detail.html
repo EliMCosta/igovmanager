@@ -36,7 +36,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-{% if plan.return_reason %}
+{% if plan.return_reason and plan.status != 'APPROVED' and plan.status != 'REVIEW_REQUIRED' and plan.status != 'RETIRED' %}
   <div class="ui-alert ui-alert-warning">
     <strong>{% translate "Last return:" %}</strong> {{ plan.return_reason }}{% if plan.returned_by %} · {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% endif %}
   </div>

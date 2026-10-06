@@ -404,7 +404,7 @@ def test_award_units_include_subordinates_and_bind_the_service(allocated, unit, 
     m.PlanningProcurement.objects.filter(pk=record.pk).update(pca_reference=long_reference)
     create_url = f"{reverse('management:contract-create')}?lot={first.pk}"
     form = client.get(create_url).context["form"]
-    assert len(form.initial["procurement_process"]) == 80
+    assert "procurement_process" not in form.initial
     supplier = m.Supplier.objects.create(legal_name="Other", tax_id="11444777000161", tax_country="BR")
     response = client.post(
         create_url,

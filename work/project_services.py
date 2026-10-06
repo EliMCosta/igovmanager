@@ -464,19 +464,37 @@ def dependency_ready(dependency, today=None, calendars=None):
     return (today or timezone.localdate()) >= bound
 
 
-def dependency_conflicts(task, action="done", dependencies=None):
+def pending_dependencies(task, action="done", dependencies=None):
     incoming = (
         task.incoming_dependencies.select_related("predecessor", "successor__project")
         if dependencies is None
         else dependencies
     )
     calendars = {}
-    return any(
-        dep.successor_id == task.pk
+    return (
+        dep
+        for dep in incoming
+        if dep.successor_id == task.pk
         and (action == "done" or dep.dependency_type[1] == "S")
         and not dependency_ready(dep, calendars=calendars)
-        for dep in incoming
     )
+
+
+def dependency_conflicts(task, action="done", dependencies=None):
+    return any(True for _ in pending_dependencies(task, action, dependencies))
+
+
+def pending_dependency_message(task, action="done", dependencies=None) -> str:
+    """Name the predecessors holding the task; one from another project stays unnamed."""
+    names = [
+        dep.predecessor.display_title
+        if dep.predecessor.project_id == task.project_id
+        else gettext("Restricted task")
+        for dep in pending_dependencies(task, action, dependencies)
+    ]
+    return gettext(
+        "Pending dependency on {value0}: its event or the working-day interval is not satisfied yet."
+    ).format(value0=", ".join(dict.fromkeys(names)))
 
 
 def validate_executed_dependency(dependency):
@@ -531,14 +549,7 @@ def guard_transition(task, action, *, dependencies=None, grouped=None):
     if group and not (action == "cancel" and not children):
         raise ValidationError(gettext("The status of a parent task is calculated from its subtasks."))
     if action in {"start", "done"} and dependency_conflicts(task, action, dependencies):
-        event = (
-            gettext("start") if action == "start" else gettext("conclusion (including starting requirements)")
-        )
-        raise ValidationError(
-            gettext(
-                "Pending dependence of {value0}: Unexecuted predecessor event, insufficient history or interval on pending business days."
-            ).format(value0=f"{event}")
-        )
+        raise ValidationError(pending_dependency_message(task, action, dependencies))
     if action == "reopen":
         guard_execution_reset(task, dependencies)
     if (

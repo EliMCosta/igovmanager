@@ -46,7 +46,8 @@
     {% include "management/_flow_status_badge.html" %}
   </td>
 </tr>
-{% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No flows in this view.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No flows in this view.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No flows in this view.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No flows in this view.") variant="compact" %}{% endif %}
+<p class="text-muted text-sm mb-0">{% translate "Flows start from their source record, such as a contract renewal or a procurement, not from this page." %}{% if flow_templates %} {% translate "Available templates:" %} {% for template in flow_templates %}{{ template.name }} ({{ template.flow_type_label }}){% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p></td></tr>{% endfor %}
 </tbody></table></div></section>
 {% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}

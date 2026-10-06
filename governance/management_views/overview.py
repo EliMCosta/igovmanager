@@ -178,6 +178,14 @@ def help_center(request: HttpRequest) -> HttpResponse:
     return render(request, "management/help.html")
 
 
+@login_required
+@require_GET
+def my_access(request: HttpRequest) -> HttpResponse:
+    """The signed-in user's own role assignments, read-only."""
+    assignments = request.user.role_assignments.select_related("role", "unit")
+    return render(request, "management/my_access.html", {"assignments": assignments, "read_only": True})
+
+
 def _notification_drawer_context(user) -> dict:
     return {
         # Unread first: the pill counts them, so the drawer must not hide them behind read ones.

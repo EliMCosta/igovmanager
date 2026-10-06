@@ -12,6 +12,7 @@ Standard empty state. Params:
     <span class="empty-state-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#{{ icon|default:'inbox' }}"></use></svg></span>
     <h2 class="empty-state-title">{{ title }}</h2>
     {% if message %}<p>{{ message }}</p>{% endif %}
+    {% if analysis.widen_url and not management_unit_scope.exempt %}<p>{% blocktranslate with scope=analysis.label %}Analysis scope: {{ scope }}.{% endblocktranslate %} <a href="{{ analysis.widen_url }}">{% translate "Show all units in my scope" %}</a></p>{% endif %}
     {% if action_url %}
     <p class="empty-state-action">
       <a class="ui-button ui-button-primary" href="{% scope_link %}{{ action_url }}{% endscope_link %}">{{ action_label }}</a>

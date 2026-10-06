@@ -915,6 +915,7 @@ urlpatterns = [
         item="operation-overview",
     ),
     nav_path("help/", overview.help_center, name="help", item="help"),
+    nav_path("my-access/", overview.my_access, name="my-access", item="my-access"),
     nav_path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select", item="index"),
     nav_path("search/", overview.global_search, name="global-search", item="index"),
     nav_path("tasks/", work_views.task_list, name="task-list", item="tasks", list_destination=True),
@@ -3439,7 +3440,6 @@ urlpatterns = [
         name="audit-detail",
         item="audit",
         label=gettext_lazy("Audit event"),
-        parents=((gettext_lazy("Audit trail"), "management:audit-list"),),
     ),
     nav_path(
         "settings/integrations/",

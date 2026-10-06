@@ -10270,7 +10270,7 @@ msgid "Unit responsible for risk"
 msgstr "Dependencia responsable del riesgo"
 
 msgid "Risk owner"
-msgstr "Propietario de riesgos"
+msgstr "Responsable del riesgo"
 
 msgid "Save as template (optional name)"
 msgstr "Guardar como plantilla (nombre opcional)"
@@ -24647,7 +24647,7 @@ msgid "Prepare or update draft"
 msgstr "Preparar o actualizar el proyecto"
 
 msgid "· Owner:"
-msgstr "· Propietario:"
+msgstr "· Responsable:"
 
 msgid "Back to risk"
 msgstr "Volver al riesgo"
@@ -52254,3 +52254,414 @@ msgstr "Política DRAFT y permiso global de aprobación de gobernanza; configura
 msgctxt "process reference"
 msgid "APPROVED policy, approver, approval timestamp and RISK_POLICY_APPROVED audit event."
 msgstr "Política APPROVED, aprobador, marca de tiempo de la aprobación y evento de auditoría RISK_POLICY_APPROVED."
+
+
+msgid "Institutional pages"
+msgstr "Páginas institucionales"
+
+msgid "This portal follows WCAG 2.1 level AA."
+msgstr "Este portal sigue las WCAG 2.1, nivel AA."
+
+msgid "See the organization's contact channels in its institutional pages."
+msgstr "Consulte los canales de contacto de la organización en sus páginas institucionales."
+
+msgid "You have signed out."
+msgstr "Ha cerrado sesión."
+
+msgid "Forgot your password or lost access? Contact your organization's IT support."
+msgstr "¿Olvidó su contraseña o perdió el acceso? Contacte con el soporte de TI de su organización."
+
+#, python-format
+msgid "%(count)s result found"
+msgid_plural "%(count)s results found"
+msgstr[0] "%(count)s resultado encontrado"
+msgstr[1] "%(count)s resultados encontrados"
+
+msgctxt "audit action"
+msgid "Signed in"
+msgstr "Inicio de sesión"
+
+msgctxt "audit action"
+msgid "Signed out"
+msgstr "Cierre de sesión"
+
+msgctxt "audit action"
+msgid "Sign-in failed"
+msgstr "Inicio de sesión fallido"
+
+msgctxt "audit action"
+msgid "Integrity check failed"
+msgstr "Fallo en la verificación de integridad"
+
+msgctxt "audit action"
+msgid "Closed with open items"
+msgstr "Cierre con elementos pendientes"
+
+msgctxt "audit action"
+msgid "Executed without planning"
+msgstr "Ejecución sin planificación"
+
+msgctxt "audit action"
+msgid "Created"
+msgstr "Creación"
+
+msgctxt "audit action"
+msgid "Updated"
+msgstr "Modificación"
+
+msgctxt "audit action"
+msgid "Saved"
+msgstr "Guardado"
+
+msgctxt "audit action"
+msgid "Removed"
+msgstr "Eliminación"
+
+msgctxt "audit action"
+msgid "Approved"
+msgstr "Aprobación"
+
+msgctxt "audit action"
+msgid "Closed"
+msgstr "Cierre"
+
+msgctxt "audit action"
+msgid "Activated"
+msgstr "Activación"
+
+msgctxt "audit action"
+msgid "Deactivated"
+msgstr "Desactivación"
+
+msgctxt "audit action"
+msgid "Revised"
+msgstr "Revisión"
+
+msgctxt "audit action"
+msgid "Submitted"
+msgstr "Envío"
+
+msgctxt "audit action"
+msgid "Validated"
+msgstr "Validación"
+
+msgctxt "audit action"
+msgid "Verified"
+msgstr "Verificación"
+
+msgctxt "audit action"
+msgid "Confirmed"
+msgstr "Confirmación"
+
+msgctxt "audit action"
+msgid "Accepted"
+msgstr "Aceptación"
+
+msgctxt "audit action"
+msgid "Opened"
+msgstr "Apertura"
+
+msgctxt "audit action"
+msgid "Completed"
+msgstr "Finalización"
+
+msgctxt "audit action"
+msgid "Cancelled"
+msgstr "Cancelación"
+
+msgctxt "audit action"
+msgid "Consolidated"
+msgstr "Consolidación"
+
+msgctxt "audit action"
+msgid "Carried over"
+msgstr "Traspaso"
+
+msgctxt "audit action"
+msgid "Scored"
+msgstr "Puntuación"
+
+msgctxt "audit action"
+msgid "Assessed"
+msgstr "Evaluación"
+
+msgctxt "audit action"
+msgid "Started"
+msgstr "Inicio"
+
+msgctxt "audit action"
+msgid "Scheduled"
+msgstr "Programación"
+
+msgctxt "audit action"
+msgid "Published"
+msgstr "Publicación"
+
+msgctxt "audit action"
+msgid "Archived"
+msgstr "Archivo"
+
+msgctxt "audit action"
+msgid "Retired"
+msgstr "Retiro"
+
+msgctxt "audit action"
+msgid "Superseded"
+msgstr "Sustitución"
+
+msgctxt "audit action"
+msgid "Vacated"
+msgstr "Vacante"
+
+msgctxt "audit action"
+msgid "Duplicated"
+msgstr "Duplicación"
+
+msgctxt "audit action"
+msgid "Linked"
+msgstr "Vinculación"
+
+msgctxt "audit action"
+msgid "Reconciled"
+msgstr "Conciliación"
+
+msgctxt "audit action"
+msgid "Applied"
+msgstr "Aplicación"
+
+msgctxt "audit action"
+msgid "Configured"
+msgstr "Configuración"
+
+msgctxt "audit action"
+msgid "Enrolled"
+msgstr "Registro"
+
+msgctxt "audit action"
+msgid "Reset"
+msgstr "Restablecimiento"
+
+msgctxt "audit action"
+msgid "Imported"
+msgstr "Importación"
+
+msgctxt "audit action"
+msgid "File attached"
+msgstr "Archivo adjuntado"
+
+msgctxt "audit action"
+msgid "Downloaded"
+msgstr "Descarga"
+
+msgctxt "audit action"
+msgid "Exported"
+msgstr "Exportación"
+
+msgctxt "audit action"
+msgid "Deployed"
+msgstr "Despliegue"
+
+msgctxt "audit action"
+msgid "Rolled back"
+msgstr "Reversión"
+
+msgctxt "audit action"
+msgid "Retried"
+msgstr "Reintento"
+
+msgctxt "audit action"
+msgid "Contracted"
+msgstr "Contratación"
+
+msgid "Initial value"
+msgstr "Valor inicial"
+
+msgctxt "audit value"
+msgid "Before"
+msgstr "Antes"
+
+msgctxt "audit value"
+msgid "After"
+msgstr "Después"
+
+msgid "Add assignment"
+msgstr "Añadir asignación"
+
+msgid "My access"
+msgstr "Mis accesos"
+
+msgid "The roles you hold, where each applies and where it comes from. To change them, contact your unit administrator."
+msgstr "Los roles que tiene, dónde se aplica cada uno y de dónde proviene. Para cambiarlos, contacte con el administrador de su unidad."
+
+msgid "Acquisition catalog compatibility check"
+msgstr "Verificación de compatibilidad del catálogo de adquisiciones"
+
+msgid "Acquisition catalog import"
+msgstr "Importación del catálogo de adquisiciones"
+
+msgid "Acquisition item compatibility check"
+msgstr "Verificación de compatibilidad de artículo de adquisición"
+
+msgid "Control catalog import"
+msgstr "Importación del catálogo de controles"
+
+msgid "Control catalog validation"
+msgstr "Validación del catálogo de controles"
+
+msgid "Compliance report generation"
+msgstr "Generación de informe de cumplimiento"
+
+msgid "Compliance schedule"
+msgstr "Calendario de cumplimiento"
+
+msgid "Contract import"
+msgstr "Importación de contratos"
+
+msgid "Contract renewal alerts"
+msgstr "Alertas de renovación de contratos"
+
+msgid "Contract import validation"
+msgstr "Validación de la importación de contratos"
+
+msgid "Export generation"
+msgstr "Generación de exportación"
+
+msgid "GLPI update"
+msgstr "Actualización en GLPI"
+
+msgid "GLPI notification processing"
+msgstr "Procesamiento de notificación de GLPI"
+
+msgid "GLPI conflict reconciliation"
+msgstr "Conciliación de conflicto de GLPI"
+
+msgid "GLPI synchronization"
+msgstr "Sincronización con GLPI"
+
+msgid "GRC report generation"
+msgstr "Generación de informe de GRC"
+
+msgid "Scheduled GRC reports"
+msgstr "Informes de GRC programados"
+
+msgid "Guiding document alerts"
+msgstr "Alertas de documentos orientadores"
+
+msgid "Notification digest"
+msgstr "Resumen de notificaciones"
+
+msgid "Notification email"
+msgstr "Correo de notificación"
+
+msgid "Planning document generation"
+msgstr "Generación de documentos de la planificación"
+
+msgid "Planning alerts"
+msgstr "Alertas de la planificación"
+
+msgid "Process monitoring maintenance"
+msgstr "Mantenimiento del monitoreo de procesos"
+
+msgid "Release dispatch"
+msgstr "Despacho de liberación"
+
+msgid "Risk review scheduling"
+msgstr "Programación de revisiones de riesgos"
+
+msgid "Service evidence collection"
+msgstr "Recolección de evidencias de servicios"
+
+msgid "Service reviews"
+msgstr "Revisiones de servicios"
+
+msgid "Service change rollback"
+msgstr "Reversión de cambio en servicio"
+
+msgid "Task deadline alerts"
+msgstr "Alertas de plazo de tareas"
+
+msgid "Flow maintenance"
+msgstr "Mantenimiento de flujos"
+
+msgid "Task reconciliation"
+msgstr "Conciliación de tareas"
+
+msgid "Recurring tasks"
+msgstr "Tareas recurrentes"
+
+#, python-brace-format
+msgid "{value0} control"
+msgid_plural "{value0} controls"
+msgstr[0] "{value0} control"
+msgstr[1] "{value0} controles"
+
+msgid "No queued work yet."
+msgstr "Todavía no hay trabajos en la cola."
+
+msgid "Flows start from their source record, such as a contract renewal or a procurement, not from this page."
+msgstr "Los flujos comienzan en su registro de origen, como una renovación de contrato o una contratación, no en esta página."
+
+msgid "Available templates:"
+msgstr "Plantillas disponibles:"
+
+#, python-format
+msgid "Analysis scope: %(scope)s."
+msgstr "Ámbito de análisis: %(scope)s."
+
+msgid "Show all units in my scope"
+msgstr "Mostrar todas las unidades de mi ámbito"
+
+msgid "No exports yet."
+msgstr "Todavía no hay exportaciones."
+
+msgid "Exports requested from lists and reports appear here when ready to download."
+msgstr "Las exportaciones solicitadas desde listas e informes aparecen aquí cuando están listas para descargar."
+
+msgid "Status at source"
+msgstr "Estado en el origen"
+
+msgid "No control linked directly; the linked findings are listed below."
+msgstr "Ningún control vinculado directamente; los hallazgos vinculados se listan abajo."
+
+msgid "Waived this period:"
+msgstr "Dispensada en este período:"
+
+msgid "Computed automatically from the contract ledger."
+msgstr "Calculado automáticamente a partir de los asientos de los contratos."
+
+msgid "New procurement"
+msgstr "Nueva contratación"
+
+msgid "Report the period total before deductions."
+msgstr "Informe el valor total del período, antes de las deducciones."
+
+msgid "Due date cannot precede the scheduled start."
+msgstr "La fecha prevista no puede ser anterior al inicio programado."
+
+#, python-brace-format
+msgid ""
+"Pending dependency on {value0}: its event or the working-day interval is not "
+"satisfied yet."
+msgstr ""
+"Dependencia pendiente de {value0}: su evento o el intervalo en días hábiles "
+"aún no se ha cumplido."
+
+msgid "Pending dependency on:"
+msgstr "Dependencia pendiente de:"
+
+msgid "item with a pending dependency"
+msgid_plural "items with a pending dependency"
+msgstr[0] "elemento con dependencia pendiente"
+msgstr[1] "elementos con dependencia pendiente"
+
+msgid "Project pages:"
+msgstr "Páginas de proyectos:"
+
+msgid "Program pages:"
+msgstr "Páginas de programas:"
+
+msgid "Routine owner"
+msgstr "Responsable de la rutina"
+
+msgid "Assignee of generated tasks"
+msgstr "Responsable de las tareas generadas"

@@ -1,0 +1,16 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "My access" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <h1>{% translate "My access" %}</h1>
+    <p class="page-header-description">{% translate "The roles you hold, where each applies and where it comes from. To change them, contact your unit administrator." %}</p>
+  </div>
+</header>
+<section class="panel">
+  {% include "management/_role_assignments_table.html" %}
+</section>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -44,7 +44,6 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         "management_navigation": management_navigation_state(request),
         "unread_notifications": 0,
         "counts": {"services": 6, "contracts": 12, "processes": 4, "suppliers": 8},
-        "risk_count": 2,
         "filters": {"scope_label": "All units in my scope"},
         "charts": {"compliance": {"state": "empty", "total_url": "/services.html"}},
         "kpis": [
@@ -571,7 +570,13 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     "gantt_editor_data": {},
                     "calendar_data": [],
                     "priorities": [],
-                    "workspace_summary": {"total": 0, "done": 0, "overdue": 0, "blocked": 0},
+                    "workspace_summary": {
+                        "total": 0,
+                        "done": 0,
+                        "overdue": 0,
+                        "blocked": 0,
+                        "pending_dependency": 0,
+                    },
                     "columns": [
                         ("TODO", "To do", Paginator([], 10).page(1), None),
                         ("DONE", "Completed", Paginator([], 10).page(1), None),

@@ -114,6 +114,10 @@
                 </span>
               </div>
               <hr class="ui-menu-divider">
+              <a class="ui-menu-item" href="{% scope_link %}{% url 'management:my-access' %}{% endscope_link %}">
+                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>
+                {% translate "My access" %}
+              </a>
               <button class="ui-menu-item" type="button" data-preferences-open>
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
                 {% translate "Preferences" %}

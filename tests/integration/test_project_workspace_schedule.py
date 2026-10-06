@@ -191,6 +191,28 @@ def test_dependency_cycle_date_validation_and_execution_guard(project_setup):
         transition_task(actor=actor, task=b, action="done")
 
 
+def test_pending_dependency_names_and_links_the_predecessor(project_setup, client):
+    actor, project = project_setup
+    project.task_workflow["require_dependencies"] = True
+    project.save()
+    first, second = task_for(actor, project, "Gather requirements"), task_for(actor, project, "Build")
+    save_dependency(actor=actor, predecessor=first, successor=second)
+    with pytest.raises(ValidationError, match="Pending dependency on Gather requirements"):
+        transition_task(actor=actor, task=second, action="start")
+
+    client.force_login(actor)
+    content = client.get(reverse("management:task-detail", args=[second.pk])).content.decode()
+    assert "Pending dependency on:" in content
+    assert reverse("management:task-detail", args=[first.pk]) in content
+
+
+def test_milestone_with_only_a_due_date_starts_that_day(project_setup):
+    actor, project = project_setup
+    day = timezone.localdate() + timedelta(days=5)
+    milestone = task_for(actor, project, "Go-live", structure_type="MILESTONE", start_date=None, due_date=day)
+    assert milestone.start_date == milestone.due_date
+
+
 def test_dependency_component_and_cross_project_cycle(project_setup):
     from work.project_services import connected_project_ids
 

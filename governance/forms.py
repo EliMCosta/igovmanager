@@ -529,7 +529,7 @@ FIELD_DESCRIPTIONS = {
     "findings": gettext_lazy("Register the facts, problems and opportunities identified in the evaluation."),
     "frequency": gettext_lazy("Select how often the obligation must be fulfilled."),
     "glpi_url": gettext_lazy("Please enter the direct address of the change in GLPI."),
-    "gross_amount": gettext_lazy("Tell the total value of the period before the deductions."),
+    "gross_amount": gettext_lazy("Report the period total before deductions."),
     "impact": gettext_lazy("Evaluate the severity of the inherent impact if the risk occurs, from 1 to 5."),
     "implementation_notes": gettext_lazy(
         "Record the result of the change and the conclusions of the post-implementation review."
@@ -1279,7 +1279,7 @@ class RoleAssignmentForm(StyledModelForm):
     class Meta:
         model = RoleAssignment
         fields = ["user", "role", "unit"]
-        help_texts = {"unit": gettext_lazy("Leave empty only to grant global scope.")}
+        help_texts = {"unit": ""}  # The description above already explains the scope.
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

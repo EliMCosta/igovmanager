@@ -63,6 +63,9 @@
           <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind|snapshot_label:"ICTPlanKind" revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
           <h2>{{ snapshot.payload.title }}</h2>
           <p>{{ snapshot.payload.code }} {% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}· duration of {{ start }} to {{ end }}{% endblocktranslate %}</p>
+        {% elif resource_type == 'PAGE' %}
+          <h2>{{ snapshot.payload.title }}</h2>
+          <p>{{ snapshot.payload.summary|default:snapshot.payload.body|truncatewords:28 }}</p>
         {% else %}
           <span class="service-type">{% translate "Contract" %} {{ snapshot.payload.number }}</span>
           <h2>{{ snapshot.payload.supplier }}</h2>

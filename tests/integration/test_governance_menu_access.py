@@ -289,3 +289,15 @@ def test_document_approval_and_revocation_controls_match_services(client):
     assert revoke.encode() not in client.get(detail).content
     client.force_login(publisher)
     assert revoke.encode() in client.get(detail).content
+
+
+@pytest.mark.django_db
+def test_empty_list_in_a_narrowed_scope_offers_to_widen_it(client, unit, user_factory):
+    user = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    client.force_login(user)
+    url = reverse("management:contract-list")
+
+    narrowed = client.get(url, {"scope_unit": str(unit.pk), "scope_mode": "own"}).content.decode()
+    assert "Show all units in my scope" in narrowed
+    assert "scope_unit=all" in narrowed.split("Show all units in my scope")[0].rsplit("<a ", 1)[1]
+    assert "Show all units in my scope" not in client.get(url, {"scope_unit": "all"}).content.decode()

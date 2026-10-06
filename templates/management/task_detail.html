@@ -45,6 +45,7 @@
 <p>{{ task.get_scheduling_mode_display }} · {% translate "Due date" %}: {{ task.due_date|date:"SHORT_DATE_FORMAT"|default:'—' }} · {% translate "Deadline" %}: {{ task.deadline|date:"SHORT_DATE_FORMAT"|default:'—' }}</p>
 {% endif %}
 {% for warning in task.schedule_warnings %}<p class="ui-alert ui-alert-warning">{{ warning }}</p>{% endfor %}
+{% if pending_predecessors %}<p class="ui-alert ui-alert-warning">{% translate "Pending dependency on:" %} {% for predecessor in pending_predecessors %}<a href="{% scope_link %}{% url 'management:task-detail' predecessor.pk %}{% endscope_link %}">{{ predecessor.display_title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     {% if can_claim or can_execute or can_assign or can_cancel or can_manage %}
@@ -116,10 +117,14 @@
           <dt>{% translate "Due date" %}</dt>
           <dd>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd>
         </div>
-        <div>
+        {% if task.deadline %}<div>
           <dt>{% translate "Deadline" %}</dt>
-          <dd>{{ task.deadline|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd>
-        </div>
+          <dd>{{ task.deadline|date:"SHORT_DATE_FORMAT" }}</dd>
+        </div>{% endif %}
+        {% if task.source_snapshot.state %}<div>
+          <dt>{% translate "Status at source" %}</dt>
+          <dd>{{ task.source_snapshot.state }}</dd>
+        </div>{% endif %}
       </dl>
       {% module_link "management:task-follow" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-follow' task.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary" type="submit" aria-pressed="{{ is_following|yesno:'true,false' }}" title="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}" aria-label="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}: {{ task.display_title }}">{% if is_following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>{% endmodule_link %}
     </section>

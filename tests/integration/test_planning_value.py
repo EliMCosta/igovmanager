@@ -247,6 +247,30 @@ def test_procurement_does_not_claim_readiness_without_artifacts(planning_case, c
     assert set(error.value.message_dict) == {"etp_url", "tr_url"}
 
 
+def test_saving_a_new_procurement_returns_to_the_procurement(planning_case, client):
+    actor, _, _, _, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    client.force_login(actor)
+    create = reverse("management:planning-value-create", args=["procurements"]) + f"?need={item.pk}"
+    assert client.get(create).context["title"] == "New procurement"
+    response = client.post(
+        create,
+        {
+            "title": "Saved procurement",
+            "fiscal_year": timezone.localdate().year,
+            "pca_reference": "PCA-SAVE",
+            "dfd_url": "https://example.test/dfd",
+            "external_url": "https://example.test/procurement",
+            "state": "PLANNED",
+        },
+    )
+    record = m.PlanningProcurement.objects.get(title="Saved procurement")
+    assert response.status_code == 302
+    assert response.url.startswith(
+        reverse("management:planning-value-detail", args=["procurements", record.pk])
+    )
+
+
 def test_procurement_documents_are_optional_when_the_organization_does_not_require_them(planning_case):
     actor, _, _, _, original, _, _ = planning_case
     item = demand(actor, original.unit)

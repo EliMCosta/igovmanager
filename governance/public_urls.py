@@ -41,5 +41,6 @@ urlpatterns = [
         public_views.planning_download,
         name="planning-download",
     ),
+    path("governance/", public_views.pages, name="pages"),
     path("governance/<slug:slug>/", public_views.page_detail, name="page-detail"),
 ]

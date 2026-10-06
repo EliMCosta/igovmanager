@@ -177,11 +177,31 @@ def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, u
         "end_date",
         "current_value",
         "status",
-        "renewal_state",
     }
     assert "SEI-RESTRITO" not in str(snapshot.payload)
     with pytest.raises(ValidationError):
         snapshot.delete()
+
+
+@pytest.mark.django_db
+def test_public_portal_hides_internal_renewal_status(client, contract, unit, user_factory):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+    # Snapshots published before the status was withheld still carry it.
+    PublishedSnapshot.objects.filter(pk=snapshot.pk).update(
+        payload={**snapshot.payload, "renewal_state": "Renewal decision overdue"}
+    )
+
+    pages = [
+        client.get(reverse("public:home")).content.decode(),
+        client.get(reverse("public:contracts")).content.decode(),
+        client.get(reverse("public:contract-detail", args=[snapshot.slug])).content.decode(),
+        client.get(reverse("public:open-data", args=["contracts", "json"])).content.decode(),
+    ]
+    assert not any("Renewal decision overdue" in page or "renewal attention" in page for page in pages)
 
 
 @pytest.mark.django_db
@@ -920,7 +940,7 @@ def test_resource_list_invalid_query_renders_list_template_with_message(client):
 
 
 @pytest.mark.django_db
-def test_public_pages_menu_lists_published_and_hides_withdrawn(client, user_factory):
+def test_public_pages_index_lists_published_and_hides_withdrawn(client, user_factory):
     editor = user_factory(role=Role.EDITOR)
     publisher = user_factory(role=Role.PUBLISHER)
     visible_page = InstitutionalPage.objects.create(
@@ -943,9 +963,8 @@ def test_public_pages_menu_lists_published_and_hides_withdrawn(client, user_fact
     approve(hidden_publication, publisher)
     withdraw(hidden_publication, publisher, reason="Outdated content")
 
-    response = client.get(reverse("public:home"))
-
-    body = response.content.decode()
+    assert reverse("public:pages") in client.get(reverse("public:home")).content.decode()
+    body = client.get("/governance/").content.decode()
     assert "Page visible in the footer" in body
     assert "Page withdrawn from the footer" not in body
 
@@ -982,3 +1001,17 @@ def test_publication_flags_a_changed_source_and_guides_the_editor_after_return(
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     assert not client.get(detail_url).context["show_return"]
+
+
+@pytest.mark.django_db
+def test_prepare_content_tab_is_only_for_people_who_prepare_drafts(client, unit, user_factory):
+    picker = reverse("management:publication-source-list")
+    client.force_login(user_factory(role=Role.VIEWER, unit=unit))
+    register = client.get(reverse("management:publication-list"))
+    assert register.status_code == 200
+    assert picker not in register.content.decode()
+    assert client.get(picker).status_code == 403
+
+    client.force_login(user_factory(role=Role.EDITOR, unit=unit))
+    assert picker in client.get(reverse("management:publication-list")).content.decode()
+    assert client.get(picker).status_code == 200

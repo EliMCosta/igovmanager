@@ -13,8 +13,8 @@
 {% endif %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Consolidated management" %}</span>
-    <h1>{{ subject|default:_("Programs and portfolios") }}</h1>
+    <span class="page-header-eyebrow">{% if subject %}{{ subject.code }} · {% endif %}{% translate "Consolidated management" %}</span>
+    <h1>{% if subject %}{{ subject.title }}{% else %}{% translate "Programs and portfolios" %}{% endif %}</h1>
     <p class="page-header-description">{% translate "Projects, programs, deliveries and interdependencies." %}</p>
   </div>
   <div class="page-header-actions">
@@ -123,7 +123,7 @@
 {% for row in data.rows %}{% if row.kind == 'program' %}
 <details class="panel mb-4" open>
   <summary>
-    <strong>{{ row.code }} — {{ row.title }}</strong> · {{ row.metrics.projects }} {% translate "projects ·" %} {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary>
+    <strong>{{ row.title }}</strong> <small class="text-muted">{{ row.code }}</small> · {{ row.metrics.projects }} {% translate "projects ·" %} {{ row.metrics.deliveries_done }}/{{ row.metrics.deliveries_total }} {% translate "deliveries" %}</summary>
   <p>
     <a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{% translate "Open Program" %}</a> · {{ row.manager }} · {{ row.status_label }} · {{ row.report.health_label|default:_("No report") }}</p>
   <p>{% translate "Implementation:" %} {{ row.metrics.progress|default_if_none:_("No data") }}{% if row.metrics.progress != None %}%{% endif %} {% translate "· Planned:" %} {% blocktranslate with start=row.planned_start|localized_date end=row.planned_end|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %} {% translate "· Project period:" %} {% blocktranslate with start=row.start|default:_("No data") end=row.end|default:_("No data") %}{{ start }} to {{ end }}{% endblocktranslate %}{% if row.metrics.overdue %} · {% blocktranslate count count=row.metrics.overdue %}{{ count }} overdue project{% plural %}{{ count }} overdue projects{% endblocktranslate %}{% endif %}{% if row.metrics.pending_dependencies %} · {% blocktranslate count count=row.metrics.pending_dependencies %}{{ count }} pending dependency{% plural %}{{ count }} pending dependencies{% endblocktranslate %}{% endif %}
@@ -158,9 +158,9 @@
   <p id="ppm-gantt-status" role="status">
   </p>
 </section>{{ data.gantt|json_script:'ppm-gantt-data' }}{{ data.relations|json_script:'ppm-relations-data' }}{% endif %}
-<nav aria-label="{% translate "Project pages" %}">{% translate "Projects:" %} {% for number, query in page_links %}<a class="ui-button ui-button-small {% if number == page.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
+<nav aria-label="{% translate "Project pages" %}">{% translate "Project pages:" %} {% for number, query in page_links %}<a class="ui-button ui-button-small {% if number == page.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
 </nav>
-<nav class="mt-2 mb-4" aria-label="{% translate "Program pages" %}">{% translate "Programs:" %} {% for number, query in group_links %}<a class="ui-button ui-button-small {% if number == groups.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
+<nav class="mt-2 mb-4" aria-label="{% translate "Program pages" %}">{% translate "Program pages:" %} {% for number, query in group_links %}<a class="ui-button ui-button-small {% if number == groups.number %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ dashboard_url }}?{{ query }}{% endscope_link %}">{{ number }}</a> {% endfor %}
 </nav>
 <section class="panel mb-4" id="ppm-relations">
   <h2>{% translate "Relations and dependencies" %}</h2>

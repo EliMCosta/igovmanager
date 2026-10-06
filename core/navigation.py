@@ -314,6 +314,7 @@ ITEMS = {
         "notifications", gettext_lazy("Notifications"), "management:notification-list"
     ),
     "help": NavigationItem("help", gettext_lazy("Help"), "management:help"),
+    "my-access": NavigationItem("my-access", gettext_lazy("My access"), "management:my-access"),
     "compliance-programs": NavigationItem(
         "compliance-programs",
         gettext_lazy("Programs and baselines"),
@@ -456,7 +457,9 @@ READ_RULES = {
     "publications": _read(
         _CODE.PUBLICATIONS_PREPARE, _CODE.PUBLICATIONS_REVIEW, _CODE.PAGES_MANAGE, _CODE.AUDIT_VIEW
     ),
-    "publication-sources": _read(_CODE.PUBLICATIONS_PREPARE),
+    # Only people who may prepare drafts see the picker; readers keep the register.
+    "publication-sources": _read(_CODE.PUBLICATIONS_PREPARE, action="create")
+    + _read(_CODE.PUBLICATIONS_PREPARE, action="update"),
     "pages": _read(_CODE.PAGES_MANAGE, _CODE.PUBLICATIONS_REVIEW, _CODE.AUDIT_VIEW, global_only=True),
     "imports": _read(_CODE.CONTRACT_IMPORT_VIEW, _CODE.CONTRACT_IMPORT_MANAGE, global_only=True)
     + _read(_CODE.SCF_CATALOG_IMPORT, action="import", global_only=True),
@@ -674,7 +677,7 @@ def command_palette_destinations(sections, *, show_settings: bool, pinned=()) ->
                 "section": "",
             }
         )
-    for key in ("notifications", "help"):
+    for key in ("notifications", "help", "my-access"):
         item = ITEMS[key]
         destinations.append({"label": str(item.label), "url": reverse(item.url_name), "section": ""})
     return destinations

@@ -168,9 +168,21 @@ def test_workspace_summary_uses_filtered_leaves_and_excludes_finished_overdue(pr
     client.force_login(actor)
     url = reverse("management:project-workspace", args=[project.pk, "kanban"])
     response = client.get(url)
-    assert response.context["workspace_summary"] == {"total": 2, "done": 1, "overdue": 1, "blocked": 0}
+    assert response.context["workspace_summary"] == {
+        "total": 2,
+        "done": 1,
+        "overdue": 1,
+        "blocked": 0,
+        "pending_dependency": 0,
+    }
     response = client.get(url, {"priority": "URGENT"})
-    assert response.context["workspace_summary"] == {"total": 1, "done": 0, "overdue": 1, "blocked": 0}
+    assert response.context["workspace_summary"] == {
+        "total": 1,
+        "done": 0,
+        "overdue": 1,
+        "blocked": 0,
+        "pending_dependency": 0,
+    }
 
 
 @pytest.mark.parametrize("as_json", [False, True])

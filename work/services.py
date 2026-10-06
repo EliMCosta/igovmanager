@@ -832,6 +832,9 @@ def create_task(
             unit = project.unit
     if not _can_create_task_for(actor, project=project, unit=unit):
         raise PermissionDenied(gettext("You can't create this task."))
+    if structure_type == TaskStructure.MILESTONE:
+        # A milestone is a single day: one given date sets both.
+        start_date, due_date = start_date or due_date, due_date or start_date
     task = Task(
         project=project,
         unit=unit,

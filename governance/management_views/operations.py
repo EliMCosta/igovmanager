@@ -30,6 +30,7 @@ from compliance.models import (
     SCFCatalogImport,
 )
 from compliance.permissions import can_import_catalog
+from core.jobs import job_type_label
 from core.list_filters import (
     PAGE_SIZE,
     apply_sort,
@@ -247,6 +248,7 @@ def job_list(request: HttpRequest) -> HttpResponse:
     )
     for job in page:
         job.sanitized_error = _sanitize_job_error(job, connections_by_id=connections_by_id)
+        job.type_label = job_type_label(job.job_type)
     return render(
         request,
         "management/job_list.html",
@@ -269,6 +271,7 @@ def job_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/job_detail.html",
         {
             "job": job,
+            "job_type_label": job_type_label(job.job_type),
             "sanitized_payload": _sanitize_job_value(job.payload),
             "sanitized_result": _sanitize_job_value(job.result),
             "sanitized_error": _sanitize_job_error(job),
@@ -619,7 +622,11 @@ def import_list(request: HttpRequest) -> HttpResponse:
             if item["import_version"]:
                 summary_parts.append(f"SCF {item['import_version']}")
             if control_count is not None:
-                summary_parts.append(gettext("{value0} controls").format(value0=control_count))
+                summary_parts.append(
+                    ngettext("{value0} control", "{value0} controls", control_count).format(
+                        value0=control_count
+                    )
+                )
             item["detail_url"] = reverse("management:scf-import-detail", args=[item["id"]])
             item["status_label"] = scf_status_labels[item["status"]]
             item["summary"] = " · ".join(summary_parts) or "—"
@@ -748,6 +755,8 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "action_label": action_label(event.action),
             "object_label": object_label(event.object_type),
             "changes": event_changes(event),
+            # A creation has no earlier state: its values are the record's initial values.
+            "is_creation": not event.before and bool(event.after),
             "metadata": metadata_rows(event.metadata),
             "record_url": record_url(event),
             "history_url": f"{reverse('management:audit-list')}?{urlencode({'object': event.object_id, 'type': event.object_type})}"

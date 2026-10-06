@@ -531,6 +531,8 @@ class TaskForm(StyledModelForm):
         if project:
             self.fields["project"].initial = project
             self.fields["project"].disabled = True
+            # Created inside the project: the page already says which one.
+            self.fields["project"].widget = forms.HiddenInput()
             self.fields["unit"].initial = project.unit
         if actor and not self.is_bound and not project and self.instance._state.adding:
             self.fields["assignee"].initial = actor
@@ -638,8 +640,10 @@ class TaskForm(StyledModelForm):
                         "unit",
                         "kind",
                         "structure_type",
+                        "start_date",
                         "deadline",
                         "estimated_hours",
+                        "percent_complete",
                         "acceptance_criteria",
                     ),
                     "secondary": True,

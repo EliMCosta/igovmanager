@@ -301,10 +301,11 @@ def workspace(request, pk, tab):
             "total": sum(not row["group"] for row in summary_rows),
             "done": sum(not row["group"] and row["status"] == TaskStatus.DONE for row in summary_rows),
             "overdue": sum(not row["group"] and row["overdue"] for row in summary_rows),
-            "blocked": sum(
+            "blocked": sum(not row["group"] and row["status"] == TaskStatus.BLOCKED for row in summary_rows),
+            "pending_dependency": sum(
                 not row["group"]
-                and row["status"] not in {TaskStatus.DONE, TaskStatus.CANCELLED}
-                and (row["status"] == TaskStatus.BLOCKED or row["blocked_by_dependency"])
+                and row["status"] not in {TaskStatus.DONE, TaskStatus.CANCELLED, TaskStatus.BLOCKED}
+                and row["blocked_by_dependency"]
                 for row in summary_rows
             ),
         },

@@ -871,7 +871,7 @@ msgid "Activated at"
 msgstr "Ativado em"
 
 msgid "Snapshot hash"
-msgstr "Haxixe de instantâneo"
+msgstr "Hash da versão publicada"
 
 msgid "Baseline revision"
 msgstr "Revisão inicial"
@@ -5029,7 +5029,7 @@ msgid "Object id"
 msgstr "ID do objeto"
 
 msgid "Request id"
-msgstr "Pedido de ID"
+msgstr "ID da requisição"
 
 msgid "Before"
 msgstr "Antes de"
@@ -5044,7 +5044,7 @@ msgid "Previous hash"
 msgstr "Hash anterior"
 
 msgid "Entry hash"
-msgstr "Haxixe de entrada"
+msgstr "Hash do registro"
 
 msgid "Audit event"
 msgstr "Evento de auditoria"
@@ -10108,7 +10108,7 @@ msgid "Unit responsible for risk"
 msgstr "Unidade responsável pelo risco"
 
 msgid "Risk owner"
-msgstr "Dono do risco"
+msgstr "Responsável pelo risco"
 
 msgid "Save as template (optional name)"
 msgstr "Salvar como modelo (nome opcional)"
@@ -10189,7 +10189,7 @@ msgid "Treatment snapshot"
 msgstr "Retirada do tratamento"
 
 msgid "Treatment hash"
-msgstr "Haxixe de tratamento"
+msgstr "Hash do tratamento"
 
 msgid "Awaiting external return"
 msgstr "Aguardando retorno externo"
@@ -12771,7 +12771,7 @@ msgid "Preparation hash"
 msgstr "Hash da preparação"
 
 msgid "Diagnosis hash"
-msgstr "Haxixe de diagnóstico"
+msgstr "Hash do diagnóstico"
 
 msgid "Decision recorder"
 msgstr "Gravador de decisão"
@@ -13379,7 +13379,7 @@ msgid "Definition snapshot"
 msgstr "Snapshot de definição"
 
 msgid "Definition hash"
-msgstr "Haxixe de definição"
+msgstr "Hash da definição"
 
 msgid "Planning indicator commitment"
 msgstr "Compromisso de indicador do planejamento"
@@ -24328,7 +24328,7 @@ msgid "Prepare or update draft"
 msgstr "Preparar ou atualizar rascunho"
 
 msgid "· Owner:"
-msgstr "· Dono:"
+msgstr "· Responsável:"
 
 msgid "Back to risk"
 msgstr "Voltar ao risco"
@@ -51843,3 +51843,414 @@ msgstr "Política DRAFT e permissão global de aprovação de governança; confi
 msgctxt "process reference"
 msgid "APPROVED policy, approver, approval timestamp and RISK_POLICY_APPROVED audit event."
 msgstr "Política APPROVED, aprovador, data e hora da aprovação e evento de auditoria RISK_POLICY_APPROVED."
+
+
+msgid "Institutional pages"
+msgstr "Páginas institucionais"
+
+msgid "This portal follows WCAG 2.1 level AA."
+msgstr "Este portal segue a WCAG 2.1, nível AA."
+
+msgid "See the organization's contact channels in its institutional pages."
+msgstr "Veja os canais de contato do órgão nas páginas institucionais."
+
+msgid "You have signed out."
+msgstr "Você saiu da sua conta."
+
+msgid "Forgot your password or lost access? Contact your organization's IT support."
+msgstr "Esqueceu a senha ou perdeu o acesso? Procure o suporte de TI do seu órgão."
+
+#, python-format
+msgid "%(count)s result found"
+msgid_plural "%(count)s results found"
+msgstr[0] "%(count)s resultado encontrado"
+msgstr[1] "%(count)s resultados encontrados"
+
+msgctxt "audit action"
+msgid "Signed in"
+msgstr "Entrada no sistema"
+
+msgctxt "audit action"
+msgid "Signed out"
+msgstr "Saída do sistema"
+
+msgctxt "audit action"
+msgid "Sign-in failed"
+msgstr "Falha de entrada"
+
+msgctxt "audit action"
+msgid "Integrity check failed"
+msgstr "Falha na verificação de integridade"
+
+msgctxt "audit action"
+msgid "Closed with open items"
+msgstr "Encerramento com itens em aberto"
+
+msgctxt "audit action"
+msgid "Executed without planning"
+msgstr "Execução sem planejamento"
+
+msgctxt "audit action"
+msgid "Created"
+msgstr "Criação"
+
+msgctxt "audit action"
+msgid "Updated"
+msgstr "Alteração"
+
+msgctxt "audit action"
+msgid "Saved"
+msgstr "Gravação"
+
+msgctxt "audit action"
+msgid "Removed"
+msgstr "Exclusão"
+
+msgctxt "audit action"
+msgid "Approved"
+msgstr "Aprovação"
+
+msgctxt "audit action"
+msgid "Closed"
+msgstr "Encerramento"
+
+msgctxt "audit action"
+msgid "Activated"
+msgstr "Ativação"
+
+msgctxt "audit action"
+msgid "Deactivated"
+msgstr "Desativação"
+
+msgctxt "audit action"
+msgid "Revised"
+msgstr "Revisão"
+
+msgctxt "audit action"
+msgid "Submitted"
+msgstr "Envio"
+
+msgctxt "audit action"
+msgid "Validated"
+msgstr "Validação"
+
+msgctxt "audit action"
+msgid "Verified"
+msgstr "Verificação"
+
+msgctxt "audit action"
+msgid "Confirmed"
+msgstr "Confirmação"
+
+msgctxt "audit action"
+msgid "Accepted"
+msgstr "Aceite"
+
+msgctxt "audit action"
+msgid "Opened"
+msgstr "Abertura"
+
+msgctxt "audit action"
+msgid "Completed"
+msgstr "Conclusão"
+
+msgctxt "audit action"
+msgid "Cancelled"
+msgstr "Cancelamento"
+
+msgctxt "audit action"
+msgid "Consolidated"
+msgstr "Consolidação"
+
+msgctxt "audit action"
+msgid "Carried over"
+msgstr "Transposição"
+
+msgctxt "audit action"
+msgid "Scored"
+msgstr "Pontuação"
+
+msgctxt "audit action"
+msgid "Assessed"
+msgstr "Avaliação"
+
+msgctxt "audit action"
+msgid "Started"
+msgstr "Início"
+
+msgctxt "audit action"
+msgid "Scheduled"
+msgstr "Agendamento"
+
+msgctxt "audit action"
+msgid "Published"
+msgstr "Publicação"
+
+msgctxt "audit action"
+msgid "Archived"
+msgstr "Arquivamento"
+
+msgctxt "audit action"
+msgid "Retired"
+msgstr "Retirada de uso"
+
+msgctxt "audit action"
+msgid "Superseded"
+msgstr "Substituição"
+
+msgctxt "audit action"
+msgid "Vacated"
+msgstr "Vacância"
+
+msgctxt "audit action"
+msgid "Duplicated"
+msgstr "Duplicação"
+
+msgctxt "audit action"
+msgid "Linked"
+msgstr "Vinculação"
+
+msgctxt "audit action"
+msgid "Reconciled"
+msgstr "Conciliação"
+
+msgctxt "audit action"
+msgid "Applied"
+msgstr "Aplicação"
+
+msgctxt "audit action"
+msgid "Configured"
+msgstr "Configuração"
+
+msgctxt "audit action"
+msgid "Enrolled"
+msgstr "Cadastro"
+
+msgctxt "audit action"
+msgid "Reset"
+msgstr "Redefinição"
+
+msgctxt "audit action"
+msgid "Imported"
+msgstr "Importação"
+
+msgctxt "audit action"
+msgid "File attached"
+msgstr "Anexação de arquivo"
+
+msgctxt "audit action"
+msgid "Downloaded"
+msgstr "Download"
+
+msgctxt "audit action"
+msgid "Exported"
+msgstr "Exportação"
+
+msgctxt "audit action"
+msgid "Deployed"
+msgstr "Implantação"
+
+msgctxt "audit action"
+msgid "Rolled back"
+msgstr "Reversão"
+
+msgctxt "audit action"
+msgid "Retried"
+msgstr "Nova tentativa"
+
+msgctxt "audit action"
+msgid "Contracted"
+msgstr "Contratação"
+
+msgid "Initial value"
+msgstr "Valor inicial"
+
+msgctxt "audit value"
+msgid "Before"
+msgstr "Antes"
+
+msgctxt "audit value"
+msgid "After"
+msgstr "Depois"
+
+msgid "Add assignment"
+msgstr "Adicionar atribuição"
+
+msgid "My access"
+msgstr "Meus acessos"
+
+msgid "The roles you hold, where each applies and where it comes from. To change them, contact your unit administrator."
+msgstr "Os papéis que você possui, onde cada um vale e de onde vem. Para alterá-los, fale com o administrador da sua unidade."
+
+msgid "Acquisition catalog compatibility check"
+msgstr "Verificação de compatibilidade do catálogo de aquisições"
+
+msgid "Acquisition catalog import"
+msgstr "Importação do catálogo de aquisições"
+
+msgid "Acquisition item compatibility check"
+msgstr "Verificação de compatibilidade de item de aquisição"
+
+msgid "Control catalog import"
+msgstr "Importação do catálogo de controles"
+
+msgid "Control catalog validation"
+msgstr "Validação do catálogo de controles"
+
+msgid "Compliance report generation"
+msgstr "Geração de relatório de conformidade"
+
+msgid "Compliance schedule"
+msgstr "Agenda de conformidade"
+
+msgid "Contract import"
+msgstr "Importação de contratos"
+
+msgid "Contract renewal alerts"
+msgstr "Alertas de renovação de contratos"
+
+msgid "Contract import validation"
+msgstr "Validação da importação de contratos"
+
+msgid "Export generation"
+msgstr "Geração de exportação"
+
+msgid "GLPI update"
+msgstr "Atualização no GLPI"
+
+msgid "GLPI notification processing"
+msgstr "Processamento de notificação do GLPI"
+
+msgid "GLPI conflict reconciliation"
+msgstr "Conciliação de conflito do GLPI"
+
+msgid "GLPI synchronization"
+msgstr "Sincronização com o GLPI"
+
+msgid "GRC report generation"
+msgstr "Geração de relatório de GRC"
+
+msgid "Scheduled GRC reports"
+msgstr "Relatórios de GRC agendados"
+
+msgid "Guiding document alerts"
+msgstr "Alertas de documentos orientadores"
+
+msgid "Notification digest"
+msgstr "Resumo de notificações"
+
+msgid "Notification email"
+msgstr "E-mail de notificação"
+
+msgid "Planning document generation"
+msgstr "Geração de documentos do planejamento"
+
+msgid "Planning alerts"
+msgstr "Alertas do planejamento"
+
+msgid "Process monitoring maintenance"
+msgstr "Manutenção do monitoramento de processos"
+
+msgid "Release dispatch"
+msgstr "Despacho de liberação"
+
+msgid "Risk review scheduling"
+msgstr "Agendamento de revisões de riscos"
+
+msgid "Service evidence collection"
+msgstr "Coleta de evidências de serviços"
+
+msgid "Service reviews"
+msgstr "Revisões de serviços"
+
+msgid "Service change rollback"
+msgstr "Reversão de mudança em serviço"
+
+msgid "Task deadline alerts"
+msgstr "Alertas de prazo de tarefas"
+
+msgid "Flow maintenance"
+msgstr "Manutenção de fluxos"
+
+msgid "Task reconciliation"
+msgstr "Conciliação de tarefas"
+
+msgid "Recurring tasks"
+msgstr "Tarefas recorrentes"
+
+#, python-brace-format
+msgid "{value0} control"
+msgid_plural "{value0} controls"
+msgstr[0] "{value0} controle"
+msgstr[1] "{value0} controles"
+
+msgid "No queued work yet."
+msgstr "Ainda não há trabalhos na fila."
+
+msgid "Flows start from their source record, such as a contract renewal or a procurement, not from this page."
+msgstr "Os fluxos começam no registro de origem, como uma renovação de contrato ou uma contratação, e não nesta página."
+
+msgid "Available templates:"
+msgstr "Modelos disponíveis:"
+
+#, python-format
+msgid "Analysis scope: %(scope)s."
+msgstr "Escopo de análise: %(scope)s."
+
+msgid "Show all units in my scope"
+msgstr "Mostrar todas as unidades do meu escopo"
+
+msgid "No exports yet."
+msgstr "Ainda não há exportações."
+
+msgid "Exports requested from lists and reports appear here when ready to download."
+msgstr "As exportações solicitadas em listas e relatórios aparecem aqui quando prontas para download."
+
+msgid "Status at source"
+msgstr "Situação na origem"
+
+msgid "No control linked directly; the linked findings are listed below."
+msgstr "Nenhum controle vinculado diretamente; os achados vinculados estão listados abaixo."
+
+msgid "Waived this period:"
+msgstr "Dispensada neste período:"
+
+msgid "Computed automatically from the contract ledger."
+msgstr "Calculado automaticamente a partir dos lançamentos dos contratos."
+
+msgid "New procurement"
+msgstr "Nova contratação"
+
+msgid "Report the period total before deductions."
+msgstr "Informe o valor total do período, antes das deduções."
+
+msgid "Due date cannot precede the scheduled start."
+msgstr "A data prevista não pode anteceder o início programado."
+
+#, python-brace-format
+msgid ""
+"Pending dependency on {value0}: its event or the working-day interval is not "
+"satisfied yet."
+msgstr ""
+"Dependência pendente de {value0}: o evento dela ou o intervalo em dias úteis "
+"ainda não foi cumprido."
+
+msgid "Pending dependency on:"
+msgstr "Dependência pendente de:"
+
+msgid "item with a pending dependency"
+msgid_plural "items with a pending dependency"
+msgstr[0] "item com dependência pendente"
+msgstr[1] "itens com dependência pendente"
+
+msgid "Project pages:"
+msgstr "Páginas de projetos:"
+
+msgid "Program pages:"
+msgstr "Páginas de programas:"
+
+msgid "Routine owner"
+msgstr "Responsável pela rotina"
+
+msgid "Assignee of generated tasks"
+msgstr "Executor das tarefas geradas"

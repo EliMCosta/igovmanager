@@ -198,12 +198,13 @@
     if (!matches.length && !found.length) {
       const empty = document.createElement("p");
       empty.className = "command-palette-empty";
-      empty.textContent = gettext("No pages found.");
+      empty.textContent = gettext("No results found.");
       results.append(empty);
     }
-    status.textContent = matches.length
-      ? interpolate(ngettext("%(count)s page found", "%(count)s pages found", matches.length), { count: matches.length }, true)
-      : gettext("No pages found.");
+    const total = matches.length + found.length;
+    status.textContent = total
+      ? interpolate(ngettext("%(count)s result found", "%(count)s results found", total), { count: total }, true)
+      : gettext("No results found.");
     setActive(firstOption);
   };
 

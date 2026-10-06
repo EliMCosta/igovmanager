@@ -243,7 +243,7 @@ def _publication_source_units(resource) -> tuple[list[str], str]:
     return [str(unit.pk)], f"{unit.code} — {unit.name}"
 
 
-@capabilities_required(CapabilityCode.PUBLICATIONS_PREPARE)
+@navigation_read_required("publication-sources")
 def publication_source_list(request: HttpRequest) -> HttpResponse:
     selected_type = request.GET.get("type", "").strip()
     query = request.GET.get("q", "").strip()

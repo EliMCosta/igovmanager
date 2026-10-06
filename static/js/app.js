@@ -40,7 +40,7 @@
   const publicToggle = document.querySelector('[data-public-menu-toggle]');
   if (publicToggle) {
     const menu = document.getElementById(publicToggle.getAttribute('aria-controls'));
-    const desktop = matchMedia('(min-width: 1536px)');
+    const desktop = matchMedia('(min-width: 1024px)');
     const setOpen = open => {
       publicToggle.setAttribute('aria-expanded', String(open));
       menu.hidden = !desktop.matches && !open;
@@ -100,6 +100,19 @@
     preferences.open = true;
     preferences.querySelector('summary')?.focus();
   });
+
+  // Mark the active theme and density so the choice is visible and announced.
+  const syncPreferenceButtons = () => {
+    const root = document.documentElement;
+    document.querySelectorAll('button[data-theme-choice]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === root.dataset.themeChoice));
+    });
+    document.querySelectorAll('button[data-density-choice]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.densityChoice === root.dataset.density));
+    });
+  };
+  syncPreferenceButtons();
+  document.addEventListener('govtic:theme-change', syncPreferenceButtons);
 
   document.addEventListener('click', event => {
     const themeButton = event.target.closest('button[data-theme-choice]');

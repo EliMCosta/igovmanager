@@ -37,6 +37,11 @@ class RoutineForm(StyledModelForm):
             "services",
             "processes",
         ]
+        # Both fields read "Responsible" in Portuguese; name what each one answers for.
+        labels = {
+            "owner": gettext_lazy("Routine owner"),
+            "assignee": gettext_lazy("Assignee of generated tasks"),
+        }
 
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
