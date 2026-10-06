@@ -20,6 +20,7 @@ from tests.support.acquisitions import actor as _fixture_actor
 from tests.support.acquisitions import catalog as _fixture_catalog
 from tests.support.acquisitions import csv_file, import_rows, publish_rows, row
 from tests.support.acquisitions import private_media as _fixture_private_media
+from tests.support.client import refused_post
 
 pytest_plugins = ["tests.support.contracts"]
 
@@ -567,7 +568,7 @@ def test_acquisition_pages_without_business_permission_are_forbidden(
         ("acquisition-template", []),
     ):
         assert client.get(reverse("management:" + route, args=args)).status_code == 403
-    assert client.post(reverse("management:acquisition-catalog-create"), {}).status_code == 403
+    assert refused_post(client.post(reverse("management:acquisition-catalog-create"), {}))
 
 
 @pytest.mark.parametrize("route", ["acquisition-catalog-list", "acquisition-items"])

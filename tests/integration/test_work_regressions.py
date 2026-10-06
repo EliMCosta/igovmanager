@@ -410,7 +410,7 @@ def test_project_lead_must_manage_projects_and_picker_shows_names(client, unit, 
 
     from work.services import create_project
 
-    manager, auditor = user_factory(role=Role.PROJECT_MANAGER), user_factory(role=Role.AUDITOR)
+    manager, auditor = user_factory(role=Role.PROJECT_MANAGER), user_factory(role=Role.EDITOR)
     for user, (first, last) in ((manager, ("Pat", "Lead")), (auditor, ("Aud", "Itor"))):
         user.first_name, user.last_name = first, last
         user.save(update_fields=["first_name", "last_name"])

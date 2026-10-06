@@ -13091,7 +13091,7 @@
       "level_label": "Activity",
       "parent": "contract-administration",
       "operational_category": "MANAGEMENT",
-      "description": "Record the current management and inspection assignments and relevant instruments.",
+      "description": "Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.",
       "purpose": "Maintain assignments and instruments",
       "inputs": "Eligible managers, inspectors and instruments",
       "outputs": "Current contractual responsibilities",
@@ -13140,7 +13140,7 @@
       "level_label": "Task",
       "parent": "contract-administration-assign",
       "operational_category": "MANAGEMENT",
-      "description": "Record the current management and inspection assignments and relevant instruments.",
+      "description": "Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.",
       "purpose": "Maintain assignments and instruments",
       "inputs": "Eligible managers, inspectors and instruments",
       "outputs": "Current contractual responsibilities",
@@ -13149,7 +13149,7 @@
       "sources": [
         "governance/services/contracts.py"
       ],
-      "instructions": "Record the current management and inspection assignments and relevant instruments.",
+      "instructions": "Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to maintain assignments and instruments: Eligible managers, inspectors and instruments.",

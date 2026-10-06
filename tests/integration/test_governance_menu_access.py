@@ -8,7 +8,7 @@ from django.utils import timezone
 from core.models import AccessRole, Capability, OrganizationUnit, Role, RoleAssignment
 from core.permissions import has_action_capability
 from governance.models import GovernanceBody, GovernanceDecision, GuidingDocument
-from tests.support.client import institutional_url
+from tests.support.client import institutional_url, refused_post
 from tests.support.grc_governance import _catalog, _draft_revision
 
 pytestmark = pytest.mark.django_db
@@ -133,7 +133,7 @@ def test_read_only_decision_proposal(client):
     response = client.get(reverse("management:decision-detail", args=[item.pk]))
     url = reverse("management:planning-value-refer", args=["decision", item.pk])
     assert url.encode() not in response.content
-    assert client.post(url).status_code == 403
+    assert refused_post(client.post(url))
 
 
 def test_draft_document_search(client):

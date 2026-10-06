@@ -262,7 +262,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
     from work.services import add_project_member, create_task, transition_project
 
     manager = project_values["actor"]
-    member = user_factory()
+    member = user_factory(role="EDITOR")  # Task participation: the assignee works the task.
     project = create_project(**project_values, kanban_enabled=True)
     plan_execution(project=project)
     project = transition_project(actor=manager, project=project, target_status="ACTIVE")
@@ -306,7 +306,7 @@ def test_task_execution_does_not_extend_to_other_members_or_read_only_managers(p
     from work.services import add_project_member, create_task, transition_task
 
     manager = project_values["actor"]
-    member = user_factory()
+    member = user_factory(role="EDITOR")
     outsider = user_factory()
     grant_work_management(outsider)
     project = create_project(**project_values)

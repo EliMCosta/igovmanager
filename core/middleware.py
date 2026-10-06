@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.utils import translation
 from django.utils.cache import patch_vary_headers
@@ -216,13 +216,23 @@ class ValidationErrorMiddleware:
         return self.get_response(request)
 
     def process_exception(self, request: HttpRequest, exception: Exception) -> HttpResponse | None:
-        if (
-            not isinstance(exception, ValidationError)
-            or request.method != "POST"
-            or request.path.startswith("/api/")
-        ):
+        from core.module_access import ModuleDisabled
+
+        if request.method != "POST" or request.path.startswith("/api/"):
             return None
-        messages.error(request, " ".join(exception.messages))
+        if isinstance(exception, ValidationError):
+            reason = " ".join(exception.messages)
+        elif (
+            isinstance(exception, PermissionDenied)
+            and not isinstance(exception, ModuleDisabled)
+            and str(exception)
+            and request.path.startswith("/manage/")
+        ):
+            # A management refusal that explains itself keeps the user on the page they submitted from.
+            reason = str(exception)
+        else:
+            return None
+        messages.error(request, reason)
         # The submitted URL may accept only POST; return to the page that hosted the form.
         target = request.META.get("HTTP_REFERER", "").strip()
         if not target or not url_has_allowed_host_and_scheme(
@@ -230,6 +240,28 @@ class ValidationErrorMiddleware:
         ):
             target = reverse("management:index")
         return redirect(target)
+
+
+class HtmxLoginRedirectMiddleware:
+    """An expired session must reload the page into the login, not swap the login into a fragment."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        response = self.get_response(request)
+        if (
+            request.headers.get("HX-Request")
+            and response.status_code in {301, 302}
+            and urlsplit(response["Location"]).path == resolve_url(settings.LOGIN_URL)
+        ):
+            current = urlsplit(request.headers.get("HX-Current-URL", ""))
+            target = urlunsplit(("", "", current.path, current.query, "")) if current.path else ""
+            if not target or not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+                target = request.get_full_path()
+            response = HttpResponse(status=204)
+            response["HX-Redirect"] = f"{resolve_url(settings.LOGIN_URL)}?{urlencode({'next': target})}"
+        return response
 
 
 class OrganizationLocaleMiddleware:

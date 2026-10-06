@@ -30,7 +30,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_assign" name="Maintain assignments and instruments" calledElement="Process_contract-administration-assign">
-      <bpmn:documentation>Record the current management and inspection assignments and relevant instruments.</bpmn:documentation>
+      <bpmn:documentation>Record management and inspection assignments among people who can inspect in the contract unit, notify them, and record relevant instruments.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>

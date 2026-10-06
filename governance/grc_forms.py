@@ -2,7 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
 
-from core.models import OrganizationUnit
+from core.forms import person_label
+from core.models import CapabilityCode, OrganizationUnit
 from governance.forms import StyledModelForm
 from governance.models import (
     GRCReport,
@@ -190,12 +191,20 @@ class TreatmentTaskForm(forms.Form):
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
-    assignee = forms.ModelChoiceField(
-        label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True)
-    )
+    assignee = forms.ModelChoiceField(label=gettext_lazy("Owner"), queryset=get_user_model().objects.none())
     due_date = forms.DateField(
         label=gettext_lazy("Time limit"), widget=forms.DateInput(attrs={"type": "date"})
     )
+
+    def __init__(self, *args, risk, **kwargs):
+        super().__init__(*args, **kwargs)
+        from work.permissions import eligible_users
+
+        # can_be_assigned: task read in the risk unit; the service still checks risk visibility.
+        self.fields["assignee"].queryset = eligible_users(
+            {risk.unit_id}, capability=CapabilityCode.TASKS_MANAGE
+        )
+        self.fields["assignee"].label_from_instance = person_label
 
 
 class GRCReportProfileForm(GRCReportForm):

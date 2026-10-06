@@ -39534,3 +39534,26 @@ msgstr "Identifique las instancias y áreas que reciben el informe."
 
 msgid "Risk management, compliance and performance. Documents for the governance bodies and other recipients."
 msgstr "Gestión de riesgos, cumplimiento y desempeño. Documentos para las instancias de gobernanza y otros destinatarios."
+
+msgid "Lists the project team members who can work tasks in the execution unit."
+msgstr "Lista los miembros del equipo del proyecto que pueden ejecutar tareas en la unidad de ejecución."
+
+msgid "Only the finding owner, coordinating findings in its program, decides its destination."
+msgstr "Solo el responsable del hallazgo, que coordina hallazgos en el programa, decide su destino."
+
+#, python-brace-format
+msgid "Designation on contract {value0}: {value1}"
+msgstr "Designación en el contrato {value0}: {value1}"
+
+msgid "Your session expired. Sign in again."
+msgstr "Su sesión expiró. Inicie sesión de nuevo."
+
+msgid "If you need this access, contact your unit administrator."
+msgstr "Si necesita este acceso, contacte al administrador de su unidad."
+
+#, python-format
+msgid "Ask: %(names)s."
+msgstr "Pida a: %(names)s."
+
+msgid "no access"
+msgstr "sin acceso"

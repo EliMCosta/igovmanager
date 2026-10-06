@@ -39,16 +39,24 @@ def test_audit_detail_shows_field_changes_and_record_history(client, unit, user_
         item.object_id == str(contract.pk) for item in history.context["page"]
     )
 
+    # The auditor opens the audited record from the event and reads the records being audited.
+    assert response.context["record_url"] == reverse("management:contract-detail", args=[contract.pk])
     contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
-    if contract_page.status_code == 200:
-        assert f"?object={contract.pk}&amp;type=governance.contract" in contract_page.content.decode()
+    assert contract_page.status_code == 200
+    assert f"?object={contract.pk}&amp;type=governance.contract" in contract_page.content.decode()
+    assert client.get(reverse("management:decision-list")).status_code == 200
 
 
 def test_audit_detail_requires_audit_access(client, user_factory):
     viewer = user_factory(role=Role.VIEWER)
     event = AuditEvent.append(action="CREATE", object_type="core.user", object_id="1", actor=None)
     client.force_login(viewer)
-    assert client.get(reverse("management:audit-detail", args=[event.pk])).status_code == 403
+    response = client.get(reverse("management:audit-detail", args=[event.pk]))
+    assert response.status_code == 403
+    # The refusal keeps the management layout and says whom to ask.
+    assert "management/forbidden.html" in [template.name for template in response.templates]
+    assert response.context["management_sidebar"]
+    assert "contact your unit administrator" in response.content.decode()
 
 
 def test_audit_history_filters_by_object_type_and_keeps_filter(client, user_factory):

@@ -80,7 +80,15 @@ def require(actor, record, action="update"):
         )
     lead = lead_demand(record)
     unit_id = lead.unit_id if lead else record.unit_id
-    managed = has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, action, unit_id=str(unit_id))
+    # A procurement and its lots are maintained after creation: creating one takes the update
+    # grant too, so a create-only planning grant cannot leave a record its author cannot edit.
+    actions = (
+        {action, "update"} if isinstance(record, (m.PlanningProcurement, m.ProcurementLot)) else {action}
+    )
+    managed = all(
+        has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, item, unit_id=str(unit_id))
+        for item in actions
+    )
     contributed = (
         isinstance(record, m.PlanningDemand)
         and has_action_capability(actor, CapabilityCode.PLANNING_CONTRIBUTE, action, unit_id=str(unit_id))

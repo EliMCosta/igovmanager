@@ -10,7 +10,7 @@ from core.models import CAPABILITY_METADATA, Notification
 from governance.acquisition_forms import CatalogForm
 from governance.forms import GLPIConnectionForm, RiskPolicyForm
 from governance.services.planning_workspace import monitoring_workspace
-from tests.support.client import without_analysis, without_analysis_html
+from tests.support.client import refused_post, without_analysis, without_analysis_html
 from tests.support.planning import _approve_plan, _decision
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -333,7 +333,7 @@ def test_closed_need_preserves_review_and_reopening_actions(client, user_factory
     reopened = client.post(urls["transition"], {"state": "OPEN", "reason": "Reassess the need"})
     need.refresh_from_db()
     if access == "viewer":
-        assert reopened.status_code == 403
+        assert refused_post(reopened)
         assert need.state == state
     else:
         assert reopened.status_code == 302 and without_analysis(reopened.url) == detail_url

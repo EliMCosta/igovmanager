@@ -473,11 +473,11 @@ def test_ldap_conflicting_auditor_and_compliance_roles_are_rejected(settings, us
     user = user_factory(role=Role.SERVICE_ARCHITECT)
     settings.LDAP_GROUP_ROLE_MAP = {
         "govtic-auditors": Role.AUDITOR,
-        "govtic-readers": Role.VIEWER,
+        "govtic-compliance": Role.COMPLIANCE_MANAGER,
     }
 
     with pytest.raises(ImproperlyConfigured, match="incompatible"):
-        LDAPBackend._sync_roles(user, ["govtic-auditors", "govtic-readers"])
+        LDAPBackend._sync_roles(user, ["govtic-auditors", "govtic-compliance"])
 
     assignments = list(RoleAssignment.objects.filter(user=user).values_list("role_id", "source"))
     assert assignments == [(Role.SERVICE_ARCHITECT, AssignmentSource.LOCAL)]

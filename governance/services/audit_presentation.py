@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 
 from django.apps import apps
+from django.core.exceptions import ValidationError
+from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext, gettext_lazy
 
 VERB_LABELS = {
@@ -41,6 +43,34 @@ def object_model(object_type: str):
 def object_label(object_type: str) -> str:
     model = object_model(object_type)
     return str(model._meta.verbose_name).capitalize() if model else object_type
+
+
+# Detail pages of the records people usually trace from an audit event.
+RECORD_ROUTES = {
+    "auth.user": "management:user-detail",
+    "compliance.compliancefinding": "compliance:finding-detail",
+    "compliance.complianceprogram": "compliance:program-detail",
+    "governance.contract": "management:contract-detail",
+    "governance.governancerisk": "management:risk-detail",
+    "governance.planningcycle": "management:planning-cycle-detail",
+    "governance.service": "management:service-detail",
+    "governance.supplier": "management:supplier-detail",
+    "work.project": "management:project-detail",
+    "work.task": "management:task-detail",
+}
+
+
+def record_url(event) -> str:
+    """The audited record's page while it exists; its own page still decides who may open it."""
+    route, model = RECORD_ROUTES.get(event.object_type), object_model(event.object_type)
+    if not route or not event.object_id or model is None:
+        return ""
+    try:
+        if not model._default_manager.filter(pk=event.object_id).exists():
+            return ""
+        return reverse(route, args=[event.object_id])
+    except (ValueError, ValidationError, NoReverseMatch):
+        return ""
 
 
 def _display(value) -> str:

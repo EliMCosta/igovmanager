@@ -194,6 +194,7 @@ from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
 from core.permissions import CapabilityGrants, apply_active_unit_scope, has_action_capability, scope_queryset
 from governance.services import export_registry
+from governance.services.institutional_risks import visible_risks
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
 
@@ -820,6 +821,8 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "program": program,
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
+            "can_create": can_manage_program(request.user, program, action="create"),
+            "can_export": can_export_program(request.user, program),
             "can_register_external_report": can_register_external_report(
                 request.user,
                 program,
@@ -3113,7 +3116,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
             "can_reassess": bool(finding.assessment_id)
-            and can_manage_program(request.user, finding.program)
+            and can_manage_program(request.user, finding.program, action="create")
             and finding.program.status == ProgramStatus.ACTIVE
             and ProgramControl.objects.filter(
                 baseline_id=finding.program.current_baseline_id,
@@ -3131,6 +3134,9 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
+            "readable_risk_ids": set(
+                visible_risks(request.user).filter(compliance_findings=finding).values_list("pk", flat=True)
+            ),
             "response_form": response_form
             if response_form is not None
             else FindingResponseForm(existing=finding.responses.values_list("semver", flat=True)),

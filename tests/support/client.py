@@ -65,3 +65,15 @@ def institutional_url(url):
     params = dict(parse_qsl(parts.query, keep_blank_values=True))
     params.update(scope_unit="all", scope_content="institutional")
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+
+
+def refused_post(response):
+    """An explained management refusal on POST: back to the origin (the home without one) and a message."""
+    from django.contrib.messages import get_messages
+    from django.urls import reverse
+
+    return (
+        response.status_code == 302
+        and without_analysis(response.url) == reverse("management:index")
+        and any(message.level_tag == "error" for message in get_messages(response.wsgi_request))
+    )

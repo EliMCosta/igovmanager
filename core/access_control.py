@@ -354,6 +354,8 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.SYNCED_DATA_VIEW,
             CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
             CapabilityCode.COMPLIANCE_ASSURANCE_READ,
+            # Auditors read the records they audit; reading changes nothing they assess.
+            *VIEWER_READ_CAPABILITIES,
         },
     ),
     Role.VIEWER: (

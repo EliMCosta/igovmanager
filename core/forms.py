@@ -23,6 +23,13 @@ from .mfa import (
 from .models import TotpCredential
 from .security_events import security_event
 
+
+def person_label(user):
+    """People pickers show "Full name (login)", telling namesakes apart."""
+    name = user.get_full_name()
+    return f"{name} ({user.username})" if name else user.username
+
+
 TOTP_FIELD_KWARGS = {
     "regex": r"^\d{6}$",
     "required": False,

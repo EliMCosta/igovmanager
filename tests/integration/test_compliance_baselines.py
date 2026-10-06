@@ -53,7 +53,7 @@ from compliance.services.workflow import (
     submit_assessment,
 )
 from core.models import AuditEvent, BackgroundJob, JobStatus, Role
-from tests.support.client import without_analysis
+from tests.support.client import refused_post, without_analysis
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
@@ -358,7 +358,7 @@ def test_baseline_defaults_rechecks_state_before_bulk_update(
 
     response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), {"confirm": "1"})
 
-    assert response.status_code == 403
+    assert refused_post(response)
     item.refresh_from_db()
     assert item.owner_id == original_owner.pk
     assert item.target_maturity == 3

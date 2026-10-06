@@ -1008,7 +1008,7 @@ def test_new_task_assignee_picker_lists_people_eligible_for_the_chosen_unit(
     field = TaskForm(actor=actor, initial={"unit": unit}).fields["assignee"]
     assert peer in field.queryset and actor in field.queryset
     assert elsewhere not in field.queryset and outsider not in field.queryset
-    assert field.label_from_instance(peer) == "Carla Dias"
+    assert field.label_from_instance(peer) == "Carla Dias (carla.dias)"
 
     # A submitted assignee is checked against the submitted unit.
     form = TaskForm({"title": "T", "unit": str(unit.pk), "assignee": str(elsewhere.pk)}, actor=actor)
@@ -1021,6 +1021,6 @@ def test_new_task_assignee_picker_lists_people_eligible_for_the_chosen_unit(
     page = client.get(reverse("management:task-create")).content.decode()
     assert f'hx-get="{url}"' in page and 'hx-target="#id_assignee"' in page
     response = client.get(url, {"unit": str(unit.pk), "assignee": str(peer.pk)})
-    assert f'<option value="{peer.pk}" selected>Carla Dias</option>' in response.content.decode()
+    assert f'<option value="{peer.pk}" selected>Carla Dias (carla.dias)</option>' in response.content.decode()
     assert f'value="{elsewhere.pk}"' not in response.content.decode()
     assert f'value="{elsewhere.pk}"' in client.get(url, {"unit": str(other_unit.pk)}).content.decode()

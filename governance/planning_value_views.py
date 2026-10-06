@@ -11,7 +11,8 @@ from django.db import models
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import resolve, reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
@@ -199,6 +200,7 @@ def edit(request, kind, pk=None):
         instance.demand = demand
         initial["demand"] = demand.pk
         parent_url = url("needs", demand.pk)
+        services.require(request.user, instance, "create")
     if kind == "lots" and not pk:
         try:
             procurement = get_object_or_404(
@@ -209,6 +211,7 @@ def edit(request, kind, pk=None):
         instance.procurement = procurement
         initial.update(procurement=procurement.pk, number=procurement.lots.count() + 1)
         parent_url = url("procurements", procurement.pk)
+        services.require(request.user, instance, "create")
     form = form_class(request.POST or None, instance=instance, initial=initial)
     if kind == "needs" and not pk:
         form.instance.requester = request.user
@@ -417,6 +420,14 @@ def detail(request, kind, pk):
                 request.user, CapabilityCode.PLANNING_MANAGE, "create", unit_id=str(record.unit_id)
             )
             and record.state not in {"SATISFIED", "WITHDRAWN"},
+            # Linking creates a procurement, which require() lets only planning managers do.
+            can_link_procurement=record.state not in {"SATISFIED", "WITHDRAWN"}
+            and all(
+                has_action_capability(
+                    request.user, CapabilityCode.PLANNING_MANAGE, action, unit_id=str(record.unit_id)
+                )
+                for action in ("create", "update")
+            ),
             can_review=editable
             and record.owner_id == request.user.pk
             and record.state in {"VERIFY", "SATISFIED"},
@@ -565,12 +576,16 @@ def lot_command(request, pk, operation):
                 label=_("Award date"), required=False, widget=forms.DateInput(attrs={"type": "date"})
             ),
         }
+        initial["awarded_on"] = timezone.localdate()
         try:
             if contracts.filter(pk=request.GET.get("contract") or None).exists():
                 initial["contract"] = request.GET["contract"]
         except ValidationError:
             pass
-        if has_action_capability(request.user, CapabilityCode.CONTRACTS_MANAGE, "create"):
+        # Opened from a contract, the award targets it: creating another one would duplicate it.
+        if "contract" not in initial and has_action_capability(
+            request.user, CapabilityCode.CONTRACTS_MANAGE, "create"
+        ):
             heading_links.append(
                 {
                     "url": f"{reverse('management:contract-create')}?lot={lot.pk}",
@@ -582,6 +597,13 @@ def lot_command(request, pk, operation):
         fields = {"state": forms.ChoiceField(label=_("Outcome"), choices=m.ProcurementLot.State.choices[2:])}
     else:
         raise Http404
+    if not planning_view:
+        # The contracts area awards without planning access: its trail leads back there.
+        request.catalog_navigation_match = resolve(reverse("management:contract-list"))
+        request.catalog_breadcrumbs = [
+            {"label": _("Contracts"), "url": reverse("management:contract-list")},
+            {"label": title, "current": True},
+        ]
     fields["reason"] = forms.CharField(label=_("Rationale"), widget=forms.Textarea)
     form = type("LotCommandForm", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():

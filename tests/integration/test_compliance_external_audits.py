@@ -733,3 +733,29 @@ def test_audit_role_cannot_be_combined_with_compliance_roles(user_factory):
         RoleAssignment.objects.create(user=audit_user, role=Role.COMPLIANCE_MANAGER)
     with pytest.raises(ValidationError, match="cannot be attributed"):
         RoleAssignment.objects.create(user=second_line, role=Role.AUDITOR)
+
+
+@pytest.mark.django_db
+def test_diligence_and_action_owner_pickers_offer_only_who_the_records_accept(user_factory):
+    from compliance.forms import ExternalAuditDiligenceForm, FindingActionForm
+
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    coordinator = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reader, admin = user_factory(role=Role.VIEWER), user_factory(role=Role.ADMIN)
+    program = ComplianceProgram.objects.create(code="AUD-PICKERS", name="Pickers")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-PICK",
+        title="Annual audit",
+        audit_firm="Contracted Audit Ltd.",
+        scope="IT governance and controls.",
+        starts_on=timezone.localdate(),
+    )
+    for field in (
+        ExternalAuditDiligenceForm(engagement=engagement).fields["owner"],
+        FindingActionForm(finding=ComplianceFinding(program=program)).fields["owner"],
+    ):
+        # The reader holds compliance read but not findings coordination, which clean() requires.
+        assert coordinator in field.queryset
+        assert reader not in field.queryset and admin not in field.queryset

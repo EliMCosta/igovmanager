@@ -77,6 +77,7 @@ from governance.services.contracts import (
     ensure_contract_open,
     filter_contracts,
     financial_warnings,
+    notify_assignment,
     reopen_contract,
     scoped_suppliers,
 )
@@ -488,7 +489,7 @@ def _contract_child(
             form.add_error(None, "; ".join(exc.messages))
         else:
             messages.success(request, gettext("Record saved."))
-            for warning in after_save(contract) if after_save else []:
+            for warning in after_save(contract, child) if after_save else []:
                 messages.warning(request, warning)
             return redirect("management:contract-detail", pk=contract.pk)
     return render(
@@ -514,7 +515,14 @@ def instrument_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, ContractAssignmentForm, gettext("Owner"), child_pk)
+    def designated(contract, assignment):
+        if assignment.user_id:
+            notify_assignment(assignment, request.user)
+        return []
+
+    return _contract_child(
+        request, pk, ContractAssignmentForm, gettext("Owner"), child_pk, after_save=designated
+    )
 
 
 def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
@@ -574,7 +582,7 @@ def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
         gettext("Financial entry"),
         child_pk,
         initial=_settlement_initial(request, pk),
-        after_save=financial_consistency_warnings,
+        after_save=lambda contract, _entry: financial_consistency_warnings(contract),
         capabilities=FINANCIAL_WRITE_ROLES,
     )
 

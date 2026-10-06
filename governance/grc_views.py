@@ -96,7 +96,7 @@ def risk_treatment(request, pk):
     referral_form = ReferralForm(
         request.POST if action == "send" else None, request.FILES if action == "send" else None
     )
-    task_form = TreatmentTaskForm(request.POST if action == "task" else None)
+    task_form = TreatmentTaskForm(request.POST if action == "task" else None, risk=risk)
     return_form = ReturnForm(
         request.POST if action == "return" else None, request.FILES if action == "return" else None
     )
@@ -203,6 +203,7 @@ def report_list(request):
             "reports": page,
             "page": page,
             "profiles": profiles,
+            "can_prepare": has_action_capability(request.user, CapabilityCode.GOVERNANCE_MANAGE, "export"),
             "query": query,
             "state": state,
             "states": GRCReport._meta.get_field("state").choices,

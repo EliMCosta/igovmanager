@@ -190,6 +190,23 @@ def schedule_renewal_alerts() -> dict:
     return {"created": created, "date": today.isoformat()}
 
 
+def notify_assignment(assignment, actor) -> None:
+    """Tell the designated user, once per person and designation, where the contract is."""
+    contract = assignment.contract
+    notify(
+        assignment.user,
+        key=f"contract-assignment:{assignment.pk}:{assignment.user_id}",
+        title=format_lazy(
+            gettext_lazy("Designation on contract {value0}: {value1}"),
+            value0=contract.display_number,
+            value1=ContractAssignmentRole(assignment.role).label,
+        ),
+        message=contract.object,
+        link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
+        actor=actor,
+    )
+
+
 # Tab labels agree with the plural "contracts" noun in gendered languages.
 CONTRACT_STATUS_TABS = [
     (ContractStatus.NORMAL, pgettext_lazy("contract status tab", "Active")),

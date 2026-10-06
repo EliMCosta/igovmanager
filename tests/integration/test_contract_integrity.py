@@ -21,6 +21,7 @@ from governance.services.contracts import close_contract, schedule_renewal_alert
 from governance.services.exports import _contract_rows
 from governance.services.oversight import submit_contract_review
 from governance.services.supplier_evidence import latest_approved_evaluations
+from tests.support.client import refused_post
 from tests.support.contract_integrity import contract_case as _contract_case
 from tests.support.contract_integrity import financial_entry, month_period
 from tests.support.contract_integrity import measured_contract as _measured_contract
@@ -445,7 +446,7 @@ def test_closed_contract_takes_no_new_records(client, contract_case):
             )
         ]
     )
-    assert client.post(reverse("management:contract-review-delete", args=[draft.pk])).status_code == 403
+    assert refused_post(client.post(reverse("management:contract-review-delete", args=[draft.pk])))
     assert client.delete(f"/api/v1/portfolio/contract-performance-reviews/{draft.pk}/").status_code == 400
     assert ContractPerformanceReview.objects.filter(pk=draft.pk).exists()
     with pytest.raises(ValidationError, match="Closed contracts are read-only"):
@@ -489,7 +490,7 @@ def test_periodic_monitoring_comes_due_and_drafts_can_be_deleted(client, contrac
 
     client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit))
     url = reverse("management:contract-review-delete", args=[last.pk])
-    assert client.post(url).status_code == 403
+    assert refused_post(client.post(url))
     client.force_login(actor)
     assert client.post(url).status_code == 302
     assert not ContractPerformanceReview.objects.filter(pk=last.pk).exists()

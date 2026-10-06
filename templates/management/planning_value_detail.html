@@ -88,7 +88,7 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Procurement references" %}</h2>
-    {% if can_appraise %}<a href="{% scope_link %}{% url 'management:planning-value-create' 'procurements' %}?need={{ record.pk }}{% endscope_link %}">{% translate "Link procurement" %}</a>{% endif %}
+    {% if can_link_procurement %}<a href="{% scope_link %}{% url 'management:planning-value-create' 'procurements' %}?need={{ record.pk }}{% endscope_link %}">{% translate "Link procurement" %}</a>{% endif %}
   </div>
   {% for procurement in procurements %}
   <p>

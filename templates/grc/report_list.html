@@ -7,7 +7,7 @@
     <p class="page-header-description">{% translate "Risk management, compliance and performance. Documents for the governance bodies and other recipients." %}</p>
   </div>
   <div class="page-header-actions">
-    {% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare Report" %}</a>{% endmodule_link %}
+    {% if can_prepare %}{% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare Report" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

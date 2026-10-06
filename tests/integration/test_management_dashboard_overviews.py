@@ -578,16 +578,28 @@ def test_operation_queue_requires_global_job_access(client, unit, user_factory, 
 
 
 @pytest.mark.django_db
-def test_disabled_governance_does_not_change_tasks_landing(client, user_factory):
+def test_reader_lands_on_the_first_area_they_read_and_workers_on_tasks(client, unit, user_factory):
     from core.models import ModuleConfiguration
+    from work.models import Task
 
-    client.force_login(user_factory())
+    reader = user_factory()
+    client.force_login(reader)
+    response = client.get(reverse("management:index"))
+    assert without_analysis(response.url) == reverse("management:governance-overview")
     ModuleConfiguration.objects.create(disabled_keys=["section-governance"])
     assert client.get(reverse("management:governance-overview")).status_code == 403
     response = client.get(reverse("management:index"))
-    assert without_analysis(response.url) == reverse("management:task-list")
+    assert without_analysis(response.url) == reverse("management:management-overview")
     response = client.get(response.url)
     assert "governance" not in {group["key"] for group in response.context["management_sidebar"]}
+    # The task list leaves out what a reader cannot use.
+    page = client.get(reverse("management:task-list")).content.decode()
+    assert "tab=managed" not in page and "tab=operation" not in page
+    assert reverse("management:flow-run-list") not in page and reverse("management:routine-list") not in page
+
+    Task.objects.create(title="Confirm the inventory", unit=unit, assignee=reader)
+    response = client.get(reverse("management:index"))
+    assert without_analysis(response.url) == reverse("management:task-list")
 
 
 def test_unit_breakdown_rows_follow_the_tree_and_need_a_child_with_counts():

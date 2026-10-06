@@ -9,6 +9,7 @@ from django.utils.translation import gettext
 
 from core.audit import audit_request_id, audit_source
 from core.models import (
+    AccessRole,
     AuditEvent,
     BackgroundJob,
     EmailDelivery,
@@ -16,6 +17,7 @@ from core.models import (
     Notification,
     NotificationPreference,
     NotificationSeverity,
+    Role,
     notification_category,
 )
 from core.permissions import action_capability_candidates, has_action_capability
@@ -43,6 +45,8 @@ def reviewer_queryset(
             Q(
                 role_assignments__role__active=True,
                 role_assignments__role__capabilities__code__in=capability_values,
+                # The configuration-only Administrator role never reviews, as in validate_reviewer.
+                role_assignments__role__in=AccessRole.objects.exclude(pk=Role.ADMIN),
             )
             & assignment_scope
         )

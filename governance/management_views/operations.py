@@ -68,7 +68,13 @@ from governance.models import (
     ImportRowStatus,
     ImportStatus,
 )
-from governance.services.audit_presentation import action_label, event_changes, metadata_rows, object_label
+from governance.services.audit_presentation import (
+    action_label,
+    event_changes,
+    metadata_rows,
+    object_label,
+    record_url,
+)
 from governance.services.imports import (
     TEMPLATE_EXAMPLE_ROW,
     TEMPLATE_HEADERS,
@@ -741,6 +747,7 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "object_label": object_label(event.object_type),
             "changes": event_changes(event),
             "metadata": metadata_rows(event.metadata),
+            "record_url": record_url(event),
             "history_url": f"{reverse('management:audit-list')}?{urlencode({'object': event.object_id, 'type': event.object_type})}"
             if event.object_id
             else "",

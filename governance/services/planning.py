@@ -536,7 +536,8 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         CapabilityCode.PLANNING_MANAGE,
         action="create",
     ):
-        raise PermissionDenied(gettext("Creation requires planning permission throughout the scope."))
+        # A form error keeps what was typed; the scope is chosen in that same form.
+        raise ValidationError(gettext("Creation requires planning permission throughout the scope."))
     if not _has_cycle_capability(
         cycle.owner,
         cycle,

@@ -516,6 +516,32 @@ def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, o
         value.save_record(manager, choice, {"demand": other})
 
 
+def test_a_create_only_planning_grant_cannot_open_procurements_it_could_not_edit(
+    planning_case, client, user_factory
+):
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    _, _, _, _, original, _, _ = planning_case
+    need = original.inventory_item
+    author = user_factory(role=None)
+    role = AccessRole.objects.create(code="PLANNING-CREATE-ONLY", name="Create only")
+    role.capabilities.set(
+        Capability.objects.filter(code__in=["governance.planning.read", "governance.planning.create"])
+    )
+    RoleAssignment.objects.create(user=author, role=role, unit=need.unit)
+    with pytest.raises(PermissionDenied):
+        value.save_record(
+            author,
+            m.PlanningProcurement(),
+            {"demand": need, "title": "Unmanageable", "fiscal_year": 2026, "pca_reference": "PCA-X"},
+        )
+    client.force_login(author)
+    create_url = reverse("management:planning-value-create", args=["procurements"]) + f"?need={need.pk}"
+    page = client.get(reverse("management:planning-value-detail", args=["needs", need.pk]))
+    assert page.status_code == 200 and create_url not in page.content.decode()
+    assert client.get(create_url).status_code == 403
+
+
 def test_solution_can_be_chosen_after_inventory_approval_and_freezes_with_plan(planning_case):
     from governance.services import planning_assurance as assurance
     from governance.services import planning_solutions as solutions

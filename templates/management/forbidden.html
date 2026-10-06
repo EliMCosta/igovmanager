@@ -1,0 +1,14 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "You don't have access to this content" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Error 403" %}</span>
+    <h1>{% translate "You don't have access to this content" %}</h1>
+    <p class="page-header-description">{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
+  </div>
+</header>
+<p>{% translate "If you need this access, contact your unit administrator." %}</p>
+<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% translate "Return to the management area" %}</a>
+{% endblock %}

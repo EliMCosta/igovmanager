@@ -301,25 +301,33 @@ def can_log_time(user, task: Task) -> bool:
     return not task.is_terminal and can_execute_task(user, task)
 
 
+def _assignee_action(task: Task) -> str:
+    # Project work is done by its assignee; elsewhere the assignee only has to open the task.
+    return "execute" if task.project_id else "read"
+
+
 def can_be_assigned(user, task: Task) -> bool:
-    """The assignee must be able to open the task once it is theirs."""
+    """The assignee must be able to open the task once it is theirs (and work it, in a project)."""
     return bool(
         user.is_active
         and has_action_capability(
-            user, CapabilityCode.TASKS_MANAGE, "read", unit_id=_scope_value(task.unit_id)
+            user, CapabilityCode.TASKS_MANAGE, _assignee_action(task), unit_id=_scope_value(task.unit_id)
         )
         and source_can_view(user=user, task=task)
     )
 
 
-def eligible_users(unit_ids=None, *, capability=None, action="read", include=()):
+def eligible_users(unit_ids=None, *, capability=None, action="read", include=(), inherit=True):
     """Active users with a role in the units (or globally); None means any unit.
 
     Pickers use this to stay short; the services still validate the chosen person.
+    Like has_action_capability, read reaches down from ancestors (unless ``inherit``
+    is off) and other actions need a grant at the unit; roles carry read with every
+    action, so the read prerequisite holds on the same assignment.
     """
     assignments = RoleAssignment.objects.filter(user=OuterRef("pk"), role__active=True)
     if unit_ids is not None:
-        if capability is not None and action == "read":
+        if capability is not None and action == "read" and inherit:
             # Read held at an ancestor reaches the units too, as in can_be_assigned.
             if isinstance(unit_ids, QuerySet):
                 unit_ids = unit_ids.values_list("pk", flat=True)
@@ -344,14 +352,19 @@ def eligible_users(unit_ids=None, *, capability=None, action="read", include=())
 
 
 def task_assignee_queryset(task: Task):
-    """Active users holding task read in the task unit; source rules are checked on save.
+    """Active users ``can_be_assigned`` accepts in the task unit; source rules are checked on save.
 
-    A task with a role or permission requirement only offers people who meet it."""
+    A project task offers only its team (Task.clean() requires it), and a task with a role or
+    permission requirement only offers people who meet it."""
     users = eligible_users(
         {task.unit_id} if task.unit_id else set(),
         capability=CapabilityCode.TASKS_MANAGE,
+        action=_assignee_action(task),
         include=[task.assignee_id],
     )
+    if task.project_id:
+        team = [task.project.manager_id, *task.project.memberships.values_list("user_id", flat=True)]
+        users = users.filter(Q(pk__in=team) | Q(pk=task.assignee_id))
     if task.required_role_id or task.required_capability_id:
         users = users.filter(Q(pk__in=pool_eligible_user_ids(task)) | Q(pk=task.assignee_id))
     return users

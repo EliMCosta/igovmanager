@@ -2561,10 +2561,11 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         from governance.grc_forms import TreatmentTaskForm
         from governance.services.institutional_risks import add_treatment_task
 
-        form = TreatmentTaskForm(request.data)
+        risk = self.get_object()
+        form = TreatmentTaskForm(request.data, risk=risk)
         if not form.is_valid():
             raise serializers.ValidationError(form.errors)
-        task = add_treatment_task(self.get_object(), request.user, **form.cleaned_data)
+        task = add_treatment_task(risk, request.user, **form.cleaned_data)
         return response.Response({"task": str(task.pk)}, status=201)
 
     def _check_relations(self, serializer):

@@ -16,7 +16,7 @@
     <p class="page-header-description detail-prose">{{ finding.description }}</p>
   </div>
   <div class="page-header-actions">
-    {% module_link "compliance:finding-disposition" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% translate "Analyze Control Adjustment" %}</a>{% endmodule_link %}
+    {% if can_add_action %}{% module_link "compliance:finding-disposition" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% translate "Analyze Control Adjustment" %}</a>{% endmodule_link %}{% endif %}
     {% if can_reassess %}{% module_link "compliance:finding-reassess" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-reassess' finding.pk %}{% endscope_link %}">{% translate "Reevaluate this control" %}</a>{% endmodule_link %}{% endif %}
     {% if finding.external_report %}{% module_link "compliance:external-report-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-report-detail' finding.external_report.pk %}{% endscope_link %}">{% translate "View source report" %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit %}{% module_link "compliance:finding-edit" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:finding-edit' finding.pk %}{% endscope_link %}">{% translate "Responsible and time limits" %}</a>{% endmodule_link %}{% endif %}{% if can_add_action %}{% module_link "compliance:finding-action-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% translate "Add action" %}</a>{% endmodule_link %}{% endif %}{% if can_request_extension %}{% module_link "compliance:finding-deadline-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-deadline-extension-request' finding.pk %}{% endscope_link %}">{% translate "Request extension" %}</a>{% endmodule_link %}{% endif %}
@@ -185,7 +185,7 @@
       </p>
       {% for risk in finding.risks.all %}
       <p>
-        {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} — {{ risk.title }}</a>{% endmodule_link %} · {{ risk.get_status_display }}{% if risk.program_id %}<small class="block text-muted">{% translate "Treatment in the organizational program:" %} {{ risk.code }}</small>{% endif %}
+        {% if risk.pk in readable_risk_ids %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} — {{ risk.title }}</a>{% endmodule_link %}{% else %}{{ risk.code }} — {{ risk.title }} ({% translate "no access" %}){% endif %} · {{ risk.get_status_display }}{% if risk.program_id %}<small class="block text-muted">{% translate "Treatment in the organizational program:" %} {{ risk.code }}</small>{% endif %}
       </p>
       {% empty %}
       <p>{% translate "Link with pending risk. Create or select a risk to proceed." %}</p>

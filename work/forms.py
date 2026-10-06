@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
+from core.forms import person_label
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
 from core.permissions import (
     action_capability_candidates,
@@ -38,20 +39,18 @@ def selected_pk(queryset, value):
         return None
 
 
-def assignee_candidates(*, unit, required_role, required_capability, fallback_unit_id=None, assignee_id=None):
+def assignee_candidates(*, unit, required_role, required_capability, project=None, assignee_id=None):
     """People `create_task` would accept for these choices; a blank unit falls back to the project's."""
     return task_assignee_queryset(
         Task(
-            unit_id=selected_pk(OrganizationUnit.objects.filter(active=True), unit) or fallback_unit_id,
+            project=project,
+            unit_id=selected_pk(OrganizationUnit.objects.filter(active=True), unit)
+            or getattr(project, "unit_id", None),
             required_role_id=selected_pk(AccessRole.objects.filter(active=True), required_role),
             required_capability_id=selected_pk(Capability.objects.all(), required_capability),
             assignee_id=assignee_id,
         )
     )
-
-
-def person_label(user):
-    return user.get_full_name() or user.username
 
 
 class StyledFormMixin:
@@ -530,12 +529,16 @@ class TaskForm(StyledModelForm):
             unit=self["unit"].value(),
             required_role=self["required_role"].value(),
             required_capability=self["required_capability"].value(),
-            fallback_unit_id=getattr(current_project, "unit_id", None),
+            project=current_project,
             assignee_id=self.instance.assignee_id,
         )
         self.fields["assignee"].error_messages["invalid_choice"] = gettext(
             "The person responsible cannot access tasks in this unit."
         )
+        if current_project:
+            self.fields["assignee"].help_text = gettext(
+                "Lists the project team members who can work tasks in the execution unit."
+            )
         if self.instance._state.adding:
             # Refresh the picker when the unit or the requirements change (task edits lock the assignee).
             refresh = {

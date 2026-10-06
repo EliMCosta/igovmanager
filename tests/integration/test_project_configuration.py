@@ -5,7 +5,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 
-from core.models import ModuleConfiguration
+from core.models import ModuleConfiguration, Role, RoleAssignment
 from governance.models import Service
 from tests.support.client import without_analysis, without_analysis_html
 from tests.support.planning_helpers import link_project_product as link_project_product
@@ -411,12 +411,48 @@ def test_planning_gate_shows_a_link_for_each_specific_reason(setup_project, clie
     assert issues
     assert all(issue.url for issue in issues)
 
+    # The project manager cannot fix planning: the page names who can instead of linking to a 403.
     client.force_login(actor)
     body = without_analysis_html(
         client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
     )
     assert body.count('id="project-activation-issues"') == 1
+    assert "Fix" not in body and body.count("Ask: ") == len(issues)
+    RoleAssignment.objects.create(user=actor, role=Role.GOVERNANCE_MANAGER, unit=None)
+    body = without_analysis_html(
+        client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    )
     assert body.count("Fix") == len(issues)
+
+
+def test_unlinked_project_names_the_planning_managers_to_whoever_cannot_link_it(setup_project, user_factory):
+    actor, project = setup_project
+    project = update_project(actor=actor, project=project, services=[service_for(project, owner=actor)])
+    planner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=project.unit)
+    planner.first_name, planner.last_name = "Paula", "Prado"
+    planner.save()
+
+    [issue] = planning_issues(project, actor)
+    assert issue.url is None
+    assert f"Ask: Paula Prado ({planner.username})." in issue
+    [issue] = planning_issues(project, planner)
+    assert issue.url == reverse("management:planning-list")
+
+
+def test_project_task_assignee_picker_lists_the_team_who_can_work_tasks(setup_project, user_factory):
+    from work.forms import TaskForm
+
+    actor, project = setup_project
+    worker, reader, outside_team = (
+        user_factory(role=role, unit=project.unit) for role in (Role.EDITOR, Role.VIEWER, Role.EDITOR)
+    )
+    for member in (worker, reader):
+        ProjectMember.objects.create(project=project, user=member, unit=project.unit, added_by=actor)
+
+    users = TaskForm(actor=actor, project=project).fields["assignee"].queryset
+    assert actor in users and worker in users
+    # Task.clean() requires the team, and a read-only member could not start the task.
+    assert reader not in users and outside_team not in users
 
 
 def test_portfolio_requirement_follows_enabled_catalog_modules(setup_project):

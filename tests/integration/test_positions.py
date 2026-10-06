@@ -15,6 +15,7 @@ from core.models import (
     SegregationRule,
 )
 from core.positions import save_position
+from tests.support.client import refused_post
 
 pytestmark = pytest.mark.django_db
 
@@ -116,7 +117,7 @@ def test_position_assignment_is_read_only(client, unit, career, user_factory):
     response = client.get(reverse("management:role-assignment-edit", args=[assignment.pk]))
     assert response.status_code == 403
     assert "Roles granted by a position should be changed on the position." in response.content.decode()
-    assert client.post(reverse("management:role-assignment-delete", args=[assignment.pk])).status_code == 403
+    assert refused_post(client.post(reverse("management:role-assignment-delete", args=[assignment.pk])))
     assert client.delete(f"/api/v1/settings/assignments/{assignment.pk}/").status_code == 403
 
 

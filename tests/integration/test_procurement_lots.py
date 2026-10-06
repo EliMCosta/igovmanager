@@ -380,6 +380,7 @@ def test_contract_created_from_a_lot_returns_to_the_award_preselected(allocated,
     assert response["Location"].startswith(f"{command}?contract={created.pk}")
     award = client.get(f"{command}?contract={created.pk}")
     assert str(award.context["form"].initial["contract"]) == str(created.pk)
+    assert create_url not in award.content.decode()  # A second contract would duplicate the award.
     assert client.get(f"{command}?contract=bogus").status_code == 200
 
 
@@ -442,7 +443,13 @@ def test_contracts_area_awards_a_lot_without_planning_access(allocated, unit, cl
     client.force_login(clerk)
     command = reverse("management:planning-lot-command", args=[first.pk, "award"])
     assert command in client.get(reverse("management:contract-list")).content.decode()
-    assert client.get(command).status_code == 200
+    page = client.get(command)
+    assert page.status_code == 200
+    assert page.context["form"].initial["awarded_on"] == timezone.localdate()
+    # Without planning read, the trail leads back through the contracts area.
+    crumbs = [crumb.get("url") for crumb in page.context["management_navigation"]["breadcrumbs"]]
+    assert reverse("management:contract-list") in crumbs
+    assert reverse("management:planning-list") not in crumbs
     created = client.post(
         reverse("management:contract-create") + f"?lot={first.pk}",
         {

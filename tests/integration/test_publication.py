@@ -51,6 +51,7 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
+from tests.support.client import refused_post
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
 from tests.support.planning_helpers import plan_execution as plan_execution
@@ -504,7 +505,7 @@ def test_only_current_editor_can_edit_returned_publication(
     client.force_login(other_editor)
     rejected = client.post(detail_url, {"title": "Title taken by another editor"})
 
-    assert rejected.status_code == 403
+    assert refused_post(rejected)
     publication.refresh_from_db()
     assert publication.title != "Title taken by another editor"
     assert publication.updated_by == editor

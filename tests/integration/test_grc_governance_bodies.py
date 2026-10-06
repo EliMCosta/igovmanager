@@ -27,7 +27,7 @@ from governance.models import (
     GuidingDocumentVisibility,
 )
 from governance.services.guiding_documents import approve_revision, submit_revision
-from tests.support.client import institutional_url, without_analysis_html
+from tests.support.client import institutional_url, refused_post, without_analysis_html
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
 from tests.support.planning_helpers import plan_execution as plan_execution
@@ -145,7 +145,7 @@ def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, u
     protected_remove = client.post(
         reverse("compliance:control-responsibility-remove", args=[consulted_assignment.pk])
     )
-    assert protected_remove.status_code == 403
+    assert refused_post(protected_remove)
     assert ControlResponsibility.objects.filter(pk=consulted_assignment.pk).exists()
 
     next_baseline, warnings = create_next_baseline(program, release, manager)

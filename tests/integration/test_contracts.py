@@ -392,17 +392,28 @@ def test_alerts_reach_substitute_inspector(contract, user_factory):
 @pytest.mark.django_db
 def test_assignment_form_derives_name_from_user_and_warns_when_no_user(client, contract, user_factory):
     inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
-    person = user_factory(role=None)
+    person = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
     person.first_name, person.last_name = "Maria", "Souza"
     person.save()
+    outsider, reader = user_factory(role=None), user_factory(role=Role.VIEWER, unit=contract.unit)
     client.force_login(inspector)
     create_url = reverse("management:assignment-create", args=[contract.pk])
+
+    # Only people who can record the inspection in the contract unit are offered.
+    users = client.get(create_url).context["form"].fields["user"].queryset
+    assert person in users and outsider not in users and reader not in users
+    response = client.post(create_url, {"role": "MANAGER", "name": "", "user": outsider.pk, "active": "on"})
+    assert response.status_code == 200 and "user" in response.context["form"].errors
 
     # A selected user derives the name automatically; the name field is not required.
     response = client.post(create_url, {"role": "MANAGER", "name": "", "user": person.pk, "active": "on"})
     assert response.status_code == 302
     managed = ContractAssignment.objects.get(role="MANAGER")
     assert managed.name == "Maria Souza"
+    # The designated person learns where the contract is.
+    notice = Notification.objects.get(recipient=person)
+    assert notice.link == reverse("management:contract-detail", args=[contract.pk])
+    assert contract.display_number in notice.title
 
     # Without a user, the name is required for the external person responsible.
     response = client.post(

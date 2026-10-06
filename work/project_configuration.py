@@ -143,11 +143,12 @@ def portfolio_issues(project, actor):
     return issues
 
 
-def planning_issues(project):
+def planning_issues(project, actor=None):
     """Why starting (or reopening) the project would fail the planning gate, if it would.
 
     Preserve per-action links and direct unlinked projects to planning, where a
-    planning manager can associate the project with an action's execution.
+    planning manager can associate the project with an action's execution. For an
+    ``actor`` who cannot fix them there, the links give way to the managers' names.
     """
     if project.status not in {"PLANNED", "COMPLETED"} or not project.pk:
         return []
@@ -165,13 +166,45 @@ def planning_issues(project):
             if project.planning_action_links.exists()
             else [gettext("A planning manager can link this project in the plan action's execution links.")]
         )
-        return [
+        issues = [
             error.message
             if isinstance(error.message, Issue)
             else Issue(" ".join([str(error.message), *hint]), url=planning_url)
             for error in exc.error_list
         ]
+        if actor is not None:
+            from governance.services.planning_access import cycle_unit_ids
+
+            cycles = {
+                link.action.plan_revision.plan.cycle
+                for link in project.planning_action_links.select_related("action__plan_revision__plan__cycle")
+            }
+            units = set().union(*map(cycle_unit_ids, cycles)) if cycles else {project.unit_id}
+            contacts = planning_contacts(actor, units)
+            if contacts is not None:
+                # The fix needs planning management: name who has it instead of linking to a 403.
+                ask = gettext("Ask: %(names)s.") % {"names": ", ".join(contacts)} if contacts else ""
+                issues = [Issue(" ".join(filter(None, [str(issue), ask]))) for issue in issues]
+        return issues
     return []
+
+
+def planning_contacts(actor, unit_ids):
+    """None when the actor may link plan actions in the units, else who may (an empty set: globally)."""
+    from core.forms import person_label
+    from core.models import CapabilityCode
+    from core.permissions import has_action_capability
+    from work.permissions import eligible_users
+
+    units = {str(unit) for unit in unit_ids if unit}
+    if all(
+        has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, "update", unit_id=unit)
+        for unit in units or {""}
+    ):
+        return None
+    # ponytail: the first five managers; a long list helps nobody pick whom to ask.
+    managers = eligible_users(units, capability=CapabilityCode.PLANNING_MANAGE, action="update")[:5]
+    return [person_label(user) for user in managers]
 
 
 def require_portfolio_ready(project, actor):

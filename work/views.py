@@ -37,6 +37,7 @@ from core.unit_scope import available_management_units, personal_task_tab
 from governance.models import PlanningScope
 from work.models import TaskStructure
 
+from .flow_types import flow_types
 from .forms import (
     AttachmentForm,
     ChecklistItemForm,
@@ -88,6 +89,7 @@ from .permissions import (
     user_meets_task_requirement,
 )
 from .project_configuration import (
+    planning_contacts,
     planning_issues,
     portfolio_issues,
     portfolio_rows,
@@ -514,7 +516,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             "member_form": ProjectMemberForm(auto_id="id_project_member_%s"),
             "portfolio_rows": portfolio_rows(project, request.user),
             "portfolio_issues": portfolio_issues(project, request.user),
-            "planning_issues": planning_issues(project),
+            "planning_issues": planning_issues(project, request.user),
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
             "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),
@@ -745,6 +747,19 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
         "can_create_task": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
         "can_export": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "export"),
+        # Platform tasks belong to who reads jobs, synchronized data or contract imports.
+        "show_operation_tab": any(
+            has_action_capability(request.user, capability, "read", unit_id="")
+            for capability in (
+                CapabilityCode.JOBS_VIEW,
+                CapabilityCode.SYNCED_DATA_VIEW,
+                CapabilityCode.CONTRACT_IMPORT_VIEW,
+            )
+        ),
+        "can_operate_flows": any(
+            has_action_capability(request.user, flow_type.operate_capability, "update")
+            for flow_type in flow_types().values()
+        ),
         "counters": {
             "open": open_tasks.count(),
             "overdue": open_tasks.filter(due_date__lt=today).count(),
@@ -778,7 +793,7 @@ def task_assignee_options(request: HttpRequest) -> HttpResponse:
         unit=request.GET.get("unit"),
         required_role=request.GET.get("required_role"),
         required_capability=request.GET.get("required_capability"),
-        fallback_unit_id=projects.filter(pk=project_id).values_list("unit_id", flat=True).first(),
+        project=projects.filter(pk=project_id).first(),
     )
     return render(
         request,
@@ -902,10 +917,16 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     from work.execution import planning_link_required, task_planning_context
 
     checklist_items = list(task.checklist.all())
+    link_required = planning_link_required(task)
     context = {
         "task": task,
         "planning_context": task_planning_context(request.user, task),
-        "planning_link_required": planning_link_required(task),
+        "planning_link_required": link_required,
+        "planning_contacts": planning_contacts(
+            request.user, {task.project.unit_id if task.project_id else task.unit_id}
+        )
+        if link_required
+        else None,
         "task_structure_label": structure_label,
         "checklist_done": sum(item.completed for item in checklist_items),
         "checklist_total": len(checklist_items),

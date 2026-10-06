@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from compliance.models import BaselineRevision, BaselineState, ControlTest, ControlTestRevision
 from compliance.permissions import (
+    can_create_finding_action,
     can_export_program,
     can_manage_program,
     can_review_program,
@@ -107,7 +108,7 @@ class DispositionForm(forms.Form):
     rationale = forms.CharField(label=gettext_lazy("Reason"), widget=forms.Textarea(attrs={"rows": 3}))
     title = forms.CharField(label=gettext_lazy("Action"), required=False)
     owner = forms.ModelChoiceField(
-        label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True), required=False
+        label=gettext_lazy("Owner"), queryset=get_user_model().objects.none(), required=False
     )
     due_date = forms.DateField(
         label=gettext_lazy("Time limit"), required=False, widget=forms.DateInput(attrs={"type": "date"})
@@ -115,6 +116,15 @@ class DispositionForm(forms.Form):
 
     def __init__(self, *args, actor, finding, **kwargs):
         super().__init__(*args, **kwargs)
+        from compliance.forms import _active_users_for_program
+        from core.forms import person_label
+        from core.models import CapabilityCode
+
+        # The action is created by create_finding_action, whose owner needs findings create.
+        self.fields["owner"].queryset = _active_users_for_program(
+            finding.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
+        )
+        self.fields["owner"].label_from_instance = person_label
         if not can_manage_program(actor, finding.program):
             self.fields["decision"].choices = [
                 choice for choice in self.fields["decision"].choices if choice[0] != "REPLAN"
@@ -126,6 +136,10 @@ def finding_disposition(request, pk):
     from core.module_access import availability_for_request, require_modules
 
     finding = get_object_or_404(scoped_findings(request.user), pk=pk)
+    if not can_create_finding_action(request.user, finding):
+        raise PermissionDenied(
+            gettext("Only the finding owner, coordinating findings in its program, decides its destination.")
+        )
     form = DispositionForm(request.POST or None, actor=request.user, finding=finding)
     if request.method == "POST" and form.is_valid():
         if form.cleaned_data["decision"] == "REPLAN":

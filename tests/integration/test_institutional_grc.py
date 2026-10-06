@@ -137,8 +137,10 @@ def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, de
             decide_disposition(finding, outsider, decision="KEEP", rationale="Without authorization")
     with pytest.raises(PermissionDenied):
         decide_disposition(finding, owner, decision="REPLAN", rationale="Review planning")
-    client.force_login(owner)
     url = reverse("compliance:finding-disposition", args=[finding.pk])
+    client.force_login(outsider)  # The auditor reads the finding but is refused before filling the form.
+    assert client.get(url).status_code == 403
+    client.force_login(owner)
     form = client.get(url).context["form"]
     assert "REPLAN" not in dict(form.fields["decision"].choices)
     payload = {
@@ -390,6 +392,20 @@ def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case
     client.force_login(owner)
     page = client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
     assert "Encrypt the backup copies" in page and reverse("management:task-detail", args=[task.pk]) in page
+
+
+def test_mitigation_assignee_picker_offers_only_who_can_open_tasks_in_the_risk_unit(grc_case, user_factory):
+    from governance.grc_forms import TreatmentTaskForm
+
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    owner.first_name, owner.last_name = "Rita", "Souza"
+    owner.save()
+    admin, outsider = user_factory(role=Role.ADMIN), user_factory(role=None)
+    field = TreatmentTaskForm(risk=risk).fields["assignee"]
+    assert owner in field.queryset
+    assert admin not in field.queryset and outsider not in field.queryset
+    assert field.label_from_instance(owner) == f"Rita Souza ({owner.username})"
 
 
 def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):

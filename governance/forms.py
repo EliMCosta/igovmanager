@@ -15,12 +15,14 @@ from django.utils.translation import get_language, gettext, gettext_lazy
 
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
+from core.forms import person_label
 from core.localization import format_money, validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
     Capability,
     CapabilityCategory,
+    CapabilityCode,
     JobPosition,
     JobPositionKind,
     OrganizationUnit,
@@ -783,7 +785,7 @@ class StyledModelForm(forms.ModelForm):
                 field.queryset = field.queryset.filter(Q(is_active=True) | Q(pk=current_id)).order_by(
                     "first_name", "last_name", "username"
                 )
-                field.label_from_instance = lambda item: item.get_full_name() or item.username
+                field.label_from_instance = person_label
             if model in (OrganizationUnit, get_user_model()) and not isinstance(
                 field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)
             ):
@@ -801,7 +803,7 @@ class ReviewerAssignmentForm(forms.Form):
     def __init__(self, *args, reviewer_queryset, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["reviewer"].queryset = reviewer_queryset
-        self.fields["reviewer"].label_from_instance = lambda item: item.get_full_name() or item.username
+        self.fields["reviewer"].label_from_instance = person_label
 
 
 class WorkflowReasonForm(forms.Form):
@@ -1504,7 +1506,16 @@ class ContractAssignmentForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from work.permissions import eligible_users
+
         self.fields["name"].required = False
+        # Designated people record the inspection, which needs inspection create in the contract unit.
+        self.fields["user"].queryset = eligible_users(
+            {self.instance.contract.unit_id},
+            capability=CapabilityCode.CONTRACTS_INSPECT,
+            action="create",
+            include=[self.instance.user_id],
+        )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -2949,9 +2960,7 @@ class SupplierActionCompletionForm(forms.Form):
     def __init__(self, *args, responsible_queryset, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["action_responsible"].queryset = responsible_queryset
-        self.fields["action_responsible"].label_from_instance = (
-            lambda item: item.get_full_name() or item.username
-        )
+        self.fields["action_responsible"].label_from_instance = person_label
 
 
 class TopologyEdgeForm(StyledModelForm):

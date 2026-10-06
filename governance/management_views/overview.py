@@ -91,8 +91,29 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_safe
 def index(request: HttpRequest) -> HttpResponse:
-    if settings_first_navigation(request.user):
+    from core.models import CapabilityCode
+    from core.module_access import availability_for_request
+    from core.navigation import OVERVIEW_SECTIONS, management_navigation_state, sidebar_navigation
+    from core.permissions import CapabilityGrants
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    grants = CapabilityGrants(request.user)
+    if settings_first_navigation(request.user, grants=grants):
         return redirect("management:settings-overview")
+    # People who work tasks start at their tasks; readers start at the first area they can read.
+    if grants.allows(CapabilityCode.TASKS_MANAGE, "execute") or (
+        Task.objects.filter(assignee=request.user).exclude(status__in=TERMINAL_TASK_STATUSES).exists()
+    ):
+        return redirect("management:task-list")
+    sections = sidebar_navigation(
+        management_navigation_state(request),
+        compliance_access=can_access_compliance(request.user),
+        allows=grants.allows,
+        availability=availability_for_request(request),
+    )
+    for section in sections:
+        if section["key"] in OVERVIEW_SECTIONS:
+            return redirect(f"management:{section['key']}-overview")
     return redirect("management:task-list")
 
 
