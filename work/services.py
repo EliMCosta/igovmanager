@@ -13,11 +13,13 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 from django.urls import reverse
-from django.utils import timezone
-from django.utils.formats import date_format, number_format
+from django.utils import timezone, translation
+from django.utils.formats import number_format
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
+from core.localization import freeze_text, localized_choice_label, localized_date, organization_settings
 from core.models import (
     CapabilityCode,
     Notification,
@@ -134,6 +136,14 @@ def _notify(
     )
 
 
+def _activity_metadata(description, metadata) -> dict:
+    """Keep the recipe of a lazy description so the history renders in the reader's language."""
+    metadata = dict(metadata or {})
+    if isinstance(node := freeze_text(description), dict):
+        metadata["i18n"] = node
+    return metadata
+
+
 def _task_activity(
     task: Task,
     actor,
@@ -157,8 +167,8 @@ def _task_activity(
         task=task,
         actor=actor,
         event_type=event_type,
-        description=description[:500],
-        metadata=metadata or {},
+        description=str(description)[:500],
+        metadata=_activity_metadata(description, metadata),
     )
 
 
@@ -174,8 +184,8 @@ def _project_activity(
         project=project,
         actor=actor,
         event_type=event_type,
-        description=description[:500],
-        metadata=metadata or {},
+        description=str(description)[:500],
+        metadata=_activity_metadata(description, metadata),
     )
 
 
@@ -349,7 +359,7 @@ def create_project(
         project,
         actor,
         "CREATED",
-        gettext("Project created."),
+        gettext_lazy("Project created."),
         metadata={"after": _project_configuration_snapshot(project)},
     )
     return project
@@ -499,7 +509,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         project,
         actor,
         "UPDATED",
-        gettext("Project data updated."),
+        gettext_lazy("Project data updated."),
         metadata={"before": before, "after": after},
     )
     return project
@@ -620,7 +630,7 @@ def transition_project(
                 package,
                 actor,
                 "STATUS_CHANGED",
-                gettext("Empty package closed with the project."),
+                gettext_lazy("Empty package closed with the project."),
                 metadata={"from": previous_status, "to": package.status},
             )
         rollup(project)
@@ -664,7 +674,7 @@ def transition_project(
                 project,
                 actor,
                 "CHANGE_DECIDED",
-                gettext("Request for a decided change."),
+                gettext_lazy("Request for a decided change."),
                 metadata={
                     "change": str(change.pk),
                     "state": change.state,
@@ -675,15 +685,17 @@ def transition_project(
                 change.created_by,
                 key=f"work:change:{change.pk}:decided",
                 title=gettext_lazy("Request for a decided change."),
-                message=f"{change.title}: {change.get_state_display()}",
+                message=format_lazy("{}: {}", change.title, localized_choice_label(change, "state")),
                 link=reverse("management:project-records", args=[project.pk, "changes"]),
             )
     _project_activity(
         project,
         actor,
         "STATUS_CHANGED",
-        gettext("Situation changed from {value0} to {value1}.").format(
-            value0=f"{ProjectStatus(previous).label}", value1=f"{project.get_status_display()}"
+        format_lazy(
+            gettext_lazy("Situation changed from {value0} to {value1}."),
+            value0=ProjectStatus(previous).label,
+            value1=ProjectStatus(project.status).label,
         ),
         metadata={"from": previous, "to": target_status, "justification": justification.strip()},
     )
@@ -727,7 +739,7 @@ def add_project_member(*, actor, project: Project, user, unit, allocation_percen
         project,
         actor,
         "MEMBER_ADDED",
-        gettext("{value0} was included in the team.").format(value0=f"{user.get_username()}"),
+        format_lazy(gettext_lazy("{value0} was included in the team."), value0=user.get_username()),
         metadata={"user_id": user.pk, "unit_id": str(getattr(unit, "pk", "") or "")},
     )
     return member
@@ -754,7 +766,7 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
         project,
         actor,
         "MEMBER_REMOVED",
-        gettext("{value0} has been removed from the team.").format(value0=f"{username}"),
+        format_lazy(gettext_lazy("{value0} has been removed from the team."), value0=username),
     )
 
 
@@ -890,7 +902,7 @@ def create_task(
     _require_assignable(task)
     task.full_clean()
     task.save()
-    _task_activity(task, actor, "CREATED", gettext("Task created."))
+    _task_activity(task, actor, "CREATED", gettext_lazy("Task created."))
     if not assignee or assignee.pk != actor.pk:
         TaskFollower.objects.get_or_create(task=task, user=actor)
     if task.structure_type == TaskStructure.ACTIVITY and assignee and assignee.pk != actor.pk:
@@ -1007,7 +1019,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         rollup(Project.objects.get(pk=previous_project_id))
     persist_calculation(actor, task.project, calculation)
     task.refresh_from_db()
-    _task_activity(task, actor, "UPDATED", gettext("Task data updated."))
+    _task_activity(task, actor, "UPDATED", gettext_lazy("Task data updated."))
     return task
 
 
@@ -1040,8 +1052,9 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
         task,
         actor,
         "ASSIGNED" if assignee else "UNASSIGNED",
-        gettext("Responsible person changed to {value0}.").format(
-            value0=str(assignee) if assignee else gettext("task pool")
+        format_lazy(
+            gettext_lazy("Responsible person changed to {value0}."),
+            value0=str(assignee) if assignee else gettext_lazy("task pool"),
         ),
         metadata={
             "from": getattr(previous, "pk", None),
@@ -1085,7 +1098,7 @@ def claim_task(*, actor, task: Task) -> Task:
     task.full_clean()
     task.save()
     apply_source_assignment(task=task, assignee=actor, actor=actor)
-    _task_activity(task, actor, "CLAIMED", gettext("Task claimed from the pool."))
+    _task_activity(task, actor, "CLAIMED", gettext_lazy("Task claimed from the pool."))
     return task
 
 
@@ -1133,7 +1146,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         task,
         actor,
         "RETURNED_TO_POOL",
-        gettext("Task returned to the pool."),
+        gettext_lazy("Task returned to the pool."),
         metadata={
             "from": getattr(previous, "pk", None),
             "justification": justification,
@@ -1392,8 +1405,10 @@ def transition_task(
         task,
         actor,
         "STATUS_CHANGED",
-        gettext("Situation changed from {value0} to {value1}.").format(
-            value0=f"{TaskStatus(previous).label}", value1=f"{task.get_status_display()}"
+        format_lazy(
+            gettext_lazy("Situation changed from {value0} to {value1}."),
+            value0=TaskStatus(previous).label,
+            value1=TaskStatus(task.status).label,
         ),
         metadata={
             "from": previous,
@@ -1474,8 +1489,10 @@ def log_time(*, actor, task: Task, spent_on, hours, note: str = "") -> TaskTimeE
         task,
         actor,
         "TIME_LOGGED",
-        gettext("{value0} h logged on {value1}.").format(
-            value0=number_format(hours), value1=date_format(spent_on, "SHORT_DATE_FORMAT")
+        format_lazy(
+            gettext_lazy("{value0} h logged on {value1}."),
+            value0=number_format(hours),
+            value1=localized_date(spent_on),
         ),
         metadata={"hours": str(hours), "spent_on": spent_on.isoformat()},
     )
@@ -1493,7 +1510,7 @@ def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
     item.full_clean()
     item.save()
     _task_activity(
-        task, actor, "CHECKLIST_ADDED", gettext("Item added: {value0}").format(value0=f"{item.title}")
+        task, actor, "CHECKLIST_ADDED", format_lazy(gettext_lazy("Item added: {value0}"), value0=item.title)
     )
     return item
 
@@ -1527,7 +1544,10 @@ def edit_checklist_item(*, actor, item: TaskChecklistItem, title: str) -> TaskCh
     item.full_clean()
     item.save()
     _task_activity(
-        item.task, actor, "CHECKLIST_EDITED", gettext("Item edited: {value0}").format(value0=f"{item.title}")
+        item.task,
+        actor,
+        "CHECKLIST_EDITED",
+        format_lazy(gettext_lazy("Item edited: {value0}"), value0=item.title),
     )
     return item
 
@@ -1539,7 +1559,7 @@ def remove_checklist_item(*, actor, item: TaskChecklistItem) -> None:
     task, title = item.task, item.title
     item.delete()
     _task_activity(
-        task, actor, "CHECKLIST_REMOVED", gettext("Item removed: {value0}").format(value0=f"{title}")
+        task, actor, "CHECKLIST_REMOVED", format_lazy(gettext_lazy("Item removed: {value0}"), value0=title)
     )
 
 
@@ -1564,7 +1584,7 @@ def move_checklist_item(*, actor, item: TaskChecklistItem, direction: str) -> Ta
         item.task,
         actor,
         "CHECKLIST_REORDERED",
-        gettext("Item moved: {value0}").format(value0=f"{item.title}"),
+        format_lazy(gettext_lazy("Item moved: {value0}"), value0=item.title),
     )
     item.refresh_from_db()
     return item
@@ -1617,7 +1637,7 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
     comment = TaskComment(task=task, author=actor, body=body)
     comment.save()
     TaskFollower.objects.get_or_create(task=task, user=actor)
-    _task_activity(task, actor, "COMMENTED", gettext("Comment added."))
+    _task_activity(task, actor, "COMMENTED", gettext_lazy("Comment added."))
 
     handles = set(MENTION_RE.findall(comment.body))
     users = {
@@ -1692,7 +1712,10 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
     attachment.full_clean()
     attachment.save()
     _task_activity(
-        task, actor, "ATTACHMENT_ADDED", gettext("Annex added: {value0}").format(value0=f"{original_name}")
+        task,
+        actor,
+        "ATTACHMENT_ADDED",
+        format_lazy(gettext_lazy("Annex added: {value0}"), value0=original_name),
     )
     return attachment
 
@@ -1733,7 +1756,7 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
         task,
         actor,
         "ATTACHMENT_REMOVED",
-        gettext("Annex withdrawn: {value0}").format(value0=f"{attachment.original_name}"),
+        format_lazy(gettext_lazy("Annex withdrawn: {value0}"), value0=attachment.original_name),
     )
     return attachment
 
@@ -1770,8 +1793,15 @@ def configure_pool_policy(
 def _source_defaults(spec: SourceTaskSpec) -> dict:
     from core.audit import json_value
 
+    # Stored in the organization language so a sync never rewrites it per reader; the recipe
+    # renders the title in each reader's language (Task.display_title).
+    with translation.override(organization_settings().default_language):
+        title, title_node = str(spec.title)[:240], freeze_text(spec.title)
+        snapshot = json_value(spec.snapshot)
+    if isinstance(title_node, dict):
+        snapshot = {**snapshot, "title_i18n": title_node}
     defaults = {
-        "title": spec.title[:240],
+        "title": title,
         "description": spec.description,
         "unit_id": spec.unit_id,
         "assignee_id": spec.assignee_id,
@@ -1786,7 +1816,7 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
         "source_object_id": spec.source_object_id,
         "source_url": spec.source_url,
         "source_managed": True,
-        "source_snapshot": json_value(spec.snapshot),
+        "source_snapshot": snapshot,
     }
     if spec.start_date is not None:
         defaults["start_date"] = spec.start_date
@@ -1823,7 +1853,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         task = Task(source_key=spec.source_key, created_by=actor, updated_by=actor, **defaults)
         task.full_clean()
         task.save()
-        _task_activity(task, actor, "SOURCE_CREATED", gettext("Task materialized by the source module."))
+        _task_activity(task, actor, "SOURCE_CREATED", gettext_lazy("Task materialized by the source module."))
         return task, "created"
     was_terminal = task.is_terminal
     same_open_pool = bool(
@@ -1875,17 +1905,17 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
 
     task.planning_action_links.update(kind=task_link_kind(task))
     if was_terminal:
-        _task_activity(task, actor, "SOURCE_REOPENED", gettext("Liability reopened at source."))
+        _task_activity(task, actor, "SOURCE_REOPENED", gettext_lazy("Liability reopened at source."))
         return task, "reopened"
     if responsibility_changed:
         _task_activity(
             task,
             actor,
             "SOURCE_REASSIGNED",
-            gettext("Next responsibility synchronized by the source module."),
+            gettext_lazy("Next responsibility synchronized by the source module."),
         )
         return task, "updated"
-    _task_activity(task, actor, "SOURCE_UPDATED", gettext("Task synchronized with source module."))
+    _task_activity(task, actor, "SOURCE_UPDATED", gettext_lazy("Task synchronized with source module."))
     return task, "updated"
 
 

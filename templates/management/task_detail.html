@@ -121,7 +121,7 @@
           <dd>{{ task.deadline|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd>
         </div>
       </dl>
-      {% module_link "management:task-follow" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-follow' task.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary" type="submit" aria-pressed="{{ is_following|yesno:'true,false' }}" title="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}" aria-label="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}: {{ task.title }}">{% if is_following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>{% endmodule_link %}
+      {% module_link "management:task-follow" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-follow' task.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary" type="submit" aria-pressed="{{ is_following|yesno:'true,false' }}" title="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}" aria-label="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}: {{ task.display_title }}">{% if is_following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>{% endmodule_link %}
     </section>
   </aside>
   <div class="detail-layout-main">
@@ -256,7 +256,7 @@
           <p class="detail-stream-meta">
             <time datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:"SHORT_DATETIME_FORMAT" }}</time>{% if activity.actor %}<span>{{ activity.actor.get_full_name|default:activity.actor.username }}</span>{% endif %}
           </p>
-          <p class="mb-0">{{ activity.description }}</p>
+          <p class="mb-0">{{ activity.display_description }}</p>
         </div>
         </li>{% empty %}<li class="text-muted">{% translate "No events." %}</li>{% endfor %}
       </ol>

@@ -17,7 +17,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from weasyprint import HTML
 
-from core.localization import localized_date
+from core.localization import localized_choice_label, localized_date
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
@@ -454,7 +454,9 @@ def submit_report(report, actor, reviewer):
     pending_task(
         report,
         assignee=reviewer,
-        title=gettext_lazy("Review Periodic Report"),
+        title=format_lazy(
+            "{}: {}", gettext_lazy("Review Periodic Report"), localized_choice_label(report, "kind")
+        ),
         url=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
         unit_id=report.unit_id,
         due_date=report.due_date,
@@ -498,7 +500,9 @@ def review_report(report, actor, *, approve, notes=""):
         pending_task(
             report,
             assignee=report.created_by,
-            title=gettext_lazy("Adjust returned report"),
+            title=format_lazy(
+                "{}: {}", gettext_lazy("Adjust returned report"), localized_choice_label(report, "kind")
+            ),
             url=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
             unit_id=report.unit_id,
             due_date=report.due_date,

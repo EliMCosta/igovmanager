@@ -228,7 +228,7 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
     if notification_id := payload.get("notification_id"):
         notification = Notification.objects.filter(pk=notification_id).first()
         if notification and notification.link:
-            links.append({"label": notification.title, "url": notification.link})
+            links.append({"label": notification.display_title, "url": notification.link})
     return links
 
 

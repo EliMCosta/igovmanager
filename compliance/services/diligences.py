@@ -383,7 +383,7 @@ def review_diligence_response(
             value0=localized_choice_label(response, "status", lower=True),
             value1=f"{response.diligence.reference}",
         ),
-        message=notes.strip() or gettext("The answer was approved by the second line."),
+        message=notes.strip() or gettext_lazy("The answer was approved by the second line."),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
         severity=NotificationSeverity.WARNING,
     )
@@ -426,7 +426,7 @@ def send_diligence_response(
         key=f"external-audit-diligence-response-sent:{response.pk}",
         title=format_lazy(gettext_lazy("Reply sent: {value0}"), value0=f"{response.diligence.reference}"),
         message=format_lazy(
-            gettext_lazy("Shipment registered under reference {value0}."),
+            gettext_lazy("Dispatch registered under reference {value0}."),
             value0=f"{response.delivery_reference}",
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
@@ -556,8 +556,9 @@ def decide_diligence_extension(
             value1=f"{extension.diligence.reference}",
         ),
         message=notes.strip()
-        or gettext("Existing deadline: {value0}.").format(
-            value0=localized_date(extension.diligence.response_due_date)
+        or format_lazy(
+            gettext_lazy("Existing deadline: {value0}."),
+            value0=localized_date(extension.diligence.response_due_date),
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": extension.diligence_id}),
         severity=NotificationSeverity.WARNING,

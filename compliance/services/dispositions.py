@@ -1,6 +1,7 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.urls import reverse
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import FindingDisposition
@@ -14,7 +15,9 @@ def _pending_task(item, finding):
     return pending_task(
         item,
         assignee=finding.owner,
-        title=gettext_lazy("Analyze need for control adjustment"),
+        title=format_lazy(
+            "{}: {}", gettext_lazy("Analyze need for control adjustment"), finding.source_label
+        ),
         url=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
         unit_id=finding.program.unit_id,
         due_date=finding.remediation_due_date,

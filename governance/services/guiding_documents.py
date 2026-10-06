@@ -768,9 +768,9 @@ def schedule_guiding_document_alerts() -> dict[str, int]:
     for revision in revisions:
         events = []
         if revision.next_review and revision.next_review <= horizon:
-            events.append(("review", revision.next_review, gettext("Review of the next document")))
+            events.append(("review", revision.next_review, gettext_lazy("Review of the next document")))
         if revision.effective_to and revision.effective_to <= horizon:
-            events.append(("expiry", revision.effective_to, gettext("Document nearing expiry")))
+            events.append(("expiry", revision.effective_to, gettext_lazy("Document nearing expiry")))
         for event, due_date, title in events:
             for recipient in _notification_recipients(revision.document):
                 dedup_key = f"guiding-document-{event}:{revision.pk}:{due_date.isoformat()}:{recipient.pk}"
@@ -778,7 +778,7 @@ def schedule_guiding_document_alerts() -> dict[str, int]:
                 notification = notify(
                     recipient,
                     key=dedup_key,
-                    title=f"{title}: {revision.document.code}",
+                    title=format_lazy("{}: {}", title, revision.document.code),
                     message=format_lazy(
                         gettext_lazy("The scheduled date is {value0}."), value0=localized_date(due_date)
                     ),

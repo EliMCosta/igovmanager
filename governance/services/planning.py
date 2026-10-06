@@ -2454,7 +2454,7 @@ def triage_need(
             value0=localized_choice_label(need, "state", lower=True),
             value1=f"{need.code}",
         ),
-        message=reason or gettext("The need was accepted in the inventory."),
+        message=reason or gettext_lazy("The need was accepted in the inventory."),
         link=_planning_cycle_link(
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
@@ -3825,7 +3825,7 @@ def decide_plan_revision(
                 gettext_lazy("draft awaiting deliberation: {value0}"),
                 value0=format_lazy("{} · {}", revision.plan.code, PlanningGate.FINAL_DRAFT.label),
             ),
-            message=revision.get_state_display(),
+            message=localized_choice_label(revision, "state"),
             link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
         )
     else:

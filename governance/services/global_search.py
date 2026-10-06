@@ -35,7 +35,7 @@ def _tasks(user, query):
     tasks = task_queryset_for_user(
         user, Task.objects.filter(structure_type="ACTIVITY").filter(title__icontains=query)
     ).order_by("-updated_at")[:RESULTS_PER_TYPE]
-    return [(task.title, reverse("management:task-detail", args=[task.pk])) for task in tasks]
+    return [(task.display_title, reverse("management:task-detail", args=[task.pk])) for task in tasks]
 
 
 def _projects(user, query):

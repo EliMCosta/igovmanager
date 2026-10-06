@@ -4,7 +4,7 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from governance.release_models import ItemVersion, Release, ReleaseItem
 from work.release_models import ProjectReleaseLink, VersionProject
@@ -111,7 +111,7 @@ def link_version(*, actor, project, version):
             project,
             actor,
             "UPDATED",
-            gettext("Project version linked."),
+            gettext_lazy("Project version linked."),
             metadata={"version": str(version.pk)},
         )
     return contribution

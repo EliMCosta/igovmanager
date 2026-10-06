@@ -19,8 +19,10 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import localized_choice_label
 from core.models import CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
@@ -631,7 +633,7 @@ def save_dependency(
             project,
             actor,
             "DEPENDENCY_CHANGED",
-            gettext("Dependence removed.") if remove else gettext("Registered dependence."),
+            gettext_lazy("Dependence removed.") if remove else gettext_lazy("Registered dependence."),
             {
                 "before": old,
                 "predecessor": str(predecessor.pk),
@@ -1081,7 +1083,7 @@ def apply_schedule(*, actor, project, token):
             item,
             actor,
             "SCHEDULE_APPLIED",
-            gettext("Time frame rescheduled after simulation."),
+            gettext_lazy("Time frame rescheduled after simulation."),
             {
                 "changes": [c for c in result["changes"] if owners.get(c["id"]) == item.pk],
                 "project_dates": payload["project_dates"].get(str(item.pk)),
@@ -1113,7 +1115,7 @@ def create_baseline(*, actor, project, title, justification):
         project,
         actor,
         "BASELINE_CREATED",
-        gettext("Baseline registered."),
+        gettext_lazy("Baseline registered."),
         {"baseline": str(baseline.pk), "justification": justification},
     )
     return baseline
@@ -1183,7 +1185,7 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
         task.project,
         actor,
         "BOARD_MOVED",
-        gettext("Card moved."),
+        gettext_lazy("Card moved."),
         {"task": str(task.pk), "status": task.status},
     )
     warnings = getattr(task, "transition_warnings", [])
@@ -1355,7 +1357,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         project,
         actor,
         "PROJECT_RECORD_SAVED",
-        gettext("Project log updated."),
+        gettext_lazy("Project log updated."),
         {
             "resource": kind,
             "id": str(obj.pk),
@@ -1469,7 +1471,7 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         change.project,
         actor,
         "CHANGE_DECIDED",
-        gettext("Request for a decided change."),
+        gettext_lazy("Request for a decided change."),
         {"change": str(change.pk), "state": change.state, "justification": justification},
     )
 
@@ -1479,7 +1481,7 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         change.created_by,
         key=f"work:change:{change.pk}:decided",
         title=gettext_lazy("Request for a decided change."),
-        message=f"{change.title}: {change.get_state_display()}",
+        message=format_lazy("{}: {}", change.title, localized_choice_label(change, "state")),
         link=reverse("management:project-records", args=[change.project_id, "changes"]),
     )
     return change
@@ -1523,6 +1525,6 @@ def remove_resource(*, actor, project, kind, instance, justification, preview_to
         project,
         actor,
         "PROJECT_RECORD_REMOVED",
-        gettext("Log removed from project."),
+        gettext_lazy("Log removed from project."),
         {"resource": kind, "before": before, "justification": justification},
     )

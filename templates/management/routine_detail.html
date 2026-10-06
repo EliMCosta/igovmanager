@@ -29,7 +29,7 @@
   <h2>{% translate "Occurrences" %}</h2>
   {% for task in page_obj %}
   <div class="version-row">
-    <a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a><span>{{ task.routine_occurrence.nominal_date|date:"SHORT_DATE_FORMAT" }} · {{ task.get_status_display }} · {{ task.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+    <a href="{% url 'management:task-detail' task.pk %}">{{ task.display_title }}</a><span>{{ task.routine_occurrence.nominal_date|date:"SHORT_DATE_FORMAT" }} · {{ task.get_status_display }} · {{ task.due_date|date:"SHORT_DATE_FORMAT" }}</span>
   </div>
   {% empty %}
   <p>{% translate "No occurrences visible." %}</p>

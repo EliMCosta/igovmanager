@@ -10,7 +10,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import AccessRole, Capability, CapabilityCode
 from core.permissions import has_action_capability
@@ -568,7 +568,7 @@ def _draft_changes(draft, operations, before, before_calendars):
                 {
                     "kind": "task",
                     "id": key,
-                    "title": task.title,
+                    "title": task.display_title,
                     "before": before.get(key),
                     "after": after,
                     "project": str(task.project_id),
@@ -870,7 +870,7 @@ def _apply_gantt(*, actor, project, token):
                 item,
                 actor,
                 "GANTT_APPLIED",
-                gettext("Gantt edition applied after revision."),
+                gettext_lazy("Gantt edition applied after revision."),
                 {"changes": own_changes},
             )
     return {

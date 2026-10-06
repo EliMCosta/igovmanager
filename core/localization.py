@@ -17,7 +17,11 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone, translation
 from django.utils.formats import date_format
-from django.utils.functional import lazy
+from django.utils.functional import Promise, lazy
+
+# ponytail: private Django helper behind format_lazy, needed to recognise its recipes; a test pins it.
+from django.utils.text import _format_lazy
+from django.utils.translation import gettext, ngettext, npgettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 _active_profile = ContextVar("organization_locale", default=None)
@@ -282,3 +286,52 @@ def _choice_label(instance, field_name, lower=False):
 
 
 localized_choice_label = lazy(_choice_label, str)
+
+
+def _choice_node(instance, field_name, lower=False):
+    field = instance._meta.get_field(field_name)
+    value = getattr(instance, field.attname)
+    label = freeze_text(dict(field.flatchoices).get(value, value))
+    return {"fn": "lower", "args": [label]} if lower else label
+
+
+_FROZEN = {gettext: "gettext", ngettext: "ngettext", pgettext: "pgettext", npgettext: "npgettext"}
+_FROZEN |= {_format_lazy: "format", format_date: "date"}
+_RENDER = {name: func for func, name in _FROZEN.items()} | {"lower": lambda text: str(text).lower()}
+
+
+def freeze_text(value):
+    """JSON recipe of a lazy text, re-rendered later in the reader's language; plain values pass through."""
+    if isinstance(value, Promise):
+        func, args, kwargs = value.__reduce__()[1][:3]
+        if func is _choice_label:
+            return _choice_node(*args, **kwargs)
+        if func not in _FROZEN or not isinstance(args, tuple) or not isinstance(kwargs, dict):
+            return str(value)
+        if func is format_date:
+            args = [item.isoformat() if isinstance(item, date) else item for item in args]
+        return {
+            "fn": _FROZEN[func],
+            "args": [freeze_text(item) for item in args],
+            "kwargs": {key: freeze_text(item) for key, item in kwargs.items()},
+        }
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
+def _render(node):
+    if not isinstance(node, dict):
+        return node
+    args = [_render(item) for item in node.get("args", [])]
+    kwargs = {key: _render(item) for key, item in node.get("kwargs", {}).items()}
+    return _RENDER[node["fn"]](*args, **kwargs)
+
+
+def render_text(node, fallback):
+    if not isinstance(node, dict):
+        return fallback
+    try:
+        return str(_render(node))
+    except (KeyError, IndexError, ValueError, TypeError):
+        return fallback

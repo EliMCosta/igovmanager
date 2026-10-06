@@ -12,7 +12,9 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
@@ -348,7 +350,7 @@ def ensure_change_review(change):
             notify(
                 reviewer,
                 key=f"service-change-review:{review.pk}:{reviewer.pk}",
-                title=_("Post-change review pending"),
+                title=gettext_lazy("Post-change review pending"),
                 message=review.title,
                 link=reverse(
                     "management:service-management-detail", kwargs={"kind": "reviews", "pk": review.pk}
@@ -592,9 +594,14 @@ def ingest_capacity(*, actor, values):
 def schedule_reviews():
     today = timezone.localdate()
     for model, field, kind, title_template in (
-        (ChangePolicy, "review_due", "policies", _("Change policy review overdue: {value0}")),
-        (ChangeReview, "due_date", "reviews", _("Post-change review overdue: {value0}")),
-        (ServiceImprovement, "due_date", "improvements", _("Improvement action overdue: {value0}")),
+        (ChangePolicy, "review_due", "policies", gettext_lazy("Change policy review overdue: {value0}")),
+        (ChangeReview, "due_date", "reviews", gettext_lazy("Post-change review overdue: {value0}")),
+        (
+            ServiceImprovement,
+            "due_date",
+            "improvements",
+            gettext_lazy("Improvement action overdue: {value0}"),
+        ),
     ):
         records = model.objects.filter(**{f"{field}__lte": today})
         if model is ChangePolicy:
@@ -613,7 +620,7 @@ def schedule_reviews():
                     f"service-review:{record._meta.model_name}:{record.pk}:overdue:"
                     f"{getattr(record, field)}:{milestone}:{record.owner_id}"
                 ),
-                title=title_template.format(value0=record.title),
+                title=format_lazy(title_template, value0=record.title),
                 message=record.title,
                 link=reverse("management:service-management-detail", kwargs={"kind": kind, "pk": record.pk}),
             )
@@ -628,7 +635,7 @@ def schedule_reviews():
             notify(
                 practice.owner,
                 key=f"process-practice-review:{practice.pk}:{due}",
-                title=_("Service governance review due"),
+                title=gettext_lazy("Service governance review due"),
                 message=practice.title,
                 link=reverse(
                     "management:service-management-detail", kwargs={"kind": "practices", "pk": practice.pk}

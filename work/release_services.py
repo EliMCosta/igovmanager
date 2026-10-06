@@ -74,8 +74,8 @@ register_adapter(ReleaseTaskAdapter())
 
 @transaction.atomic
 def reconcile_release_tasks():
-    from work.models import Task, TaskActivity
-    from work.services import upsert_source_task
+    from work.models import Task
+    from work.services import _task_activity, upsert_source_task
 
     open_releases = Release.objects.exclude(state__in=["COMPLETED", "CANCELLED"])
     for release in open_releases:
@@ -102,6 +102,4 @@ def reconcile_release_tasks():
         if task.source_object_id not in active_ids:
             task.status, task.closed_at = "DONE", timezone.now()
             task.save()
-            TaskActivity.objects.create(
-                task=task, event_type="SOURCE_CLOSED", description=gettext("Release closed at its source.")
-            )
+            _task_activity(task, None, "SOURCE_CLOSED", gettext_lazy("Release closed at its source."))

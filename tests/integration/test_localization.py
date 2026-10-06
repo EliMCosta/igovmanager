@@ -13,6 +13,9 @@ from core.localization import format_money, organization_locale, validate_money
 from core.models import OrganizationUnit, Role, UserIdentity
 from governance.forms import GovernanceProfileForm
 from governance.models import Contract, ContractAssignment, ContractInstrument, GovernanceSettings, Supplier
+from tests.support.releases import release_actor as release_actor
+from tests.support.releases import release_reviewer as release_reviewer
+from tests.support.releases import release_setup as release_setup
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale]
 
@@ -222,6 +225,11 @@ def test_notification_recipient_language_and_worker_context(user_factory, mailou
         )
     notification.refresh_from_db()
     assert (notification.title, notification.message) == ("Contratos", "Configuración")
+    # The screen follows the reader's session language; the e-mail keeps the recipient's preference.
+    with translation.override("en"):
+        assert (notification.display_title, notification.display_message) == ("Contracts", "Settings")
+    with translation.override("pt-br"):
+        assert notification.display_message == "Configurações"
     with translation.override("pt-br"):
         send_notification_email({"notification_id": str(notification.pk)})
         assert translation.get_language() == "pt-br"
@@ -567,9 +575,11 @@ def test_notification_choice_labels_follow_recipient_language(user_factory):
 
     user = user_factory(role=None)
     UserIdentity.objects.filter(user=user).update(preferred_language="es")
-    contract = Contract(status="ACTIVE")
-    with translation.override("es"):
-        expected = contract.get_status_display().lower()
+    contract = Contract(status="SUSPENDED")
+    expected = {}
+    for language in ("es", "pt-br"):
+        with translation.override(language):
+            expected[language] = contract.get_status_display().lower()
     with organization_locale(language="en"):
         notification = Notification.objects.create(
             recipient=user,
@@ -577,7 +587,124 @@ def test_notification_choice_labels_follow_recipient_language(user_factory):
             message=format_lazy("{}", localized_choice_label(contract, "status", lower=True)),
             dedup_key="localized-choice",
         )
-    assert notification.message == expected
+    assert notification.message == expected["es"]
+    contract.status = "CLOSED"  # The recipe keeps the label chosen when the notice was created.
+    with translation.override("pt-br"):
+        assert notification.display_message == expected["pt-br"] != expected["es"]
+        assert notification.display_title == "Contract"
+
+
+def test_freeze_text_round_trip_and_fallback():
+    import json
+    from datetime import date
+
+    from django.utils import text
+    from django.utils.translation import gettext_lazy, ngettext_lazy
+
+    from core import localization
+    from core.localization import freeze_text, localized_date, render_text
+
+    # Pins the private Django helper behind format_lazy (see the ponytail comment in core.localization).
+    assert localization._format_lazy is text._format_lazy
+    value = text.format_lazy(
+        "{}: {} · {}",
+        gettext_lazy("Delayed diligence"),
+        text.format_lazy(
+            ngettext_lazy("Need collection closes in {days} day", "Need collection closes in {days} days", 2),
+            days=2,
+        ),
+        localized_date(date(2026, 3, 4)),
+    )
+    node = json.loads(json.dumps(freeze_text(value)))
+    with translation.override("en"):
+        assert (
+            render_text(node, "stored")
+            == str(value)
+            == ("Delayed diligence: Need collection closes in 2 days · 03/04/2026")
+        )
+    with translation.override("pt-br"):
+        assert render_text(node, "stored") == str(value)
+        assert "04/03/2026" in str(value) and "Diligência atrasada" in str(value)
+    assert freeze_text("User text") == "User text"
+    assert render_text({"fn": "format", "args": ["{missing}"]}, "stored") == "stored"
+    assert render_text({"fn": "unknown"}, "stored") == "stored"
+    assert render_text(None, "stored") == "stored"
+
+
+def test_release_reassignment_title_follows_reader(release_setup, user_factory):  # noqa: F811
+    from core.models import AccessRole, Notification, RoleAssignment
+    from governance.services.releases import approve_release, reassign_release_owner
+
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    new_owner = user_factory(role=None)
+    RoleAssignment.objects.create(
+        user=new_owner, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=s["target"].unit
+    )
+    with translation.override("pt-br"):
+        reassign_release_owner(s["release"], s["actor"], new_owner, reason="Owner went on leave")
+    notification = Notification.objects.get(recipient=new_owner)
+    assert notification.dedup_key.startswith(f"release-owner-reassigned:{s['release'].pk}:")
+    assert notification.title == "R1: Release reassigned"
+    with translation.override("pt-br"):
+        assert notification.display_title == "R1: Lançamento reatribuído"
+    with translation.override("en"):
+        assert notification.display_title == "R1: Release reassigned"
+    assert notification.display_message == "Owner went on leave"
+
+
+def _localized_source_spec(unit, user):
+    from django.utils.text import format_lazy
+    from django.utils.translation import gettext_lazy
+
+    from work.adapters import SourceTaskSpec
+
+    return SourceTaskSpec(
+        source_type="governance",
+        source_object_id="localized-object",
+        responsibility_key="cycle",
+        title=format_lazy("{}: {}", gettext_lazy("Manage process improvement cycle"), "Intake"),
+        unit_id=str(unit.pk),
+        assignee_id=user.pk,
+        domain="estrategia",
+        snapshot={"domain_key": "estrategia"},
+    )
+
+
+def test_source_task_title_is_stored_once_and_rendered_per_reader(unit, user_factory):
+    from work.services import upsert_source_task
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    spec = _localized_source_spec(unit, user)
+    with translation.override("en"):
+        task, outcome = upsert_source_task(spec)
+    assert outcome == "created"
+    with translation.override("pt-br"):
+        same, outcome = upsert_source_task(spec)
+        assert (same.pk, outcome) == (task.pk, "unchanged")
+        assert same.display_title == "Gerenciar ciclo de melhoria de processo: Intake"
+    assert same.title == "Manage process improvement cycle: Intake"
+    with translation.override("en"):
+        assert same.display_title == same.title
+
+
+def test_task_activity_description_follows_reader(unit, user_factory):
+    from django.utils.text import format_lazy
+    from django.utils.translation import gettext_lazy
+
+    from work.services import _task_activity, upsert_source_task
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    task, _outcome = upsert_source_task(_localized_source_spec(unit, user))
+    with translation.override("pt-br"):
+        activity = _task_activity(
+            task, user, "CHECKLIST_ADDED", format_lazy(gettext_lazy("Item added: {value0}"), value0="Backup")
+        )
+    assert activity.description == "Item adicionado: Backup"
+    with translation.override("en"):
+        assert activity.display_description == "Item added: Backup"
+    with translation.override("pt-br"):
+        assert activity.display_description == "Item adicionado: Backup"
 
 
 def test_pt_br_and_es_catalogs_translate_the_same_msgids():

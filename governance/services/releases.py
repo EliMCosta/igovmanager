@@ -9,7 +9,8 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.text import format_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import json_value
 from core.issues import Issue
@@ -338,7 +339,7 @@ def event(release, actor, action, notes="", stage=None):
         notify(
             recipient,
             key=f"release-event:{release_event.pk}:{recipient.pk}",
-            title=f"{release.code}: {release_event.action_label}",
+            title=format_lazy("{}: {}", release.code, release_event.action_label),
             message=notes or release.title,
             link=reverse("management:release-detail", kwargs={"pk": release.pk}),
         )
@@ -708,7 +709,7 @@ def reassign_release_owner(release, actor, assignee, *, reason):
     notify(
         assignee,
         key=f"release-owner-reassigned:{release.pk}:{release.updated_at.isoformat()}:{assignee.pk}",
-        title=f"{release.code}: {gettext('Release reassigned')}",
+        title=format_lazy("{}: {}", release.code, gettext_lazy("Release reassigned")),
         message=reason,
         link=reverse("management:release-detail", kwargs={"pk": release.pk}),
     )

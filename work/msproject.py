@@ -10,7 +10,7 @@ from defusedxml.common import DefusedXmlException
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
@@ -400,5 +400,5 @@ def import_project(*, actor, project, content) -> dict:
 
     mark_schedule_dirty(next(iter(created.values())))
     summary = {"tasks": len(created) + bool(root_delivery), "dependencies": dependencies}
-    record(project, actor, "SCHEDULE_IMPORTED", gettext("Microsoft Project schedule imported."), summary)
+    record(project, actor, "SCHEDULE_IMPORTED", gettext_lazy("Microsoft Project schedule imported."), summary)
     return {**summary, "progress_ignored": warnings}

@@ -466,9 +466,9 @@ def schedule_risk_reviews() -> dict:
                 key=f"risk-review:{risk.pk}:{risk.next_review.isoformat()}:{reason}:{recipient.pk}",
                 title=format_lazy(gettext_lazy("Risk reassessment: {value0}"), value0=f"{risk.code}"),
                 message=(
-                    gettext("The risk exposure requires deliberation of organizational governance.")
+                    gettext_lazy("The risk exposure requires deliberation of organizational governance.")
                     if posture["escalation_required"]
-                    else gettext(
+                    else gettext_lazy(
                         "The review is due or the acceptance has lost its validity. Register a new review."
                     )
                 ),

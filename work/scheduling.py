@@ -8,7 +8,7 @@ from uuid import UUID
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from work.models import SchedulingMode, TaskStructure
 
@@ -279,7 +279,7 @@ def persist_calculation(actor, project, calculation):
             item,
             actor,
             "SCHEDULE_APPLIED",
-            gettext("Schedule recalculated."),
+            gettext_lazy("Schedule recalculated."),
             {"changes": [c for c in calculation["changes"] if c["project"] == str(item.pk)]},
         )
 

@@ -112,15 +112,16 @@ def send_notification_email(payload: dict) -> dict:
     with organization_locale(language=user_language(notification.recipient)):
         subject = gettext("[%(organization_name)s] %(title)s") % {
             "organization_name": organization_name,
-            "title": notification.title,
+            "title": notification.display_title,
         }
         footer = gettext("You received this message because of your role in %(organization_name)s.") % {
             "organization_name": organization_name
         }
+        body = f"{notification.display_message}\n\n{link}\n\n{footer}\n{notifications_url}"
     try:
         sent = send_mail(
             subject,
-            f"{notification.message}\n\n{link}\n\n{footer}\n{notifications_url}",
+            body,
             None,
             [notification.recipient.email],
             fail_silently=False,
@@ -168,10 +169,10 @@ def send_notification_digests(payload: dict) -> dict:
                 "count": len(items),
             }
             footer = gettext("You receive this digest because of your notification settings.")
-        lines = [
-            f"- {item.title}\n  {urljoin(settings.GOVTIC_PUBLIC_URL, item.link) if item.link else ''}".rstrip()
-            for item in items
-        ]
+            lines = [
+                f"- {item.display_title}\n  {urljoin(settings.GOVTIC_PUBLIC_URL, item.link) if item.link else ''}".rstrip()
+                for item in items
+            ]
         try:
             send_mail(
                 subject, "\n".join(lines) + f"\n\n{footer}\n{notifications_url}", None, [recipient.email]

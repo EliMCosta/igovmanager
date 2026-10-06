@@ -123,7 +123,7 @@ class GLPIConnection(TimeStampedUUIDModel):
                 )
 
         if not self.verify_tls:
-            raise ValidationError({"verify_tls": "TLS certificate verification cannot be disabled."})
+            raise ValidationError({"verify_tls": gettext("TLS certificate verification cannot be disabled.")})
         from integrations.security import validate_configured_base_url
 
         validate_configured_base_url(self.base_url)

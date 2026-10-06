@@ -1228,7 +1228,7 @@ def task_bulk(request: HttpRequest) -> HttpResponse:
             )
 
     outcome = run_bulk(visible, apply)
-    report_bulk(request, outcome, label=lambda task: task.title)
+    report_bulk(request, outcome, label=lambda task: task.display_title)
     if hidden:
         messages.error(
             request,

@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -128,7 +129,7 @@ def _sync_owner_task(cycle):
         pending_task(
             cycle,
             assignee=cycle.owner,
-            title=gettext_lazy("Manage process improvement cycle"),
+            title=format_lazy("{}: {}", gettext_lazy("Manage process improvement cycle"), cycle.title),
             url=reverse("management:bpm-cycle", args=[cycle.pk]),
             unit_id=cycle.unit_id,
             due_date=cycle.due_date,
@@ -145,8 +146,8 @@ def _reset_reviews(cycle):
         notify(
             revision.submitted_by,
             key=f"bpm-model-reset:{revision.pk}:{revision.version}:{revision.submitted_by_id}",
-            title=_("Process model review reset"),
-            message=_("The cycle changed; resubmit this model for review."),
+            title=gettext_lazy("Process model review reset"),
+            message=gettext_lazy("The cycle changed; resubmit this model for review."),
             link=reverse("management:bpm-model", args=[revision.pk]),
         )
     cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
@@ -550,8 +551,8 @@ def refer(
         notify(
             cycle.owner,
             key=f"bpm-referral:{row.pk}",
-            title=_("Process referral awaiting assignment"),
-            message=_("Open the process cycle to assign the required delivery work."),
+            title=gettext_lazy("Process referral awaiting assignment"),
+            message=gettext_lazy("Open the process cycle to assign the required delivery work."),
             link=reverse("management:bpm-cycle", args=[cycle.pk]),
         )
     if kind in {"program", "project"}:
@@ -814,14 +815,14 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             notify(
                 candidate,
                 key=f"bpm-model-submitted:{revision.pk}:{revision.version}:{candidate.pk}",
-                title=_("Process model pending review"),
+                title=gettext_lazy("Process model pending review"),
                 message=revision.title,
                 link=reverse("management:bpm-model", args=[revision.pk]),
             )
         pending_task(
             revision,
             required_capability=action_capability_candidates(CAP, "approve")[0],
-            title=gettext_lazy("Review process model"),
+            title=format_lazy("{}: {}", gettext_lazy("Review process model"), revision.title),
             url=reverse("management:bpm-model", args=[revision.pk]),
             unit_id=cycle.unit_id,
         )
@@ -830,7 +831,9 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         notify(
             revision.submitted_by,
             key=f"bpm-model-{operation}:{revision.pk}:{revision.version}:{revision.submitted_by_id}",
-            title=_("Process model approved") if operation == "approve" else _("Process model returned"),
+            title=gettext_lazy("Process model approved")
+            if operation == "approve"
+            else gettext_lazy("Process model returned"),
             message=evidence,
             link=reverse("management:bpm-model", args=[revision.pk]),
         )

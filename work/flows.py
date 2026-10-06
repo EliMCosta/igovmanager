@@ -23,6 +23,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from core.localization import localized_date
 from core.models import Notification, NotificationSeverity
 from core.permissions import authorized_queryset, has_action_capability
 
@@ -522,8 +523,8 @@ def _notify_status(run):
     )
     message = format_lazy(
         gettext_lazy("Projected end {value0}; target {value1}."),
-        value0=run.projected_end.isoformat(),
-        value1=run.target_date.isoformat() if run.target_date else "—",
+        value0=localized_date(run.projected_end),
+        value1=localized_date(run.target_date) if run.target_date else "—",
     )
     for person in _recipients(run):
         notify(
@@ -692,7 +693,7 @@ def start_alerts(*, today=None) -> dict:
                 else format_lazy(
                     gettext_lazy("Start the flow for {value0} by {value1}"),
                     value0=subject,
-                    value1=deadline.isoformat(),
+                    value1=localized_date(deadline),
                 )
             )
             for person in flow_type.recipients(subject):
@@ -708,7 +709,7 @@ def start_alerts(*, today=None) -> dict:
                         ),
                         value0=days,
                         value1=template.safety_margin_days,
-                        value2=target.isoformat(),
+                        value2=localized_date(target),
                     ),
                     link=flow_type.url(subject),
                     severity=NotificationSeverity.CRITICAL

@@ -1433,6 +1433,8 @@ class Notification(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Email state"),
     )
     email_error = models.TextField(blank=True, verbose_name=gettext_lazy("Email error"))
+    # Recipes of lazy title/message, re-rendered in the reader's language (core.localization.freeze_text).
+    i18n = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = gettext_lazy("Notification")
@@ -1440,15 +1442,32 @@ class Notification(TimeStampedUUIDModel):
         ordering = ["-created_at"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        from core.localization import organization_locale, user_language
+        from core.localization import freeze_text, organization_locale, user_language
 
         if self._state.adding:
             with organization_locale(language=user_language(self.recipient)):
+                self.i18n = {
+                    field: node
+                    for field in ("title", "message")
+                    if isinstance(node := freeze_text(getattr(self, field)), dict)
+                }
                 self.title = str(self.title)
                 self.message = str(self.message)
         max_length = self._meta.get_field("title").max_length
         self.title = self.title[:max_length]
         super().save(*args, **kwargs)
+
+    @property
+    def display_title(self) -> str:
+        from core.localization import render_text
+
+        return render_text(self.i18n.get("title"), self.title)
+
+    @property
+    def display_message(self) -> str:
+        from core.localization import render_text
+
+        return render_text(self.i18n.get("message"), self.message)
 
 
 class JobStatus(models.TextChoices):

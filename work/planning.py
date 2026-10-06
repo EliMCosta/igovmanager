@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from governance.models import ICTObjectiveAlignment, ICTPlan, PlanningAction, PlanningScope
 from governance.services.planning_access import (
@@ -79,7 +79,7 @@ def link_project(*, actor, action, project, remove=False):
             project,
             actor,
             "PLANNING_UNLINKED" if remove else "PLANNING_LINKED",
-            gettext("Planning link removed.") if remove else gettext("Planning link created."),
+            gettext_lazy("Planning link removed.") if remove else gettext_lazy("Planning link created."),
             metadata={"action_id": str(action.pk)},
         )
         from core.review import record_transition

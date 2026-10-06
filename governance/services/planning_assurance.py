@@ -141,7 +141,7 @@ def save_handover(actor, instance, values):
     record_transition(instance, actor, "HANDOVER_SAVE")
     from governance.services.grc_work import pending_task
 
-    title = _("Operational handover")
+    title = format_lazy("{}: {}", gettext_lazy("Operational handover"), instance.action.code)
     link = reverse("management:planning-handover", args=[instance.action_id])
     pending_task(
         instance,
@@ -154,7 +154,7 @@ def save_handover(actor, instance, values):
         instance.owner,
         key=f"planning-handover:{instance.pk}:{instance.owner.pk}",
         title=title,
-        message=_("The operational owner must accept the handover."),
+        message=gettext_lazy("The operational owner must accept the handover."),
         link=link,
     )
     return instance

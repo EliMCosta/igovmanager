@@ -892,7 +892,7 @@ def request_exception(
         required_capability=action_capability_candidates(
             CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve"
         )[0],
-        title=gettext_lazy("Decide exception request"),
+        title=format_lazy("{}: {}", gettext_lazy("Decide exception request"), program_control.control.code),
         url=link,
         unit_id=None,
     )
@@ -1012,7 +1012,10 @@ def decide_exception(
             gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
         ),
         message=notes
-        or gettext("The request was {value0}.").format(value0=f"{exception.get_status_display().lower()}"),
+        or format_lazy(
+            gettext_lazy("The request was {value0}."),
+            value0=localized_choice_label(exception, "status", lower=True),
+        ),
         link=reverse(
             "compliance:program-detail", kwargs={"pk": exception.program_control.baseline.program_id}
         ),
@@ -1068,8 +1071,9 @@ def schedule_compliance_work() -> dict:
                     gettext_lazy("Exception expiring soon: {value0}"),
                     value0=f"{exception.program_control.control.code}",
                 ),
-                message=gettext("The exception is valid until {value0}.").format(
-                    value0=localized_date(exception.valid_until)
+                message=format_lazy(
+                    gettext_lazy("The exception is valid until {value0}."),
+                    value0=localized_date(exception.valid_until),
                 ),
                 link=assessment_list_url,
                 severity=NotificationSeverity.WARNING,
@@ -1098,16 +1102,16 @@ def schedule_compliance_work() -> dict:
         notify(
             diligence.owner,
             key=f"external-audit-diligence-due:{diligence.pk}:{occurrence}",
-            title=(gettext("Delayed diligence") if overdue else gettext("NEXT DETAILED TIME"))
-            + f": {diligence.reference}",
-            message=(
-                gettext("The deadline has expired at {value0}.").format(
-                    value0=localized_date(diligence.response_due_date)
-                )
+            title=format_lazy(
+                "{}: {}",
+                gettext_lazy("Delayed diligence") if overdue else gettext_lazy("Diligence due soon"),
+                diligence.reference,
+            ),
+            message=format_lazy(
+                gettext_lazy("The deadline has expired at {value0}.")
                 if overdue
-                else gettext("The answer is {value0}.").format(
-                    value0=localized_date(diligence.response_due_date)
-                )
+                else gettext_lazy("The answer is due on {value0}."),
+                value0=localized_date(diligence.response_due_date),
             ),
             link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
@@ -1148,8 +1152,9 @@ def schedule_compliance_work() -> dict:
             title=format_lazy(
                 gettext_lazy("Expected report overdue: {value0}"), value0=f"{engagement.reference}"
             ),
-            message=gettext("The deadline has expired at {value0}.").format(
-                value0=localized_date(engagement.expected_report_on)
+            message=format_lazy(
+                gettext_lazy("The deadline has expired at {value0}."),
+                value0=localized_date(engagement.expected_report_on),
             ),
             link=reverse("compliance:external-audit-engagement-detail", kwargs={"pk": engagement.pk}),
             severity=NotificationSeverity.WARNING,
@@ -1180,16 +1185,16 @@ def schedule_compliance_work() -> dict:
         notify(
             finding.owner,
             key=f"compliance-finding-response:{finding.pk}:{occurrence}",
-            title=(gettext("Delayed response") if overdue else gettext("Next response deadline"))
-            + f": {finding.source_label}",
-            message=(
-                gettext("The response deadline expired at {value0}.").format(
-                    value0=localized_date(finding.response_due_date)
-                )
+            title=format_lazy(
+                "{}: {}",
+                gettext_lazy("Delayed response") if overdue else gettext_lazy("Next response deadline"),
+                finding.source_label,
+            ),
+            message=format_lazy(
+                gettext_lazy("The response deadline expired at {value0}.")
                 if overdue
-                else gettext("The answer is {value0}.").format(
-                    value0=localized_date(finding.response_due_date)
-                )
+                else gettext_lazy("The answer is due on {value0}."),
+                value0=localized_date(finding.response_due_date),
             ),
             link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
@@ -1230,16 +1235,17 @@ def schedule_compliance_work() -> dict:
         notify(
             action.owner,
             key=f"compliance-finding-action:{action.pk}:{occurrence}",
-            title=(gettext("Delayed Action") if overdue else gettext("Time limit for next action"))
-            + f": {action.finding.source_label}",
-            message=(
-                gettext("Action {value0} became overdue on {value1}.").format(
-                    value0=f"{action.title}", value1=localized_date(action.due_date)
-                )
+            title=format_lazy(
+                "{}: {}",
+                gettext_lazy("Delayed Action") if overdue else gettext_lazy("Time limit for next action"),
+                action.finding.source_label,
+            ),
+            message=format_lazy(
+                gettext_lazy("Action {value0} became overdue on {value1}.")
                 if overdue
-                else gettext("Action {value0} is due on {value1}.").format(
-                    value0=f"{action.title}", value1=localized_date(action.due_date)
-                )
+                else gettext_lazy("Action {value0} is due on {value1}."),
+                value0=action.title,
+                value1=localized_date(action.due_date),
             ),
             link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,

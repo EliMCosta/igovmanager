@@ -19,7 +19,7 @@
   <h2>{% translate "Mitigation actions" %}</h2>
   {% for item in actions %}
   <p>
-    {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.title }}</a>{% endmodule_link %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
+    {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
   {% if can_edit and not item.task.is_terminal %}
   <details>
     <summary>{% translate "Cancel action" %}</summary>

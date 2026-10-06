@@ -7,15 +7,15 @@
       <div class="notification-entry-copy">
         <span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span>
         <h3>
-          {% if item.link %}<a href="{% scope_link %}{% url 'management:notification-open' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+          {% if item.link %}<a href="{% scope_link %}{% url 'management:notification-open' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% else %}{{ item.display_title }}{% endif %}
         </h3>
-        <p>{{ item.message }}</p>
+        <p>{{ item.display_message }}</p>
         <small>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</small>
       </div>
       {% if not item.read_at %}
         <form method="post" action="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}" hx-post="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}" hx-target="#notification-drawer-list" hx-swap="outerHTML">
           {% csrf_token %}
-          <button class="ui-button ui-button-small ui-button-secondary" type="submit" aria-label="{% blocktranslate with value0=item.title %}Mark as read: {{ value0 }}{% endblocktranslate %}">{% translate "Mark as Read" %}</button>
+          <button class="ui-button ui-button-small ui-button-secondary" type="submit" aria-label="{% blocktranslate with value0=item.display_title %}Mark as read: {{ value0 }}{% endblocktranslate %}">{% translate "Mark as Read" %}</button>
         </form>
       {% endif %}
     </article>

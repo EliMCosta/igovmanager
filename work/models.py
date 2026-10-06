@@ -869,10 +869,12 @@ class Task(TimeStampedUUIDModel):
 
     @property
     def display_title(self):
-        """Title in the reader's language for the delivery the system creates for a project."""
+        """Title in the reader's language: the project's main delivery or a source-generated title."""
         if self.parent_id is None and self.project_id and self.title in _main_delivery_titles():
             return gettext("Main delivery")
-        return self.title
+        from core.localization import render_text
+
+        return render_text(self.source_snapshot.get("title_i18n"), self.title)
 
     @property
     def unassigned_label(self):
@@ -1311,6 +1313,12 @@ class TaskActivity(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Task activities")
         ordering = ["created_at"]
 
+    @property
+    def display_description(self) -> str:
+        from core.localization import render_text
+
+        return render_text(self.metadata.get("i18n"), self.description)
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             raise ValidationError(gettext("History events are immutable."))
@@ -1340,6 +1348,12 @@ class ProjectActivity(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Project activity")
         verbose_name_plural = gettext_lazy("Project activities")
         ordering = ["created_at"]
+
+    @property
+    def display_description(self) -> str:
+        from core.localization import render_text
+
+        return render_text(self.metadata.get("i18n"), self.description)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:

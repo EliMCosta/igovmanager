@@ -18,7 +18,7 @@
   <span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% if task.board_actions %}<span class="project-card-grip" aria-hidden="true">⠿</span>{% endif %}
 </div>
 <h3 class="project-card-title">
-  {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ task.title }}</a>{% endmodule_link %}
+  {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ task.display_title }}</a>{% endmodule_link %}
 </h3>
 {% for warning in task.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
 

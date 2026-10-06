@@ -164,12 +164,12 @@
           <tr>
             {% if bulk_actions %}
             <td>
-              <input class="ui-choice" type="checkbox" name="ids" value="{{ task.pk }}" form="task-bulk-form" data-bulk-item aria-label="{% blocktranslate with title=task.title %}Select {{ title }}{% endblocktranslate %}">
+              <input class="ui-choice" type="checkbox" name="ids" value="{{ task.pk }}" form="task-bulk-form" data-bulk-item aria-label="{% blocktranslate with title=task.display_title %}Select {{ title }}{% endblocktranslate %}">
             </td>
             {% endif %}
             <td data-label="{% translate "Task" %}">
               <div>
-                {% module_link "management:task-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}"><strong>{{ task.title }}</strong></a>{% endmodule_link %}<small class="block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small>
+                {% module_link "management:task-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}"><strong>{{ task.display_title }}</strong></a>{% endmodule_link %}<small class="block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small>
               </div>
             </td>
             <td data-label="{% translate "Project" %}">

@@ -60,7 +60,7 @@ def _bounded_request(
             gettext("The GLPI destination did not go through the approved network policy.")
         ) from exc
     if not verify:
-        raise GLPIError("TLS certificate verification cannot be disabled.")
+        raise GLPIError(gettext("TLS certificate verification cannot be disabled."))
     tls = ssl.create_default_context(cafile=settings.GLPI_CA_BUNDLE or None)
     pinned_url, host_headers, extensions = pinned_request(url, address)
     headers = dict(kwargs.pop("headers", {}))

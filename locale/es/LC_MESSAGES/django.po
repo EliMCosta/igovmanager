@@ -2173,8 +2173,8 @@ msgid "Reply sent: {value0}"
 msgstr "Respuesta enviada: {value0}"
 
 #, python-brace-format
-msgid "Shipment registered under reference {value0}."
-msgstr "Envío registrado bajo referencia {value0}."
+msgid "Dispatch registered under reference {value0}."
+msgstr "Envío registrado bajo la referencia {value0}."
 
 msgid "Only the second line can close the stage."
 msgstr "Sólo la segunda línea puede cerrar el escenario."
@@ -3119,16 +3119,16 @@ msgstr "La excepción es válida hasta {value0}."
 msgid "Delayed diligence"
 msgstr "Diligencia tardía"
 
-msgid "NEXT DETAILED TIME"
-msgstr "TIEMPO DE DETALLADO"
+msgid "Diligence due soon"
+msgstr "Plazo de diligencia próximo"
 
 #, python-brace-format
 msgid "The deadline has expired at {value0}."
 msgstr "El plazo ha expirado en {value0}."
 
 #, python-brace-format
-msgid "The answer is {value0}."
-msgstr "La respuesta es {value0}."
+msgid "The answer is due on {value0}."
+msgstr "La respuesta vence el {value0}."
 
 #, python-brace-format
 msgid "Delayed stage planning: {value0}"
@@ -21743,6 +21743,9 @@ msgstr "El destino del GLPI no pasó por la política de red aprobada."
 
 msgid "GLPI redirects are not allowed."
 msgstr "No se permiten redirecciones GLPI."
+
+msgid "TLS certificate verification cannot be disabled."
+msgstr "La verificación del certificado TLS no se puede desactivar."
 
 msgid "GLPI's response exceeds the size limit."
 msgstr "La respuesta de GLPI supera el límite de tamaño."
