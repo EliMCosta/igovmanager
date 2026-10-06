@@ -233,7 +233,7 @@ def test_makemessages_handles_xgettext_plural_forms_placeholder(tmp_path, settin
     # ngettext in the sibling test's sample.js never triggers this: JS messages are
     # injected separately by javascript_messages(), bypassing xgettext entirely). Babel's
     # read_po cannot parse that placeholder -- regression test for the crash it caused in
-    # core/management/commands/makemessages.py's build_potfiles().
+    # governance/management/commands/makemessages.py's build_potfiles().
     root = tmp_path / "locale"
     write_catalog(root, "fr", [])
     (tmp_path / "sample.py").write_text(

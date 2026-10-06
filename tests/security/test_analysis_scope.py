@@ -182,7 +182,12 @@ def test_scope_change_resets_dependent_filters_but_preserves_search(client, user
 
         def handle_starttag(self, tag, attrs):
             attrs = dict(attrs)
-            if tag == "a" and attrs.get("href", "").startswith("/manage/"):
+            # The empty-state "show all units" link widens the scope on purpose.
+            if (
+                tag == "a"
+                and attrs.get("href", "").startswith("/manage/")
+                and "data-scope-widen" not in attrs
+            ):
                 self.links.append(attrs["href"])
             if tag == "input" and attrs.get("name") == "scope_unit":
                 self.hidden.append(attrs.get("value"))

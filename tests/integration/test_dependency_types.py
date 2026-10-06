@@ -93,11 +93,11 @@ def test_start_and_finish_gates_and_missing_execution_history(project_setup):
     second = task_for(actor, project, "Target")
     dep = save_dependency(actor=actor, predecessor=first, successor=second, dependency_type="FF")
     guard_transition(second, "start")
-    with pytest.raises(ValidationError, match="dependence of conclusion"):
+    with pytest.raises(ValidationError, match="Pending dependency on"):
         guard_transition(second, "done")
     dep.dependency_type = "SS"
     dep.save()
-    with pytest.raises(ValidationError, match="dependence of start"):
+    with pytest.raises(ValidationError, match="Pending dependency on"):
         guard_transition(second, "start")
     first.status = "IN_PROGRESS"
     first.save()

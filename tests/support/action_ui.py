@@ -45,7 +45,11 @@ def action_pages():
         "assignment_form": assignment_form,
     }
     notification = SimpleNamespace(
-        pk=key, title="Infrastructure contract nearing expiration", severity="INFO", read_at=None
+        pk=key,
+        title="Infrastructure contract nearing expiration",
+        display_title="Infrastructure contract nearing expiration",
+        severity="INFO",
+        read_at=None,
     )
     evidence = SimpleNamespace(
         pk=key, title="External audit report", url="https://example.org/evidence", file=None
