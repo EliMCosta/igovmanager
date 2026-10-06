@@ -618,7 +618,7 @@ def schedule_reports():
     today = timezone.localdate()
     created = 0
     for profile in (
-        GRCReportProfile.objects.select_for_update()
+        GRCReportProfile.objects.select_for_update(of=("self",))
         .filter(active=True, owner__is_active=True)
         .select_related("owner")
     ):

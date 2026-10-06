@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 from datetime import timedelta
 
-from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -14,7 +13,7 @@ from openpyxl import Workbook
 from weasyprint import HTML
 
 from core.localization import format_date, format_money, locale_snapshot, snapshot_locale
-from core.models import BackgroundJob, CapabilityCode
+from core.models import BackgroundJob, CapabilityCode, lock_user
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
@@ -42,6 +41,7 @@ HEADERS = [
     gettext_lazy("Procedures"),
     gettext_lazy("Payment procedure"),
     gettext_lazy("Outstanding items"),
+    gettext_lazy("Financial inconsistencies"),
     gettext_lazy("Committed"),
     gettext_lazy("Recognized obligations"),
     gettext_lazy("Paid"),
@@ -122,6 +122,7 @@ def _contract_rows(contracts):
             row["procurement_process"],
             row["payment_process"],
             "; ".join(row["issues"]),
+            "; ".join(row["finance_warnings"]),
             format_money(row["committed"]),
             format_money(row["settled"]),
             format_money(row["paid"]),
@@ -280,7 +281,7 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise ValidationError("Unsupported export format.")
-    get_user_model().objects.select_for_update().get(pk=actor.pk)
+    lock_user(actor.pk)
     exports = ExportRequest.objects.filter(requested_by=actor)
     active = BackgroundJob.objects.filter(
         job_type="export.generate",

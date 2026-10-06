@@ -97,12 +97,12 @@
   });
 
   document.addEventListener('click', event => {
-    const themeButton = event.target.closest('[data-theme-choice]');
+    const themeButton = event.target.closest('button[data-theme-choice]');
     if (themeButton && window.govticTheme) {
       window.govticTheme.setTheme(themeButton.dataset.themeChoice);
       return;
     }
-    const densityButton = event.target.closest('[data-density-choice]');
+    const densityButton = event.target.closest('button[data-density-choice]');
     if (densityButton && window.govticTheme) {
       window.govticTheme.setDensity(densityButton.dataset.densityChoice);
     }

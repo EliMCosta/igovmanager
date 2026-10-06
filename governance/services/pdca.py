@@ -576,7 +576,15 @@ def decide_authorization(
     from governance.services.planning import _validate_decision_recorder, apply_deliberation_evidence
 
     item = (
-        m.PlanningExecutionAuthorization.objects.select_for_update()
+        m.PlanningExecutionAuthorization.objects.select_for_update(
+            of=(
+                "self",
+                "action",
+                "action__plan_revision",
+                "action__plan_revision__plan",
+                "action__plan_revision__plan__cycle",
+            )
+        )
         .select_related("action__plan_revision__plan__cycle", "requested_by")
         .get(pk=authorization.pk)
     )

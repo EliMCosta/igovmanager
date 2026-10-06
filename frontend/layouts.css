@@ -4252,6 +4252,8 @@ a.panel:focus-visible {
 .preferences { position: relative; font-size: .875rem; }
 .preferences > summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .75rem; border-radius: .375rem; border: 1px solid var(--gov-border); white-space: nowrap; }
 .preferences-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .5rem); width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: var(--gov-shadow); z-index: var(--gov-z-popover); }
+/* On phones the button sits mid-topbar, so an end-anchored panel ran off the left edge: span the sticky topbar instead. */
+@media (max-width: 767.98px) { .topbar .preferences { position: static; } .topbar .preferences-panel { inset-inline: .85rem; width: auto; } }
 .sidebar nav a.active, .sidebar-settings.active, .sidebar nav a.active:hover { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: transparent; }
 .sidebar nav a.active .icon { color: var(--gov-primary); }
 .sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }

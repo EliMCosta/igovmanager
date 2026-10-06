@@ -23,6 +23,7 @@ from .models import (
     RoleAssignment,
     UserIdentity,
     UserIdentitySource,
+    lock_user,
 )
 
 logger = logging.getLogger(__name__)
@@ -202,7 +203,7 @@ class LDAPBackend(BaseBackend):
             )
 
         identity = (
-            UserIdentity.objects.select_for_update()
+            UserIdentity.objects.select_for_update(of=("self",))
             .select_related("user")
             .filter(
                 source=UserIdentitySource.LDAP,
@@ -212,14 +213,16 @@ class LDAPBackend(BaseBackend):
             .first()
         )
         if identity:
-            if identity.user.is_superuser:
+            # Locked so a concurrent promotion to superuser can't slip past this check.
+            user = lock_user(identity.user_id)
+            if user.is_superuser:
                 raise ImproperlyConfigured(
                     gettext("Local contingency accounts cannot be linked to the directory.")
                 )
-            return identity.user, False
+            return user, False
 
         legacy_identities = list(
-            UserIdentity.objects.select_for_update()
+            UserIdentity.objects.select_for_update(of=("self",))
             .select_related("user")
             .filter(
                 source=UserIdentitySource.LDAP,
@@ -227,11 +230,11 @@ class LDAPBackend(BaseBackend):
                 user__username__iexact=create_candidates[0],
             )[:2]
         )
-        if len(legacy_identities) == 1 and not legacy_identities[0].user.is_superuser:
+        if len(legacy_identities) == 1 and not (user := lock_user(legacy_identities[0].user_id)).is_superuser:
             legacy_identities[0].provider = provider
             legacy_identities[0].subject = subject
             legacy_identities[0].save(update_fields=["provider", "subject", "updated_at"])
-            return legacy_identities[0].user, False
+            return user, False
 
         if User.objects.select_for_update().filter(username__iexact=create_candidates[0]).exists():
             raise ImproperlyConfigured(

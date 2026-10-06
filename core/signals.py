@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.core.exceptions import ValidationError
 from django.db import connections
-from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
+from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils.translation import gettext
 
@@ -182,6 +182,10 @@ def should_audit(instance) -> bool:
 def capture_before(sender, instance, raw=False, **kwargs):
     if raw or not should_audit(instance) or instance._state.adding:
         return
+    if sender is get_user_model():
+        # Postgres key-locks a user row on any username write, and a pending event's actor FK check
+        # waits on that lock at COMMIT: take the audit lock first so neither waits on the other.
+        AuditEvent.lock_trail()
     previous = sender.objects.select_for_update(of=("self",)).filter(pk=instance.pk).first()
     instance._audit_before = serialize_instance(previous) if previous else {}
 
@@ -209,6 +213,12 @@ def audit_save(sender, instance, created=False, raw=False, **kwargs):
         before=getattr(instance, "_audit_before", {}),
         after=serialize_instance(instance),
     )
+
+
+@receiver(pre_delete, sender=get_user_model())
+def lock_trail_before_user_delete(sender, **kwargs):
+    # A user DELETE key-locks the row too; same order as capture_before.
+    AuditEvent.lock_trail()
 
 
 @receiver(post_delete)

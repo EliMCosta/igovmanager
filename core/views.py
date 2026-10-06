@@ -4,7 +4,6 @@ import pyotp
 import qrcode
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -33,7 +32,7 @@ from .mfa import (
     requires_totp,
     totp_provisioning_uri,
 )
-from .models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization
+from .models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization, lock_user
 from .security_events import security_event
 
 
@@ -101,6 +100,7 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
     valid_form = request.method == "POST" and form.is_valid()
     if request.method == "POST" and not valid_form:
         with transaction.atomic():
+            lock_user(request.user.pk)
             current = (
                 TotpEnrollmentAuthorization.objects.select_for_update()
                 .filter(user=request.user, pk=authorization.pk)
@@ -118,9 +118,8 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
             auth_logout(request)
             return redirect("login")
     if valid_form:
-        user_model = get_user_model()
         with transaction.atomic():
-            user = user_model.objects.select_for_update().get(pk=request.user.pk)
+            user = lock_user(request.user.pk)
             current = (
                 TotpEnrollmentAuthorization.objects.select_for_update()
                 .filter(user=user, pk=authorization.pk)

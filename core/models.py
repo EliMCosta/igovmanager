@@ -897,7 +897,7 @@ class RoleAssignment(TimeStampedUUIDModel):
             from .sod import lock_access_changes
 
             lock_access_changes()
-            User.objects.select_for_update().filter(pk=self.user_id).exists()
+            lock_user(self.user_id)
             self.full_clean()
             super().save(*args, **kwargs)
 
@@ -1244,6 +1244,13 @@ class AuditEvent(ImmutableIdentityModel):
         raise ValidationError(gettext("Audit events cannot be deleted."))
 
     @classmethod
+    def lock_trail(cls) -> None:
+        """Serialize appends to the hash chain; held until the transaction ends."""
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_047])
+
+    @classmethod
     def append(
         cls,
         *,
@@ -1260,9 +1267,7 @@ class AuditEvent(ImmutableIdentityModel):
         from core.audit import notify_audit_observers, redact
 
         with transaction.atomic():
-            if connection.vendor == "postgresql":
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_047])
+            cls.lock_trail()
             previous = cls.objects.order_by("-id").only("entry_hash").first()
             occurred_at = timezone.now()
             safe_before = json.loads(json.dumps(redact(before or {}), default=str))
@@ -1299,6 +1304,12 @@ class AuditEvent(ImmutableIdentityModel):
             )
             notify_audit_observers(event)
             return event
+
+
+def lock_user(pk):
+    """Lock a user row the way an audited user save does: audit trail first, then the row."""
+    AuditEvent.lock_trail()
+    return User.objects.select_for_update(no_key=True).get(pk=pk)
 
 
 class NotificationSeverity(models.TextChoices):

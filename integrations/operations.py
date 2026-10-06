@@ -289,7 +289,7 @@ def send_governance_update(update_id):
 
     with transaction.atomic():
         item = (
-            OperationalUpdate.objects.select_for_update()
+            OperationalUpdate.objects.select_for_update(of=("self", "record", "record__connection"))
             .select_related("record__connection", "owner")
             .get(pk=update_id)
         )

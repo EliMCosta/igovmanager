@@ -15,10 +15,16 @@ class AuditQuerySetMixin:
     def update(self, **kwargs):
         if not audited(self.model):
             return super().update(**kwargs)
+        from django.contrib.auth import get_user_model
+
         from core.audit import serialize_instance
+        from core.models import AuditEvent
         from core.signals import audit_save
 
         with transaction.atomic(using=self.db):
+            if self.model is get_user_model():
+                # Same lock order as an audited user save (see core.signals.capture_before).
+                AuditEvent.lock_trail()
             before = {
                 obj.pk: serialize_instance(obj) for obj in self.select_for_update(of=("self",)).iterator()
             }
@@ -27,6 +33,18 @@ class AuditQuerySetMixin:
                 obj._audit_before = before[obj.pk]
                 audit_save(self.model, obj, using=self.db)
             return count
+
+    def update_or_create(self, defaults=None, create_defaults=None, **kwargs):
+        from django.contrib.auth import get_user_model
+
+        if self.model is not get_user_model():
+            return super().update_or_create(defaults, create_defaults, **kwargs)
+        from core.models import AuditEvent
+
+        with transaction.atomic(using=self.db):
+            # Django locks the row before save(); take the audit lock first, as capture_before does.
+            AuditEvent.lock_trail()
+            return super().update_or_create(defaults, create_defaults, **kwargs)
 
     def delete(self):
         if not self.model._meta.auto_created or not audited(self.model):

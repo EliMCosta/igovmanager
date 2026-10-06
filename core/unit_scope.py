@@ -70,6 +70,9 @@ class UnitScope:
         if self.content == "institutional":
             return Q(**{f"{field}__isnull": True}) if institutional else Q(pk__in=[])
         query = Q() if self.unit_ids is None else Q(**{f"{field}__in": self.unit_ids})
+        if self.includes_institutional and self.unit_ids is None:
+            # Q() | Q(...) collapses to the right-hand side, so unrestricted must stay Q().
+            return query
         if self.includes_institutional:
             query |= Q(**{f"{field}__isnull": True})
         elif institutional:

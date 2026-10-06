@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from django.db import connection
+from django.db.models import Q
 from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -26,6 +27,7 @@ from core.permissions import (
 )
 from core.unit_scope import (
     MANAGEMENT_UNIT_SCOPE_SESSION_KEY,
+    UnitScope,
     active_unit_scope,
     available_management_units,
     bind_management_unit_scope,
@@ -581,6 +583,12 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
             page_get(client, reverse(f"management:{kind}-detail", args=[records["adm"].pk])).status_code
             == 200
         )
+
+
+def test_adding_institutional_records_never_narrows_an_unrestricted_scope():
+    assert UnitScope(None, includes_institutional=True).query() == Q()
+    units = frozenset({"tic"})
+    assert UnitScope(units, includes_institutional=True).query() == Q(unit_id__in=units) | Q(unit_id__isnull=True)
 
 
 def test_planning_preserves_institutional_visibility_and_deduplicates_subtree(user_factory, scope_tree):

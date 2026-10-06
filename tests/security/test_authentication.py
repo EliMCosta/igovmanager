@@ -481,3 +481,113 @@ def test_ldap_conflicting_auditor_and_compliance_roles_are_rejected(settings, us
 
     assignments = list(RoleAssignment.objects.filter(user=user).values_list("role_id", "source"))
     assert assignments == [(Role.SERVICE_ARCHITECT, AssignmentSource.LOCAL)]
+
+
+def _race_with_audit_lock_holder(user, contender, holder_then=lambda: None):
+    """Run contender while another transaction holds the audit lock with an event naming user.
+
+    The holder commits (after holder_then) only once contender waits for the audit lock, so a
+    contender that locked the user row first deadlocks with the holder's writes on that row.
+    """
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from django.db import close_old_connections, connection, transaction
+
+    if connection.vendor != "postgresql":
+        pytest.skip("The audit trail serializes appends with a PostgreSQL advisory lock.")
+    audit_locked = Event()
+
+    def run(work):
+        close_old_connections()
+        try:
+            work()
+            return "ok"
+        finally:
+            close_old_connections()
+
+    def holder():
+        with transaction.atomic():
+            AuditEvent.append(action="WORKFLOW", object_type="test.workflow", actor=user)
+            audit_locked.set()
+            deadline = time.monotonic() + 10
+            with connection.cursor() as cursor:
+                while time.monotonic() < deadline:
+                    cursor.execute(
+                        "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+                        " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+                        " AND classid = 0 AND objid = 734821047 AND objsubid = 1"
+                    )
+                    if cursor.fetchone():
+                        break
+                    time.sleep(0.05)
+                else:
+                    pytest.fail("The contender never waited for the audit lock.")
+            holder_then()
+
+    def waiting_contender():
+        assert audit_locked.wait(10)
+        with transaction.atomic():
+            contender()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = [executor.submit(run, holder), executor.submit(run, waiting_contender)]
+        assert [result.result(timeout=30) for result in results] == ["ok", "ok"]
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_directory_login_does_not_deadlock_with_the_users_own_audited_write():
+    from core.models import UserIdentity, UserIdentitySource
+
+    user = get_user_model().objects.create(username="directory.actor")
+    UserIdentity.objects.filter(user=user).update(
+        source=UserIdentitySource.LDAP, provider="directory", subject="stable-subject"
+    )
+
+    def login():
+        directory_user, _ = LDAPBackend._resolve_directory_user(
+            {"uid": [user.username]}, provider="directory", subject="stable-subject"
+        )
+        directory_user.first_name = "Synced"
+        directory_user.save()
+
+    _race_with_audit_lock_holder(user, login)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_role_assignment_does_not_deadlock_with_a_save_of_the_same_user():
+    from core.models import AccessRole
+
+    user = get_user_model().objects.create(username="assigned.actor")
+    role = AccessRole.objects.create(code="LOCK_ORDER_TEST", name="Lock order test")
+
+    def save_user():
+        user.refresh_from_db()
+        user.first_name = "Concurrent"
+        user.save()
+
+    _race_with_audit_lock_holder(
+        user,
+        lambda: RoleAssignment(user=user, role=role, source=AssignmentSource.LOCAL).save(),
+        holder_then=save_user,
+    )
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_user_upsert_does_not_deadlock_with_a_save_of_the_same_user():
+    user = get_user_model().objects.create(username="upserted.actor")
+
+    def save_user():
+        user.refresh_from_db()
+        user.last_name = "Saved"
+        user.save(update_fields=["last_name"])
+
+    _race_with_audit_lock_holder(
+        user,
+        lambda: get_user_model().objects.update_or_create(pk=user.pk, defaults={"first_name": "Upsert"}),
+        holder_then=save_user,
+    )

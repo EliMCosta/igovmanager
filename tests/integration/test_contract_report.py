@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import io
 import json
 import subprocess
@@ -111,6 +112,21 @@ def test_execution_does_not_invent_value_from_inconsistent_ledgers(
     assert "1 contract with financial inconsistencies is not included." in chart["note"]
     assert report["totals"]["paid"] == Decimal("200") + Decimal(paid)
     assert report["rows"][1]["finance_warnings"]
+
+
+def test_csv_export_carries_the_financial_warnings_of_the_other_formats(report_records):
+    from django.utils.translation import gettext
+
+    from governance.services.exports import _contract_rows, _csv
+
+    make, entry = report_records
+    contract = make("Overpaid")
+    entry(contract, "COMMITMENT", "500")
+    entry(contract, "PAYMENT", "100")
+    content = _csv(list(_contract_rows([contract]))).decode("utf-8-sig")
+    header, row = csv.reader(io.StringIO(content), delimiter=";")
+    column = header.index(gettext("Financial inconsistencies"))
+    assert row[column] == gettext("Payments exceed the recognized obligations.")
 
 
 @pytest.mark.parametrize(

@@ -102,7 +102,7 @@ def dispatch_release(payload):
     with transaction.atomic():
         lock_releases()
         operation = (
-            ReleaseExecution.objects.select_for_update()
+            ReleaseExecution.objects.select_for_update(of=("self", "stage", "stage__release"))
             .select_related("stage__release", "executor", "requested_by")
             .get(pk=payload["execution_id"])
         )

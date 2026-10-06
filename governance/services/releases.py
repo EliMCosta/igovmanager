@@ -908,7 +908,7 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
 
     lock_releases()
     stage = (
-        ReleaseStage.objects.select_for_update()
+        ReleaseStage.objects.select_for_update(of=("self", "release", "target"))
         .select_related("release", "target", "executor")
         .get(pk=stage.pk)
     )

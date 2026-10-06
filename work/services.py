@@ -713,7 +713,11 @@ def add_project_member(*, actor, project: Project, user, unit, allocation_percen
 
 @transaction.atomic
 def remove_project_member(*, actor, member: ProjectMember) -> None:
-    member = ProjectMember.objects.select_for_update().select_related("project", "user").get(pk=member.pk)
+    member = (
+        ProjectMember.objects.select_for_update(of=("self", "project"))
+        .select_related("project", "user")
+        .get(pk=member.pk)
+    )
     if not can_manage_project(actor, member.project, action="assign"):
         raise PermissionDenied(gettext("You cannot manage the team of this project."))
     require_open_project(member.project)
