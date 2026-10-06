@@ -27,6 +27,7 @@
 </p>
 {% endif %}
 {% if kind == 'needs' %}
+{% if next_step %}<p class="ui-alert ui-alert-info">{{ next_step }}</p>{% endif %}
 {% if record.state == 'PLANNED' %}
 <p class="ui-alert ui-alert-info">
   {% if record.triage == 'PENDING' %}{% translate "This demand has a planning commitment, but no separate triage decision was recorded." %} {% endif %}{% translate "Routing and delivery status are separate. Reassessing routing does not change approved planning commitments shown below." %}</p>
@@ -47,7 +48,7 @@
   <p>
     <a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a> · {{ solution.plan_revision }} · {{ solution.get_state_display }}</p>
   {% empty %}
-  <p>{% translate "Propose the demand to a planning cycle to assess its response." %}</p>
+  <p>{% if plan_entries %}{% translate "The planning cycle has not defined a solution for the linked needs yet." %}{% else %}{% translate "Propose the demand to a planning cycle to assess its response." %}{% endif %}</p>
   {% endfor %}
 </section>
 <section class="panel mb-4">
@@ -78,7 +79,7 @@
   {% endfor %}
 </article>
 {% empty %}
-<p>{% translate "No visible planning commitments yet. Propose this demand to an open campaign." %}</p>
+<p>{% if plan_entries %}{% translate "No approved commitment yet for the linked needs." %}{% else %}{% translate "No visible planning commitments yet. Propose this demand to an open campaign." %}{% endif %}</p>
 {% endfor %}
 {% for benefit in benefits %}
 <p>

@@ -7,10 +7,12 @@ from django.db import transaction
 from django.db.models import F, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.localization import format_money
+from core.issues import Issue
+from core.localization import format_money, localized_choice_label
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
@@ -432,8 +434,9 @@ def assessment_issues(item, *, current=False):
             if (
                 not isinstance(row, dict)
                 or type(row.get("applicable")) is not bool
-                or not str(row.get("conclusion", "")).strip()
-                or not str(row.get("evidence", "")).strip()
+                # A simplified analysis only details the dimensions that apply.
+                or (not simplified or row["applicable"])
+                and (not str(row.get("conclusion", "")).strip() or not str(row.get("evidence", "")).strip())
             ):
                 issues.append(
                     _("Complete applicability, conclusion and evidence: %(dimension)s.")
@@ -505,22 +508,31 @@ def committed_budget_issues(revision):
     for item in revision.planningbudgetitems.filter(action__isnull=False).select_related("action"):
         covered |= set(m.budget_item_lineage(item).values_list("pk", flat=True))
         values = {"action": item.action.code, "year": item.fiscal_year}
+        url = reverse("management:planning-content-edit", args=["budget", revision.pk, item.pk])
         committed = item_totals(item)["committed"]
         if committed > item.planned_amount:
             issues.append(
-                _("The budget of action %(action)s for %(year)s is below the %(amount)s already committed.")
-                % {**values, "amount": format_money(committed)}
+                Issue(
+                    _(
+                        "The budget of action %(action)s for %(year)s is below the %(amount)s already committed."
+                    )
+                    % {**values, "amount": format_money(committed)},
+                    url=url,
+                )
             )
         # Procurements reserve their projection; other commitments come on top of it.
         projected = projected_amount(item)
         reserved = projected + uncovered_committed(item) if projected else Decimal(0)
         if reserved > item.planned_amount:
             issues.append(
-                _(
-                    "The budget of action %(action)s for %(year)s is below the %(amount)s projected by "
-                    "procurements in supplier selection or contracted and committed outside them."
+                Issue(
+                    _(
+                        "The budget of action %(action)s for %(year)s is below the %(amount)s projected by "
+                        "procurements in supplier selection or contracted and committed outside them."
+                    )
+                    % {**values, "amount": format_money(reserved)},
+                    url=url,
                 )
-                % {**values, "amount": format_money(reserved)}
             )
     used = (
         m.PlanningBudgetItem.objects.filter(plan_revision__plan=revision.plan)
@@ -535,44 +547,83 @@ def committed_budget_issues(revision):
     for item in used:
         if item_totals(item)["committed"] > 0 or projected_amount(item) > 0:
             issues.append(
-                _("Keep the budget of action %(action)s for %(year)s: contracts or procurements use it.")
-                % {"action": item.action.code if item.action_id else "—", "year": item.fiscal_year}
+                Issue(
+                    _("Keep the budget of action %(action)s for %(year)s: contracts or procurements use it.")
+                    % {"action": item.action.code if item.action_id else "—", "year": item.fiscal_year},
+                    url=_plan_url(revision, "resources"),
+                )
             )
     return issues
 
 
+def _plan_url(revision, section):
+    from governance.services.planning_workspace import cycle_url
+
+    return cycle_url(revision.plan.cycle, "plan", revision=revision, section=section)
+
+
 def plan_issues(revision):
-    issues = planning_solutions.plan_issues(revision)
-    if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
-        issues.append(_("Annual planning allocations cannot be negative."))
-    issues += committed_budget_issues(revision)
+    """Every pending item for submission, each an Issue linked to the page that fixes it."""
+    from urllib.parse import urlencode
+
     from governance.services.finance import appropriation_issues
 
-    issues += appropriation_issues(revision)
+    resources = _plan_url(revision, "resources")
+    issues = planning_solutions.plan_issues(revision)
+    if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
+        issues.append(Issue(_("Annual planning allocations cannot be negative."), url=resources))
+    issues += committed_budget_issues(revision)
+    issues += [Issue(issue, url=resources) for issue in appropriation_issues(revision)]
     if not revision.plan.cycle.appraisal_body_id:
-        issues.append(_("Configure the committee responsible for appraising this plan."))
+        issues.append(
+            Issue(
+                _("Configure the committee responsible for appraising this plan."),
+                url=reverse("management:planning-cycle-edit", args=[revision.plan.cycle_id]),
+            )
+        )
     if not revision.plan.approval_body_id:
-        issues.append(_("Configure the external authority approving this plan."))
+        query = urlencode({"revision": revision.pk, "next": _plan_url(revision, "approvals")})
+        issues.append(
+            Issue(
+                _("Configure the external authority approving this plan."),
+                url=f"{reverse('management:planning-authority', args=[revision.plan_id])}?{query}",
+            )
+        )
     actions = list(revision.planningactions.select_related("strategic_action", "goal"))
     if revision.plan.kind == ICTPlanKind.STRATEGIC and not actions:
-        issues.append(_("Define strategic macro actions and their annual budget limits."))
+        issues.append(
+            Issue(
+                _("Define strategic macro actions and their annual budget limits."),
+                url=_plan_url(revision, "actions"),
+            )
+        )
     for action in actions:
+        edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
         if not action.monitoring_method.strip():
             issues.append(
-                _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code}
+                Issue(
+                    _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code},
+                    url=edit,
+                )
             )
         if revision.plan.kind == ICTPlanKind.STRATEGIC:
             if not action.preliminary_analysis.strip():
                 issues.append(
-                    _("Record the preliminary reuse analysis for action %(action)s.")
-                    % {"action": action.code}
+                    Issue(
+                        _("Record the preliminary reuse analysis for action %(action)s.")
+                        % {"action": action.code},
+                        url=edit,
+                    )
                 )
             if not action.budget_items.exists():
                 issues.append(
-                    _(
-                        "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
+                    Issue(
+                        _(
+                            "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
+                        )
+                        % {"action": action.code},
+                        url=resources,
                     )
-                    % {"action": action.code}
                 )
             continue
         if revision.plan.kind == ICTPlanKind.TACTICAL:
@@ -581,13 +632,21 @@ def plan_issues(revision):
                 or action.strategic_action.plan_revision_id != revision.strategic_plan_revision_id
             ):
                 issues.append(
-                    _("Link action %(action)s to its authorizing strategic action.") % {"action": action.code}
+                    Issue(
+                        _("Link action %(action)s to its authorizing strategic action.")
+                        % {"action": action.code},
+                        url=edit,
+                    )
                 )
         if not action.handover_requirements.strip():
             issues.append(
-                _("Define operational handover requirements for action %(action)s.") % {"action": action.code}
+                Issue(
+                    _("Define operational handover requirements for action %(action)s.")
+                    % {"action": action.code},
+                    url=edit,
+                )
             )
-    issues.extend(strategic_budget_issues(revision))
+    issues += [Issue(issue, url=resources) for issue in strategic_budget_issues(revision)]
     return list(dict.fromkeys(issues))
 
 
@@ -899,4 +958,12 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
     demand.triage_project = project
     demand.save()
     record_transition(demand, actor, "NEED_TRIAGE", metadata={"disposition": disposition, "reason": reason})
+    notify(
+        demand.requester,
+        key=f"planning-demand-triage:{demand.pk}:{demand.updated_at.isoformat()}",
+        title=format_lazy(gettext_lazy("Demand triaged: {value0}"), value0=demand.title),
+        message=format_lazy("{}: {}", localized_choice_label(demand, "triage"), reason),
+        link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
+        actor=actor,
+    )
     return demand

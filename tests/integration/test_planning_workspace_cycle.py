@@ -98,6 +98,23 @@ def test_open_revision_from_overview_displays_plan(client, planning_case, route,
 
 
 @pytest.mark.django_db
+def test_overview_offers_drafting_the_plan_once_the_base_is_approved(client, unit, user_factory):
+    manager, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, suffix="DRAFT")
+    _approved_foundation(cycle, manager, approver, unit)
+    strategic = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    manager.set_unusable_password()  # an SSO-style account: no local MFA enrollment
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    page = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]), {"tab": "overview"})
+    assert page.status_code == 200, page.get("Location")
+    assert page.context["draft_plan"].pk == strategic.pk
+    html = page.content.decode()
+    assert reverse("management:planning-plan-revision-create", args=[strategic.pk]) in html
+    assert "Draft the plan" in html
+
+
+@pytest.mark.django_db
 def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     manager, _, _, foundation, need, _, _ = planning_case
     # Reconstruct a collecting campaign for this transition test without replaying unrelated gates.
@@ -122,10 +139,19 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
         unit=need.unit,
         requester=manager,
         category=need.category,
-        title="Submitted without institutional objective",
+        title="Submitted with an institutional objective",
         description="Description",
         justification="Justification",
         expected_outcome="Result",
+    )
+    # The alignment is asked when sending, not only when accepting.
+    with pytest.raises(ValidationError):
+        submit_need(sent, manager)
+    source = need.institutional_alignments.first()
+    PlanningNeedAlignment.objects.create(
+        need=sent,
+        institutional_objective_version=source.institutional_objective_version,
+        rationale="Institutional contribution",
     )
     submit_need(sent, manager)
     sent.refresh_from_db()
@@ -139,12 +165,6 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
         consolidate_need_campaign(campaign, manager)
     sent.refresh_from_db()
     ensure_need_alignment_editor(manager, sent)
-    source = need.institutional_alignments.first()
-    PlanningNeedAlignment.objects.create(
-        need=sent,
-        institutional_objective_version=source.institutional_objective_version,
-        rationale="Institutional contribution",
-    )
     triage_need(sent, manager, outcome="RETURNED", reason="Complete the benefit")
     sent.refresh_from_db()
     ensure_need_campaign_collecting(campaign, need=sent)

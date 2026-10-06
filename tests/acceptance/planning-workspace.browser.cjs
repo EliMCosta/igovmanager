@@ -137,7 +137,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         }
         await area('Overview');
         const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
-        await card.getByRole('link',{name:'Revise this plan',exact:true}).click();
+        await card.getByRole('link',{name:'Draft a new revision',exact:true}).click();
         if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});
         await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Results-oriented plan',introduction:'Integrated strategy and execution',narrative_visibility:'PUBLIC',no_personnel_reason:'',no_budget_reason:''});
         const returnUrl = page.url();

@@ -136,6 +136,17 @@ def test_goals_solution_and_scope_are_submission_requirements(planning_case):
     assert any("execution scope" in issue for issue in issues)
 
 
+def test_action_without_solution_lists_every_pending_item_with_a_link(planning_case):
+    _, _, _, _, _, revision, action = planning_case
+    action.contributing_goals.clear()
+    m.PlanningAction.objects.filter(pk=action.pk).update(solution=None, goal=None, execution_scope="")
+    action.refresh_from_db()
+    issues = solutions.action_issues(action)
+    assert [issue.split()[0] for issue in issues] == ["Link", "Link", "Describe"]
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    assert {issue.url for issue in issues} == {edit}
+
+
 def test_unauthorized_user_cannot_read_or_choose_shared_solution(planning_case, user_factory):
     _, _, _, _, _, _, action = planning_case
     outsider = user_factory(role=None)

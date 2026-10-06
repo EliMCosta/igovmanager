@@ -1034,7 +1034,7 @@ def _planning_overview(*, access, section, selected_scope, today, user):
                 .filter(triage="PENDING")
                 .exclude(state__in=["SATISFIED", "WITHDRAWN"])
                 .count(),
-                "url": reverse("management:planning-value-list", args=["needs"]),
+                "url": reverse("management:planning-value-list", args=["needs"]) + "?triage=PENDING",
             }
         )
     for metric in planning_overview[2:]:

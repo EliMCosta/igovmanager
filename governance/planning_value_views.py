@@ -98,6 +98,11 @@ def workspace(request, kind="needs"):
         state = request.GET.get("state", "")
         if state:
             rows = rows.filter(state=state)
+        triage = request.GET.get("triage", "")
+        if triage:
+            rows = rows.filter(triage=triage)
+            if triage == "PENDING":  # as counted on the overview: closed demands await nothing
+                rows = rows.exclude(state__in=["SATISFIED", "WITHDRAWN"])
         cycle = request.GET.get("cycle")
         if cycle:
             try:
@@ -113,8 +118,11 @@ def workspace(request, kind="needs"):
     states = m.PlanningDemand._meta.get_field("state").choices
     selected_state = request.GET.get("state", "") if kind == "needs" else ""
     controls = [search_filter("q", _("Search"), query)]
+    triages = m.PlanningDemand._meta.get_field("triage").choices
+    selected_triage = request.GET.get("triage", "") if kind == "needs" else ""
     if kind == "needs":
         controls.append(choice_filter("state", _("Status"), selected_state, states))
+        controls.append(choice_filter("triage", _("Triage"), selected_triage, triages))
     return render(
         request,
         "management/planning_value_list.html",
@@ -131,6 +139,7 @@ def workspace(request, kind="needs"):
                 active_labels=[
                     _("search: “{value0}”").format(value0=query) if query else None,
                     dict(states).get(selected_state, selected_state),
+                    dict(triages).get(selected_triage, selected_triage),
                 ],
             ),
             "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create")
@@ -153,6 +162,21 @@ def edit(request, kind, pk=None):
         for f in model._meta.fields
         if f.editable and not f.auto_created and f.name not in {"id", "created_at", "updated_at"}
     ] + [f.name for f in model._meta.many_to_many]
+    if model is m.PlanningDemand:
+        # What is asked first, who answers for it next, optional commitments last.
+        order = [
+            "title",
+            "description",
+            "justification",
+            "expected_outcome",
+            "category",
+            "unit",
+            "owner",
+            "essential_requirements",
+            "beneficiaries",
+            "visibility",
+        ]
+        fields = order + [name for name in fields if name not in order]
     widgets = {
         f.name: forms.DateInput(attrs={"type": "date"})
         for f in model._meta.fields
@@ -215,7 +239,8 @@ def edit(request, kind, pk=None):
     form = form_class(request.POST or None, instance=instance, initial=initial)
     if kind == "needs" and not pk:
         form.instance.requester = request.user
-        form.initial.setdefault("owner", request.user.pk)
+        # model_to_dict already put owner=None in initial, so setdefault would not apply.
+        form.initial["owner"] = request.user.pk
     for name, field in list(form.fields.items()):
         if name in FIELD_LABELS:
             field.label = FIELD_LABELS[name]
@@ -240,6 +265,9 @@ def edit(request, kind, pk=None):
         if model is m.PlanningDemand:
             writers += (CapabilityCode.PLANNING_CONTRIBUTE,)
         _limit_form_units(form, request.user, *writers, action="create")
+        units = form.fields["unit"].queryset if "unit" in form.fields else None
+        if units is not None and not form.initial.get("unit") and units.count() == 1:
+            form.initial["unit"] = units.get().pk
     process_context = None
     if kind == "streams" and not pk and request.GET.get("process"):
         try:
@@ -450,6 +478,7 @@ def detail(request, kind, pk):
         if not request.user.is_superuser:
             plan_entries = plan_entries.filter(~Q(visibility="RESTRICTED") | Q(requester=request.user))
         context["plan_entries"] = plan_entries.order_by("-created_at")
+        context["next_step"] = demand_next_step(record, context["plan_entries"])
         context["benefits"] = (
             service_visible(request.user, m.ServiceBenefit)
             .filter(planning_action__needs__inventory_item=record)
@@ -467,6 +496,24 @@ def detail(request, kind, pk):
         context["stream_services"] = services.related(request.user, m.Service).filter(value_streams=record)
         context["stream_capabilities"] = record.capabilities.all()
     return render(request, "management/planning_value_detail.html", context)
+
+
+def demand_next_step(demand, plan_entries):
+    """Who acts next on the demand, in one line for its requester."""
+    if demand.state == "VERIFY":
+        owner = demand.owner.get_full_name() or demand.owner.get_username()
+        return _("Next step: %(owner)s verifies the outcome.") % {"owner": owner}
+    if demand.state == "PLANNED":
+        return _("Next step: the plan actions deliver it; then the outcome is verified.")
+    if demand.state != "OPEN":
+        return ""
+    if plan_entries:
+        return _("Next step: the planning cycle assesses the linked needs.")
+    if demand.triage == "PENDING":
+        return _("Next step: the planning managers of %(unit)s triage the demand.") % {"unit": demand.unit}
+    if demand.triage == "PLANNING":
+        return _("Next step: the planning managers propose it to a needs collection.")
+    return _("Next step: the area chosen in the triage handles it.")
 
 
 @login_required

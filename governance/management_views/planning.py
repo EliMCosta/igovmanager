@@ -1438,7 +1438,11 @@ def planning_need_action(request: HttpRequest, pk, action: str) -> HttpResponse:
         messages.success(request, gettext("Need updated."))
     except (ValidationError, ValueError) as exc:
         messages.error(request, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
-    return redirect(_planning_cycle_tab_url(request, cycle.pk, "needs", foundation=need.campaign.foundation))
+    # Back to the need card, where the error is fixed (e.g. its alignment link).
+    return redirect(
+        _planning_cycle_tab_url(request, cycle.pk, "needs", foundation=need.campaign.foundation)
+        + f"#need-{need.pk}"
+    )
 
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)

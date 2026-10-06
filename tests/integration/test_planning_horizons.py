@@ -605,8 +605,9 @@ def test_management_overview_includes_both_planning_horizons(
     assert response.status_code == 200
     metrics = {item["label"]: item for item in response.context["planning_overview"]}
     assert metrics["Approved plans"]["value"] == 2
-    assert metrics["Demands awaiting triage"]["url"] == reverse(
-        "management:planning-value-list", args=["needs"]
+    assert (
+        metrics["Demands awaiting triage"]["url"]
+        == reverse("management:planning-value-list", args=["needs"]) + "?triage=PENDING"
     )
     assert metrics["Pending authorizations"]["value"] == 2
     expected_links = {reverse("management:planning-pdca", args=[r.pk]) for r in (strategy, tactical)}

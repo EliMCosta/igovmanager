@@ -843,7 +843,9 @@ def workspace(request, cycle):
     for message in issues:
         target = getattr(message, "section", None) or "approvals"
         # "preparation"/"needs" are top-level tabs; the other sections live inside "plan".
-        destination = url(target) if target in {"preparation", "needs"} else url("plan", target)
+        destination = getattr(message, "url", None) or (
+            url(target) if target in {"preparation", "needs"} else url("plan", target)
+        )
         issue_links.append((message, destination))
     overview_pending = [
         {"message": message, "owner": cycle.owner, "url": destination} for message, destination in issue_links
@@ -974,6 +976,34 @@ def workspace(request, cycle):
         "revisions": revisions,
         "open_draft_url": open_draft_url,
         "plans": [p for p in plans if focused_plan and p.pk == focused_plan.pk],
+        # Next steps once the base is approved: draft a plan never approved, then the tactical plans.
+        "draft_plan": next(
+            (
+                p
+                for p in plans
+                if focused_plan
+                and p.pk == focused_plan.pk
+                and can_manage
+                and foundation
+                and foundation.state == PlanningFoundationState.READY
+                and not p.has_open_revision
+                and not p.current_revision_id
+                # A tactical plan details an approved strategic plan.
+                and (
+                    p.kind != ICTPlanKind.TACTICAL
+                    or any(q.kind == ICTPlanKind.STRATEGIC and q.current_revision_id for q in plans)
+                )
+            ),
+            None,
+        ),
+        "tactical_missing": bool(
+            can_manage
+            and cycle.mode == m.PlanningMode.SEPARATE
+            and focused_plan
+            and focused_plan.kind == ICTPlanKind.STRATEGIC
+            and focused_plan.current_revision_id
+            and not any(p.kind == ICTPlanKind.TACTICAL for p in plans)
+        ),
         "focused_plan": focused_plan,
         "related_plans": related_plans,
         "planning_list_url": reverse("management:planning-list")
@@ -1048,6 +1078,7 @@ def workspace(request, cycle):
         "objectives": objectives,
         "indicators": indicators,
         "disposition_rows": disposition_rows,
+        "team_editable": can_manage and cycle.team_editable(),
         "team_members": visible(
             cycle.team_memberships.filter(active=True).select_related("user", "unit"), user, cycle
         ),

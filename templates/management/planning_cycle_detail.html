@@ -77,6 +77,9 @@
 {% elif foundation.state == 'INVENTORY_REVIEW' %}
 <p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder }}.</p>
 {% module_link needs_url %}<a href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Open inventory approval" %}</a>{% endmodule_link %}
+{% elif draft_plan %}
+<p>{% translate "The planning base is approved: draft the plan from the accepted needs." %}</p>
+{% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' draft_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft the plan" %}</a>{% endmodule_link %}
 {% elif revision.state == 'REVIEW' %}
 <p>{% translate "Awaiting decision of" %} {{ revision.decision_recorder }}.</p>
 {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Open submitted draft" %}</a>{% endmodule_link %}
@@ -84,6 +87,9 @@
 <p class="text-danger">{{ issues|length }} {% blocktranslate count count=issues|length %}outstanding item{% plural %}outstanding items{% endblocktranslate %} {% translate "to submit the plan." %}</p>
 {% module_link plan_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Review pending items" %}</a>{% endmodule_link %}
 {% elif editable %}{% module_link plan_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Review and submit plan" %}</a>{% endmodule_link %}
+{% elif tactical_missing %}
+<p>{% translate "The strategic plan is approved: create the tactical plans that detail it." %}</p>
+{% module_link "management:planning-tactical-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "Create the tactical plans" %}</a>{% endmodule_link %}
 {% else %}
 <p>{% translate "See the Monitoring periods and the editorial situation in History and publication." %}</p>
 {% endif %}
@@ -115,7 +121,7 @@
       <p>{% translate "Business version" %} {{ plan.current_revision.semver }} {% translate "approved · next revision" %} {{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</p>
       {% else %}
       <p>{% translate "No version approved." %}</p>
-      {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}{% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Revise this plan" %}</a>{% endmodule_link %}{% endif %}
+      {% endif %}{% if can_manage and foundation.state == 'READY' and not plan.has_open_revision %}{% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft a new revision" %}</a>{% endmodule_link %}{% endif %}
     </section>
 {% endfor %}
 {% endif %}
@@ -123,10 +129,11 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Drafting team" %}</h2>
-    {% if can_manage %}{% module_link "management:planning-team-member-create" %}<a href="{% scope_link %}{% url 'management:planning-team-member-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Add member" %}</a>{% endmodule_link %}{% endif %}
+    {% if team_editable %}{% module_link "management:planning-team-member-create" %}<a href="{% scope_link %}{% url 'management:planning-team-member-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Add member" %}</a>{% endmodule_link %}{% endif %}
   </div>
+  <p class="text-muted">{% translate "Members draft the plan with the coordination; collaborators also send their unit's needs during the collection." %}{% if can_manage and not team_editable %} {% translate "The team can only change during the preparation of a review." %}{% endif %}</p>
   {% for member in team_members %}
-  <p>{{ member.user.get_full_name|default:member.user.username }} · {{ member.get_role_display }} · {% record_coverage member %} {% if can_manage %}{% module_link "management:planning-team-member-edit" %}<a href="{% scope_link %}{% url 'management:planning-team-member-edit' cycle.pk member.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+  <p>{{ member.user.get_full_name|default:member.user.username }} · {{ member.get_role_display }} · {% record_coverage member %} {% if team_editable %}{% module_link "management:planning-team-member-edit" %}<a href="{% scope_link %}{% url 'management:planning-team-member-edit' cycle.pk member.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
   </p>
   {% endfor %}
 </section>

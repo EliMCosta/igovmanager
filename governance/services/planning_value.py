@@ -6,7 +6,9 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F, Q, Sum
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -18,7 +20,7 @@ from core.permissions import (
     scope_queryset,
     unit_tree,
 )
-from core.review import record_transition
+from core.review import notify, record_transition
 from governance import models as m
 from governance.models import PlanningScope
 from governance.performance import MET, evaluate
@@ -378,6 +380,18 @@ def adopt_demand(actor, demand, campaign, code):
     record_transition(
         demand, actor, "PROPOSED_TO_PLAN", metadata={"need": str(need.pk), "campaign": str(campaign.pk)}
     )
+    notify(
+        demand.requester,
+        key=f"planning-demand-proposed:{need.pk}",
+        title=format_lazy(gettext_lazy("Demand proposed to planning: {value0}"), value0=demand.title),
+        message=format_lazy(
+            gettext_lazy("Registered as need {value0} in cycle {value1}."),
+            value0=need.code,
+            value1=cycle.code,
+        ),
+        link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
+        actor=actor,
+    )
     return need
 
 
@@ -621,6 +635,16 @@ def mark_plan_demands(revision):
         if demand.state == "OPEN" or demand.state == "SATISFIED" and not outcome_complete(demand):
             demand.state = "PLANNED"
             demand.save(update_fields=["state", "updated_at"])
+        if demand.state == "PLANNED":
+            notify(
+                demand.requester,
+                key=f"planning-demand-planned:{demand.pk}:{revision.pk}",
+                title=format_lazy(
+                    gettext_lazy("Demand included in an approved plan: {value0}"), value0=demand.title
+                ),
+                message=f"{revision.plan.code} — {revision.plan.title}",
+                link=reverse("management:planning-value-detail", args=["needs", demand.pk]),
+            )
 
 
 def traceability(actor, demand):

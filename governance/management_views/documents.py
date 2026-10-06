@@ -772,7 +772,7 @@ def institutional_objective_version_edit(
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Organizational Strategic Objective (organizational objective)"),
+            "title": gettext_lazy("Organizational strategic objective"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )

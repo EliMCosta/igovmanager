@@ -73,6 +73,7 @@ from governance.models import (
     PlanningDemand,
     PlanningFoundationRevision,
     PlanningFoundationState,
+    PlanningGate,
     PlanningMonitoringPeriod,
     PlanningMonitoringState,
     PlanningNeed,
@@ -931,10 +932,13 @@ def _workflow_task_candidates(
             assignment_field="decision_recorder" if group == "review" else "",
             identity=f"planning-foundation:{item.pk}",
             domain="planejamento",
+            # "<cycle> · <gate>" says which deliberation the base is heading to.
             title=format_lazy(
-                gettext_lazy("{value0} · common base {value1}"),
-                value0=f"{item.cycle.code}",
-                value1=f"{item.revision}",
+                "{} · {}",
+                item.cycle.code,
+                PlanningGate.WORK_PLAN.label
+                if item.state.startswith("PREPARATION")
+                else PlanningGate.NEEDS_INVENTORY.label,
             ),
             unit=selected_unit,
             state=state,
@@ -968,6 +972,14 @@ def _workflow_task_candidates(
             identity=f"planning-revision:{item.pk}",
             domain="planejamento",
             title=format_lazy(
+                "{} · {}",
+                item.plan.code,
+                PlanningGate.COMMITTEE_APPRAISAL.label
+                if item.state == ICTPlanRevisionState.APPRAISAL
+                else PlanningGate.FINAL_DRAFT.label,
+            )
+            if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
+            else format_lazy(
                 gettext_lazy("{value0} · revision {value1}"),
                 value0=f"{item.plan.code}",
                 value1=f"{item.revision}",
@@ -977,6 +989,10 @@ def _workflow_task_candidates(
             url=f"{reverse('management:planning-cycle-detail', args=[item.plan.cycle_id])}?tab=plan&section=approvals&revision={item.pk}",
             group=group,
             urgency=urgency,
+            # The plan should be in force when its period starts.
+            due_date=item.start_date
+            if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
+            else None,
         )
     periods = periods.filter(
         Q(state__in=[PlanningMonitoringState.REVIEW, PlanningMonitoringState.RETURNED])
@@ -1092,6 +1108,32 @@ def _workflow_task_candidates(
             group="execute",
             urgency=2,
             due_date=latest_review.next_review if latest_review else None,
+        )
+
+    # Untriaged demands wait on the planning managers of their unit (the triage permission).
+    from governance.services.planning_access import visible_demands
+
+    @cache
+    def can_triage(unit_id):
+        return has_action_capability(user, CapabilityCode.PLANNING_MANAGE, "update", unit_id=str(unit_id))
+
+    untriaged = visible_demands(user).filter(triage="PENDING", state="OPEN").select_related("unit")
+    if selected_unit is not None:
+        untriaged = untriaged.filter(unit_scope_query(selected_unit, "unit"))
+    for item in untriaged:
+        if not can_triage(item.unit_id):
+            continue
+        append(
+            source=item,
+            assignment_field="",
+            identity=f"planning-demand-triage:{item.pk}",
+            domain="planejamento",
+            title=format_lazy(gettext_lazy("Triage demand: {value0}"), value0=item.title),
+            unit=item.unit,
+            state=item.get_triage_display(),
+            url=reverse("management:planning-value-detail", args=["needs", item.pk]),
+            group="execute",
+            urgency=1,
         )
 
     publications = list(

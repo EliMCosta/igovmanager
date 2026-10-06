@@ -14,7 +14,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <div class="flex flex-wrap gap-3 mb-4">
-  {% if can_configure_authority %}<a href="{% scope_link %}{% url 'management:planning-authority' revision.plan_id %}?revision={{ revision.pk }}{% endscope_link %}">{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</a>{% else %}<span>{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</span>{% endif %}<span>{% translate "Committee" %}: {{ revision.plan.cycle.appraisal_body|default:'—' }}</span><a href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Enterprise architecture" %}</a>
+  {% if can_configure_authority %}<a href="{% scope_link %}{% url 'management:planning-authority' revision.plan_id %}?revision={{ revision.pk }}&amp;next={{ request.get_full_path|urlencode }}{% endscope_link %}">{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</a>{% else %}<span>{% translate "Final approving authority" %}: {{ revision.plan.approval_body|default:'—' }}</span>{% endif %}<span>{% translate "Committee" %}: {{ revision.plan.cycle.appraisal_body|default:'—' }}</span><a href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Enterprise architecture" %}</a>
 </div>
 <dl class="detail-grid mb-4">
   <div>
@@ -38,7 +38,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Pending items for submission" %}</h2>
   <ul>
-    {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
+    {% for issue in issues %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}

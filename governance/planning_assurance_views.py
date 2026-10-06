@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -32,9 +33,11 @@ def assessment_form(actor, *args, **kwargs):
     form_fields = {}
     selected = kwargs.get("instance")
     solution = selected.solution if selected and selected.solution_id else None
+    # A simplified analysis only details the dimensions marked applicable.
+    simplified = bool(solution and solution.analysis_level == "SIMPLIFIED")
     dimensions = (
         {k: service.DIMENSIONS[k] for k in ("capacity", "cost", "risk", "outcomes")}
-        if solution and solution.analysis_level == "SIMPLIFIED"
+        if simplified
         else service.DIMENSIONS
     )
     for key, label in dimensions.items():
@@ -44,10 +47,12 @@ def assessment_form(actor, *args, **kwargs):
         form_fields[f"{key}_conclusion"] = forms.CharField(
             label=_("Conclusion: %(dimension)s") % {"dimension": label},
             widget=forms.Textarea(attrs={"rows": 2}),
+            required=not simplified,
         )
         form_fields[f"{key}_evidence"] = forms.CharField(
             label=_("Evidence or justified non-applicability: %(dimension)s") % {"dimension": label},
             widget=forms.Textarea(attrs={"rows": 2}),
+            required=not simplified,
         )
     form = type("IntegratedAssessmentForm", (base,), form_fields)(*args, **kwargs)
     for name, label in {
@@ -84,7 +89,7 @@ def assessment_form(actor, *args, **kwargs):
     for key in dimensions:
         previous = form.instance.dimensions.get(key, {})
         for name in ("applicable", "conclusion", "evidence"):
-            form.initial[f"{key}_{name}"] = previous.get(name, True if name == "applicable" else "")
+            form.initial[f"{key}_{name}"] = previous.get(name, not simplified if name == "applicable" else "")
     return form
 
 
@@ -409,19 +414,26 @@ def authority(request, pk):
         except ValueError:
             raise Http404 from None
         revision = get_object_or_404(plan.revisions, pk=revision_pk)
-    return_url = cycle_url(
-        plan.cycle,
-        plan=plan,
-        revision=revision,
-        filters=request.GET,
-    )
+    return_url = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        return_url, {request.get_host()}, require_https=request.is_secure()
+    ) or not return_url.startswith("/"):
+        return_url = cycle_url(
+            plan.cycle,
+            plan=plan,
+            revision=revision,
+            filters=request.GET,
+        )
 
     class AuthorityForm(CommandForm):
         body = forms.ModelChoiceField(
             label=_("Final approving authority"), queryset=service.related(request.user, m.GovernanceBody)
         )
 
-    form = AuthorityForm(request.POST or None, initial={"body": plan.approval_body_id})
+    # The cycle's final-draft body is the usual authority: offer it instead of asking from scratch.
+    form = AuthorityForm(
+        request.POST or None, initial={"body": plan.approval_body_id or plan.cycle.final_body_id}
+    )
     if request.method == "POST" and form.is_valid():
         try:
             service.configure_authority(request.user, plan, form.cleaned_data["body"])
@@ -462,7 +474,7 @@ def tactical(request, pk):
             ).filter(active=True),
         )
 
-    form = TacticalForm(request.POST or None)
+    form = TacticalForm(request.POST or None, initial={"body": cycle.final_body_id})
     if request.method == "POST" and form.is_valid():
         try:
             plan = service.create_tactical_plan(request.user, cycle, **form.cleaned_data)

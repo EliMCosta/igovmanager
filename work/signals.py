@@ -148,6 +148,18 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
     if label in RESPONSIBILITY_SOURCE_MODELS:
         user_ids = set(getattr(instance, "_work_source_user_ids", set()))
         user_ids.update(_related_user_ids(instance))
+        if label == "governance.planningdemand":
+            # The unit's planning managers hold the triage task: open it and close it with the demand.
+            # ponytail: runs on every demand save; filter on triage changes if demand saves get hot.
+            from core.models import CapabilityCode
+
+            from .permissions import eligible_users
+
+            user_ids.update(
+                eligible_users(
+                    {instance.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action="update"
+                ).values_list("pk", flat=True)
+            )
         if user_ids:
             from .reconciliation import reconcile_responsibilities
 

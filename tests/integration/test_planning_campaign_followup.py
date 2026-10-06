@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
 from core.models import AuditEvent, Notification, Role
-from governance.models import PlanningNeed, PlanningNeedCampaign
+from governance.models import PlanningNeed, PlanningNeedAlignment, PlanningNeedCampaign
 from governance.services.planning import extend_need_campaign, schedule_planning_alerts, submit_need
 from tests.support.planning_workspace import add_team_member
 from tests.support.planning_workspace import planning_case as _planning_case
@@ -64,6 +64,16 @@ def test_coordinator_submits_a_need_on_behalf_of_its_requester(planning_case, us
         description="D",
         justification="J",
         expected_outcome="O",
+    )
+    # bulk_create: the fixture's inventory is consolidated; the alignment is recorded as if before it.
+    PlanningNeedAlignment.objects.bulk_create(
+        [
+            PlanningNeedAlignment(
+                need=draft,
+                institutional_objective_version=need.institutional_alignments.first().institutional_objective_version,
+                rationale="Institutional contribution",
+            )
+        ]
     )
     outsider = user_factory(role=Role.VIEWER)
     with pytest.raises((PermissionDenied, ValidationError)):

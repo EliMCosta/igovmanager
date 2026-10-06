@@ -85,6 +85,68 @@ def test_committee_and_final_authority_are_separate_gates(planning_case):
     assert set(revision.decisions.values_list("snapshot_hash", flat=True)) == {revision.content_hash}
 
 
+def test_plan_issues_link_where_each_is_fixed_and_authority_returns_there(planning_case, client):
+    from django.urls import reverse
+
+    manager, *_, revision, action = planning_case
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(approval_body=None)
+    m.PlanningAction.objects.filter(pk=action.pk).update(monitoring_method="")
+    revision.refresh_from_db()
+    issues = assurance.plan_issues(revision)
+    assert issues and all(issue.url for issue in issues)
+    monitoring = next(issue for issue in issues if "monitoring and evaluation" in issue)
+    assert monitoring.url == reverse(
+        "management:planning-content-edit", args=["action", revision.pk, action.pk]
+    )
+    authority = next(issue for issue in issues if "external authority" in issue)
+    client.force_login(manager)
+    # The cycle's final-draft body is offered, and saving returns to the approvals section.
+    body = revision.plan.cycle.final_body_id
+    assert client.get(authority.url).context["form"].initial["body"] == body
+    response = client.post(authority.url, {"body": body})
+    assert response.status_code == 302 and "section=approvals" in response.url
+
+
+def test_simplified_analysis_details_only_applicable_dimensions(planning_case):
+    from governance.planning_assurance_views import assessment_form
+
+    manager, *_, action = planning_case
+    m.PlanningSolution.objects.filter(pk=action.solution_id).update(analysis_level="SIMPLIFIED")
+    assessment = m.PlanningSolutionAssessment.objects.get(solution=action.solution_id)
+    blank = m.PlanningSolutionAssessment(plan_revision=assessment.plan_revision, solution=assessment.solution)
+    form = assessment_form(manager, instance=blank)
+    assert form.initial["cost_applicable"] is False and not form.fields["cost_conclusion"].required
+    dimensions = {
+        key: {"applicable": False, "conclusion": "", "evidence": ""}
+        for key in ("capacity", "cost", "risk", "outcomes")
+    }
+    m.PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(dimensions=dimensions)
+    assessment = m.PlanningSolutionAssessment.objects.get(pk=assessment.pk)
+    assert not any("applicability" in issue for issue in assurance.assessment_issues(assessment))
+    dimensions["cost"]["applicable"] = True
+    m.PlanningSolutionAssessment.objects.filter(pk=assessment.pk).update(dimensions=dimensions)
+    assessment = m.PlanningSolutionAssessment.objects.get(pk=assessment.pk)
+    assert any("Lifecycle costs" in issue for issue in assurance.assessment_issues(assessment))
+
+
+def test_deliberation_task_names_the_gate_and_final_stage_notifies_the_recorder(planning_case):
+    from core.models import Notification
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    manager, approver, *_ = planning_case
+    revision, _ = prepared(planning_case)
+    planning.submit_plan_revision(revision, manager, approver)
+    tasks = collect_open_responsibilities(approver, include_internal=True)["tasks"]
+    task = next(item for item in tasks if item["_key"].endswith(f"planning-revision:{revision.pk}"))
+    assert str(task["title"]) == f"{revision.plan.code} · Committee appraisal"
+    assert task["due_date"] == revision.start_date
+    planning.decide_plan_revision(revision, approver, **_decision("DECISION"))
+    # The same recorder deliberates the final draft: it is still told of the new stage.
+    assert Notification.objects.filter(
+        recipient=approver, dedup_key__startswith=f"planning-plan-stage:{revision.pk}:REVIEW:"
+    ).exists()
+
+
 def test_study_allowed_but_selection_requires_approved_scope(planning_case):
     manager, _, _, _, need, _, _ = planning_case
     procurement = value.save_record(

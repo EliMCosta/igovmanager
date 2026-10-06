@@ -4,9 +4,11 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from core.issues import Issue
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability
 from core.review import record_transition
@@ -217,23 +219,33 @@ def select_option(actor, solution, option, reason):
 
 
 def action_issues(action):
+    """Every pending item of the action at once, each linked to the page that fixes it."""
+    edit = reverse("management:planning-content-edit", args=["action", action.plan_revision_id, action.pk])
     issues = []
-    if not action.solution_id:
-        return [_("Link action %(code)s to a chosen solution.") % {"code": action.code}]
-    solution = action.solution
-    if solution.plan_revision_id != action.plan_revision_id:
-        issues.append(_("The action and solution must belong to the same revision."))
-    if solution.state != "SELECTED" or not solution.selected_option_id:
-        issues.append(_("Select the solution before consolidating its actions."))
-    if action.needs.exclude(pk__in=solution.needs.values("pk")).exists():
-        issues.append(_("An action can only address needs of its solution."))
+    solution = action.solution if action.solution_id else None
+    if solution is None:
+        issues.append(
+            Issue(_("Link action %(code)s to a chosen solution.") % {"code": action.code}, url=edit)
+        )
+    else:
+        if solution.plan_revision_id != action.plan_revision_id:
+            issues.append(Issue(_("The action and solution must belong to the same revision."), url=edit))
+        if solution.state != "SELECTED" or not solution.selected_option_id:
+            issues.append(
+                Issue(
+                    _("Select the solution before consolidating its actions."),
+                    url=reverse("management:planning-value-detail", args=["solutions", solution.pk]),
+                )
+            )
+        if action.needs.exclude(pk__in=solution.needs.values("pk")).exists():
+            issues.append(Issue(_("An action can only address needs of its solution."), url=edit))
     goals = set(action.contributing_goals.values_list("pk", flat=True))
     if action.goal_id:
         goals.add(action.goal_id)
-    if not goals or goals - set(solution.goals.values_list("pk", flat=True)):
-        issues.append(_("Link the action to measurable goals of its solution."))
+    if not goals or (solution and goals - set(solution.goals.values_list("pk", flat=True))):
+        issues.append(Issue(_("Link the action to measurable goals of its solution."), url=edit))
     if not action.execution_scope.strip():
-        issues.append(_("Describe the authorized execution scope."))
+        issues.append(Issue(_("Describe the authorized execution scope."), url=edit))
     return issues
 
 
@@ -270,47 +282,54 @@ def save_action(actor, instance, values):
 
 
 def plan_issues(revision):
-    from governance.services.planning_assurance import assessment_issues
-
     issues = []
     for solution in m.PlanningSolution.objects.filter(plan_revision=revision):
-        if not solution.selected_option_id or solution.state != "SELECTED":
-            issues.append(_("Select solution %(code)s with a documented decision.") % {"code": solution.code})
-            continue
-        issues.extend(choice_issues(solution, solution.selected_option))
-        assessment = m.PlanningSolutionAssessment.objects.filter(solution=solution).first()
-        if not assessment or assessment.option_id != solution.selected_option_id:
-            issues.append(_("The chosen alternative needs its own consolidated assessment."))
-        else:
-            issues.extend(assessment_issues(assessment, current=True))
-        if assessment:
-            option = solution.selected_option
-            estimate = (
-                option.initial_cost
-                + option.migration_cost
-                + option.retirement_cost
-                + option.annual_running_cost * assessment.comparison_years
-            )
-            budget = (
-                m.PlanningBudgetItem.objects.filter(action__solution=solution).aggregate(
-                    total=Sum("planned_amount")
-                )["total"]
-                or 0
-            )
-            if estimate != budget and not solution.reconciliation.strip():
-                issues.append(_("Explain how the alternative estimate reconciles with the action budgets."))
-        if not solution.goals.exists() or solution.goals.filter(indicator_commitments__isnull=True).exists():
-            issues.append(_("Define measurable goals for each solution."))
-        if solution.needs.exclude(planning_actions__solution=solution).exists():
-            issues.append(_("Every need included in a solution requires action coverage."))
+        url = reverse("management:planning-value-detail", args=["solutions", solution.pk])
+        issues += [Issue(issue, url=url) for issue in _solution_issues(solution)]
     for action in revision.planningactions.all():
         issues.extend(action_issues(action))
     for detail in revision.planningpersonnelactions.all():
+        url = reverse("management:planning-content-edit", args=["personnel", revision.pk, detail.pk])
         if not detail.action_id or detail.action.plan_revision_id != revision.pk:
-            issues.append(_("Link the personnel detail to an action of this plan."))
+            issues.append(Issue(_("Link the personnel detail to an action of this plan."), url=url))
         elif detail.needs.exclude(pk__in=detail.action.needs.values("pk")).exists():
-            issues.append(_("Personnel details must address needs covered by their action."))
+            issues.append(Issue(_("Personnel details must address needs covered by their action."), url=url))
     return list(dict.fromkeys(issues))
+
+
+def _solution_issues(solution):
+    from governance.services.planning_assurance import assessment_issues
+
+    issues = []
+    if not solution.selected_option_id or solution.state != "SELECTED":
+        return [_("Select solution %(code)s with a documented decision.") % {"code": solution.code}]
+    issues.extend(choice_issues(solution, solution.selected_option))
+    assessment = m.PlanningSolutionAssessment.objects.filter(solution=solution).first()
+    if not assessment or assessment.option_id != solution.selected_option_id:
+        issues.append(_("The chosen alternative needs its own consolidated assessment."))
+    else:
+        issues.extend(assessment_issues(assessment, current=True))
+    if assessment:
+        option = solution.selected_option
+        estimate = (
+            option.initial_cost
+            + option.migration_cost
+            + option.retirement_cost
+            + option.annual_running_cost * assessment.comparison_years
+        )
+        budget = (
+            m.PlanningBudgetItem.objects.filter(action__solution=solution).aggregate(
+                total=Sum("planned_amount")
+            )["total"]
+            or 0
+        )
+        if estimate != budget and not solution.reconciliation.strip():
+            issues.append(_("Explain how the alternative estimate reconciles with the action budgets."))
+    if not solution.goals.exists() or solution.goals.filter(indicator_commitments__isnull=True).exists():
+        issues.append(_("Define measurable goals for each solution."))
+    if solution.needs.exclude(planning_actions__solution=solution).exists():
+        issues.append(_("Every need included in a solution requires action coverage."))
+    return issues
 
 
 def payload(revision, *, public=False, restricted=True):

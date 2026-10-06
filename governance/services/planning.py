@@ -578,7 +578,13 @@ def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
     for kind, suffix, unit, title in expected:
         if not ICTPlan.objects.filter(cycle=cycle, kind=kind, unit=unit).exists():
             ICTPlan.objects.create(
-                cycle=cycle, kind=kind, unit=unit, code=f"{cycle.code}-{suffix}"[:60], title=title[:255]
+                cycle=cycle,
+                kind=kind,
+                unit=unit,
+                code=f"{cycle.code}-{suffix}"[:60],
+                title=title[:255],
+                # The cycle's final-draft body approves its plans unless one is configured otherwise.
+                approval_body_id=cycle.final_body_id,
             )
     if ICTPlan.objects.filter(cycle=cycle).exclude(kind__in=allowed).exists():
         raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
@@ -2298,6 +2304,18 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
         raise ValidationError(gettext("The need is not editable."))
+    # Acceptance requires it too: ask for the alignment now instead of at triage.
+    sources = PlanningGuidingDocument.objects.filter(foundation=need.campaign.foundation)
+    alignments = need.institutional_alignments.all()
+    if (
+        not alignments.exists()
+        or alignments.exclude(
+            institutional_objective_version__document_revision_id__in=sources.values("document_revision_id")
+        ).exists()
+    ):
+        raise ValidationError(
+            gettext("Link the need to an organizational objective of this cycle before sending it.")
+        )
     ensure_inventory_entry(need)
     need.state = PlanningNeedState.SUBMITTED
     submission_time = timezone.now()
@@ -3687,7 +3705,8 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
         recorder,
         key=f"planning-plan-submit:{revision.pk}:{revision.submitted_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("draft awaiting deliberation: {value0}"), value0=f"{revision.plan.code}"
+            gettext_lazy("draft awaiting deliberation: {value0}"),
+            value0=format_lazy("{} · {}", revision.plan.code, PlanningGate.COMMITTEE_APPRAISAL.label),
         ),
         message=format_lazy(
             gettext_lazy("{value0} submitted revision {value1}."),
@@ -3794,19 +3813,21 @@ def decide_plan_revision(
             revision.decision_recorder = final_recorder
         revision.state = ICTPlanRevisionState.REVIEW
         revision.save(update_fields=["state", "decision_recorder", "updated_at"])
-        if revision.decision_recorder_id != actor.pk:
-            notify(
-                revision.decision_recorder,
-                key=(
-                    f"planning-plan-stage:{revision.pk}:{revision.state}:"
-                    f"{revision.decision_recorder_id}:{decision.pk}"
-                ),
-                title=format_lazy(
-                    gettext_lazy("draft awaiting deliberation: {value0}"), value0=f"{revision.plan.code}"
-                ),
-                message=revision.get_state_display(),
-                link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
-            )
+        # The final approval is a separate deliberation, often days later: tell its recorder,
+        # even when the same person recorded the appraisal.
+        notify(
+            revision.decision_recorder,
+            key=(
+                f"planning-plan-stage:{revision.pk}:{revision.state}:"
+                f"{revision.decision_recorder_id}:{decision.pk}"
+            ),
+            title=format_lazy(
+                gettext_lazy("draft awaiting deliberation: {value0}"),
+                value0=format_lazy("{} · {}", revision.plan.code, PlanningGate.FINAL_DRAFT.label),
+            ),
+            message=revision.get_state_display(),
+            link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
+        )
     else:
         restricted_payload = plan_payload(revision)
         internal = plan_payload(revision, restricted=False)

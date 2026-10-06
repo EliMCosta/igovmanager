@@ -2933,7 +2933,8 @@
       "rules": [
         "Priority criterion weights total 100%; individual scores are constrained by the configured scale.",
         "Rejection, merging, return and manual ranking changes require reasons. Diagnosis changes invalidate dependent drafts. Changing scores, criteria or manual ranks after consolidation requires consolidating again.",
-        "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence."
+        "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence.",
+        "Needs are sent only when aligned with an organizational objective of the cycle; acceptance checks the alignment again."
       ],
       "measures": [
         {
@@ -3553,7 +3554,8 @@
         "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence.",
         "Annual revision clones governed content; preparation, diagnosis, strategic and tactical edits invalidate their dependent gates. Execution updates do not create plan revisions.",
         "Historical plans preserve metadata, decisions and safe artifacts without retroactively fabricating structured monitoring.",
-        "Submission enters APPRAISAL, committee approval enters REVIEW, and final approval enters APPROVED. Equivalent predecessor content can reuse both matching approved deliberations; one decision alone is insufficient."
+        "Submission enters APPRAISAL, committee approval enters REVIEW, and final approval enters APPROVED. Equivalent predecessor content can reuse both matching approved deliberations; one decision alone is insufficient.",
+        "New plans take the cycle's final-draft body as approving authority. Each deliberation stage notifies its recorder."
       ],
       "measures": [
         {
@@ -4132,7 +4134,8 @@
         "Internal decision recorders need planning approval authority, body membership and independence from the submitter. External-decision mode instead requires scoped planning management authority to record the external evidence.",
         "Annual revision clones governed content; preparation, diagnosis, strategic and tactical edits invalidate their dependent gates. Execution updates do not create plan revisions.",
         "Historical plans preserve metadata, decisions and safe artifacts without retroactively fabricating structured monitoring.",
-        "Submission enters APPRAISAL, committee approval enters REVIEW, and final approval enters APPROVED. Equivalent predecessor content can reuse both matching approved deliberations; one decision alone is insufficient."
+        "Submission enters APPRAISAL, committee approval enters REVIEW, and final approval enters APPROVED. Equivalent predecessor content can reuse both matching approved deliberations; one decision alone is insufficient.",
+        "New plans take the cycle's final-draft body as approving authority. Each deliberation stage notifies its recorder."
       ],
       "measures": [
         {
@@ -4658,7 +4661,8 @@
       ],
       "rules": [
         "Need transitions and option selection preserve scope and source lineage. Result reviews use approved measurement evidence.",
-        "Selecting an option is distinct from plan approval and execution authorization."
+        "Selecting an option is distinct from plan approval and execution authorization.",
+        "Open untriaged demands become a task for the unit's planning managers. The requester is notified of the triage, the proposal to a collection and the plan approval."
       ],
       "measures": [
         {
@@ -5237,7 +5241,8 @@
       ],
       "rules": [
         "Assessment evidence has scoped access. Changes to source definitions can make prior assurance stale.",
-        "Procurement and resource validation must pass before the dependent governed action can proceed."
+        "Procurement and resource validation must pass before the dependent governed action can proceed.",
+        "A simplified analysis details only the dimensions marked applicable; a complete one justifies every dimension."
       ],
       "measures": [
         {

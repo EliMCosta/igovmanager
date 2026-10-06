@@ -39177,3 +39177,79 @@ msgstr "Peça a: %(names)s."
 
 msgid "no access"
 msgstr "sem acesso"
+
+msgid "The planning base is approved: draft the plan from the accepted needs."
+msgstr "A base do planejamento foi aprovada: elabore a minuta do plano a partir das necessidades aceitas."
+
+msgid "Draft the plan"
+msgstr "Elaborar minuta do plano"
+
+msgid "The strategic plan is approved: create the tactical plans that detail it."
+msgstr "O plano estratégico foi aprovado: crie os planos táticos que o detalham."
+
+msgid "Create the tactical plans"
+msgstr "Criar planos táticos"
+
+msgid "Draft a new revision"
+msgstr "Elaborar nova revisão"
+
+msgid "Create the campaign to collect the needs of the units."
+msgstr "Crie a campanha para coletar as necessidades das unidades."
+
+msgid "No needs collection campaign in this planning base."
+msgstr "Não há campanha de coleta de necessidades nesta base do planejamento."
+
+msgid "Members draft the plan with the coordination; collaborators also send their unit's needs during the collection."
+msgstr "Integrantes elaboram o plano com a coordenação; colaboradores também enviam as necessidades da sua unidade durante a coleta."
+
+msgid "Organizational strategic objective"
+msgstr "Objetivo estratégico organizacional"
+
+msgid "Link the need to an organizational objective of this cycle before sending it."
+msgstr "Vincule a necessidade a um objetivo organizacional deste ciclo antes de enviá-la."
+
+#, python-brace-format
+msgid "Triage demand: {value0}"
+msgstr "Triar demanda: {value0}"
+
+#, python-brace-format
+msgid "Demand triaged: {value0}"
+msgstr "Demanda triada: {value0}"
+
+#, python-brace-format
+msgid "Demand proposed to planning: {value0}"
+msgstr "Demanda proposta ao planejamento: {value0}"
+
+#, python-brace-format
+msgid "Registered as need {value0} in cycle {value1}."
+msgstr "Registrada como necessidade {value0} no ciclo {value1}."
+
+#, python-brace-format
+msgid "Demand included in an approved plan: {value0}"
+msgstr "Demanda incluída em plano aprovado: {value0}"
+
+#, python-format
+msgid "Next step: %(owner)s verifies the outcome."
+msgstr "Próximo passo: %(owner)s verifica o resultado."
+
+msgid "Next step: the plan actions deliver it; then the outcome is verified."
+msgstr "Próximo passo: as ações do plano a entregam; depois o resultado é verificado."
+
+msgid "Next step: the planning cycle assesses the linked needs."
+msgstr "Próximo passo: o ciclo de planejamento avalia as necessidades vinculadas."
+
+#, python-format
+msgid "Next step: the planning managers of %(unit)s triage the demand."
+msgstr "Próximo passo: os gestores de planejamento de %(unit)s fazem a triagem da demanda."
+
+msgid "Next step: the planning managers propose it to a needs collection."
+msgstr "Próximo passo: os gestores de planejamento a propõem a uma coleta de necessidades."
+
+msgid "Next step: the area chosen in the triage handles it."
+msgstr "Próximo passo: a área definida na triagem trata a demanda."
+
+msgid "The planning cycle has not defined a solution for the linked needs yet."
+msgstr "O ciclo de planejamento ainda não definiu uma solução para as necessidades vinculadas."
+
+msgid "No approved commitment yet for the linked needs."
+msgstr "Ainda não há compromisso aprovado para as necessidades vinculadas."

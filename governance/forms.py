@@ -2372,9 +2372,7 @@ class ICTObjectiveAlignmentForm(StyledModelForm):
             "sort_order",
         ]
         labels = {
-            "institutional_objective_version": gettext_lazy(
-                "Organizational Strategic Objective (organizational objective)"
-            ),
+            "institutional_objective_version": gettext_lazy("Organizational strategic objective"),
             "contribution": gettext_lazy(
                 "Contribution of the IT strategic objective to the organizational objective"
             ),
@@ -2397,9 +2395,7 @@ class PlanningNeedAlignmentForm(StyledModelForm):
         model = PlanningNeedAlignment
         fields = ["institutional_objective_version", "rationale", "visibility"]
         labels = {
-            "institutional_objective_version": gettext_lazy(
-                "Organizational Strategic Objective (organizational objective)"
-            ),
+            "institutional_objective_version": gettext_lazy("Organizational strategic objective"),
             "rationale": gettext_lazy("Justification of alignment"),
             "visibility": gettext_lazy("Visibility"),
         }

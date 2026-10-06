@@ -50,8 +50,12 @@
 </div>
 {% if campaign.state == 'CLOSED' %}
 <p class="mt-4">{% translate "Closed collection. Solve triage and returns of needs sent before consolidating." %}</p>
-{% endif %}{% else %}
+{% endif %}{% elif 'PREPARATION' in foundation.state %}
 <p>{% translate "Create the campaign after approving the work plan." %}</p>
+{% elif diagnosis_editable %}
+<p>{% translate "Create the campaign to collect the needs of the units." %}</p>
+{% else %}
+<p>{% translate "No needs collection campaign in this planning base." %}</p>
 {% endif %}
 </section>
 <section class="panel mb-4">
@@ -108,7 +112,7 @@
 <p>{{ alignment.institutional_objective_version }} — {{ alignment.rationale }} {% if need.ui_can_align %}{% module_link "management:planning-need-alignment-edit" %}<a href="{% scope_link %}{% url 'management:planning-need-alignment-edit' need.pk alignment.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% module_link "management:planning-need-alignment-delete" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-need-alignment-delete' alignment.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet ui-button-small text-danger" data-confirm="{% translate "Remove link?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
 </p>
 {% empty %}
-<p>{% translate "The team must complete the alignment before accepting the need." %}</p>
+<p>{% if need.state == 'DRAFT' or need.state == 'RETURNED' %}{% translate "Link the need to an organizational objective of this cycle before sending it." %}{% else %}{% translate "The team must complete the alignment before accepting the need." %}{% endif %}</p>
 {% endfor %}
 {% if can_manage and need.state == 'SUBMITTED' or need.ui_can_retriage %}{% module_link "management:planning-need-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-need-action' need.pk 'accept' %}?{{ planning_context_query }}{% endscope_link %}" class="mt-2">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Accept in Inventory" %}</button></form>{% endmodule_link %}
 <div class="grid grid-cols-12 gap-4 mt-1">

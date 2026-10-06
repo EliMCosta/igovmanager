@@ -344,6 +344,19 @@ class PlanningCycle(TimeStampedUUIDModel):
         self.clean()
         super().save(*args, **kwargs)
 
+    def team_editable(self) -> bool:
+        """The team changes only while the work plan of the open review is in preparation."""
+        foundation = (
+            self.foundation_revisions.exclude(state=PlanningFoundationState.READY)
+            .order_by("-revision")
+            .first()
+            or self.current_foundation
+        )
+        return foundation is None or foundation.state in {
+            PlanningFoundationState.PREPARATION_DRAFT,
+            PlanningFoundationState.PREPARATION_RETURNED,
+        }
+
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
 
@@ -396,17 +409,7 @@ class PlanningTeamMember(TimeStampedUUIDModel):
                 raise ValidationError({"unit": gettext("The unit must be covered by the cycle.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        foundation = (
-            self.cycle.foundation_revisions.exclude(state=PlanningFoundationState.READY)
-            .order_by("-revision")
-            .first()
-        )
-        if foundation is None:
-            foundation = self.cycle.current_foundation
-        if foundation and foundation.state not in {
-            PlanningFoundationState.PREPARATION_DRAFT,
-            PlanningFoundationState.PREPARATION_RETURNED,
-        }:
+        if not self.cycle.team_editable():
             previous = type(self).objects.filter(pk=self.pk).first() if self.pk else None
             document_fields = ("user_id", "role", "unit_id", "active", "visibility")
             if previous is None or any(
@@ -494,9 +497,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
     previous_plan_results = models.TextField(
         blank=True, verbose_name=gettext_lazy("Results of the previous plan")
     )
-    ict_organization = models.TextField(
-        blank=True, verbose_name=gettext_lazy("IT organization and capacity")
-    )
+    ict_organization = models.TextField(blank=True, verbose_name=gettext_lazy("IT organization and capacity"))
     execution_capacity = models.TextField(blank=True, verbose_name=gettext_lazy("Execution capacity"))
     diagnosis_visibility = models.CharField(
         max_length=12,

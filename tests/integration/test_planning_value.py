@@ -152,6 +152,43 @@ def test_result_requires_approved_relevant_measurement_and_accountable_owner(pla
         review.delete()
 
 
+def test_untriaged_demand_is_a_manager_task_and_triage_notifies_the_requester(planning_case, user_factory):
+    from core.models import Notification
+    from governance.services import planning_assurance
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    manager, *_, need, _, _ = planning_case
+    requester = user_factory(role=None)
+    item = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=manager,
+        requester=requester,
+        title="Untriaged demand",
+        category=need.category,
+        description="Slow service",
+        justification="Citizen access",
+        expected_outcome="Faster service",
+    )
+    key = f"planning-demand-triage:{item.pk}"
+
+    def triage_tasks():
+        tasks = collect_open_responsibilities(manager, include_internal=True)["tasks"]
+        return [task for task in tasks if task["_key"].endswith(key)]
+
+    assert triage_tasks()
+    planning_assurance.triage(manager, item, "DEFERRED", "Next budget year")
+    assert not triage_tasks()
+    assert Notification.objects.filter(recipient=requester, dedup_key__startswith=key).exists()
+
+
+def test_new_demand_form_prefills_owner_and_asks_the_title_first(client, planning_case):
+    manager = planning_case[0]
+    client.force_login(manager)
+    form = client.get(reverse("management:planning-value-create", args=["needs"])).context["form"]
+    assert form.initial["owner"] == manager.pk
+    assert list(form.fields)[0] == "title"
+
+
 def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
     from work.models import Task
 
@@ -161,7 +198,8 @@ def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     item.state = "VERIFY"
     item.save()
-    task = Task.objects.get(source_type="governance", source_object_id=str(item.pk))
+    # The demand also had a triage task while open; the verification task is the owner's.
+    task = Task.objects.get(source_type="governance", source_object_id=str(item.pk), assignee__isnull=False)
     assert task.assignee_id == actor.pk
     assert task.due_date is None
 
