@@ -797,3 +797,97 @@ def test_renewal_window_migration_moves_start_and_deadline_together():
     # A customized start keeps the old deadline instead of ending up before the new one.
     assert (settings.start_renewal_days, settings.urgent_renewal_days) == (150, 120)
     assert settings.alert_days == migration.NEW["alert_days"]
+
+
+@pytest.mark.django_db
+def test_new_contract_page_links_its_gaps_and_closes_in_a_dialog(client, contract, user_factory):
+    from governance.models import ContractObligation
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    ContractObligation.objects.create(
+        contract=contract, title="Monthly report", description="Monthly delivery."
+    )
+    client.force_login(manager)
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    html = response.content.decode()
+    action = response.context["next_action"]
+    assert action["step"] == 1
+    assert {issue.url for issue in action["items"]} == {
+        reverse("management:instrument-create", args=[contract.pk]),
+        reverse("management:assignment-create", args=[contract.pk]),
+    }
+    assert 'aria-label="Add instrument"' in html
+    dialog = html[html.index('<dialog class="ui-dialog" id="contract-close-dialog"') :]
+    dialog = dialog[: dialog.index("</dialog>")]
+    # The only target is implied, and the warnings sit where the closing is confirmed.
+    assert '<input type="hidden" name="target" value="CLOSED">' in dialog and 'type="radio"' not in dialog
+    assert "#contract-obligations" in dialog
+    assert html.count("#contract-obligations") == 1  # not expired: no warning outside the dialog
+
+
+@pytest.mark.django_db
+def test_renewal_form_offers_the_assessment_plain_decisions_and_a_localized_score(
+    client, contract, user_factory
+):
+    from django.utils import translation
+
+    from governance.forms import ContractForm
+    from governance.models import SupplierEvaluation
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    today = timezone.localdate()
+    evaluation = SupplierEvaluation.objects.create(
+        supplier=contract.supplier,
+        unit=contract.unit,
+        contract=contract,
+        evaluator=actor,
+        period_start=today - timedelta(days=180),
+        period_end=today,
+        quality_score=4,
+        timeliness_score=4,
+        support_score=4,
+        compliance_score=4,
+        state="APPROVED",
+        approved_by=actor,
+    )
+    with translation.override("pt-br"):
+        form = ContractForm(instance=contract)
+        assert "4,0" in form.fields["renewal_evaluation"].label_from_instance(evaluation)
+    assert f"{reverse('management:supplier-evaluation-create')}?contract={contract.pk}" in str(
+        form.fields["renewal_evaluation"].help_text
+    )
+    from tests.support.client import without_analysis
+
+    client.force_login(actor)
+    link = without_analysis(str(form.fields["renewal_evaluation"].help_text).split('"')[1]).replace(
+        "&amp;", "&"
+    )
+    # The link opens the evaluation form already pointing at this contract.
+    assert client.get(link).context["form"]["contract"].value() == str(contract.pk)
+    assert [value for value, _label in form.fields["renewal_decision"].choices] == [
+        Decision.UNDECIDED,
+        Decision.RENEW,
+        Decision.NEW_PROCUREMENT,
+        Decision.WILL_NOT_RENEW,
+    ]
+
+
+@pytest.mark.django_db
+def test_instrument_list_shows_what_each_instrument_changed_in_the_global_value(
+    client, contract, user_factory
+):
+    today = timezone.localdate()
+    for sequence, value in ((0, "100.00"), (1, "150.00")):
+        ContractInstrument.objects.create(
+            contract=contract,
+            instrument_type=InstrumentType.ADDENDUM if sequence else InstrumentType.ORIGINAL,
+            sequence=sequence,
+            start_date=today + timedelta(days=sequence),
+            end_date=today + timedelta(days=365),
+            value=Decimal(value),
+        )
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit))
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    addendum = next(item for item in response.context["contract"].instruments.all() if item.sequence)
+    assert (addendum.previous_value, addendum.value_delta) == (Decimal("100.00"), Decimal("50.00"))
+    assert " → " in response.content.decode()

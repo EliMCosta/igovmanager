@@ -10,6 +10,7 @@
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span>
       <span class="ui-chip">{% translate "· last editor:" %} {{ publication.updated_by }}</span>
+      {% if source_url %}{% module_link source_url %}<a class="ui-chip" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>
   <div class="page-header-actions">
@@ -30,7 +31,13 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% if publication.return_reason %}
+{% if source_changed %}
+<div class="ui-alert ui-alert-warning" role="status">
+  <strong>{% translate "Source changed since this draft was prepared." %}</strong>
+  {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}" class="inline">{% csrf_token %}<button class="ui-button ui-button-secondary ui-button-small">{% translate "Update draft" %}</button></form>{% endmodule_link %}{% endif %}
+</div>
+{% endif %}
+{% if show_return %}
 <div class="ui-alert ui-alert-warning">
   <strong>{% translate "Last return:" %}</strong> {{ publication.return_reason }}{% if publication.returned_by %} · {{ publication.returned_by.get_full_name|default:publication.returned_by.username }}{% endif %}
 </div>

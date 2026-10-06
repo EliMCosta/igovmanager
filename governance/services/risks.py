@@ -415,6 +415,30 @@ def risk_exposure_posture(risk: GovernanceRisk) -> dict:
     }
 
 
+RISK_STEPS = (gettext_lazy("Assess"), gettext_lazy("Treat"), gettext_lazy("Review"))
+
+
+def risk_next_action(risk: GovernanceRisk) -> dict:
+    """What the risk owner does next, for the workflow block on the risk page."""
+    from core.forms import person_label
+    from core.localization import format_date
+
+    owner = person_label(risk.owner)
+    if risk.status == RiskStatus.OPEN:
+        return {"action": gettext("Assess the risk and choose the response"), "responsible": owner, "step": 1}
+    if risk.status == RiskStatus.TREATING:
+        action = (
+            gettext("Carry out the treatment by {value0}").format(value0=format_date(risk.due_date))
+            if risk.due_date
+            else gettext("Carry out the treatment")
+        )
+        return {"action": action, "responsible": owner, "step": 2}
+    if risk.status == RiskStatus.MONITORING:
+        action = gettext("Review the risk by {value0}").format(value0=format_date(risk.next_review))
+        return {"action": action, "responsible": owner, "step": 3}
+    return {"action": gettext("Risk closed"), "responsible": owner, "step": 4}
+
+
 @transaction.atomic
 def schedule_risk_reviews() -> dict:
     today = timezone.localdate()

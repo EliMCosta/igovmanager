@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from itertools import groupby
+from urllib.parse import urlencode
 from uuid import UUID
 from zoneinfo import available_timezones
 
@@ -10,7 +11,8 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
-from django.utils.formats import date_format
+from django.utils.formats import date_format, number_format
+from django.utils.html import format_html
 from django.utils.translation import get_language, gettext, gettext_lazy
 
 from compliance.models import ProgramControl, SCFControl
@@ -1435,18 +1437,27 @@ class ContractForm(StyledModelForm):
         evaluation.label_from_instance = lambda item: gettext("{value0} to {value1} · score {value2}").format(
             value0=date_format(item.period_start, "SHORT_DATE_FORMAT"),
             value1=date_format(item.period_end, "SHORT_DATE_FORMAT"),
-            value2=f"{item.overall_score:.1f}",
+            value2=number_format(item.overall_score, 1),
         )
+        if not self.instance._state.adding:
+            # The decision rests on an approved evaluation: offer the way to start one.
+            evaluation.help_text = format_html(
+                '<a href="{}?{}">{}</a>',
+                reverse("management:supplier-evaluation-create"),
+                urlencode(
+                    {
+                        "contract": self.instance.pk,
+                        "supplier": self.instance.supplier_id,
+                        "unit": self.instance.unit_id,
+                    }
+                ),
+                gettext("Create an assessment of this contract"),
+            )
         self.fields["renewal_decision"].choices = [
             (ContractRenewalDecision.UNDECIDED, ContractRenewalDecision.UNDECIDED.label),
             (ContractRenewalDecision.RENEW, ContractRenewalDecision.RENEW.label),
-            (
-                gettext("Will not renew"),
-                [
-                    (ContractRenewalDecision.NEW_PROCUREMENT, gettext("With new procurement")),
-                    (ContractRenewalDecision.WILL_NOT_RENEW, gettext("Without new procurement")),
-                ],
-            ),
+            (ContractRenewalDecision.NEW_PROCUREMENT, gettext("Do not renew – new procurement")),
+            (ContractRenewalDecision.WILL_NOT_RENEW, gettext("Do not renew – no new procurement")),
         ]
         if not self.instance._state.adding and self.instance.procurement_lots.exists():
             signed = self.instance.instruments.filter(
@@ -1480,12 +1491,14 @@ class ContractInstrumentForm(StyledModelForm):
         },
     )
 
-    field_labels = {"value": gettext_lazy("Amount")}
+    field_labels = {"value": gettext_lazy("Global contract value after this instrument")}
     field_descriptions = {
         "end_date": gettext_lazy(
             "The term of validity is defined by the original contract and its addenda. Administrative changes do not change it."
         ),
-        "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
+        "value": gettext_lazy(
+            "The total contract value once this instrument applies, not the increase or decrease it brings."
+        ),
     }
 
     class Meta:

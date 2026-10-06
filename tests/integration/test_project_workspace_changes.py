@@ -150,6 +150,26 @@ def test_completing_project_rejects_pending_changes_and_notifies(project_setup):
     assert Notification.objects.filter(recipient=actor, dedup_key=f"work:change:{change.pk}:decided").exists()
 
 
+def test_project_close_lists_every_blocker_with_its_link(project_setup, client):
+    actor, project = project_setup
+    charter = save_resource(
+        actor=actor,
+        project=project,
+        kind="charter",
+        values={"justification": "Need", "scope": "Scope", "sponsor": "Board", "success_criteria": "Done"},
+    )
+    milestone = task_for(actor, project, "Go-live", structure_type="MILESTONE", due_date=timezone.localdate())
+    with pytest.raises(ValidationError) as error:
+        transition_project(actor=actor, project=project, target_status="COMPLETED")
+    # The closing term and the milestone are reported together, not one after the other.
+    assert len(error.value.messages) == 2 and "Go-live" in error.value.messages[1]
+    client.force_login(actor)
+    html = client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    assert reverse("management:task-detail", args=[milestone.pk]) in html
+    assert reverse("management:project-resource-edit", args=[project.pk, "charter", charter.pk]) in html
+    assert 'aria-describedby="project-close-issues"' in html
+
+
 def test_project_change_rejects_effective_end_before_start(project_setup):
     actor, project = project_setup
     with pytest.raises(ValidationError):

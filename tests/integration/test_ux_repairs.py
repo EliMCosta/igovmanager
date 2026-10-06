@@ -292,6 +292,7 @@ def test_committed_need_explains_unrecorded_triage_without_changing_it(client, u
     client.force_login(actor)
     response = client.get(reverse("management:planning-value-detail", args=["needs", need.pk]))
     assert response.status_code == 200
+    assert response.context["next_action"]["step"] == 3  # planned: the plan actions deliver it
     body = without_analysis_html(response.content.decode())
     assert "Triage not recorded" in body and "Reassess routing" in body
     assert "does not change approved planning commitments" in body

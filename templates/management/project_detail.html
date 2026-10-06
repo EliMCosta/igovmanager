@@ -8,7 +8,11 @@
 {% include "management/_project_schedule_summary.html" %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
 
-{% if detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
+{% if show_activation %}{% include "management/_project_portfolio.html" with portfolio_issues=None %}
+<section class="panel mb-4 project-transitions">
+  <div class="project-transition-actions">{% include "management/_project_activation.html" with return_to="detail" %}</div>
+</section>
+{% elif detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
 {% if bpm_cycles %}
 <section class="panel mb-4">
   <h2>{% translate "Process improvements" %}</h2>

@@ -230,6 +230,14 @@ class ProjectForm(StyledModelForm):
         )
         self.fields["manager"].label_from_instance = person_label
         self.fields["manager"].widget.attrs["data-searchable"] = "true"
+        if (
+            not editing
+            and actor
+            and not self.initial.get("manager")
+            and self.fields["manager"].queryset.filter(pk=actor.pk).exists()
+        ):
+            # Whoever registers the project usually leads it; model_to_dict left manager=None.
+            self.initial["manager"] = actor.pk
         for name in ("products", "services"):
             self.fields[name].queryset = (
                 authorized_queryset(self.fields[name].queryset, actor).select_related("owner")

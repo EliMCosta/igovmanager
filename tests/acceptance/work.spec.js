@@ -82,8 +82,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await (await reveal(page.locator("#id_manager"))).selectOption({ label: "Acceptance Operator" });
   await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Information and Communication Technology" });
   const service = page.locator('[data-catalog-kind="services"]').filter({ hasText: "Citizen Service Portal" });
-  await (await reveal(service)).locator('summary').click();
-  await service.locator('[data-item-only]').check();
+  await (await reveal(service)).locator('[data-item-only]').check();
   await (await reveal(page.locator("#id_planned_start"))).fill(action.planned_start);
   await (await reveal(page.locator("#id_planned_end"))).fill(action.planned_end);
   await page.getByRole("button", { name: "Save", exact: true }).click();

@@ -222,10 +222,15 @@ def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
     assert task.due_date == next_review
 
 
-def test_procurement_does_not_claim_readiness_without_artifacts(planning_case):
+def test_procurement_does_not_claim_readiness_without_artifacts(planning_case, client):
     actor, _, _, _, original, _, _ = planning_case
     item = demand(actor, original.unit)
-    with pytest.raises(ValidationError):
+    client.force_login(actor)
+    create = reverse("management:planning-value-create", args=["procurements"]) + f"?need={item.pk}"
+    form = client.get(create).context["form"]
+    # Required documents are marked up front; ETP and TR become due at supplier selection.
+    assert form.fields["dfd_url"].required and not form.fields["etp_url"].required
+    with pytest.raises(ValidationError) as error:
         value.save_record(
             actor,
             m.PlanningProcurement(),
@@ -239,6 +244,7 @@ def test_procurement_does_not_claim_readiness_without_artifacts(planning_case):
                 "state": "SELECTION",
             },
         )
+    assert set(error.value.message_dict) == {"etp_url", "tr_url"}
 
 
 def test_procurement_documents_are_optional_when_the_organization_does_not_require_them(planning_case):

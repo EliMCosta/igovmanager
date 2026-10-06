@@ -111,6 +111,7 @@ from .services import (
     log_time,
     move_checklist_item,
     open_project_tasks,
+    project_close_issues,
     remove_attachment,
     remove_checklist_item,
     remove_project_member,
@@ -446,6 +447,11 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "bpm_cycles": bpm.visible(request.user).filter(deliveries__project=project) if detailed else [],
         "portfolio_rows": portfolio_rows(project, request.user) if detailed else [],
         "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
+        "planning_issues": planning_issues(project, request.user) if detailed else [],
+        # The overview offers the start where its conditions are listed, as the settings page does.
+        "show_activation": detailed
+        and project.status in {ProjectStatus.PLANNED, ProjectStatus.PAUSED}
+        and can_manage_project(request.user, project, action="execute"),
         "product_managers": project_product_managers(project, request.user) if detailed else [],
         "team_members": project_team(project, request.user) if detailed else [],
         "can_manage": can_manage_project(request.user, project),
@@ -517,6 +523,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             "portfolio_rows": portfolio_rows(project, request.user),
             "portfolio_issues": portfolio_issues(project, request.user),
             "planning_issues": planning_issues(project, request.user),
+            "close_issues": project_close_issues(project) if project.status == ProjectStatus.ACTIVE else [],
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
             "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),
@@ -551,6 +558,8 @@ def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
         messages.error(request, _validation_text(exc))
     else:
         messages.success(request, gettext("Status of updated project."))
+    if request.POST.get("return_to") == "detail":
+        return redirect("management:project-detail", pk=project.pk)
     return redirect("management:project-edit", pk=project.pk)
 
 

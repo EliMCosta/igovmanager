@@ -320,7 +320,8 @@ def test_overview_is_read_only_and_settings_has_actions(setup_project, client, u
     assert (task_url in settings) == (status not in {"COMPLETED", "CANCELLED"})
     for action in ["activate", "pause", "complete", "cancel"]:
         url = reverse("management:project-transition", args=[project.pk, action])
-        assert url not in overview
+        # The overview offers only the start, next to its conditions; the other transitions stay in settings.
+        assert (url in overview) == (action == "activate" and status in {"PLANNED", "PAUSED"})
         assert (url in settings) == (action in actions)
 
 
@@ -383,6 +384,10 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
     )
     assert 'id="project-activation-issues"' in body
     assert 'disabled aria-describedby="project-activation-issues"' in body
+    # The overview lists the same start conditions and offers the start there too.
+    overview = client.get(reverse("management:project-detail", args=[project.pk]))
+    assert [str(issue) for issue in overview.context["planning_issues"]] == [str(issue) for issue in issues]
+    assert 'disabled aria-describedby="project-activation-issues"' in overview.content.decode()
     with pytest.raises(ValidationError):
         transition_project(actor=actor, project=project, target_status="ACTIVE")
 

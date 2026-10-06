@@ -284,6 +284,12 @@ def edit(request, kind, pk=None):
             processes=[process_context.pk], unit=process_context.unit_id, owner=request.user.pk
         )
         form.fields["processes"].disabled = True
+    if kind == "procurements" and m.GovernanceSettings.load().require_procurement_documents:
+        # Mark up front what Procurement.clean demands; ETP and TR become due at supplier selection.
+        form.fields["dfd_url"].required = True
+        for name in ("etp_url", "tr_url"):
+            form.fields[name].required = form["state"].value() in {"SELECTION", "CONTRACTED"}
+            form.fields[name].help_text = _("Required from supplier selection on.")
     for parent in ("demand", "procurement"):
         if parent in form.fields:
             form.fields[parent].disabled = True
@@ -478,7 +484,8 @@ def detail(request, kind, pk):
         if not request.user.is_superuser:
             plan_entries = plan_entries.filter(~Q(visibility="RESTRICTED") | Q(requester=request.user))
         context["plan_entries"] = plan_entries.order_by("-created_at")
-        context["next_step"] = demand_next_step(record, context["plan_entries"])
+        context["next_action"] = services.demand_next_action(record, context["plan_entries"])
+        context["workflow_steps"] = services.DEMAND_STEPS
         context["benefits"] = (
             service_visible(request.user, m.ServiceBenefit)
             .filter(planning_action__needs__inventory_item=record)
@@ -496,24 +503,6 @@ def detail(request, kind, pk):
         context["stream_services"] = services.related(request.user, m.Service).filter(value_streams=record)
         context["stream_capabilities"] = record.capabilities.all()
     return render(request, "management/planning_value_detail.html", context)
-
-
-def demand_next_step(demand, plan_entries):
-    """Who acts next on the demand, in one line for its requester."""
-    if demand.state == "VERIFY":
-        owner = demand.owner.get_full_name() or demand.owner.get_username()
-        return _("Next step: %(owner)s verifies the outcome.") % {"owner": owner}
-    if demand.state == "PLANNED":
-        return _("Next step: the plan actions deliver it; then the outcome is verified.")
-    if demand.state != "OPEN":
-        return ""
-    if plan_entries:
-        return _("Next step: the planning cycle assesses the linked needs.")
-    if demand.triage == "PENDING":
-        return _("Next step: the planning managers of %(unit)s triage the demand.") % {"unit": demand.unit}
-    if demand.triage == "PLANNING":
-        return _("Next step: the planning managers propose it to a needs collection.")
-    return _("Next step: the area chosen in the triage handles it.")
 
 
 @login_required
@@ -732,10 +721,13 @@ def benefit_review(request, pk):
 @login_required
 @require_POST
 def refer(request, kind, pk):
+    started = timezone.now()
     try:
         demand = services.refer_source(request.user, kind, pk)
     except ObjectDoesNotExist as exc:
         raise Http404 from exc
+    if demand.created_at >= started:
+        messages.success(request, _("Demand registered. Review it and complete what is missing."))
     return redirect(url("needs", demand.pk))
 
 

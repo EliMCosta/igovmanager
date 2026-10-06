@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext
 
+from core.localization import format_date
 from core.models import AccessRole, Capability, RoleAssignment
 from governance import models as m
 from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem
@@ -153,9 +154,23 @@ def test_renewal_schedule_flags_uncovered_contracts_outside_the_content_hash(pla
     assert [r["contract"] for r in page.context["tactical_resources"]["renewals"]] == [ending]
     detail = client.get(reverse("management:contract-detail", args=[ending.pk]))
     assert detail.context["can_propose_need"]
-    client.post(reverse("management:planning-value-refer", args=["contract", ending.pk]))
+    response = client.post(
+        reverse("management:planning-value-refer", args=["contract", ending.pk]), follow=True
+    )
     demand = m.PlanningDemand.objects.get(source_contract=ending)
     assert demand.category == "CONTRACTING" and demand.description == "License support"
+    # What the renewal weighs comes prefilled, and the creation is confirmed.
+    ending.refresh_from_db()
+    assert (
+        ending.current_end_date
+        and format_date(ending.current_end_date) in demand.justification
+        and "77/2026" in demand.justification
+    )
+    assert [str(message) for message in response.context["messages"]]
+    # The contract now leads to that demand instead of offering to register another one.
+    detail = client.get(reverse("management:contract-detail", args=[ending.pk]))
+    assert detail.context["renewal_demand"] == demand
+    assert reverse("management:planning-value-detail", args=["needs", demand.pk]) in detail.content.decode()
     [row] = planning_tactical.renewal_schedule(revision, m.Contract.objects.all())
     assert row["covered"]
     m.PlanningDemand.objects.filter(pk=demand.pk).update(state="SATISFIED")  # an earlier renewal

@@ -26,7 +26,6 @@ FUNCTIONAL_CAPABILITIES = {
     ("contratos", "execute"): "contracts.inspection.execute",
     ("documentos-direcionadores", "execute"): "governance.guiding_documents.execute",
     ("planejamento", "execute"): "governance.planning.execute",
-    ("publicacoes", "execute"): "publication.content.execute",
     # No designated reviewer: pool task for anyone with review capability.
     ("conformidade", "review"): "compliance.programs.review",
 }

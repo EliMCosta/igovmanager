@@ -3083,7 +3083,8 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 
 .workflow-stepper {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: .4rem;
   margin: 0;
   padding: 0;
@@ -3182,7 +3183,8 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   box-shadow: var(--gov-shadow);
 }
 
-.workflow-popover .ui-label {
+.workflow-popover .ui-label,
+.workflow-dialog-form .ui-label {
   display: grid;
   gap: .4rem;
   width: 100%;
@@ -3851,7 +3853,7 @@ a.panel:focus-visible {
   }
 
   .workflow-stepper {
-    grid-template-columns: 1fr;
+    grid-auto-flow: row;
     text-align: left;
   }
 

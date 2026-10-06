@@ -313,6 +313,7 @@ def filter_contracts(queryset, actor, params, *, today=None):
 def close_contract_warnings(contract: Contract) -> list[Issue]:
     """Non-blocking warnings shown before closing a contract."""
     warnings: list[Issue] = []
+    detail = reverse("management:contract-detail", args=[contract.pk])
     pending = contract.obligations.filter(status=ObligationStatus.PENDING).count()
     if pending:
         warnings.append(
@@ -321,7 +322,8 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
                     "There is {value0} pending obligation.",
                     "There are {value0} pending obligations.",
                     pending,
-                ).format(value0=pending)
+                ).format(value0=pending),
+                url=f"{detail}#contract-obligations",
             )
         )
     open_reviews = contract.performance_reviews.exclude(
@@ -334,7 +336,8 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
                     "There is {value0} open monitoring record.",
                     "There are {value0} open monitoring records.",
                     open_reviews,
-                ).format(value0=open_reviews)
+                ).format(value0=open_reviews),
+                url=f"{detail}#contract-monitoring",
             )
         )
     committed, settled = contract.committed_amount, contract.settled_amount
@@ -343,7 +346,8 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
             Issue(
                 gettext("There is a committed amount not yet recognized of {value0}.").format(
                     value0=format_money(committed - settled)
-                )
+                ),
+                url=f"{detail}#contract-financial",
             )
         )
     unpaid = settled - contract.paid_amount
@@ -352,10 +356,78 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
             Issue(
                 gettext("There is a recognized amount not yet paid of {value0}.").format(
                     value0=format_money(unpaid)
-                )
+                ),
+                url=f"{detail}#contract-financial",
             )
         )
     return warnings
+
+
+CONTRACT_STEPS = (
+    gettext_lazy("Register"),
+    gettext_lazy("Execute"),
+    gettext_lazy("Decide renewal"),
+    pgettext_lazy("workflow stage", "Close"),
+)
+
+
+def contract_next_action(contract: Contract) -> dict:
+    """What the contract needs next; an incomplete record lists each gap with where to fill it."""
+    manager = next(
+        (
+            item.name
+            for item in contract.assignments.all()
+            if item.role == ContractAssignmentRole.MANAGER and item.is_current()
+        ),
+        None,
+    ) or gettext("Contract managers of {value0}").format(value0=contract.unit)
+    if contract.is_closed:
+        return {"action": gettext("Contract closed"), "responsible": manager, "step": 5}
+    issues = contract.quality_issues()
+    if issues:
+        targets = {
+            "instrument": (
+                gettext("Add the original instrument: {value0}"),
+                reverse("management:instrument-create", args=[contract.pk]),
+            ),
+            "assignment": (
+                gettext("Designate the responsible: {value0}"),
+                reverse("management:assignment-create", args=[contract.pk]),
+            ),
+            "record": (
+                gettext("Complete the contract data: {value0}"),
+                reverse("management:contract-edit", args=[contract.pk]),
+            ),
+            "supplier": (
+                gettext("Complete the supplier data: {value0}"),
+                reverse("management:supplier-edit", args=[contract.supplier_id])
+                if contract.supplier_id
+                else "",
+            ),
+        }
+        items = []
+        for section, (text, url) in targets.items():
+            names = [str(issue) for issue in issues if issue.section == section]
+            if names:
+                items.append(Issue(text.format(value0=", ".join(names)), url=url))
+        return {
+            "action": gettext("Complete the contract record"),
+            "responsible": manager,
+            "step": 1,
+            "items": items,
+        }
+    state = contract.renewal_state
+    if state == RenewalState.EXPIRED:
+        return {"action": gettext("Close the expired contract"), "responsible": manager, "step": 4}
+    if state in {RenewalState.START, RenewalState.URGENT}:
+        return {"action": gettext("Record the renewal decision"), "responsible": manager, "step": 3}
+    if state == RenewalState.RENEWING:
+        return {"action": gettext("Formalize the renewal instrument"), "responsible": manager, "step": 3}
+    return {
+        "action": gettext("Monitor obligations, measurements and payments"),
+        "responsible": manager,
+        "step": 2,
+    }
 
 
 def ensure_contract_open(contract: Contract) -> None:

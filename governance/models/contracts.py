@@ -205,6 +205,11 @@ class RenewalState(models.TextChoices):
     NO_RENEWAL = "NO_RENEWAL", gettext_lazy("No renewal")
 
 
+def instrument_value_order(item):
+    """The latest instrument in this order sets the contract's current value."""
+    return (item.signed_at or item.start_date or date.min, item.created_at, item.sequence)
+
+
 class Contract(TimeStampedUUIDModel):
     number = models.CharField(max_length=60, blank=True, verbose_name=gettext_lazy("Number"))
     year = models.PositiveSmallIntegerField(
@@ -385,22 +390,25 @@ class Contract(TimeStampedUUIDModel):
         return self.status == ContractStatus.CLOSED
 
     def quality_issues(self, profile=None) -> list[str]:
+        """Missing record data; each Issue's section names where it is filled in."""
+        from core.issues import Issue
+
         profile = profile or GovernanceSettings.load()
         issues: list[str] = []
         if not self.number:
-            issues.append(gettext("Contract number"))
+            issues.append(Issue(gettext("Contract number"), section="record"))
         if not self.supplier_id:
-            issues.append(gettext("supplier"))
+            issues.append(Issue(gettext("supplier"), section="record"))
         elif profile.require_tax_id and not self.supplier.tax_id:
-            issues.append(gettext("tax identifier"))
+            issues.append(Issue(gettext("tax identifier"), section="supplier"))
         if not self.unit_id:
-            issues.append(gettext("unit"))
+            issues.append(Issue(gettext("unit"), section="record"))
         if profile.require_procurement_reference and not self.procurement_process:
-            issues.append(gettext("procurement process"))
+            issues.append(Issue(gettext("procurement process"), section="record"))
         if not self.current_end_date:
-            issues.append(gettext("duration"))
+            issues.append(Issue(gettext("duration"), section="instrument"))
         if self.current_value is None:
-            issues.append(gettext("amount"))
+            issues.append(Issue(gettext("amount"), section="instrument"))
         prefetched_assignments = getattr(self, "_prefetched_objects_cache", {}).get("assignments")
         roles = (
             {assignment.role for assignment in prefetched_assignments if assignment.is_current()}
@@ -408,14 +416,14 @@ class Contract(TimeStampedUUIDModel):
             else set(self.assignments.current().values_list("role", flat=True))
         )
         if ContractAssignmentRole.MANAGER not in roles:
-            issues.append(gettext("manager"))
+            issues.append(Issue(gettext("manager"), section="assignment"))
         if profile.require_technical_reviewer and ContractAssignmentRole.INSPECTOR not in roles:
-            issues.append(gettext("technical reviewer"))
+            issues.append(Issue(gettext("technical reviewer"), section="assignment"))
         if (
             profile.require_administrative_reviewer
             and ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR not in roles
         ):
-            issues.append(gettext("Administrative reviewer"))
+            issues.append(Issue(gettext("Administrative reviewer"), section="assignment"))
         return issues
 
     def has_supplier_history(self) -> bool:
@@ -507,15 +515,7 @@ class Contract(TimeStampedUUIDModel):
         instruments = list(self.instruments.all())
         valued = [item for item in instruments if item.value is not None]
         dated = [item for item in instruments if item.end_date]
-        latest_valued = max(
-            valued,
-            key=lambda item: (
-                item.signed_at or item.start_date or date.min,
-                item.created_at,
-                item.sequence,
-            ),
-            default=None,
-        )
+        latest_valued = max(valued, key=instrument_value_order, default=None)
         self.current_value = latest_valued.value if latest_valued else None
         latest_dated = max(
             dated,

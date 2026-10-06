@@ -67,13 +67,16 @@ from governance.models import (
     MeasurementState,
     ProcurementLot,
     RenewalState,
+    instrument_value_order,
 )
 from governance.services import planning_value
 from governance.services.contracts import (
+    CONTRACT_STEPS,
     close_contract,
     close_contract_warnings,
     contract_budget_items,
     contract_budget_rows,
+    contract_next_action,
     ensure_contract_open,
     filter_contracts,
     financial_warnings,
@@ -342,6 +345,14 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     )
     _attach_contract_review_workflows(request.user, performance_reviews)
+    # Each instrument restates the global value: show what it changed from the previous one.
+    previous = None
+    for item in sorted(contract.instruments.all(), key=instrument_value_order):
+        item.value_delta = None
+        if item.value is not None:
+            if previous is not None:
+                item.previous_value, item.value_delta = previous, item.value - previous
+            previous = item.value
     return render(
         request,
         "management/contract_detail.html",
@@ -371,9 +382,15 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             "schedule": contract_schedule_context(request, contract),
             "performance_reviews": performance_reviews,
-            "quality_issues": contract.quality_issues(),
+            "next_action": contract_next_action(contract),
+            "workflow_steps": CONTRACT_STEPS,
             "can_view_supplier": can_view_supplier,
             "can_propose_need": planning_value.can_refer(request.user, contract, "source_contract"),
+            # Renewals repeat: only an open demand stands for the current one.
+            "renewal_demand": planning_value.visible_demands(request.user)
+            .filter(source_contract=contract)
+            .exclude(state__in=["SATISFIED", "WITHDRAWN"])
+            .first(),
             # The lots awarded to this contract belong to its record, with or without planning access.
             "procurement_lots": ProcurementLot.objects.filter(contract=contract).select_related(
                 "procurement"
@@ -384,6 +401,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 .values_list("pk", flat=True)
             ),
             "close_warnings": close_contract_warnings(contract) if not contract.is_closed else [],
+            "is_expired": contract.renewal_state == RenewalState.EXPIRED,
             "close_targets": [(ContractStatus.CLOSED, gettext("Close contract"), True)],
             "close_url": reverse("management:contract-close", args=[contract.pk]),
             "reopen_targets": [(ContractStatus.NORMAL, gettext("Reopen"), True)],

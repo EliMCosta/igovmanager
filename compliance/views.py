@@ -145,6 +145,7 @@ from compliance.services.evidence import (
     reuse_evidence,
 )
 from compliance.services.findings import (
+    FINDING_STEPS,
     cancel_finding_action,
     create_external_audit_report,
     create_external_finding,
@@ -152,6 +153,7 @@ from compliance.services.findings import (
     decide_deadline_extension,
     edit_finding_action,
     finding_control_choices,
+    finding_next_action,
     finding_verifications,
     link_finding_controls,
     request_deadline_extension,
@@ -3143,6 +3145,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
+            "next_action": finding_next_action(finding),
+            "workflow_steps": FINDING_STEPS,
             "verification": finding_verifications([finding])[finding.pk],
             "control_choices": finding_control_choices(finding)
             if can_coordinate_findings(request.user, finding.program, action="update")

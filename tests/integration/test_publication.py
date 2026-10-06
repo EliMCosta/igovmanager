@@ -930,3 +930,37 @@ def test_public_pages_menu_lists_published_and_hides_withdrawn(client, user_fact
     body = response.content.decode()
     assert "Page visible in the footer" in body
     assert "Page withdrawn from the footer" not in body
+
+
+@pytest.mark.django_db
+def test_publication_flags_a_changed_source_and_guides_the_editor_after_return(
+    client, contract, unit, user_factory
+):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    detail_url = reverse("management:publication-detail", args=[publication.pk])
+    client.force_login(editor)
+    page = client.get(detail_url)
+    assert page.context["source_url"] == reverse("management:contract-detail", args=[contract.pk])
+    assert not page.context["source_changed"]
+
+    Contract.objects.filter(pk=contract.pk).update(object="Infrastructure operations and support")
+    page = client.get(detail_url)
+    assert page.context["source_changed"] and page.context["can_update_draft"]
+    prepared = client.post(
+        reverse("management:publication-prepare", args=[PublicationResource.CONTRACT, contract.pk]),
+        follow=True,
+    )
+    assert [str(message) for message in prepared.context["messages"]] == ["Draft updated."]
+    assert not prepared.context["source_changed"]
+
+    submit_for_review(publication, editor, publisher)
+    return_for_revision(publication, publisher, reason="Adjust the editorial title.")
+    # The return lands in the editor's queue, as the submission landed in the publisher's.
+    queue = client.get(reverse("management:task-list"), {"domain": "publicacoes", "group": "execute"})
+    assert [item.description for item in queue.context["page"]] == ["Fix and resend"]
+    assert client.get(detail_url).context["show_return"]
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    assert not client.get(detail_url).context["show_return"]

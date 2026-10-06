@@ -411,10 +411,11 @@ class PlanningProcurement(ValidatedRecord):
         if GovernanceSettings.load().require_procurement_documents:
             if not self.dfd_url:
                 raise ValidationError({"dfd_url": _("Record the demand request document.")})
-            if self.state in {"SELECTION", "CONTRACTED"} and (not self.etp_url or not self.tr_url):
-                raise ValidationError(
-                    _("Record the business case and terms of reference before supplier selection.")
-                )
+            if self.state in {"SELECTION", "CONTRACTED"}:
+                message = _("Record the business case and terms of reference before supplier selection.")
+                missing = {name: message for name in ("etp_url", "tr_url") if not getattr(self, name)}
+                if missing:
+                    raise ValidationError(missing)
         lots = set(ProcurementLot.objects.filter(procurement_id=self.pk).values_list("state", flat=True))
         if self.state == "SELECTION" and not lots:
             raise ValidationError(_("Register at least one lot before supplier selection."))

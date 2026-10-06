@@ -64,11 +64,13 @@ from governance.models import (
 )
 from governance.services.export_registry import can_export
 from governance.services.risks import (
+    RISK_STEPS,
     approve_risk_policy,
     can_manage_risk,
     ensure_risk_treatment_owner,
     record_risk_snapshot,
     risk_control_posture,
+    risk_next_action,
     set_risk_controls,
 )
 
@@ -534,5 +536,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": scoped_findings(request.user).filter(risks=risk),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
+            "next_action": risk_next_action(risk),
+            "workflow_steps": RISK_STEPS,
         },
     )

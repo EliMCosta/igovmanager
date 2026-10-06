@@ -19,17 +19,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<section class="panel workflow-next-action mb-4" aria-labelledby="diligence-next-action">
-  <div>
-    <span class="eyebrow">{% translate "Next action" %}</span>
-    <h2 class="text-base" id="diligence-next-action">{{ next_action.action }}</h2>
-    <p class="mb-0">{% translate "Next in charge:" %} <strong>{{ next_action.responsible }}</strong>
-    </p>
-  </div>
-  <ol class="workflow-stepper" aria-label="{% translate "Stages of the stage" %}">
-    {% for label in workflow_steps %}<li{% if forloop.counter == next_action.step %} class="is-current" aria-current="step"{% elif forloop.counter < next_action.step %} class="is-complete"{% endif %}><span>{{ forloop.counter }}</span>{{ label }}</li>{% endfor %}
-  </ol>
-</section>
+{% include "management/_workflow_next_action.html" with steps=workflow_steps steps_label=_("Diligence stages") %}
 {% if diligence.overdue %}
 <div data-error-message class="ui-alert ui-alert-danger">
   <strong>{% translate "Time limit expired." %}</strong> {% translate "The answer should have been sent to" %} {{ diligence.response_due_date|date:"SHORT_DATE_FORMAT" }}.</div>

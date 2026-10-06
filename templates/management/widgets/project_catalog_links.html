@@ -1,17 +1,18 @@
 {% load i18n %}
 <div id="{{ widget.attrs.id }}" data-project-catalog-links>
   <input type="hidden" name="{{ widget.name }}_present" value="1">
-  <p class="text-sm text-muted">{% translate "Select the versions and releases this project contributes to. Products and services are linked automatically." %}</p>
+  <p class="text-sm text-muted">{% translate "Check the products and services this project develops or evolves; starting the project needs at least one. Choosing a version also links its item." %}</p>
   {% if widget.restricted %}
   <p class="ui-alert ui-alert-info" role="status">{% translate "Some existing links are managed elsewhere or outside your access. They will be preserved." %}</p>
   {% endif %}
   {% for item in widget.items %}
-  <details class="form-section" data-catalog-item="{{ item.id }}" data-catalog-kind="{{ item.kind }}"{% if item.selected %} open{% endif %}>
-    <summary>{{ item.label }} · {% if item.kind == 'products' %}{% translate "Product" %}{% else %}{% translate "Service" %}{% endif %} · {{ item.owner }}</summary>
+  <div class="form-section" data-catalog-item="{{ item.id }}" data-catalog-kind="{{ item.kind }}">
     <label class="flex items-center gap-2 py-2" for="{{ widget.attrs.id }}_item_{{ item.id }}">
-      <input class="ui-choice" type="checkbox" id="{{ widget.attrs.id }}_item_{{ item.id }}" name="{{ widget.name }}_{{ item.kind }}" value="{{ item.id }}" data-item-only{% if item.item_only %} checked{% endif %}>
-      <span>{% translate "Link this item without a version" %}</span>
+      <input class="ui-choice" type="checkbox" id="{{ widget.attrs.id }}_item_{{ item.id }}" name="{{ widget.name }}_{{ item.kind }}" value="{{ item.id }}" data-item-only{% if item.selected %} checked{% endif %}>
+      <span>{{ item.label }} · {% if item.kind == 'products' %}{% translate "Product" %}{% else %}{% translate "Service" %}{% endif %} · {{ item.owner }}</span>
     </label>
+    {% if item.versions %}<details{% if item.selected %} open{% endif %}>
+    <summary>{% translate "Versions and releases" %}</summary>
     {% for version in item.versions %}
     <div data-catalog-version class="py-2">
       <label class="flex items-center gap-2" for="{{ widget.attrs.id }}_version_{{ version.id }}">
@@ -30,10 +31,9 @@
         {% endfor %}
       </fieldset>
     </div>
-    {% empty %}
-    <p class="text-sm text-muted">{% translate "No versions available. The item can remain linked without a version." %}</p>
     {% endfor %}
-  </details>
+    </details>{% endif %}
+  </div>
   {% empty %}
   <p class="text-sm text-muted">{% translate "No catalog items available within your access." %}</p>
   {% endfor %}

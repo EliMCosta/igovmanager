@@ -27,7 +27,7 @@
 </p>
 {% endif %}
 {% if kind == 'needs' %}
-{% if next_step %}<p class="ui-alert ui-alert-info">{{ next_step }}</p>{% endif %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {% if record.state == 'PLANNED' %}
 <p class="ui-alert ui-alert-info">
   {% if record.triage == 'PENDING' %}{% translate "This demand has a planning commitment, but no separate triage decision was recorded." %} {% endif %}{% translate "Routing and delivery status are separate. Reassessing routing does not change approved planning commitments shown below." %}</p>

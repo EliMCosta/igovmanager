@@ -515,6 +515,30 @@ def open_project_tasks(project: Project):
     )
 
 
+def project_close_issues(project: Project) -> list:
+    """Everything that blocks completing the project at once, each linked to where it is resolved."""
+    from core.issues import Issue
+
+    issues = []
+    charter = getattr(project, "charter", None)
+    if charter and not (charter.acceptance.strip() and charter.lessons_learned.strip()):
+        issues.append(
+            Issue(
+                gettext("Register the accepted and lessons learned at the closing term."),
+                url=reverse("management:project-resource-edit", args=[project.pk, "charter", charter.pk]),
+            )
+        )
+    # Leaf tasks include milestones, which the task lists do not show: link each one directly.
+    issues.extend(
+        Issue(
+            gettext("Close the task: {value0}").format(value0=task.title),
+            url=reverse("management:task-detail", args=[task.pk]),
+        )
+        for task in open_project_tasks(project)
+    )
+    return issues
+
+
 def _task_titles(tasks, limit: int = 5) -> str:
     titles = [task.title for task in tasks[: limit + 1]]
     text = ", ".join(titles[:limit])
@@ -566,10 +590,8 @@ def transition_project(
         from .project_configuration import require_portfolio_ready
 
         require_portfolio_ready(project, actor)
-    if target_status == ProjectStatus.COMPLETED:
-        charter = getattr(project, "charter", None)
-        if charter and not (charter.acceptance.strip() and charter.lessons_learned.strip()):
-            raise ValidationError(gettext("Register the accepted and lessons learned at the closing term."))
+    if target_status == ProjectStatus.COMPLETED and (issues := project_close_issues(project)):
+        raise ValidationError(issues)
     reopening = project.status == ProjectStatus.COMPLETED and target_status == ProjectStatus.ACTIVE
     if target_status not in PROJECT_TRANSITIONS.get(project.status, set()):
         raise ValidationError(gettext("Invalid project transition."))

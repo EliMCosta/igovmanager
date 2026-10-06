@@ -256,7 +256,13 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied(gettext("Only editable evaluations can be changed."))
         if evaluation.evaluator_id != request.user.pk:
             raise PermissionDenied(gettext("Only the responsible evaluator can change the evaluation."))
-    form = SupplierEvaluationForm(request.POST or None, instance=evaluation)
+    # "Create an assessment of this contract" arrives with the contract, supplier and unit.
+    initial = (
+        {}
+        if evaluation
+        else {k: request.GET[k] for k in ("contract", "supplier", "unit") if k in request.GET}
+    )
+    form = SupplierEvaluationForm(request.POST or None, instance=evaluation, initial=initial)
     form.fields["contract"].queryset = scope_queryset(
         Contract.objects.select_related("supplier"), request.user
     ).order_by("-year", "number")

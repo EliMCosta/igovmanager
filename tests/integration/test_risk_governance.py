@@ -272,3 +272,8 @@ def test_risk_detail_hides_refer_button_without_planning_access(client, unit, us
     response = client.get(reverse("management:risk-detail", args=[risk.pk]))
     assert response.status_code == 200
     assert b"Register as a demand" in response.content
+    # The owner is named as who acts next, with the stage of the risk.
+    from core.forms import person_label
+
+    assert response.context["next_action"]["responsible"] == person_label(owner)
+    assert b'class="workflow-stepper"' in response.content

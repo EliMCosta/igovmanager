@@ -11,9 +11,11 @@ from django.forms import ModelChoiceField
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.audit import json_value
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
@@ -138,6 +140,35 @@ RESOURCE_MODELS = {
     PublicationResource.GUIDING_DOCUMENT: GuidingDocument,
     PublicationResource.PLAN: ICTPlan,
 }
+
+
+SOURCE_ROUTES = {
+    PublicationResource.SERVICE: "management:service-detail",
+    PublicationResource.PROCESS: "management:process-detail",
+    PublicationResource.SUPPLIER: "management:supplier-detail",
+    PublicationResource.CONTRACT: "management:contract-detail",
+    PublicationResource.PAGE: "management:page-edit",
+    PublicationResource.GUIDING_DOCUMENT: "management:guiding-document-detail",
+}
+
+
+def _publication_source(publication):
+    """The record the draft was prepared from, its management page, and whether it changed since."""
+    model = RESOURCE_MODELS.get(publication.resource_type)
+    resource = model.objects.filter(pk=publication.resource_id).first() if model else None
+    if resource is None:
+        return None, "", False
+    if isinstance(resource, ICTPlan):
+        from governance.services.planning_workspace import cycle_url
+
+        url = cycle_url(resource.cycle, plan=resource)
+    else:
+        url = reverse(SOURCE_ROUTES[publication.resource_type], args=[resource.pk])
+    try:
+        changed = json_value(resource_payload(resource)[2]) != publication.draft_payload
+    except ValidationError:  # e.g. a plan whose public PDF is not ready: nothing newer to prepare
+        changed = False
+    return resource, url, changed
 
 
 PUBLICATION_SORT_FIELDS = {"title": "title", "status": "state", "updated": "updated_at"}
@@ -322,12 +353,16 @@ def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpRes
     if not model:
         raise PermissionDenied
     resource = get_object_or_404(model, pk=pk)
+    started = timezone.now()
     try:
         publication = prepare_draft(resource, request.user)
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
         return redirect("management:publication-list")
-    messages.success(request, gettext("Draft created with the authorized public fields."))
+    if publication.created_at >= started:
+        messages.success(request, gettext("Draft created with the authorized public fields."))
+    else:
+        messages.success(request, gettext("Draft updated."))
     return redirect("management:publication-detail", pk=publication.pk)
 
 
@@ -454,6 +489,8 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     current_snapshot = publication.snapshots.filter(withdrawn_at__isnull=True).order_by("-revision").first()
     current_payload = current_snapshot.payload if current_snapshot else {}
+    source, source_url, source_changed = _publication_source(publication)
+    latest = publication.snapshots.order_by("-published_at").first()
     payload_diff = [
         {
             "field": key,
@@ -472,6 +509,22 @@ def publication_detail(request: HttpRequest, pk) -> HttpResponse:
             "workflow": workflow,
             "current_snapshot": current_snapshot,
             "payload_diff": payload_diff,
+            "source_url": source_url,
+            "source_changed": source_changed,
+            # Under review the draft is frozen; the reviewer returns it instead.
+            "can_update_draft": source_changed
+            and publication.state != PublicationState.REVIEW
+            and can_prepare_resource(request.user, source),
+            # A return belongs to the review cycle it interrupted, not to a later publication.
+            "show_return": bool(
+                publication.return_reason
+                and publication.state not in {PublicationState.PUBLISHED, PublicationState.WITHDRAWN}
+                and (
+                    latest is None
+                    or not publication.returned_at
+                    or publication.returned_at > latest.published_at
+                )
+            ),
         },
     )
 

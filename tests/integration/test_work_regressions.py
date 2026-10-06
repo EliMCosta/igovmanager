@@ -425,8 +425,11 @@ def test_project_lead_must_manage_projects_and_picker_shows_names(client, unit, 
     with pytest.raises(ValidationError, match="needs access to projects"):
         create_project(actor=manager, manager=auditor, **values)
     client.force_login(manager)
-    page = client.get(reverse("management:project-create")).content.decode()
+    response = client.get(reverse("management:project-create"))
+    page = response.content.decode()
     assert "Pat Lead" in page and "Aud Itor" not in page
+    # Whoever registers the project is offered as its lead.
+    assert response.context["form"]["manager"].value() == manager.pk
 
 
 def test_assignee_picker_only_offers_people_meeting_the_requirement(unit, user_factory):

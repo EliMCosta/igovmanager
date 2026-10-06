@@ -1,0 +1,12 @@
+{% load i18n govtic %}      {% if portfolio_issues or planning_issues %}
+      <div class="ui-alert ui-alert-warning" role="status" id="project-activation-issues">
+        <strong>{% translate "Before starting the project" %}</strong>
+        <ul>
+          {% for issue in portfolio_issues %}<li>{{ issue }}</li>{% endfor %}{% for issue in planning_issues %}<li>{{ issue }}{% if issue.url %} {% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{% translate "Fix" %}</a>{% endmodule_link %}{% endif %}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'activate' %}{% endscope_link %}">
+        {% csrf_token %}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+        <button class="ui-button ui-button-primary" type="submit"{% if portfolio_issues or planning_issues %} disabled aria-describedby="project-activation-issues"{% endif %}>{% if project.status == 'PAUSED' %}{% translate "Resume Project" %}{% else %}{% translate "Start Project" %}{% endif %}</button>
+      </form>{% endmodule_link %}

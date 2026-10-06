@@ -773,3 +773,48 @@ def finding_control_choices(finding):
         # A unit program never assesses the central controls it inherits, so they can't verify.
         rows["program_controls__execution_mode"] = "LOCAL"
     return SCFControl.objects.filter(**rows).order_by("code").distinct()
+
+
+FINDING_STEPS = (
+    gettext_lazy("Assign"),
+    gettext_lazy("Screen risks"),
+    gettext_lazy("Remediate"),
+    gettext_lazy("Verify"),
+)
+
+
+def finding_next_action(finding: ComplianceFinding) -> dict:
+    """What happens next to the finding, for the workflow block on its page."""
+    from core.forms import person_label
+    from core.localization import format_date
+
+    if not finding.owner_id:
+        return {
+            "action": gettext("Assign a responsible and time limits"),
+            "responsible": gettext("Program coordination"),
+            "step": 1,
+        }
+    owner = person_label(finding.owner)
+    if finding.risk_disposition == RiskDisposition.PENDING:
+        return {
+            "action": gettext("Link the exposed risks or justify that none applies"),
+            "responsible": owner,
+            "step": 2,
+        }
+    actions = list(finding.actions.all())
+    if not actions:
+        return {"action": gettext("Plan the remediation actions"), "responsible": owner, "step": 3}
+    if any(action.status not in CLOSED_ACTION_STATUSES for action in actions):
+        action = (
+            gettext("Complete the remediation actions by {value0}").format(
+                value0=format_date(finding.remediation_due_date)
+            )
+            if finding.remediation_due_date
+            else gettext("Complete the remediation actions")
+        )
+        return {"action": action, "responsible": owner, "step": 3}
+    return {
+        "action": gettext("Verify the remediation in a new control assessment"),
+        "responsible": owner,
+        "step": 4,
+    }

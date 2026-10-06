@@ -317,6 +317,19 @@ def test_report_ui_and_api(grc_case, client):
     assert client.get(f"/api/v1/management/grc-reports/{report.pk}/preview/").status_code == 200
 
 
+def test_empty_risk_report_explains_the_inclusion_criterion(grc_case, client):
+    from governance.models import GovernanceRisk
+
+    report = report_for(grc_case)
+    GovernanceRisk.objects.filter(pk=grc_case[-1].pk).update(
+        institutionalized_at=timezone.now() + timedelta(days=5)
+    )
+    client.force_login(grc_case[0])
+    page = client.get(reverse("management:grc-report-detail", args=[report.pk])).content.decode()
+    assert "No risk included in organizational management by the base date." in page
+    assert reverse("management:risk-list") + "?management_scope=departmental" in page
+
+
 def test_performance_report_without_planning(grc_case, unit):
     owner = grc_case[0]
     today = timezone.localdate()

@@ -1177,7 +1177,8 @@ def _workflow_task_candidates(
             urgency = 0 if item.state == PublicationState.RETURNED else 2
         append(
             source=item,
-            assignment_field="reviewer" if group == "review" else "",
+            # Only the current editor can fix and resend: the task is theirs, as a measurement's is its author's.
+            assignment_field="reviewer" if group == "review" else "updated_by",
             identity=f"publication:{item.pk}",
             domain="publicacoes",
             title=item.title,

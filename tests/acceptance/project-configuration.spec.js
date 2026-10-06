@@ -18,11 +18,10 @@ for (const width of [1440, 768, 390]) {
       await expect(page.locator('h2').filter({ hasText: /^Project settings$/ })).toBeVisible();
       const item = id => page.locator(`[data-catalog-item="${id}"]`);
       const link = id => item(id).locator('input[data-item-only]');
-      await expect(item(fixture.product).locator('summary')).toContainText(fixture.owner_name);
+      await expect(item(fixture.product)).toContainText(fixture.owner_name);
       await expect(link(fixture.product)).toBeChecked();
       await page.locator('select[name=approach]').selectOption('SCRUM');
       await page.locator('input[name=scrum_enabled]').check();
-      await item(fixture.service).evaluate(element => { element.open = true; });
       await link(fixture.service).check();
       await page.getByRole('button', { name: 'Save settings', exact: true }).focus();
       await page.keyboard.press('Enter');
@@ -44,14 +43,12 @@ for (const width of [1440, 768, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
       const accessibility = await new AxeBuilder({ page }).include('.form-panel').include('[data-project-tabs]').analyze();
       expect(accessibility.violations).toEqual([]);
-      await item(fixture.pending_service).evaluate(element => { element.open = true; });
       await link(fixture.pending_service).check();
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();
       await expect(page.getByText(/needs an active owner in the portfolio/)).toBeVisible();
       await expect(link(fixture.service)).toBeChecked();
       await expect(link(fixture.pending_service)).toBeChecked();
       await page.screenshot({ path: testInfo.outputPath('validation.png'), fullPage: true });
-      await item(fixture.service).evaluate(element => { element.open = true; });
       await link(fixture.service).check();
       await link(fixture.pending_service).uncheck();
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();

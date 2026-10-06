@@ -395,6 +395,42 @@ def adopt_demand(actor, demand, campaign, code):
     return need
 
 
+DEMAND_STEPS = (
+    gettext_lazy("Triage"),
+    gettext_lazy("Needs collection"),
+    gettext_lazy("Plan"),
+    gettext_lazy("Verify outcome"),
+)
+
+
+def demand_next_action(demand, plan_entries) -> dict:
+    """Who acts next on the demand, for the workflow block its requester sees."""
+    from core.forms import person_label
+
+    managers = _("Planning managers of %(unit)s") % {"unit": demand.unit}
+    if demand.state == "VERIFY":
+        return {"action": _("Verify the outcome"), "responsible": person_label(demand.owner), "step": 4}
+    if demand.state == "PLANNED":
+        return {
+            "action": _("Deliver the plan actions; then verify the outcome"),
+            "responsible": _("Owners of the plan actions"),
+            "step": 3,
+        }
+    if demand.state != "OPEN":
+        return {"action": _("Demand closed"), "responsible": person_label(demand.owner), "step": 5}
+    if plan_entries:
+        return {
+            "action": _("Assess the linked needs in the planning cycle"),
+            "responsible": managers,
+            "step": 3,
+        }
+    if demand.triage == "PENDING":
+        return {"action": _("Triage the demand"), "responsible": managers, "step": 1}
+    if demand.triage == "PLANNING":
+        return {"action": _("Propose the demand to a needs collection"), "responsible": managers, "step": 2}
+    return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
+
+
 def can_refer(actor, source, field):
     """Match refer_source's visibility, existing-need and creation checks."""
     if not related(actor, type(source)).filter(pk=source.pk).exists():
@@ -447,6 +483,19 @@ def refer_source(actor, kind, pk):
         return existing
     if m.PlanningDemand.objects.filter(**{field: source}).exclude(**closed).exists():
         raise PermissionDenied(_("This source already has a restricted demand. Contact its owner."))
+    justification = getattr(source, "analysis", "") or getattr(subject, "rationale", "") or title
+    if kind == "contract":
+        from core.localization import format_date, format_money
+
+        # What a renewal decision weighs: when the term ends, what it costs, what was decided.
+        justification = _(
+            "Contract %(contract)s: term ends on %(end)s; current value %(value)s; renewal decision: %(decision)s."
+        ) % {
+            "contract": source.display_number,
+            "end": format_date(source.current_end_date),
+            "value": format_money(source.current_value) if source.current_value is not None else "—",
+            "decision": source.get_renewal_decision_display(),
+        }
     demand = m.PlanningDemand(
         unit=unit,
         owner=owner,
@@ -457,7 +506,7 @@ def refer_source(actor, kind, pk):
         or getattr(subject, "decision", "")
         or getattr(subject, "object", "")
         or title,
-        justification=getattr(source, "analysis", "") or getattr(subject, "rationale", "") or title,
+        justification=justification,
         expected_outcome=getattr(subject, "expected_result", "")
         or getattr(subject, "recommendation", "")
         or title,

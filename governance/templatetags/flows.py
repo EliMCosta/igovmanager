@@ -60,5 +60,7 @@ def flow_panel(context, flow_type_code, subject):
         "can_configure": has_action_capability(user, CapabilityCode.SETTINGS_FLOWS_MANAGE, "update"),
         "is_open": flow_type.is_open(subject),
         "deadline": deadline,
+        # Without a target date (e.g. a contract with no term yet) starting is not the next step.
+        "has_target": flow_type.target_date(subject) is not None,
         "today": flows.timezone.localdate(),
     }

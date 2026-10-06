@@ -23140,7 +23140,7 @@ msgstr "Próxima ação"
 msgid "Next in charge:"
 msgstr "Próximo responsável:"
 
-msgid "Stages of the stage"
+msgid "Diligence stages"
 msgstr "Etapas da diligência"
 
 msgid "Time limit expired."
@@ -38787,16 +38787,13 @@ msgstr[1] "{count} contratos com inconsistências financeiras não estão inclu�
 msgid "Negative values cannot be shown in a pie chart. See the amounts in the table."
 msgstr "Valores negativos não podem ser representados em um gráfico de setores. Consulte os valores na tabela."
 
-
 #, python-format
 msgid "Task %(task)s has a missing or duplicate UID."
 msgstr "A tarefa %(task)s tem um UID ausente ou duplicado."
 
-
 #, python-format
 msgid "Resource %(resource)s is not an active project member."
 msgstr "O recurso %(resource)s não é um integrante ativo do projeto."
-
 
 #, python-format
 msgid "Resource %(resource)s matches more than one project member. Use the resource code from a GovTIC export."
@@ -39228,28 +39225,200 @@ msgstr "Registrada como necessidade {value0} no ciclo {value1}."
 msgid "Demand included in an approved plan: {value0}"
 msgstr "Demanda incluída em plano aprovado: {value0}"
 
-#, python-format
-msgid "Next step: %(owner)s verifies the outcome."
-msgstr "Próximo passo: %(owner)s verifica o resultado."
-
-msgid "Next step: the plan actions deliver it; then the outcome is verified."
-msgstr "Próximo passo: as ações do plano a entregam; depois o resultado é verificado."
-
-msgid "Next step: the planning cycle assesses the linked needs."
-msgstr "Próximo passo: o ciclo de planejamento avalia as necessidades vinculadas."
-
-#, python-format
-msgid "Next step: the planning managers of %(unit)s triage the demand."
-msgstr "Próximo passo: os gestores de planejamento de %(unit)s fazem a triagem da demanda."
-
-msgid "Next step: the planning managers propose it to a needs collection."
-msgstr "Próximo passo: os gestores de planejamento a propõem a uma coleta de necessidades."
-
-msgid "Next step: the area chosen in the triage handles it."
-msgstr "Próximo passo: a área definida na triagem trata a demanda."
-
 msgid "The planning cycle has not defined a solution for the linked needs yet."
 msgstr "O ciclo de planejamento ainda não definiu uma solução para as necessidades vinculadas."
 
 msgid "No approved commitment yet for the linked needs."
 msgstr "Ainda não há compromisso aprovado para as necessidades vinculadas."
+
+msgid "Workflow stages"
+msgstr "Etapas do fluxo"
+
+msgid "Source changed since this draft was prepared."
+msgstr "A origem mudou desde que este rascunho foi preparado."
+
+msgid "Record renewal decision"
+msgstr "Registrar decisão de renovação"
+
+msgid "View renewal demand"
+msgstr "Ver demanda de renovação"
+
+msgid "No risk included in organizational management by the base date."
+msgstr "Nenhum risco incluído na gestão organizacional até a data-base."
+
+msgid "Risks pending inclusion"
+msgstr "Riscos pendentes de inclusão"
+
+msgid "Only risks included in organizational management enter the organizational program and its periodic reports."
+msgstr "Somente riscos incluídos na gestão organizacional entram no programa organizacional e nos seus relatórios periódicos."
+
+msgid "Before concluding the project"
+msgstr "Antes de concluir o projeto"
+
+msgid "Check the products and services this project develops or evolves; starting the project needs at least one. Choosing a version also links its item."
+msgstr "Marque os produtos e serviços que este projeto desenvolve ou evolui; iniciar o projeto exige ao menos um. Escolher uma versão também vincula o item dela."
+
+msgid "Versions and releases"
+msgstr "Versões e lançamentos"
+
+msgid "Assess"
+msgstr "Avaliar"
+
+msgid "Treat"
+msgstr "Tratar"
+
+msgid "Assess the risk and choose the response"
+msgstr "Avaliar o risco e escolher a resposta"
+
+#, python-brace-format
+msgid "Carry out the treatment by {value0}"
+msgstr "Executar o tratamento até {value0}"
+
+msgid "Carry out the treatment"
+msgstr "Executar o tratamento"
+
+#, python-brace-format
+msgid "Review the risk by {value0}"
+msgstr "Revisar o risco até {value0}"
+
+msgid "Risk closed"
+msgstr "Risco encerrado"
+
+msgid "Screen risks"
+msgstr "Triar riscos"
+
+msgid "Remediate"
+msgstr "Corrigir"
+
+msgid "Verify"
+msgstr "Verificar"
+
+msgid "Assign a responsible and time limits"
+msgstr "Atribuir responsável e prazos"
+
+msgid "Program coordination"
+msgstr "Coordenação do programa"
+
+msgid "Link the exposed risks or justify that none applies"
+msgstr "Vincular os riscos expostos ou justificar que nenhum se aplica"
+
+msgid "Plan the remediation actions"
+msgstr "Planejar as ações de correção"
+
+#, python-brace-format
+msgid "Complete the remediation actions by {value0}"
+msgstr "Concluir as ações de correção até {value0}"
+
+msgid "Complete the remediation actions"
+msgstr "Concluir as ações de correção"
+
+msgid "Verify the remediation in a new control assessment"
+msgstr "Verificar a correção em nova avaliação do controle"
+
+msgid "Needs collection"
+msgstr "Coleta de necessidades"
+
+msgid "Verify outcome"
+msgstr "Verificar resultado"
+
+#, python-format
+msgid "Planning managers of %(unit)s"
+msgstr "Gestores de planejamento de %(unit)s"
+
+msgid "Deliver the plan actions; then verify the outcome"
+msgstr "Entregar as ações do plano; depois verificar o resultado"
+
+msgid "Owners of the plan actions"
+msgstr "Responsáveis pelas ações do plano"
+
+msgid "Demand closed"
+msgstr "Demanda encerrada"
+
+msgid "Assess the linked needs in the planning cycle"
+msgstr "Avaliar as necessidades vinculadas no ciclo de planejamento"
+
+msgid "Triage the demand"
+msgstr "Fazer a triagem da demanda"
+
+msgid "Propose the demand to a needs collection"
+msgstr "Propor a demanda a uma coleta de necessidades"
+
+msgid "Handle the demand as decided in the triage"
+msgstr "Tratar a demanda conforme a triagem"
+
+msgid "Register"
+msgstr "Registrar"
+
+msgid "Decide renewal"
+msgstr "Decidir renovação"
+
+msgctxt "workflow stage"
+msgid "Close"
+msgstr "Encerrar"
+
+#, python-brace-format
+msgid "Contract managers of {value0}"
+msgstr "Gestores de contratos de {value0}"
+
+msgid "Contract closed"
+msgstr "Contrato encerrado"
+
+#, python-brace-format
+msgid "Add the original instrument: {value0}"
+msgstr "Adicionar o instrumento original: {value0}"
+
+#, python-brace-format
+msgid "Designate the responsible: {value0}"
+msgstr "Designar responsáveis: {value0}"
+
+#, python-brace-format
+msgid "Complete the contract data: {value0}"
+msgstr "Completar os dados do contrato: {value0}"
+
+#, python-brace-format
+msgid "Complete the supplier data: {value0}"
+msgstr "Completar os dados do fornecedor: {value0}"
+
+msgid "Complete the contract record"
+msgstr "Completar o registro do contrato"
+
+msgid "Close the expired contract"
+msgstr "Encerrar o contrato vencido"
+
+msgid "Record the renewal decision"
+msgstr "Registrar a decisão de renovação"
+
+msgid "Formalize the renewal instrument"
+msgstr "Formalizar o instrumento de renovação"
+
+msgid "Monitor obligations, measurements and payments"
+msgstr "Acompanhar obrigações, medições e pagamentos"
+
+msgid "Create an assessment of this contract"
+msgstr "Criar avaliação deste contrato"
+
+msgid "Do not renew – new procurement"
+msgstr "Não renovar – nova contratação"
+
+msgid "Do not renew – no new procurement"
+msgstr "Não renovar – sem nova contratação"
+
+msgid "Global contract value after this instrument"
+msgstr "Valor global após este instrumento"
+
+msgid "The total contract value once this instrument applies, not the increase or decrease it brings."
+msgstr "O valor total do contrato depois deste instrumento, não o acréscimo ou a redução que ele traz."
+
+#, python-format
+msgid "Contract %(contract)s: term ends on %(end)s; current value %(value)s; renewal decision: %(decision)s."
+msgstr "Contrato %(contract)s: vigência até %(end)s; valor atual %(value)s; decisão de renovação: %(decision)s."
+
+msgid "Demand registered. Review it and complete what is missing."
+msgstr "Demanda registrada. Revise-a e complete o que faltar."
+
+msgid "Required from supplier selection on."
+msgstr "Obrigatório a partir da seleção do fornecedor."
+
+#, python-brace-format
+msgid "Close the task: {value0}"
+msgstr "Encerrar a tarefa: {value0}"

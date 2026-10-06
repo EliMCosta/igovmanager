@@ -59,7 +59,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td>{% translate "No information for the period and filters." %}</td>
+          <td>{% if report.kind == 'RISKS' %}{% translate "No risk included in organizational management by the base date." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}?management_scope=departmental{% endscope_link %}">{% translate "Risks pending inclusion" %}</a>{% endmodule_link %}{% else %}{% translate "No information for the period and filters." %}{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -76,7 +76,7 @@
     </dl>
   </article>
   {% empty %}
-  <p>{% translate "No information for the period and filters." %}</p>
+  <p>{% if report.kind == 'RISKS' %}{% translate "No risk included in organizational management by the base date." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}?management_scope=departmental{% endscope_link %}">{% translate "Risks pending inclusion" %}</a>{% endmodule_link %}{% else %}{% translate "No information for the period and filters." %}{% endif %}</p>
   {% endfor %}{% endif %}
 </section>
 {% if report.state == 'VALIDATED' %}
