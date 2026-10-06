@@ -4,8 +4,8 @@
     <h2 class="text-base" id="workflow-next-action">{{ next_action.action }}</h2>
     <p class="mb-0">{% translate "Next in charge:" %} <strong>{{ next_action.responsible }}</strong>
     </p>
-    {% if next_action.items %}<ul class="mb-0">
-      {% for issue in next_action.items %}<li>{% if issue.url %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
+    {% if next_action.pending %}<ul class="mb-0">
+      {% for issue in next_action.pending %}<li>{% if issue.url %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
     </ul>{% endif %}
   </div>
   <ol class="workflow-stepper" aria-label="{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}">

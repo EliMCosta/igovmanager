@@ -821,7 +821,7 @@ def test_new_contract_page_links_its_gaps_and_closes_in_a_dialog(client, contrac
     html = response.content.decode()
     action = response.context["next_action"]
     assert action["step"] == 1
-    assert {issue.url for issue in action["items"]} == {
+    assert {issue.url for issue in action["pending"]} == {
         reverse("management:instrument-create", args=[contract.pk]),
         reverse("management:assignment-create", args=[contract.pk]),
     }

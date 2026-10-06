@@ -414,7 +414,7 @@ def contract_next_action(contract: Contract) -> dict:
             "action": gettext("Complete the contract record"),
             "responsible": manager,
             "step": 1,
-            "items": items,
+            "pending": items,
         }
     state = contract.renewal_state
     if state == RenewalState.EXPIRED:

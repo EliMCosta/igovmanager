@@ -277,3 +277,5 @@ def test_risk_detail_hides_refer_button_without_planning_access(client, unit, us
 
     assert response.context["next_action"]["responsible"] == person_label(owner)
     assert b'class="workflow-stepper"' in response.content
+    # A next action without pending items must not render the dict's own items().
+    assert b"(&#x27;action&#x27;" not in response.content
