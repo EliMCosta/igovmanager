@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Consolidate monitoring period" processRef="Process_planning-monitoring-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_planning-monitoring-submit" isExecutable="false">
-    <bpmn:documentation>Recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate monitoring evidence and submit the period to an eligible body recorder.</bpmn:documentation>
+    <bpmn:documentation>Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate the evidence and submit it to an eligible body recorder.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_planning_monitoring_submit_1" name="Consolidate monitoring period">
-      <bpmn:documentation>Recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate monitoring evidence and submit the period to an eligible body recorder.</bpmn:documentation>
+      <bpmn:documentation>Once the period ends, recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate the evidence and submit it to an eligible body recorder.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

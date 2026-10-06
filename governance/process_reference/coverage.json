@@ -442,6 +442,7 @@
     "governance.grcreport": "compliance-reports-review-1",
     "governance.planningexecutionauthorization": "execution-authorization-decide-1",
     "governance.risktreatmentreferral": "risk-treatment-decide-1",
+    "governance.risktreatmentaction": "risk-treatment-plan-1",
     "governance.processmodelrevision": "process-improvement-approve-1",
     "governance.processcycle": "process-improvement-implement-1",
     "release": "release-delivery-execute-request"

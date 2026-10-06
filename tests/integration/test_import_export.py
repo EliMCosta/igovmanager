@@ -691,14 +691,15 @@ def test_contract_report_counts_past_ends_as_expired_and_leaves_unvalued_payment
     Contract.objects.filter(pk=expired.pk).update(
         current_end_date=date(2026, 10, 1), renewal_decision="WILL_NOT_RENEW"
     )
-    FinancialEntry.objects.create(
-        contract=Contract.objects.get(number="UNDATED"),
-        entry_type="PAYMENT",
-        amount=Decimal("5000"),
-        reference="P2",
-        occurred_on=today,
-        fiscal_year=today.year,
-    )
+    for entry_type, reference in (("SETTLEMENT", "S2"), ("PAYMENT", "P2")):
+        FinancialEntry.objects.create(
+            contract=Contract.objects.get(number="UNDATED"),
+            entry_type=entry_type,
+            amount=Decimal("5000"),
+            reference=reference,
+            occurred_on=today,
+            fiscal_year=today.year,
+        )
     contracts = Contract.objects.select_related("supplier", "unit").prefetch_related(
         "assignments", "instruments"
     )

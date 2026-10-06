@@ -63,6 +63,8 @@ def test_monthly_chart_draws_negative_reversals(report_records, kind, column, mo
     make, entry = report_records
     today = timezone.localdate()
     contract = make("Reversed")
+    if kind == "PAYMENT":
+        entry(contract, "SETTLEMENT", "100", on=add_months(today, -months_ago))
     original = entry(contract, kind, "100", on=add_months(today, -months_ago))
     entry(contract, "REVERSAL", "30", reversal_of=original)
     report = build_contract_report([contract])
@@ -94,10 +96,23 @@ def test_execution_does_not_invent_value_from_inconsistent_ledgers(
     valid = make("Valid", value="3000")
     invalid = make("Inconsistent")
     entry(valid, "ADJUSTMENT", "50")
-    for contract, amounts in ((valid, ("600", "400", "200")), (invalid, (committed, settled, paid))):
-        for kind, amount in zip(("COMMITMENT", "SETTLEMENT", "PAYMENT"), amounts, strict=True):
-            if Decimal(amount):
-                entry(contract, kind, amount)
+    kinds = ("COMMITMENT", "SETTLEMENT", "PAYMENT")
+    for kind, amount in zip(kinds, ("600", "400", "200"), strict=True):
+        entry(valid, kind, amount)
+    # Ledgers recorded before the order rules may still break them: store this one as it was.
+    today = timezone.localdate()
+    FinancialEntry.objects.bulk_create(
+        FinancialEntry(
+            contract=invalid,
+            entry_type=kind,
+            amount=Decimal(amount),
+            occurred_on=today,
+            fiscal_year=today.year,
+            reference=f"LEGACY-{kind}",
+        )
+        for kind, amount in zip(kinds, (committed, settled, paid), strict=True)
+        if Decimal(amount)
+    )
     if Decimal(adjustment):
         entry(invalid, "ADJUSTMENT", adjustment)
     report = build_contract_report([valid, invalid])
@@ -120,13 +135,13 @@ def test_csv_export_carries_the_financial_warnings_of_the_other_formats(report_r
     from governance.services.exports import _contract_rows, _csv
 
     make, entry = report_records
-    contract = make("Overpaid")
-    entry(contract, "COMMITMENT", "500")
-    entry(contract, "PAYMENT", "100")
+    contract = make("Recognized beyond commitment")
+    entry(contract, "COMMITMENT", "100")
+    entry(contract, "SETTLEMENT", "500")
     content = _csv(list(_contract_rows([contract]))).decode("utf-8-sig")
     header, row = csv.reader(io.StringIO(content), delimiter=";")
     column = header.index(gettext("Financial inconsistencies"))
-    assert row[column] == gettext("Payments exceed the recognized obligations.")
+    assert row[column] == gettext("Recognized obligations exceed the committed amount.")
 
 
 @pytest.mark.parametrize(
@@ -157,6 +172,7 @@ def test_xlsx_uses_the_currency_precision(report_records, currency, amount, numb
 def test_paid_percentage_rounds_the_same_way_as_the_interactive_report(report_records, base, label):
     make, entry = report_records
     contract = make("Rounding", value=base)
+    entry(contract, "SETTLEMENT", "1")
     entry(contract, "PAYMENT", "1")
     report = build_contract_report([contract])
     assert report["totals"]["paid_share_label"] == label
@@ -267,18 +283,21 @@ def test_simulated_portfolios_reconcile_records_groups_and_months(report_records
             end=today + timedelta(days=(-31, -1, 0, 30, 31, 90, 91, 180)[index % 8]),
         )
         Contract.objects.filter(pk=contract.pk).update(supplier=suppliers[index % len(suppliers)])
+        originals = []
         for kind, key, amount, reversal in (
             ("COMMITMENT", "committed", committed, commitment_reversal),
             ("SETTLEMENT", "settled", settled, settlement_reversal),
             ("PAYMENT", "paid", paid, payment_reversal),
         ):
             occurred = add_months(today.replace(day=1), -(index % 13 + 1))
-            original = entry(contract, kind, cents(amount), on=occurred)
-            if reversal:
-                entry(contract, "REVERSAL", cents(reversal), reversal_of=original)
+            originals.append((entry(contract, kind, cents(amount), on=occurred), reversal))
             if index % 7:
                 movements[occurred][key] += cents(amount)
                 movements[today.replace(day=1)][key] -= cents(reversal)
+        # Reverse the later stages first: a payment never exceeds what remains recognized.
+        for original, reversal in reversed(originals):
+            if reversal:
+                entry(contract, "REVERSAL", cents(reversal), reversal_of=original)
         if adjustment:
             entry(contract, "ADJUSTMENT", cents(adjustment))
         status = "CLOSED" if index % 7 == 0 else "SUSPENDED" if index % 5 == 0 else "NORMAL"

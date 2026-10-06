@@ -39112,3 +39112,45 @@ msgstr "Criar o cenário pretendido"
 
 msgid "An administrative change has no end date."
 msgstr "O apostilamento não tem data final."
+
+msgid "The decision date cannot be in the future."
+msgstr "A data da decisão não pode ser futura."
+
+#, python-brace-format
+msgid "The period can only be closed after it ends on {value0}."
+msgstr "O período só pode ser encerrado depois de terminar, em {value0}."
+
+msgid "The scope or analysis changed: select the alternative of this solution again."
+msgstr "O escopo ou a análise mudou: selecione de novo a alternativa desta solução."
+
+#, python-brace-format
+msgid "There is a committed amount not yet recognized of {value0}."
+msgstr "Há {value0} empenhado e ainda não liquidado."
+
+#, python-brace-format
+msgid "There is a recognized amount not yet paid of {value0}."
+msgstr "Há {value0} liquidado e ainda não pago."
+
+msgid "The payment exceeds what this contract has recognized."
+msgstr "O pagamento excede o liquidado neste contrato."
+
+msgid "Without appropriation"
+msgstr "Sem dotação"
+
+msgid "Contract entries of the year that charge no appropriation. They are not in the totals above."
+msgstr "Lançamentos de contratos do exercício que não indicam dotação. Eles não entram nos totais acima."
+
+msgid "Without an appropriation, the entry is shown apart, under Without appropriation, in Budget and finance."
+msgstr "Sem dotação, o lançamento aparece à parte, em Sem dotação, no Orçamento e Finanças."
+
+msgid "The risk owner must be active and able to update risks in this unit."
+msgstr "O responsável pelo risco deve estar ativo e poder atualizar riscos nesta unidade."
+
+msgid "The responsible person cannot access tasks in the risk unit."
+msgstr "O responsável não tem acesso às tarefas da unidade do risco."
+
+msgid "Identify the bodies and areas that receive the report."
+msgstr "Identifique as instâncias e áreas que recebem o relatório."
+
+msgid "Risk management, compliance and performance. Documents for the governance bodies and other recipients."
+msgstr "Gestão de riscos, conformidade e desempenho. Documentos para as instâncias de governança e outros destinatários."

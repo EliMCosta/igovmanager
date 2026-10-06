@@ -410,29 +410,29 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             pk=assessment.campaign.program.unit_id
         )
     if request.method == "POST" and form.is_valid():
-        if risk is not None:
-            # The bound ModelForm already applied cleaned_data onto ``risk``
-            # during validation, so compare against the stored row instead.
-            ensure_risk_treatment_owner(
-                request.user,
-                GovernanceRisk.objects.get(pk=risk.pk),
-                {
-                    field: form.cleaned_data[field]
-                    for field in (
-                        "residual_probability",
-                        "residual_impact",
-                        "response",
-                        "treatment_plan",
-                        "external_decision_required",
-                        "requested_resources",
-                        "due_date",
-                        "next_review",
-                        "status",
-                    )
-                    if field in form.cleaned_data
-                },
-            )
         try:
+            if risk is not None:
+                # The bound ModelForm already applied cleaned_data onto ``risk``
+                # during validation, so compare against the stored row instead.
+                ensure_risk_treatment_owner(
+                    request.user,
+                    GovernanceRisk.objects.get(pk=risk.pk),
+                    {
+                        field: form.cleaned_data[field]
+                        for field in (
+                            "residual_probability",
+                            "residual_impact",
+                            "response",
+                            "treatment_plan",
+                            "external_decision_required",
+                            "requested_resources",
+                            "due_date",
+                            "next_review",
+                            "status",
+                        )
+                        if field in form.cleaned_data
+                    },
+                )
             with transaction.atomic():
                 item = form.save()
                 set_risk_controls(
@@ -513,6 +513,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 ),
                 "assessments__policy",
                 "assessments__assessed_by",
+                "treatment_actions__task__assignee",
             )
             .filter(pk__in=visible_risks(request.user).values("pk"))
         ),

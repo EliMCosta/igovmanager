@@ -112,6 +112,11 @@ def risk_treatment(request, pk):
             elif action == "return" and return_form.is_valid():
                 referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
                 risks.return_treatment(referral, request.user, **return_form.cleaned_data)
+            elif action == "cancel-task":
+                item = get_object_or_404(risk.treatment_actions, pk=request.POST.get("item"))
+                risks.cancel_treatment_task(
+                    risk, request.user, action=item, reason=request.POST.get("reason", "")
+                )
             else:
                 raise ValidationError(gettext("Check the required fields of the selected action."))
         except ValidationError as exc:

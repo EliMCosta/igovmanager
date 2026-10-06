@@ -269,12 +269,18 @@ def edit(request, kind, pk=None):
     if kind == "options" and instance.solution_id:
         form.fields["solution"].disabled = True
     if request.method == "POST" and form.is_valid():
+        was_selected = kind == "solutions" and instance.state == "SELECTED"
         try:
             record = services.save_record(request.user, instance, form.cleaned_data)
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
             messages.success(request, _("Record saved."))
+            if was_selected and record.state != "SELECTED":
+                messages.warning(
+                    request,
+                    _("The scope or analysis changed: select the alternative of this solution again."),
+                )
             return redirect(
                 url("solutions", record.solution_id)
                 if kind == "options"

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define treatment and actions" processRef="Process_risk-treatment-plan" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-plan" isExecutable="false">
-    <bpmn:documentation>Record the treatment plan and create linked tasks with owners and due dates.</bpmn:documentation>
+    <bpmn:documentation>Record the treatment plan and create mitigation actions as tasks with owners and due dates; they open from the risk and need no plan action link.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_treatment_plan_1" name="Define treatment and actions">
-      <bpmn:documentation>Record the treatment plan and create linked tasks with owners and due dates.</bpmn:documentation>
+      <bpmn:documentation>Record the treatment plan and create mitigation actions as tasks with owners and due dates; they open from the risk and need no plan action link.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

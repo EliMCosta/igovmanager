@@ -118,6 +118,16 @@ def _decision(reference: str) -> dict:
     }
 
 
+def submit_ended_period(period, actor, recorder, **kwargs):
+    """Submit a monitoring period on its last day: a period closes only once it has ended."""
+    from unittest.mock import patch
+
+    from governance.services.planning import submit_monitoring_period
+
+    with patch("django.utils.timezone.localdate", return_value=period.period_end):
+        return submit_monitoring_period(period, actor, recorder, **kwargs)
+
+
 def _approve_plan(revision, actor, **decision):
     """Complete both deliberations when a regression needs an approved plan."""
     current = ICTPlanRevision.objects.get(pk=revision.pk)

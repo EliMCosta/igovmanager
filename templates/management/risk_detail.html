@@ -143,6 +143,12 @@
         <h2 id="risk-plan-title">{% translate "Treatment plan" %}</h2>
         <p class="detail-prose">{{ risk.treatment_plan }}</p>
       </section>
+      <section class="detail-section" aria-labelledby="risk-actions-title">
+        <h2 id="risk-actions-title">{% translate "Mitigation actions" %}</h2>
+        {% for item in risk.treatment_actions.all %}
+        <p>{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.title }}</a>{% endmodule_link %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
+        {% empty %}<p>{% translate "No registered action." %}</p>{% endfor %}
+      </section>
     </section>
     <div class="grid grid-cols-12 gap-4">
       <div class="col-span-12 xl:col-span-4">

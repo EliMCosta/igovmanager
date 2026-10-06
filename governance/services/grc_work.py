@@ -38,6 +38,7 @@ def pending_task(
     unit_id=None,
     due_date=None,
     kind="EXECUTE",
+    description="",
 ):
     if assignee is None and required_capability is None:
         return None
@@ -47,6 +48,7 @@ def pending_task(
             source_object_id=str(instance.pk),
             responsibility_key="grc-pending",
             title=title,
+            description=description,
             unit_id=str(unit_id) if unit_id else None,
             assignee_id=assignee.pk if assignee else None,
             required_capability_id=required_capability if assignee is None else None,
@@ -59,8 +61,10 @@ def pending_task(
     return task
 
 
-def finish_task(instance):
-    close_source_task(source_key=f"{instance._meta.label_lower}:{instance.pk}:grc-pending")
+def finish_task(instance, *, cancelled=False, actor=None):
+    close_source_task(
+        source_key=f"{instance._meta.label_lower}:{instance.pk}:grc-pending", cancelled=cancelled, actor=actor
+    )
 
 
 def close_stale() -> int:

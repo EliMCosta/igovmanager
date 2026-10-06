@@ -190,6 +190,18 @@ def test_solution_edit_form_keeps_the_owner_and_rejects_malformed_ids(planning_c
     assert client.get(solutions_create + "?revision=abc").status_code == 404
 
 
+def test_descriptive_solution_edit_keeps_the_selected_alternative(planning_case):
+    actor, *_, action = planning_case
+    solution = action.solution
+    assert solution.state == "SELECTED"
+    solutions.save_solution(actor, solution, {"description": "Clearer boundaries of the response"})
+    solution.refresh_from_db()
+    assert solution.state == "SELECTED"
+    solutions.save_solution(actor, solution, {"high_risk": not solution.high_risk})
+    solution.refresh_from_db()
+    assert solution.state == "DRAFT"
+
+
 def test_scope_confirmation_detects_unrelated_work(planning_case):
     from types import SimpleNamespace
 

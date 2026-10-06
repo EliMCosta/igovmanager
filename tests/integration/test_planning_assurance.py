@@ -342,13 +342,13 @@ def test_concurrent_selection_cannot_spend_the_same_authorization(planning_case)
         assert sorted(pool.map(select, records)) == [False, True]
 
 
-def test_external_authorities_need_no_user_accounts(planning_case):
+def test_external_authorities_need_no_user_accounts(planning_case, client):
     import io
 
     from django.core.files.uploadedfile import SimpleUploadedFile
     from pypdf import PdfWriter
 
-    actor, _, cycle, _, _, _, _ = planning_case
+    actor, recorder, cycle, _, _, _, _ = planning_case
     revision, _ = prepared(planning_case)
     body = m.GovernanceBody.objects.create(
         code="PRESIDENT", name="President", mandate="Approve the Tactical Plan"
@@ -356,7 +356,18 @@ def test_external_authorities_need_no_user_accounts(planning_case):
     assurance.configure_authority(actor, revision.plan, body)
     cycle.external_decisions = True
     cycle.save()
-    planning.submit_plan_revision(revision, actor, actor)
+    with pytest.raises(ValidationError, match="differ from the submitter"):
+        planning.submit_plan_revision(revision, actor, actor)
+    planning.submit_plan_revision(revision, actor, recorder)
+    from django.urls import reverse
+
+    client.force_login(actor)
+    legacy = client.get(reverse("management:planning-plan-history-register", args=[revision.plan_id]))
+    assert list(legacy.context["form"].fields["recorder"].queryset) == [recorder]
+    assert "decision_evidence_url" not in legacy.context["form"].fields
+    client.force_login(recorder)
+    decide = client.get(reverse("management:planning-plan-decide", args=[revision.pk]))
+    assert "evidence_url" not in decide.context["form"].fields
     for state in ("APPRAISAL", "REVIEW"):
         output = io.BytesIO()
         writer = PdfWriter()
@@ -366,7 +377,7 @@ def test_external_authorities_need_no_user_accounts(planning_case):
         decision.pop("evidence_url")
         planning.decide_plan_revision(
             revision,
-            actor,
+            recorder,
             expected_state=state,
             upload=SimpleUploadedFile("decision.pdf", output.getvalue(), content_type="application/pdf"),
             **decision,
@@ -375,7 +386,7 @@ def test_external_authorities_need_no_user_accounts(planning_case):
     assert revision.state == "APPROVED"
     assert revision.decisions.get(gate="FINAL_DRAFT").body_id == body.pk
     assert revision.decisions.get(gate="COMMITTEE_APPRAISAL").body_id == cycle.appraisal_body_id
-    assert all(row.recorded_by_id == actor.pk and row.external for row in revision.decisions.all())
+    assert all(row.recorded_by_id == recorder.pk and row.external for row in revision.decisions.all())
     from pathlib import Path
 
     from pypdf import PdfReader
@@ -384,6 +395,29 @@ def test_external_authorities_need_no_user_accounts(planning_case):
     Path("/tmp/govtic-architecture-plan.pdf").write_bytes(pdf)
     text = "\n".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf)).pages)
     assert "President" in text and "EXTERNAL-APPRAISAL" in text and "EXTERNAL-REVIEW" in text
+
+
+@pytest.mark.django_db
+def test_new_cycles_record_internal_decisions_and_external_ones_need_the_pdf():
+    from governance.forms import PlanningCycleForm, PlanningDecisionForm
+
+    assert PlanningCycleForm().initial["external_decisions"] is False
+    external = PlanningDecisionForm(external=True)
+    assert "evidence_url" not in external.fields and external.fields["evidence"].required
+    assert "evidence_url" in PlanningDecisionForm().fields
+
+
+def test_deliberation_date_cannot_be_in_the_future(planning_case):
+    from datetime import timedelta
+
+    actor, recorder, *_ = planning_case
+    revision, _ = prepared(planning_case)
+    planning.submit_plan_revision(revision, actor, recorder)
+    revision.refresh_from_db()
+    decision = {**_decision("FUTURE"), "decided_on": timezone.localdate() + timedelta(days=1)}
+    with pytest.raises(ValidationError) as error:
+        planning.decide_plan_revision(revision, recorder, expected_state=revision.state, **decision)
+    assert "decided_on" in error.value.message_dict
 
 
 def test_disabled_architecture_cannot_waive_procurement_analysis(planning_case):

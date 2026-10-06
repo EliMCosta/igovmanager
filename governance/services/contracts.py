@@ -320,10 +320,23 @@ def close_contract_warnings(contract: Contract) -> list[Issue]:
                 ).format(value0=open_reviews)
             )
         )
-    unsettled = contract.committed_amount - contract.paid_amount
-    if unsettled > 0:
+    committed, settled = contract.committed_amount, contract.settled_amount
+    if committed > settled:
         warnings.append(
-            Issue(gettext("There is an unsettled amount of {value0}.").format(value0=format_money(unsettled)))
+            Issue(
+                gettext("There is a committed amount not yet recognized of {value0}.").format(
+                    value0=format_money(committed - settled)
+                )
+            )
+        )
+    unpaid = settled - contract.paid_amount
+    if unpaid > 0:
+        warnings.append(
+            Issue(
+                gettext("There is a recognized amount not yet paid of {value0}.").format(
+                    value0=format_money(unpaid)
+                )
+            )
         )
     return warnings
 

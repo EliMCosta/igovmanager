@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.generators import SchemaGenerator
@@ -202,7 +202,7 @@ def test_ensure_risk_treatment_owner_guard(unit, user_factory):
     ensure_risk_treatment_owner(owner, risk, {"residual_impact": 4})
     ensure_risk_treatment_owner(manager, risk, {})
     ensure_risk_treatment_owner(manager, risk, {"residual_impact": risk.residual_impact})
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(ValidationError, match="Only the person responsible"):
         ensure_risk_treatment_owner(manager, risk, {"residual_impact": 4})
 
 
@@ -217,7 +217,9 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
         reverse("management:risk-edit", args=[risk.pk]),
         risk_payload(risk, residual_impact=5),
     )
-    assert response.status_code == 403
+    # The form comes back with the error instead of a denial that would discard the typed data.
+    assert response.status_code == 200
+    assert "Only the person responsible" in str(response.context["form"].non_field_errors())
     risk.refresh_from_db()
     assert risk.residual_impact == 3
 

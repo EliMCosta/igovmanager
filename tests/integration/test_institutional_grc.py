@@ -94,7 +94,7 @@ def test_partial_procedure_edits_preserve_draft_content(grc_case, client, return
 def test_external_return_requires_date(grc_case, client, channel):
     owner, _, _, _, risk = grc_case
     referral = risks.send_treatment(
-        risk, owner, authority="DIGER", reference="SEI-DATA", expected_on=timezone.localdate()
+        risk, owner, authority="Governance committee", reference="SEI-DATA", expected_on=timezone.localdate()
     )
     with pytest.raises(ValidationError, match="valid date"):
         risks.return_treatment(referral, owner, outcome="RETURNED", decided_on=None, notes="Review treatment")
@@ -175,7 +175,11 @@ def test_external_decision_is_required_for_current_treatment(grc_case):
         risks.require_treatment(risk)
     today = timezone.localdate()
     ref = risks.send_treatment(
-        risk, owner, authority="DIGER", reference="SEI-1", expected_on=today + timedelta(days=15)
+        risk,
+        owner,
+        authority="Governance committee",
+        reference="SEI-1",
+        expected_on=today + timedelta(days=15),
     )
     with pytest.raises(ValidationError):
         risks.return_treatment(ref, owner, outcome="APPROVED", decided_on=today, notes="Authorized")
@@ -344,7 +348,7 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
     with pytest.raises(ValidationError, match="external decision"):
         transition_task(task=task, actor=owner, action="start")
     ref = risks.send_treatment(
-        risk, owner, authority="DIGER", reference="123", expected_on=timezone.localdate()
+        risk, owner, authority="Governance committee", reference="123", expected_on=timezone.localdate()
     )
     risks.return_treatment(
         ref,
@@ -363,6 +367,29 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
     task.save()
     with pytest.raises(ValidationError, match="external decision"):
         transition_task(task=task, actor=owner, action="done")
+
+
+def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case, client):
+    from work.services import transition_task
+
+    owner, _, _, _, risk = grc_case
+    grant_work_management(owner)
+    task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Encrypt the backup copies",
+        description="Protect the offline copies",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    assert task.source_managed and task.source_type == "governance.risktreatmentaction"
+    assert task.source_url == reverse("management:risk-treatment", kwargs={"pk": risk.pk})
+    # No plan action link: the risk treatment is the context of the action.
+    transition_task(task=task, actor=owner, action="start")
+    transition_task(task=task, actor=owner, action="done")
+    client.force_login(owner)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
+    assert "Encrypt the backup copies" in page and reverse("management:task-detail", args=[task.pk]) in page
 
 
 def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
@@ -388,7 +415,12 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
         assignee=owner,
         due_date=timezone.localdate() + timedelta(days=5),
     )
-    transition_task(task=cancelled_task, actor=owner, action="cancel", justification="Action replaced.")
+    # The risk owns its mitigation actions: they are cancelled on the treatment page.
+    with pytest.raises(ValidationError, match="source module"):
+        transition_task(task=cancelled_task, actor=owner, action="cancel", justification="Action replaced.")
+    risks.cancel_treatment_task(
+        risk, owner, action=cancelled_task.risk_treatment_action, reason="Action replaced."
+    )
 
     risk.status = "CLOSED"
     with pytest.raises(ValidationError, match="mitigation"):
@@ -460,7 +492,7 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     )
     assert risks.visible_risks(viewer).filter(pk=risk.pk).exists()
     ref = risks.send_treatment(
-        risk, owner, authority="DIGER", reference="RESTRITO", expected_on=timezone.localdate()
+        risk, owner, authority="Governance committee", reference="RESTRITO", expected_on=timezone.localdate()
     )
     risks.return_treatment(
         ref,
@@ -564,15 +596,23 @@ def test_report_api_rejects_unknown_and_invalid_parameters(grc_case, client):
         assert client.patch(endpoint, payload, content_type="application/json").status_code == 400
     profile = client.post(
         "/api/v1/management/grc-report-profiles/",
-        {"program": str(report.program_id), "name": "DIGER quarterly", "columns": reports.DEFAULT_COLUMNS},
+        {
+            "program": str(report.program_id),
+            "name": "Committee quarterly",
+            "recipients": "Governance committee",
+            "columns": reports.DEFAULT_COLUMNS,
+        },
         content_type="application/json",
     )
     assert profile.status_code == 201, profile.content
 
 
-def test_external_planning_decision_can_be_recorded_by_its_author(user_factory, unit, tmp_path, settings):
+def test_external_planning_decision_is_recorded_by_a_manager_other_than_its_author(
+    user_factory, unit, tmp_path, settings
+):
     from governance.models import PlanningFoundationRevision, PlanningMode, PlanningPrinciple
     from governance.services.planning import decide_work_plan, submit_work_plan
+    from governance.services.planning_workspace import recorders
     from tests.support.planning import _cycle, _institutional_context
 
     settings.MEDIA_ROOT = tmp_path
@@ -602,18 +642,23 @@ def test_external_planning_decision_can_be_recorded_by_its_author(user_factory, 
         source="Strategy",
     )
     _institutional_context(foundation, owner, reviewer)
-    submit_work_plan(foundation, owner, owner)
+    eligible = recorders(owner, cycle, cycle.preparation_body)
+    assert reviewer in eligible and owner not in eligible
+    with pytest.raises(ValidationError, match="differ from the submitter"):
+        submit_work_plan(foundation, owner, owner)
+    submit_work_plan(foundation, owner, reviewer)
     kwargs = {
         "outcome": "APPROVED",
-        "reference": "DIGER-1",
+        "reference": "COMMITTEE-1",
         "decided_on": today,
         "opinion": "Deliberation received externally",
     }
     with pytest.raises(ValidationError, match="PDF"):
-        decide_work_plan(foundation, owner, evidence_url="https://example.org/decision", **kwargs)
-    decide_work_plan(foundation, owner, upload=pdf_upload(), **kwargs)
+        decide_work_plan(foundation, reviewer, evidence_url="https://example.org/decision", **kwargs)
+    decide_work_plan(foundation, reviewer, upload=pdf_upload(), **kwargs)
     decision = foundation.decisions.get()
-    assert decision.external and decision.submitted_by_id == decision.recorded_by_id == owner.pk
+    assert decision.external and decision.submitted_by_id == owner.pk
+    assert decision.recorded_by_id == reviewer.pk
     assert decision.evidence_sha256
 
 
@@ -701,7 +746,7 @@ def test_report_profile_can_be_configured_and_paused(grc_case, client):
     owner = grc_case[0]
     profile = GRCReportProfile.objects.create(
         program=RiskManagementProgram.objects.get(code="RISCOS-TI"),
-        name="DIGER",
+        name="Committee",
         owner=owner,
         columns=reports.DEFAULT_COLUMNS,
     )
@@ -711,10 +756,10 @@ def test_report_profile_can_be_configured_and_paused(grc_case, client):
     response = client.post(
         url,
         {
-            "name": "DIGER annual",
+            "name": "Committee annual",
             "kind": "RISKS",
             "cadence": "ANNUAL",
-            "recipients": "DIGER",
+            "recipients": "Governance committee",
             "columns": "id,event,plan",
         },
     )

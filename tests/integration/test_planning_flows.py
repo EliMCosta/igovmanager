@@ -52,7 +52,6 @@ from governance.services.planning import (
     score_need,
     set_planning_indicator_measurement,
     submit_inventory,
-    submit_monitoring_period,
     submit_plan_revision,
     submit_work_plan,
     upload_signed_artifact,
@@ -71,6 +70,7 @@ from tests.support.planning import _revision as _revision
 from tests.support.planning import _strategic_content as _strategic_content
 from tests.support.planning import _tactical_content as _tactical_content
 from tests.support.planning import _tactical_plan as _tactical_plan
+from tests.support.planning import submit_ended_period
 
 
 @pytest.mark.django_db
@@ -267,7 +267,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     set_planning_indicator_measurement(
         period, manager, commitment=kpi, actual_value=Decimal("80"), narrative="Redundancy measured."
     )
-    submit_monitoring_period(period, manager, approver)
+    submit_ended_period(period, manager, approver)
     indicator_measurement.measurement.refresh_from_db()
     assert indicator_measurement.measurement.state == "REVIEW"
     assert not collect_open_responsibilities(
@@ -331,7 +331,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
     later_period = remaining_periods[1]
     fill_monitoring(later_period, status="AT_RISK", progress=70)
-    submit_monitoring_period(later_period, manager, approver)
+    submit_ended_period(later_period, manager, approver)
     objective.objective.refresh_from_db()
     assert objective.objective.progress_percent == 25
     decide_monitoring_period(
@@ -346,7 +346,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
     earlier_period = remaining_periods[0]
     fill_monitoring(earlier_period, status="ACTIVE", progress=50)
-    submit_monitoring_period(earlier_period, manager, approver)
+    submit_ended_period(earlier_period, manager, approver)
     decide_monitoring_period(
         earlier_period,
         approver,
@@ -359,7 +359,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
     returned_period = remaining_periods[2]
     fill_monitoring(returned_period, status="ACHIEVED", progress=100)
-    submit_monitoring_period(returned_period, manager, approver)
+    submit_ended_period(returned_period, manager, approver)
     returned_decision = _decision("ATA-MONITORAMENTO-DEVOLVIDO")
     returned_decision["outcome"] = PlanningDecisionOutcome.RETURNED
     decide_monitoring_period(returned_period, approver, **returned_decision)

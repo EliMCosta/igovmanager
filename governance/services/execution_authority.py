@@ -33,6 +33,7 @@ CONTEXT_MODELS = {
     "governance.planninggoal",
     "governance.planningneed",
     "governance.risktreatmentreferral",
+    "governance.risktreatmentaction",
     "governance.planningdemand",
     "governance.ictstrategicobjectiveversion",
     "governance.ictstrategicobjective",

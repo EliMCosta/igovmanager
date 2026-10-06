@@ -861,8 +861,11 @@ class Task(TimeStampedUUIDModel):
 
     @property
     def completion_managed_by_source(self) -> bool:
-        # Flow steps are executed here; their source observes completion to reproject the run.
-        return self.source_managed and self.source_type != "work.flowrun"
+        # Flow steps and risk mitigation actions are executed here; their source observes completion.
+        return self.source_managed and self.source_type not in {
+            "work.flowrun",
+            "governance.risktreatmentaction",
+        }
 
     @property
     def display_title(self):

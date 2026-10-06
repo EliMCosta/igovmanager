@@ -1263,8 +1263,8 @@ class FinancialEntry(TimeStampedUUIDModel):
                         }
                     )
             return
-        # Contract entries without a plan budget item keep the legacy freedom; the rest follow the order.
-        if item is None and self.contract_id:
+        # Contract entries without a plan budget item may recognize before committing, never pay before it.
+        if item is None and self.contract_id and self.entry_type != FinancialEntryType.PAYMENT:
             return
         # A recognized obligation needs a commitment, and a payment an obligation, on the same item and payee.
         preceding = {
@@ -1281,7 +1281,11 @@ class FinancialEntry(TimeStampedUUIDModel):
                         "The amount exceeds what this contract has committed on the budget item."
                     )
                     if preceding == FinancialEntryType.COMMITMENT and self.contract_id
-                    else gettext("The payment exceeds what this contract has recognized on the budget item.")
+                    else (
+                        gettext("The payment exceeds what this contract has recognized on the budget item.")
+                        if item is not None
+                        else gettext("The payment exceeds what this contract has recognized.")
+                    )
                     if self.contract_id
                     else gettext("The amount exceeds what this expense has committed.")
                     if preceding == FinancialEntryType.COMMITMENT

@@ -64,16 +64,13 @@ def _ensure_risk_manager(actor, risk: GovernanceRisk) -> None:
 def ensure_risk_treatment_owner(actor, risk: GovernanceRisk, changes: dict) -> None:
     if actor.pk == risk.owner_id:
         return
-    if changes.get("_acceptance_changed"):
-        raise PermissionDenied(
-            gettext("Only the person responsible for the risk can register treatment or acceptance.")
-        )
-    if any(
+    # A form error, not a denial: the editor may keep the other changes and save again.
+    if changes.get("_acceptance_changed") or any(
         field in changes and getattr(risk, field) != value
         for field, value in changes.items()
         if field in RISK_TREATMENT_FIELDS
     ):
-        raise PermissionDenied(
+        raise ValidationError(
             gettext("Only the person responsible for the risk can register treatment or acceptance.")
         )
 
@@ -431,10 +428,18 @@ def schedule_risk_reviews() -> dict:
         recipients = {risk.owner.pk: risk.owner}
         if posture["escalation_required"]:
             recipients.update({user.pk: user for user in reviewer_queryset(roles=RISK_WRITE_ROLES)})
+        # One notice per situation: a new review date or reason notifies again, a new day does not.
+        reason = (
+            "escalation"
+            if posture["escalation_required"]
+            else "acceptance"
+            if invalid_acceptance
+            else "review"
+        )
         for recipient in recipients.values():
             notify(
                 recipient,
-                key=f"risk-review:{risk.pk}:{today}:{recipient.pk}",
+                key=f"risk-review:{risk.pk}:{risk.next_review.isoformat()}:{reason}:{recipient.pk}",
                 title=format_lazy(gettext_lazy("Risk reassessment: {value0}"), value0=f"{risk.code}"),
                 message=(
                     gettext("The risk exposure requires deliberation of organizational governance.")
@@ -538,17 +543,30 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
 
 
 def eligible_risk_owners(unit_id=None, *, any_unit=False):
-    roles = action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "read")
-    scope = Q() if any_unit else Q(unit__isnull=True)
+    """Active users who can update risks in the unit, as validate_risk_owner requires."""
+    read_scope = update_scope = Q() if any_unit else Q(unit__isnull=True)
     if unit_id and not any_unit:
-        # Governance read held at an ancestor reaches the unit, as in validate_risk_owner.
-        scope |= Q(unit_id__in=[unit_id, *unit_tree().ancestor_ids(unit_id)])
-    assignments = RoleAssignment.objects.filter(
-        scope, role__active=True, role__capabilities__code__in=roles
-    ).exclude(role_id=Role.ADMIN)
+        # Read held at an ancestor reaches the unit; update needs a grant at the unit itself.
+        read_scope |= Q(unit_id__in=[unit_id, *unit_tree().ancestor_ids(unit_id)])
+        update_scope |= Q(unit_id=unit_id)
+
+    def holders(action, scope):
+        return (
+            RoleAssignment.objects.filter(
+                scope,
+                role__active=True,
+                role__capabilities__code__in=action_capability_candidates(
+                    CapabilityCode.GOVERNANCE_MANAGE, action
+                ),
+            )
+            .exclude(role_id=Role.ADMIN)
+            .values("user_id")
+        )
+
     return (
         get_user_model()
-        .objects.filter(is_active=True, pk__in=assignments.values("user_id"))
+        .objects.filter(is_active=True, pk__in=holders("update", update_scope))
+        .filter(pk__in=holders("read", read_scope))
         .order_by("username")
     )
 
@@ -559,10 +577,10 @@ def validate_risk_owner(owner, unit_id):
         or not has_action_capability(
             owner,
             CapabilityCode.GOVERNANCE_MANAGE,
-            "read",
+            "update",
             unit_id=str(unit_id or ""),
         )
     ):
         raise ValidationError(
-            {"owner": "Risk owner must be active and have governance read access in this unit."}
+            {"owner": gettext("The risk owner must be active and able to update risks in this unit.")}
         )

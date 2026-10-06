@@ -240,6 +240,8 @@ def test_evaluations_and_latest_scores_are_separate_per_contract(contract_case):
 )
 def test_reversal_updates_only_the_original_entry_total(contract_case, kind, property_name):
     actor, supplier, contract = contract_case
+    if kind == "PAYMENT":
+        financial_entry(contract, "SETTLEMENT", "400", "RECOGNIZED")
     original = financial_entry(contract, kind, "400", "ORIGINAL")
     financial_entry(contract, "REVERSAL", "100", "REVERSAL-1", reversal_of=original)
     assert getattr(contract, property_name) == Decimal("300")

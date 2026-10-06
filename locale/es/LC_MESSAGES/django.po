@@ -39492,3 +39492,45 @@ msgstr "Crear el escenario objetivo"
 
 msgid "An administrative change has no end date."
 msgstr "La modificación administrativa no tiene fecha final."
+
+msgid "The decision date cannot be in the future."
+msgstr "La fecha de la decisión no puede ser futura."
+
+#, python-brace-format
+msgid "The period can only be closed after it ends on {value0}."
+msgstr "El período solo puede cerrarse después de terminar, el {value0}."
+
+msgid "The scope or analysis changed: select the alternative of this solution again."
+msgstr "El alcance o el análisis cambió: seleccione de nuevo la alternativa de esta solución."
+
+#, python-brace-format
+msgid "There is a committed amount not yet recognized of {value0}."
+msgstr "Hay {value0} comprometido y aún no reconocido."
+
+#, python-brace-format
+msgid "There is a recognized amount not yet paid of {value0}."
+msgstr "Hay {value0} reconocido y aún no pagado."
+
+msgid "The payment exceeds what this contract has recognized."
+msgstr "El pago excede lo reconocido en este contrato."
+
+msgid "Without appropriation"
+msgstr "Sin partida presupuestaria"
+
+msgid "Contract entries of the year that charge no appropriation. They are not in the totals above."
+msgstr "Asientos de contratos del ejercicio que no indican partida presupuestaria. No se incluyen en los totales anteriores."
+
+msgid "Without an appropriation, the entry is shown apart, under Without appropriation, in Budget and finance."
+msgstr "Sin partida presupuestaria, el asiento aparece aparte, en Sin partida presupuestaria, en Presupuesto y Finanzas."
+
+msgid "The risk owner must be active and able to update risks in this unit."
+msgstr "El responsable del riesgo debe estar activo y poder actualizar riesgos en esta unidad."
+
+msgid "The responsible person cannot access tasks in the risk unit."
+msgstr "El responsable no tiene acceso a las tareas de la unidad del riesgo."
+
+msgid "Identify the bodies and areas that receive the report."
+msgstr "Identifique las instancias y áreas que reciben el informe."
+
+msgid "Risk management, compliance and performance. Documents for the governance bodies and other recipients."
+msgstr "Gestión de riesgos, cumplimiento y desempeño. Documentos para las instancias de gobernanza y otros destinatarios."

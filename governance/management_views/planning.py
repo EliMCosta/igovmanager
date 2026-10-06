@@ -1511,7 +1511,9 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
         foundation.cycle_id,
         "preparation" if gate == "work" else "needs",
     )
-    form = PlanningDecisionForm(request.POST or None, request.FILES or None)
+    form = PlanningDecisionForm(
+        request.POST or None, request.FILES or None, external=foundation.cycle.external_decisions
+    )
     if request.method == "POST" and form.is_valid():
         service = decide_work_plan if gate == "work" else decide_inventory
         values = form.cleaned_data
@@ -1681,7 +1683,9 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         else CapabilityCode.PLANNING_APPROVE,
     ):
         raise PermissionDenied
-    form = PlanningDecisionForm(request.POST or None, request.FILES or None)
+    form = PlanningDecisionForm(
+        request.POST or None, request.FILES or None, external=revision.plan.cycle.external_decisions
+    )
     form.fields["expected_state"] = forms.ChoiceField(
         choices=[("APPRAISAL", "APPRAISAL"), ("REVIEW", "REVIEW")],
         widget=forms.HiddenInput,
@@ -1826,14 +1830,17 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="import")
 def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse:
+    from governance.services.planning_workspace import recorders
+
     plan = get_object_or_404(ICTPlan.objects.select_related("cycle__final_body"), pk=plan_pk)
     ensure_cycle_manager(request.user, plan.cycle)
     form = PlanningLegacyPlanForm(
         request.POST or None,
         request.FILES or None,
-        recorder_queryset=get_user_model().objects.filter(is_active=True)
-        if plan.cycle.external_decisions
-        else plan.cycle.final_body.members.filter(is_active=True).exclude(pk=request.user.pk),
+        recorder_queryset=get_user_model().objects.filter(
+            pk__in=[user.pk for user in recorders(request.user, plan.cycle, plan.cycle.final_body)]
+        ),
+        external=plan.cycle.external_decisions,
         strategic_queryset=ICTPlanRevision.objects.filter(
             plan__cycle=plan.cycle,
             plan__kind="STRATEGIC",
@@ -2348,7 +2355,11 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
         else CapabilityCode.PLANNING_APPROVE,
     ):
         raise PermissionDenied
-    form = PlanningDecisionForm(request.POST or None, request.FILES or None)
+    form = PlanningDecisionForm(
+        request.POST or None,
+        request.FILES or None,
+        external=period.plan_revision.plan.cycle.external_decisions,
+    )
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
         try:

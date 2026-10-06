@@ -257,12 +257,20 @@ def managers(user, cycle, action="update"):
 
 
 def recorders(user, cycle, body):
+    from work.permissions import eligible_users
+
     result = []
-    candidates = (
-        get_user_model()
-        .objects.filter(is_active=True)
-        .filter(Q(pk__in=body.members.values("pk")) | Q(pk=body.chair_id))
-    )
+    if cycle.external_decisions:
+        # External acts are recorded by IT planning managers, not by the body members.
+        candidates = eligible_users(
+            planning_access.cycle_unit_ids(cycle), capability=CapabilityCode.PLANNING_MANAGE
+        )
+    else:
+        candidates = (
+            get_user_model()
+            .objects.filter(is_active=True)
+            .filter(Q(pk__in=body.members.values("pk")) | Q(pk=body.chair_id))
+        )
     for candidate in candidates:
         try:
             domain._validate_decision_recorder(candidate, user, cycle, body)

@@ -175,6 +175,16 @@ def _seed_contracts(context: SyntheticContext) -> None:
     )
     FinancialEntry.objects.create(
         contract=normal,
+        entry_type=FinancialEntryType.SETTLEMENT,
+        reference="ACE-NL-001",
+        occurred_on=context.today - timedelta(days=30),
+        amount=Decimal("100000.00"),
+        fiscal_year=context.today.year,
+        process_reference="SEI-ACE-FIN-001",
+        notes="Synthetic monthly recognized obligation.",
+    )
+    FinancialEntry.objects.create(
+        contract=normal,
         entry_type=FinancialEntryType.PAYMENT,
         reference="ACE-OB-001",
         occurred_on=context.today - timedelta(days=30),

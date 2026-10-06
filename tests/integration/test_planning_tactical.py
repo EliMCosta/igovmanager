@@ -14,7 +14,7 @@ from governance.services import planning, planning_tactical
 from governance.services.planning_workspace import cycle_url
 from tests.support.acquisitions import import_rows
 from tests.support.acquisitions import private_media as _private_media
-from tests.support.planning import _approve_plan, _decision
+from tests.support.planning import _approve_plan, _decision, submit_ended_period
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
@@ -440,12 +440,10 @@ def test_final_monitoring_period_requires_lessons_learned(planning_case):
     assert final.is_final and not first.is_final
     lessons = gettext("Record the lessons learned before closing the final period of the plan.")
     with pytest.raises(ValidationError, match=lessons):
-        planning.submit_monitoring_period(final, manager, approver)
+        submit_ended_period(final, manager, approver)
     # With lessons learned, submission moves on to the ordinary completeness checks.
     with pytest.raises(ValidationError) as error:
-        planning.submit_monitoring_period(
-            final, manager, approver, lessons_learned="Involve the business areas early."
-        )
+        submit_ended_period(final, manager, approver, lessons_learned="Involve the business areas early.")
     assert lessons not in str(error.value)
     # The refused submission keeps the typed lessons for the next attempt.
     final.refresh_from_db()
@@ -482,9 +480,7 @@ def submitted_final_period(planning_case):
         planning.set_planning_indicator_measurement(
             period, manager, commitment=commitment, actual_value=99, narrative="Measurement"
         )
-    return planning.submit_monitoring_period(
-        period, manager, approver, lessons_learned="Involve the business areas early."
-    )
+    return submit_ended_period(period, manager, approver, lessons_learned="Involve the business areas early.")
 
 
 @pytest.mark.parametrize("legacy", [True, False])
@@ -520,8 +516,8 @@ def test_final_report_deliberation_preserves_submitted_snapshot(submitted_final_
             ValidationError,
             match=gettext("Record the lessons learned before closing the final period of the plan."),
         ):
-            planning.submit_monitoring_period(period, period.submitted_by, period.decision_recorder)
-        period = planning.submit_monitoring_period(
+            submit_ended_period(period, period.submitted_by, period.decision_recorder)
+        period = submit_ended_period(
             period, period.submitted_by, period.decision_recorder, lessons_learned="Lessons from the review."
         )
         assert period.snapshot["restricted"]["lessons_learned"] == "Lessons from the review."
@@ -548,16 +544,20 @@ def returned_final_period(submitted_final_period):
 
 
 def _submit_final_report(period, client, entrypoint, lessons):
+    from unittest.mock import patch
+
     actor, recorder = period.submitted_by, period.decision_recorder
     if entrypoint == "service":
-        return planning.submit_monitoring_period(period, actor, recorder, lessons_learned=lessons)
+        return submit_ended_period(period, actor, recorder, lessons_learned=lessons)
     client.force_login(actor)
     url = (
         reverse("management:planning-monitoring-submit", args=[period.pk])
         if entrypoint == "html"
         else f"/api/v1/management/planning/periods/{period.pk}/submit/"
     )
-    return client.post(url, {"recorder": recorder.pk, "lessons_learned": lessons})
+    # A period closes only once it has ended.
+    with patch("django.utils.timezone.localdate", return_value=period.period_end):
+        return client.post(url, {"recorder": recorder.pk, "lessons_learned": lessons})
 
 
 @pytest.mark.parametrize("entrypoint", ["service", "html", "api"])

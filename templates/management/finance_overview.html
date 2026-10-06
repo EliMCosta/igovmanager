@@ -53,6 +53,24 @@
   </div>
 </dl>
 {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") message=_("Record the authorized credit to follow its commitment and payment.") variant="compact" %}{% endif %}
+{% if without_appropriation %}
+<h3>{% translate "Without appropriation" %}</h3>
+<p>{% translate "Contract entries of the year that charge no appropriation. They are not in the totals above." %}</p>
+<dl class="detail-grid">
+  <div>
+    <dt>{% translate "Committed" %}</dt>
+    <dd>{{ without_appropriation.committed|money }}</dd>
+  </div>
+  <div>
+    <dt>{% translate "Recognized (accrued)" %}</dt>
+    <dd>{{ without_appropriation.settled|money }}</dd>
+  </div>
+  <div>
+    <dt>{% translate "Paid" %}</dt>
+    <dd>{{ without_appropriation.paid|money }}</dd>
+  </div>
+</dl>
+{% endif %}
 </section>
 <section class="panel"><h2>{% translate "Attention" %}</h2>
 {% if alerts %}

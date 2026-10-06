@@ -63,7 +63,7 @@ class GRCReportForm(StyledModelForm):
     field_descriptions = {
         "cadence": gettext_lazy("Choose the frequency of reporting."),
         "as_of": gettext_lazy("Set the deadline for the data available for consolidation."),
-        "recipients": gettext_lazy("Identify DIGER and other target bodies."),
+        "recipients": gettext_lazy("Identify the bodies and areas that receive the report."),
         "layout": gettext_lazy("Choose landscape table or tokens with text continuity."),
         "columns": gettext_lazy("Select and order information from both formats."),
         "filter_status": gettext_lazy("Restrict the risks by the situation."),

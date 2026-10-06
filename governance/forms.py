@@ -1599,6 +1599,11 @@ class FinancialEntryForm(StyledModelForm):
             # ponytail: contract entries choose among the appropriations of the contract's unit.
             unit_id = self.instance.contract.unit_id if self.instance.contract_id else None
             self._limit_appropriations(BudgetAppropriation.objects.filter(unit_id=unit_id))
+            if self.instance.contract_id:
+                self.fields["appropriation"].help_text = gettext(
+                    "Without an appropriation, the entry is shown apart, under Without appropriation, "
+                    "in Budget and finance."
+                )
         if "performance_review" in self.fields:
             self.fields["performance_review"].queryset = ContractPerformanceReview.objects.filter(
                 contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
@@ -3175,7 +3180,7 @@ class PlanningCycleForm(StyledModelForm):
             template_queryset |= PlanningTemplate.objects.filter(pk=self.instance.template_id)
         template_field.queryset = template_queryset.order_by("name")
         if self.instance._state.adding:
-            self.initial.setdefault("external_decisions", True)
+            self.initial.setdefault("external_decisions", False)
             default_template_id = (
                 PlanningTemplate.objects.filter(is_default=True).values_list("pk", flat=True).first()
             )
@@ -3448,6 +3453,13 @@ class PlanningDecisionForm(forms.Form):
         widget=forms.URLInput(attrs={"class": "ui-input"}),
     )
 
+    def __init__(self, *args, external=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        # External deliberations are only accepted with the PDF of the act.
+        if external:
+            del self.fields["evidence_url"]
+            self.fields["evidence"].required = True
+
     def clean(self):
         cleaned = super().clean()
         if bool(cleaned.get("evidence")) == bool(cleaned.get("evidence_url")):
@@ -3556,10 +3568,13 @@ class PlanningLegacyPlanForm(forms.Form):
         widget=forms.CheckboxInput(attrs={"class": "ui-choice"}),
     )
 
-    def __init__(self, *args, recorder_queryset=None, strategic_queryset=None, **kwargs):
+    def __init__(self, *args, recorder_queryset=None, strategic_queryset=None, external=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["recorder"].queryset = recorder_queryset or get_user_model().objects.none()
         self.fields["strategic_plan_revision"].queryset = strategic_queryset or ICTPlanRevision.objects.none()
+        if external:
+            del self.fields["decision_evidence_url"]
+            self.fields["decision_evidence"].required = True
 
     def clean(self):
         cleaned = super().clean()

@@ -200,7 +200,7 @@ class GRCReportProfile(TimeStampedUUIDModel):
         choices=REPORT_CADENCES,
         default="QUARTERLY",
     )
-    recipients = models.CharField(gettext_lazy("Organizational addressees"), max_length=500, default="DIGER")
+    recipients = models.CharField(gettext_lazy("Organizational addressees"), max_length=500)
     columns = models.JSONField(default=list, verbose_name=gettext_lazy("Columns"))
     filters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Filters"))
     owner = models.ForeignKey(
@@ -260,7 +260,7 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
     period_end = models.DateField(gettext_lazy("End of period"))
     as_of = models.DateField(gettext_lazy("Reference date"), default=timezone.localdate)
     due_date = models.DateField(gettext_lazy("Preparation period"))
-    recipients = models.CharField(gettext_lazy("Addressees"), max_length=500, default="DIGER")
+    recipients = models.CharField(gettext_lazy("Addressees"), max_length=500)
     columns = models.JSONField(default=list, verbose_name=gettext_lazy("Columns"))
     filters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Filters"))
     layout = models.CharField(

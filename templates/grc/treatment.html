@@ -20,6 +20,12 @@
   {% for item in actions %}
   <p>
     {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.title }}</a>{% endmodule_link %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
+  {% if can_edit and not item.task.is_terminal %}
+  <details>
+    <summary>{% translate "Cancel action" %}</summary>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel-task"><input type="hidden" name="item" value="{{ item.pk }}"><label class="ui-label" for="cancel-reason-{{ item.pk }}">{% translate "Reason for cancellation" %}</label><input class="ui-input" id="cancel-reason-{{ item.pk }}" name="reason" required><button class="ui-button">{% translate "Cancel action" %}</button></form>
+  </details>
+  {% endif %}
   {% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}{% if can_edit %}
   <details>
     <summary>{% translate "Add mitigation action" %}</summary>

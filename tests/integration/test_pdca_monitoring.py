@@ -19,6 +19,7 @@ from tests.support.pdca import approve as approve
 from tests.support.pdca import commitment_case as commitment_case
 from tests.support.planning import _decision as _decision
 from tests.support.planning import _grant_legacy_capability as _grant_legacy_capability
+from tests.support.planning import submit_ended_period
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 
 catalog_factory = compliance_cases.catalog_factory
@@ -494,7 +495,6 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         decide_monitoring_period,
         monitoring_payload,
         set_planning_indicator_measurement,
-        submit_monitoring_period,
     )
 
     manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
@@ -554,7 +554,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         monkeypatch.setattr(timezone, "localdate", lambda: revision.end_date + timedelta(days=1))
         with pytest.raises(ValidationError, match="planned action"):
             pdca.require_indicator(commitment.indicator)
-    submit_monitoring_period(period, manager, approver)
+    submit_ended_period(period, manager, approver)
     period.refresh_from_db()
     frozen_snapshot = period.snapshot
     from work.services import create_task
@@ -591,7 +591,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
     improvement.refresh_from_db()
     assert improvement.task_id == task.pk
     if outcome == "RETURNED":
-        submit_monitoring_period(period, manager, approver)
+        submit_ended_period(period, manager, approver)
         period.refresh_from_db()
         assert period.snapshot["restricted"]["management_evidence"] == pdca.monitoring_evidence(period)
         assert period.snapshot != frozen_snapshot
@@ -600,6 +600,19 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
             monitoring_payload(period)["management_evidence"]
             == (frozen_snapshot["restricted"]["management_evidence"])
         )
+
+
+def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_factory):
+    from governance.services.planning import submit_monitoring_period
+
+    manager, approver, revision, *_ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    today = timezone.localdate()
+    period = revision.monitoring_periods.filter(period_end__gt=today).order_by("period_start").first()
+    with pytest.raises(ValidationError, match="after it ends"):
+        submit_monitoring_period(period, manager, approver)
+    future = revision.monitoring_periods.filter(period_start__gt=today).first()
+    assert future.is_future and not revision.monitoring_periods.get(pk=period.pk).is_future
 
 
 def test_executive_planning_totals_match_cycle_lists(planning_case, client):

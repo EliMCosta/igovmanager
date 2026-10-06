@@ -508,6 +508,8 @@ def _validate_cycle_scope(cycle: PlanningCycle) -> None:
 def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> None:
     if recorder is None or not recorder.is_active:
         raise ValidationError(gettext("Select an active decision recorder."))
+    if recorder.pk == actor.pk:
+        raise ValidationError(gettext("The decision recorder must differ from the submitter."))
     if cycle.external_decisions:
         if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_MANAGE):
             raise ValidationError(
@@ -516,8 +518,6 @@ def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> 
                 )
             )
         return
-    if recorder.pk == actor.pk:
-        raise ValidationError(gettext("The decision recorder must differ from the submitter."))
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
         raise ValidationError(gettext("The decision recorder lacks approval permission in this scope."))
     if recorder.pk != body.chair_id and not body.members.filter(pk=recorder.pk).exists():
@@ -1867,6 +1867,8 @@ def _create_decision(
         raise ValidationError(gettext("Invalid deliberation result."))
     if not reference.strip() or not opinion.strip():
         raise ValidationError(gettext("Inform reference and opinion of deliberation."))
+    if decided_on and decided_on > timezone.localdate():
+        raise ValidationError({"decided_on": gettext("The decision date cannot be in the future.")})
     kwargs = {
         "foundation": target if isinstance(target, PlanningFoundationRevision) else None,
         "plan_revision": target if isinstance(target, ICTPlanRevision) else None,
@@ -4425,6 +4427,12 @@ def save_monitoring_lessons(period: PlanningMonitoringPeriod, actor, lessons_lea
 @transaction.atomic
 def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) -> PlanningMonitoringPeriod:
     period = _lock_open_monitoring_period(period, actor)
+    if period.period_end > timezone.localdate():
+        raise ValidationError(
+            gettext("The period can only be closed after it ends on {value0}.").format(
+                value0=localized_date(period.period_end)
+            )
+        )
     # The final period closes the plan validity: its report is the plan's results report.
     if period.is_final and not period.lessons_learned:
         raise ValidationError(

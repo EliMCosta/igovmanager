@@ -637,6 +637,45 @@ def test_financial_entries_only_go_negative_as_adjustments(contract, entry_type,
             entry.full_clean()
 
 
+def _ledger_entry(contract, entry_type, amount, **extra):
+    from governance.models import FinancialEntry
+
+    return FinancialEntry.objects.create(
+        contract=contract,
+        entry_type=entry_type,
+        reference=f"{entry_type}-{FinancialEntry.objects.count()}",
+        occurred_on=timezone.localdate(),
+        amount=Decimal(amount),
+        fiscal_year=timezone.localdate().year,
+        **extra,
+    )
+
+
+@pytest.mark.django_db
+def test_close_warnings_separate_unrecognized_from_unpaid_amounts(contract):
+    from core.localization import format_money
+    from governance.services.contracts import close_contract_warnings
+
+    for entry_type, amount in (("COMMITMENT", "500"), ("SETTLEMENT", "300"), ("PAYMENT", "100")):
+        _ledger_entry(contract, entry_type, amount)
+    warnings = [str(issue) for issue in close_contract_warnings(contract)]
+    assert f"There is a committed amount not yet recognized of {format_money(Decimal('200'))}." in warnings
+    assert f"There is a recognized amount not yet paid of {format_money(Decimal('200'))}." in warnings
+
+
+@pytest.mark.django_db
+def test_payment_above_recognized_obligations_is_rejected_on_any_contract_entry(contract):
+    from django.core.exceptions import ValidationError
+
+    _ledger_entry(contract, "COMMITMENT", "500")
+    _ledger_entry(contract, "SETTLEMENT", "100")
+    with pytest.raises(ValidationError, match="payment exceeds what this contract has recognized"):
+        _ledger_entry(contract, "PAYMENT", "150")
+    payment = _ledger_entry(contract, "PAYMENT", "100")
+    _ledger_entry(contract, "REVERSAL", "100", reversal_of=payment)
+    _ledger_entry(contract, "ADJUSTMENT", "-50")
+
+
 @pytest.mark.django_db
 def test_commitment_above_contract_value_is_flagged(contract):
     from governance.management_views.contracts import financial_consistency_warnings

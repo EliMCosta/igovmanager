@@ -528,6 +528,36 @@ def test_pages_render_for_the_budget_manager(unit, user_factory, client):
     assert m.FinancialForecast.objects.get(contract=contract).period == date(YEAR, 5, 1)
 
 
+def test_overview_shows_contract_entries_without_appropriation(unit, other_unit, user_factory, client):
+    from governance.forms import FinancialEntryForm
+
+    _appropriation(unit)
+    contract, elsewhere = _contract(unit), _contract(other_unit, number="FIN-2")
+    for target, entry_type, amount in (
+        (contract, "COMMITMENT", "300"),
+        (contract, "SETTLEMENT", "200"),
+        (contract, "PAYMENT", "50"),
+        (elsewhere, "COMMITMENT", "999"),
+    ):
+        m.FinancialEntry.objects.create(
+            contract=target,
+            entry_type=entry_type,
+            amount=Decimal(amount),
+            reference=f"NA-{entry_type}-{target.number}",
+            occurred_on=TODAY,
+            fiscal_year=YEAR,
+        )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
+    response = client.get(reverse("management:finance"))
+    assert response.context["without_appropriation"] == {
+        "committed": Decimal("300"),
+        "settled": Decimal("200"),
+        "paid": Decimal("50"),
+    }
+    form = FinancialEntryForm(instance=m.FinancialEntry(contract=contract))
+    assert "Without appropriation" in form.fields["appropriation"].help_text
+
+
 def test_appropriation_xlsx_keeps_cents_of_amounts_beyond_spreadsheet_precision(unit, user_factory, client):
     from io import BytesIO
     from unittest.mock import patch

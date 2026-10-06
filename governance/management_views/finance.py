@@ -34,6 +34,7 @@ from governance.models import (
     FinancialEntryType,
     FinancialForecast,
     MovementKind,
+    net_financial_amount,
 )
 from governance.services import finance
 from governance.services.exports import _xlsx
@@ -73,6 +74,16 @@ def _safe_next(request, fallback: str) -> str:
 def overview(request: HttpRequest) -> HttpResponse:
     year = _year(request)
     rows = finance.appropriation_rows(finance.appropriations_for(request.user).filter(fiscal_year=year))
+    # Contract entries recorded without an appropriation stay out of the rows above.
+    unassigned = finance.entries_for(request.user).filter(fiscal_year=year, appropriation__isnull=True)
+    without_appropriation = {
+        key: net_financial_amount(unassigned, entry_type)
+        for key, entry_type in (
+            ("committed", FinancialEntryType.COMMITMENT),
+            ("settled", FinancialEntryType.SETTLEMENT),
+            ("paid", FinancialEntryType.PAYMENT),
+        )
+    }
     return render(
         request,
         "management/finance_overview.html",
@@ -83,6 +94,7 @@ def overview(request: HttpRequest) -> HttpResponse:
             totals=finance.position_totals(rows),
             alerts=finance.alerts(request.user, year),
             has_appropriations=bool(rows),
+            without_appropriation=without_appropriation if any(without_appropriation.values()) else None,
         ),
     )
 

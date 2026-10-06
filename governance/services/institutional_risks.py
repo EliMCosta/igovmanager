@@ -38,10 +38,11 @@ def visible_risks(user):
 
 
 def editable_risk(actor, risk):
-    from governance.services.risks import can_manage_risk
+    from governance.services.risks import _ensure_risk_manager
 
-    if not can_manage_risk(actor, risk) or actor.pk != risk.owner_id:
-        raise PermissionDenied(gettext("Only the authorized owner can maintain the treatment of risk."))
+    _ensure_risk_manager(actor, risk)
+    if actor.pk != risk.owner_id:
+        raise ValidationError(gettext("Only the authorized owner can maintain the treatment of risk."))
 
 
 def is_confirmed_mcr(finding):
@@ -246,21 +247,40 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
 
 @transaction.atomic
 def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
-    from work.services import create_task
+    from governance.services.grc_work import pending_task
+    from work.permissions import can_be_assigned
 
     editable_risk(actor, risk)
     if not assignee.is_active or not due_date:
         raise ValidationError(gettext("Report responsibly active and deadline."))
-    task = create_task(
-        actor=actor,
+    # The risk owns the action: its task opens the treatment and runs outside the planning gate.
+    item = RiskTreatmentAction(risk=risk, created_by=actor)
+    item.task = pending_task(
+        item,
+        assignee=assignee,
         title=title,
         description=description,
-        assignee=assignee,
-        unit=risk.unit,
+        url=reverse("management:risk-treatment", kwargs={"pk": risk.pk}),
+        unit_id=risk.unit_id,
         due_date=due_date,
     )
-    RiskTreatmentAction.objects.create(risk=risk, task=task, created_by=actor)
-    return task
+    if not can_be_assigned(assignee, item.task):
+        raise ValidationError(gettext("The responsible person cannot access tasks in the risk unit."))
+    item.save()
+    return item.task
+
+
+@transaction.atomic
+def cancel_treatment_task(risk, actor, *, action, reason):
+    from governance.services.grc_work import finish_task
+
+    editable_risk(actor, risk)
+    if not reason.strip():
+        raise ValidationError(gettext("Inform the reason for the cancellation."))
+    finish_task(action, cancelled=True, actor=actor)
+    record_transition(
+        risk, actor, "TREATMENT_ACTION_CANCELLED", metadata={"action": str(action.pk), "reason": reason}
+    )
 
 
 def validate_risk_progress(risk, *, previous=None, rationale=""):

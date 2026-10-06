@@ -105,6 +105,16 @@ def validate_links(solution, needs, goals):
         raise ValidationError(_("The solution must preserve the visibility of its needs."))
 
 
+def _decision_basis(solution, needs, goals):
+    return (
+        solution.analysis_level,
+        solution.significant_change,
+        solution.high_risk,
+        {need.pk for need in needs},
+        {goal.pk for goal in goals},
+    )
+
+
 @transaction.atomic
 def save_solution(actor, instance, values):
     from governance.services.scoped_records import apply_scoped_values
@@ -113,6 +123,7 @@ def save_solution(actor, instance, values):
     if not creating:
         instance = m.PlanningSolution.objects.select_for_update().get(pk=instance.pk)
         require(actor, instance)
+        decided = _decision_basis(instance, instance.needs.all(), instance.goals.all())
     editable = {f.name for f in instance._meta.get_fields() if f.editable and not f.auto_created}
     if set(values) - editable:
         raise ValidationError(_("Unsupported fields."))
@@ -123,7 +134,9 @@ def save_solution(actor, instance, values):
     needs = relations.get("needs", instance.needs.all() if not instance._state.adding else [])
     goals = relations.get("goals", instance.goals.all() if not instance._state.adding else [])
     validate_links(instance, needs, goals)
-    instance.state = "DRAFT"
+    # Descriptive edits keep the choice; a new scope or analysis framing reopens it.
+    if creating or _decision_basis(instance, needs, goals) != decided:
+        instance.state = "DRAFT"
     instance.save()
     for name, rows in relations.items():
         getattr(instance, name).set(rows)

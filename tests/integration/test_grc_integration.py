@@ -448,7 +448,21 @@ def test_monitoring_can_register_newly_material_risk(planning_case, unit):
     assert planned.linked_risk_id is None  # The approved definition remains intact.
 
 
-def test_risk_scheduler_escalates_and_alerts_expired_acceptance_once_per_day(unit, user_factory):
+def test_risk_owner_must_be_able_to_update_risks_in_the_unit(unit, user_factory):
+    from governance.services.risks import eligible_risk_owners, validate_risk_owner
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    eligible = eligible_risk_owners(unit.pk)
+    assert manager in eligible and reader not in eligible
+    validate_risk_owner(manager, unit.pk)
+    with pytest.raises(ValidationError):
+        validate_risk_owner(reader, unit.pk)
+
+
+def test_risk_scheduler_escalates_and_alerts_expired_acceptance_once_per_situation(
+    unit, user_factory, monkeypatch
+):
     from core.models import BackgroundJob
     from core.scheduler import schedule_periodic_jobs
     from governance.services.risks import schedule_risk_reviews
@@ -469,6 +483,9 @@ def test_risk_scheduler_escalates_and_alerts_expired_acceptance_once_per_day(uni
     assert BackgroundJob.objects.filter(job_type="risk.schedule_reviews").exists()
     schedule_risk_reviews()
     schedule_risk_reviews()
+    today = timezone.localdate()
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=1))
+    schedule_risk_reviews()  # The situation persists on the next day: no new notice.
     assert Notification.objects.filter(recipient=owner, dedup_key__startswith="risk-review:").count() == 1
     assert not Notification.objects.filter(
         recipient=institutional, dedup_key__startswith="risk-review:"

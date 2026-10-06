@@ -13,7 +13,6 @@ from governance.services.oversight import approve_contract_review, submit_contra
 from governance.services.planning import (
     decide_plan_revision,
     set_planning_indicator_measurement,
-    submit_monitoring_period,
     submit_plan_revision,
 )
 from tests.support.contract_integrity import month_period
@@ -22,6 +21,7 @@ from tests.support.contracts import supplier as supplier
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _decision as _decision
+from tests.support.planning import submit_ended_period
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_workspace import planning_case as planning_fixture
 from work.models import Task
@@ -48,7 +48,7 @@ def test_duplicate_contract_child_preserves_form_and_existing_record(client, use
         }
         if kind == "instrument"
         else {
-            "entry_type": "PAYMENT",
+            "entry_type": "SETTLEMENT",
             "reference": "NF-1",
             "occurred_on": "2026-01-01",
             "fiscal_year": 2026,
@@ -153,7 +153,7 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
         set_planning_indicator_measurement(
             period, manager, commitment=commitment, actual_value=99, narrative="Measurement"
         )
-    submit_monitoring_period(period, manager, approver, lessons_learned="Record decisions early.")
+    submit_ended_period(period, manager, approver, lessons_learned="Record decisions early.")
     replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
     cycle.final_body.members.add(replacement)
     if assigner == "admin":
@@ -549,7 +549,7 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
         },
         "assignment": {"role": "MANAGER", "name": "Manager", "active": "on"},
         "financial": {
-            "entry_type": "PAYMENT",
+            "entry_type": "SETTLEMENT",
             "reference": "NF-EDIT",
             "occurred_on": "2026-01-01",
             "fiscal_year": 2026,

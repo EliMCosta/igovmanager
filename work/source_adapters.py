@@ -220,6 +220,7 @@ def _grc_source_visible(source_type: str, user, pk) -> bool:
         },
         "compliance.findingdisposition": lambda: {"finding__in": scoped_findings(user).values("pk")},
         "governance.risktreatmentreferral": lambda: {"risk__in": visible_risks(user).values("pk")},
+        "governance.risktreatmentaction": lambda: {"risk__in": visible_risks(user).values("pk")},
     }[source_type]()
     return rows.filter(**scope).exists()
 
@@ -242,11 +243,20 @@ class GrcPendingAdapter:
         raise ValidationError(gettext("Change the responsible person in the source record."))
 
 
+class RiskTreatmentActionAdapter(GrcPendingAdapter):
+    """Mitigation actions are executed and reassigned here; the risk only observes their status."""
+
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
+        return None
+
+
 def _register_grc_adapters():
     from governance.services.grc_work import PENDING
 
     for source_type in PENDING:
         register_adapter(GrcPendingAdapter(source_type))
+    # Not in PENDING: the action has no state of its own, its task status is the state.
+    register_adapter(RiskTreatmentActionAdapter("governance.risktreatmentaction"))
 
 
 _register_grc_adapters()
