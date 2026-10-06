@@ -16,7 +16,7 @@
   <div class="catalog-toolbar">
     <form class="filter-toolbar search-bar" role="search" method="get">
       <div class="catalog-search-field">
-        <label class="ui-label" for="q">{% blocktranslate with resource=title|lower %}Search in {{ resource }}{% endblocktranslate %}</label>
+        <label class="ui-label" for="q">{% blocktranslate with resource=title %}Search: {{ resource }}{% endblocktranslate %}</label>
         <div class="search-input-wrap">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
           <input id="q" name="q" type="search" class="ui-input ui-input-large" value="{{ query }}" placeholder="{% translate "Search by name, object or number" %}">

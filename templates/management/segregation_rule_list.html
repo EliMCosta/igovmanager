@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
+{% block title %}{% translate "Separation of duties matrix" %}{% endblock %}
 {% block content %}
 <div class="page-container py-6">
   <header class="page-header">
@@ -18,7 +19,7 @@
       <thead>
         <tr>
           <th scope="col" class="text-start">{% translate "Role" %}</th>
-          {% for role in roles %}<th scope="col" title="{{ role.display_name }}">{{ role.code }}</th>{% endfor %}
+          {% for role in roles %}<th scope="col">{{ role.display_name }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
@@ -50,8 +51,8 @@
       <tbody>
       {% for rule in rules %}
         <tr>
-          <td>{{ rule.role_a.name }}</td>
-          <td>{{ rule.role_b.name }}</td>
+          <td>{{ rule.role_a.display_name }}</td>
+          <td>{{ rule.role_b.display_name }}</td>
           <td>{{ rule.reason }}</td>
           <td>{{ rule.active|yesno:_("Active, Inactive") }}</td>
           <td class="ui-cell-actions">

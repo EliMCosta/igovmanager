@@ -9,7 +9,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
@@ -33,7 +33,7 @@ class Criticality(models.TextChoices):
 
 
 class Lifecycle(models.TextChoices):
-    PLANNED = "PLANNED", gettext_lazy("Planned")
+    PLANNED = "PLANNED", pgettext_lazy("lifecycle", "Planned")
     ACTIVE = "ACTIVE", gettext_lazy("Active")
     SUSPENDED = "SUSPENDED", gettext_lazy("Suspended")
     RETIRING = "RETIRING", gettext_lazy("Retiring")

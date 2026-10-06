@@ -7,6 +7,7 @@ from django.core.management.base import CommandError
 from django.core.management.commands.makemessages import Command as DjangoCommand
 
 from core.translation_catalog import javascript_messages
+from governance import process_reference
 
 
 class Command(DjangoCommand):
@@ -40,6 +41,14 @@ class Command(DjangoCommand):
                     auto_comments=message.auto_comments,
                     context=message.context,
                 )
+            for text in process_reference.display_strings():
+                message = catalog.add(
+                    text,
+                    locations=[("governance/process_reference/catalog.json", 1)],
+                    context=process_reference.TRANSLATION_CONTEXT,
+                )
+                # Rendered verbatim, never %-formatted: "100% coverage" is not a format string.
+                message.flags.discard("python-format")
             with path.open("wb") as target:
                 write_po(target, catalog, include_previous=True, no_location=self.no_location)
         return potfiles

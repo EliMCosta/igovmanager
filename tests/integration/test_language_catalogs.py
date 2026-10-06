@@ -102,6 +102,7 @@ def test_makemessages_updates_one_catalog_without_losing_browser_translations(
     assert catalog.get("Server message").string == "Serveur"
     assert catalog.get("Browser message").string == "Navigateur"
     assert catalog.get("One item").id == ("One item", "Many items")
+    assert catalog.get("Register official source", context="process reference") is not None
     assert list(root.rglob("*.po")) == [path]
     call_command("compilemessages", locale=["fr"], verbosity=0)
 

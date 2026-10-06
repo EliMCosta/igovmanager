@@ -240,7 +240,7 @@ def _seed_governance(context: SyntheticContext) -> None:
         description="Strategic deliveries completed against those agreed for the year.",
         owner=bruno,
         institutional_objective=institutional_objective,
-        unit_of_measure=context.references[(ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL")],
+        unit_of_measure=context.references[(ReferenceValueKind.INDICATOR_UNIT, "PERCENT")],
         management_level=IndicatorManagementLevel.STRATEGIC,
         nature=IndicatorNature.OUTCOME,
         direction=IndicatorDirection.AT_LEAST,
@@ -291,7 +291,7 @@ def _seed_governance(context: SyntheticContext) -> None:
     submit_revision(returned_revision, bruno, admin)
     return_revision(returned_revision, admin, reason="Detail versioning and rollback criteria.")
 
-    indicator_unit = context.references[(ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL")]
+    indicator_unit = context.references[(ReferenceValueKind.INDICATOR_UNIT, "PERCENT")]
     indicator = _checked(
         PerformanceIndicator,
         code="ACE-IND-DISP",
@@ -397,7 +397,7 @@ def _seed_governance(context: SyntheticContext) -> None:
     _checked(
         ContinuityExercise,
         plan=approved_plan,
-        exercise_type=context.references[(ReferenceValueKind.EXERCISE_TYPE, "MESA")],
+        exercise_type=context.references[(ReferenceValueKind.EXERCISE_TYPE, "TABLETOP")],
         scheduled_for=context.today.replace(day=1) - timedelta(days=8),
         led_by=diego,
     )

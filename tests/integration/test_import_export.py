@@ -386,7 +386,7 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
         source_hash="1" * 64,
         source_content=b"contract upload",
         uploaded_by=admin,
-        summary={"rows": 12},
+        summary={"rows": 1},
     )
     scf_batch = SCFCatalogImport.objects.create(
         original_name="scf.csv",
@@ -404,6 +404,10 @@ def test_operation_import_list_centralizes_contract_and_scf_batches(client, user
     assert response.status_code == 200
     assert b"Contracts" in response.content
     assert b"SCF catalog" in response.content
+    contract_row = next(
+        item for item in response.context["page"].object_list if item["id"] == contract_batch.pk
+    )
+    assert contract_row["summary"] == "1 row"
     assert reverse("management:import-detail", args=[contract_batch.pk]).encode() in response.content
     assert reverse("management:scf-import-detail", args=[scf_batch.pk]).encode() in response.content
     assert reverse("management:import-upload").encode() in response.content

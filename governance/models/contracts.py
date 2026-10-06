@@ -27,7 +27,7 @@ from governance.models.common import EvaluationState, MeasurementState
 class SupplierStatus(models.TextChoices):
     ACTIVE = "ACTIVE", gettext_lazy("Active")
     INACTIVE = "INACTIVE", gettext_lazy("Inactive")
-    BLOCKED = "BLOCKED", gettext_lazy("Blocked")
+    BLOCKED = "BLOCKED", pgettext_lazy("supplier status", "Blocked")
 
 
 class SupplierSanction(models.TextChoices):

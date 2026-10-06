@@ -28,8 +28,8 @@
           <th scope="col">{% translate "Item" %}</th>
           <th scope="col">{% translate "Type" %}</th>
           <th scope="col">{% translate "Version identifier" %}</th>
-          {% elif kind == "releases" %}{% sort_header "code" _("Registration") %}{% else %}
-          <th>{% translate "Registration" %}</th>
+          {% elif kind == "releases" %}{% translate "Registration" context "record" as record_label %}{% sort_header "code" record_label %}{% else %}
+          <th>{% translate "Registration" context "record" %}</th>
           {% endif %}{% if kind == "releases" %}{% sort_header "status" _("Status") %}{% else %}
           <th>{% translate "Status" %}</th>
           {% endif %}

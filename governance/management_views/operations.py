@@ -22,7 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from compliance.models import (
@@ -609,7 +609,9 @@ def import_list(request: HttpRequest) -> HttpResponse:
             item["detail_url"] = reverse("management:import-detail", args=[item["id"]])
             item["status_label"] = contract_status_labels[item["status"]]
             item["summary"] = (
-                gettext("{value0} rows").format(value0=row_count) if row_count is not None else "—"
+                ngettext("{value0} row", "{value0} rows", row_count).format(value0=row_count)
+                if row_count is not None
+                else "—"
             )
         else:
             control_count = item["summary"].get("controls")

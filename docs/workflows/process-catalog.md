@@ -6,6 +6,8 @@ The catalog covers governance and management work that an institution follows up
 
 Browse [Platform workflows](/manage/portfolio/processes/reference/) from Portfolio → Processes. The compact overview opens activity diagrams; each task has a stable identifier, individual documentation, performer, human/automated type, trigger, inputs, results, prerequisites, completion evidence and authorized application destinations. Text links and breadcrumbs provide equivalent keyboard navigation. The institutional process owner and the documented task performer are separate responsibilities.
 
+Catalog text is English source. `makemessages` extracts the displayed fields (`process_reference.display_strings()`) under the `process reference` context, and the screens translate them when rendering, so digests, frozen snapshots and adopted copies keep the source text. Translate new or changed catalog text in every `locale/*/LC_MESSAGES/django.po`; untranslated text is shown in English.
+
 The independent [coverage inventory](../../governance/process_reference/coverage.json) maps business entry points, registered flow types, source-derived responsibility families, financial entry types and registered workflow handlers to canonical tasks and implementation evidence. Notification transport and internal helpers have explicit exclusion rationales. CI compares the inventory with the actual registries and source responsibilities, rather than accepting a minimum process count.
 
 | Process | Documentation | Reviewed implementation |

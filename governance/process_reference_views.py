@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext
 from django.views.decorators.http import require_http_methods
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
@@ -109,7 +109,7 @@ def entry_or_404(key):
 
 def document_context(document, request, process=None):
     # Work on a copy: the frozen JSON and the cached reference must never be changed by rendering.
-    document = deepcopy(document)
+    document = reference.localized(deepcopy(document))
     actor = request.user
     availability = current_availability()
     links = {}
@@ -193,11 +193,12 @@ def catalog(request):
     query = request.GET.get("q", "").strip()
     category_key = request.GET.get("category", "")
     groups = []
-    for category in reference.children(""):
+    categories = [reference.localized(row) for row in reference.children("")]
+    for category in categories:
         if category_key and category_key != category["key"]:
             continue
-        for group in reference.children(category["key"]):
-            processes = reference.children(group["key"])
+        for group in map(reference.localized, reference.children(category["key"])):
+            processes = map(reference.localized, reference.children(group["key"]))
             processes = [
                 row
                 for row in processes
@@ -210,13 +211,13 @@ def catalog(request):
                         row["description"],
                         group["name"],
                         category["name"],
-                        *(item["name"] for item in reference.branch(row["key"])[1:]),
+                        *(reference.localized(item)["name"] for item in reference.branch(row["key"])[1:]),
                     ]
                 ).casefold()
             ]
             if processes:
                 groups.append({"category": category, "group": group, "processes": processes})
-    category_choices = [(row["key"], f'{row["code"]} · {row["name"]}') for row in reference.children("")]
+    category_choices = [(row["key"], f"{row['code']} · {row['name']}") for row in categories]
     process_count = sum(len(group["processes"]) for group in groups)
     return render(
         request,
@@ -231,7 +232,11 @@ def catalog(request):
                 controls=[
                     search_filter("q", _("Search workflows"), query),
                     choice_filter(
-                        "category", _("Category"), category_key, category_choices, empty_label=_("All categories")
+                        "category",
+                        _("Category"),
+                        category_key,
+                        category_choices,
+                        empty_label=_("All categories"),
                     ),
                 ],
                 active_labels=[
@@ -261,15 +266,17 @@ def detail(request, key):
     legacy = reference.catalog().get("legacy_references", {}).get(request.GET.get("legacy"))
     if legacy and legacy["activity"] != key:
         legacy = None
+    if legacy:
+        legacy = {**legacy, "name": pgettext(reference.TRANSLATION_CONTEXT, legacy["name"])}
     return render(
         request,
         "management/process_reference_detail.html",
         {
             **document_context(entry, request),
-            "entry": entry,
+            "entry": reference.localized(entry),
             "legacy_reference": legacy,
-            "ancestors": reference.ancestors(key),
-            "children": reference.children(key),
+            "ancestors": [reference.localized(row) for row in reference.ancestors(key)],
+            "children": [reference.localized(row) for row in reference.children(key)],
             "reference_tab": True,
             "adoptions": bpm.processes(request.user).filter(reference_key=key),
             "can_adopt": has_action_capability(request.user, bpm.CAP, "create"),
@@ -349,8 +356,10 @@ def adopt(request, key):
         "management/process_reference_adopt.html",
         {
             "form": form,
-            "entry": entry,
-            "preview": [*reference.ancestors(key), *reference.branch(key)],
+            "entry": reference.localized(entry),
+            "preview": [
+                reference.localized(row) for row in [*reference.ancestors(key), *reference.branch(key)]
+            ],
             "title": _("Adopt into my unit"),
             "reference_tab": True,
         },

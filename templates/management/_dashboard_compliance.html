@@ -190,7 +190,7 @@
     <section class="panel h-full">
       <div class="panel-heading">
         <h2 class="text-base">{% translate "Programs" %}</h2>
-        {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open" %}</a>{% endmodule_link %}
+        {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open" context "action" %}</a>{% endmodule_link %}
       </div>
       {% for item in compliance_dashboard.programs %}
       <p class="mb-2">

@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.models import TimeStampedUUIDModel
 from governance.models.planning import ICTPlanKind
@@ -12,11 +12,11 @@ from governance.models.planning import ICTPlanKind
 STATUSES = [
     (v, label)
     for v, label in (
-        ("PLANNED", gettext_lazy("Planned")),
-        ("ACTIVE", gettext_lazy("Active")),
-        ("PAUSED", gettext_lazy("Paused")),
-        ("COMPLETED", gettext_lazy("Completed")),
-        ("CANCELLED", gettext_lazy("Cancelled")),
+        ("PLANNED", pgettext_lazy("project status", "Planned")),
+        ("ACTIVE", pgettext_lazy("project status", "Active")),
+        ("PAUSED", pgettext_lazy("project status", "Paused")),
+        ("COMPLETED", pgettext_lazy("project status", "Completed")),
+        ("CANCELLED", pgettext_lazy("project status", "Cancelled")),
     )
 ]
 

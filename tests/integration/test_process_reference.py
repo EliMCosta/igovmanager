@@ -9,6 +9,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import resolve, reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from core.models import AuditEvent, ModuleConfiguration, Role
 from governance import process_reference as reference
@@ -413,9 +414,14 @@ def test_task_documentation_controls_are_localized(client, actors, expected):
         reverse("management:process-reference-detail", args=["task-execution-assign-claim"])
     )
     assert response.status_code == 200
-    assert expected in response.content.decode()
-    # Canonical process instructions stay in English even when interface controls are translated.
-    assert reference.get("task-execution-assign-claim")["instructions"] in response.content.decode()
+    content = response.content.decode()
+    assert expected in content
+    # The catalog keeps its English source; readers get its text in their language.
+    source = reference.get("task-execution-assign-claim")
+    translated = reference.localized(source)
+    for field in ("name", "instructions"):
+        assert translated[field] != source[field]
+        assert escape(translated[field]) in content
 
 
 def test_process_adopted_from_a_dropped_reference_keeps_its_snapshot_without_a_dead_link(

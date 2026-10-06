@@ -67,7 +67,7 @@
   </div>
   {% else %}{% for card in preview.cards %}
   <article class="border-b py-4">
-    <h3 class="text-base">{% translate "Registration" %} {{ forloop.counter }}</h3>
+    <h3 class="text-base">{% translate "Registration" context "record" %} {{ forloop.counter }}</h3>
     <dl>
       {% for label,value in card %}
       <dt>{{ label }}</dt>

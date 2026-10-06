@@ -31,12 +31,17 @@ def _seed_references() -> dict[tuple[str, str], ReferenceValue]:
         (ReferenceValueKind.SUPPLIER_CATEGORY, "NUVEM"): "Cloud computing",
         (ReferenceValueKind.RISK_CATEGORY, "CIBER"): "Cybersecurity",
         (ReferenceValueKind.RISK_CATEGORY, "CONTINUIDADE"): "ICT service continuity",
-        (ReferenceValueKind.CHANGE_TYPE, "NORMAL"): "Normal change",
-        (ReferenceValueKind.INDICATOR_UNIT, "PERCENTUAL"): "Percentage",
         (ReferenceValueKind.CONTINUITY_STRATEGY, "ALTA_DISP"): "High availability",
-        (ReferenceValueKind.EXERCISE_TYPE, "MESA"): "Tabletop exercise",
     }
-    result = {}
+    # Reuse the built-in values (governance/migrations/0003) instead of seeding English duplicates.
+    result = {
+        (kind, code): ReferenceValue.objects.get(kind=kind, code=code)
+        for kind, code in (
+            (ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
+            (ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+            (ReferenceValueKind.EXERCISE_TYPE, "TABLETOP"),
+        )
+    }
     for (kind, code), label in definitions.items():
         value, _ = ReferenceValue.objects.update_or_create(
             kind=kind,

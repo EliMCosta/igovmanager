@@ -13,7 +13,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy, ngettext
+from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext_lazy
 
 from core.models import (
     AccessRole,
@@ -39,11 +39,11 @@ class WorkPriority(models.TextChoices):
 
 
 class ProjectStatus(models.TextChoices):
-    PLANNED = "PLANNED", gettext_lazy("Planned")
-    ACTIVE = "ACTIVE", gettext_lazy("Active")
-    PAUSED = "PAUSED", gettext_lazy("Paused")
-    COMPLETED = "COMPLETED", gettext_lazy("Completed")
-    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
+    PLANNED = "PLANNED", pgettext_lazy("project status", "Planned")
+    ACTIVE = "ACTIVE", pgettext_lazy("project status", "Active")
+    PAUSED = "PAUSED", pgettext_lazy("project status", "Paused")
+    COMPLETED = "COMPLETED", pgettext_lazy("project status", "Completed")
+    CANCELLED = "CANCELLED", pgettext_lazy("project status", "Cancelled")
 
 
 class ProjectApproach(models.TextChoices):

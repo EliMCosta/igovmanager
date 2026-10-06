@@ -31,7 +31,7 @@
           <label class="ui-label" for="user-source">{% translate "Origin" %}</label><select class="ui-select" id="user-source" name="source"><option value="">{% translate "All origins" %}</option>{% for value,label in identity_sources %}<option value="{{ value }}"{% if source_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="user-role">{% translate "Role" %}</label><select class="ui-select" id="user-role" name="role"><option value="">{% translate "All roles" %}</option>{% for item in roles %}<option value="{{ item.code }}"{% if role_filter == item.code %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+          <label class="ui-label" for="user-role">{% translate "Role" %}</label><select class="ui-select" id="user-role" name="role"><option value="">{% translate "All roles" %}</option>{% for item in roles %}<option value="{{ item.code }}"{% if role_filter == item.code %} selected{% endif %}>{{ item.display_name }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="user-unit">{% translate "Unit" %}</label><select class="ui-select" id="user-unit" name="unit"><option value="">{% translate "All units" %}</option><option value="global"{% if unit_filter == 'global' %} selected{% endif %}>{% translate "Global Scope" %}</option>{% for item in units %}<option value="{{ item.pk }}"{% if unit_filter == item.pk|stringformat:'s' %} selected{% endif %}>{{ item.code }}</option>{% endfor %}</select>

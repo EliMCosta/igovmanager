@@ -57,7 +57,7 @@
     <section class="panel h-full">
       <div class="panel-heading">
         <div>
-          <h2>{% translate "Tasks" %}</h2>
+          <h2>{% translate "Assignments" %}</h2>
           <p class="mb-0 text-muted">{% translate "Role, scope and origin of each responsibility." %}</p>
         </div>
         {% if can_create_assignment %}<a href="{% scope_link %}{% url 'management:role-assignment-create' %}{% endscope_link %}">{% translate "Add Allocation" %}</a>{% endif %}

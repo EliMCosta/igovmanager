@@ -32,7 +32,7 @@ body {font: 10pt sans-serif; color:#172b4d; line-height:1.45} h1 {font-size:19pt
 </table>
 {% else %}{% for card in cards %}
 <section class="card">
-  <h2>{% translate "Registration" %} {{ forloop.counter }}</h2>
+  <h2>{% translate "Registration" context "record" %} {{ forloop.counter }}</h2>
   <dl>
     {% for label,value in card %}
     <dt>{{ label }}</dt>

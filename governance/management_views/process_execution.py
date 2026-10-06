@@ -63,11 +63,11 @@ def _require_process(request, key):
         raise Http404
     if key not in monitoring.readable_processes(request.user):
         raise PermissionDenied
-    return reference.get(key)
+    return reference.localized(reference.get(key))
 
 
 def _activity_names(key) -> dict[str, str]:
-    return {node["id"]: node["name"] for node in reference.get(key).get("nodes", [])}
+    return {node["id"]: node["name"] for node in reference.localized(reference.get(key)).get("nodes", [])}
 
 
 def _catalog_matrix():
@@ -81,7 +81,7 @@ def _catalog_matrix():
             status, note = "PARTIAL", monitoring.PARTIAL[entry["key"]]
         else:
             status, note = "PENDING", ""
-        rows.append({"entry": entry, "status": status, "note": note})
+        rows.append({"entry": reference.localized(entry), "status": status, "note": note})
     return sorted(
         rows, key=lambda row: [int(part) for part in row["entry"]["code"].split("-")[-1].split(".")]
     )
@@ -95,7 +95,7 @@ def overview(request: HttpRequest) -> HttpResponse:
         queryset = monitoring.executions(request.user, key)
         processes.append(
             {
-                "entry": reference.get(key),
+                "entry": reference.localized(reference.get(key)),
                 "summary": monitoring.summary(queryset, start, end),
                 "unobserved": monitoring.unobserved(request.user, key).count(),
             }
@@ -401,7 +401,7 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             "reference_tab": "monitoring",
             "monitoring_tab": "executions",
-            "entry": reference.get(execution.process_key),
+            "entry": reference.localized(reference.get(execution.process_key)),
             "key": execution.process_key,
             "execution": execution,
             "events": events,

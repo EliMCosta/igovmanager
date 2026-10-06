@@ -52,7 +52,7 @@
 </nav>
 <form class="planning-phase-select mb-4" method="get">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<label for="planning-phase" class="ui-label">{% translate "Planning phase" %}</label><select class="ui-select" id="planning-phase" name="tab" data-auto-submit>{% for key,label,url in phase_links %}<option value="{{ key }}"{% if tab == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% if revision %}<input type="hidden" name="revision" value="{{ revision.pk }}">{% elif foundation %}<input type="hidden" name="foundation" value="{{ foundation.pk }}">{% endif %}
 <noscript>
-  <button class="ui-button ui-button-primary">{% translate "Open" %}</button>
+  <button class="ui-button ui-button-primary">{% translate "Open" context "action" %}</button>
 </noscript>
 </form>
 {% if revision %}

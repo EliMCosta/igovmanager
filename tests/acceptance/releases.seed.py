@@ -105,9 +105,7 @@ executor = ReleaseExecutor.objects.create(
     endpoint="https://executor.example/deploy",
     secret="release-acceptance-secret-32-characters",
 )
-change_type, _ = ReferenceValue.objects.get_or_create(
-    kind="CHANGE_TYPE", code="RELEASE_ACCEPTANCE", defaults={"label": "Normal change"}
-)
+change_type = ReferenceValue.objects.get(kind="CHANGE_TYPE", code="NORMAL")
 start, end = timezone.now() - timedelta(minutes=1), timezone.now() + timedelta(hours=2)
 change = ChangeAssessment.objects.create(
     title="Launch Product X 2.0",

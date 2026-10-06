@@ -31,12 +31,12 @@
   </div>
   <div class="col-span-6 col-span-12 lg:col-span-6">
     <article class="metric-card compact">
-      <span>{% translate "Time limit" %}</span><strong>{{ evaluation.timeliness_score }}</strong>
+      <span>{% translate "Deadline compliance" %}</span><strong>{{ evaluation.timeliness_score }}</strong>
     </article>
   </div>
   <div class="col-span-6 col-span-12 lg:col-span-6">
     <article class="metric-card compact">
-      <span>{% translate "Support" %}</span><strong>{{ evaluation.support_score }}</strong>
+      <span>{% translate "Support" context "supplier score" %}</span><strong>{{ evaluation.support_score }}</strong>
     </article>
   </div>
   <div class="col-span-6 col-span-12 lg:col-span-6">
@@ -46,7 +46,7 @@
   </div>
   <div class="col-span-6 col-span-12 lg:col-span-6">
     <article class="metric-card compact">
-      <span>{% translate "Medium" %}</span><strong>{{ evaluation.overall_score }}</strong>
+      <span>{% translate "Average" %}</span><strong>{{ evaluation.overall_score }}</strong>
     </article>
   </div>
 </div>

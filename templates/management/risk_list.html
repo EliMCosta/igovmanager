@@ -28,7 +28,7 @@
         {% sort_header "owner" _("Owner") %}
         <th>{% translate "Inherent" %}</th>
         <th>{% translate "Residual" %}</th>
-        {% sort_header "review" _("Review") "ui-cell-numeric" %}
+        {% translate "Review" context "noun" as review_label %}{% sort_header "review" review_label "ui-cell-numeric" %}
         <th>{% translate "Status" %}</th>
       </tr>
     </thead>

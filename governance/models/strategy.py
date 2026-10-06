@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
@@ -109,11 +109,11 @@ class GovernanceBody(TimeStampedUUIDModel):
 
 
 class ObjectiveStatus(models.TextChoices):
-    PLANNED = "PLANNED", gettext_lazy("Planned")
-    ACTIVE = "ACTIVE", gettext_lazy("Active")
+    PLANNED = "PLANNED", pgettext_lazy("objective status", "Planned")
+    ACTIVE = "ACTIVE", pgettext_lazy("objective status", "Active")
     AT_RISK = "AT_RISK", gettext_lazy("At risk")
     ACHIEVED = "ACHIEVED", gettext_lazy("Achieved")
-    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
+    CANCELLED = "CANCELLED", pgettext_lazy("objective status", "Cancelled")
 
 
 class ICTStrategicObjective(TimeStampedUUIDModel):

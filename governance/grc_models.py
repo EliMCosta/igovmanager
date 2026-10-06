@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.models import TimeStampedUUIDModel
 from core.semver import BusinessVersionMixin, version_field
@@ -390,7 +390,7 @@ class GRCReportCorrespondence(TimeStampedUUIDModel):
         choices=[("SENT", gettext_lazy("Upload")), ("RECEIVED", gettext_lazy("Return"))],
         verbose_name=gettext_lazy("Target direction"),
     )
-    authority = models.CharField(gettext_lazy("Order"), max_length=220)
+    authority = models.CharField(pgettext_lazy("correspondence authority", "Order"), max_length=220)
     reference = models.CharField(gettext_lazy("Protocol"), max_length=120)
     occurred_on = models.DateField(gettext_lazy("Date"), default=timezone.localdate)
     notes = models.TextField(gettext_lazy("Guidelines"), blank=True)

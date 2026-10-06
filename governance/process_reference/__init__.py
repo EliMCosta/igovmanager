@@ -7,6 +7,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 
+# The catalog text is English source; readers get it through gettext at display time.
+TRANSLATION_CONTEXT = "process reference"
+TEXT_FIELDS = (
+    "name",
+    "level_label",
+    "description",
+    "purpose",
+    "inputs",
+    "outputs",
+    "trigger",
+    "actor",
+    "instructions",
+    "prerequisites",
+    "completion_evidence",
+)
+NESTED_TEXT_FIELDS = {
+    "destinations": ("label",),
+    "measures": ("name", "calculation", "source", "frequency", "owner", "limits"),
+    "related": ("name",),
+    "nodes": ("name",),
+}
+
 
 @lru_cache(maxsize=1)
 def catalog():
@@ -47,6 +69,48 @@ def diagram(key):
     if entry["level"] not in {"PROCESS", "ACTIVITY"}:
         return ""
     return (ROOT / "diagrams" / f"{key}.bpmn").read_text(encoding="utf-8")
+
+
+def _map_text(entry, function):
+    def text(value):
+        return function(value) if isinstance(value, str) and value else value
+
+    result = {**entry, **{field: text(entry[field]) for field in TEXT_FIELDS if field in entry}}
+    for field in ("rules", "decisions"):
+        if isinstance(entry.get(field), list):
+            result[field] = [text(value) for value in entry[field]]
+    for field, keys in NESTED_TEXT_FIELDS.items():
+        if isinstance(entry.get(field), list):
+            result[field] = [
+                {**row, **{key: text(row[key]) for key in keys if key in row}}
+                if isinstance(row, dict)
+                else row
+                for row in entry[field]
+            ]
+    if isinstance(entry.get("outline"), list):
+        result["outline"] = [_map_text(step, function) for step in entry["outline"]]
+    return result
+
+
+def localized(entry):
+    """Copy of a catalog entry or frozen snapshot with its display text in the active language."""
+    from django.utils.translation import pgettext
+
+    return _map_text(entry, lambda value: pgettext(TRANSLATION_CONTEXT, value))
+
+
+def display_strings():
+    """Every catalog text shown to readers, for makemessages."""
+    found = []
+
+    def collect(value):
+        found.append(value)
+        return value
+
+    for entry in catalog()["entries"]:
+        _map_text(entry, collect)
+    found.extend(legacy["name"] for legacy in catalog().get("legacy_references", {}).values())
+    return list(dict.fromkeys(found))
 
 
 def snapshot(key):

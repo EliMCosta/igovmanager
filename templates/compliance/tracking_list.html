@@ -51,7 +51,7 @@
     <thead>
       <tr>
         <th>{% translate "Type" %}</th>
-        <th>{% translate "Registration" %}</th>
+        <th>{% translate "Registration" context "record" %}</th>
         <th>{% translate "Program" %}</th>
         <th>{% translate "Owner" %}</th>
         <th class="ui-cell-numeric">{% translate "Time limit for reply" %}</th>
@@ -63,7 +63,7 @@
       {% for row in page %}
         <tr>
           <td data-label="{% translate "Type" %}"><span class="ui-badge ui-tone-secondary">{{ row.type }}</span></td>
-          <td data-label="{% translate "Registration" %}">
+          <td data-label="{% translate "Registration" context "record" %}">
             {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Program" %}">

@@ -8,6 +8,7 @@ from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
 from django.urls.converters import IntConverter, UUIDConverter
 from django.utils import translation
 
+from core.models import Role
 from tests.support.client import without_analysis, without_analysis_html
 
 PK = UUID("12345678-1234-4234-8234-123456789abc")
@@ -152,7 +153,7 @@ def test_obsolete_fixed_routes_are_not_registered(path):
 @pytest.mark.django_db
 @pytest.mark.parametrize("method", ["get", "head"])
 def test_manage_entry_redirects_to_tasks(client, user_factory, method):
-    client.force_login(user_factory())
+    client.force_login(user_factory(role=Role.PROJECT_MANAGER))
     response = getattr(client, method)("/manage/?tab=planning&filter=a%2Bb&filter=c")
     assert response.status_code == 302
     assert without_analysis(response.url) == "/manage/tasks/"

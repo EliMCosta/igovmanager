@@ -23,7 +23,7 @@
           <th>{% translate "Role" %}</th>
           <th>{% translate "Type" %}</th>
           <th class="ui-cell-numeric">{% translate "Permissions" %}</th>
-          <th class="ui-cell-numeric">{% translate "Tasks" %}</th>
+          <th class="ui-cell-numeric">{% translate "Assignments" %}</th>
           <th>{% translate "Status" %}</th>
         </tr>
       </thead>
@@ -31,7 +31,7 @@
         {% for item in roles %}
         <tr>
           <td>
-            <a class="record-link" href="{% scope_link %}{% url 'management:access-role-detail' item.code %}{% endscope_link %}"><strong>{{ item.name }}</strong></a><br><code>{{ item.code }}</code>
+            <a class="record-link" href="{% scope_link %}{% url 'management:access-role-detail' item.code %}{% endscope_link %}"><strong>{{ item.display_name }}</strong></a><br><code>{{ item.code }}</code>
           </td>
           <td>{{ item.protected|yesno:_("Protected Pattern,Customized") }}</td>
           <td class="ui-cell-numeric">{{ item.capabilities.count }}</td>

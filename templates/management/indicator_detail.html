@@ -102,7 +102,7 @@
             </td>
             <td data-label="{% translate "Deduction" %}">{{ item.deduction_amount|money }}</td>
             <td data-label="{% translate "Source/evidence" %}">
-              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" %}</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}
+              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" context "action" %}</a>{% endmodule_link %}{% else %}{{ item.source_reference|default:"—" }}{% endif %}
             </td>
             <td data-label="{% translate "Origin of approval" %}">
               {% if item.source_monitoring_period_id %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}{% endscope_link %}">{% translate "Follow-up period" %}</a>{% endmodule_link %}{% else %}{% translate "Individual flow" %}{% endif %}

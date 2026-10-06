@@ -837,3 +837,24 @@ def test_model_dates_use_the_native_date_picker():
         field = str(Form(instance=ContractInstrument(start_date=date(2027, 2, 1)))["start_date"])
     assert 'type="date"' in field
     assert 'value="2027-02-01"' in field
+
+
+@pytest.mark.locale("pt-br")
+def test_short_labels_take_the_sense_of_their_screen(client, user_factory):
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    page = client.get(reverse("management:risk-list")).content.decode()
+    assert "Revisão" in page and "Revisar" not in page
+
+
+@pytest.mark.locale("pt-br")
+def test_role_names_match_across_role_list_and_role_choices(client, user_factory):
+    from core.models import AccessRole
+
+    inspector = AccessRole.objects.get(code=Role.CONTRACT_INSPECTOR)
+    assert inspector.display_name == Role.CONTRACT_INSPECTOR.label == "Fiscal de contrato"
+    client.force_login(user_factory(role=Role.ADMIN, unit=None))
+    response = client.get(reverse("management:access-role-list"))
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "Fiscal de contrato" in page and "Gestor de orçamento e finanças" in page
+    assert "Atribuições" in page
