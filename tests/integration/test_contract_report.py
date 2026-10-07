@@ -417,10 +417,33 @@ def test_report_without_ledger_entries_states_it_once(report_records):
     assert not report["has_finance"]
     assert "No financial entries recorded for these contracts." in html
     assert "data-total" not in html
-    # The unit chart already lists every unit, and the shared procedure number shows once.
+    # The unit chart already lists every unit; each procedure column shows its own number,
+    # breakable only after the slash.
     assert [table["title"] for table in report["group_tables"]] == ["By supplier"]
-    assert html.count("PROC-0001/2026") == 1
+    assert html.count("PROC-0001/<wbr>2026") == 2
     assert "Financial movements by month" not in html
+
+
+@pytest.mark.parametrize("reference", ["1" * 75 + "/2026", "1" * 80])
+def test_pdf_register_keeps_long_process_references_inside_the_page(report_records, reference):
+    from weasyprint import HTML
+
+    make, _ = report_records
+    contract = make("LONG-PROCESS")
+    contract.procurement_process = reference
+    contract.payment_process = reference.replace("1", "0")
+    document = HTML(string=render_report(build_contract_report([contract]), interactive=False)).render()
+    tables = []
+    for page in document.pages:
+        right = page._page_box.content_box_x() + page._page_box.width
+        for section in page._page_box.descendants():
+            if section.element_tag != "section" or section.element.get("id") != "register":
+                continue
+            for box in section.descendants():
+                if box.element_tag == "table":
+                    tables.append(box)
+                    assert box.position_x + box.margin_width() <= right + 1
+    assert tables
 
 
 def test_report_keeps_per_unit_figures_and_ledgers_that_cancel_out(report_records):

@@ -33,6 +33,7 @@ from governance.models import (
     InstrumentType,
     Supplier,
 )
+from governance.models.contracts import renewal_window_message, renewal_window_open
 
 _import_deadline = ContextVar("import_deadline", default=None)
 
@@ -461,10 +462,7 @@ def _blocked_supplier_issue(data: dict[str, Any]) -> str:
     return ""
 
 
-def _lifecycle_issue(data: dict[str, Any]) -> str:
-    """Closing or reopening a contract goes through its action, which records the final report or reason."""
-    if not data.get("status"):
-        return ""
+def _existing_contract(data: dict[str, Any]) -> Contract | None:
     # Same match as confirm_import: unnumbered rows find their contract by supplier.
     lookup = {"number": data.get("number", ""), "year": data.get("year")}
     if not lookup["number"]:
@@ -472,12 +470,54 @@ def _lifecycle_issue(data: dict[str, Any]) -> str:
         lookup["supplier__tax_country"] = data.get("tax_country", "")
         if not lookup["supplier__tax_id"]:
             lookup["supplier__legal_name"] = data.get("company", "")
-    contract = Contract.objects.filter(**lookup).first()
+    return Contract.objects.filter(**lookup).first()
+
+
+def _lifecycle_issue(data: dict[str, Any]) -> str:
+    """Closing or reopening a contract goes through its action, which records the final report or reason."""
+    if not data.get("status"):
+        return ""
+    contract = _existing_contract(data)
     if contract and (data["status"] == ContractStatus.CLOSED) != (contract.status == ContractStatus.CLOSED):
         return gettext("Close or reopen contract {value0} on its page, not by import.").format(
             value0=contract.display_number
         )
     return ""
+
+
+def _renewal_window_issue(data: dict[str, Any]) -> str:
+    """Renewal cells that change the contract wait for the renewal window, like Contract.clean;
+    cells repeating what the contract already records are not re-validated."""
+    contract = _existing_contract(data)
+    # The term ends like Contract.recalculate picks it, over the stored instruments the row updates.
+    ends = (
+        {(item.instrument_type, item.sequence): item.end_date for item in contract.instruments.all()}
+        if contract
+        else {}
+    )
+    ends |= {
+        (item["instrument_type"], item["sequence"]): date.fromisoformat(item["end_date"])
+        if item["end_date"]
+        else None
+        for item in data["instruments"]
+    }
+    end_date = max(
+        ((key, end) for key, end in ends.items() if end),
+        key=lambda pair: (pair[0][0] == InstrumentType.ADDENDUM, pair[0][1]),
+        default=(None, None),
+    )[1]
+    if renewal_window_open(end_date):
+        return ""
+    # An extended term resets the stored decision before the row's cells apply.
+    kept = contract and not (contract.current_end_date and end_date > contract.current_end_date)
+    decision = contract.renewal_decision if kept else ContractRenewalDecision.UNDECIDED
+    started = contract.renewal_started_at if kept else None
+    issues = []
+    if data["renewal_decision"] not in (None, ContractRenewalDecision.UNDECIDED, decision):
+        issues.append(renewal_window_message())
+    if data["renewal_started"] and not started:
+        issues.append(renewal_window_message(start=True))
+    return " ".join(issues)
 
 
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
@@ -487,7 +527,11 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
         _check_import_time()
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
-        if not fatal and (blocked := _blocked_supplier_issue(normalized) or _lifecycle_issue(normalized)):
+        if not fatal and (
+            blocked := _blocked_supplier_issue(normalized)
+            or _lifecycle_issue(normalized)
+            or _renewal_window_issue(normalized)
+        ):
             messages.append(blocked)
             fatal = True
         status = (
@@ -583,7 +627,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
         _check_import_time()
         data = row.normalized_data
-        if blocked := _blocked_supplier_issue(data) or _lifecycle_issue(data):
+        if blocked := _blocked_supplier_issue(data) or _lifecycle_issue(data) or _renewal_window_issue(data):
             # Blocked after validation: refuse the whole confirmation rather than skip silently.
             raise ValidationError(
                 gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)

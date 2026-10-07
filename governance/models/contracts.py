@@ -187,6 +187,24 @@ class ContractRenewalDecision(models.TextChoices):
     WILL_NOT_RENEW = "WILL_NOT_RENEW", gettext_lazy("Will not renew – no new procurement")
 
 
+def renewal_window_open(end_date: date | None, on: date | None = None) -> bool:
+    """Renewal decisions and renewal starts wait until start_renewal_days before the end of the term."""
+    if end_date is None:
+        return True
+    return (end_date - (on or timezone.localdate())).days <= GovernanceSettings.load().start_renewal_days
+
+
+def renewal_window_message(*, start: bool = False) -> str:
+    message = (
+        gettext("The renewal can only start from {value0} days before the end of the term.")
+        if start
+        else gettext(
+            "The renewal decision can only be recorded from {value0} days before the end of the term."
+        )
+    )
+    return message.format(value0=GovernanceSettings.load().start_renewal_days)
+
+
 class ContractPhase(models.TextChoices):
     PLANNING = "PLANNING", gettext_lazy("Planning")
     PROCUREMENT = "PROCUREMENT", gettext_lazy("Procurement")
@@ -464,16 +482,9 @@ class Contract(TimeStampedUUIDModel):
             "renewal_evaluation_id": self.renewal_evaluation_id,
         }:
             return  # Unchanged decisions (including imported or migrated ones) are not re-validated.
-        settings = GovernanceSettings.load()
+        if not renewal_window_open(self.current_end_date):
+            raise ValidationError({"renewal_decision": renewal_window_message()})
         days = self.days_to_expiry
-        if days is not None and days > settings.start_renewal_days:
-            raise ValidationError(
-                {
-                    "renewal_decision": gettext(
-                        "The renewal decision can only be recorded from {value0} days before the end of the term."
-                    ).format(value0=settings.start_renewal_days)
-                }
-            )
         # An ended term cannot be extended; only "will not renew" still applies.
         if days is not None and days < 0 and self.renewal_decision == ContractRenewalDecision.RENEW:
             raise ValidationError(

@@ -87,11 +87,15 @@ class ContractRenewalFlow:
         return subject.active and subject.renewal_decision != ContractRenewalDecision.WILL_NOT_RENEW
 
     def on_start(self, run, *, actor):
+        from governance.models.contracts import renewal_window_message, renewal_window_open
+
         # The existing renewal state reads this date: the contract shows as "Renewal" from now on.
         contract = self.model.objects.get(pk=run.subject_id)
         # Checked at start only: running flows survive a late-recorded extension.
         if contract.current_end_date and contract.current_end_date < run.started_on:
             raise ValidationError(gettext("The term has ended; an expired contract cannot be renewed."))
+        if not renewal_window_open(contract.current_end_date, run.started_on):
+            raise ValidationError(renewal_window_message(start=True))
         if contract.renewal_started_at is None:
             contract.renewal_started_at = run.started_on
             contract.save(update_fields=["renewal_started_at", "updated_at"])

@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
@@ -253,6 +253,12 @@ def money(value) -> str:
     from core.localization import format_money
 
     return format_money(value)
+
+
+@register.filter
+def break_after_slash(value) -> str:
+    """Let reference numbers such as process codes wrap only after their "/" separators."""
+    return mark_safe(escape(value).replace("/", "/<wbr>")) if value else ""
 
 
 @register.filter

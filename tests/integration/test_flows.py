@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Notification, Role
+from core.models import GovernanceSettings, Notification, Role
 from governance.models import Contract
 from governance.services.contracts import close_contract
 from tests.support.contracts import contract as _fixture_contract
@@ -401,6 +401,17 @@ def test_expired_contract_cannot_start_renewal(manager, template, contract):
     assert not contract.renewal_started_at
     Contract.objects.filter(pk=contract.pk).update(current_end_date=MONDAY)
     assert start(manager, contract).state == FlowRunState.RUNNING  # the last day still counts
+
+
+def test_renewal_cannot_start_before_the_window_opens(manager, template, contract):
+    window = GovernanceSettings.load().start_renewal_days
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=MONDAY + timedelta(days=window + 1))
+    contract.refresh_from_db()
+    with pytest.raises(ValidationError, match="renewal can only start"):
+        start(manager, contract)
+    assert not contract.renewal_started_at
+    Contract.objects.filter(pk=contract.pk).update(current_end_date=MONDAY + timedelta(days=window))
+    assert start(manager, contract).state == FlowRunState.RUNNING  # the window's first day counts
 
 
 def test_template_graph_uses_saved_codes_dependencies_and_responsibilities(template, manager, unit):

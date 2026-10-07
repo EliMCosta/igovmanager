@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
-from core.models import AccessRole, AuditEvent, Capability, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, GovernanceSettings, Role, RoleAssignment
 from governance.forms import ImportUploadForm
 from governance.models import (
     Contract,
@@ -507,16 +507,80 @@ def test_import_upload_page_shows_template_link_and_columns_table(client, user_f
 @pytest.mark.django_db
 def test_import_keeps_the_renewal_decision_of_a_row_whose_addendum_extends_the_term(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
+    today = timezone.localdate()
+    original_end, addendum_end = today + timedelta(days=30), today + timedelta(days=200)
     content = (
-        b"number;year;supplier_name;object;unit;renewal_decision;renewal_started;start_date;end_date;value;"
-        b"addendum_1_start_date;addendum_1_end_date;addendum_1_value\n"
-        b"EXT-1;2026;Supplier A;Service;TIC;WILL_NOT_RENEW;TRUE;2026-01-01;2026-12-31;100;"
-        b"2027-01-01;2027-12-31;110\n"
-    )
+        "number;year;supplier_name;object;unit;renewal_decision;renewal_started;start_date;end_date;value;"
+        "addendum_1_start_date;addendum_1_end_date;addendum_1_value\n"
+        f"EXT-1;2026;Supplier A;Service;TIC;WILL_NOT_RENEW;TRUE;{today - timedelta(days=300)};{original_end};100;"
+        f"{original_end + timedelta(days=1)};{addendum_end};110\n"
+    ).encode()
     confirm_import(stage_csv(content, "a.csv", admin))
     contract = Contract.objects.get()
-    assert (contract.current_end_date, contract.renewal_decision) == (date(2027, 12, 31), "WILL_NOT_RENEW")
-    assert contract.renewal_started_at == timezone.localdate()
+    assert (contract.current_end_date, contract.renewal_decision) == (addendum_end, "WILL_NOT_RENEW")
+    assert contract.renewal_started_at == today
+
+
+@pytest.mark.django_db
+def test_import_rejects_a_renewal_recorded_before_the_window_opens(unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    today = timezone.localdate()
+    window = GovernanceSettings.load().start_renewal_days
+    rows = "".join(
+        f"FAR-{index};2026;Supplier A;Service;TIC;{decision};{started};{today};{end};100\n"
+        for index, (decision, started, end) in enumerate(
+            [
+                ("RENEW", "", today + timedelta(days=window + 1)),
+                ("", "TRUE", today + timedelta(days=window + 1)),
+                ("RENEW", "TRUE", today + timedelta(days=window)),
+            ]
+        )
+    )
+    content = (
+        "number;year;supplier_name;object;unit;renewal_decision;renewal_started;start_date;end_date;value\n"
+        + rows
+    ).encode()
+    batch = stage_csv(content, "far.csv", admin)
+    by_number = {row.normalized_data["number"]: row for row in batch.rows.all()}
+    assert by_number["FAR-0"].status == ImportRowStatus.INVALID
+    assert "renewal decision can only be recorded" in " ".join(by_number["FAR-0"].messages)
+    assert by_number["FAR-1"].status == ImportRowStatus.INVALID
+    assert "renewal can only start" in " ".join(by_number["FAR-1"].messages)
+    assert by_number["FAR-2"].status != ImportRowStatus.INVALID  # the last day of the window still counts
+
+
+@pytest.mark.django_db
+def test_import_window_reads_the_stored_contract(unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    today = timezone.localdate()
+    window = GovernanceSettings.load().start_renewal_days
+    header = (
+        "number;year;supplier_name;object;unit;renewal_decision;renewal_started;start_date;end_date;value;"
+        "addendum_1_start_date;addendum_1_end_date;addendum_1_value\n"
+    )
+    near, far = today + timedelta(days=window), today + timedelta(days=window + 100)
+    confirm_import(
+        stage_csv(
+            (
+                header
+                + f"KEEP-1;2026;Supplier A;Service;TIC;;;{today};{far};100;;;\n"
+                + f"ADD-1;2026;Supplier A;Service;TIC;;;{today};{near};100;{near};{far};110\n"
+            ).encode(),
+            "seed.csv",
+            admin,
+        )
+    )
+    # A decision recorded before the window rule existed is kept, not re-validated.
+    Contract.objects.filter(number="KEEP-1").update(renewal_decision="RENEW", renewal_started_at=today)
+    rows = (
+        f"KEEP-1;2026;Supplier A;Service;TIC;RENEW;TRUE;{today};{far};100;;;\n"
+        # The stored addendum still ends the term outside the window.
+        f"ADD-1;2026;Supplier A;Service;TIC;RENEW;;{today};{near};100;;;\n"
+    )
+    batch = stage_csv((header + rows).encode(), "again.csv", admin)
+    by_number = {row.normalized_data["number"]: row for row in batch.rows.all()}
+    assert by_number["KEEP-1"].status != ImportRowStatus.INVALID
+    assert by_number["ADD-1"].status == ImportRowStatus.INVALID
 
 
 @pytest.mark.django_db

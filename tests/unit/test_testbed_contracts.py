@@ -1,6 +1,8 @@
 import csv
 import io
 
+import pytest
+
 from tests.support.testbed import panel_to_import_csv
 
 HEADER = [
@@ -9,12 +11,13 @@ HEADER = [
 ]  # fmt: skip
 ROW = [
     "SEM", "2023", "NÃO IRÁ RENOVAR", "CONCLUÍDO", "Supplier", "83.476.911/0001-17", "Object", "S/INDICAÇÃO",
-    "COINT", "1/3/2024", "2/15/2026", "R$ 4.120.000,00", "03/01/2026", "03/07/2026", "", "SIM",
+    "COINT", "1/3/2024", "2/15/2026", "R$ 4.120.000,00", "03/01/2026", "03/07/26", "", "SIM",
 ]  # fmt: skip
 
 
-def test_panel_export_converts_to_import_template():
-    source = "\r\n".join(["PREAMBLE;;", ";".join(HEADER), ";".join(ROW), ";" * 15]).encode("cp1252")
+@pytest.mark.parametrize("encoding", ["cp1252", "utf-8-sig"])
+def test_panel_export_converts_to_import_template(encoding):
+    source = "\r\n".join(["PREAMBLE;;", ";".join(HEADER), ";".join(ROW), ";" * 15]).encode(encoding)
 
     (row,) = csv.DictReader(io.StringIO(panel_to_import_csv(source).decode()), delimiter=";")
 

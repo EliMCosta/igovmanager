@@ -12403,6 +12403,11 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
+"The renewal can only start from {value0} days before the end of the term."
+msgstr "La renovación solo puede iniciarse a partir de {value0} días antes del fin de la vigencia."
+
+#, python-brace-format
+msgid ""
 "The renewal decision can only be recorded from {value0} days before the end "
 "of the term."
 msgstr ""
@@ -17386,7 +17391,7 @@ msgid "Amendments"
 msgstr "Adendas"
 
 msgid "Reviewers"
-msgstr "Revisores"
+msgstr "Fiscales"
 
 msgid "Procedures"
 msgstr "Procedimientos"

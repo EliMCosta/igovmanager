@@ -67,11 +67,11 @@ th[data-sort] { cursor:pointer; user-select:none; } th[data-sort]::after { conte
 body { font-size:9pt; background:#fff; }
 .report-header { padding:8px 14px; } .report-header .scope { string-set: scope content(); } h1 { font-size:16pt; } main { padding:8px 0 0; }
 section { margin:0 0 14px; } #overview { break-after: page; } h2, h3 { break-after: avoid; }
-.kpis { grid-template-columns:repeat(7, 1fr); gap:6px; } .kpi { padding:5px 7px; } .kpi strong { font-size:12pt; } .kpi span, .kpi small { font-size:7.5pt; }
+.kpis { grid-template-columns:repeat(7, auto); gap:6px; } .kpi { padding:5px 7px; } .kpi strong { font-size:12pt; } .kpi span, .kpi small { font-size:7.5pt; }
 .charts { gap:6px; } .series-legend { font-size:7pt; } .card { padding:5px 7px; } h3 { font-size:9pt; } .card-total { font-size:7.5pt; } figcaption { margin-bottom:3px; }
 .pie-body { gap:6px; } .pie { width:74px; height:74px; } .legend { font-size:7pt; line-height:1.2; } .legend th { font-size:6.5pt; } .legend td { padding:1px 3px; } .swatch { width:8px; height:8px; margin-right:4px; }
 .kpis { margin-bottom:8px; } .kpi small { line-height:1.2; display:block; }
-table.data { font-size:7.5pt; } table.data thead { display:table-header-group; } table.data tfoot { display:table-row-group; } table.data tr { break-inside:avoid; }
+table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; } table.data thead { display:table-header-group; } table.data tfoot { display:table-row-group; } table.data tr { break-inside:avoid; }
 {% endif %}
 </style>
 </head>
@@ -130,7 +130,7 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
         <th data-sort="num" class="num">{% translate "Days to end" %}</th>
         <th data-sort="num" class="num">{% translate "Current value" %}</th>
         <th data-sort="text">{% translate "Renewal decision" %}</th>
-        <th data-sort="text">{% translate "Managers" %}</th>
+        <th data-sort="text">{% translate "Manager" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -342,14 +342,13 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
         <th data-sort="text">{% translate "Subject matter" %}</th>
         <th data-sort="text">{% translate "Unit" %}</th>
         <th data-sort="text">{% translate "Status" %}</th>
-        <th data-sort="text">{% translate "Phase" %}</th>
         <th data-sort="num">{% translate "Start date" %}</th>
         <th data-sort="num">{% translate "End date" %}</th>
         <th data-sort="num" class="num">{% translate "Amendments" %}</th>
         <th data-sort="num" class="num">{% translate "Current value" %}</th>
-        <th data-sort="text">{% translate "Managers" %}</th>
-        <th data-sort="text">{% translate "Reviewers" %}</th>
-        <th data-sort="text">{% translate "Procedures" %}</th>
+        <th data-sort="text">{% translate "Manager" %}</th>
+        <th data-sort="text">{% translate "Procurement process" %}</th>
+        <th data-sort="text">{% translate "Payment procedure" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -361,19 +360,17 @@ table.data { font-size:7.5pt; } table.data thead { display:table-header-group; }
         <td>{{ row.object }}</td>
         <td>{{ row.unit }}</td>
         <td>{{ row.status_label }}</td>
-        <td>{{ row.phase_label }}</td>
         <td data-v="{{ row.start_date|date:'Y-m-d' }}">{{ row.start_date|localized_date }}</td>
         <td data-v="{{ row.end_date|date:'Y-m-d' }}">{{ row.end_date|localized_date }}</td>
         <td class="num" data-v="{{ row.amendments }}">{{ row.amendments }}</td>
         <td class="num" data-v="{{ row.value|default_if_none:'' }}">{{ row.value|money }}</td>
         <td>{{ row.managers|join:"; "|default:"—" }}</td>
-        <td>{{ row.reviewers|join:"; "|default:"—" }}</td>
-        <td class="code">{{ row.procurement_process|default:"—" }}{% if row.payment_process and row.payment_process != row.procurement_process %}<br><small>{{ row.payment_process }}</small>{% endif %}
-        </td>
+        <td class="code process">{{ row.procurement_process|break_after_slash|default:"—" }}</td>
+        <td class="code process">{{ row.payment_process|break_after_slash|default:"—" }}</td>
       </tr>
       {% empty %}
       <tr>
-        <td colspan="13">{% translate "No information for the selected filters." %}</td>
+        <td colspan="12">{% translate "No information for the selected filters." %}</td>
       </tr>
       {% endfor %}
     </tbody>

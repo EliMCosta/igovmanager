@@ -96,6 +96,9 @@ def _panel_date(value: str) -> str:
     # an unpadded day/month is the only signal. Fix the source if a d/m cell loses padding.
     if len(day) == 1 or len(month) == 1:
         day, month = month, day
+    # The panel also writes two-digit years (dd/mm/yy); they are all in this century.
+    if len(year) == 2:
+        year = f"20{year}"
     return date(int(year), int(month), int(day)).isoformat()
 
 
@@ -104,8 +107,12 @@ def _panel_money(value: str) -> str:
 
 
 def panel_to_import_csv(content: bytes) -> bytes:
-    """Convert the contract panel export (cp1252, `;`, preamble rows) to the importer template."""
-    rows = list(csv.reader(io.StringIO(content.decode("cp1252"), newline=""), delimiter=";"))
+    """Convert the contract panel export (UTF-8 or cp1252, `;`, preamble rows) to the importer template."""
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("cp1252")
+    rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=";"))
     header_index = next(i for i, row in enumerate(rows) if "EMPRESA" in row and "OBJETO" in row)
     headers = rows[header_index]
     fieldnames = [*TEMPLATE_HEADERS, *(c for c in PANEL_COLUMNS.values() if c not in TEMPLATE_HEADERS)]
