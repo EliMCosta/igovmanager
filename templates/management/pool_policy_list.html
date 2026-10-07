@@ -13,6 +13,16 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if unconfigured_pools %}
+<section class="ui-alert ui-alert-warning mb-4" aria-labelledby="unconfigured-pools-heading">
+  <strong id="unconfigured-pools-heading">{% translate "Module tasks waiting for a pool policy" %}</strong>
+  <ul class="mb-0">
+    {% for pool in unconfigured_pools %}
+    <li>{{ pool.requirement }} · {{ pool.unit|default:_("All units") }}: {% blocktranslate count total=pool.total %}{{ total }} task waiting without a pool policy{% plural %}{{ total }} tasks waiting without a pool policy{% endblocktranslate %}{% module_link "management:pool-policy-create" hide %} · <a href="{% scope_link %}{{ pool.create_url }}{% endscope_link %}">{% translate "Create policy" %}</a>{% endmodule_link %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task pool policies" %}">{% scope_fields %}
   <div class="filter-search">

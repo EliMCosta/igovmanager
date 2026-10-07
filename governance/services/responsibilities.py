@@ -9,7 +9,9 @@ from django.db.models import (
     ExpressionWrapper,
     F,
     IntegerField,
+    OuterRef,
     Q,
+    Subquery,
 )
 from django.http import Http404
 from django.urls import reverse
@@ -70,6 +72,8 @@ from governance.models import (
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PlanningDecision,
+    PlanningDecisionOutcome,
     PlanningDemand,
     PlanningFoundationRevision,
     PlanningFoundationState,
@@ -130,6 +134,13 @@ def _deduplicated_priorities(items: list[dict], *, limit: int | None) -> list[di
         if limit is not None and len(selected) == limit:
             break
     return selected
+
+
+def _deliberation_due(item, cycle, started_at=None):
+    started_at = started_at or item.submitted_at
+    return (
+        timezone.localdate(started_at) + timedelta(days=cycle.deliberation_due_days) if started_at else None
+    )
 
 
 def _person(user) -> str:
@@ -918,10 +929,11 @@ def _workflow_task_candidates(
         needs = needs.filter(unit_scope_query(selected_unit, "unit"))
     foundations = foundations.exclude(state=PlanningFoundationState.READY)
     for item in foundations:
-        if item.state in {
+        deliberation = item.state in {
             PlanningFoundationState.PREPARATION_REVIEW,
             PlanningFoundationState.INVENTORY_REVIEW,
-        }:
+        }
+        if deliberation:
             if item.decision_recorder_id == user.pk:
                 group, state, urgency = "review", gettext("Register deliberation"), 1
             else:
@@ -950,6 +962,7 @@ def _workflow_task_candidates(
             url=f"{reverse('management:planning-cycle-detail', args=[item.cycle_id])}?tab={'needs' if item.state in {PlanningFoundationState.DIAGNOSIS_DRAFT, PlanningFoundationState.INVENTORY_REVIEW, PlanningFoundationState.INVENTORY_RETURNED} else 'preparation'}&foundation={item.pk}",
             group=group,
             urgency=urgency,
+            due_date=_deliberation_due(item, item.cycle) if deliberation else None,
         )
     plan_revisions = plan_revisions.filter(
         state__in=[
@@ -958,6 +971,18 @@ def _workflow_task_candidates(
             ICTPlanRevisionState.APPRAISAL,
             ICTPlanRevisionState.REVIEW,
         ]
+    )
+    # The final draft stage starts when the committee appraisal is recorded.
+    plan_revisions = plan_revisions.annotate(
+        _appraised_at=Subquery(
+            PlanningDecision.objects.filter(
+                plan_revision=OuterRef("pk"),
+                gate=PlanningGate.COMMITTEE_APPRAISAL,
+                outcome=PlanningDecisionOutcome.APPROVED,
+            )
+            .order_by("-created_at")
+            .values("created_at")[:1]
+        )
     )
     for item in plan_revisions:
         if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
@@ -994,8 +1019,11 @@ def _workflow_task_candidates(
             url=f"{reverse('management:planning-cycle-detail', args=[item.plan.cycle_id])}?tab=plan&section=approvals&revision={item.pk}",
             group=group,
             urgency=urgency,
-            # The plan should be in force when its period starts.
-            due_date=item.start_date
+            due_date=_deliberation_due(
+                item,
+                item.plan.cycle,
+                item._appraised_at if item.state == ICTPlanRevisionState.REVIEW else None,
+            )
             if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
             else None,
         )

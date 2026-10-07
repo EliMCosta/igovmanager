@@ -819,8 +819,10 @@ def test_planning_owner_pickers_offer_people_who_take_part_in_planning(client, p
         assert manager in people and not {reader, technical} & people, url
 
 
-def test_untriaged_demand_waits_in_the_planning_managers_task_pool(client, planning_case, user_factory):
-    from work.models import Task, TaskPoolPolicy
+def test_untriaged_demand_waits_in_the_planning_managers_task_pool(
+    client, planning_case, user_factory, other_unit
+):
+    from work.models import Task
     from work.reconciliation import reconcile_responsibilities
 
     manager, *_, need, _, _ = planning_case
@@ -841,10 +843,30 @@ def test_untriaged_demand_waits_in_the_planning_managers_task_pool(client, plann
     client.force_login(manager)
     pools = reverse("management:task-list")
     assert task not in client.get(pools, {"tab": "pools"}).context["page"]
-    TaskPoolPolicy.objects.create(
-        unit=task.unit,
-        required_capability_id=task.required_capability_id,
-        self_claim_enabled=True,
-        configured_by=manager,
+    # Pool administrators of the unit are told which pool lacks a policy and can create it prefilled.
+    from tests.support.work import grant_work_management
+
+    administrator, outsider = user_factory(role=None), user_factory(role=None)
+    grant_work_management(administrator)
+    grant_work_management(outsider, unit=other_unit)
+    client.force_login(outsider)
+    assert not client.get(reverse("management:pool-policy-list")).context["unconfigured_pools"]
+    client.force_login(administrator)
+    triage = f"unit={task.unit_id}&required_capability=governance.planning.update"
+    [pool] = [
+        pool
+        for pool in client.get(reverse("management:pool-policy-list")).context["unconfigured_pools"]
+        if pool["create_url"].endswith(triage)
+    ]
+    # The case's own demand and this one both wait for triage.
+    assert pool["total"] == 2 and "(governance.planning.update)" in pool["requirement"]
+    initial = client.get(pool["create_url"]).context["form"].initial
+    assert (str(initial["unit"]), initial["required_capability"]) == (
+        str(task.unit_id),
+        "governance.planning.update",
     )
+    client.post(pool["create_url"], {**initial, "self_claim_enabled": "on"})
+    pools_left = client.get(reverse("management:pool-policy-list")).context["unconfigured_pools"]
+    assert not [pool for pool in pools_left if pool["create_url"].endswith(triage)]
+    client.force_login(manager)
     assert task in client.get(pools, {"tab": "pools"}).context["page"]

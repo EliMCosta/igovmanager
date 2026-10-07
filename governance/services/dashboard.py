@@ -37,7 +37,8 @@ from compliance.models import (
     FindingSeverity,
 )
 from compliance.services.dashboard import compliance_chart, compliance_posture
-from core.models import BackgroundJob, CapabilityCode, JobStatus
+from core.jobs import visible_jobs
+from core.models import CapabilityCode, JobStatus
 from core.module_access import current_availability
 from core.navigation import (
     ITEMS,
@@ -2238,7 +2239,7 @@ def _operation_overview(user, raw_unit):
                 }
             )
     if availability.route_enabled("management:job-list") and can_read_navigation(user, "jobs"):
-        counts = dict(BackgroundJob.objects.values_list("status").annotate(total=Count("pk")))
+        counts = dict(visible_jobs(user).values_list("status").annotate(total=Count("pk")))
         if counts.get(JobStatus.DEAD):
             priorities.insert(
                 0,

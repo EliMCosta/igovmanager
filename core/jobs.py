@@ -73,3 +73,14 @@ JOB_TYPE_LABELS = {
 
 def job_type_label(job_type: str) -> str:
     return str(JOB_TYPE_LABELS.get(job_type, job_type))
+
+
+def visible_jobs(user):
+    """The queue a user follows: every job with the queue grant, else the integration jobs they configure."""
+    from core.models import BackgroundJob, CapabilityCode
+    from core.permissions import has_action_capability
+
+    if has_action_capability(user, CapabilityCode.JOBS_VIEW, "read", unit_id=""):
+        return BackgroundJob.objects.all()
+    # Integration settings holders follow their synchronizations without reading the rest of the queue.
+    return BackgroundJob.objects.filter(job_type__startswith="glpi.")

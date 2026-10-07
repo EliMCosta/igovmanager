@@ -10,6 +10,7 @@
     <p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p>
   </div>
   <div class="page-header-actions">
+    {% module_link "management:job-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:job-list' %}?q=glpi.{% endscope_link %}">{% translate "Processing queue" %}</a>{% endmodule_link %}
     {% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:integration-create' %}{% endscope_link %}">{% translate "New connection" %}</a>{% endif %}
   </div>
 </header>

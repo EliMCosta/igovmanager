@@ -45,7 +45,7 @@
 {% for job in page %}
 <tr>
   <td data-label="{% translate "Type" %}">
-    {% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}">{{ job.type_label }}</a>{% endmodule_link %}<small class="block text-muted"><code>{{ job.job_type }}</code></small>
+    {% if job.can_open %}{% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}">{{ job.type_label }}</a>{% endmodule_link %}{% else %}{{ job.type_label }}{% endif %}<small class="block text-muted"><code>{{ job.job_type }}</code></small>
   </td>
   <td data-label="{% translate "Status" %}">
     <span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span>

@@ -137,3 +137,28 @@ def test_dead_job_retry_requires_justification(client, user_factory):
     job.refresh_from_db()
     assert job.status == JobStatus.DEAD
     assert not AuditEvent.objects.filter(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)).exists()
+
+
+@pytest.mark.django_db
+def test_admin_follows_integration_jobs_without_the_rest_of_the_queue(client, user_factory):
+    from django.urls import reverse
+
+    admin = user_factory(role=Role.ADMIN)
+    BackgroundJob.objects.create(
+        job_type="glpi.sync_connection", status=JobStatus.DEAD, last_error="GLPI down"
+    )
+    BackgroundJob.objects.create(job_type="export.generate", status=JobStatus.DEAD)
+    client.force_login(admin)
+
+    response = client.get(reverse("management:job-list"))
+
+    assert response.status_code == 200
+    assert [job.job_type for job in response.context["page"]] == ["glpi.sync_connection"]
+    # Opening the job still needs the synchronized data grant.
+    assert reverse("management:job-detail", args=[response.context["page"][0].pk]) not in (
+        response.content.decode()
+    )
+    integrations = client.get(reverse("management:integration-list")).content.decode()
+    assert f"{reverse('management:job-list')}?q=glpi." in integrations
+    for name in ("import-list", "export-list", "audit-list"):
+        assert client.get(reverse(f"management:{name}")).status_code == 403

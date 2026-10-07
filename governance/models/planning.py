@@ -287,6 +287,14 @@ class PlanningCycle(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Days to report after each period"),
         help_text=gettext_lazy("The monitoring report of each period is due this many days after it ends."),
     )
+    deliberation_due_days = models.PositiveSmallIntegerField(
+        default=15,
+        validators=[MaxValueValidator(120)],
+        verbose_name=gettext_lazy("Days to deliberate after submission"),
+        help_text=gettext_lazy(
+            "Work plan, needs inventory and plan draft deliberations are due this many days after submission."
+        ),
+    )
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -3202,8 +3202,14 @@ class PlanningCycleForm(StyledModelForm):
             "fields": ("owner", "preparation_body", "inventory_body", "appraisal_body", "final_body"),
         },
         {
-            "title": gettext_lazy("Monitoring"),
-            "fields": ("monitoring_cadence", "monitoring_due_days", "external_decisions", "active"),
+            "title": gettext_lazy("Deadlines and decisions"),
+            "fields": (
+                "monitoring_cadence",
+                "monitoring_due_days",
+                "deliberation_due_days",
+                "external_decisions",
+                "active",
+            ),
         },
     )
     field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
@@ -3262,6 +3268,7 @@ class PlanningCycleForm(StyledModelForm):
             "final_body",
             "monitoring_cadence",
             "monitoring_due_days",
+            "deliberation_due_days",
             "external_decisions",
             "active",
         ]

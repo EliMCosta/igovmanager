@@ -473,7 +473,13 @@ READ_RULES = {
         action="export",
     ),
     "settings-flows": _read(_CODE.SETTINGS_FLOWS_MANAGE, global_only=True),
-    "jobs": _read(_CODE.JOBS_VIEW, global_only=True),
+    # Integration settings holders read the queue limited to integration jobs (core.jobs.visible_jobs).
+    "jobs": _read(
+        _CODE.JOBS_VIEW,
+        _CODE.SETTINGS_INTEGRATIONS_VIEW,
+        _CODE.SETTINGS_INTEGRATIONS_MANAGE,
+        global_only=True,
+    ),
     "audit": _read(_CODE.AUDIT_VIEW, global_only=True),
 }
 

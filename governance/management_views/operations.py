@@ -30,7 +30,7 @@ from compliance.models import (
     SCFCatalogImport,
 )
 from compliance.permissions import can_import_catalog
-from core.jobs import job_type_label
+from core.jobs import job_type_label, visible_jobs
 from core.list_filters import (
     PAGE_SIZE,
     apply_sort,
@@ -236,7 +236,7 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
 
 @navigation_read_required("jobs")
 def job_list(request: HttpRequest) -> HttpResponse:
-    queryset = BackgroundJob.objects.all().order_by("-created_at")
+    queryset = visible_jobs(request.user).order_by("-created_at")
     query = request.GET.get("q", "").strip()
     selected_status = request.GET.get("status", "").strip()
     if query:
@@ -250,6 +250,7 @@ def job_list(request: HttpRequest) -> HttpResponse:
     for job in page:
         job.sanitized_error = _sanitize_job_error(job, connections_by_id=connections_by_id)
         job.type_label = job_type_label(job.job_type)
+        job.can_open = _can_view_job(request.user, job)
     return render(
         request,
         "management/job_list.html",

@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Prefetch, Q, Sum
+from django.db.models import Count, Prefetch, Q, Sum
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -23,7 +23,7 @@ from django.views.decorators.vary import vary_on_headers
 
 from core.audit import audit_request_id, audit_source
 from core.list_filters import PAGE_SIZE, apply_sort, status_tabs_context
-from core.models import AuditEvent, CapabilityCode, OrganizationUnit
+from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import (
     action_capability_candidates,
@@ -1542,8 +1542,57 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "management/pool_policy_list.html",
-        {"page": _page(request, policies), "query": query, "selected_claim": claim},
+        {
+            "page": _page(request, policies),
+            "query": query,
+            "selected_claim": claim,
+            "unconfigured_pools": _unconfigured_pools(request.user),
+        },
     )
+
+
+def _unconfigured_pools(user) -> list[dict]:
+    """Open unassigned module tasks, by unit and requirement, that no pool policy covers yet."""
+    configured = set(
+        TaskPoolPolicy.objects.values_list("unit_id", "required_role_id", "required_capability_id")
+    )
+    groups = (
+        Task.objects.filter(source_managed=True, origin=TaskOrigin.MODULE, assignee__isnull=True)
+        .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
+        .values("unit_id", "unit__code", "required_role_id", "required_capability_id")
+        .annotate(total=Count("pk"))
+        .order_by("required_capability_id", "required_role_id", "unit__code")
+    )
+    groups = [
+        group
+        for group in groups
+        if (group["unit_id"], group["required_role_id"], group["required_capability_id"]) not in configured
+        and has_action_capability(
+            user, CapabilityCode.TASKS_MANAGE, "update", unit_id=str(group["unit_id"] or "")
+        )
+    ]
+    roles = AccessRole.objects.in_bulk({group["required_role_id"] for group in groups} - {None})
+    capabilities = Capability.objects.in_bulk({group["required_capability_id"] for group in groups} - {None})
+    pools = []
+    for group in groups:
+        prefill = {"unit": group["unit_id"] or ""}
+        if group["required_role_id"]:
+            role = roles[group["required_role_id"]]
+            requirement, prefill["required_role"] = role.display_name, role.pk
+        else:
+            capability = capabilities[group["required_capability_id"]]
+            requirement = f"{capability.display_name} ({capability.code})"
+            prefill["required_capability"] = capability.pk
+        pools.append(
+            {
+                "requirement": requirement,
+                "unit": group["unit__code"],
+                "total": group["total"],
+                "create_url": f"{reverse('management:pool-policy-create')}?{urlencode(prefill)}",
+            }
+        )
+    return pools
 
 
 @login_required
@@ -1558,7 +1607,17 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied
     if policy is None and not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
         raise PermissionDenied
-    form = TaskPoolPolicyForm(request.POST or None, instance=policy, actor=request.user)
+    # The waiting-pools notice links here with the unit and requirement to cover.
+    initial = (
+        {}
+        if policy
+        else {
+            field: request.GET[field]
+            for field in ("unit", "required_role", "required_capability")
+            if request.GET.get(field)
+        }
+    )
+    form = TaskPoolPolicyForm(request.POST or None, instance=policy, actor=request.user, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             policy = configure_pool_policy(actor=request.user, **form.cleaned_data)

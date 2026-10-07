@@ -52409,3 +52409,28 @@ msgstr "Editar item de configuração"
 # C16
 msgid "Independence of the audit function from governance management."
 msgstr "Independência da função de auditoria em relação à gestão de governança."
+
+msgid "Days to deliberate after submission"
+msgstr "Prazo da deliberação após a submissão (dias)"
+
+msgid ""
+"Work plan, needs inventory and plan draft deliberations are due this many "
+"days after submission."
+msgstr ""
+"As deliberações do plano de trabalho, do inventário de necessidades e da "
+"minuta do plano vencem este número de dias após a submissão."
+
+msgid "Deadlines and decisions"
+msgstr "Prazos e deliberações"
+
+msgid "Module tasks waiting for a pool policy"
+msgstr "Tarefas de módulo aguardando uma política de fila"
+
+#, python-format
+msgid "%(total)s task waiting without a pool policy"
+msgid_plural "%(total)s tasks waiting without a pool policy"
+msgstr[0] "%(total)s tarefa aguardando sem política de fila"
+msgstr[1] "%(total)s tarefas aguardando sem política de fila"
+
+msgid "Create policy"
+msgstr "Criar política"

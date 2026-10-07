@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -139,12 +140,41 @@ def test_deliberation_task_names_the_gate_and_final_stage_notifies_the_recorder(
     tasks = collect_open_responsibilities(approver, include_internal=True)["tasks"]
     task = next(item for item in tasks if item["_key"].endswith(f"planning-revision:{revision.pk}"))
     assert str(task["title"]) == f"{revision.plan.code} · Committee appraisal"
-    assert task["due_date"] == revision.start_date
+    revision.refresh_from_db()
+    submitted_on = timezone.localdate(revision.submitted_at)
+    # The deliberation is due the cycle's days after submission, re-read on each reconciliation.
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    reconcile_responsibilities({approver.pk})
+    stored = Task.objects.get(source_snapshot__responsibility_key=task["_key"])
+    assert stored.due_date == submitted_on + timedelta(days=15)
+    m.PlanningCycle.objects.filter(pk=revision.plan.cycle_id).update(deliberation_due_days=5)
+    reconcile_responsibilities({approver.pk})
+    stored.refresh_from_db()
+    assert stored.due_date == submitted_on + timedelta(days=5)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        submitted_at=revision.submitted_at - timedelta(days=3)
+    )
     planning.decide_plan_revision(revision, approver, **_decision("DECISION"))
     # The same recorder deliberates the final draft: it is still told of the new stage.
     assert Notification.objects.filter(
         recipient=approver, dedup_key__startswith=f"planning-plan-stage:{revision.pk}:REVIEW:"
     ).exists()
+    # The final draft counts from the appraisal decision, not from the earlier submission.
+    appraisal = revision.decisions.get(gate="COMMITTEE_APPRAISAL")
+    reconcile_responsibilities({approver.pk})
+    stored.refresh_from_db()
+    assert stored.due_date == timezone.localdate(appraisal.created_at) + timedelta(days=5)
+    assert stored.due_date != submitted_on - timedelta(days=3) + timedelta(days=5)
+    # Work plan and needs inventory deliberations count from their own submission.
+    foundation = revision.plan.cycle.current_foundation
+    m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(
+        state="INVENTORY_REVIEW", submitted_at=revision.submitted_at, decision_recorder=approver
+    )
+    tasks = collect_open_responsibilities(approver, include_internal=True)["tasks"]
+    task = next(item for item in tasks if item["_key"].endswith(f"planning-foundation:{foundation.pk}"))
+    assert task["due_date"] == submitted_on + timedelta(days=5)
 
 
 def test_study_allowed_but_selection_requires_approved_scope(planning_case):
