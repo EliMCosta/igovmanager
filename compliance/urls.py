@@ -1,10 +1,31 @@
 from functools import partial
 
+from django.urls import register_converter
 from django.utils.translation import gettext_lazy
 
 from compliance import catalog_views as compliance_catalog_views
 from compliance import review_views, views
 from core.navigation import BreadcrumbSpec, nav_path
+
+
+class _ChoiceConverter:
+    def to_python(self, value: str) -> str:
+        return value
+
+    def to_url(self, value: str) -> str:
+        return value
+
+
+class ReviewDecisionConverter(_ChoiceConverter):
+    regex = "approve|return"
+
+
+class VerdictConverter(_ChoiceConverter):
+    regex = "approve|reject"
+
+
+register_converter(ReviewDecisionConverter, "review_decision")
+register_converter(VerdictConverter, "verdict")
 
 app_name = "compliance"
 compliance_path = partial(nav_path, namespace="compliance")
@@ -231,6 +252,12 @@ urlpatterns = [
         item="compliance-programs",
     ),
     compliance_path(
+        "baselines/<uuid:pk>/discard/",
+        views.baseline_discard,
+        name="baseline-discard",
+        item="compliance-programs",
+    ),
+    compliance_path(
         "baselines/<uuid:pk>/schedule/",
         views.baseline_schedule,
         name="baseline-schedule",
@@ -279,7 +306,7 @@ urlpatterns = [
         item="compliance-programs",
     ),
     compliance_path(
-        "exceptions/<uuid:pk>/<str:decision>/",
+        "exceptions/<uuid:pk>/<verdict:decision>/",
         views.exception_decide,
         name="exception-decide",
         item="compliance-programs",
@@ -454,7 +481,7 @@ urlpatterns = [
         item="compliance-assessments",
     ),
     compliance_path(
-        "assessments/<uuid:pk>/<str:decision>/",
+        "assessments/<uuid:pk>/<review_decision:decision>/",
         views.assessment_review,
         name="assessment-review",
         item="compliance-assessments",
@@ -585,7 +612,7 @@ urlpatterns = [
         item="compliance-external-audits",
     ),
     compliance_path(
-        "diligence-responses/<uuid:pk>/<str:decision>/",
+        "diligence-responses/<uuid:pk>/<review_decision:decision>/",
         views.external_audit_diligence_response_review,
         name="external-audit-diligence-response-review",
         item="compliance-external-audits",
@@ -619,7 +646,7 @@ urlpatterns = [
         ),
     ),
     compliance_path(
-        "diligence-extensions/<uuid:pk>/<str:decision>/",
+        "diligence-extensions/<uuid:pk>/<verdict:decision>/",
         views.external_audit_diligence_extension_decide,
         name="external-audit-diligence-extension-decide",
         item="compliance-external-audits",
@@ -922,7 +949,7 @@ urlpatterns = [
         item="compliance-findings",
     ),
     compliance_path(
-        "finding-responses/<uuid:pk>/<str:decision>/",
+        "finding-responses/<uuid:pk>/<review_decision:decision>/",
         views.finding_response_review,
         name="finding-response-review",
         item="compliance-findings",
@@ -962,7 +989,7 @@ urlpatterns = [
         ),
     ),
     compliance_path(
-        "finding-extensions/<uuid:pk>/<str:decision>/",
+        "finding-extensions/<uuid:pk>/<verdict:decision>/",
         views.finding_deadline_extension_decide,
         name="finding-deadline-extension-decide",
         item="compliance-findings",

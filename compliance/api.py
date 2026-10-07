@@ -123,6 +123,7 @@ from compliance.services.diligences import (
 from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import create_action_evidence, create_evidence, delete_evidence
 from compliance.services.findings import (
+    announce_finding_owner,
     create_external_audit_report,
     create_external_finding,
     create_finding_action,
@@ -141,6 +142,7 @@ from compliance.services.programs import (
     baseline_diff,
     baseline_readiness,
     create_next_baseline,
+    discard_baseline,
     rebuild_baseline_controls,
 )
 from compliance.services.workflow import (
@@ -334,6 +336,17 @@ class BaselineViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             _translate_validation(exc)
         return Response(self.get_serializer(baseline).data)
 
+    @action(detail=True, methods=["post"])
+    def discard(self, request, pk=None):
+        baseline = self.get_object()
+        if not can_manage_program(request.user, baseline.program, action="delete"):
+            raise PermissionDenied
+        try:
+            baseline = discard_baseline(baseline, request.user)
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(baseline).data)
+
     @action(detail=True, methods=["get"])
     def readiness(self, request, pk=None):
         items = baseline_readiness(self.get_object())
@@ -379,6 +392,14 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         if requested_baseline and requested_baseline.pk != baseline.pk:
             raise ValidationError({"baseline": gettext("A component cannot be moved between baselines.")})
         with transaction.atomic():
+            instance = serializer.instance
+            for field, value in serializer.validated_data.items():
+                if not instance._meta.get_field(field).many_to_many:
+                    setattr(instance, field, value)
+            try:
+                instance.full_clean()
+            except DjangoValidationError as exc:
+                _translate_validation(exc)
             serializer.save()
             rebuild_baseline_controls(baseline)
 
@@ -905,7 +926,11 @@ class ExternalAuditEngagementViewSet(
     @action(detail=True, methods=["post"])
     def close(self, request, pk=None):
         try:
-            engagement = close_external_audit_engagement(self.get_object(), request.user)
+            engagement = close_external_audit_engagement(
+                self.get_object(),
+                request.user,
+                justification=str(request.data.get("justification", "")),
+            )
         except DjangoValidationError as exc:
             _translate_validation(exc)
         return Response(self.get_serializer(engagement).data)
@@ -1263,6 +1288,7 @@ class FindingViewSet(
             )
         if risks is not None and not risks and item.risks.exists():
             raise ValidationError({"risks": gettext("The finding should maintain at least one linked risk.")})
+        previous_owner_id = item.owner_id
         for field, value in serializer.validated_data.items():
             if field != "risks":
                 setattr(item, field, value)
@@ -1281,6 +1307,12 @@ class FindingViewSet(
             except DjangoValidationError as exc:
                 _translate_validation(exc)
         refresh_pending(serializer.instance)
+        announce_finding_owner(
+            serializer.instance,
+            self.request.user,
+            previous_owner_id,
+            reason=gettext("Responsible and deadlines of the updated finding."),
+        )
 
     @action(detail=True, methods=["post"])
     def respond(self, request, pk=None):

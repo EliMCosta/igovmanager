@@ -39260,8 +39260,8 @@ msgstr "Atribuir responsável e prazos"
 msgid "Program coordination"
 msgstr "Coordenação do programa"
 
-msgid "Link the exposed risks or justify that none applies"
-msgstr "Vincular os riscos expostos ou justificar que nenhum se aplica"
+msgid "Link the exposed risks in the central risk register"
+msgstr "Vincular os riscos expostos no registro central de riscos"
 
 msgid "Plan the remediation actions"
 msgstr "Planejar as ações de correção"
@@ -52439,3 +52439,39 @@ msgstr[1] "%(total)s tarefas aguardando sem política de fila"
 
 msgid "Create policy"
 msgstr "Criar política"
+
+msgid "A closed risk does not accept new mitigation actions."
+msgstr "Um risco encerrado não aceita novas ações de mitigação."
+
+msgid "This mitigation action is already finished."
+msgstr "Esta ação de mitigação já foi finalizada."
+
+msgid "Only a report under review can be reassigned."
+msgstr "Somente um relatório em revisão pode ser reatribuído."
+
+msgid "Only the drafter or a scope administrator can reassign the review."
+msgstr "Somente o elaborador ou um administrador do escopo pode reatribuir a revisão."
+
+msgid "Exceptions apply only to controls of a draft or active baseline of an open program."
+msgstr "Exceções só se aplicam a controles de baseline em rascunho ou ativa de um programa aberto."
+
+msgid "The control already has a pending or approved exception."
+msgstr "O controle já tem uma exceção pendente ou aprovada."
+
+msgid "The user cannot discard baselines in this scope."
+msgstr "O usuário não pode descartar baselines neste escopo."
+
+msgid "Only a draft baseline can be discarded."
+msgstr "Só uma baseline em rascunho pode ser descartada."
+
+msgid "Decide all exception requests before discarding the baseline."
+msgstr "Decida todas as solicitações de exceção antes de descartar a baseline."
+
+msgid "Draft baseline discarded."
+msgstr "Rascunho de baseline descartado."
+
+msgid "The draft will be kept in history as replaced and can no longer be edited or activated. Discard it?"
+msgstr "O rascunho ficará no histórico como substituído e não poderá mais ser editado nem ativado. Descartar?"
+
+msgid "Discard draft"
+msgstr "Descartar rascunho"

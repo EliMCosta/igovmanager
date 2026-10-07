@@ -436,17 +436,23 @@ def submit_report(report, actor, reviewer):
         raise ValidationError(gettext("Only the drafter may submit a report in preparation."))
     if not reviewer or not reviewer.is_active or reviewer.pk == actor.pk:
         raise ValidationError(gettext("Select another active user to review."))
-    ensure_report_access(reviewer, report)
+    _ensure_reviewer_access(reviewer, report)
     report.reviewer = reviewer
     report.snapshot = build_snapshot(report)
     report.content_hash = digest(report.snapshot)
     report.state = "REVIEW"
     report.save()
+    _assign_review(report, reviewer, key="grc-report-review", message=report.recipients)
+    record_transition(report, actor, "REPORT_SUBMIT")
+    return report
+
+
+def _assign_review(report, reviewer, *, key, message):
     notify(
         reviewer,
-        key=f"grc-report-review:{report.pk}:{report.updated_at.isoformat()}",
+        key=f"{key}:{report.pk}:{report.updated_at.isoformat()}",
         title=gettext_lazy("Report pending review"),
-        message=report.recipients,
+        message=message,
         link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
     )
     from governance.services.grc_work import pending_task
@@ -462,7 +468,49 @@ def submit_report(report, actor, reviewer):
         due_date=report.due_date,
         kind="REVIEW",
     )
-    record_transition(report, actor, "REPORT_SUBMIT")
+
+
+def _ensure_reviewer_access(reviewer, report):
+    # The actor picked an ineligible reviewer: a form error, not a denial of the actor.
+    try:
+        ensure_report_access(reviewer, report)
+    except PermissionDenied as exc:
+        raise ValidationError(gettext("Select another active user to review.")) from exc
+
+
+def can_reassign_report(user, report):
+    return report.state == "REVIEW" and (
+        user.pk == report.created_by_id
+        or has_action_capability(
+            user, CapabilityCode.GOVERNANCE_MANAGE, "reassign", unit_id=str(report.unit_id or "")
+        )
+    )
+
+
+@transaction.atomic
+def reassign_report(report, actor, reviewer, *, reason):
+    """Hand a report in review to another reviewer, e.g. when the designated one lost access."""
+    report = GRCReport.objects.select_for_update().get(pk=report.pk)
+    ensure_report_access(actor, report)
+    if report.state != "REVIEW":
+        raise ValidationError(gettext("Only a report under review can be reassigned."))
+    if not can_reassign_report(actor, report):
+        raise PermissionDenied(gettext("Only the drafter or a scope administrator can reassign the review."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    if not reviewer or not reviewer.is_active or reviewer.pk == report.created_by_id:
+        raise ValidationError(gettext("Select another active user to review."))
+    if reviewer.pk == report.reviewer_id:
+        raise ValidationError(gettext("Select a different reviewer from the current one."))
+    _ensure_reviewer_access(reviewer, report)
+    previous_id = report.reviewer_id
+    report.reviewer = reviewer
+    report.save()
+    _assign_review(report, reviewer, key="grc-report-reassigned", message=reason)
+    record_transition(
+        report, actor, "REASSIGN", metadata={"from": previous_id, "to": reviewer.pk, "reason": reason}
+    )
     return report
 
 

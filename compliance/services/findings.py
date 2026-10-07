@@ -68,6 +68,13 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
     risk_ids = {risk.pk for risk in risks}
     if set(visible.filter(pk__in=risk_ids).values_list("pk", flat=True)) != risk_ids:
         raise ValidationError(gettext("Risks must be accessible and be within the scope of the program."))
+    return link_finding_risks(finding, actor, risks)
+
+
+def link_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFinding:
+    """Link already authorized risks: record the change, institutionalize them and tell new owners."""
+    risks = list(risks)
+    risk_ids = {risk.pk for risk in risks}
     previous_ids = set(finding.risks.values_list("pk", flat=True))
     finding.risks.set(risks)
     finding.risk_disposition = RiskDisposition.LINKED
@@ -169,6 +176,10 @@ def create_external_finding(
         .select_related("engagement", "program")
         .get(pk=report.pk)
     )
+    # Serialize with close_external_audit_engagement, which locks only the engagement.
+    report.engagement = ExternalAuditEngagement.objects.select_for_update(of=("self",)).get(
+        pk=report.engagement_id
+    )
     if not can_register_external_report(actor, report.program, action="create"):
         raise ValidationError(gettext("Only the second line can record external audit findings."))
     if report.engagement.status == ExternalAuditEngagementStatus.CLOSED:
@@ -267,6 +278,15 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
     finding.full_clean()
     finding.save(update_fields=["owner", "updated_at"])
     refresh_pending(finding)
+    announce_finding_owner(finding, actor, previous_id, reason=reason)
+    return finding
+
+
+def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, reason: str) -> None:
+    """Tell the new owner and record the reassignment; edits that change the owner call it too."""
+    owner = finding.owner
+    if owner is None or owner.pk == previous_id:
+        return
     title = (
         format_lazy(gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}")
         if finding.external_report_id
@@ -286,7 +306,6 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
     record_transition(
         finding, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
     )
-    return finding
 
 
 @transaction.atomic
@@ -798,11 +817,12 @@ def finding_next_action(finding: ComplianceFinding) -> dict:
     owner = person_label(finding.owner)
     if finding.risk_disposition == RiskDisposition.PENDING:
         return {
-            "action": gettext("Link the exposed risks or justify that none applies"),
+            "action": gettext("Link the exposed risks in the central risk register"),
             "responsible": owner,
             "step": 2,
         }
-    actions = list(finding.actions.all())
+    # Cancelled actions remediate nothing: a finding left with only those still needs a plan.
+    actions = [action for action in finding.actions.all() if action.status != FindingActionStatus.CANCELLED]
     if not actions:
         return {"action": gettext("Plan the remediation actions"), "responsible": owner, "step": 3}
     if any(action.status not in CLOSED_ACTION_STATUSES for action in actions):

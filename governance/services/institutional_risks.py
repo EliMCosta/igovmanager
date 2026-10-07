@@ -249,8 +249,15 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
 def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
     from governance.services.grc_work import pending_task
     from work.permissions import can_be_assigned, can_execute_task
+    from work.project_services import lock_graph
 
     editable_risk(actor, risk)
+    # Graph before risk, as transition_task does when it starts this risk's actions.
+    lock_graph()
+    # Locked like the closing edit, so an action cannot slip in while the risk is being closed.
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+    if risk.status == "CLOSED":
+        raise ValidationError(gettext("A closed risk does not accept new mitigation actions."))
     if not assignee.is_active or not due_date:
         raise ValidationError(gettext("Report responsibly active and deadline."))
     # The risk owns the action: its task opens the treatment and runs outside the planning gate.
@@ -278,7 +285,9 @@ def cancel_treatment_task(risk, actor, *, action, reason):
     editable_risk(actor, risk)
     if not reason.strip():
         raise ValidationError(gettext("Inform the reason for the cancellation."))
-    finish_task(action, cancelled=True, actor=actor)
+    # finish_task locks the graph and then the task, as transition_task does.
+    if not finish_task(action, cancelled=True, actor=actor):
+        raise ValidationError(gettext("This mitigation action is already finished."))
     record_transition(
         risk, actor, "TREATMENT_ACTION_CANCELLED", metadata={"action": str(action.pk), "reason": reason}
     )

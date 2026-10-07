@@ -61,8 +61,8 @@ def pending_task(
     return task
 
 
-def finish_task(instance, *, cancelled=False, actor=None):
-    close_source_task(
+def finish_task(instance, *, cancelled=False, actor=None) -> bool:
+    return close_source_task(
         source_key=f"{instance._meta.label_lower}:{instance.pk}:grc-pending", cancelled=cancelled, actor=actor
     )
 

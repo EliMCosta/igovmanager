@@ -659,3 +659,76 @@ def test_direct_control_uses_search_picker_and_preserves_singular_post_field(cat
     assert 'data-multiple="false"' in body
     assert f'name="control" value="{control.pk}"' in body
     assert "<select" not in body
+
+
+@pytest.mark.django_db
+def test_unit_draft_stranded_by_a_replaced_parent_can_be_discarded(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.services.programs import discard_baseline
+    from compliance.services.workflow import request_exception
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    first, _ = configured_baseline(institutional, release, control, manager)
+    plan_execution(baseline=first)
+    activate_baseline(first, manager)
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    child = ComplianceProgram.objects.create(code="LOCAL", name="Unit", unit=unit, parent=institutional)
+    stranded, _ = create_next_baseline(child, release, unit_manager, parent_revision=first)
+    second, _ = create_next_baseline(institutional, release, manager)
+    plan_execution(baseline=second)
+    activate_baseline(second, manager)
+
+    with pytest.raises(ValidationError, match="needs to be active"):
+        activate_baseline(stranded, unit_manager)
+    with pytest.raises(ValidationError):
+        request_exception(
+            first.controls.get(),
+            manager,
+            justification="Old revision",
+            compensating_controls="None",
+            valid_until=timezone.localdate() + timedelta(days=30),
+        )
+    client.force_login(unit_manager)
+    client.post(reverse("compliance:baseline-discard", args=[stranded.pk]))
+    stranded.refresh_from_db()
+    assert stranded.state == BaselineState.SUPERSEDED and stranded.activated_at is None
+    with pytest.raises(ValidationError):
+        discard_baseline(stranded, unit_manager)
+    with pytest.raises(ValidationError, match="needs to be active"):
+        create_next_baseline(child, release, unit_manager, parent_revision=first)
+    fresh, _ = create_next_baseline(child, release, unit_manager, parent_revision=second)
+    assert fresh.state == BaselineState.DRAFT
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_draft_control_writes_take_the_audit_lock_before_the_row(catalog_factory, user_factory, unit):
+    from compliance.services.workflow import request_exception
+    from tests.support.lock_order import AUDIT_LOCK, advisory_lock_before_rows
+
+    # Approvals and removals move next_due on draft rows while already holding the audit lock.
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="LOCKS", name="Lock order")
+    parent, _ = configured_baseline(institutional, release, control, manager)
+    plan_execution(baseline=parent)
+    activate_baseline(parent, manager)
+    # Exceptions apply to inherited controls, so the draft belongs to a unit program.
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    child = ComplianceProgram.objects.create(code="LOCKS-U", name="Unit", unit=unit, parent=institutional)
+    baseline, _ = create_next_baseline(child, release, unit_manager, parent_revision=parent)
+    item = baseline.controls.get()
+    with advisory_lock_before_rows("compliance_programcontrol", AUDIT_LOCK):
+        item.local_title = "Local wording"
+        item.save()
+    with advisory_lock_before_rows("compliance_programcontrol", AUDIT_LOCK):
+        request_exception(
+            item,
+            unit_manager,
+            justification="Pending replacement",
+            compensating_controls="Manual review",
+            valid_until=timezone.localdate() + timedelta(days=30),
+        )

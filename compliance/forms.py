@@ -9,6 +9,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
     AssessmentCampaign,
+    AssessmentState,
     BaselineDirectControl,
     BaselineRevision,
     ComplianceFinding,
@@ -639,7 +640,9 @@ class TestExecutionForm(ComplianceStyledForm):
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
 
 
-TestExecutionFormSet = forms.modelformset_factory(TestExecution, form=TestExecutionForm, extra=0)
+TestExecutionFormSet = forms.modelformset_factory(
+    TestExecution, form=TestExecutionForm, extra=0, edit_only=True
+)
 
 
 class EvidenceForm(forms.Form):
@@ -685,7 +688,8 @@ class EvidenceForm(forms.Form):
                 )
             )
             self.fields["supersedes"].queryset = assessment.campaign.program.evidence.filter(
-                assessment__program_control__control=assessment.program_control.control
+                assessment__program_control__control=assessment.program_control.control,
+                assessment__state=AssessmentState.APPROVED,
             )
         self.fields["erl_code"].choices = choices
         for field in self.fields.values():

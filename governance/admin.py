@@ -243,8 +243,21 @@ class ICTStrategicObjectiveAdmin(GovernanceDataAdmin):
         return False
 
 
-admin.site.register(GovernanceDecision, GovernanceDataAdmin)
-admin.site.register(GovernanceRisk, GovernanceDataAdmin)
+class ServiceManagedDataAdmin(GovernanceDataAdmin):
+    """Inspection only: risks and decisions change through their services (snapshots, acceptance rules)."""
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(GovernanceDecision, ServiceManagedDataAdmin)
+admin.site.register(GovernanceRisk, ServiceManagedDataAdmin)
 admin.site.register(PerformanceIndicator, IndicatorDataAdmin)
 admin.site.register(IndicatorMeasurement, IndicatorMeasurementDataAdmin)
 admin.site.register(ContractObligation, InspectionDataAdmin)

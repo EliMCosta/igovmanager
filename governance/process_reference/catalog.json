@@ -15856,7 +15856,7 @@
       "level_label": "Activity",
       "parent": "compliance-baseline",
       "operational_category": "GOVERNANCE",
-      "description": "Activate the ready baseline through the authorized program action.",
+      "description": "Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns.",
       "purpose": "Activate baseline",
       "inputs": "Ready draft baseline",
       "outputs": "Active compliance baseline",
@@ -15905,7 +15905,7 @@
       "level_label": "Task",
       "parent": "compliance-baseline-activate",
       "operational_category": "GOVERNANCE",
-      "description": "Activate the ready baseline through the authorized program action.",
+      "description": "Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns.",
       "purpose": "Activate baseline",
       "inputs": "Ready draft baseline",
       "outputs": "Active compliance baseline",
@@ -15914,7 +15914,7 @@
       "sources": [
         "compliance/services/programs.py#activate_baseline"
       ],
-      "instructions": "Activate the ready baseline through the authorized program action.",
+      "instructions": "Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to activate baseline: Ready draft baseline.",
@@ -18127,7 +18127,7 @@
       "level_label": "Activity",
       "parent": "control-exception",
       "operational_category": "GOVERNANCE",
-      "description": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.",
+      "description": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated.",
       "purpose": "Record exception decision",
       "inputs": "Eligible request and decision authority",
       "outputs": "Approved or rejected exception",
@@ -18176,7 +18176,7 @@
       "level_label": "Task",
       "parent": "control-exception-decide",
       "operational_category": "GOVERNANCE",
-      "description": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.",
+      "description": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated.",
       "purpose": "Record exception decision",
       "inputs": "Eligible request and decision authority",
       "outputs": "Approved or rejected exception",
@@ -18185,7 +18185,7 @@
       "sources": [
         "compliance/services/workflow.py#decide_exception"
       ],
-      "instructions": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.",
+      "instructions": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record exception decision: Eligible request and decision authority.",

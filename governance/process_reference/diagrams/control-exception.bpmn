@@ -35,7 +35,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_decide" name="Record exception decision" calledElement="Process_control-exception-decide">
-      <bpmn:documentation>Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.</bpmn:documentation>
+      <bpmn:documentation>Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception; on a draft baseline this happens when it is activated.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>

@@ -74,6 +74,7 @@ from governance.services.guiding_documents import (
     next_revision_number,
     reassign_revision,
     return_revision,
+    revision_authors,
     revoke_revision,
     submit_revision,
     update_revision,
@@ -494,7 +495,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
                     unit_id=str(item.unit_id or ""),
                 )
             ),
-            exclude_user_ids={revision.created_by_id, revision.submitted_by_id or request.user.pk},
+            exclude_user_ids=revision_authors(revision) | {revision.submitted_by_id or request.user.pk},
             approval_action="approve",
         )
         revision.workflow["can_create"] = revision.state in editable_states and actions["create"]
@@ -607,7 +608,7 @@ def guiding_document_revision_submit(request: HttpRequest, pk) -> HttpResponse:
             request,
             roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
             unit_id=revision.document.unit_id,
-            exclude_user_ids={request.user.pk, revision.created_by_id},
+            exclude_user_ids=revision_authors(revision) | {request.user.pk},
         )
         submit_revision(revision, request.user, reviewer)
     except (ValidationError, PermissionDenied) as exc:
@@ -658,7 +659,7 @@ def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse
             request,
             roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
             unit_id=revision.document.unit_id,
-            exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
+            exclude_user_ids=revision_authors(revision),
         )
         reassign_revision(revision, request.user, reviewer, reason=reason)
         messages.success(request, gettext("Reviewer of the revised document."))

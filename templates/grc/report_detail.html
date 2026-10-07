@@ -27,7 +27,19 @@
       action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'submit' %}{% endscope_link %}"
       class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Submit to revision" %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
   <p>{% translate "Awaiting review of" %} {{ report.reviewer }}.</p>
-  {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Validate report" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% translate "Return for adjustments" %}</button></form>{% endif %}{% else %}{% if report.generation_state == 'READY' %}
+  {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Validate report" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% translate "Return for adjustments" %}</button></form>{% endif %}
+  {% if can_reassign %}<details class="mt-4">
+    <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Reassign" %}</summary>
+    <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'reassign' %}{% endscope_link %}">{% csrf_token %}
+      <label class="ui-label">{% translate "New Reviewer" %}
+        <select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for user in reviewers %}{% if user.pk != report.reviewer_id %}<option value="{{ user.pk }}">{{ user }}</option>{% endif %}{% endfor %}</select>
+      </label>
+      <label class="ui-label">{% translate "Reason for reassignment" %}
+        <textarea class="ui-input" name="reason" rows="3" required></textarea>
+      </label>
+      <button class="ui-button ui-button-small ui-button-secondary">{% translate "Confirm reallocation" %}</button>
+    </form>
+  </details>{% endif %}{% else %}{% if report.generation_state == 'READY' %}
   <div class="inline-flex" data-action-menu="{% translate "Export report" %}" data-action-menu-icon="download">
     {% module_link "management:grc-report-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-download' report.pk 'PDF' %}{% endscope_link %}" title="{% translate "Download PDF" %}" aria-label="{% translate "Download PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download PDF") %}<span aria-hidden="true">PDF</span></a>{% endmodule_link %} {% module_link "management:grc-report-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-download' report.pk 'CSV' %}{% endscope_link %}" title="{% translate "Download CSV" %}" aria-label="{% translate "Download CSV" %}">{% include "_action_icon.html" with name="download" label=_("Download CSV") %}<span aria-hidden="true">CSV</span></a>{% endmodule_link %}
   </div>

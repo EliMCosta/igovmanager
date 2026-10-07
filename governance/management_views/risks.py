@@ -413,29 +413,35 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         )
     if request.method == "POST" and form.is_valid():
         try:
-            if risk is not None:
-                # The bound ModelForm already applied cleaned_data onto ``risk``
-                # during validation, so compare against the stored row instead.
-                ensure_risk_treatment_owner(
-                    request.user,
-                    GovernanceRisk.objects.get(pk=risk.pk),
-                    {
-                        field: form.cleaned_data[field]
-                        for field in (
-                            "residual_probability",
-                            "residual_impact",
-                            "response",
-                            "treatment_plan",
-                            "external_decision_required",
-                            "requested_resources",
-                            "due_date",
-                            "next_review",
-                            "status",
-                        )
-                        if field in form.cleaned_data
-                    },
-                )
             with transaction.atomic():
+                if risk is not None:
+                    # The bound ModelForm already applied cleaned_data onto ``risk``
+                    # during validation, so compare against the stored row, locked
+                    # so a concurrent edit cannot slip in before the snapshot.
+                    current = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+                    # Fields outside the form keep the locked row's values instead of the stale load.
+                    for field in GovernanceRisk._meta.concrete_fields:
+                        if not field.primary_key and field.name not in form.fields:
+                            setattr(risk, field.attname, getattr(current, field.attname))
+                    ensure_risk_treatment_owner(
+                        request.user,
+                        current,
+                        {
+                            field: form.cleaned_data[field]
+                            for field in (
+                                "residual_probability",
+                                "residual_impact",
+                                "response",
+                                "treatment_plan",
+                                "external_decision_required",
+                                "requested_resources",
+                                "due_date",
+                                "next_review",
+                                "status",
+                            )
+                            if field in form.cleaned_data
+                        },
+                    )
                 item = form.save()
                 set_risk_controls(
                     item,

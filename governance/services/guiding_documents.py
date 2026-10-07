@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import localized_date
 from core.models import (
+    AuditEvent,
     CapabilityCode,
     Notification,
     NotificationSeverity,
@@ -252,6 +253,7 @@ def update_revision(
     if controls is None:
         controls = revision.controls.all()
     _save_revision(revision, actor, list(controls), source)
+    record_transition(revision, actor, "EDIT")
     if previous_file and revision.file.name != previous_file:
         storage = GuidingDocumentRevision._meta.get_field("file").storage
         transaction.on_commit(lambda: storage.delete(previous_file))
@@ -348,6 +350,17 @@ def clone_institutional_content(
             )
 
 
+def revision_authors(revision: GuidingDocumentRevision) -> set:
+    """Creator, submitter and everyone who edited the draft: none of them may review it."""
+    return {
+        revision.created_by_id,
+        revision.submitted_by_id,
+        *AuditEvent.objects.filter(
+            object_type=revision._meta.label_lower, object_id=str(revision.pk), action="WORKFLOW_EDIT"
+        ).values_list("actor_id", flat=True),
+    } - {None}
+
+
 @transaction.atomic
 def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> GuidingDocumentRevision:
     revision = (
@@ -369,7 +382,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
         reviewer,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
         unit_id=revision.document.unit_id,
-        exclude_user_ids={actor.pk, revision.created_by_id},
+        exclude_user_ids={actor.pk, *revision_authors(revision)},
     )
     validate_revision_content(revision)
     revision.content_hash = revision_content_hash(revision)
@@ -426,7 +439,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         actor,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
         unit_id=revision.document.unit_id,
-        exclude_user_ids={revision.submitted_by_id, revision.created_by_id},
+        exclude_user_ids=revision_authors(revision),
     )
     reason = reason.strip()
     if not reason:
@@ -473,7 +486,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
         actor,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
         unit_id=revision.document.unit_id,
-        exclude_user_ids={revision.submitted_by_id, revision.created_by_id},
+        exclude_user_ids=revision_authors(revision),
     )
     if GuidingDocumentRevision.objects.filter(
         document=revision.document,
@@ -539,7 +552,7 @@ def reassign_revision(
         reviewer,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
         unit_id=revision.document.unit_id,
-        exclude_user_ids={revision.submitted_by_id, revision.created_by_id},
+        exclude_user_ids=revision_authors(revision),
     )
     previous_id = revision.reviewer_id
     if previous_id == reviewer.pk:

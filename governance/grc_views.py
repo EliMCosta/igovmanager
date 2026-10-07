@@ -299,6 +299,7 @@ def report_detail(request, pk):
             "report": item,
             "preview": preview,
             "reviewers": reviewers,
+            "can_reassign": reports.can_reassign_report(request.user, item),
             "correspondence_form": CorrespondenceForm(actor=request.user),
         },
     )
@@ -312,6 +313,9 @@ def report_action(request, pk, action):
         if action == "submit":
             reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
             reports.submit_report(item, request.user, reviewer)
+        elif action == "reassign":
+            reviewer = get_object_or_404(get_user_model(), pk=request.POST.get("reviewer"))
+            reports.reassign_report(item, request.user, reviewer, reason=request.POST.get("reason", ""))
         elif action in {"approve", "return"}:
             reports.review_report(
                 item, request.user, approve=action == "approve", notes=request.POST.get("notes", "")

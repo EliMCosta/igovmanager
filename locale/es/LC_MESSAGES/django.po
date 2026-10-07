@@ -39670,8 +39670,8 @@ msgstr "Asignar responsable y plazos"
 msgid "Program coordination"
 msgstr "Coordinación del programa"
 
-msgid "Link the exposed risks or justify that none applies"
-msgstr "Vincular los riesgos expuestos o justificar que ninguno aplica"
+msgid "Link the exposed risks in the central risk register"
+msgstr "Vincular los riesgos expuestos en el registro central de riesgos"
 
 msgid "Plan the remediation actions"
 msgstr "Planificar las acciones de corrección"
@@ -52849,3 +52849,39 @@ msgstr[1] "%(total)s tareas a la espera sin política de bolsa"
 
 msgid "Create policy"
 msgstr "Crear política"
+
+msgid "A closed risk does not accept new mitigation actions."
+msgstr "Un riesgo cerrado no admite nuevas acciones de mitigación."
+
+msgid "This mitigation action is already finished."
+msgstr "Esta acción de mitigación ya ha finalizado."
+
+msgid "Only a report under review can be reassigned."
+msgstr "Sólo se puede reasignar un informe en revisión."
+
+msgid "Only the drafter or a scope administrator can reassign the review."
+msgstr "Sólo el redactor o un administrador de alcance puede reasignar la revisión."
+
+msgid "Exceptions apply only to controls of a draft or active baseline of an open program."
+msgstr "Las excepciones solo se aplican a controles de una línea base en borrador o activa de un programa abierto."
+
+msgid "The control already has a pending or approved exception."
+msgstr "El control ya tiene una excepción pendiente o aprobada."
+
+msgid "The user cannot discard baselines in this scope."
+msgstr "El usuario no puede descartar líneas base en este ámbito."
+
+msgid "Only a draft baseline can be discarded."
+msgstr "Solo se puede descartar una línea base en borrador."
+
+msgid "Decide all exception requests before discarding the baseline."
+msgstr "Decida todas las solicitudes de excepción antes de descartar la línea base."
+
+msgid "Draft baseline discarded."
+msgstr "Borrador de línea base descartado."
+
+msgid "The draft will be kept in history as replaced and can no longer be edited or activated. Discard it?"
+msgstr "El borrador quedará en el historial como reemplazado y ya no podrá editarse ni activarse. ¿Descartarlo?"
+
+msgid "Discard draft"
+msgstr "Descartar borrador"

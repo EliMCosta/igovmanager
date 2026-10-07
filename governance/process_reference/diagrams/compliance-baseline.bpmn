@@ -38,7 +38,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_activate" name="Activate baseline" calledElement="Process_compliance-baseline-activate">
-      <bpmn:documentation>Activate the ready baseline through the authorized program action.</bpmn:documentation>
+      <bpmn:documentation>Activate the ready baseline through the authorized program action; its approved exceptions then remove their controls' open assessments from running campaigns.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>

@@ -301,6 +301,25 @@ def test_admin_requires_resource_permissions(grant, user_factory, unit, other_un
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("model_name", ["GovernanceRisk", "GovernanceDecision"])
+def test_admin_only_inspects_service_managed_governance_records(grant, user_factory, unit, model_name):
+    from types import SimpleNamespace
+
+    from django.apps import apps
+
+    user = user_factory(role=None)
+    grant(user, [f"governance.strategy.{action}" for action in ("read", "create", "update", "delete")], unit)
+    request = RequestFactory().get("/")
+    request.user = user
+    model_admin = admin.site._registry[apps.get_model("governance", model_name)]
+    obj = SimpleNamespace(unit_id=unit.pk)
+    assert model_admin.has_view_permission(request, obj)
+    assert not model_admin.has_add_permission(request)
+    assert not model_admin.has_change_permission(request, obj)
+    assert not model_admin.has_delete_permission(request, obj)
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("global_access", [True, False])
 def test_institutional_objectives_are_common_to_document_readers(grant, user_factory, unit, global_access):
     from governance.forms import PerformanceIndicatorForm

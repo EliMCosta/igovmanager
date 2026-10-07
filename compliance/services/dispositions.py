@@ -89,8 +89,12 @@ def decide_disposition(
             current = finding.program.current_baseline
             if not current:
                 raise ValidationError(gettext("The program has no baseline to review."))
+            # A unit draft adopts the organizational revision in force now, not the one it last adopted.
+            parent = finding.program.parent.current_baseline if finding.program.parent_id else None
+            if finding.program.parent_id and not parent:
+                raise ValidationError(gettext("The adopted organizational review needs to be active."))
             baseline, _ = create_next_baseline(
-                finding.program, current.release, actor, parent_revision=current.parent_revision
+                finding.program, (parent or current).release, actor, parent_revision=parent
             )
         item.baseline = baseline
     item.decision, item.rationale, item.decided_by = decision, rationale.strip(), actor

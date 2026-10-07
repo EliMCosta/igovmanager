@@ -31,6 +31,7 @@ from governance.services.guiding_documents import (
     revoke_revision,
     save_revision_source,
     submit_revision,
+    update_revision,
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
 from tests.support.client import compact_html, without_analysis_html
@@ -345,6 +346,21 @@ def test_publication_approval_rejects_a_revision_revoked_during_preparation(
         approve(publication, publisher)
 
     assert not publication.snapshots.exists()
+
+
+@pytest.mark.django_db
+def test_who_edited_a_draft_cannot_review_it(unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    editor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    release, control = _catalog(author, "21")
+    document = GuidingDocument.objects.create(code="POL-EDITORS", kind="POLICY", unit=unit, owner=author)
+    revision = _draft_revision(document, release, control, author)
+    revision.summary = "Rewritten by a second manager."
+    update_revision(revision, editor, source_kind=revision.source_kind, url=revision.url)
+
+    with pytest.raises(ValidationError):
+        submit_revision(revision, author, editor)
+    assert submit_revision(revision, author, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)).reviewer
 
 
 @pytest.mark.django_db

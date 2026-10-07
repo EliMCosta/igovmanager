@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
-from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
+from core.models import AuditEvent, CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import action_capability_candidates, has_action_capability, has_any_capability
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
@@ -839,6 +839,9 @@ class ProgramControl(TimeStampedUUIDModel):
             .values_list("state", flat=True)
             .get(pk=self.baseline_id)
         )
+        # Audit before the row: approvals and removals move next_due on draft rows while
+        # already holding the audit lock.
+        AuditEvent.lock_trail()
         if baseline_state == BaselineState.DRAFT:
             self.clean()
         if self._state.adding and baseline_state != BaselineState.DRAFT:

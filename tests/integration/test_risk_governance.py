@@ -46,6 +46,24 @@ def test_risk_policy_approve_supersedes_previous(unit, user_factory):
         approve_risk_policy(approved, actor)
 
 
+@pytest.mark.django_db
+def test_future_risk_policy_keeps_the_one_in_effect_until_it_starts(user_factory):
+    actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
+    in_effect = RiskPolicy.current()
+    starts = timezone.localdate() + timedelta(days=30)
+    future = approve_risk_policy(
+        RiskPolicy.objects.create(version=2, effective_from=starts, next_review=starts), actor
+    )
+
+    in_effect.refresh_from_db()
+    assert in_effect.state == RiskPolicyState.APPROVED
+    assert RiskPolicy.current().pk == in_effect.pk
+    approve_risk_policy(RiskPolicy.objects.create(version=3), actor)
+    in_effect.refresh_from_db()
+    future.refresh_from_db()
+    assert in_effect.state == future.state == RiskPolicyState.SUPERSEDED
+
+
 def test_risk_schema_describes_computed_response_types():
     schema = SchemaGenerator().get_schema(public=True)
     fields = schema["components"]["schemas"]["GovernanceRisk"]["properties"]
@@ -225,6 +243,38 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
 
     unchanged = client.post(reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk))
     assert unchanged.status_code == 302
+
+
+@pytest.mark.django_db
+def test_non_owner_edits_an_accepted_risk_without_touching_the_acceptance(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT)
+    accepted_until = timezone.localdate() + timedelta(days=180)
+    record_risk_snapshot(risk, owner, rationale="Within appetite.", accepted_until=accepted_until)
+
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:risk-edit", args=[risk.pk]),
+        # The form prefills the standing acceptance terms.
+        risk_payload(
+            risk,
+            title="Renamed risk",
+            accepted_until=accepted_until.isoformat(),
+            rationale="Within appetite.",
+        ),
+    )
+    assert response.status_code == 302
+    assert risk.assessments.first().decision == RiskAssessmentDecision.REASSESSMENT
+    api = client.patch(
+        f"/api/v1/management/risks/{risk.pk}/", {"title": "Renamed via API"}, content_type="application/json"
+    )
+    assert api.status_code == 200, api.content
+    assert risk.assessments.count() == 3
+    with pytest.raises(ValidationError, match="Only the person responsible"):
+        record_risk_snapshot(
+            risk, manager, rationale="Extended.", accepted_until=accepted_until + timedelta(days=30)
+        )
 
 
 @pytest.mark.django_db

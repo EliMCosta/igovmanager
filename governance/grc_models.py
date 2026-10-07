@@ -350,8 +350,9 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
                     "snapshot",
                     "content_hash",
                     "created_by_id",
-                    "reviewer_id",
                     "version",
+                    # A report still in review may be handed to another reviewer (reassign_report).
+                    *(("reviewer_id",) if old.state == "VALIDATED" else ()),
                 )
                 if any(getattr(old, f) != getattr(self, f) for f in fields):
                     raise ValidationError(

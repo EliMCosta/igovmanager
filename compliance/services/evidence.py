@@ -303,8 +303,9 @@ def reusable_evidence(assessment, *, limit: int = 20):
             program_id=assessment.campaign.program_id,
             assessment__state=AssessmentState.APPROVED,
             reused_from__isnull=True,
-            successors__isnull=True,
         )
+        # Only an approved replacement retires the original; a draft one must not hide it.
+        .exclude(successors__assessment__state=AssessmentState.APPROVED)
         .exclude(assessment=assessment)
         .exclude(sha256__in=already)
         .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
@@ -349,7 +350,7 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
         raise ValidationError(gettext("Only evidence of this program's approved assessments can be reused."))
     if source.expired:
         raise ValidationError(gettext("Expired evidence cannot be reused; attach a current version."))
-    if source.successors.exists():
+    if source.successors.filter(assessment__state=AssessmentState.APPROVED).exists():
         raise ValidationError(gettext("A newer version of this evidence exists; reuse that one instead."))
     if assessment.evidence.filter(sha256=source.sha256).exists():
         raise ValidationError(gettext("This assessment already has this evidence."))

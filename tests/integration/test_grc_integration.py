@@ -829,3 +829,21 @@ def test_archived_workflow_cannot_change_or_block_risk_links(finding_case, unit)
     finding.legacy_workflow = {}
     with pytest.raises(ValidationError, match="history.*unchangeable"):
         finding.save()
+
+
+def test_finding_api_owner_change_notifies_the_new_owner(finding_case, unit, user_factory, client):
+    finding, manager, _ = finding_case
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    client.force_login(manager)
+    response = client.patch(
+        f"/api/v1/management/compliance/findings/{finding.pk}/",
+        {"owner": owner.pk},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    assert Notification.objects.filter(
+        recipient=owner, dedup_key__startswith=f"compliance-finding-reassigned:{finding.pk}:"
+    ).exists()
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_REASSIGN", object_id=str(finding.pk), metadata__to=owner.pk
+    ).exists()

@@ -45,6 +45,10 @@ def test_mcr_admission_is_atomic_and_idempotent(grc_case):
     assert risk.institutional_origins.count() == 1
     assert finding.disposition.decision == "PENDING"
     assert Notification.objects.filter(dedup_key__startswith=f"risk-institutional:{risk.pk}:").exists()
+    # Linking at approval tells the risk owner, like linking later from the finding page.
+    assert Notification.objects.filter(
+        recipient=owner, dedup_key=f"compliance-finding-risk:{finding.pk}:{risk.pk}"
+    ).exists()
 
 
 def test_dsr_does_not_enter_institutional_program(grc_case):
@@ -498,6 +502,42 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
         rationale="Risk mitigated; a cancelled action does not block closure.",
     )
     assert closure.decision == RiskAssessmentDecision.CLOSURE
+    # Finished actions are not cancelled again, and a closed risk takes no new ones.
+    with pytest.raises(ValidationError, match="already finished"):
+        risks.cancel_treatment_task(
+            risk, owner, action=pending_task.risk_treatment_action, reason="Too late."
+        )
+    risk.save()
+    with pytest.raises(ValidationError, match="closed risk"):
+        risks.add_treatment_task(
+            risk,
+            owner,
+            title="After closure",
+            description="",
+            assignee=owner,
+            due_date=timezone.localdate() + timedelta(days=5),
+        )
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_mitigation_actions_lock_the_task_graph_first(grc_case):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+
+    # transition_task locks the graph, then the task, then its risk: any other order deadlocks.
+    owner, _, _, _, risk = grc_case
+    grant_work_management(owner)
+    with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
+        task = risks.add_treatment_task(
+            risk,
+            owner,
+            title="Adjust configuration",
+            description="Fix configuration",
+            assignee=owner,
+            due_date=timezone.localdate() + timedelta(days=5),
+        )
+    with advisory_lock_before_rows("work_task", GRAPH_LOCK):
+        risks.cancel_treatment_task(risk, owner, action=task.risk_treatment_action, reason="Replaced.")
 
 
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(
@@ -851,3 +891,27 @@ def test_validated_report_permissions_and_correction_versions(
     report.columns = ["id"]
     with pytest.raises(ValidationError):
         report.save()
+
+
+def test_report_in_review_is_reassigned_when_the_reviewer_leaves(grc_case, user_factory, client):
+    from work.models import Task
+
+    drafter = grc_case[0]
+    report = report_for(grc_case)
+    gone, replacement = user_factory(role=Role.GOVERNANCE_MANAGER), user_factory(role=Role.GOVERNANCE_MANAGER)
+    report = reports.submit_report(report, drafter, gone)
+    RoleAssignment.objects.filter(user=gone).delete()  # The reviewer lost the central scope.
+    with pytest.raises(PermissionDenied):
+        reports.review_report(report, gone, approve=True)
+
+    client.force_login(drafter)
+    page = client.get(reverse("management:grc-report-detail", args=[report.pk])).content.decode()
+    assert "'reassign'" in page or "/reassign/" in page
+    client.post(
+        reverse("management:grc-report-action", args=[report.pk, "reassign"]),
+        {"reviewer": replacement.pk, "reason": "The reviewer left the organization."},
+    )
+    report.refresh_from_db()
+    assert report.reviewer_id == replacement.pk
+    assert Task.objects.get(source_object_id=str(report.pk), status="TODO").assignee_id == replacement.pk
+    assert reports.review_report(report, replacement, approve=True).state == "VALIDATED"

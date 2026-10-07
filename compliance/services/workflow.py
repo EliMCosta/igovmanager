@@ -37,7 +37,6 @@ from compliance.models import (
     ProgramControl,
     ProgramStatus,
     RequirementClass,
-    RiskDisposition,
     TestExecution,
     TestResult,
 )
@@ -288,6 +287,13 @@ def cancel_campaign(
         actor=actor,
         after={"status": CampaignStatus.CANCELLED, "reason": reason},
     )
+    from work.reconciliation import reconcile_responsibilities
+
+    # Executor and reviewer tasks derive from assessments of running campaigns; close them now.
+    people = set()
+    for executor_id, reviewer_id in campaign.assessments.values_list("executor_id", "reviewer_id"):
+        people |= {executor_id, reviewer_id}
+    reconcile_responsibilities(people - {None})
     return campaign
 
 
@@ -323,7 +329,7 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        conflict = assessment.campaign.assessments.filter(executor=user)
+        conflict = assessment.campaign.assessments.filter(Q(executor=user) | Q(submitted_by=user))
     # start_campaign keeps reviewers and executors apart across the whole campaign.
     if conflict.exists():
         raise ValidationError(gettext("The reviewer cannot run a campaign control."))
@@ -380,6 +386,26 @@ def _complete_if_done(campaign) -> bool:
     return True
 
 
+def _advance_next_due(assessment: ControlAssessment, start: date, *, only_due: bool = False) -> None:
+    """Move the control's next cycle on the assessed row and on the program's active and draft
+    rows, so a campaign from an earlier revision or a pending draft doesn't reschedule it."""
+    item = assessment.program_control
+    rows = ProgramControl.objects.filter(
+        Q(pk=item.pk)
+        | Q(
+            baseline__program_id=assessment.campaign.program_id,
+            baseline__state__in=[BaselineState.ACTIVE, BaselineState.DRAFT],
+            control__code=item.control.code,
+        )
+    )
+    if only_due:
+        rows = rows.filter(next_due__lte=start)
+    for row_pk, cadence in rows.values_list("pk", "cadence"):
+        ProgramControl.objects.filter(pk=row_pk).update(
+            next_due=next_due_date(cadence, start), updated_at=timezone.now()
+        )
+
+
 def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
     people = {assessment.executor_id, assessment.reviewer_id} - {None}
     assessment.state = AssessmentState.REMOVED
@@ -389,10 +415,7 @@ def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
     assessment.save(update_fields=["state", "removed_by", "removed_at", "removal_reason", "updated_at"])
     record_transition(assessment, actor, "REMOVE", metadata={"reason": reason})
     # Removal skips this cycle: the daily recurrence must not bring the control straight back.
-    item = assessment.program_control
-    if item.next_due and item.next_due <= timezone.localdate():
-        item.next_due = next_due_date(item.cadence, timezone.localdate())
-        item.save(update_fields=["next_due", "updated_at"])
+    _advance_next_due(assessment, timezone.localdate(), only_due=True)
     from work.reconciliation import reconcile_responsibilities
 
     # The executor and reviewer tasks derive from open assessments; this closes them.
@@ -614,7 +637,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted evaluation can be returned."))
-    if actor.pk == assessment.executor_id:
+    if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
         raise ValidationError(gettext("The executor may not review the evaluation itself."))
     if not can_review_program(
         actor,
@@ -659,8 +682,14 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
         .select_related("campaign__program", "executor", "reviewer", "program_control__control")
         .get(pk=assessment.pk)
     )
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError(gettext("The campaign is not running."))
     if assessment.executor_id != actor.pk:
         raise ValidationError(gettext("Only the designated executor may withdraw the evaluation."))
+    if not can_execute_program(actor, assessment.campaign.program):
+        raise ValidationError(
+            gettext("The executable is not allowed to perform the evaluation in this scope.")
+        )
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted evaluations can be withdrawn."))
     reason = reason.strip()
@@ -704,7 +733,7 @@ def approve_assessment(
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted evaluation can be approved."))
-    if actor.pk == assessment.executor_id:
+    if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
         raise ValidationError(gettext("The executor shall not approve the evaluation itself."))
     if not can_review_program(
         actor,
@@ -755,14 +784,11 @@ def approve_assessment(
                 "owner": assessment.program_control.owner,
             },
         )
-        finding.risks.set(assessment.risks.all())
-        from governance.services.institutional_risks import institutionalize
+        assessment_risks = list(assessment.risks.all())
+        if assessment_risks:
+            from compliance.services.findings import link_finding_risks
 
-        for linked_risk in assessment.risks.all():
-            institutionalize(linked_risk, actor, finding=finding)
-        if finding.risks.exists():
-            finding.risk_disposition = RiskDisposition.LINKED
-            finding.save(update_fields=["risk_disposition", "updated_at"])
+            link_finding_risks(finding, actor, assessment_risks)
         if finding_details:
             for field, value in finding_details.items():
                 setattr(finding, field, value)
@@ -787,17 +813,7 @@ def approve_assessment(
                 link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
                 severity=NotificationSeverity.WARNING,
             )
-    item = assessment.program_control
-    item.next_due = next_due_date(item.cadence, assessment.approved_at.date())
-    item.save(update_fields=["next_due", "updated_at"])
-    # A campaign started under an earlier revision still schedules the control's current row.
-    current_baseline_id = assessment.campaign.program.current_baseline_id
-    if current_baseline_id and current_baseline_id != item.baseline_id:
-        for current in ProgramControl.objects.filter(
-            baseline_id=current_baseline_id, control_id=item.control_id
-        ):
-            current.next_due = next_due_date(current.cadence, assessment.approved_at.date())
-            current.save(update_fields=["next_due", "updated_at"])
+    _advance_next_due(assessment, timezone.localdate(assessment.approved_at))
     _complete_if_done(assessment.campaign)
     notify(
         assessment.executor,
@@ -855,6 +871,8 @@ def request_exception(
     compensating_controls: str,
     valid_until: date,
 ) -> ControlException:
+    # Audit before the control row, as ProgramControl.save does.
+    AuditEvent.lock_trail()
     program_control = (
         ProgramControl.objects.select_for_update(of=("self",))
         .select_related("baseline__program", "control")
@@ -862,6 +880,12 @@ def request_exception(
     )
     if not can_manage_program(actor, program_control.baseline.program, action="create"):
         raise ValidationError(gettext("The user cannot request exceptions in this scope."))
+    _ensure_exception_target(program_control)
+    if program_control.exceptions.filter(
+        Q(status=ExceptionStatus.REQUESTED)
+        | Q(status=ExceptionStatus.APPROVED, valid_until__gte=timezone.localdate())
+    ).exists():
+        raise ValidationError(gettext("The control already has a pending or approved exception."))
     exception = ControlException(
         program_control=program_control,
         justification=justification.strip(),
@@ -958,13 +982,43 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
     return exception
 
 
+def _ensure_exception_target(program_control: ProgramControl) -> None:
+    baseline = program_control.baseline
+    if (
+        baseline.state not in {BaselineState.DRAFT, BaselineState.ACTIVE}
+        or baseline.program.status == ProgramStatus.ARCHIVED
+    ):
+        raise ValidationError(
+            gettext("Exceptions apply only to controls of a draft or active baseline of an open program.")
+        )
+
+
+def suspend_excepted_assessments(exception: ControlException, actor) -> None:
+    """The exception suspends the control: its open assessments leave their running campaigns."""
+    reason = gettext("Exception approved until {value0}.").format(
+        value0=localized_date(exception.valid_until)
+    )
+    for assessment in (
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+        .filter(
+            campaign__program_id=exception.program_control.baseline.program_id,
+            program_control__control__code=exception.program_control.control.code,
+            campaign__status=CampaignStatus.ACTIVE,
+        )
+        .exclude(state__in=CLOSED_ASSESSMENT_STATES)
+        .select_related("campaign")
+    ):
+        _remove(assessment, actor, reason)
+        _complete_if_done(assessment.campaign)
+
+
 @transaction.atomic
 def decide_exception(
     exception: ControlException, actor, *, approve: bool, notes: str = ""
 ) -> ControlException:
     exception = (
         ControlException.objects.select_for_update(of=("self",))
-        .select_related("requested_by", "program_control__baseline__program")
+        .select_related("requested_by", "program_control__baseline__program", "program_control__control")
         .get(pk=exception.pk)
     )
     if not has_action_capability(
@@ -976,6 +1030,8 @@ def decide_exception(
         raise ValidationError(gettext("Only another Global Governance Manager can decide the exception."))
     if exception.status != ExceptionStatus.REQUESTED:
         raise ValidationError(gettext("The exception has already been decided."))
+    if approve:
+        _ensure_exception_target(exception.program_control)
     if actor.pk == exception.requested_by_id:
         raise ValidationError(gettext("The applicant may not decide his own exception."))
     if approve and exception.program_control.classification == RequirementClass.MCR:
@@ -989,19 +1045,9 @@ def decide_exception(
     exception.decided_at = timezone.now()
     exception.decision_notes = notes
     exception.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
-    if approve:
-        # The exception suspends the control: its open assessments leave their running campaigns.
-        reason = gettext("Exception approved until {value0}.").format(
-            value0=localized_date(exception.valid_until)
-        )
-        for assessment in (
-            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
-            .filter(program_control=exception.program_control, campaign__status=CampaignStatus.ACTIVE)
-            .exclude(state__in=CLOSED_ASSESSMENT_STATES)
-            .select_related("campaign")
-        ):
-            _remove(assessment, actor, reason)
-            _complete_if_done(assessment.campaign)
+    # An exception on a draft row takes effect when that baseline is activated.
+    if approve and exception.program_control.baseline.state == BaselineState.ACTIVE:
+        suspend_excepted_assessments(exception, actor)
     from governance.services.grc_work import finish_task
 
     finish_task(exception)
@@ -1036,8 +1082,11 @@ def schedule_compliance_work() -> dict:
     )
     expired = 0
     for exception in expiring:
-        exception.status = ExceptionStatus.EXPIRED
-        exception.save(update_fields=["status", "updated_at"])
+        # Conditional update: a revocation committed since the read above wins.
+        if not ControlException.objects.filter(pk=exception.pk, status=ExceptionStatus.APPROVED).update(
+            status=ExceptionStatus.EXPIRED, updated_at=timezone.now()
+        ):
+            continue
         expired += 1
         notify(
             exception.requested_by,
@@ -1101,7 +1150,7 @@ def schedule_compliance_work() -> dict:
             occurrence = today.isoformat()
         notify(
             diligence.owner,
-            key=f"external-audit-diligence-due:{diligence.pk}:{occurrence}",
+            key=f"external-audit-diligence-due:{diligence.pk}:{occurrence}:{diligence.owner_id}",
             title=format_lazy(
                 "{}: {}",
                 gettext_lazy("Delayed diligence") if overdue else gettext_lazy("Diligence due soon"),
@@ -1164,7 +1213,6 @@ def schedule_compliance_work() -> dict:
         .filter(
             external_report__isnull=False,
             response_due_date__isnull=False,
-            owner__isnull=False,
         )
         .exclude(responses__status=FindingResponseStatus.SENT)
         .exclude(program__status=ProgramStatus.ARCHIVED)
@@ -1184,7 +1232,7 @@ def schedule_compliance_work() -> dict:
             occurrence = today.isoformat()
         notify(
             finding.owner,
-            key=f"compliance-finding-response:{finding.pk}:{occurrence}",
+            key=f"compliance-finding-response:{finding.pk}:{occurrence}:{finding.owner_id}",
             title=format_lazy(
                 "{}: {}",
                 gettext_lazy("Delayed response") if overdue else gettext_lazy("Next response deadline"),
@@ -1234,7 +1282,7 @@ def schedule_compliance_work() -> dict:
             occurrence = today.isoformat()
         notify(
             action.owner,
-            key=f"compliance-finding-action:{action.pk}:{occurrence}",
+            key=f"compliance-finding-action:{action.pk}:{occurrence}:{action.owner_id}",
             title=format_lazy(
                 "{}: {}",
                 gettext_lazy("Delayed Action") if overdue else gettext_lazy("Time limit for next action"),
@@ -1250,18 +1298,53 @@ def schedule_compliance_work() -> dict:
             link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
         )
-    due_items = (
-        ProgramControl.objects.select_for_update(of=("self",))
-        .select_related("baseline__program", "control", "owner")
-        .filter(
+    # Late alerts to the executor only while the assessment is still with them (not
+    # SUBMITTED/awaiting review), whether the campaign was scheduled or started by hand.
+    for assessment in ControlAssessment.objects.select_related("executor", "program_control__control").filter(
+        campaign__status=CampaignStatus.ACTIVE,
+        due_date__lt=today,
+        state__in=ASSESSMENT_EXECUTOR_STATES,
+    ):
+        milestone = overdue_milestone((today - assessment.due_date).days)
+        if milestone is None:
+            continue
+        notify(
+            assessment.executor,
+            key=f"compliance-overdue:{assessment.pk}:{assessment.due_date}:{milestone}:{assessment.executor_id}",
+            title=format_lazy(
+                gettext_lazy("Late evaluation: {value0}"),
+                value0=f"{assessment.program_control.control.code}",
+            ),
+            message=format_lazy(
+                gettext_lazy("The deadline has expired at {value0}."),
+                value0=localized_date(assessment.due_date),
+            ),
+            link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
+            severity=NotificationSeverity.CRITICAL,
+        )
+    due_items = _without_effective_exceptions(
+        ProgramControl.objects.filter(
             baseline__state=BaselineState.ACTIVE,
             baseline__program__status=ProgramStatus.ACTIVE,
             next_due__lte=today,
             owner__isnull=False,
-        )
-        .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode=ExecutionMode.LOCAL))
+        ).filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode=ExecutionMode.LOCAL)),
+        today,
     )
-    due_items = _without_effective_exceptions(due_items, today)
+    # start_campaign locks the program before its "already open" check; take the same locks first.
+    # The subquery stays a plain queryset so only the program rows are locked here.
+    list(
+        ComplianceProgram.objects.select_for_update(of=("self",))
+        .filter(pk__in=due_items.values("baseline__program_id"))
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    # Keep program first, as start_campaign does, then audit before controls,
+    # as request_exception does: recurrence and exception requests must not invert these locks.
+    AuditEvent.lock_trail()
+    due_items = due_items.select_for_update(of=("self",)).select_related(
+        "baseline__program", "control", "owner"
+    )
     recurrence_name = gettext("Recurrence {value0}").format(value0=localized_date(today))
     recurrence_due_date = today + timedelta(days=RECURRENCE_DUE_DAYS)
     cancelled_recurrences = set(
@@ -1282,27 +1365,6 @@ def schedule_compliance_work() -> dict:
             program_control__control=item.control,
         ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
         if open_assessments.exists():
-            # Late alerts to the executor only while the assessment is still with
-            # them (not SUBMITTED/awaiting review) — see ASSESSMENT_EXECUTOR_STATES.
-            for assessment in open_assessments.filter(
-                due_date__lt=today, state__in=ASSESSMENT_EXECUTOR_STATES
-            ):
-                milestone = overdue_milestone((today - assessment.due_date).days)
-                if milestone is None:
-                    continue
-                notify(
-                    assessment.executor,
-                    key=f"compliance-overdue:{assessment.pk}:{assessment.due_date}:{milestone}:{assessment.executor_id}",
-                    title=format_lazy(
-                        gettext_lazy("Late evaluation: {value0}"), value0=f"{item.control.code}"
-                    ),
-                    message=format_lazy(
-                        gettext_lazy("The deadline has expired at {value0}."),
-                        value0=localized_date(assessment.due_date),
-                    ),
-                    link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
-                    severity=NotificationSeverity.CRITICAL,
-                )
             continue
         from governance.services.pdca import require_baseline
 

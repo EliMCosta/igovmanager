@@ -99,6 +99,7 @@ from compliance.permissions import (
     can_download_evidence,
     can_edit_finding,
     can_execute_assessment,
+    can_execute_program,
     can_export_program,
     can_handle_diligence,
     can_handle_finding_action,
@@ -146,6 +147,7 @@ from compliance.services.evidence import (
 )
 from compliance.services.findings import (
     FINDING_STEPS,
+    announce_finding_owner,
     cancel_finding_action,
     create_external_audit_report,
     create_external_finding,
@@ -171,6 +173,7 @@ from compliance.services.programs import (
     baseline_diff,
     baseline_readiness,
     create_next_baseline,
+    discard_baseline,
     rebuild_baseline_controls,
     schedulable_controls,
     schedule_baseline_controls,
@@ -906,6 +909,8 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "query": query,
             "diff": baseline_diff(baseline),
             "can_manage": can_manage_program(request.user, baseline.program),
+            "can_activate": can_manage_program(request.user, baseline.program, action="execute"),
+            "can_discard": can_manage_program(request.user, baseline.program, action="delete"),
             "requirement_form": BaselineRequirementForm(baseline=baseline),
             "direct_form": DirectControlForm(baseline=baseline),
             "defaults_form": BaselineDefaultsForm(baseline=baseline),
@@ -1085,6 +1090,19 @@ def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
     else:
         messages.success(request, gettext("Baseline activated. The review has become immutable."))
     return redirect("compliance:baseline-detail", pk=baseline.pk)
+
+
+@login_required
+@require_POST
+def baseline_discard(request: HttpRequest, pk) -> HttpResponse:
+    baseline = _draft_baseline(request, pk, action="delete")
+    try:
+        discard_baseline(baseline, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+        return redirect("compliance:baseline-detail", pk=baseline.pk)
+    messages.success(request, gettext("Draft baseline discarded."))
+    return redirect("compliance:program-detail", pk=baseline.program_id)
 
 
 @login_required
@@ -1950,10 +1968,12 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
             "can_execute": can_execute_assessment(request.user, assessment),
             "can_review": can_review_program(request.user, assessment.campaign.program)
             and assessment.campaign.status == CampaignStatus.ACTIVE
-            and assessment.executor_id != request.user.pk
+            and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}
             and assessment.reviewer_id in {None, request.user.pk},
             "can_withdraw": assessment.executor_id == request.user.pk
-            and assessment.state == AssessmentState.SUBMITTED,
+            and assessment.state == AssessmentState.SUBMITTED
+            and assessment.campaign.status == CampaignStatus.ACTIVE
+            and can_execute_program(request.user, assessment.campaign.program),
             "evidence_form": EvidenceForm(assessment=assessment),
             "review_form": review_form
             or AssessmentReviewForm(
@@ -3153,11 +3173,18 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     if not can_edit_finding(request.user, finding):
         raise PermissionDenied
+    previous_owner_id = finding.owner_id
     form = FindingForm(request.POST or None, instance=finding, program=finding.program)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             form.save()
             refresh_pending(form.instance)
+            announce_finding_owner(
+                form.instance,
+                request.user,
+                previous_owner_id,
+                reason=gettext("Responsible and deadlines of the updated finding."),
+            )
         messages.success(request, gettext("Responsible and deadlines of the updated finding."))
         return redirect("compliance:finding-detail", pk=finding.pk)
     return render(

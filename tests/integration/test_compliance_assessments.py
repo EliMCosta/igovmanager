@@ -352,7 +352,7 @@ def test_overdue_finding_action_alert_fires_once_per_milestone_on_repeated_runs(
 
     def milestones():
         keys = Notification.objects.filter(dedup_key__startswith=prefix).values_list("dedup_key", flat=True)
-        return sorted(key.rsplit(":", 1)[1] for key in keys)
+        return sorted(key.rsplit(":", 2)[1] for key in keys)
 
     today = timezone.localdate()
     schedule_compliance_work()

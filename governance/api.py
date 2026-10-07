@@ -2618,16 +2618,18 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
     def perform_update(self, serializer):
         self._check_write_scope(serializer)
         self._check_relations(serializer)
-        ensure_risk_treatment_owner(
-            self.request.user,
-            serializer.instance,
-            {
-                **serializer.validated_data,
-                "_acceptance_changed": hasattr(serializer, "_accepted_until")
-                or hasattr(serializer, "_rationale"),
-            },
-        )
         with transaction.atomic():
+            # Locked: concurrent edits must not label snapshots against state never persisted.
+            serializer.instance = GovernanceRisk.objects.select_for_update().get(pk=serializer.instance.pk)
+            ensure_risk_treatment_owner(
+                self.request.user,
+                serializer.instance,
+                {
+                    **serializer.validated_data,
+                    "_acceptance_changed": hasattr(serializer, "_accepted_until")
+                    or hasattr(serializer, "_rationale"),
+                },
+            )
             item = serializer.save()
             controls = getattr(serializer, "_program_controls", None)
             if controls is not None:

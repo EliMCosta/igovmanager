@@ -54,3 +54,92 @@ def test_approved_exception_takes_the_control_out_of_running_campaigns(catalog_f
     assessment.refresh_from_db()
     assert assessment.state == "REMOVIDA"
     assert assessment.removal_reason
+
+
+def test_submitter_cannot_review_after_the_executor_is_reassigned(catalog_factory, user_factory, unit):
+    from compliance.services.workflow import (
+        approve_assessment,
+        reassign_assessment_executor,
+        reassign_assessment_reviewer,
+        return_assessment,
+        submit_assessment,
+    )
+
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    assessment.result, assessment.actual_maturity, assessment.justification = "NAO_CONFORME", 0, "Gap"
+    assessment.save()
+    assessment.test_runs.update(result="PASS")
+    submit_assessment(assessment, manager)
+    reassign_assessment_executor(
+        assessment, manager, user_factory(role=Role.GOVERNANCE_MANAGER), reason="Leave"
+    )
+    with pytest.raises(ValidationError):
+        approve_assessment(assessment, manager)
+    with pytest.raises(ValidationError):
+        return_assessment(assessment, manager, "Redo")
+    with pytest.raises(ValidationError):
+        reassign_assessment_reviewer(assessment, manager, manager, reason="Review it")
+
+
+def test_manual_campaign_overdue_alert_does_not_depend_on_the_schedule(
+    catalog_factory, user_factory, unit, monkeypatch
+):
+    from compliance.services.workflow import schedule_compliance_work
+    from core.models import Notification
+
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    assert assessment.program_control.next_due is None
+    today = timezone.localdate()
+    monkeypatch.setattr(timezone, "localdate", lambda *args: today + timedelta(days=6))
+    schedule_compliance_work()
+    assert Notification.objects.filter(
+        recipient=manager, dedup_key__startswith=f"compliance-overdue:{assessment.pk}:"
+    ).exists()
+
+
+def test_exception_requests_are_not_duplicated_and_cancel_closes_tasks(catalog_factory, user_factory, unit):
+    from compliance.services.workflow import cancel_campaign, request_exception
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    ProgramControl.objects.filter(pk=assessment.program_control_id).update(classification="MCS")
+    fields = {
+        "justification": "Legacy",
+        "compensating_controls": "Manual review",
+        "valid_until": timezone.localdate() + timedelta(days=30),
+    }
+    ControlException.objects.create(
+        program_control=assessment.program_control, requested_by=manager, **fields
+    )
+    with pytest.raises(ValidationError, match="already has a pending or approved exception"):
+        request_exception(assessment.program_control, manager, **fields)
+    cancel_campaign(campaign, manager, reason="Replanned")
+    assert not (
+        Task.objects.exclude(status__in=TERMINAL_TASK_STATUSES)
+        .filter(source_type="compliance", source_object_id=str(assessment.pk))
+        .exists()
+    )
+
+
+def test_exception_on_a_draft_row_takes_effect_when_the_baseline_is_activated(
+    catalog_factory, user_factory, unit
+):
+    from compliance.services.programs import activate_baseline, create_next_baseline
+    from tests.support.planning_helpers import plan_execution
+
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    draft, _ = create_next_baseline(campaign.program, assessment.program_control.baseline.release, manager)
+    exception = ControlException.objects.create(
+        program_control=draft.controls.get(),
+        requested_by=manager,
+        justification="Legacy system retired",
+        compensating_controls="Manual review",
+        valid_until=timezone.localdate() + timedelta(days=90),
+    )
+    decide_exception(exception, user_factory(role=Role.COMPLIANCE_MANAGER), approve=True, notes="Ok")
+    assessment.refresh_from_db()
+    assert assessment.state != "REMOVIDA"
+    plan_execution(baseline=draft)
+    activate_baseline(draft, manager)
+    assessment.refresh_from_db()
+    assert assessment.state == "REMOVIDA"

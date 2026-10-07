@@ -93,7 +93,12 @@ def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     policy.approved_by = actor
     policy.approved_at = timezone.now()
     policy.full_clean()
-    RiskPolicy.objects.filter(state=RiskPolicyState.APPROVED).exclude(pk=policy.pk).update(
+    # A policy taking effect later leaves the one in effect APPROVED until then; current()
+    # switches by effective_from and the next approval supersedes it.
+    in_effect = RiskPolicy.current() if policy.effective_from > timezone.localdate() else None
+    RiskPolicy.objects.filter(state=RiskPolicyState.APPROVED).exclude(
+        pk__in=[policy.pk, *([in_effect.pk] if in_effect else [])]
+    ).update(
         state=RiskPolicyState.SUPERSEDED,
         updated_at=timezone.now(),
     )
@@ -177,13 +182,14 @@ def record_risk_snapshot(
 
     previous = risk.assessments.first()
     validate_risk_progress(risk, previous=previous, rationale=rationale)
-    if risk.response == RiskResponse.ACCEPT and actor.pk != risk.owner_id:
-        raise PermissionDenied(
-            gettext("Only the person responsible for the risk can register treatment or acceptance.")
-        )
     policy = _current_policy()
     decision = _derive_risk_decision(risk, previous, accepted_until=accepted_until)
     if decision == RiskAssessmentDecision.ACCEPTANCE:
+        # Only granting or changing an acceptance is the owner's; other edits carry it forward.
+        if actor.pk != risk.owner_id:
+            raise ValidationError(
+                gettext("Only the person responsible for the risk can register treatment or acceptance.")
+            )
         if not accepted_until:
             raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
         if not rationale.strip():
@@ -355,6 +361,13 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
             else:
                 link.program_control = replacement
                 link.save(update_fields=["program_control", "updated_at"])
+        elif AuditEvent.objects.filter(
+            action="RISK_CONTROL_REMOVED_FROM_BASELINE",
+            object_id=str(link.risk_id),
+            before__program_control_id=old_id,
+        ).exists():
+            # Kept for review and already flagged when its control left an earlier revision.
+            continue
         else:
             GovernanceRisk.objects.filter(pk=link.risk_id, next_review__gt=timezone.localdate()).update(
                 next_review=timezone.localdate()

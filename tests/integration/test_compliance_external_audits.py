@@ -759,3 +759,46 @@ def test_diligence_and_action_owner_pickers_offer_only_who_the_records_accept(us
         # The reader holds compliance read but not findings coordination, which clean() requires.
         assert coordinator in field.queryset
         assert reader not in field.queryset and admin not in field.queryset
+
+
+@pytest.mark.django_db
+def test_overdue_response_of_a_finding_without_owner_escalates_to_the_second_line(
+    tmp_path, user_factory, monkeypatch
+):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C8-NOOWNER", name="Finding without owner")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-NOOWNER-2026",
+        title="Audit with an untriaged finding",
+        audit_firm="Contracted Audit Ltd.",
+        scope="Controls.",
+        starts_on=timezone.localdate(),
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report = create_external_audit_report(
+            engagement=engagement,
+            actor=second_line,
+            reference="RAI-NOOWNER-2026",
+            title="Report",
+            issued_on=timezone.localdate(),
+            received_on=timezone.localdate(),
+            response_due_date=timezone.localdate() + timedelta(days=1),
+            upload=SimpleUploadedFile("report.pdf", _passive_pdf_bytes(), content_type="application/pdf"),
+        )
+    finding = create_external_finding(
+        report=report,
+        actor=second_line,
+        reference="ACH-NOOWNER",
+        title="Finding nobody owns yet",
+        description="Not triaged.",
+        response_due_date=timezone.localdate() + timedelta(days=1),
+    )
+    today = timezone.localdate()
+    monkeypatch.setattr(timezone, "localdate", lambda *args: today + timedelta(days=3))
+    schedule_compliance_work()
+    assert Notification.objects.filter(
+        recipient=second_line,
+        dedup_key__startswith=f"compliance-finding-response-escalation:{finding.pk}:",
+    ).exists()

@@ -21,6 +21,7 @@ from compliance.models import (
     CampaignStatus,
     ComplianceProgram,
     ControlCadence,
+    ControlException,
     ControlResponsibility,
     ControlTest,
     ExceptionStatus,
@@ -718,6 +719,15 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     from governance.services.risks import reconcile_baseline_risk_controls
 
     reconcile_baseline_risk_controls(baseline, actor)
+    from compliance.services.workflow import suspend_excepted_assessments
+
+    for exception in ControlException.objects.filter(
+        program_control__baseline=baseline,
+        program_control__classification=RequirementClass.DSR,
+        status=ExceptionStatus.APPROVED,
+        valid_until__gte=timezone.localdate(),
+    ).select_related("program_control__baseline", "program_control__control"):
+        suspend_excepted_assessments(exception, actor)
     AuditEvent.append(
         action="BASELINE_ACTIVATED",
         object_type="compliance.baselinerevision",
@@ -787,6 +797,31 @@ def archive_program(
     return program
 
 
+@transaction.atomic
+def discard_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
+    """Retire a draft that will never be activated (e.g. its adopted organizational revision was
+    replaced), so the program can start a new one. The draft stays in history as replaced."""
+    baseline = (
+        BaselineRevision.objects.select_for_update(of=("self",)).select_related("program").get(pk=baseline.pk)
+    )
+    if not can_manage_program(actor, baseline.program, action="delete"):
+        raise ValidationError(gettext("The user cannot discard baselines in this scope."))
+    if baseline.state != BaselineState.DRAFT:
+        raise ValidationError(gettext("Only a draft baseline can be discarded."))
+    if baseline.controls.filter(exceptions__status=ExceptionStatus.REQUESTED).exists():
+        raise ValidationError(gettext("Decide all exception requests before discarding the baseline."))
+    baseline.state = BaselineState.SUPERSEDED
+    baseline.save(update_fields=["state", "updated_at"])
+    AuditEvent.append(
+        action="COMPLIANCE_BASELINE_DISCARDED",
+        object_type="compliance.baselinerevision",
+        object_id=str(baseline.pk),
+        actor=actor,
+        after={"state": BaselineState.SUPERSEDED, "activated": False},
+    )
+    return baseline
+
+
 def _mapped_control(release, code: str):
     return release.controls.filter(code=code).first()
 
@@ -813,6 +848,8 @@ def create_next_baseline(
             raise ValidationError(gettext("Select the organizational review to adopt."))
         if parent_revision.program_id != program.parent_id or parent_revision.release_id != release.pk:
             raise ValidationError(gettext("The selected organizational review is not compatible."))
+        if parent_revision.pk != program.parent.current_baseline_id:
+            raise ValidationError(gettext("The adopted organizational review needs to be active."))
     elif parent_revision is not None:
         raise ValidationError(gettext("Organizational program does not adopt a parent review."))
     source = program.current_baseline
