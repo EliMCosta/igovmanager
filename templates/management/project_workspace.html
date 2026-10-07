@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load i18n govtic %}
 {% load static %}
-{% block title %}{{ project.code }} · {{ tab|title }}{% endblock %}
+{% block title %}{{ project.code }} · {% if tab == 'team' %}{% translate "Team" %}{% elif tab == 'history' %}{% translate "History" %}{% elif tab == 'management' %}{% translate "Management" %}{% elif tab == 'kanban' %}{% translate "Kanban" %}{% elif tab == 'gantt' %}{% translate "Gantt" %}{% else %}{% translate "Scope and tasks" %}{% endif %}{% endblock %}
 {% load release_links %}
 {% block content %}
 {% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}
@@ -88,8 +88,8 @@
         {% for row in comparison %}
         <tr>
           <td>{{ row.title }}</td>
-          <td>{{ row.before|default:'—' }}</td>
-          <td>{{ row.after|default:'—' }}</td>
+          <td>{{ row.before|localized_date }}</td>
+          <td>{{ row.after|localized_date }}</td>
           <td>{{ row.deviation|default_if_none:'—' }}</td>
           <td>{{ row.structural_change|yesno:_("Yes,No") }}</td>
         </tr>

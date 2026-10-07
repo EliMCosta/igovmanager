@@ -384,6 +384,8 @@ def test_project_and_member_pickers_list_only_people_with_a_role(unit, other_uni
     assert manager in managers and foreign not in managers and roleless not in managers
     members = set(ProjectMemberForm().fields["user"].queryset)
     assert {manager, foreign} <= members and roleless not in members
+    # Members work project tasks: a reader could never be assigned one.
+    assert user_factory(role=Role.VIEWER, unit=unit) not in set(ProjectMemberForm().fields["user"].queryset)
 
 
 def test_new_pool_policy_form_accepts_scope_and_requirement(client, unit, user_factory):

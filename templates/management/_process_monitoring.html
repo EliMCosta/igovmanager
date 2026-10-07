@@ -30,11 +30,11 @@
     <dl class="detail-grid">
       <div>
         <dt>{% translate "Latest approved value" %}</dt>
-        <dd>{{ row.latest.actual_value }} {{ row.indicator.unit_of_measure.display_label }}</dd>
+        <dd>{{ row.latest.actual_value|localized_number }} {{ row.indicator.unit_of_measure.display_label }}</dd>
       </div>
       <div>
         <dt>{% translate "Target" %}</dt>
-        <dd>{{ row.indicator.get_direction_display }} {{ row.indicator.target_value }}</dd>
+        <dd>{{ row.indicator.get_direction_display }} {{ row.indicator.target_value|localized_number }}</dd>
       </div>
       <div><dt>{% translate "Result" %}</dt><dd>{{ row.latest.result_label }}</dd></div>
       <div><dt>{% translate "Trend" %}</dt><dd>{{ row.trend }}</dd></div>

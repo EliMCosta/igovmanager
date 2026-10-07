@@ -41,6 +41,8 @@ CONTEXT_MODELS = {
     "compliance.findingdisposition",
     "compliance.compliancefinding",
     "governance.grcreport",
+    # Drafting and fixing a publication is editorial work, not execution of a plan action.
+    "governance.publication",
 }
 # Recurring contractual duties run under the contract itself; a plan gates them only once linked.
 LINKED_ONLY_MODELS = {"governance.contractobligation"}

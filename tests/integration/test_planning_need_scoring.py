@@ -41,6 +41,7 @@ def test_scores_are_entered_on_one_grid(client, planning_case):
     page = client.post(url, data)
     assert page.status_code == 200
     assert page.context["rows"][0]["cells"][0]["value"] == "9"
+    assert f"Enter a score from 0 to 5 for {criteria[0].name}." in page.content.decode()
     data[f"score_{need.pk}_{criteria[0].code}"] = "5"
     assert client.post(url, data).status_code == 302
     assert PlanningNeedScore.objects.filter(need=need).count() == len(criteria)

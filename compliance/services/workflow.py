@@ -596,7 +596,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
             ),
             message=format_lazy(
                 gettext_lazy("{value0} submitted the evaluation for review."),
-                value0=f"{actor.get_username()}",
+                value0=actor.get_full_name() or actor.get_username(),
             ),
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )

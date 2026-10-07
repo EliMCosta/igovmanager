@@ -55,6 +55,7 @@ from .forms import (
     selected_pk,
 )
 from .models import (
+    TERMINAL_PROJECT_STATUSES,
     TERMINAL_TASK_STATUSES,
     Project,
     ProjectStatus,
@@ -435,7 +436,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     detailed = can_view_project_detail(request.user, project)
     from governance.services import bpm
 
-    from .planning import supported_key_results
+    from .planning import linked_actions, supported_key_results
     from .project_queries import project_scope_rows, workspace_data
 
     scope_rows = (
@@ -457,6 +458,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_manage": can_manage_project(request.user, project),
         "scope_rows": scope_rows,
         "plan_key_results": supported_key_results(project, request.user) if detailed else [],
+        "plan_actions": linked_actions(project, request.user) if detailed else [],
     }
     return render(request, "management/project_detail.html", context)
 
@@ -785,9 +787,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
         context["bulk_actions"] = TASK_BULK_ACTIONS.items()
         context["bulk_retry"] = request.session.pop("task_bulk_retry", {})
+        # Offer people who can work the tasks, not readers who could never start them.
         context["bulk_assignees"] = eligible_users(
             {task.unit_id for task in context["page"] if task.unit_id},
             capability=CapabilityCode.TASKS_MANAGE,
+            action="execute",
         )
     return render(request, "management/task_list.html", context)
 
@@ -962,7 +966,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             for dep in pending_dependencies(task)
             if can_view_task(request.user, dep.predecessor)
         ]
-        if task.project_id and not task.is_terminal
+        if task.project_id and not task.is_terminal and task.project.status not in TERMINAL_PROJECT_STATUSES
         else [],
         "reason_form": ReasonForm(),
         "checklist_form": ChecklistItemForm(),
@@ -1177,7 +1181,7 @@ def task_assign(request: HttpRequest, pk) -> HttpResponse:
 TASK_BULK_ACTIONS = {
     "claim": gettext_lazy("Claim"),
     "assign": gettext_lazy("Assign to"),
-    "complete": gettext_lazy("Complete"),
+    "complete": pgettext_lazy("action", "Complete"),
     "cancel": gettext_lazy("Cancel"),
 }
 

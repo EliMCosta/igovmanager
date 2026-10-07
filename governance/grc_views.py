@@ -124,9 +124,11 @@ def risk_treatment(request, pk):
             messages.success(request, gettext("Follow-up on the record."))
             return redirect("management:risk-treatment", pk=pk)
     from governance.services.risks import can_manage_risk
+    from work.permissions import can_view_task
 
     can_read_documents = can_manage_risk(request.user, risk)
     can_edit = can_read_documents and request.user.pk == risk.owner_id
+    actions = list(risk.treatment_actions.select_related("task__assignee"))
     return render(
         request,
         "grc/treatment.html",
@@ -134,7 +136,10 @@ def risk_treatment(request, pk):
             "risk": risk,
             "issues": risks.treatment_issues(risk),
             "referrals": risk.referrals.all() if can_read_documents else risk.referrals.none(),
-            "actions": risk.treatment_actions.select_related("task__assignee"),
+            "actions": actions,
+            "viewable_task_ids": {
+                item.task_id for item in actions if item.task_id and can_view_task(request.user, item.task)
+            },
             "referral_form": referral_form,
             "return_form": return_form,
             "task_form": task_form,
@@ -271,7 +276,9 @@ def report_detail(request, pk):
     item = _report(request.user, pk)
     reviewers = [
         u
-        for u in get_user_model().objects.filter(is_active=True).exclude(pk=item.created_by_id)
+        for u in get_user_model()
+        .objects.filter(is_active=True, is_superuser=False)
+        .exclude(pk=item.created_by_id)
         if reports.can_report(u, kind=item.kind, unit_id=item.unit_id)
     ]
     try:

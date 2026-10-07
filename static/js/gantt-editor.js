@@ -513,6 +513,8 @@
     busy = true; controls(); say(gettext("Reviewing changes and dependencies..."));
     try {
       const result = await request(toolbar.dataset.simulateUrl, { version: base.version, operations: operations() });
+      // A recalculation that moves nothing clears the "needs recalculation" flag, which changes the version.
+      if (result.version) base.version = result.version;
       reviewToken = result.token;
       previewChanges = result.changes; previewTransitions = result.transitions || {}; derive(); draw();
       const content = panel(gettext("Review Gantt changes"));

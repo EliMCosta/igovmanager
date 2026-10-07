@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ record.name }}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
@@ -108,7 +108,7 @@
   <h2>{% translate "Indicators" %}</h2>
   {% for item in indicators %}
   <p>
-    {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %} · {% translate "Target" %} {{ item.target_value }}</p>
+    {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %} · {% translate "Target" %} {{ item.target_value|localized_number }}</p>
   {% empty %}
   <p>{% translate "No visible indicators." %}</p>
   {% endfor %}

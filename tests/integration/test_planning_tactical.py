@@ -159,6 +159,10 @@ def test_renewal_schedule_flags_uncovered_contracts_outside_the_content_hash(pla
     )
     demand = m.PlanningDemand.objects.get(source_contract=ending)
     assert demand.category == "CONTRACTING" and demand.description == "License support"
+    # The demand leads back to the contract it renews.
+    demand_page = client.get(reverse("management:planning-value-detail", args=["needs", demand.pk]))
+    assert reverse("management:contract-detail", args=[ending.pk]) in demand_page.content.decode()
+    assert "Contract 77/2026" in demand_page.content.decode()
     # What the renewal weighs comes prefilled, and the creation is confirmed.
     ending.refresh_from_db()
     assert (
@@ -178,6 +182,33 @@ def test_renewal_schedule_flags_uncovered_contracts_outside_the_content_hash(pla
     assert row["uncovered"]
     client.post(reverse("management:planning-value-refer", args=["contract", ending.pk]))
     assert m.PlanningDemand.objects.filter(source_contract=ending).count() == 2
+
+
+def test_contract_manager_without_planning_asks_the_planners_for_the_renewal(
+    planning_case, client, user_factory
+):
+    from core.forms import person_label
+    from core.models import Notification, Role
+
+    manager, *_, need, _, _ = planning_case
+    supplier = m.Supplier.objects.create(legal_name="Supplier", tax_id="11222333000181", tax_country="BR")
+    ending = m.Contract.objects.create(
+        number="78", year=2026, object="License support", supplier=supplier, unit=need.unit
+    )
+    role = AccessRole.objects.create(code="RENEWAL_CONTRACTS", name="Contracts")
+    role.capabilities.set(Capability.objects.filter(code__startswith="contracts."))
+    RoleAssignment.objects.create(user=manager, role=role)
+    contracts_manager = user_factory(role=Role.CONTRACT_MANAGER, unit=need.unit)
+    client.force_login(contracts_manager)
+    detail = client.get(reverse("management:contract-detail", args=[ending.pk]))
+    assert not detail.context["can_propose_need"]
+    assert person_label(manager) in detail.context["renewal_planners"]
+    request_url = reverse("management:contract-renewal-request", args=[ending.pk])
+    assert request_url in detail.content.decode()
+    client.post(request_url)
+    client.post(request_url)  # asking again for the same term does not repeat the notice
+    notice = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-renewal-request:")
+    assert notice.link == reverse("management:contract-detail", args=[ending.pk])
 
 
 def test_staff_plan_tracks_training_capacity_and_people_reached(planning_case, client):

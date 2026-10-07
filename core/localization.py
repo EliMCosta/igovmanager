@@ -208,10 +208,14 @@ def format_number(value):
 
 def display_value(field, value):
     """A model field value as readers see it: choice label, localized money, date and number, Yes/No."""
+    from django.contrib.auth import get_user_model
+
     from core.fields import MoneyField
 
     if value is None or value == "":
         return value
+    if isinstance(value, get_user_model()):
+        return value.get_full_name() or value.get_username()
     if field.choices:
         return dict(field.flatchoices).get(value, value)
     if isinstance(field, MoneyField):

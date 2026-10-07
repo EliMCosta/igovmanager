@@ -73,3 +73,11 @@ def test_help_does_not_offer_restricted_shortcuts_without_capabilities(client, u
     assert "GLPI integration and conflicts" in guide
     assert "Compliance programs and baselines" in guide
     assert client.post(reverse("management:help")).status_code == 405
+
+
+@pytest.mark.django_db
+def test_login_mentions_an_expired_session_only_to_a_browser_that_had_one(client, settings):
+    login = reverse("login") + "?next=/manage/"
+    assert "Your session expired" not in client.get(login).content.decode()
+    client.cookies[settings.SESSION_COOKIE_NAME] = "stale"
+    assert "Your session expired" in client.get(login).content.decode()

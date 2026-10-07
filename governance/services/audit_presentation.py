@@ -6,7 +6,9 @@ import json
 import re
 
 from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import models
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import pgettext_lazy
 
@@ -163,12 +165,45 @@ def metadata_rows(metadata) -> list[tuple[str, str]]:
     ]
 
 
-def field_label(model, name: str) -> str:
+def _field(model, name: str):
     if model is not None:
         for field in model._meta.get_fields():
             if name in {field.name, getattr(field, "attname", None)} and hasattr(field, "verbose_name"):
-                return str(field.verbose_name).capitalize()
-    return name.replace("_", " ").capitalize()
+                return field
+    return None
+
+
+def field_label(model, name: str) -> str:
+    field = _field(model, name)
+    return str(field.verbose_name).capitalize() if field else name.replace("_", " ").capitalize()
+
+
+def _record_label(record) -> str:
+    from core.forms import person_label
+
+    return person_label(record) if isinstance(record, get_user_model()) else str(record)
+
+
+def _field_display(field, value) -> str:
+    """A stored audit value as the record's page shows it: linked record, choice label, local date."""
+    from core.localization import display_value, format_date
+
+    if field is None or value is None or value == "":
+        return _display(value)
+    try:
+        if field.is_relation and field.related_model is not None:
+            ids = value if isinstance(value, list) else [value]
+            records = {
+                str(record.pk): _record_label(record)
+                for record in field.related_model._default_manager.filter(pk__in=ids)
+            }
+            # A record deleted since keeps its stored identifier.
+            return ", ".join(records.get(str(item), str(item)) for item in ids)
+        if isinstance(field, models.DateTimeField):
+            return format_date(value)
+        return _display(display_value(field, field.to_python(value)))
+    except (ValueError, TypeError, ValidationError):
+        return _display(value)
 
 
 def event_changes(event) -> list[dict]:
@@ -177,12 +212,44 @@ def event_changes(event) -> list[dict]:
     if not isinstance(before, dict) or not isinstance(after, dict):
         return []
     model = object_model(event.object_type)
-    return [
-        {
-            "field": field_label(model, name),
-            "before": _display(before.get(name)),
-            "after": _display(after.get(name)),
-            "changed": before.get(name) != after.get(name),
-        }
-        for name in sorted(set(before) | set(after))
-    ]
+    rows = []
+    for name in sorted(set(before) | set(after)):
+        field = _field(model, name)
+        rows.append(
+            {
+                "field": field_label(model, name),
+                "before": _field_display(field, before.get(name)),
+                "after": _field_display(field, after.get(name)),
+                "changed": before.get(name) != after.get(name),
+            }
+        )
+    return rows
+
+
+# Portfolio records have their own authorized reference (audit_portfolio_reference).
+_PORTFOLIO_TYPES = {
+    "governance.service",
+    "governance.product",
+    "governance.application",
+    "governance.configurationitem",
+}
+
+
+def object_names(events) -> dict[tuple[str, str], str]:
+    """The name of each event's record that still exists, one query per record type."""
+    ids: dict[str, set[str]] = {}
+    for event in events:
+        if event.object_id and event.object_type not in _PORTFOLIO_TYPES:
+            ids.setdefault(event.object_type, set()).add(event.object_id)
+    names = {}
+    for object_type, pks in ids.items():
+        model = object_model(object_type)
+        if model is None:
+            continue
+        try:
+            # ponytail: str() may read a related row per record; fine for one page of events.
+            for record in model._default_manager.filter(pk__in=pks):
+                names[(object_type, str(record.pk))] = _record_label(record)
+        except (ValueError, TypeError, ValidationError):
+            continue
+    return names

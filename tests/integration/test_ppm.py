@@ -4,6 +4,8 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.translation import override
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, AuditEvent, Capability, CapabilityCode
@@ -706,10 +708,24 @@ def test_date_suggestion_banner_is_a_full_sentence(ppm, client):
     assert response.status_code == 200
     content = response.content.decode()
     assert "The period of linked projects goes from" in content
-    assert (
-        f"<strong>{project.planned_start.isoformat()}</strong> to "
-        f"<strong>{project.planned_end.isoformat()}</strong>" in content
-    )
+    with override("en"):
+        start, end = (
+            date_format(day, "SHORT_DATE_FORMAT") for day in (project.planned_start, project.planned_end)
+        )
+    assert f"<strong>{start}</strong> to <strong>{end}</strong>" in content
+
+
+def test_program_row_counts_projects_and_formats_its_period(ppm, client):
+    actor, project, program, portfolio, _, _ = ppm
+    associate(actor=actor, parent=portfolio, child=program)
+    client.force_login(actor)
+    url = reverse("management:ppm-detail", args=["portfolio", portfolio.pk])
+    assert "Project period: —" in client.get(url, {"view": "list"}).content.decode()
+    associate(actor=actor, parent=program, child=project)
+    html = client.get(url, {"view": "list"}).content.decode()
+    with override("en"):
+        start = date_format(project.planned_start, "SHORT_DATE_FORMAT")
+    assert "1 project ·" in html and f"Project period: {start} to" in html
 
 
 @pytest.mark.locale("en")

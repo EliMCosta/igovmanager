@@ -119,6 +119,12 @@ def test_external_return_requires_date(grc_case, client, channel):
     assert referral.outcome == "PENDING"
 
 
+def test_external_return_outcome_explains_the_return_not_a_continuity_exercise():
+    from governance.grc_forms import ReturnForm
+
+    assert "continuity" not in str(ReturnForm().fields["outcome"].description)
+
+
 @pytest.mark.parametrize("decision", ["KEEP", "CORRECT"])
 @pytest.mark.parametrize("channel", ["web", "api"])
 def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, decision, channel):
@@ -407,7 +413,7 @@ def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case
     assert "Encrypt the backup copies" in page and reverse("management:task-detail", args=[task.pk]) in page
 
 
-def test_mitigation_assignee_picker_offers_only_who_can_open_tasks_in_the_risk_unit(grc_case, user_factory):
+def test_mitigation_assignee_picker_offers_only_who_can_work_tasks_in_the_risk_unit(grc_case, user_factory):
     from governance.grc_forms import TreatmentTaskForm
 
     owner, *_, risk = grc_case
@@ -415,10 +421,38 @@ def test_mitigation_assignee_picker_offers_only_who_can_open_tasks_in_the_risk_u
     owner.first_name, owner.last_name = "Rita", "Souza"
     owner.save()
     admin, outsider = user_factory(role=Role.ADMIN), user_factory(role=None)
+    # A reader opens tasks but could never start the mitigation: neither offered nor accepted.
+    reader = user_factory(role=Role.VIEWER)
     field = TreatmentTaskForm(risk=risk).fields["assignee"]
     assert owner in field.queryset
-    assert admin not in field.queryset and outsider not in field.queryset
+    assert not {admin, outsider, reader} & set(field.queryset)
     assert field.label_from_instance(owner) == f"Rita Souza ({owner.username})"
+    with pytest.raises(ValidationError, match="work on tasks"):
+        risks.add_treatment_task(
+            risk,
+            owner,
+            title="Read only",
+            description="",
+            assignee=reader,
+            due_date=timezone.localdate() + timedelta(days=5),
+        )
+
+
+def test_risk_detail_links_only_the_mitigation_tasks_the_reader_may_open(grc_case, client, user_factory):
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Encrypt the backup copies",
+        description="Protect the offline copies",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
+    assert "Encrypt the backup copies" in page
+    assert reverse("management:task-detail", args=[task.pk]) not in page
 
 
 def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):

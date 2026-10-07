@@ -286,7 +286,8 @@ def test_add_person_returns_to_settings(setup_project, client, user_factory, val
     from django.utils.translation import gettext
 
     actor, project = setup_project
-    person = user_factory(unit=project.unit)
+    # Team members work project tasks.
+    person = user_factory(role=Role.PROJECT_MANAGER, unit=project.unit)
     client.force_login(actor)
     response = client.post(
         reverse("management:project-member-add", args=[project.pk]),

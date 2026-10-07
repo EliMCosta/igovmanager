@@ -206,6 +206,9 @@ def notification_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     read_state = request.GET.get("read", "").strip()
     severity = request.GET.get("severity", "").strip()
+    category = request.GET.get("category", "").strip()
+    if category not in {"", *NotificationCategory.values}:
+        category = ""
     if read_state not in {"", "unread", "read"}:
         read_state = ""
     if severity not in {"", *NotificationSeverity.values}:
@@ -218,6 +221,8 @@ def notification_list(request: HttpRequest) -> HttpResponse:
         notifications = notifications.filter(read_at__isnull=False)
     if severity:
         notifications = notifications.filter(severity=severity)
+    if category:
+        notifications = notifications.filter(category=category)
     page = _page(request, notifications)
     filters = list_filter_context(
         clear_url=reverse("management:notification-list"),
@@ -239,11 +244,19 @@ def notification_list(request: HttpRequest) -> HttpResponse:
                 NotificationSeverity.choices,
                 empty_label=gettext("All severity"),
             ),
+            choice_filter(
+                "category",
+                gettext("Category"),
+                category,
+                NotificationCategory.choices,
+                empty_label=gettext("All categories"),
+            ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             {"unread": gettext("unread"), "read": gettext("read")}.get(read_state),
             dict(NotificationSeverity.choices).get(severity),
+            dict(NotificationCategory.choices).get(category),
         ],
     )
     return render(

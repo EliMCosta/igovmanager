@@ -17,7 +17,7 @@
 <div class="workflow-hint" role="note">
   <strong>{% translate "Context record:" %}</strong> {% translate "Each report belongs to an external audit. After registration, open the report to register your findings." %}</div>
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-external-report-list-heading">
     <thead>
       <tr>
@@ -34,16 +34,16 @@
 {% for item in reports %}
 <tr>
   <td>
-    {% module_link "compliance:external-report-detail" %}<a href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}
+    {% module_link "compliance:external-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.reference }} — {{ item.title }}</a>{% endmodule_link %}
   </td>
-  <td>
+  <td data-label="{% translate "Audit/campaign" %}">
     {% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' item.engagement_id %}{% endscope_link %}">{{ item.engagement.reference }}</a>{% endmodule_link %}
   </td>
-  <td>{{ item.issuer }}</td>
-  <td>{{ item.program.code }}</td>
-  <td class="ui-cell-numeric">{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td>
-  <td class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
-  <td class="ui-cell-numeric">{{ item.findings.count }}</td>
+  <td data-label="{% translate "Company" %}">{{ item.issuer }}</td>
+  <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
+  <td data-label="{% translate "Received" %}" class="ui-cell-numeric">{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td>
+  <td data-label="{% translate "Time limit for reply" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
+  <td data-label="{% translate "Finding" %}" class="ui-cell-numeric">{{ item.findings.count }}</td>
 </tr>
 {% empty %}
 <tr>

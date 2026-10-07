@@ -337,8 +337,12 @@ class ProjectMemberForm(StyledModelForm):
         from .permissions import eligible_users
 
         super().__init__(*args, **kwargs)
-        # Members must act in the unit they represent (ProjectMember.clean).
-        self.fields["user"].queryset = eligible_users()
+        # Members work project tasks (task execute, task_assignee_queryset) in the unit they
+        # represent, which ProjectMember.clean() checks once the unit is chosen.
+        self.fields["user"].queryset = eligible_users(
+            capability=CapabilityCode.TASKS_MANAGE, action="execute"
+        )
+        self.fields["user"].label_from_instance = person_label
         self.fields["user"].widget.attrs["data-searchable"] = "true"
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
         self.fields["allocation_percent"].required = False

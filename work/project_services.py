@@ -1357,7 +1357,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
                 decider,
                 key=f"work:change:{obj.pk}:requested:{decider.pk}",
                 title=gettext_lazy("Change request to decide"),
-                message=f"{project.code} · {obj.title}",
+                message=f"{project.code} · {project.title} · {obj.title}",
                 link=reverse("management:project-records", args=[project.pk, "changes"]),
             )
     record(
@@ -1492,7 +1492,13 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         change.created_by,
         key=f"work:change:{change.pk}:decided",
         title=gettext_lazy("Request for a decided change."),
-        message=format_lazy("{}: {}", change.title, localized_choice_label(change, "state")),
+        message=format_lazy(
+            "{} · {} · {}: {}",
+            change.project.code,
+            change.project.title,
+            change.title,
+            localized_choice_label(change, "state"),
+        ),
         link=reverse("management:project-records", args=[change.project_id, "changes"]),
     )
     return change

@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, CapabilityCode, Role, RoleAssignment
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.forms import PlanningCycleForm
 from governance.models import (
     GovernanceBody,
@@ -529,6 +529,14 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     )
     submit_work_plan(foundation, manager, approver)
     decide_work_plan(foundation, approver, **_decision("ATA-SCOPE"))
+    from core.models import Notification
+
+    assert (
+        Notification.objects.get(
+            recipient=manager, dedup_key__startswith="planning-work-plan-decision:"
+        ).title
+        == f"Work plan approved: {cycle.code}"
+    )
     with pytest.raises(ValidationError, match="preparation has already been approved"):
         preparation_reference.delete()
     campaign = PlanningNeedCampaign.objects.create(
@@ -744,3 +752,21 @@ def test_automatic_ranking_skips_positions_reserved_manually(unit, user_factory)
     manual_need.refresh_from_db()
     assert manual_need.manual_rank == 1
     assert automatic_need.manual_rank == 2
+
+
+@pytest.mark.django_db
+def test_planning_contributor_is_not_offered_a_new_cycle(client, unit, user_factory):
+    contributor_role = AccessRole.objects.create(
+        code="PLANNING_CONTRIBUTOR_TEST", name="Planning contributor"
+    )
+    # As in the access catalog: contributors read and create planning records, never update them.
+    contributor_role.capabilities.set(
+        Capability.objects.filter(code__in=["governance.planning.read", "governance.planning.create"])
+    )
+    contributor = user_factory(role=Role.VIEWER, unit=unit)
+    RoleAssignment.objects.create(user=contributor, role=contributor_role, unit=unit)
+    client.force_login(contributor)
+    # Contribution grants planning create, but the creator then runs the cycle (update).
+    listing = client.get(reverse("management:planning-list")).content.decode()
+    assert reverse("management:planning-cycle-create") not in listing
+    assert client.get(reverse("management:planning-cycle-create")).status_code == 403

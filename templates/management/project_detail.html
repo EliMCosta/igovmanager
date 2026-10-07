@@ -65,6 +65,12 @@
           {% endif %}
           <div><dt>{% translate "Unit" %}</dt><dd>{% record_coverage project %}</dd></div>
           <div><dt>{% translate "Approach" %}</dt><dd>{{ project.get_approach_display }}</dd></div>
+          {% if plan_actions %}
+          <div>
+            <dt>{% translate "Plan action" %}</dt>
+            <dd>{% for action in plan_actions %}{% if action.url %}<a href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.code }}</a>{% else %}{{ action.code }}{% endif %} — {{ action.title }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
+          </div>
+          {% endif %}
           <div>
             <dt>{% translate "Period" %}</dt>
             <dd>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</dd>

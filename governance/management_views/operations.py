@@ -74,6 +74,7 @@ from governance.services.audit_presentation import (
     event_changes,
     metadata_rows,
     object_label,
+    object_names,
     record_url,
 )
 from governance.services.imports import (
@@ -754,6 +755,7 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "event": event,
             "action_label": action_label(event.action),
             "object_label": object_label(event.object_type),
+            "object_name": object_names([event]).get((event.object_type, event.object_id), ""),
             "changes": event_changes(event),
             # A creation has no earlier state: its values are the record's initial values.
             "is_creation": not event.before and bool(event.after),
@@ -823,6 +825,9 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(occurred_at__date__lte=date_to)
     queryset = apply_sort(queryset, request, AUDIT_SORT_FIELDS)
     page = _page(request, queryset)
+    names = object_names(page)
+    for event in page:
+        event.object_name = names.get((event.object_type, event.object_id), "")
     filters = list_filter_context(
         clear_url=reverse("management:audit-list"),
         total=page.paginator.count,

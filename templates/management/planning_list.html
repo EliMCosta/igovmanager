@@ -9,7 +9,7 @@
     <p class="page-header-description">{% translate "Each cycle holds the IT strategy and the tactical plans that deliver it." %}</p>
   </div>
   {% if can_create and cycles %}<div class="page-header-actions">
-    {% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% endscope_link %}">{% translate "New Cycle" %}</a>{% endmodule_link %}
+    {% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% endscope_link %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}
   </div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

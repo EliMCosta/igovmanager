@@ -586,3 +586,13 @@ def test_supplier_action_can_close_after_historical_evaluator_is_deactivated(
     assert completed.action_completed_at is not None
     evaluator.is_active = False
     evaluator.save(update_fields=["is_active"])
+
+
+@pytest.mark.django_db
+def test_supplier_evaluator_picker_offers_who_may_evaluate(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reader = user_factory(role=Role.VIEWER)
+    client.force_login(manager)
+    form = client.get(reverse("management:supplier-evaluation-create")).context["form"]
+    people = set(form.fields["evaluator"].queryset)
+    assert manager in people and reader not in people

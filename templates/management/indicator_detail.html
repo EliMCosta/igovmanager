@@ -26,7 +26,7 @@
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 md:col-span-4">
     <article class="metric-card compact">
-      <span>{% translate "Target" %}</span><strong>{{ indicator.target_value }}</strong><small>{{ indicator.unit_of_measure.display_label }}</small>
+      <span>{% translate "Target" %}</span><strong>{{ indicator.target_value|localized_number }}</strong><small>{{ indicator.unit_of_measure.display_label }}</small>
     </article>
   </div>
   <div class="col-span-12 md:col-span-4">
@@ -96,7 +96,7 @@
         {% for item in measurements %}
           <tr>
             <td data-label="{% translate "Period" %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</td>
-            <td data-label="{% translate "Amount" %}">{{ item.actual_value }} {{ indicator.unit_of_measure.display_label }}</td>
+            <td data-label="{% translate "Amount" %}">{{ item.actual_value|localized_number }} {{ indicator.unit_of_measure.display_label }}</td>
             <td data-label="{% translate "Result" %}">
               <span class="ui-badge ui-tone-{{ item.result|status_class }}">{{ item.result_label }}</span>
             </td>
@@ -119,7 +119,7 @@
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
             </td>
           </tr>
-          {% if item.return_reason %}
+          {% if item.return_reason and item.state != 'APPROVED' %}
             <tr class="workflow-note-row">
               <td colspan="8">
                 <strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% if item.returned_by %} · {{ item.returned_by.get_full_name|default:item.returned_by.username }}{% endif %}
@@ -140,7 +140,7 @@
     <div class="version-row">
       <div class="flex justify-between gap-4">
         <div>
-          <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual Meta" %} {{ item.target_value }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· time limit" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
+          <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual Meta" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· time limit" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
         </div>
         <div>
           {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open Plan" %}</a>{% endmodule_link %}

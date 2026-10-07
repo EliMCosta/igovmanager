@@ -530,11 +530,11 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
     if cycle.created_by_id != actor.pk:
         raise PermissionDenied
     _validate_cycle_scope(cycle)
-    if not _has_cycle_capability(
-        actor,
-        cycle,
-        CapabilityCode.PLANNING_MANAGE,
-        action="create",
+    # Its creator runs the cycle next: a create-only grant (planning contribution) would leave
+    # a cycle its author cannot edit, as for procurements.
+    if not all(
+        _has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
+        for action in ("create", "update")
     ):
         # A form error keeps what was typed; the scope is chosen in that same form.
         raise ValidationError(gettext("Creation requires planning permission throughout the scope."))
@@ -2071,7 +2071,8 @@ def submit_work_plan(foundation: PlanningFoundationRevision, actor, recorder) ->
             gettext_lazy("Work plan awaiting deliberation: {value0}"), value0=f"{foundation.cycle.code}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the work plan."), value0=f"{actor.get_username()}"
+            gettext_lazy("{value0} submitted the work plan."),
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=_planning_cycle_link(foundation.cycle_id, "preparation", foundation=foundation),
     )
@@ -2129,10 +2130,12 @@ def decide_work_plan(
     notify(
         foundation.submitted_by,
         key=f"planning-work-plan-decision:{decision.pk}",
+        # One message per outcome: the participle agrees with the subject in every language.
         title=format_lazy(
-            gettext_lazy("Work plan {value0}: {value1}"),
-            value0=localized_choice_label(decision, "outcome", lower=True),
-            value1=f"{foundation.cycle.code}",
+            gettext_lazy("Work plan approved: {value0}")
+            if outcome == PlanningDecisionOutcome.APPROVED
+            else gettext_lazy("Work plan returned: {value0}"),
+            value0=f"{foundation.cycle.code}",
         ),
         message=opinion,
         link=_planning_cycle_link(foundation.cycle_id, "preparation", foundation=foundation),
@@ -2328,7 +2331,7 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
         title=format_lazy(gettext_lazy("Need submitted: {value0}"), value0=f"{need.code}"),
         message=format_lazy(
             gettext_lazy("{value0} submitted a need for {value1}."),
-            value0=f"{actor.get_username()}",
+            value0=actor.get_full_name() or actor.get_username(),
             value1=f"{need.unit.code}",
         ),
         link=_planning_cycle_link(
@@ -2559,7 +2562,7 @@ def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) ->
     for code, (value, rationale) in scores.items():
         if not 0 <= int(value) <= 5:
             raise ValidationError(
-                gettext("The {value0} score must be between 0 and 5.").format(value0=f"{code}")
+                gettext("Enter a score from 0 to 5 for {value0}.").format(value0=by_code[code].name)
             )
         PlanningNeedScore.objects.update_or_create(
             need=need,
@@ -2735,7 +2738,8 @@ def submit_inventory(foundation: PlanningFoundationRevision, actor, recorder) ->
             gettext_lazy("Inventory awaiting deliberation: {value0}"), value0=f"{foundation.cycle.code}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the consolidated inventory."), value0=f"{actor.get_username()}"
+            gettext_lazy("{value0} submitted the consolidated inventory."),
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=_planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
     )
@@ -2798,10 +2802,12 @@ def decide_inventory(
     notify(
         foundation.submitted_by,
         key=f"planning-inventory-decision:{decision.pk}",
+        # One message per outcome: the participle agrees with the subject in every language.
         title=format_lazy(
-            gettext_lazy("Inventory {value0}: {value1}"),
-            value0=localized_choice_label(decision, "outcome", lower=True),
-            value1=f"{foundation.cycle.code}",
+            gettext_lazy("Inventory approved: {value0}")
+            if outcome == PlanningDecisionOutcome.APPROVED
+            else gettext_lazy("Inventory returned: {value0}"),
+            value0=f"{foundation.cycle.code}",
         ),
         message=opinion,
         link=_planning_cycle_link(foundation.cycle_id, "needs", foundation=foundation),
@@ -3227,14 +3233,12 @@ def _resource_declaration_issues(revision):
             )
         )
     required = (
-        (PlanningCriticalSuccessFactor, gettext("critical success factors")),
-        (PlanningRisk, gettext("risk plan")),
+        (PlanningCriticalSuccessFactor, gettext("Add at least one critical success factor.")),
+        (PlanningRisk, gettext("Add at least one risk to the risk plan.")),
     )
-    for model, label in required:
+    for model, message in required:
         if not model.objects.filter(plan_revision=revision).exists():
-            errors.append(
-                Issue(gettext("Fill in the {value0}. .").format(value0=f"{label}"), section="resources")
-            )
+            errors.append(Issue(message, section="resources"))
     return errors
 
 
@@ -3710,7 +3714,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
         ),
         message=format_lazy(
             gettext_lazy("{value0} submitted revision {value1}."),
-            value0=f"{actor.get_username()}",
+            value0=actor.get_full_name() or actor.get_username(),
             value1=f"{revision.revision}",
         ),
         link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
@@ -3865,10 +3869,12 @@ def decide_plan_revision(
     notify(
         revision.submitted_by,
         key=f"planning-plan-decision:{decision.pk}",
+        # One message per outcome: the participle agrees with the subject in every language.
         title=format_lazy(
-            gettext_lazy("Draft {value0}: {value1}"),
-            value0=localized_choice_label(decision, "outcome", lower=True),
-            value1=f"{revision.plan.code}",
+            gettext_lazy("Draft approved: {value0}")
+            if outcome == PlanningDecisionOutcome.APPROVED
+            else gettext_lazy("Draft returned: {value0}"),
+            value0=f"{revision.plan.code}",
         ),
         message=opinion,
         link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
@@ -4730,10 +4736,12 @@ def decide_monitoring_period(
     notify(
         period.submitted_by,
         key=f"planning-monitoring-decision:{decision.pk}",
+        # One message per outcome: the participle agrees with the subject in every language.
         title=format_lazy(
-            gettext_lazy("Report {value0}: {value1}"),
-            value0=localized_choice_label(decision, "outcome", lower=True),
-            value1=f"{period.plan_revision.plan.code}",
+            gettext_lazy("Report approved: {value0}")
+            if outcome == PlanningDecisionOutcome.APPROVED
+            else gettext_lazy("Report returned: {value0}"),
+            value0=f"{period.plan_revision.plan.code}",
         ),
         message=opinion,
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),

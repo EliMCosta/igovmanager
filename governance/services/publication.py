@@ -589,7 +589,8 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
             gettext_lazy("Publication awaiting review: {value0}"), value0=f"{publication.title}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} sent the content for publication."), value0=f"{editor.get_username()}"
+            gettext_lazy("{value0} sent the content for publication."),
+            value0=editor.get_full_name() or editor.get_username(),
         ),
         link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
     )

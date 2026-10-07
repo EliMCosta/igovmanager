@@ -228,6 +228,19 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
 
 
 @pytest.mark.django_db
+def test_risk_closure_without_justification_points_at_the_justification_field(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+
+    client.force_login(owner)
+    response = client.post(
+        reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk, status=RiskStatus.CLOSED)
+    )
+    assert response.status_code == 200
+    assert "Justify the closure" in str(response.context["form"].errors["rationale"])
+
+
+@pytest.mark.django_db
 def test_risk_create_records_initial_snapshot(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
 

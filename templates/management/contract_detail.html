@@ -14,7 +14,7 @@
     </div>
   </div>
   <div class="page-header-actions">{% audit_history_link contract %}
-    {% if renewal_demand %}{% module_link 'management:planning-value-detail' hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' renewal_demand.pk %}{% endscope_link %}">{% translate "View renewal demand" %}</a>{% endmodule_link %}{% elif can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register renewal demand" %}</button></form>{% endmodule_link %}{% endif %}
+    {% if renewal_demand %}{% module_link 'management:planning-value-detail' hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' renewal_demand.pk %}{% endscope_link %}">{% translate "View renewal demand" %}</a>{% endmodule_link %}{% elif can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register renewal demand" %}</button></form>{% endmodule_link %}{% elif renewal_planners %}{% module_link 'management:contract-renewal-request' hide %}<form method="post" action="{% scope_link %}{% url 'management:contract-renewal-request' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% blocktranslate with names=renewal_planners|join:", " %}Planning registers the renewal demand; this notifies {{ names }}.{% endblocktranslate %}">{% translate "Request renewal planning" %}</button></form>{% endmodule_link %}{% endif %}
     {% if can_edit and contract.status != 'CLOSED' %}{% module_link "management:contract-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:contract-edit' contract.pk %}#id_renewal_decision_section{% endscope_link %}">{% translate "Record renewal decision" %}</a><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:contract-edit' contract.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
       {% module_link "management:contract-close" hide %}{% include "management/_lifecycle_action.html" with targets=close_targets url=close_url summary_label=_("Close contract") hint=_("Closing marks the contract as finished; reopening it afterwards also needs a reason.") reason_required=True final_report=True dialog="contract-close-dialog" warnings=close_warnings %}{% endmodule_link %}
     {% elif can_edit %}{% module_link "management:contract-reopen" hide %}{% include "management/_lifecycle_action.html" with targets=reopen_targets url=reopen_url summary_label=_("Reopen contract") hint=_("Reopening returns the contract to its active status.") reason_required=True %}{% endmodule_link %}{% endif %}
@@ -161,7 +161,7 @@
 <section class="panel mt-4" id="contract-financial">
   <div class="panel-heading">
     <h2>{% translate "Financial entries" %}</h2>
-    {% if can_record_financial %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add financial entry" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_record_financial %}{% module_link "management:financial-create" %}{% if contract.is_closed %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}">{% translate "Record settlement" %}</a>{% else %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add financial entry" %}">{% translate "Add" %}</a>{% endif %}{% endmodule_link %}{% endif %}
   </div>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
@@ -342,7 +342,7 @@
   <div class="ui-alert ui-alert-warning">{% blocktranslate with value0=weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
   {% endif %}{% endwith %}{% for item in contract.indicators.all %}
   <div class="person-row">
-    {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value }} {{ item.unit_of_measure.display_label }} {% translate "· weight" %} {{ item.weight }}%</span>
+    {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }} {% translate "· weight" %} {{ item.weight|localized_number }}%</span>
   </div>
   {% empty %}
   <p>{% translate "No contractual indicator." %}</p>
@@ -400,7 +400,7 @@
           </tr>
           <tr class="workflow-note-row">
             <td colspan="9">
-              <strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.deduction_override_reason %}<br><strong>{% translate "Deductions differ from the indicator bands:" %}</strong> {{ item.deduction_override_reason }}{% endif %}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}
+              <strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.deduction_override_reason %}<br><strong>{% translate "Deductions differ from the indicator bands:" %}</strong> {{ item.deduction_override_reason }}{% endif %}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason and item.state != 'APPROVED' %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}
             </td>
           </tr>
         {% empty %}

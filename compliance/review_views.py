@@ -80,7 +80,9 @@ def test_revisions(request, pk):
             return redirect("compliance:test-revisions", pk=pk)
     reviewers = [
         u
-        for u in get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk)
+        for u in get_user_model()
+        .objects.filter(is_active=True, is_superuser=False)
+        .exclude(pk=request.user.pk)
         if can_review_program(u, program)
     ]
     return render(

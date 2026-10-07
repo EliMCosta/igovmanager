@@ -19,7 +19,7 @@
         <span class="eyebrow text-primary">{% translate "Restricted area" %}</span>
         <h1>{% translate "Sign in to management" %}</h1>
         <p>{% translate "Use your organizational credentials to continue." %}</p>
-        {% if request.GET.next and not form.is_bound %}<p class="ui-alert ui-alert-info" role="status">{% translate "Your session expired. Sign in again." %}</p>{% endif %}
+        {% if request.GET.next and session_expired and not form.is_bound %}<p class="ui-alert ui-alert-info" role="status">{% translate "Your session expired. Sign in again." %}</p>{% endif %}
         <form method="post" novalidate>
           {% csrf_token %}
           {% include "management/_form_errors.html" %}

@@ -97,6 +97,11 @@ def _task_link(task: Task) -> str:
     return reverse("management:task-detail", args=[task.pk])
 
 
+def _task_message(task: Task) -> str:
+    # Name the project: a bare task title doesn't say where the work is.
+    return f"{task.project.code} · {task.project.title} · {task.title}" if task.project_id else task.title
+
+
 def _granular_capability_id(capability: str | None) -> str | None:
     if not capability:
         return capability
@@ -685,7 +690,13 @@ def transition_project(
                 change.created_by,
                 key=f"work:change:{change.pk}:decided",
                 title=gettext_lazy("Request for a decided change."),
-                message=format_lazy("{}: {}", change.title, localized_choice_label(change, "state")),
+                message=format_lazy(
+                    "{} · {} · {}: {}",
+                    project.code,
+                    project.title,
+                    change.title,
+                    localized_choice_label(change, "state"),
+                ),
                 link=reverse("management:project-records", args=[project.pk, "changes"]),
             )
     _project_activity(
@@ -915,7 +926,7 @@ def create_task(
                 value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}"
             ),
             title=gettext_lazy("New assigned task"),
-            message=task.title,
+            message=_task_message(task),
             link=_task_link(task),
         )
     return task
@@ -1072,7 +1083,7 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
                 value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}"
             ),
             title=gettext_lazy("Task assigned"),
-            message=task.title,
+            message=_task_message(task),
             link=_task_link(task),
             actor=actor,
         )

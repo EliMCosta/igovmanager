@@ -11,6 +11,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
 from django.utils import timezone
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
@@ -175,6 +176,23 @@ def edit(request, kind, pk=None):
             "visibility",
         ]
         fields = order + [name for name in fields if name not in order]
+    if model is m.PlanningSolutionOption:
+        # The alternative is named first; transition costs sit with the other costs, partnership last.
+        order = [
+            "solution",
+            "title",
+            "approach",
+            "description",
+            "expected_benefit",
+            "risks",
+            "initial_cost",
+            "annual_running_cost",
+            "migration_cost",
+            "retirement_cost",
+            "person_days",
+            "assumptions",
+        ]
+        fields = order + [name for name in fields if name not in order]
     widgets = {
         f.name: forms.DateInput(attrs={"type": "date"})
         for f in model._meta.fields
@@ -235,6 +253,10 @@ def edit(request, kind, pk=None):
         parent_url = url("procurements", procurement.pk)
         services.require(request.user, instance, "create")
     form = form_class(request.POST or None, instance=instance, initial=initial)
+    if kind == "needs":
+        # Same wording as the demand detail page.
+        for name in ("description", "justification"):
+            form.fields[name].label = capfirst(model._meta.get_field(name).verbose_name)
     if kind == "needs" and not pk:
         form.instance.requester = request.user
         # model_to_dict already put owner=None in initial, so setdefault would not apply.
@@ -257,6 +279,15 @@ def edit(request, kind, pk=None):
                 and not field.queryset.filter(pk=previous_id).exists()
             ):
                 form.fields.pop(name)
+    if "owner" in form.fields:
+        from work.permissions import eligible_users
+
+        # The accountable owner updates the record and verifies its outcome (planning contribution).
+        form.fields["owner"].queryset = eligible_users(
+            capability=CapabilityCode.PLANNING_CONTRIBUTE,
+            action="create",
+            include=[instance.owner_id],
+        )
     if not pk:
         # The unit owns the new record, so offer only units where it may be created.
         writers = (CapabilityCode.PLANNING_MANAGE,)
@@ -310,7 +341,12 @@ def edit(request, kind, pk=None):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, _("Record saved."))
+            messages.success(
+                request,
+                (_("Demand registered.") if not pk else _("Demand updated."))
+                if kind == "needs"
+                else _("Record saved."),
+            )
             if was_selected and record.state != "SELECTED":
                 messages.warning(
                     request,
@@ -327,7 +363,11 @@ def edit(request, kind, pk=None):
         request,
         "management/form.html",
         {
-            "title": _("New procurement") if kind == "procurements" and not pk else title,
+            "title": _("New procurement")
+            if kind == "procurements" and not pk
+            else (_("Edit demand") if pk else _("New demand"))
+            if kind == "needs"
+            else title,
             "form": form,
             "cancel_url": reverse("management:process-detail", args=[process_context.pk])
             if process_context
@@ -466,12 +506,16 @@ def detail(request, kind, pk):
             ("source_improvement", "management:service-management-detail", ["improvements"]),
             ("source_risk", "management:risk-detail", []),
             ("source_decision", "management:decision-detail", []),
+            ("source_contract", "management:contract-detail", []),
         ):
             source = getattr(record, field)
             if source and services.related(request.user, type(source)).filter(pk=source.pk).exists():
-                context["sources"].append(
-                    {"label": str(source), "url": reverse(route, args=[*args, source.pk])}
+                label = (
+                    _("Contract {value0}").format(value0=source.display_number)
+                    if field == "source_contract"
+                    else str(source)
                 )
+                context["sources"].append({"label": label, "url": reverse(route, args=[*args, source.pk])})
         plan_entries = record.plan_entries.select_related("campaign__foundation__cycle")
         if not request.user.is_superuser:
             plan_entries = plan_entries.filter(~Q(visibility="RESTRICTED") | Q(requester=request.user))
@@ -536,14 +580,27 @@ def command(request, pk, operation):
             ),
         }
     elif operation == "adopt":
+        campaigns = m.PlanningNeedCampaign.objects.filter(
+            foundation__cycle__in=scoped_planning_cycles(request.user), state="OPEN"
+        )
+        # Suggest the unit's next free code; codes are unique per campaign and unit.
+        taken = set(
+            m.PlanningNeed.objects.filter(campaign__in=campaigns, unit=demand.unit).values_list(
+                "code", flat=True
+            )
+        )
+        number = len(taken) + 1
+        while f"{demand.unit.code}-{number:03d}" in taken:
+            number += 1
         fields = {
             "campaign": forms.ModelChoiceField(
-                queryset=m.PlanningNeedCampaign.objects.filter(
-                    foundation__cycle__in=scoped_planning_cycles(request.user), state="OPEN"
-                ),
+                queryset=campaigns,
                 label=_("Open campaign"),
+                initial=campaigns.first() if len(campaigns) == 1 else None,
             ),
-            "code": forms.CharField(max_length=60, label=_("Code in the campaign")),
+            "code": forms.CharField(
+                max_length=60, label=_("Code in the campaign"), initial=f"{demand.unit.code}-{number:03d}"
+            ),
         }
     elif operation == "transition":
         fields = {

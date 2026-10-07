@@ -52665,3 +52665,157 @@ msgstr "Responsable de la rutina"
 
 msgid "Assignee of generated tasks"
 msgstr "Responsable de las tareas generadas"
+
+
+msgid "The owner must be able to work on tasks in the risk unit."
+msgstr "El responsable debe poder ejecutar tareas en la unidad del riesgo."
+
+msgid "No planning manager of this unit can register the renewal demand."
+msgstr "Ningún gestor de planificación de esta unidad puede registrar la demanda de renovación."
+
+#, python-brace-format
+msgid "Renewal planning requested: {value0}"
+msgstr "Planificación de la renovación solicitada: {value0}"
+
+#, python-brace-format
+msgid "{value0} asks for the renewal demand of this contract."
+msgstr "{value0} solicita la demanda de renovación de este contrato."
+
+#, python-brace-format
+msgid "Renewal planning requested from: {value0}."
+msgstr "Planificación de la renovación solicitada a: {value0}."
+
+msgid "Request renewal planning"
+msgstr "Solicitar planificación de la renovación"
+
+#, python-format
+msgid "Planning registers the renewal demand; this notifies %(names)s."
+msgstr "La planificación registra la demanda de renovación; esta acción avisa a %(names)s."
+
+#, python-format
+msgid "The period can only be closed after it ends on %(end)s."
+msgstr "El período solo puede cerrarse después de terminar, el %(end)s."
+
+msgid "Assessment consolidated"
+msgstr "Evaluación consolidada"
+
+msgid "Change the choice"
+msgstr "Cambiar la elección"
+
+msgid "Demand registered."
+msgstr "Demanda registrada."
+
+msgid "Demand updated."
+msgstr "Demanda actualizada."
+
+msgid "Edit demand"
+msgstr "Editar demanda"
+
+#, python-brace-format
+msgid "Work plan approved: {value0}"
+msgstr "Plan de trabajo aprobado: {value0}"
+
+#, python-brace-format
+msgid "Work plan returned: {value0}"
+msgstr "Plan de trabajo devuelto: {value0}"
+
+#, python-brace-format
+msgid "Inventory approved: {value0}"
+msgstr "Inventario aprobado: {value0}"
+
+#, python-brace-format
+msgid "Inventory returned: {value0}"
+msgstr "Inventario devuelto: {value0}"
+
+#, python-brace-format
+msgid "Draft approved: {value0}"
+msgstr "Borrador aprobado: {value0}"
+
+#, python-brace-format
+msgid "Draft returned: {value0}"
+msgstr "Borrador devuelto: {value0}"
+
+#, python-brace-format
+msgid "Report approved: {value0}"
+msgstr "Informe aprobado: {value0}"
+
+#, python-brace-format
+msgid "Report returned: {value0}"
+msgstr "Informe devuelto: {value0}"
+
+#, python-brace-format
+msgid "Enter a score from 0 to 5 for {value0}."
+msgstr "Indique una puntuación de 0 a 5 para {value0}."
+
+msgid "Add at least one critical success factor."
+msgstr "Registre al menos un factor crítico de éxito."
+
+msgid "Add at least one risk to the risk plan."
+msgstr "Registre al menos un riesgo en el plan de riesgos."
+
+msgid "Quadrant"
+msgstr "Cuadrante"
+
+msgctxt "action"
+msgid "Complete"
+msgstr "Completar"
+
+#, python-format
+msgid "%(count)s project"
+msgid_plural "%(count)s projects"
+msgstr[0] "%(count)s proyecto"
+msgstr[1] "%(count)s proyectos"
+
+# C6
+msgid "Select the decision the addressee body returned on the treatment."
+msgstr "Seleccione la decisión que el órgano destinatario devolvió sobre el tratamiento."
+
+# C8
+msgid "Supersedes evidence"
+msgstr "Sustituye a la evidencia"
+
+msgid "· supersedes"
+msgstr "· sustituye a"
+
+# C9
+msgctxt "risk status"
+msgid "Open"
+msgstr "Abierto"
+
+msgctxt "risk status"
+msgid "Closed"
+msgstr "Cerrado"
+
+msgctxt "finding origin"
+msgid "Internal"
+msgstr "Interna"
+
+msgctxt "finding origin"
+msgid "External"
+msgstr "Externa"
+
+# C15 (breadcrumbs of create/edit pages, previously "New/Edit {value0}" with an English noun)
+msgid "Edit service"
+msgstr "Editar servicio"
+
+msgid "Edit process"
+msgstr "Editar proceso"
+
+msgid "Edit supplier"
+msgstr "Editar proveedor"
+
+msgid "Edit product"
+msgstr "Editar producto"
+
+msgid "Edit application"
+msgstr "Editar aplicación"
+
+msgid "New configuration item"
+msgstr "Nuevo elemento de configuración"
+
+msgid "Edit configuration item"
+msgstr "Editar elemento de configuración"
+
+# C16
+msgid "Independence of the audit function from governance management."
+msgstr "Independencia de la función de auditoría respecto de la gestión de la gobernanza."

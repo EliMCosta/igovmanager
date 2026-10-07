@@ -85,6 +85,9 @@ def test_plan_key_results_read_official_measurements(project_setup, user_factory
     response = client.get(reverse("management:project-detail", args=[project.pk]))
     assert [row["commitment"] for row in response.context["plan_key_results"]] == [commitment]
     assert "KR-ADOPTION" in response.content.decode()
+    # ...and the plan action it executes, linked to the action's projects page.
+    assert response.context["plan_actions"] == [action]
+    assert reverse("management:planning-action-projects", args=[action.pk]) in response.content.decode()
 
 
 def test_attested_objective_progress_explains_deviation():

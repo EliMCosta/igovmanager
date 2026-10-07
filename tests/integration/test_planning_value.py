@@ -43,6 +43,15 @@ def test_goal_and_executing_unit_are_approval_requirements(planning_case):
     assert any(action.code in issue and "unit" in issue for issue in issues)
 
 
+def test_missing_success_factors_and_risks_are_named_in_full(planning_case):
+    *_, revision, _ = planning_case
+    m.PlanningCriticalSuccessFactor.objects.filter(plan_revision=revision).delete()
+    m.PlanningRisk.objects.filter(plan_revision=revision).delete()
+    issues = [str(issue) for issue in plan_content_issues(revision)]
+    assert "Add at least one critical success factor." in issues
+    assert "Add at least one risk to the risk plan." in issues
+
+
 def test_executing_unit_must_be_in_cycle_scope(planning_case, other_unit):
     _, _, cycle, _, need, _, action = planning_case
     m.PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
@@ -187,6 +196,24 @@ def test_new_demand_form_prefills_owner_and_asks_the_title_first(client, plannin
     form = client.get(reverse("management:planning-value-create", args=["needs"])).context["form"]
     assert form.initial["owner"] == manager.pk
     assert list(form.fields)[0] == "title"
+    assert form["description"].label == "Problem or opportunity"
+    assert form["justification"].label == "Why action is needed"
+    assert (
+        "<h1>New demand</h1>"
+        in client.get(reverse("management:planning-value-create", args=["needs"])).content.decode()
+    )
+
+
+def test_proposing_a_demand_suggests_the_next_free_campaign_code(client, planning_case):
+    actor, _, _, foundation, original, _, _ = planning_case
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    campaign = m.PlanningNeedCampaign.objects.get(foundation=foundation)
+    m.PlanningNeed.objects.filter(pk=original.pk).update(campaign=campaign, code=f"{original.unit.code}-002")
+    item = demand(actor, original.unit)
+    client.force_login(actor)
+    form = client.get(reverse("management:planning-value-command", args=[item.pk, "adopt"])).context["form"]
+    assert form["code"].initial == f"{original.unit.code}-003"
+    assert form["campaign"].initial == campaign
 
 
 def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
@@ -245,6 +272,11 @@ def test_procurement_does_not_claim_readiness_without_artifacts(planning_case, c
             },
         )
     assert set(error.value.message_dict) == {"etp_url", "tr_url"}
+    posted = client.post(
+        create, {"title": "Service procurement", "dfd_url": "https://example.test/dfd", "state": "SELECTION"}
+    ).context["form"]
+    # The required mark and Procurement.clean() name the same gap: the field shows it once.
+    assert len(posted.errors["etp_url"]) == len(posted.errors["tr_url"]) == 1
 
 
 def test_saving_a_new_procurement_returns_to_the_procurement(planning_case, client):
@@ -770,3 +802,49 @@ def test_need_offers_goal_link_only_while_a_goal_is_left(client, planning_case):
     # Existing links stay editable once nothing is left to link.
     alignment = adopted.institutional_alignments.first()
     assert reverse("management:planning-need-alignment-edit", args=[adopted.pk, alignment.pk]) in page
+
+
+def test_planning_owner_pickers_offer_people_who_take_part_in_planning(client, planning_case, user_factory):
+    from core.models import Role
+
+    manager, _, cycle, _, _, revision, action = planning_case
+    reader, technical = user_factory(role=Role.VIEWER), user_factory(superuser=True)
+    client.force_login(manager)
+    for url in (
+        reverse("management:planning-value-create", args=["needs"]),
+        reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+        reverse("management:planning-cycle-edit", args=[cycle.pk]),
+    ):
+        people = set(client.get(url).context["form"].fields["owner"].queryset)
+        assert manager in people and not {reader, technical} & people, url
+
+
+def test_untriaged_demand_waits_in_the_planning_managers_task_pool(client, planning_case, user_factory):
+    from work.models import Task, TaskPoolPolicy
+    from work.reconciliation import reconcile_responsibilities
+
+    manager, *_, need, _, _ = planning_case
+    item = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=manager,
+        requester=user_factory(role=None),
+        title="Pooled demand",
+        category=need.category,
+        description="Slow service",
+        justification="Citizen access",
+        expected_outcome="Faster service",
+    )
+    reconcile_responsibilities({manager.pk})
+    task = Task.objects.get(source_key__endswith=f"planning-demand-triage:{item.pk}")
+    # Triage takes planning update; managers see it in their pools once a policy opens self-claim.
+    assert task.assignee_id is None and task.required_capability_id == "governance.planning.update"
+    client.force_login(manager)
+    pools = reverse("management:task-list")
+    assert task not in client.get(pools, {"tab": "pools"}).context["page"]
+    TaskPoolPolicy.objects.create(
+        unit=task.unit,
+        required_capability_id=task.required_capability_id,
+        self_claim_enabled=True,
+        configured_by=manager,
+    )
+    assert task in client.get(pools, {"tab": "pools"}).context["page"]

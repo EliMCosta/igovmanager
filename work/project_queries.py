@@ -7,6 +7,7 @@ from django.db.models import Sum
 from django.utils.translation import gettext, gettext_lazy
 
 from .models import (
+    TERMINAL_PROJECT_STATUSES,
     Task,
     TaskDependency,
     TaskStatus,
@@ -17,6 +18,17 @@ from .models import (
 )
 from .permissions import can_view_task, task_queryset_for_user
 from .project_services import require_detail
+
+
+def _pending(dep):
+    """An unmet dependency of open work: closed tasks and closed projects are never "blocked"."""
+    from .project_services import dependency_ready
+
+    return not (
+        dep.successor.is_terminal
+        or dep.successor.project.status in TERMINAL_PROJECT_STATUSES
+        or dependency_ready(dep)
+    )
 
 
 def outcomes(project, actor, rows=None):
@@ -129,7 +141,6 @@ def _summary_rows(projects, actor, *, unit_scope=None):
     queryset = task_queryset_for_user(actor, Task.objects.filter(project_id__in=projects))
     if unit_scope is not None:
         queryset = queryset.filter(unit_scope.query("unit_id"))
-    from .project_services import dependency_ready
     from .workspace_facts import HIERARCHY_ORDER
 
     tasks = list(
@@ -161,7 +172,7 @@ def _summary_rows(projects, actor, *, unit_scope=None):
         .select_related("predecessor", "successor__project")
         .prefetch_related("predecessor__activities", "successor__project__calendar_exceptions")
     ):
-        if not dependency_ready(dep):
+        if _pending(dep):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
     children = defaultdict(list)
     for task in tasks:
@@ -229,7 +240,6 @@ def workspace_data(project, actor, *, unit_scope=None, include_capabilities=Fals
     activity_ids = {task.pk for task in project_tasks if task.structure_type == TaskStructure.ACTIVITY}
     grouped_ids = {task.parent_id for task in project_tasks if task.parent_id}
     incoming = [dep for dep in facts.dependencies if dep.successor.project_id == project.pk]
-    from .project_services import dependency_ready
 
     project._prefetched_objects_cache = {
         **getattr(project, "_prefetched_objects_cache", {}),
@@ -246,7 +256,7 @@ def workspace_data(project, actor, *, unit_scope=None, include_capabilities=Fals
     blocked_start, blocked_finish = set(), set()
     pending_dependencies = {}
     for dep in incoming:
-        if not dependency_ready(dep):
+        if _pending(dep):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
             if dep.successor_id in visible_ids:
                 visible = can_view_task(actor, dep.predecessor)
@@ -421,7 +431,6 @@ def _task_row(
 
 def hydrate_workspace_rows(project, actor, outline, selected):
     """Load display details for the selected rows, retaining full scoped rollups."""
-    from .project_services import dependency_ready
     from .workspace_facts import WorkspaceFacts
 
     if not selected:
@@ -438,7 +447,7 @@ def hydrate_workspace_rows(project, actor, outline, selected):
     blocked_start, blocked_finish = set(), set()
     pending_dependencies = {}
     for dep in incoming:
-        if not dependency_ready(dep):
+        if _pending(dep):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
             if dep.successor_id in visible_ids:
                 visible = can_view_task(actor, dep.predecessor)

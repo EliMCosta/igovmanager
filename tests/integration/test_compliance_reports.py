@@ -462,6 +462,16 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(tmp_path, clien
         response_text="We are forwarding the requested minutes and evidence.",
     )
     assert response.status == DiligenceResponseStatus.SUBMITTED
+    client.force_login(coordinator)
+    page = without_analysis_html(
+        client.get(
+            reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
+        ).content.decode()
+    )
+    approve = reverse("compliance:external-audit-diligence-response-review", args=[response.pk, "approve"])
+    # The remarks typed before approving are posted with the approval, not left in another form.
+    review_form = page[page.rindex("<form", 0, page.index(f'formaction="{approve}"')) :]
+    assert 'name="notes"' in review_form[: review_form.index("</form>")]
     with pytest.raises(ValidationError, match="second line"):
         review_diligence_response(response, owner, approve=True)
     review_diligence_response(response, coordinator, approve=True)
@@ -725,3 +735,28 @@ def test_report_download_is_audited_for_web_and_api(tmp_path, client, user_facto
             "source", flat=True
         )
     ) == {"WEB", "API"}
+
+
+@pytest.mark.django_db
+def test_auditor_downloads_exports_and_readers_get_no_dead_download_link(tmp_path, client, user_factory):
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="AUDIT-EXPORT", name="Audited exports")
+    report = ComplianceReport(
+        program=program,
+        format=ReportFormat.CSV,
+        requested_by=manager,
+        status="READY",
+        filename="report-audit.csv",
+        sha256="a" * 64,
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report.file.save("report-audit.csv", ContentFile(b"program;baseline"), save=True)
+        download = reverse("compliance:report-download", args=[report.pk])
+        # The auditor reads compliance like a reader and keeps the assurance export of the audit role.
+        client.force_login(user_factory(role=Role.AUDITOR))
+        assert download in client.get(reverse("compliance:report-list")).content.decode()
+        assert client.get(download).status_code == 200
+        client.force_login(user_factory(role=Role.VIEWER))
+        listing = client.get(reverse("compliance:report-list"))
+        assert list(listing.context["reports"]) == [report]
+        assert download not in listing.content.decode()

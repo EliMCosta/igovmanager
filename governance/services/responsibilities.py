@@ -132,6 +132,10 @@ def _deduplicated_priorities(items: list[dict], *, limit: int | None) -> list[di
     return selected
 
 
+def _person(user) -> str:
+    return (user.get_full_name() or user.get_username()) if user else ""
+
+
 def _responsibility_item(*, source, assignment_field: str, **values) -> dict:
     return {
         **_priority_item(**values),
@@ -398,7 +402,7 @@ def _personal_task_candidates(
                 title=f"{item.external_reference} · {item.title}",
                 unit=item.unit,
                 state=(
-                    gettext("Waiting for {value0}").format(value0=f"{item.decision_reviewer}")
+                    gettext("Waiting for {value0}").format(value0=_person(item.decision_reviewer))
                     if item.status == ChangeStatus.ASSESSED
                     else item.get_status_display()
                 ),
@@ -599,7 +603,7 @@ def _workflow_task_candidates(
         elif item.state == MeasurementState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
                 2,
             )
         else:
@@ -646,7 +650,7 @@ def _workflow_task_candidates(
         elif item.state == MeasurementState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
                 2,
             )
         else:
@@ -696,7 +700,7 @@ def _workflow_task_candidates(
         elif item.state == GuidingDocumentRevisionState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
                 2,
             )
         else:
@@ -745,7 +749,7 @@ def _workflow_task_candidates(
         elif item.status == ChangeStatus.ASSESSED:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.decision_reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.decision_reviewer)),
                 2,
             )
         else:
@@ -792,7 +796,7 @@ def _workflow_task_candidates(
         elif item.status == ContinuityPlanStatus.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
                 2,
             )
         else:
@@ -834,7 +838,7 @@ def _workflow_task_candidates(
         elif item.state == EvaluationState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
                 2,
             )
         else:
@@ -923,7 +927,7 @@ def _workflow_task_candidates(
             else:
                 group, state, urgency = (
                     "follow",
-                    gettext("Waiting for {value0}").format(value0=f"{item.decision_recorder}"),
+                    gettext("Waiting for {value0}").format(value0=_person(item.decision_recorder)),
                     2,
                 )
         else:
@@ -962,7 +966,7 @@ def _workflow_task_candidates(
             else:
                 group, state, urgency = (
                     "follow",
-                    gettext("Waiting for {value0}").format(value0=f"{item.decision_recorder}"),
+                    gettext("Waiting for {value0}").format(value0=_person(item.decision_recorder)),
                     2,
                 )
         else:
@@ -1009,7 +1013,7 @@ def _workflow_task_candidates(
             else:
                 group, state, urgency = (
                     "follow",
-                    gettext("Waiting for {value0}").format(value0=f"{item.decision_recorder}"),
+                    gettext("Waiting for {value0}").format(value0=_person(item.decision_recorder)),
                     2,
                 )
         else:
@@ -1165,7 +1169,7 @@ def _workflow_task_candidates(
         elif item.state == PublicationState.REVIEW:
             group, state, urgency = (
                 "follow",
-                gettext("Waiting for {value0}").format(value0=f"{item.reviewer}"),
+                gettext("Waiting for {value0}").format(value0=_person(item.reviewer)),
                 2,
             )
         else:

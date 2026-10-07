@@ -38,7 +38,7 @@
   <p>{% translate "When preparing a report, please enter a name to save your choices as a template." %}</p>
   {% endfor %}
 </details>
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table" aria-labelledby="grc-report-list-heading">
     <thead>
       <tr>
@@ -53,12 +53,12 @@
       {% for report in reports %}
       <tr>
         <td>
-          {% module_link "management:grc-report-detail" %}<a href="{% scope_link %}{% url 'management:grc-report-detail' report.pk %}{% endscope_link %}">{{ report.get_kind_display }} · {{ report.recipients }}</a>{% endmodule_link %}<small class="block">{% translate "Version" %} {{ report.version }}</small>
+          {% module_link "management:grc-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:grc-report-detail' report.pk %}{% endscope_link %}">{{ report.get_kind_display }} · {{ report.recipients }}</a>{% endmodule_link %}<small class="block">{% translate "Version" %} {{ report.version }}</small>
         </td>
-        <td>{{ report.period_start|date:"SHORT_DATE_FORMAT" }} — {{ report.period_end|date:"SHORT_DATE_FORMAT" }}</td>
-        <td>{{ report.as_of|date:"SHORT_DATE_FORMAT" }}</td>
-        <td>{{ report.get_state_display }}</td>
-        <td>{{ report.due_date|date:"SHORT_DATE_FORMAT" }}</td>
+        <td data-label="{% translate "Period" %}">{{ report.period_start|date:"SHORT_DATE_FORMAT" }} — {{ report.period_end|date:"SHORT_DATE_FORMAT" }}</td>
+        <td data-label="{% translate "Reference date" %}">{{ report.as_of|date:"SHORT_DATE_FORMAT" }}</td>
+        <td data-label="{% translate "Status" %}">{{ report.get_state_display }}</td>
+        <td data-label="{% translate "Time limit" %}">{{ report.due_date|date:"SHORT_DATE_FORMAT" }}</td>
       </tr>
       {% empty %}
       <tr>

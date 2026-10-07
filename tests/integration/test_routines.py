@@ -261,3 +261,14 @@ def test_weekly_schedule_preselects_no_day_and_falls_back_to_the_start_weekday(c
     )
     assert "Routine created." in response.content.decode()
     assert RoutineSchedule.objects.get(routine__title="Weekly backup check").weekdays == [start.weekday()]
+
+
+def test_routine_people_pickers_offer_who_can_own_and_work_the_tasks(unit, user_factory):
+    from work.routine_views import RoutineForm
+
+    actor = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    reader, technical = user_factory(role=Role.VIEWER, unit=unit), user_factory(superuser=True)
+    form = RoutineForm(actor=actor)
+    for name in ("owner", "assignee"):
+        people = set(form.fields[name].queryset)
+        assert actor in people and not {reader, technical} & people

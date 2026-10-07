@@ -331,6 +331,27 @@ def test_manager_obeys_transition_matrix(project_setup, mode, reason, allowed):
             transition_task(actor=actor, task=task, target_status="WAITING", justification=reason)
 
 
+def test_project_task_page_offers_the_next_step_as_a_button(project_setup, client):
+    actor, project = project_setup
+    task = task_for(actor, project, "Next step")
+    client.force_login(actor)
+    html = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    start = html.split('value="IN_PROGRESS">')[1].split("</form>")[0]
+    assert "ui-button-primary" in start and "justification" not in start
+    # Only the transitions the policy asks a reason for carry a (required) reason field.
+    assert 'id="transition-reason-WAITING" name="justification" required' in html
+    assert 'id="transition-reason-DONE"' not in html and 'value="DONE">' in html
+
+
+def test_task_history_shows_the_transition_reason(project_setup, client):
+    actor, project = project_setup
+    task = task_for(actor, project, "Waits for input")
+    transition_task(actor=actor, task=task, target_status="WAITING", justification="Supplier reply pending")
+    client.force_login(actor)
+    html = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert "Reason: Supplier reply pending" in html
+
+
 def test_waiting_does_not_bypass_institutional_approval(project_setup, monkeypatch):
     actor, project = project_setup
     task = task_for(actor, project, "Not started")

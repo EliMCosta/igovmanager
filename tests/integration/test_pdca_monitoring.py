@@ -602,7 +602,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         )
 
 
-def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_factory):
+def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_factory, client):
     from governance.services.planning import submit_monitoring_period
 
     manager, approver, revision, *_ = commitment_case(planning_case, catalog_factory)
@@ -611,8 +611,13 @@ def test_monitoring_period_closes_only_after_it_ends(planning_case, catalog_fact
     period = revision.monitoring_periods.filter(period_end__gt=today).order_by("period_start").first()
     with pytest.raises(ValidationError, match="after it ends"):
         submit_monitoring_period(period, manager, approver)
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
+    assert "disabled>Close period and submit" in html and "can only be closed after it ends" in html
     future = revision.monitoring_periods.filter(period_start__gt=today).first()
     assert future.is_future and not revision.monitoring_periods.get(pk=period.pk).is_future
+    future.state = m.PlanningMonitoringState.APPROVED
+    assert not future.is_future
 
 
 def test_executive_planning_totals_match_cycle_lists(planning_case, client):

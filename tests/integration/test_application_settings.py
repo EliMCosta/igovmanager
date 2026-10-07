@@ -169,6 +169,21 @@ def test_access_administration_is_global_and_default_roles_are_editable(client, 
 
 
 @pytest.mark.django_db
+def test_auditor_and_governance_manager_rule_states_its_own_reason():
+    import importlib
+
+    from django.apps import apps
+
+    migration = importlib.import_module("core.migrations.0017_auditor_governance_segregation_reason")
+    rule = SegregationRule.objects.get(role_a_id="AUDITOR", role_b_id="GOVERNANCE_MANAGER")
+    assert rule.reason == migration.NEW
+    SegregationRule.objects.filter(pk=rule.pk).update(reason=migration.OLD)
+    migration.fix(apps, None)
+    rule.refresh_from_db()
+    assert "governance management" in rule.reason
+
+
+@pytest.mark.django_db
 def test_access_role_api_normalizes_code_before_uniqueness_validation(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     client.force_login(admin)

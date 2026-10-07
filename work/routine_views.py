@@ -17,7 +17,7 @@ from governance.forms import StyledModelForm
 
 from . import routines
 from .models import Routine, RoutineSchedule
-from .permissions import task_queryset_for_user
+from .permissions import eligible_users, task_queryset_for_user
 
 
 class RoutineForm(StyledModelForm):
@@ -55,8 +55,16 @@ class RoutineForm(StyledModelForm):
         )
         for name in ("services", "processes"):
             self.fields[name].queryset = scope_queryset(self.fields[name].queryset, actor)
-        for name in ("owner", "assignee"):
-            self.fields[name].queryset = self.fields[name].queryset.filter(is_active=True)
+        # The owner must create tasks in the unit (routines.save); the generated tasks need
+        # an assignee who can work them.
+        units = self.fields["unit"].queryset.values("pk")
+        for name, action in (("owner", "create"), ("assignee", "execute")):
+            self.fields[name].queryset = eligible_users(
+                units,
+                capability=CapabilityCode.TASKS_MANAGE,
+                action=action,
+                include=[getattr(self.instance, f"{name}_id")],
+            )
         if self.instance.pk and self.instance.state != "DRAFT":
             self.fields["unit"].disabled = True
             self.fields["time_zone"].disabled = True

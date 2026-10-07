@@ -260,7 +260,7 @@ class ProjectChange(TimeStampedUUIDModel):
         related_name="change_requests",
         verbose_name=gettext_lazy("Project"),
     )
-    title = models.CharField(gettext_lazy("Request"), max_length=220)
+    title = models.CharField(gettext_lazy("Title"), max_length=220)
     justification = models.TextField(gettext_lazy("Reason"))
     scope_impact = models.TextField(gettext_lazy("Impact on scope"))
     schedule_impact = models.TextField(gettext_lazy("Impact on time"))

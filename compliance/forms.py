@@ -144,9 +144,9 @@ class ComplianceStyledForm(forms.ModelForm):
             if isinstance(field, (forms.ModelChoiceField, forms.ModelMultipleChoiceField)):
                 current_id = getattr(self.instance, f"{name}_id", None) if self.instance else None
                 if field.queryset.model is get_user_model():
-                    field.queryset = field.queryset.filter(Q(is_active=True) | Q(pk=current_id)).order_by(
-                        "first_name", "last_name", "username"
-                    )
+                    field.queryset = field.queryset.filter(
+                        Q(is_active=True, is_superuser=False) | Q(pk=current_id)
+                    ).order_by("first_name", "last_name", "username")
                     field.label_from_instance = person_label
                 elif field.queryset.model is OrganizationUnit:
                     field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
@@ -367,7 +367,8 @@ class ProgramControlForm(ComplianceStyledForm):
 
 class BaselineDefaultsForm(forms.Form):
     owner = forms.ModelChoiceField(
-        label=gettext_lazy("Default responsible"), queryset=get_user_model().objects.filter(is_active=True)
+        label=gettext_lazy("Default responsible"),
+        queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
     )
     target_maturity = forms.IntegerField(
         label=gettext_lazy("Standard target maturity"), min_value=0, max_value=5

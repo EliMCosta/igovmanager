@@ -457,7 +457,11 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     locked_assessment = ControlAssessment.objects.select_for_update().get(pk=assessment.pk)
                     locked_assessment.risks.add(item)
         except ValidationError as exc:
-            form.add_error(None, _error_message(exc))
+            # A rule naming a field of this form (the closure justification) sits under that field.
+            if hasattr(exc, "error_dict") and set(exc.error_dict) <= set(form.fields):
+                form.add_error(None, exc)
+            else:
+                form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Saved risk and recorded assessment."))
             if assessment:
@@ -523,12 +527,19 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from governance.services.institutional_risks import central_manager
     from governance.services.planning_value import can_refer
+    from work.permissions import can_view_task
 
     return render(
         request,
         "management/risk_detail.html",
         {
             "risk": risk,
+            # Readers of the risk see its mitigation tasks; only those they may open are links.
+            "viewable_task_ids": {
+                item.task_id
+                for item in risk.treatment_actions.all()
+                if item.task_id and can_view_task(request.user, item.task)
+            },
             "risk_policy": RiskPolicy.current(),
             "can_manage_risk": can_manage_risk(request.user, risk),
             "central_manager": central_manager(request.user),

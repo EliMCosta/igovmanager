@@ -85,7 +85,11 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
     assert IndicatorMeasurement.objects.filter(pk=measurement.pk).exists()
     assert measurement.result == MeasurementResult.WARNING
     plan_execution(indicator=measurement.indicator)
+    type(measurer).objects.filter(pk=measurer.pk).update(first_name="Mara", last_name="Souza")
+    measurer.refresh_from_db()
     submit_measurement(measurement, measurer, approver)
+    # The reviewer is told who submitted by name, not by login.
+    assert Notification.objects.get(recipient=approver).message.startswith("Mara Souza submitted")
     with pytest.raises(ValidationError):
         approve_measurement(measurement, measurer)
     approve_measurement(measurement, approver)
@@ -113,7 +117,11 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
     with pytest.raises(ValidationError):
         indicator.save()
     client.force_login(measurer)
-    assert client.get(reverse("management:indicator-detail", args=[indicator.pk])).status_code == 200
+    detail = client.get(reverse("management:indicator-detail", args=[indicator.pk]))
+    assert detail.status_code == 200
+    # Values show their significant places, not the stored decimal scale.
+    content = detail.content.decode()
+    assert "99.5" in content and "99.5000" not in content and "99.2000" not in content
 
 
 @pytest.mark.django_db

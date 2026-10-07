@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import QueryDict
@@ -207,6 +207,44 @@ def notify_assignment(assignment, actor) -> None:
     )
 
 
+def renewal_planners(contract):
+    """Planning managers of the contract unit who may register its renewal demand."""
+    from governance.services.planning_value import can_refer
+    from work.permissions import eligible_users
+
+    managers = eligible_users({contract.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action="update")
+    return [user for user in managers if can_refer(user, contract, "source_contract")]
+
+
+def request_renewal_planning(contract, actor):
+    """A contract manager without planning access asks the unit's planners for the renewal demand."""
+    from core.forms import person_label
+
+    if contract.is_closed or not has_action_capability(
+        actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
+    ):
+        raise PermissionDenied
+    planners = renewal_planners(contract)
+    if not planners:
+        raise ValidationError(gettext("No planning manager of this unit can register the renewal demand."))
+    for planner in planners:
+        notify(
+            planner,
+            # Once per planner and contract term: asking again for the same term does not repeat it.
+            key=f"planning-renewal-request:{contract.pk}:{contract.current_end_date}:{planner.pk}",
+            title=format_lazy(
+                gettext_lazy("Renewal planning requested: {value0}"), value0=contract.display_number
+            ),
+            message=format_lazy(
+                gettext_lazy("{value0} asks for the renewal demand of this contract."),
+                value0=person_label(actor),
+            ),
+            link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
+            actor=actor,
+        )
+    return planners
+
+
 # Tab labels agree with the plural "contracts" noun in gendered languages.
 CONTRACT_STATUS_TABS = [
     (ContractStatus.NORMAL, pgettext_lazy("contract status tab", "Active")),
@@ -382,7 +420,8 @@ def contract_next_action(contract: Contract) -> dict:
         None,
     ) or gettext("Contract managers of {value0}").format(value0=contract.unit)
     if contract.is_closed:
-        return {"action": gettext("Contract closed"), "responsible": manager, "step": 5}
+        # Nobody acts on a closed contract until it is reopened.
+        return {"action": gettext("Contract closed"), "responsible": "", "step": 5}
     issues = contract.quality_issues()
     if issues:
         targets = {

@@ -347,7 +347,7 @@ def planning_list(request: HttpRequest) -> HttpResponse:
                     focus_labels.get(focus),
                 ],
             ),
-            "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create"),
+            "can_create": _can_create_cycle(request.user),
             "has_filters": bool(query or state or year or focus),
         },
     )
@@ -374,6 +374,13 @@ def planning_tactical_detail(request, plan_pk):
     return _planning_focused_detail(request, plan_pk, ["TACTICAL", "CONSOLIDATED"])
 
 
+def _can_create_cycle(user) -> bool:
+    # As initialize_cycle(): a creator also runs the cycle, so creating takes create and update.
+    return all(
+        has_action_capability(user, CapabilityCode.PLANNING_MANAGE, action) for action in ("create", "update")
+    )
+
+
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
     from governance.services.planning_workspace import cycle_url, planning_form_return_url
@@ -381,11 +388,7 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
     cycle = get_object_or_404(PlanningCycle, pk=pk) if pk else None
     if cycle:
         ensure_cycle_manager(request.user, cycle, action="update")
-    elif not has_action_capability(
-        request.user,
-        CapabilityCode.PLANNING_MANAGE,
-        "create",
-    ):
+    elif not _can_create_cycle(request.user):
         raise PermissionDenied
     return_url = planning_form_return_url(request, cycle=cycle)
     previous_mode = cycle.mode if cycle else None
@@ -469,7 +472,7 @@ def planning_team_member_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRe
     form = PlanningTeamMemberForm(
         request.POST or None,
         instance=member,
-        user_queryset=get_user_model().objects.filter(is_active=True),
+        user_queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
         unit_queryset=unit_queryset,
     )
     if request.method == "POST" and form.is_valid():
@@ -947,7 +950,9 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     elif model is PlanningGuidingDocument:
         form_class = PlanningGuidingDocumentForm
     else:
-        form_class = modelform_factory(model, form=StyledModelForm, exclude=exclude)
+        # The SWOT model calls its kind a "List"; on the form it is the quadrant.
+        labels = {"kind": gettext_lazy("Quadrant")} if model is PlanningSWOTItem else None
+        form_class = modelform_factory(model, form=StyledModelForm, exclude=exclude, labels=labels)
     initial = {}
     if model is ICTStrategicObjectiveVersion and item is None:
         initial = {"start_date": parent.start_date, "target_date": parent.end_date}
@@ -975,6 +980,17 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields["existing_objective"].required = True
     setattr(form.instance, parent_field, parent)
     _limit_planning_content_form(form, parent, parent_field, request)
+    if "owner" in form.fields:
+        from governance.services.planning_access import cycle_unit_ids
+        from work.permissions import eligible_users
+
+        # Owners report on their items in monitoring, which takes planning contribution.
+        form.fields["owner"].queryset = eligible_users(
+            cycle_unit_ids(cycle),
+            capability=CapabilityCode.PLANNING_CONTRIBUTE,
+            action="create",
+            include=[form.instance.owner_id],
+        )
     if model is PlanningGuidingDocument and item is None:
         selected_ids = PlanningGuidingDocument.objects.filter(foundation=parent).values_list(
             "document_revision_id", flat=True

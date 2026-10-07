@@ -1,4 +1,3 @@
-from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy
 
 from compliance import catalog_views as compliance_catalog_views
@@ -944,7 +943,7 @@ urlpatterns = [
         name="task-detail",
         item="tasks",
         label=gettext_lazy("Task"),
-        label_source="task.title",
+        label_source="task.display_title",
     ),
     nav_path(
         "tasks/<uuid:pk>/edit/",
@@ -1150,7 +1149,7 @@ urlpatterns = [
         catalog.service_create,
         name="service-create",
         item="services",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="service"),
+        label=gettext_lazy("New service"),
         label_source="title",
     ),
     nav_path(
@@ -1166,7 +1165,7 @@ urlpatterns = [
         catalog.service_edit,
         name="service-edit",
         item="services",
-        label=format_lazy(gettext_lazy("Edit {value0}"), value0="service"),
+        label=gettext_lazy("Edit service"),
         label_source="title",
     ),
     nav_path(
@@ -1273,7 +1272,7 @@ urlpatterns = [
         catalog.process_create,
         name="process-create",
         item="processes",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="process"),
+        label=gettext_lazy("New process"),
         label_source="title",
     ),
     nav_path(
@@ -1289,7 +1288,7 @@ urlpatterns = [
         catalog.process_edit,
         name="process-edit",
         item="processes",
-        label=format_lazy(gettext_lazy("Edit {value0}"), value0="process"),
+        label=gettext_lazy("Edit process"),
         label_source="title",
     ),
     nav_path(
@@ -1321,7 +1320,7 @@ urlpatterns = [
         catalog.supplier_create,
         name="supplier-create",
         item="suppliers",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="supplier"),
+        label=gettext_lazy("New supplier"),
         label_source="title",
     ),
     nav_path(
@@ -1337,7 +1336,7 @@ urlpatterns = [
         catalog.supplier_edit,
         name="supplier-edit",
         item="suppliers",
-        label=format_lazy(gettext_lazy("Edit {value0}"), value0="supplier"),
+        label=gettext_lazy("Edit supplier"),
         label_source="title",
     ),
     nav_path(
@@ -1361,7 +1360,7 @@ urlpatterns = [
         contracts.contract_create,
         name="contract-create",
         item="contracts",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="contract"),
+        label=gettext_lazy("New contract"),
         label_source="title",
     ),
     nav_path(
@@ -1393,6 +1392,21 @@ urlpatterns = [
         name="contract-close",
         item="contracts",
         label=gettext_lazy("Close contract"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Contract"),
+                url_name="management:contract-detail",
+                label_source="contract.display_number",
+                url_arg_sources=("contract.pk",),
+            ),
+        ),
+    ),
+    nav_path(
+        "portfolio/contracts/<uuid:pk>/renewal-request/",
+        contracts.contract_renewal_request,
+        name="contract-renewal-request",
+        item="contracts",
+        label=gettext_lazy("Request renewal planning"),
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Contract"),
@@ -3503,7 +3517,7 @@ urlpatterns += [
         {"kind": "product"},
         name="product-create",
         item="products",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="product"),
+        label=gettext_lazy("New product"),
         label_source="title",
     ),
     nav_path(
@@ -3521,7 +3535,7 @@ urlpatterns += [
         {"kind": "product"},
         name="product-edit",
         item="products",
-        label=format_lazy(gettext_lazy("Edit {value0}"), value0="product"),
+        label=gettext_lazy("Edit product"),
         label_source="title",
     ),
 ]
@@ -3541,7 +3555,7 @@ urlpatterns += [
         {"kind": "application"},
         name="application-create",
         item="applications",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="application"),
+        label=gettext_lazy("New application"),
         label_source="title",
     ),
     nav_path(
@@ -3559,7 +3573,7 @@ urlpatterns += [
         {"kind": "application"},
         name="application-edit",
         item="applications",
-        label=format_lazy(gettext_lazy("Edit {value0}"), value0="application"),
+        label=gettext_lazy("Edit application"),
         label_source="title",
     ),
 ]
@@ -3579,7 +3593,7 @@ urlpatterns += [
         {"kind": "configuration-item"},
         name="configuration-item-create",
         item="configuration-items",
-        label=format_lazy(gettext_lazy("New {value0}"), value0="configuration item"),
+        label=gettext_lazy("New configuration item"),
         label_source="title",
     ),
     nav_path(
@@ -3597,7 +3611,7 @@ urlpatterns += [
         {"kind": "configuration-item"},
         name="configuration-item-edit",
         item="configuration-items",
-        label=format_lazy(gettext_lazy("Edit {value0}"), value0="configuration item"),
+        label=gettext_lazy("Edit configuration item"),
         label_source="title",
     ),
 ]

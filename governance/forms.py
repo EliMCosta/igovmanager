@@ -8,6 +8,7 @@ from zoneinfo import available_timezones
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.urls import reverse
@@ -743,6 +744,17 @@ class StyledModelForm(forms.ModelForm):
         )
         super()._save_m2m()
 
+    def _update_errors(self, errors):
+        # Model.clean() restating a field the form already rejected ("This field is required.")
+        # would show the same gap twice under it.
+        if hasattr(errors, "error_dict"):
+            errors.error_dict = {
+                name: messages
+                for name, messages in errors.error_dict.items()
+                if name == NON_FIELD_ERRORS or name not in self._errors
+            }
+        super()._update_errors(errors)
+
     field_labels: dict[str, str] = {}
     field_descriptions: dict[str, str] = {}
 
@@ -780,9 +792,9 @@ class StyledModelForm(forms.ModelForm):
             elif model is OrganizationUnit:
                 field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
             elif model is get_user_model():
-                field.queryset = field.queryset.filter(Q(is_active=True) | Q(pk=current_id)).order_by(
-                    "first_name", "last_name", "username"
-                )
+                field.queryset = field.queryset.filter(
+                    Q(is_active=True, is_superuser=False) | Q(pk=current_id)
+                ).order_by("first_name", "last_name", "username")
                 field.label_from_instance = person_label
             if model in (OrganizationUnit, get_user_model()) and not isinstance(
                 field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)
@@ -1382,8 +1394,8 @@ class ReferenceValueForm(StyledModelForm):
 class ContractForm(StyledModelForm):
     field_descriptions = {"number": gettext_lazy("Report the official contract number.")}
     layout_sections = (
-        {"title": gettext_lazy("Identification"), "fields": ("number", "year", "supplier", "object")},
-        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "status", "phase")},
+        {"title": gettext_lazy("Identification"), "fields": ("number", "year", "unit", "supplier", "object")},
+        {"title": gettext_lazy("Status"), "fields": ("status", "phase")},
         {
             "title": gettext_lazy("Procurement and renewal"),
             "fields": (
@@ -2047,7 +2059,9 @@ class GovernanceBodyForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         users = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
+            get_user_model()
+            .objects.filter(is_active=True, is_superuser=False)
+            .order_by("first_name", "last_name", "username")
         )
         self.fields["chair"].queryset = users
         self.fields["members"].queryset = users
@@ -3201,6 +3215,16 @@ class PlanningCycleForm(StyledModelForm):
         if self.instance.template_id:
             template_queryset |= PlanningTemplate.objects.filter(pk=self.instance.template_id)
         template_field.queryset = template_queryset.order_by("name")
+        from governance.services.planning_access import cycle_unit_ids
+        from work.permissions import eligible_users
+
+        # initialize_cycle() requires the owner to update planning throughout the scope.
+        self.fields["owner"].queryset = eligible_users(
+            None if self.instance._state.adding else cycle_unit_ids(self.instance),
+            capability=CapabilityCode.PLANNING_MANAGE,
+            action="update",
+            include=[self.instance.owner_id],
+        )
         if self.instance._state.adding:
             self.initial.setdefault("external_decisions", False)
             default_template_id = (

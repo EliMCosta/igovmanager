@@ -686,13 +686,20 @@ def simulate_gantt(*, actor, project, version, operations):
     payload = GanttSimulationSerializer(data={"version": version, "operations": operations})
     payload.is_valid(raise_exception=True)
     try:
-        changes, _, _, warnings, transitions = _preview(
+        changes, _, projects, warnings, transitions = _preview(
             actor=actor, project=project, **payload.validated_data
         )
     except ProjectConflict:
         raise
     except ValidationError as exc:
         return {"changes": [], "conflicts": exc.messages, "token": None, "version": version}
+    if not changes and all(op["type"] == "recalculate" for op in payload.validated_data["operations"]):
+        # A recalculation that moves nothing proves the schedule current: drop the stale warning,
+        # and hand the editor the version without it.
+        Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
+        for item in projects:
+            item.schedule_needs_recalculation = False
+        version = payload.validated_data["version"] = _version(projects)
     serialized = GanttSimulationSerializer(payload.validated_data).data
     token = signing.dumps(
         {"actor": actor.pk, "project": str(project.pk), "review": fingerprint(changes), **serialized},

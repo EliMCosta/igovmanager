@@ -422,6 +422,22 @@ def test_status_after_recalculation_marks_schedule_dirty(project_setup):
     assert project.schedule_needs_recalculation
 
 
+def test_recalculation_without_changes_clears_the_stale_flag(project_setup):
+    actor, project, *_ = pair(project_setup)
+    type(project).objects.filter(pk=project.pk).update(schedule_needs_recalculation=True)
+    result = simulate_gantt(
+        actor=actor,
+        project=project,
+        version=editor_data(actor=actor, project=project)["version"],
+        operations=[{"type": "recalculate", "ref": "schedule"}],
+    )
+    assert result["changes"] == [] and not result["conflicts"]
+    project.refresh_from_db()
+    assert not project.schedule_needs_recalculation
+    # The editor continues from the returned version.
+    assert result["version"] == editor_data(actor=actor, project=project)["version"]
+
+
 def test_formal_change_does_not_approve_before_schedule_review(project_setup):
     from work.models import ProjectChange
     from work.project_services import decide_change

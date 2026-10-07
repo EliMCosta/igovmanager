@@ -50,6 +50,12 @@ class LoginView(auth_views.LoginView):
     def get_success_url(self):
         return resolve_url("management:index")
 
+    def get_context_data(self, **kwargs):
+        # Only a browser that carried a session can have lost it; a first visit just signs in.
+        return super().get_context_data(
+            **kwargs, session_expired=settings.SESSION_COOKIE_NAME in self.request.COOKIES
+        )
+
 
 class LogoutView(auth_views.LogoutView):
     def post(self, request, *args, **kwargs):

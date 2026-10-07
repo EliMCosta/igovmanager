@@ -173,9 +173,9 @@
                       {% module_link "management:indicator-detail" %}<a href="{% scope_link %}{% url 'management:indicator-detail' row.target.indicator.pk %}{% endscope_link %}">{{ row.target.indicator.code }}</a>{% endmodule_link %} — {{ row.target.indicator.name }}</td>
                     <td>{{ row.target.fiscal_year }}</td>
                     <td>{{ row.target.baseline_value|default_if_none:"—" }}</td>
-                    <td>{{ row.target.target_value }} {{ row.target.indicator.unit_of_measure.display_label }}</td>
+                    <td>{{ row.target.target_value|localized_number }} {{ row.target.indicator.unit_of_measure.display_label }}</td>
                     <td>
-                      {% if row.measurement %}{{ row.measurement.actual_value }} ({{ row.measurement.period_end|date:"m/Y" }}){% else %}—{% endif %}
+                      {% if row.measurement %}{{ row.measurement.actual_value|localized_number }} ({{ row.measurement.period_end|date:"m/Y" }}){% else %}—{% endif %}
                     </td>
                     <td>
                       {% include "management/_key_result.html" with kr=row.summary %}

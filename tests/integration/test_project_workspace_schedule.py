@@ -368,6 +368,25 @@ def test_cross_project_and_restricted_dependency_access(project_setup, user_fact
         simulate_schedule(actor=viewer, project=project, changes={})
 
 
+def test_closed_project_shows_no_pending_dependency(project_setup, client):
+    actor, project = project_setup
+    before, after = task_for(actor, project, "Before"), task_for(actor, project, "After")
+    save_dependency(actor=actor, predecessor=before, successor=after)
+
+    def blocked():
+        return next(r for r in workspace_data(project, actor)["tasks"] if r["id"] == str(after.pk))[
+            "blocked_by_dependency"
+        ]
+
+    assert blocked()
+    type(project).objects.filter(pk=project.pk).update(status="COMPLETED")
+    project.refresh_from_db()
+    assert not blocked()
+    client.force_login(actor)
+    response = client.get(reverse("management:task-detail", args=[after.pk]))
+    assert response.context["pending_predecessors"] == []
+
+
 def test_gantt_omits_filtered_predecessors_and_lists_unscheduled_tasks(project_setup, client):
     actor, project = project_setup
     predecessor = task_for(actor, project, "Preparation")
@@ -575,3 +594,12 @@ def test_dependency_api_hides_whether_foreign_tasks_exist(project_setup, client,
     ]
     assert [response.status_code for response in errors] == [400, 400]
     assert all("successor" in response.json()["error"]["detail"] for response in errors)
+
+
+@pytest.mark.locale("pt-br")
+def test_project_tab_titles_are_translated(project_setup, client):
+    actor, project = project_setup
+    client.force_login(actor)
+    for tab, label in (("team", "Equipe"), ("history", "Histórico")):
+        html = client.get(reverse("management:project-workspace", args=[project.pk, tab])).content.decode()
+        assert f"<title>{project.code} · {label}" in html

@@ -91,7 +91,7 @@
             <tr>
               <td>{{ target.indicator }} — {{ target.indicator_name }}</td>
               <td>{{ target.fiscal_year }}</td>
-              <td>{{ target.target_value }} {{ target.unit }}</td>
+              <td>{{ target.target_value|localized_number }} {{ target.unit }}</td>
             </tr>
             {% endfor %}
           </tbody>

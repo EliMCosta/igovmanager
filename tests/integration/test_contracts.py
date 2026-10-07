@@ -835,6 +835,22 @@ def test_new_contract_page_links_its_gaps_and_closes_in_a_dialog(client, contrac
 
 
 @pytest.mark.django_db
+def test_closed_contract_page_names_no_next_responsible_and_only_offers_settlement(
+    client, contract, user_factory
+):
+    from governance.services.contracts import close_contract
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    close_contract(
+        actor=manager, contract=contract, reason="Delivered.", objectives="Done.", lessons_learned="None."
+    )
+    client.force_login(manager)
+    html = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert "Contract closed" in html and "Next in charge:" not in html
+    assert 'aria-label="Add financial entry"' not in html and "Record settlement" in html
+
+
+@pytest.mark.django_db
 def test_renewal_form_offers_the_assessment_plain_decisions_and_a_localized_score(
     client, contract, user_factory
 ):
@@ -900,3 +916,12 @@ def test_instrument_list_shows_what_each_instrument_changed_in_the_global_value(
     addendum = next(item for item in response.context["contract"].instruments.all() if item.sequence)
     assert (addendum.previous_value, addendum.value_delta) == (Decimal("100.00"), Decimal("50.00"))
     assert " → " in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_people_pickers_leave_out_the_technical_superuser(user_factory):
+    from governance.forms import ContractObligationForm
+
+    person, technical = user_factory(role=Role.CONTRACT_MANAGER), user_factory(superuser=True)
+    people = set(ContractObligationForm().fields["owner"].queryset)
+    assert person in people and technical not in people

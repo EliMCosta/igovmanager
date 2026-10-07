@@ -297,7 +297,8 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
             gettext_lazy("Change pending decision: {value0}"), value0=f"{change.external_reference}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} concluded the impact assessment."), value0=f"{actor.get_username()}"
+            gettext_lazy("{value0} concluded the impact assessment."),
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:change-detail", kwargs={"pk": change.pk}),
     )
@@ -534,7 +535,8 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
             gettext_lazy("Measurement awaiting review: {value0}"), value0=f"{measurement.indicator.code}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the measurement for approval."), value0=f"{actor.get_username()}"
+            gettext_lazy("{value0} submitted the measurement for approval."),
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
     )
@@ -811,7 +813,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
         ),
         message=format_lazy(
             gettext_lazy("{value0} submitted the monitoring record."),
-            value0=f"{actor.get_username()}",
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
     )
@@ -1018,7 +1020,8 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
         key=f"continuity-submitted:{plan.pk}:{plan.submitted_at.isoformat()}",
         title=format_lazy(gettext_lazy("Plan awaiting review: {value0}"), value0=f"{plan.code}"),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the continuity plan."), value0=f"{actor.get_username()}"
+            gettext_lazy("{value0} submitted the continuity plan."),
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
     )
@@ -1168,7 +1171,8 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
             gettext_lazy("Review pending review: {value0}"), value0=f"{evaluation.supplier.legal_name}"
         ),
         message=format_lazy(
-            gettext_lazy("{value0} submitted the supplier's assessment."), value0=f"{actor.get_username()}"
+            gettext_lazy("{value0} submitted the supplier's assessment."),
+            value0=actor.get_full_name() or actor.get_username(),
         ),
         link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
     )

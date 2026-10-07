@@ -33,7 +33,7 @@
 {% for warning in row.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
 
         {% if row.blocked_by_dependency %}
-        <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% translate "Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} e {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}</button>
+        <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% translate "Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} {% translate "and" %} {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}</button>
         <div id="dependencies-{{ row.id }}" class="project-dependency-popover" popover>
           <strong>{% translate "Related pending items" %}</strong>
           <ul>

@@ -301,7 +301,8 @@ class AdoptionForm(CommandForm):
     layout_navigation = False
     unit = forms.ModelChoiceField(label=gettext_lazy("Unit"), queryset=OrganizationUnit.objects.all())
     owner = forms.ModelChoiceField(
-        label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True)
+        label=gettext_lazy("Owner"),
+        queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
     )
     next_review = forms.DateField(
         label=gettext_lazy("Next revision"), widget=forms.DateInput(attrs={"type": "date"})

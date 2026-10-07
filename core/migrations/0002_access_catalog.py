@@ -3969,7 +3969,7 @@ SEGREGATION_RULES = [
     (
         "AUDITOR",
         "GOVERNANCE_MANAGER",
-        "Independência da função de auditoria em relação à gestão de conformidade.",
+        "Independence of the audit function from governance management.",
     ),
     ("AUDITOR", "PROJECT_MANAGER", "Independência da função de auditoria em relação à gestão de projetos."),
     ("CONTRACT_INSPECTOR", "CONTRACT_MANAGER", "Separar gestão contratual da fiscalização."),

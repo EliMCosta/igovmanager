@@ -10,6 +10,7 @@ from governance.models import (
     GRCReportCorrespondence,
     GRCReportProfile,
     RiskManagementProgram,
+    RiskStatus,
     RiskTreatmentReferral,
 )
 from governance.services.grc_reports import DEFAULT_COLUMNS, can_report, validate_parameters
@@ -31,7 +32,8 @@ class ReferralForm(StyledModelForm):
 
 class ReturnForm(StyledModelForm):
     field_descriptions = {
-        "document": gettext_lazy("Attach the PDF of the deliberation; required for approval.")
+        "outcome": gettext_lazy("Select the decision the addressee body returned on the treatment."),
+        "document": gettext_lazy("Attach the PDF of the deliberation; required for approval."),
     }
 
     class Meta:
@@ -79,10 +81,7 @@ class GRCReportForm(StyledModelForm):
         required=False,
         choices=[
             ("", gettext_lazy("All")),
-            ("OPEN", gettext_lazy("Open")),
-            ("TREATING", gettext_lazy("Under treatment")),
-            ("MONITORING", gettext_lazy("In monitoring")),
-            ("CLOSED", gettext_lazy("Closed")),
+            *RiskStatus.choices,
         ],
     )
     filter_unit = forms.ModelChoiceField(
@@ -92,7 +91,7 @@ class GRCReportForm(StyledModelForm):
     )
     filter_owner = forms.ModelChoiceField(
         label=gettext_lazy("Risk owner"),
-        queryset=get_user_model().objects.filter(is_active=True),
+        queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
         required=False,
     )
     save_profile = forms.CharField(label=gettext_lazy("Save as template (optional name)"), required=False)
@@ -200,9 +199,9 @@ class TreatmentTaskForm(forms.Form):
         super().__init__(*args, **kwargs)
         from work.permissions import eligible_users
 
-        # can_be_assigned: task read in the risk unit; the service still checks risk visibility.
+        # The owner works the mitigation task: task execute in the risk unit (add_treatment_task).
         self.fields["assignee"].queryset = eligible_users(
-            {risk.unit_id}, capability=CapabilityCode.TASKS_MANAGE
+            {risk.unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="execute"
         )
         self.fields["assignee"].label_from_instance = person_label
 

@@ -289,7 +289,7 @@ def _csv_content(snapshot: dict) -> bytes:
             "MIME",
             gettext("Size"),
             "ERL",
-            gettext("Evidence Successes"),
+            gettext("Supersedes evidence"),
             "SHA-256",
             "URL",
         ]

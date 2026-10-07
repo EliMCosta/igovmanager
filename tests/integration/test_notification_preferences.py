@@ -81,6 +81,15 @@ def test_drawer_lists_unread_before_newer_read_notifications(client, user_factor
     assert "Old unread" in response.content.decode()
 
 
+def test_notification_list_filters_by_category(client, user_factory):
+    user = user_factory(role=Role.VIEWER)
+    notify(user, key="work:filtered", title="Task assigned", message="m", link="")
+    notify(user, key="contract:filtered", title="Contract expiring", message="m", link="")
+    client.force_login(user)
+    page = client.get(reverse("management:notification-list"), {"category": "CONTRACTS"}).context["page"]
+    assert [item.title for item in page] == ["Contract expiring"]
+
+
 def test_refused_digest_address_fails_without_retrying(user_factory, monkeypatch):
     from smtplib import SMTPRecipientsRefused
 

@@ -21,6 +21,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.forms import person_label
 from core.list_filters import (
     apply_sort,
     choice_filter,
@@ -81,7 +82,9 @@ from governance.services.contracts import (
     filter_contracts,
     financial_warnings,
     notify_assignment,
+    renewal_planners,
     reopen_contract,
+    request_renewal_planning,
     scoped_suppliers,
 )
 from governance.services.dashboard import (
@@ -328,6 +331,14 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     can_view_supplier = scoped_suppliers(request.user).filter(pk=contract.supplier_id).exists()
+    can_propose_need = planning_value.can_refer(request.user, contract, "source_contract")
+    # Renewals repeat: only an open demand stands for the current one.
+    renewal_demand = (
+        planning_value.visible_demands(request.user)
+        .filter(source_contract=contract)
+        .exclude(state__in=["SATISFIED", "WITHDRAWN"])
+        .first()
+    )
     performance_reviews = list(
         visible_contract_reviews(
             # The related manager reuses the prefetched contract (weighted_attainment reads its indicators).
@@ -383,12 +394,15 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "next_action": contract_next_action(contract),
             "workflow_steps": CONTRACT_STEPS,
             "can_view_supplier": can_view_supplier,
-            "can_propose_need": planning_value.can_refer(request.user, contract, "source_contract"),
-            # Renewals repeat: only an open demand stands for the current one.
-            "renewal_demand": planning_value.visible_demands(request.user)
-            .filter(source_contract=contract)
-            .exclude(state__in=["SATISFIED", "WITHDRAWN"])
-            .first(),
+            "can_propose_need": can_propose_need,
+            "renewal_demand": renewal_demand,
+            # Without planning access the contract manager asks the unit's planners instead.
+            "renewal_planners": [person_label(user) for user in renewal_planners(contract)]
+            if not (can_propose_need or renewal_demand or contract.is_closed)
+            and has_action_capability(
+                request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
+            )
+            else [],
             # The lots awarded to this contract belong to its record, with or without planning access.
             "procurement_lots": ProcurementLot.objects.filter(contract=contract).select_related(
                 "procurement"
@@ -458,6 +472,24 @@ def contract_close(request: HttpRequest, pk) -> HttpResponse:
         messages.success(request, gettext("Contract closed."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
+    return redirect("management:contract-detail", pk=contract.pk)
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="update")
+@require_POST
+def contract_renewal_request(request: HttpRequest, pk) -> HttpResponse:
+    contract = get_object_or_404(scope_queryset(Contract.objects.all(), request.user), pk=pk)
+    try:
+        planners = request_renewal_planning(contract, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(
+            request,
+            gettext("Renewal planning requested from: {value0}.").format(
+                value0=", ".join(person_label(user) for user in planners)
+            ),
+        )
     return redirect("management:contract-detail", pk=contract.pk)
 
 

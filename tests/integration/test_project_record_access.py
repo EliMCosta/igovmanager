@@ -48,6 +48,7 @@ def test_change_notifications_link_to_accessible_records(project_setup, user_fac
         recipient, key = member, f"work:change:{change.pk}:decided"
     notification = Notification.objects.get(recipient=recipient, dedup_key=key)
     assert notification.link == reverse("management:project-records", args=[project.pk, "changes"])
+    assert f"{project.code} · {project.title}" in notification.message
     client.force_login(recipient)
     response = client.get(notification.link)
     assert response.status_code == 200
@@ -187,3 +188,26 @@ def test_cost_edit_and_totals_follow_delivery_visibility(project_setup, client, 
     assignment.delete()
     response = client.get(url)
     assert response.context["cost_totals"] == {"estimated": 0, "actual": 0}
+
+
+def test_task_assignment_notification_names_the_project(project_setup, user_factory):
+    from django.utils import timezone
+
+    from work.services import create_task
+
+    actor, project = project_setup
+    member = user_factory(role=actor.role_assignments.get().role)
+    ProjectMember.objects.create(project=project, user=member, added_by=actor)
+    task = create_task(
+        actor=actor,
+        project=project,
+        assignee=member,
+        title="Draft the rollout plan",
+        parent=project.tasks.get(title="Main delivery", structure_type="PACKAGE", parent__isnull=True),
+        start_date=timezone.localdate(),
+        due_date=timezone.localdate(),
+    )
+    notification = Notification.objects.get(
+        recipient=member, dedup_key__startswith=f"work:task:{task.pk}:assigned:"
+    )
+    assert notification.message == f"{project.code} · {project.title} · Draft the rollout plan"

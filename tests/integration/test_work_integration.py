@@ -980,6 +980,10 @@ def test_responsibility_task_describes_the_source_and_keeps_its_status_apart(cli
     content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
     assert "Status at source" in content and "Evaluate impact and send" in content
     assert "Deadline" not in content
+    # Once the task closes, the snapshot no longer tells the source's status.
+    Task.objects.filter(pk=task.pk).update(status=TaskStatus.DONE)
+    content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert "Status at source" not in content
 
 
 def test_every_grc_pending_type_has_adapter():

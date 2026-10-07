@@ -170,6 +170,14 @@ def test_task_list_offers_row_selection_only_in_the_list_view(client, unit, user
     assert "task-bulk-form" not in board
 
 
+def test_bulk_assignees_are_people_who_can_work_the_tasks(client, unit, user_factory):
+    admin, first, _second, _tasks = _pool(unit, user_factory)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    client.force_login(admin)
+    people = set(client.get(reverse("management:task-list"), {"tab": "managed"}).context["bulk_assignees"])
+    assert first in people and reader not in people
+
+
 def _project_with_tasks(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)

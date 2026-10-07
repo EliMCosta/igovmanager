@@ -7,7 +7,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE
@@ -207,7 +207,7 @@ def _group_transitions(group):
         if group.status == ProjectStatus.PAUSED
         else gettext("Start"),
         "PAUSED": gettext("Pause"),
-        "COMPLETED": gettext("Complete"),
+        "COMPLETED": pgettext("action", "Complete"),
         "CANCELLED": gettext("Cancel"),
     }
     reason_required = {"CANCELLED", "PAUSED"}

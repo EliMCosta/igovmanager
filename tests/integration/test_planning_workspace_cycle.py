@@ -536,6 +536,8 @@ def test_diagnosis_sections_and_review_sources_preserve_context(client, planning
     )
     form_page = client.get(endpoint)
     assert list(form_page.context["form"].fields["template_section"].queryset) == [section]
+    swot = client.get(reverse("management:planning-content-create", args=["swot", foundation.pk]))
+    assert swot.context["form"]["kind"].label == "Quadrant"
     response = client.post(
         endpoint,
         {

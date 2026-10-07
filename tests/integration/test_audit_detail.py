@@ -143,3 +143,33 @@ def test_audit_search_by_record_id_includes_records_that_reference_it(client, us
     assert [event.object_id for event in by_request] == ["t9"]
     # Free text keeps matching the event columns only.
     assert not list(client.get(reverse("management:audit-list"), {"q": "other"}).context["page"])
+
+
+def test_audit_values_read_like_the_record_and_the_list_names_the_record(client, unit, user_factory):
+    auditor = user_factory(role=Role.AUDITOR)
+    owner = user_factory(role=None)
+    type(owner).objects.filter(pk=owner.pk).update(first_name="Ana", last_name="Lima")
+    contract = Contract.objects.create(
+        number="6", year=2026, object="Hosting", supplier=Supplier.objects.create(legal_name="S"), unit=unit
+    )
+    event = AuditEvent.append(
+        action="UPDATE",
+        object_type="work.task",
+        object_id=str(uuid.uuid4()),
+        actor=None,
+        before={"assignee_id": None, "status": "TODO", "closed_at": None},
+        after={"assignee_id": owner.pk, "status": "DONE", "closed_at": "2026-03-04T15:06:07.123456+00:00"},
+    )
+    AuditEvent.append(
+        action="UPDATE", object_type="governance.contract", object_id=str(contract.pk), actor=None
+    )
+    client.force_login(auditor)
+    rows = {
+        row["field"]: row["after"]
+        for row in client.get(reverse("management:audit-detail", args=[event.pk])).context["changes"]
+    }
+    assert rows["Assignee"] == f"Ana Lima ({owner.username})"
+    assert rows["Status"] == "Completed"
+    assert "2026" in rows["Closing date"] and ".123456" not in rows["Closing date"]
+    page = client.get(reverse("management:audit-list"), {"object": str(contract.pk)}).content.decode()
+    assert f"{contract}</a>" in page

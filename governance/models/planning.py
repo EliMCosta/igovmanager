@@ -3841,7 +3841,11 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
 
     @property
     def is_future(self) -> bool:
-        return self.period_start > timezone.localdate()
+        return self.state == PlanningMonitoringState.OPEN and self.period_start > timezone.localdate()
+
+    @property
+    def has_ended(self) -> bool:
+        return self.period_end <= timezone.localdate()
 
     @property
     def is_overdue(self) -> bool:

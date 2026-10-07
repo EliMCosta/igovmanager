@@ -790,6 +790,7 @@ def test_pt_br_catalog_has_no_false_friend_msgids():
 def test_display_values_and_record_names_follow_the_reader_locale():
     from datetime import date
 
+    from django.contrib.auth import get_user_model
     from django.db import models
     from django.template.loader import render_to_string
 
@@ -810,6 +811,8 @@ def test_display_values_and_record_names_follow_the_reader_locale():
         assert display_value(models.DecimalField(), Decimal("60.00")) == "60"
         assert display_value(models.DecimalField(), Decimal("2.50")) == "2,5"
         assert display_value(models.BooleanField(), True) == "Sim"
+        person = get_user_model()(username="bruno.governanca", first_name="Bruno", last_name="Lima")
+        assert display_value(models.ForeignKey(get_user_model(), models.PROTECT), person) == "Bruno Lima"
         assert str(ProjectCost(description="Servers", estimated=Decimal("1500.5000"))) == (
             f"Servers · {format_money(Decimal('1500.50'))}"
         )

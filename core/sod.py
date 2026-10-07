@@ -3,8 +3,15 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from django.db import connection
+from django.utils.translation import gettext_noop
 
 from .models import RoleAssignment, SegregationRule
+
+# Built-in rule reasons stored in English (core migrations 0002, 0017); the rule list
+# translates a reason while it keeps this text.
+BUILTIN_SEGREGATION_REASONS = (
+    gettext_noop("Independence of the audit function from governance management."),
+)
 
 
 def lock_access_changes() -> None:

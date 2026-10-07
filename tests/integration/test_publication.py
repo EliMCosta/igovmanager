@@ -997,6 +997,10 @@ def test_publication_flags_a_changed_source_and_guides_the_editor_after_return(
     # The return lands in the editor's queue, as the submission landed in the publisher's.
     queue = client.get(reverse("management:task-list"), {"domain": "publicacoes", "group": "execute"})
     assert [item.description for item in queue.context["page"]] == ["Fix and resend"]
+    # Fixing a publication is editorial work: no plan action gates it.
+    from work.execution import planning_link_required
+
+    assert not planning_link_required(queue.context["page"][0])
     assert client.get(detail_url).context["show_return"]
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)

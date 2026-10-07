@@ -98,11 +98,10 @@ def can_view_program(user, program) -> bool:
 def can_export_program(user, program) -> bool:
     if not can_view_program(user, program):
         return False
-    return has_action_capability(
-        user,
-        _read_capability(user),
-        "export",
-        unit_id=str(program.unit_id or ""),
+    # An auditor who also reads compliance keeps the assurance export of the audit role.
+    return any(
+        has_action_capability(user, capability, "export", unit_id=str(program.unit_id or ""))
+        for capability in (COMPLIANCE_CAPABILITY, COMPLIANCE_ASSURANCE_CAPABILITY)
     )
 
 

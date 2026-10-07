@@ -76,7 +76,7 @@
         <td>
           {% if item.service %}{{ item.service.name }}{% elif item.process %}{{ item.process.code }}{% elif item.contract %}{{ item.contract.display_number }}{% elif item.institutional_objective %}{{ item.institutional_objective.code }}{% else %}{{ item.objective.code }}{% endif %}<small class="block">{% record_coverage item %}</small>
         </td>
-        <td>{{ item.target_value }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small>
+        <td>{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small>
         </td>
         <td>{{ item.dashboard_actual|default:"—" }}{% if item.dashboard_period_end %} · {{ item.dashboard_period_end|date:"SHORT_DATE_FORMAT" }}{% endif %}
         </td>

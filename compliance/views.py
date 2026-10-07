@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext
+from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from compliance.forms import (
@@ -3046,7 +3046,10 @@ def finding_list(request: HttpRequest) -> HttpResponse:
                 "origin",
                 gettext("Origin"),
                 origin,
-                [("internal", gettext("Internal")), ("external", gettext("External"))],
+                [
+                    ("internal", pgettext("finding origin", "Internal")),
+                    ("external", pgettext("finding origin", "External")),
+                ],
                 empty_label=gettext("All origins"),
             ),
             choice_filter(
@@ -3543,10 +3546,11 @@ def report_list(request: HttpRequest) -> HttpResponse:
     campaign_program_ids = set(
         AssessmentCampaign.objects.filter(program__in=programs).values_list("program_id", flat=True)
     )
+    export_program_ids = {program.pk for program in programs if can_export_program(request.user, program)}
     eligible_programs = [
         program
         for program in programs
-        if can_export_program(request.user, program)
+        if program.pk in export_program_ids
         and (program.current_baseline_id or program.pk in campaign_program_ids)
     ]
     reports = ComplianceReport.objects.filter(program__in=programs).select_related(
@@ -3619,6 +3623,7 @@ def report_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "status": status,
             "report_format": report_format,
+            "export_program_ids": export_program_ids,
             "creation_options": _program_action_options(
                 eligible_programs,
                 "compliance:report-request",

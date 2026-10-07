@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
@@ -41,10 +41,11 @@ class RiskResponse(models.TextChoices):
 
 
 class RiskStatus(models.TextChoices):
-    OPEN = "OPEN", gettext_lazy("Open")
+    # A risk is masculine in Portuguese; the plain "Open"/"Closed" are shared with other records.
+    OPEN = "OPEN", pgettext_lazy("risk status", "Open")
     TREATING = "TREATING", gettext_lazy("Under treatment")
     MONITORING = "MONITORING", gettext_lazy("In monitoring")
-    CLOSED = "CLOSED", gettext_lazy("Closed")
+    CLOSED = "CLOSED", pgettext_lazy("risk status", "Closed")
 
 
 class RiskPolicyState(models.TextChoices):

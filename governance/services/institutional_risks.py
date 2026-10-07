@@ -248,7 +248,7 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
 @transaction.atomic
 def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
     from governance.services.grc_work import pending_task
-    from work.permissions import can_be_assigned
+    from work.permissions import can_be_assigned, can_execute_task
 
     editable_risk(actor, risk)
     if not assignee.is_active or not due_date:
@@ -264,8 +264,9 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
         unit_id=risk.unit_id,
         due_date=due_date,
     )
-    if not can_be_assigned(assignee, item.task):
-        raise ValidationError(gettext("The responsible person cannot access tasks in the risk unit."))
+    # Opening the task is not enough: the owner has to work it.
+    if not (can_be_assigned(assignee, item.task) and can_execute_task(assignee, item.task)):
+        raise ValidationError(gettext("The owner must be able to work on tasks in the risk unit."))
     item.save()
     return item.task
 
@@ -293,7 +294,7 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
             raise ValidationError(gettext("Complete all mitigation actions before closing the risk."))
         if not rationale.strip():
             raise ValidationError(
-                gettext("Justify the closure and register the updated residual assessment.")
+                {"rationale": gettext("Justify the closure and register the updated residual assessment.")}
             )
 
 

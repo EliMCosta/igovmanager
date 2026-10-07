@@ -27,7 +27,8 @@ logger = logging.getLogger(__name__)
 FUNCTIONAL_CAPABILITIES = {
     ("contratos", "execute"): "contracts.inspection.execute",
     ("documentos-direcionadores", "execute"): "governance.guiding_documents.execute",
-    ("planejamento", "execute"): "governance.planning.execute",
+    # Demand triage: the planning managers of the unit (planning update, as triage() checks).
+    ("planejamento", "execute"): "governance.planning.update",
     # No designated reviewer: pool task for anyone with review capability.
     ("conformidade", "review"): "compliance.programs.review",
 }

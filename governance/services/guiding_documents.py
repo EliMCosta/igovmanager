@@ -395,7 +395,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
         ),
         message=format_lazy(
             gettext_lazy("{value0} submitted revision {value1}."),
-            value0=f"{actor.get_username()}",
+            value0=actor.get_full_name() or actor.get_username(),
             value1=f"{revision.revision}",
         ),
         link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),

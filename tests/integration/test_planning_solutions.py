@@ -22,7 +22,7 @@ def english():
         yield
 
 
-def test_assessment_precedes_actions(planning_case):
+def test_assessment_precedes_actions(planning_case, client):
     actor, _, _, _, _, revision, action = planning_case
     solution = action.solution
     action.needs.clear()
@@ -37,6 +37,12 @@ def test_assessment_precedes_actions(planning_case):
     )
     assert chosen.state == "SELECTED"
     assert not chosen.actions.exists()
+    client.force_login(actor)
+    html = client.get(
+        reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    ).content.decode()
+    assert "Assessment consolidated" in html and "Change the choice" in html
+    assert "Consolidate assessment" not in html and ">Choose the solution<" not in html
     assert solutions.plan_issues(revision)  # An incomplete delivery plan still cannot be submitted.
 
 
@@ -197,6 +203,8 @@ def test_solution_edit_form_keeps_the_owner_and_rejects_malformed_ids(planning_c
     assert page.context["form"]["owner"].value() == owner.pk
     create = reverse("management:planning-value-create", args=["options"])
     assert client.get(create + "?solution=abc").status_code == 404
+    option_fields = list(client.get(create + f"?solution={action.solution_id}").context["form"].fields)
+    assert option_fields.index("title") < option_fields.index("migration_cost")
     solutions_create = reverse("management:planning-value-create", args=["solutions"])
     assert client.get(solutions_create + "?revision=abc").status_code == 404
 

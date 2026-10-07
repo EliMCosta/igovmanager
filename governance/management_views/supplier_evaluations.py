@@ -273,6 +273,15 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         action="update" if evaluation else "create",
     )
     form.fields["supplier"].queryset = scoped_suppliers(request.user)
+    from work.permissions import eligible_users
+
+    # SupplierEvaluation.clean() requires the evaluator to manage evaluations in the unit.
+    form.fields["evaluator"].queryset = eligible_users(
+        form.fields["unit"].queryset.values("pk"),
+        capability=CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
+        action=action,
+        include=[evaluation.evaluator_id if evaluation else None],
+    )
     if request.method == "POST" and form.is_valid():
         saved = form.save()
         messages.success(request, gettext("Supplier evaluation saved as draft."))

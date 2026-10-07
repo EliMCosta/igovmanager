@@ -3006,7 +3006,8 @@ msgstr "Campos inválidos para encaminhar o achado."
 msgid ""
 "As the Control Owner, be aware of the finding and provide your solution."
 msgstr ""
-"Como Dono do controle, tome ciência do achado e providencie sua solução."
+"Como responsável pelo controle, tome ciência do achado e providencie sua "
+"solução."
 
 #, python-brace-format
 msgid "Approved assessment: {value0}"
@@ -10086,7 +10087,7 @@ msgid "Restrict the risks for the unit responsible."
 msgstr "Restrinja os riscos pela unidade responsável."
 
 msgid "Restrict the risks for the owner."
-msgstr "Restrinja os riscos pelo dono."
+msgstr "Restrinja os riscos pelo responsável."
 
 msgid "Give a name to reuse periodicity, recipients, filters and columns."
 msgstr ""
@@ -18199,7 +18200,7 @@ msgid "Line {value0}: {value1}"
 msgstr "Linha {value0}: {value1}"
 
 msgid "Only the authorized owner can maintain the treatment of risk."
-msgstr "Somente o dono autorizado pode manter o tratamento do risco."
+msgstr "Somente o responsável autorizado pode manter o tratamento do risco."
 
 msgid "Only organizational management can include risks manually."
 msgstr "Somente a gestão organizacional pode incluir riscos manualmente."
@@ -22183,7 +22184,7 @@ msgstr ""
 "executar a avaliação."
 
 msgid "Control owner:"
-msgstr "Dono do controle:"
+msgstr "Responsável pelo controle:"
 
 msgid ". Responsible for acknowledging and resolving internal findings."
 msgstr ". Responsável pela ciência e solução dos achados internos."
@@ -22289,14 +22290,14 @@ msgid "Forward correction in this review"
 msgstr "Encaminhar correção nesta revisão"
 
 msgid "Finder's owner:"
-msgstr "Dono do achado:"
+msgstr "Responsável pelo achado:"
 
 msgid ""
 ". The linked risks will be transferred automatically. The owner can also "
 "register the actions."
 msgstr ""
-". Os riscos vinculados serão transferidos automaticamente. O Dono também "
-"pode cadastrar as providências."
+". Os riscos vinculados serão transferidos automaticamente. O responsável "
+"também pode cadastrar as providências."
 
 msgid "Approve and open next"
 msgstr "Aprovar e abrir próxima"
@@ -22355,8 +22356,8 @@ msgid ""
 "acknowledgment and resolution."
 msgstr ""
 "Selecione Passar ou Falhar em cada teste realizado. Uma falha exige vínculo "
-"com riscos antes da submissão. O Dono do controle receberá o achado para "
-"ciência e solução."
+"com riscos antes da submissão. O responsável pelo controle receberá o achado "
+"para ciência e solução."
 
 msgid "No linked tests. Add at least one test before submitting."
 msgstr ""
@@ -52254,3 +52255,157 @@ msgstr "Responsável pela rotina"
 
 msgid "Assignee of generated tasks"
 msgstr "Executor das tarefas geradas"
+
+
+msgid "The owner must be able to work on tasks in the risk unit."
+msgstr "O responsável precisa poder executar tarefas na unidade do risco."
+
+msgid "No planning manager of this unit can register the renewal demand."
+msgstr "Nenhum gestor de planejamento desta unidade pode registrar a demanda de renovação."
+
+#, python-brace-format
+msgid "Renewal planning requested: {value0}"
+msgstr "Planejamento da renovação solicitado: {value0}"
+
+#, python-brace-format
+msgid "{value0} asks for the renewal demand of this contract."
+msgstr "{value0} solicita a demanda de renovação deste contrato."
+
+#, python-brace-format
+msgid "Renewal planning requested from: {value0}."
+msgstr "Planejamento da renovação solicitado a: {value0}."
+
+msgid "Request renewal planning"
+msgstr "Solicitar planejamento da renovação"
+
+#, python-format
+msgid "Planning registers the renewal demand; this notifies %(names)s."
+msgstr "O planejamento registra a demanda de renovação; esta ação avisa %(names)s."
+
+#, python-format
+msgid "The period can only be closed after it ends on %(end)s."
+msgstr "O período só pode ser encerrado depois de terminar, em %(end)s."
+
+msgid "Assessment consolidated"
+msgstr "Avaliação consolidada"
+
+msgid "Change the choice"
+msgstr "Alterar a escolha"
+
+msgid "Demand registered."
+msgstr "Demanda registrada."
+
+msgid "Demand updated."
+msgstr "Demanda atualizada."
+
+msgid "Edit demand"
+msgstr "Editar demanda"
+
+#, python-brace-format
+msgid "Work plan approved: {value0}"
+msgstr "Plano de trabalho aprovado: {value0}"
+
+#, python-brace-format
+msgid "Work plan returned: {value0}"
+msgstr "Plano de trabalho devolvido: {value0}"
+
+#, python-brace-format
+msgid "Inventory approved: {value0}"
+msgstr "Inventário aprovado: {value0}"
+
+#, python-brace-format
+msgid "Inventory returned: {value0}"
+msgstr "Inventário devolvido: {value0}"
+
+#, python-brace-format
+msgid "Draft approved: {value0}"
+msgstr "Minuta aprovada: {value0}"
+
+#, python-brace-format
+msgid "Draft returned: {value0}"
+msgstr "Minuta devolvida: {value0}"
+
+#, python-brace-format
+msgid "Report approved: {value0}"
+msgstr "Relatório aprovado: {value0}"
+
+#, python-brace-format
+msgid "Report returned: {value0}"
+msgstr "Relatório devolvido: {value0}"
+
+#, python-brace-format
+msgid "Enter a score from 0 to 5 for {value0}."
+msgstr "Informe uma nota de 0 a 5 para {value0}."
+
+msgid "Add at least one critical success factor."
+msgstr "Cadastre ao menos um fator crítico de sucesso."
+
+msgid "Add at least one risk to the risk plan."
+msgstr "Cadastre ao menos um risco no plano de riscos."
+
+msgid "Quadrant"
+msgstr "Quadrante"
+
+msgctxt "action"
+msgid "Complete"
+msgstr "Concluir"
+
+#, python-format
+msgid "%(count)s project"
+msgid_plural "%(count)s projects"
+msgstr[0] "%(count)s projeto"
+msgstr[1] "%(count)s projetos"
+
+# C6
+msgid "Select the decision the addressee body returned on the treatment."
+msgstr "Selecione a decisão que o órgão destinatário devolveu sobre o tratamento."
+
+# C8
+msgid "Supersedes evidence"
+msgstr "Substitui evidência"
+
+msgid "· supersedes"
+msgstr "· substitui"
+
+# C9
+msgctxt "risk status"
+msgid "Open"
+msgstr "Aberto"
+
+msgctxt "risk status"
+msgid "Closed"
+msgstr "Encerrado"
+
+msgctxt "finding origin"
+msgid "Internal"
+msgstr "Interna"
+
+msgctxt "finding origin"
+msgid "External"
+msgstr "Externa"
+
+# C15 (breadcrumbs of create/edit pages, previously "New/Edit {value0}" with an English noun)
+msgid "Edit service"
+msgstr "Editar serviço"
+
+msgid "Edit process"
+msgstr "Editar processo"
+
+msgid "Edit supplier"
+msgstr "Editar fornecedor"
+
+msgid "Edit product"
+msgstr "Editar produto"
+
+msgid "Edit application"
+msgstr "Editar aplicação"
+
+msgid "New configuration item"
+msgstr "Novo item de configuração"
+
+msgid "Edit configuration item"
+msgstr "Editar item de configuração"
+
+# C16
+msgid "Independence of the audit function from governance management."
+msgstr "Independência da função de auditoria em relação à gestão de governança."
