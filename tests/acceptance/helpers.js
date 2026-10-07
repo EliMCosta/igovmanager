@@ -62,11 +62,29 @@ async function showInstitutionalContext(page) {
   await expect(page).toHaveURL(url => url.searchParams.get("scope_content") === "institutional");
 }
 
-async function expectManagementHome(page, { settings = false } = {}) {
-  await expectPage(page, settings ? "/manage/settings/" : "/manage/tasks/");
-  await expect(
-    page.getByRole("heading", { name: settings ? "Settings" : "Tasks", exact: true }),
-  ).toBeVisible();
+// Administrators start at Settings, people who work tasks at Tasks, and readers at the
+// first group overview they can read (governance/management_views/overview.py:index).
+async function expectManagementHome(page, { settings = false, overview = "" } = {}) {
+  const [path, heading] = settings ? ["/manage/settings/", "Settings"]
+    : overview ? [`/manage/${overview}/overview/`, "Overview"] : ["/manage/tasks/", "Tasks"];
+  await expectPage(page, path);
+  await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+}
+
+// Phones keep the top bar Preferences summary off screen; the account menu opens the same panel.
+async function setLanguage(page, code) {
+  const preferences = page.locator("[data-preferences]");
+  if ((await preferences.getAttribute("open")) === null) {
+    if (page.viewportSize().width < 768) {
+      await page.locator('[data-menu-toggle][aria-controls="user-menu-popup"]').click();
+      await page.locator("[data-preferences-open]").click();
+    } else {
+      await preferences.locator("summary").click();
+    }
+  }
+  await page.locator("#language-select").selectOption(code);
+  await page.locator(".language-selector button[type=submit]").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", code);
 }
 
 // Sectioned forms show one section at a time; open the one holding `field` from the form menu.
@@ -123,5 +141,6 @@ module.exports = {
   paginatedResults,
   resetSession,
   reveal,
+  setLanguage,
   showInstitutionalContext,
 };

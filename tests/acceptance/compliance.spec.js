@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { csrfToken, endsWith, expectPage, login, resetSession } = require("./helpers");
+const { csrfToken, endsWith, expectManagementHome, expectPage, login, resetSession } = require("./helpers");
 
 test.use({ actionTimeout: 10000 });
 
@@ -14,7 +14,7 @@ function day(offset = 0) {
 async function session(page, user) {
   await resetSession(page);
   await login(page, user);
-  await expectPage(page, "/manage/tasks/");
+  await expectManagementHome(page, { overview: user === "hugo.auditor" ? "governance" : "" });
 }
 async function list(page, resource) {
   const items = [];
@@ -96,7 +96,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await mutate(page, "post", `baselines/${baselineId}/activate/`, {}, 400);
   await page.reload();
   const defaults = page.locator(`form${endsWith("action", "/defaults/")}`);
-  await defaults.locator('[name="owner"]').selectOption({ label: "bruno.governanca" });
+  await defaults.locator('[name="owner"]').selectOption({ label: "Bruno Governanca (bruno.governanca)" });
   await defaults.locator('[name="target_maturity"]').fill("3");
   await defaults.getByRole("button", { name: "Apply to all" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confirm default RASCI and configuration");
@@ -222,7 +222,8 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await expect(page.locator(".content-heading")).toContainText("In review");
   await session(page, "carla.conformidade");
   await page.goto(url);
-  await page.locator(`form${endsWith("action", `/diligence-extensions/${extension.id}/approve/`)}`).getByRole("button", { name: "Approve", exact: true }).click();
+  // One form decides the extension: Reject is its action and Approve overrides it with formaction.
+  await page.locator(`form[action*="/diligence-extensions/${extension.id}/"]`).getByRole("button", { name: "Approve", exact: true }).click();
   await submitForm(page, `form[action*="/diligence-responses/"]${endsWith("action", "/return/")}`, { notes: "Detail the sample" }, "Return");
   await expect(page.locator(".content-heading")).toContainText("In attendance");
   await session(page, "diego.arquiteto");
@@ -230,7 +231,8 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "Final version: ten records examined" }, "Submit to revision of the 2nd row");
   await session(page, "carla.conformidade");
   await page.goto(url);
-  await page.locator(`form[action*="/diligence-responses/"]${endsWith("action", "/approve/")}`).getByRole("button", { name: "Approve", exact: true }).click();
+  // The review form posts Return by default; Approve overrides it with formaction.
+  await page.locator(`form[action*="/diligence-responses/"]${endsWith("action", "/return/")}`).getByRole("button", { name: "Approve", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/send/")}`, { delivery_reference: "FILING-ACCEPTANCE" }, "Register external upload");
   await expect(page.locator(".content-heading")).toContainText("Answered");
   await submitForm(page, `form${endsWith("action", "/close/")}`, { notes: "Receipt confirmed by the auditors" }, "Close diligence");

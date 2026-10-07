@@ -591,7 +591,7 @@ def eligible_risk_owners(unit_id=None, *, any_unit=False):
         get_user_model()
         .objects.filter(is_active=True, pk__in=holders("update", update_scope))
         .filter(pk__in=holders("read", read_scope))
-        .order_by("username")
+        .order_by("first_name", "last_name", "username")
     )
 
 

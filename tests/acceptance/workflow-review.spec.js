@@ -13,7 +13,7 @@ test("risk acceptance requires rationale and validity and records the assessment
   const field = name => reveal(page.locator(`#id_${name}`));
   await page.locator('[name="category"]').selectOption({ label: "ICT service continuity" });
   await (await field("unit")).selectOption({ label: TIC });
-  await (await field("owner")).selectOption({ label: "Acceptance Operator" });
+  await (await field("owner")).selectOption({ label: "Acceptance Operator (operator.local)" });
   for (const name of ["probability", "impact", "residual_probability", "residual_impact"]) {
     await (await field(name)).fill("2");
   }

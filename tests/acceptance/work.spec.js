@@ -79,7 +79,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.getByLabel(/Code/).fill(`REV-${suffix}`);
   await page.getByLabel(/Title/).fill(projectTitle);
   await page.getByLabel(/Description/).fill("Delivery with verified acceptance.");
-  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "Acceptance Operator" });
+  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "Acceptance Operator (operator.local)" });
   await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Information and Communication Technology" });
   const service = page.locator('[data-catalog-kind="services"]').filter({ hasText: "Citizen Service Portal" });
   await (await reveal(service)).locator('[data-item-only]').check();
@@ -93,7 +93,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const planningIssues = page.locator("#project-activation-issues");
   await expect(planningIssues).toContainText("A planning manager can link this project");
   await expect(planningIssues.getByRole("link", { name: "Fix", exact: true })).toHaveAttribute(
-    "href", /^\/manage\/management\/planning\/(?:\?|$)/,
+    "href", /^\/manage\/management\/strategy\/(?:\?|$)/,
   );
   await expect(page.getByRole("button", { name: "Start Project", exact: true })).toBeDisabled();
   await resetSession(page);
@@ -112,7 +112,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
   await page.getByLabel(/Title/).fill(taskTitle);
-  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "Acceptance Operator" });
+  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "Acceptance Operator (operator.local)" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();
@@ -121,8 +121,9 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await expect(await openTransitions()).toContainText("Complete all items in the checklist.");
   await expect(transitionForm("DONE")).toHaveCount(0);
   await page.goto(`${projectUrl}edit/`);
-  await page.locator('form[action*="/complete/"] button').click();
-  await expect(page.getByRole("alert")).toContainText("Close all tasks");
+  // Open tasks are listed as blockers and keep the conclusion disabled.
+  await expect(page.locator("#project-close-issues")).toContainText(`Close the task: ${taskTitle}`);
+  await expect(page.locator('form[action*="/complete/"] button')).toBeDisabled();
   await page.goto(taskUrl);
   await transition("IN_PROGRESS");
   await transition("BLOCKED", "Waiting for environment access");

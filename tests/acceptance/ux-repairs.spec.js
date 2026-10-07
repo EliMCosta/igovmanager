@@ -1,21 +1,11 @@
 const { expect, test } = require('@playwright/test');
-const { login } = require('./helpers');
-
-async function language(page, code) {
-  await page.locator('[data-preferences] summary').click();
-  await page.locator('#language-select').selectOption(code);
-  await page.locator('.language-selector button[type=submit]').click();
-  await expect(page.locator('html')).toHaveAttribute('lang', code);
-}
+const { login, setLanguage: language } = require('./helpers');
 
 // The language choice is saved on bruno's profile; restore it so later specs keep English.
 test.afterEach(async ({ page }) => {
   const preferences = page.locator('[data-preferences]');
   if (!(await preferences.count())) return;
-  if ((await preferences.getAttribute('open')) === null) await preferences.locator('summary').click();
-  await page.locator('#language-select').selectOption('en');
-  await page.locator('.language-selector button[type=submit]').click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await language(page, 'en');
 });
 
 test('Enter submits public search and login', async ({ page }) => {
@@ -87,7 +77,8 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   await login(page, 'bruno.governanca');
   await language(page, 'en');
   await page.goto('/manage/management/strategy/');
-  await page.locator('main a.ui-chip[href*="/management/strategy/plans/"]').first().click();
+  // The consolidated plan is the one with approved monitoring periods; other cycles may be listed first.
+  await page.locator('main').getByRole('link', { name: /consolidat|consolidad/i }).first().click();
   const period = page.locator('main a[href*="/planning/monitoring/"]').first();
   await period.click();
   await expect(page).toHaveURL(/plan=/);

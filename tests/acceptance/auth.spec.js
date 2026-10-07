@@ -115,7 +115,11 @@ for (const [username, target, heading] of directoryPersonas) {
     page,
   }) => {
     await login(page, username);
-    await expectManagementHome(page, { settings: username === "ana.admin" });
+    // The auditor reads across areas without working tasks, so it starts at an overview.
+    await expectManagementHome(page, {
+      settings: username === "ana.admin",
+      overview: username === "hugo.auditor" ? "governance" : "",
+    });
     const response = await page.goto(target);
     expect(response.status()).toBe(200);
     await expect(

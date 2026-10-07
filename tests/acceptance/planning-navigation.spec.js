@@ -14,7 +14,8 @@ for (const width of [1440, 390]) {
     const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
     await page.screenshot({ path: `artifacts/tests/acceptance/planning-cycles-${width}.png`, fullPage: true });
-    const plan = page.locator('main a.ui-chip[href*="/management/strategy/plans/"]').first();
+    // Other cycles may list their plans first; this journey checks the consolidated plan.
+    const plan = page.locator('main').getByRole('link', { name: /consolidat|consolidad/i }).first();
     await expect(plan).toBeVisible();
     await plan.click();
     await expect(page.getByText("Consolidated plan: strategy and tactics share this document and its period.", { exact: false })).toBeVisible();

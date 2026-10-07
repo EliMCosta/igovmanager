@@ -301,7 +301,7 @@
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
     "governance/management_views/risks.py#risk_policy_edit": "8114808601e20fc84d140c99bf32a029b0161f5e9450af9ab3a127a4c2d3df94",
-    "governance/services/risks.py": "b320f55cc0d48b019732317219c6bb1a015e5b82b37ee479aa3c9eb2075c1d09",
+    "governance/services/risks.py": "b1ed2afc98c7289737a7289c40779ae29deb6d948aca77d14497a90ce8a99b52",
     "governance/services/risks.py#approve_risk_policy": "08b6b0ab46f410fbc1cbcb4f803af4089dde089661613c4677a7b08243e838f1",
     "governance/services/risks.py#assess_risk": "5c8e0c32ab20a19d9cdadf11984a8d95efb19b2ba5e26b0dda8955a3cf501ffe",
     "governance/services/risks.py#record_risk_snapshot": "d08ef9f05aa8205a51103bdf2d9aa23f25a3fb7a425653e48ef181f00aa0f5ef"
