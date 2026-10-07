@@ -72,7 +72,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.locator('[name="has_deviation"]').check();
     await page.locator('.form-actions-sticky button[type="submit"]').click();
     await page.getByRole('link', { name: 'Set correction or improvement', exact: true }).click();
-    await save({ description: 'Adjust the configuration and repeat the test', owner: data.manager, due_date: data.due });
+    await save({ description: 'Adjust the configuration and repeat the test', owner: data.improvementOwner, due_date: data.due });
     await expect(page.getByText('Adjust the configuration and repeat the test', { exact: true })).toBeVisible();
     await page.screenshot({ path: '/artifacts/pdca-desktop.png', fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });

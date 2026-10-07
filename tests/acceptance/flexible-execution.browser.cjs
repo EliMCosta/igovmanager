@@ -47,11 +47,14 @@ const data = JSON.parse(fs.readFileSync(0,'utf8'));
   for (const [name,value] of Object.entries({title:'Browser routine',description:'Routine created through the form', 'schedule-start_date':data.today,'schedule-effective_from':data.today})) await page.locator(`[name="${name}"]`).fill(value);
   for (const [name,value] of Object.entries({unit:data.unit,owner:data.actor,assignee:data.actor,'schedule-frequency':'DAILY'})) await page.locator(`[name="${name}"]`).selectOption(value);
   await page.locator('[name="schedule-frequency"]').selectOption('WEEKLY');
+  // A weekly routine with no day ticked repeats on its start weekday; the end date before the start is the error.
   for(const checkbox of await page.locator('[name="schedule-weekdays"]').all()) await checkbox.uncheck();
+  await page.locator('[name="schedule-end_date"]').fill(new Date(Date.parse(data.today)-864e5).toISOString().slice(0,10));
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.locator('.error-summary')).toBeVisible();
+  await expect(page.locator('.error-summary')).toContainText('The end cannot precede the beginning.');
   await expect(page.locator('[name="title"]')).toHaveValue('Browser routine');
-  await page.locator('[name="schedule-frequency"]').selectOption('DAILY');
+  await page.locator('[name="schedule-end_date"]').fill('');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Browser routine',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Calendar preview',exact:true})).toBeVisible();

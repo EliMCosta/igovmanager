@@ -29,7 +29,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
-def test_browser_pdca_journey(planning_case, catalog_factory, live_server, client):
+def test_browser_pdca_journey(planning_case, catalog_factory, live_server, client, user_factory):
     import json
     import os
     import subprocess
@@ -39,6 +39,8 @@ def test_browser_pdca_journey(planning_case, catalog_factory, live_server, clien
     manager, approver, cycle, _, _, revision, action = planning_case
     release, control, _ = catalog_factory()
     program = ComplianceProgram.objects.create(code="BROWSER-PDCA", name="Program planned in the browser")
+    # People pickers leave superusers out; the correction goes to an ordinary user.
+    improvement_owner = user_factory(username="pdca-improvement-owner")
     client.force_login(manager)
     approver_client = Client()
     approver_client.force_login(approver)
@@ -48,6 +50,7 @@ def test_browser_pdca_journey(planning_case, catalog_factory, live_server, clien
         "approverSession": approver_client.session.session_key,
         "manager": str(manager.pk),
         "approver": str(approver.pk),
+        "improvementOwner": str(improvement_owner.pk),
         "program": str(program.pk),
         "release": str(release.pk),
         "action": str(action.pk),
@@ -88,4 +91,4 @@ def test_browser_pdca_journey(planning_case, catalog_factory, live_server, clien
     revision.refresh_from_db()
     assert revision.state == "APPROVED"
     assert program.baselines.get().state == "ACTIVE"
-    assert m.PlanningImprovement.objects.filter(review__action=action).exists()
+    assert m.PlanningImprovement.objects.filter(review__action=action, owner=improvement_owner).exists()

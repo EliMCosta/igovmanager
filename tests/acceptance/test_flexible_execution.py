@@ -14,7 +14,7 @@ from tests.support.project_workspace import project_setup as project_setup
 from tests.support.work import grant_work_management
 from work import routines
 from work.execution import link_execution
-from work.models import PlanningActionProjectLink
+from work.models import PlanningActionProjectLink, RoutineSchedule
 
 
 @pytest.mark.browser
@@ -144,3 +144,5 @@ def test_flexible_execution_browser(project_setup, unit, live_server, client, us
     assert result.returncode == 0, result.stdout + result.stderr
     editable_action.refresh_from_db()
     assert editable_action.objective_id and not editable_action.operational_objective_id
+    schedule = RoutineSchedule.objects.get(routine__title="Browser routine")
+    assert (schedule.frequency, schedule.weekdays) == ("WEEKLY", [today.weekday()])

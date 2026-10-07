@@ -42,6 +42,8 @@ def test_navigation_context_in_all_browsers(
     _revision(consolidated.plans.get(), foundation, manager, predecessor=historical)
     assessment = institutional_grc.failed_assessment(grc_case)
     finding = assessment.findings.get()
+    # Only the finding owner decides its destination.
+    type(finding).objects.filter(pk=finding.pk).update(owner=manager)
     client.force_login(manager)
     edit = reverse("management:planning-cycle-edit", args=[cycle.pk])
     form = client.get(edit).context["form"]

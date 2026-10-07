@@ -114,11 +114,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.getByRole('button',{name:'Open Collection',exact:true}).click();
       await link('New Need');
       await save({code:'NEC-BROWSER',unit:data.unit,category:'SERVICE',title:'Service availability',description:'Reduce outages',justification:'Services essential to the public',expected_outcome:'Higher availability',visibility:'PUBLIC'});
-      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
-      await page.getByRole('button',{name:'Send Need',exact:true}).click();
+      // A need is linked to an organizational objective before it is sent.
       await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
       await link('Link organizational goal');
       await save({institutional_objective_version:data.oei,rationale:'Contribute to institutional continuity',visibility:'PUBLIC'});
+      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await page.getByRole('button',{name:'Send Need',exact:true}).click();
       await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
       await page.getByRole('button',{name:'Accept in Inventory',exact:true}).click();
       await link('Add criterion');await save({code:'VALOR',name:'Public value',description:'Institutional benefit',weight:'100',visibility:'PUBLIC'});
@@ -234,7 +235,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await area('Plan');await section('Actions and delivery');await page.locator('#group-action summary').first().click();await link('Action execution');await link('Create project from action');await save({code:data.code+'-PROJ'});
     await expect(page.getByRole('heading',{name:'Links with IT planning'})).toBeVisible();
     await page.getByRole('link',{name:'ACAO-BROWSER — Deploy redundancy',exact:true}).click();
-    await area('Monitoring');await page.locator('a.version-row').first().click();
+    await area('Monitoring');await page.locator('a.version-row').last().click();
     const periodUrl = page.url();
     // Budget execution comes from the finance ledger; periods no longer take manual budget reports.
     for(const name of ['Indicators','Objectives','Actions','Staff']) {

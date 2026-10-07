@@ -139,6 +139,10 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
     assert result.returncode == 0, result.stdout + result.stderr
     cycle = PlanningCycle.objects.get(code=payload["code"])
     _record_ledger_execution(cycle, payload["unit"], today)
+    # A period closes only after it ends: end the first quarter today instead of waiting for it.
+    ICTPlanRevision.objects.get(
+        plan__cycle=cycle, plan__kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED"
+    ).monitoring_periods.filter(period_start=today).update(period_end=today)
     payload.update(stage="monitoring", **json.loads(result.stdout.strip().splitlines()[-1]))
     result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
