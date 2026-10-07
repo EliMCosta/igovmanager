@@ -30,6 +30,8 @@ test('catalog items own their version navigation and the global index is read-on
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({path: testInfo.outputPath(`catalog-versions-${width}.png`), fullPage: true});
   }
+  // Back to desktop, where the language selector lives in the top bar (phones reach it from the account menu).
+  await page.setViewportSize({width: 1280, height: 900});
   await page.getByRole('link', {name: '2.0.0', exact: true}).focus();
   await expect(page.getByRole('link', {name: '2.0.0', exact: true})).toBeFocused();
   await page.keyboard.press('Enter');

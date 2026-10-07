@@ -104,7 +104,8 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await reveal(page.locator('#id_planned_end'));
   await page.locator('#id_planned_end').fill(extendedEnd);
   await page.getByRole('button', {name:'Save', exact:true}).click();
-  await expect(page.getByRole('heading', {level:1})).toContainText('PRG-');
+  // The heading names the program; its generated code sits in the eyebrow above it.
+  await expect(page.locator('.page-header-eyebrow')).toContainText('PRG-');
   const groupURL = page.url();
   const groupID = new URL(groupURL).pathname.split('/').filter(Boolean).at(-1);
   await expect(page.locator(`#ppm-child option[value="project:${fixture.projects[0]}"]`)).toHaveCount(0);
