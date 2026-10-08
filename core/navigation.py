@@ -100,7 +100,7 @@ SECTION_ICONS = {
 }
 
 AREAS = {
-    "compliance": (gettext_lazy("Compliance"), "compliance:program-list"),
+    "compliance": (gettext_lazy("Compliance"), "compliance:dashboard"),
 }
 
 BRANCHES = {
@@ -187,7 +187,7 @@ ITEMS = {
     "compliance": NavigationItem(
         "compliance",
         gettext_lazy("Compliance"),
-        "compliance:program-list",
+        "compliance:dashboard",
         "management",
         "compliance",
         icon="check-circle",
@@ -315,10 +315,24 @@ ITEMS = {
     ),
     "help": NavigationItem("help", gettext_lazy("Help"), "management:help"),
     "my-access": NavigationItem("my-access", gettext_lazy("My access"), "management:my-access"),
+    "compliance-dashboard": NavigationItem(
+        "compliance-dashboard",
+        gettext_lazy("Dashboard"),
+        "compliance:dashboard",
+        "management",
+        "compliance",
+    ),
     "compliance-programs": NavigationItem(
         "compliance-programs",
         gettext_lazy("Programs and baselines"),
         "compliance:program-list",
+        "management",
+        "compliance",
+    ),
+    "compliance-exceptions": NavigationItem(
+        "compliance-exceptions",
+        gettext_lazy("Exceptions"),
+        "compliance:exception-list",
         "management",
         "compliance",
     ),
@@ -369,6 +383,14 @@ ITEMS = {
         "management",
         "compliance",
         "compliance-results",
+    ),
+    # Its module key predates the move from Operation › Exports; stored module settings keep it.
+    "compliance-reports": NavigationItem(
+        "compliance-reports",
+        gettext_lazy("Compliance reports"),
+        "compliance:report-list",
+        "management",
+        "compliance",
     ),
     "settings-overview": NavigationItem(
         "settings-overview", gettext_lazy("Overview"), "management:settings-overview", "settings"
@@ -438,6 +460,9 @@ READ_RULES = {
     + _read(_CODE.SETTINGS_UNITS_MANAGE, global_only=True)
     + _read(_CODE.SETTINGS_REFERENCE_DATA_MANAGE, action="update", global_only=True),
     "risks": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
+    "risk-program": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
+    "risk-reports": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
+    "risk-policies": _read(_CODE.GOVERNANCE_MANAGE),
     "indicators": _read(_CODE.INDICATORS_MANAGE, _CODE.INDICATORS_REVIEW),
     "changes": _read(_CODE.CHANGES_MANAGE, _CODE.CHANGES_REVIEW),
     "continuity": _read(_CODE.CONTINUITY_MANAGE, _CODE.CONTINUITY_REVIEW),
@@ -484,7 +509,7 @@ READ_RULES = {
 }
 
 # Entries that open a sibling page when their own page is unreadable.
-NAVIGATION_FALLBACKS = {"exports": "compliance-reports", "products": "applications"}
+NAVIGATION_FALLBACKS = {"products": "applications"}
 
 
 def _allow_all(capability, action, global_only):
@@ -661,8 +686,10 @@ def sidebar_navigation(state, *, compliance_access, allows=_allow_all, availabil
     return sections
 
 
-def command_palette_destinations(sections, *, show_settings: bool, pinned=()) -> list[dict[str, str]]:
-    """Flatten the permitted sidebar navigation into quick-navigation entries."""
+def command_palette_destinations(
+    sections, *, show_settings: bool, pinned=(), allows=_allow_all, availability=None
+) -> list[dict[str, str]]:
+    """Flatten the permitted sidebar navigation, and the tabs of its GRC areas, into quick-navigation entries."""
     destinations = []
     for item in pinned:
         destinations.append({"label": str(item["label"]), "url": item["url"], "section": ""})
@@ -675,6 +702,14 @@ def command_palette_destinations(sections, *, show_settings: bool, pinned=()) ->
                     "section": str(section["label"]),
                 }
             )
+            # The menu entry is only listed with compliance access, so its tabs may assume it.
+            tabs = [_local_link(key, active=False) for key in PALETTE_TABS.get(item["key"], ())]
+            for tab in _visible_links(tabs, allows=allows, availability=availability, compliance_access=True):
+                if tab["url"] == item["url"]:
+                    continue  # The menu entry already opens it (the compliance dashboard).
+                destinations.append(
+                    {"label": str(tab["label"]), "url": tab["url"], "section": str(item["label"])}
+                )
     if show_settings:
         destinations.append(
             {
@@ -709,9 +744,13 @@ HELP_ANCHORS = {
 }
 
 LOCAL_ITEMS = {
-    "compliance-reports": NavigationItem(
-        "compliance-reports", gettext_lazy("Compliance"), "compliance:report-list"
+    "risk-program": NavigationItem(
+        "risk-program", gettext_lazy("Organizational program"), "management:risk-program"
     ),
+    "risk-reports": NavigationItem(
+        "risk-reports", gettext_lazy("Periodic reports"), "management:grc-report-list"
+    ),
+    "risk-policies": NavigationItem("risk-policies", gettext_lazy("Policies"), "management:risk-policy-list"),
     "planning-objectives": NavigationItem(
         "planning-objectives", gettext_lazy("Strategic IT objectives"), "management:objective-list"
     ),
@@ -724,6 +763,13 @@ LOCAL_ITEMS = {
     "publication-sources": NavigationItem(
         "publication-sources", gettext_lazy("Prepare content"), "management:publication-source-list"
     ),
+}
+
+RISK_TABS = ("risk-program", "risk-reports", "risk-policies")
+# Tabs the quick navigation lists under their menu entry.
+PALETTE_TABS = {
+    "compliance": tuple(key for key, entry in ITEMS.items() if entry.area == "compliance" and not entry.icon),
+    "risks": RISK_TABS,
 }
 
 
@@ -747,19 +793,21 @@ def _local_link(
     }
 
 
-def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> dict[str, object]:
+def _local_navigation(state: dict[str, object]) -> dict[str, object]:
     item = str(state["item"])
     local_item = str(state["local_item"])
     area = str(state["area"])
     branch = str(state["branch"])
 
-    if item == "exports":
-        primary = [
-            _local_link("exports", label=gettext("Exports"), active=local_item == "exports"),
-        ]
-        if compliance_access:
-            primary.append(_local_link("compliance-reports", active=local_item == "compliance-reports"))
-        return {"label": ITEMS[item].label, "primary": primary if len(primary) > 1 else [], "secondary": []}
+    if item == "risks":
+        return {
+            "label": ITEMS[item].label,
+            "primary": [
+                _local_link("risks", label=gettext("Risk register"), active=local_item == "risks"),
+                *(_local_link(key, active=local_item == key) for key in RISK_TABS),
+            ],
+            "secondary": [],
+        }
 
     if item == "planning":
         return {
@@ -781,11 +829,18 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
         local_labels = {
             "compliance-external-audits": gettext("Audits"),
         }
-        secondary = [
-            _local_link(entry.key, label=local_labels.get(entry.key), active=local_item == entry.key)
-            for entry in ITEMS.values()
-            if entry.area == area and entry.branch == branch and branch
-        ]
+        # Exceptions belong to the programs: they share its tab, as each branch shares one.
+        programs = ("compliance-programs", "compliance-exceptions")
+        group = (
+            programs
+            if local_item in programs
+            else [
+                entry.key
+                for entry in ITEMS.values()
+                if entry.area == area and entry.branch == branch and branch
+            ]
+        )
+        secondary = [_local_link(key, label=local_labels.get(key), active=local_item == key) for key in group]
         if len(secondary) < 2:
             secondary = []
         branch_items = {
@@ -794,10 +849,12 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
             "compliance-results": "compliance-findings",
         }
         primary = [
+            _local_link("compliance-dashboard", active=local_item == "compliance-dashboard"),
             _local_link(
                 "compliance-programs",
                 label=gettext("Programs"),
-                active=local_item == "compliance-programs",
+                active=local_item in programs,
+                mobile_current=local_item in programs and not secondary,
             ),
         ]
         for key, item_key in branch_items.items():
@@ -810,6 +867,11 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
                     mobile_current=branch == key and not secondary,
                 )
             )
+        primary.append(
+            _local_link(
+                "compliance-reports", label=gettext("Reports"), active=local_item == "compliance-reports"
+            )
+        )
         return {"label": AREAS[area][0], "primary": primary, "secondary": secondary}
 
     if item in {"products", "applications", "configuration-items"}:
@@ -1034,36 +1096,41 @@ def management_navigation_state(
     if getattr(request, "catalog_breadcrumbs", None):
         breadcrumbs = breadcrumbs[:-1] + request.catalog_breadcrumbs
     state["breadcrumbs"] = breadcrumbs
-    state["local_navigation"] = _local_navigation(state, compliance_access=compliance_access)
+    state["local_navigation"] = _local_navigation(state)
     if item.key == "architecture":
         state["breadcrumbs"], state["local_navigation"] = _architecture_navigation(
             request, resolver_match, breadcrumbs
         )
     local = state["local_navigation"]
+    availability = getattr(request, "module_availability", None)
     for level in ("primary", "secondary"):
         if level in local:
-            local[level] = [link for link in local[level] if navigation_readable(link["key"], allows)]
-    availability = getattr(request, "module_availability", None)
-    if availability is not None:
-        from core.module_access import MODULES
-
-        for level in ("primary", "secondary"):
-            visible = []
-            for link in local.get(level, []):
-                key = {
-                    "exports": "exports-contracts",
-                    "contracts": "contracts-register",
-                    "publications": "publications-register",
-                }.get(link["key"], link["key"])
-                url = (
-                    availability.destination(key, compliance_access=compliance_access)
-                    if key in MODULES
-                    else link["url"]
-                )
-                if url and availability.url_enabled(url):
-                    visible.append({**link, "url": url})
-            local[level] = visible
+            local[level] = _visible_links(
+                local[level], allows=allows, availability=availability, compliance_access=compliance_access
+            )
     return state
+
+
+def _visible_links(links, *, allows, availability, compliance_access):
+    """The links the reader may open, pointing at the first enabled module page of each."""
+    links = [link for link in links if navigation_readable(link["key"], allows)]
+    if availability is None:
+        return links
+    from core.module_access import MODULES
+
+    visible = []
+    for link in links:
+        key = {"contracts": "contracts-register", "publications": "publications-register"}.get(
+            link["key"], link["key"]
+        )
+        url = (
+            availability.destination(key, compliance_access=compliance_access)
+            if key in MODULES
+            else link["url"]
+        )
+        if url and availability.url_enabled(url):
+            visible.append({**link, "url": url})
+    return visible
 
 
 def compatible_scope_filter(request, path, key, values, scope):

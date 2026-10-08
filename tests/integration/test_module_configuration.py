@@ -320,7 +320,15 @@ def test_tasks_stay_disableable_and_leave_the_sidebar_when_turned_off():
 
 
 def test_navigation_chooses_available_submenu_and_omits_empty_branches():
-    availability = ModuleAvailability(["compliance-programs", "compliance-campaigns", "contracts-register"])
+    availability = ModuleAvailability(
+        [
+            "compliance-dashboard",
+            "compliance-programs",
+            "compliance-exceptions",
+            "compliance-campaigns",
+            "contracts-register",
+        ]
+    )
     state = {"item": "", "area": "", "section": ""}
     sections = sidebar_navigation(state, compliance_access=True, availability=availability)
     links = {item["key"]: item["url"] for section in sections for item in section["items"]}

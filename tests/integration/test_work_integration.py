@@ -986,6 +986,63 @@ def test_responsibility_task_describes_the_source_and_keeps_its_status_apart(cli
     assert "Status at source" not in content
 
 
+def _change_task(owner, unit, *, description):
+    from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
+
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference=f"SYNC-{description or 'BLANK'}"[:40],
+        title="Change under synchronization",
+        description=description,
+        unit=unit,
+        change_type=ReferenceValue.objects.get(kind=ReferenceValueKind.CHANGE_TYPE, code="NORMAL"),
+        owner=owner,
+        requester=owner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    return Task.objects.get(source_type="governance", source_object_id=str(change.pk))
+
+
+@pytest.mark.django_db
+def test_responsibility_task_without_source_description_does_not_repeat_the_status(unit, user_factory):
+    task = _change_task(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), unit, description="")
+
+    assert task.description == ""
+    assert task.source_snapshot["state"]
+
+
+@pytest.mark.django_db
+def test_source_completed_task_hides_time_checklist_and_attachments(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
+    task = _change_task(owner, unit, description="Replace the edge firewall")
+    client.force_login(owner)
+
+    content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+
+    assert "Open at source" in content
+    for hidden in ("Log time", "Checklist", "Private attachments"):
+        assert hidden not in content
+
+
+@pytest.mark.django_db
+def test_resynchronizing_in_another_language_adds_no_activity(unit, user_factory):
+    from django.utils import translation
+
+    from work.models import TaskActivity
+    from work.reconciliation import reconcile_responsibilities
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    task = _change_task(owner, unit, description="Replace the edge firewall")
+    for language in ("pt-br", "es", "en"):
+        with translation.override(language):
+            assert reconcile_responsibilities({owner.pk})["failures"] == 0
+
+    assert not TaskActivity.objects.filter(task=task, event_type="SOURCE_UPDATED").exists()
+
+
 def test_every_grc_pending_type_has_adapter():
     from governance.services.grc_work import PENDING
     from work.adapters import get_adapter

@@ -26,7 +26,10 @@ from .permissions import (
 MANAGEMENT_UNIT_SCOPE_SESSION_KEY = "management_unit_scope"
 SCOPE_MODE_SESSION_KEY = "management_unit_scope_mode"
 SCOPE_PARAMETERS = ("scope_unit", "scope_mode", "scope_content")
-UNIT_SCOPE_EXEMPT_ITEMS = frozenset({"pages", "imports", "jobs", "audit", "notifications", "exports"})
+# Compliance reports left Operation › Exports for the compliance area and keep its scope exemption.
+UNIT_SCOPE_EXEMPT_ITEMS = frozenset(
+    {"pages", "imports", "jobs", "audit", "notifications", "exports", "compliance-reports"}
+)
 UNIT_SCOPE_EXEMPT_ROUTES = frozenset(
     {
         ("management", "risk-policy-list"),

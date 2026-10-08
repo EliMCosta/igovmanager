@@ -1001,7 +1001,8 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             for item in (task.project.task_fields.all() if task.project_id else [])
             if (value := task.custom_values.get(item.key)) not in (None, "", [])
         ],
-        "can_log_time": can_log_time(request.user, task),
+        # Work driven by its source is done there: hours, checklist and attachments stay off here.
+        "can_log_time": not task.completion_managed_by_source and can_log_time(request.user, task),
         "time_entry_form": TimeEntryForm(initial={"spent_on": timezone.localdate()}),
         "comment_form": CommentForm(),
         "attachment_form": AttachmentForm(),
@@ -1014,6 +1015,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         )
         and (task.assignee_id == request.user.pk or can_manage_task(request.user, task)),
         "can_create_content": not task.is_terminal
+        and not task.completion_managed_by_source
         and has_action_capability(
             request.user,
             CapabilityCode.TASKS_MANAGE,

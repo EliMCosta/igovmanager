@@ -176,7 +176,7 @@
       </form>{% endmodule_link %}{% endif %}
     </section>{% endif %}
 
-    <section class="panel">
+    {% if checklist_total or not task.completion_managed_by_source %}<section class="panel">
       <div class="panel-heading">
         <h2>{% translate "Checklist" %}</h2>
         <span class="ui-badge ui-tone-secondary">{% blocktranslate with value0=checklist_done value1=checklist_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</span>
@@ -204,9 +204,9 @@
         </div>{% endif %}
       </li>{% empty %}<li class="ui-list-item text-muted">{% translate "No items." %}</li>{% endfor %}</ul>
       {% if can_create_content %}{% module_link "management:task-checklist-add" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-checklist-add' task.pk %}{% endscope_link %}" class="flex gap-2">{% csrf_token %}{{ checklist_form.title }}<button class="ui-button ui-button-secondary" type="submit">{% translate "Add" %}</button></form>{% endmodule_link %}{% endif %}
-    </section>
+    </section>{% endif %}
 
-    <section class="panel">
+    {% if task_level_attachments or not task.completion_managed_by_source %}<section class="panel">
       <div class="panel-heading"><h2>{% translate "Private attachments" %}</h2></div>
       <ul class="ui-list ui-list-flush mb-4">
         {% for attachment in task_level_attachments %}{% if attachment.available %}<li class="ui-list-item flex justify-between items-center"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span>{% module_link "management:task-attachment-download" hide %}<a class="ui-button ui-button-small ui-button-secondary"
@@ -219,7 +219,7 @@
             data-confirm="{% translate "Remove this attachment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</span></li>{% endif %}{% empty %}<li class="ui-list-item text-muted">{% translate "No attachments." %}</li>{% endfor %}
       </ul>
       {% if can_create_content %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2">{% csrf_token %}{{ attachment_form.file }}<button class="ui-button ui-button-secondary" type="submit">{% translate "Attach" %}</button></form>{% endmodule_link %}{% endif %}
-    </section>
+    </section>{% endif %}
 
     <section class="panel">
       <div class="panel-heading"><h2>{% translate "Comments" %}</h2></div>

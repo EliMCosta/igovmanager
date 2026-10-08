@@ -84,7 +84,8 @@ def test_compliance_uses_one_navigation_entry(route_name, kwargs):
     sidebar = _sidebar(body)
 
     assert sidebar.count('aria-current="page"') == 1
-    assert f'<a class="active" aria-current="page" href="{reverse("compliance:program-list")}">' in sidebar
+    # The compliance menu entry opens the compliance dashboard.
+    assert f'<a class="active" aria-current="page" href="{reverse("compliance:dashboard")}">' in sidebar
     assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 1
     assert '<span class="sidebar-label">Management</span>' in sidebar
     assert "<span>Compliance</span>" in sidebar
@@ -232,14 +233,17 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
         extra={"test": test, "finding": finding},
     )
     label, destination = (
-        ("Programs", "compliance:program-list")
+        ("Programs and baselines", "compliance:program-list")
         if route == "test-revisions"
         else ("Findings", "compliance:finding-list")
     )
     desktop = body.index('<div class="module-navigation-desktop">')
     mobile = body.index('<details class="module-navigation-mobile">', desktop)
-    for navigation in (body[desktop:mobile], body[mobile : body.index("</details>", mobile)]):
-        assert navigation.count('aria-current="page"') == 1
+    desktop, mobile = body[desktop:mobile], body[mobile : body.index("</details>", mobile)]
+    # One current link per row: the Programs tab and, on program pages, its group row.
+    assert desktop.count('aria-current="page"') == desktop.count('<nav class="module-navigation-row')
+    assert mobile.count('aria-current="page"') == 1
+    for navigation in (desktop, mobile):
         assert f'class="active" aria-current="page" href="{reverse(destination)}">{label}</a>' in navigation
     breadcrumbs = _breadcrumbs(body)
     if route == "test-revisions":
@@ -284,80 +288,100 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
         ) in navigation
     for label in ("Exports", "Audits", "Reports received"):
         assert f">{label}</a>" not in desktop
-    assert reverse("compliance:report-list") not in desktop
 
 
 @pytest.mark.parametrize(
-    ("route_name", "kwargs", "tab", "destination"),
+    ("route_name", "kwargs"),
     [
-        ("management:export-list", None, "Exports", "management:export-list"),
-        ("management:export-detail", {"pk": uuid4()}, "Exports", "management:export-list"),
-        ("management:export-download", {"pk": uuid4()}, "Exports", "management:export-list"),
-        ("compliance:report-list", None, "Compliance", "compliance:report-list"),
-        ("compliance:report-request", {"program_pk": uuid4()}, "Compliance", "compliance:report-list"),
-        ("compliance:report-download", {"pk": uuid4()}, "Compliance", "compliance:report-list"),
+        ("management:export-list", None),
+        ("management:export-detail", {"pk": uuid4()}),
+        ("management:export-download", {"pk": uuid4()}),
     ],
 )
-def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kwargs, tab, destination):
+def test_exports_keep_operation_navigation_without_compliance_tabs(route_name, kwargs):
     body = _render_management_base(route_name, kwargs=kwargs)
     sidebar = _sidebar(body)
     assert sidebar.count('aria-current="page"') == 1
     assert (f'<a class="active" aria-current="page" href="{reverse("management:export-list")}">') in sidebar
-    assert "<span>Exports and reports</span>" in sidebar
-    assert "Contract exports" not in sidebar
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
         r'<summary>.*?<span class="sidebar-label">Operation</span></summary>',
         sidebar,
     )
-
     breadcrumbs = _breadcrumbs(body)
     assert f'href="{reverse("management:operation-overview")}">Operation</a>' in breadcrumbs
     assert "Exports and reports" in breadcrumbs
-    assert "<span>Management</span>" not in breadcrumbs
-    assert "Findings" not in breadcrumbs
-    if route_name.endswith(("-list", "-request", "-detail")):
-        assert tab in breadcrumbs
-    if route_name == "compliance:report-request":
-        assert f'href="{reverse("compliance:report-list")}">Compliance</a>' in breadcrumbs
+    assert 'class="module-navigation"' not in body
+    assert reverse("compliance:report-list") not in body
 
-    desktop_start = body.index('<div class="module-navigation-desktop">')
-    mobile_start = body.index('<details class="module-navigation-mobile">', desktop_start)
-    for navigation in (
-        body[desktop_start:mobile_start],
-        body[mobile_start : body.index("</details>", mobile_start)],
-    ):
+
+@pytest.mark.parametrize(
+    ("route_name", "kwargs"),
+    [
+        ("compliance:report-list", None),
+        ("compliance:report-request", {"program_pk": uuid4()}),
+        ("compliance:report-download", {"pk": uuid4()}),
+    ],
+)
+def test_compliance_reports_stay_in_the_compliance_area(route_name, kwargs):
+    body = _render_management_base(route_name, kwargs=kwargs)
+    breadcrumbs = _breadcrumbs(body)
+    assert f'href="{reverse("compliance:dashboard")}">Compliance</a>' in breadcrumbs
+    assert "Compliance reports" in breadcrumbs
+    assert "Operation" not in breadcrumbs and "Exports and reports" not in breadcrumbs
+    desktop = body.index('<div class="module-navigation-desktop">')
+    mobile = body.index('<details class="module-navigation-mobile">', desktop)
+    for navigation in (body[desktop:mobile], body[mobile : body.index("</details>", mobile)]):
         assert navigation.count('aria-current="page"') == 1
-        assert (f'class="active" aria-current="page" href="{reverse(destination)}">{tab}</a>') in navigation
-        assert f'href="{reverse("management:export-list")}">Exports</a>' in navigation
-        assert f'href="{reverse("compliance:report-list")}">Compliance</a>' in navigation
-    assert f"<summary>Exports and reports: {tab}</summary>" in compact_html(body)
+        assert (
+            f'class="active" aria-current="page" href="{reverse("compliance:report-list")}">Reports</a>'
+            in (navigation)
+        )
+    assert f'<a class="active" aria-current="page" href="{reverse("compliance:dashboard")}">' in _sidebar(
+        body
+    )
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "role,can_access", [(Role.COMPLIANCE_MANAGER, True), (Role.SERVICE_ARCHITECT, False)]
 )
-def test_export_tabs_follow_compliance_access(client, user_factory, role, can_access):
+def test_compliance_reports_follow_compliance_access(client, user_factory, role, can_access):
     user = user_factory(role=role)
     RoleAssignment.objects.create(user=user, role=Role.CONTRACT_MANAGER, unit=None)
     client.force_login(user)
     response = client.get(reverse("management:export-list"))
     assert response.status_code == 200
-    assert '<h1 id="management-export-list-heading">Exports and reports</h1>' in response.content.decode()
-    navigation = response.context["management_navigation"]["local_navigation"]
-    assert [link["label"] for link in navigation["primary"]] == (
-        ["Exports", "Compliance"] if can_access else []
-    )
-    assert ('class="module-navigation"' in response.content.decode()) == can_access
-    assert (reverse("compliance:report-list") in response.content.decode()) == can_access
+    assert response.context["management_navigation"]["local_navigation"] == {}
 
     compliance = client.get(reverse("compliance:report-list"))
     assert compliance.status_code == (200 if can_access else 403)
     if can_access:
         assert (
-            '<h1 id="compliance-report-list-heading">Exports and reports</h1>' in compliance.content.decode()
+            '<h1 id="compliance-report-list-heading">Compliance reports</h1>' in compliance.content.decode()
         )
+
+
+@pytest.mark.parametrize(
+    ("route_name", "kwargs", "tab"),
+    [
+        ("management:risk-list", None, "management:risk-list"),
+        ("management:risk-detail", {"pk": uuid4()}, "management:risk-list"),
+        ("management:risk-program", None, "management:risk-program"),
+        ("management:grc-report-detail", {"pk": uuid4()}, "management:grc-report-list"),
+        ("management:risk-policy-create", None, "management:risk-policy-list"),
+    ],
+)
+def test_risk_pages_share_register_program_report_and_policy_tabs(route_name, kwargs, tab):
+    state = management_navigation_state(_request_for(route_name, kwargs=kwargs))
+    primary = state["local_navigation"]["primary"]
+    assert [str(link["label"]) for link in primary] == [
+        "Risk register",
+        "Organizational program",
+        "Periodic reports",
+        "Policies",
+    ]
+    assert [link["url"] for link in primary if link["active"]] == [reverse(tab)]
 
 
 def test_local_navigation_has_one_current_item_per_visible_navigation_row():

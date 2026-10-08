@@ -164,7 +164,8 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
                 source_object_id=object_id,
                 responsibility_key=key,
                 title=primary["title"],
-                description=primary["_source_description"] or primary["state"],
+                # The source status shows apart ("Status at source"); it is no description (GRC-15).
+                description=primary["_source_description"],
                 unit_id=primary.get("_unit_id"),
                 assignee_id=None if functional else assignee_id,
                 required_capability_id=required_capability_id,

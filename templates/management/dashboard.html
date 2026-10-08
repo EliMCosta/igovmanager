@@ -23,7 +23,7 @@
 {% if overview_section == 'management' %}
   {% include "management/_dashboard_planning.html" %}
   {% if compliance_dashboard %}
-  <details class="panel mb-4">
+  <details class="panel mb-4"{% if compliance_open %} open{% endif %}>
     <summary>{% translate "Compliance" %}</summary>
     <div class="mt-4">{% include "management/_dashboard_compliance.html" %}</div>
   </details>

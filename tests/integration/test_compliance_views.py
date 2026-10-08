@@ -115,8 +115,8 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     report_form = client.get(institutional_url(request_url))
     assert report_form.status_code == 200
     assert report_form.context["cancel_url"] == reverse("compliance:report-list")
-    assert report_form.context["management_navigation"]["item"] == "exports"
-    assert report_form.context["management_navigation"]["local_item"] == "compliance-reports"
+    assert report_form.context["management_navigation"]["item"] == "compliance-reports"
+    assert report_form.context["management_navigation"]["area"] == "compliance"
     submitted = client.post(request_url, {"format": ReportFormat.CSV, "campaign": campaign.pk})
     assert submitted.status_code == 302
     assert without_analysis(submitted.url) == reverse("compliance:report-list")

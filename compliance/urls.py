@@ -31,6 +31,7 @@ app_name = "compliance"
 compliance_path = partial(nav_path, namespace="compliance")
 
 urlpatterns = [
+    compliance_path("", views.dashboard, name="dashboard", item="compliance-dashboard"),
     compliance_path(
         "tests/<uuid:pk>/revisions/",
         review_views.test_revisions,
@@ -298,6 +299,13 @@ urlpatterns = [
         item="compliance-programs",
         label=gettext_lazy("New exception"),
         label_source="title",
+    ),
+    compliance_path(
+        "exceptions/",
+        views.exception_list,
+        name="exception-list",
+        item="compliance-exceptions",
+        list_destination=True,
     ),
     compliance_path(
         "exceptions/<uuid:pk>/revoke/",
@@ -1015,20 +1023,16 @@ urlpatterns = [
         "reports/",
         views.report_list,
         name="report-list",
-        item="exports",
-        label=gettext_lazy("Compliance"),
-        local_item="compliance-reports",
+        item="compliance-reports",
         list_destination=True,
     ),
     compliance_path(
         "programs/<uuid:program_pk>/reports/create/",
         views.report_request,
         name="report-request",
-        item="exports",
+        item="compliance-reports",
         label=gettext_lazy("New export"),
         label_source="title",
-        parents=((gettext_lazy("Compliance"), "compliance:report-list"),),
-        local_item="compliance-reports",
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Program"),
@@ -1042,7 +1046,6 @@ urlpatterns = [
         "reports/<uuid:pk>/download/",
         views.report_download,
         name="report-download",
-        item="exports",
-        local_item="compliance-reports",
+        item="compliance-reports",
     ),
 ]

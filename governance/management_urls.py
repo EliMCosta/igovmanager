@@ -694,6 +694,7 @@ urlpatterns = [
         grc_views.profile_edit,
         name="grc-profile-edit",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Configure Report Template"),
     ),
     nav_path(
@@ -701,6 +702,7 @@ urlpatterns = [
         grc_views.institutional_program,
         name="risk-program",
         item="risks",
+        local_item="risk-program",
         label=gettext_lazy("Organizational program"),
     ),
     nav_path(
@@ -729,6 +731,7 @@ urlpatterns = [
         grc_views.report_list,
         name="grc-report-list",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Periodic IT reports"),
         list_destination=True,
     ),
@@ -737,6 +740,7 @@ urlpatterns = [
         grc_views.report_edit,
         name="grc-report-create",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Prepare Report"),
     ),
     nav_path(
@@ -744,6 +748,7 @@ urlpatterns = [
         grc_views.report_detail,
         name="grc-report-detail",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Periodic report"),
     ),
     nav_path(
@@ -751,6 +756,7 @@ urlpatterns = [
         grc_views.report_edit,
         name="grc-report-edit",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Edit Report"),
     ),
     nav_path(
@@ -758,6 +764,7 @@ urlpatterns = [
         grc_views.report_download,
         name="grc-report-download",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Report file"),
     ),
     nav_path(
@@ -765,6 +772,7 @@ urlpatterns = [
         grc_views.report_action,
         name="grc-report-action",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Track report"),
     ),
     nav_path(
@@ -772,6 +780,7 @@ urlpatterns = [
         grc_views.correspondence_download,
         name="grc-correspondence-download",
         item="risks",
+        local_item="risk-reports",
         label=gettext_lazy("Communication document"),
     ),
     nav_path(
@@ -2512,6 +2521,7 @@ urlpatterns = [
         risks.risk_policy_list,
         name="risk-policy-list",
         item="risks",
+        local_item="risk-policies",
         label=gettext_lazy("Risk policies"),
         list_destination=True,
     ),
@@ -2520,6 +2530,7 @@ urlpatterns = [
         risks.risk_policy_edit,
         name="risk-policy-create",
         item="risks",
+        local_item="risk-policies",
         label=gettext_lazy("New policy"),
     ),
     nav_path(
@@ -2527,6 +2538,7 @@ urlpatterns = [
         risks.risk_policy_edit,
         name="risk-policy-edit",
         item="risks",
+        local_item="risk-policies",
         label=gettext_lazy("Edit Policy"),
     ),
     nav_path(
@@ -2534,6 +2546,7 @@ urlpatterns = [
         risks.risk_policy_approve,
         name="risk-policy-approve",
         item="risks",
+        local_item="risk-policies",
         label=gettext_lazy("Approve policy"),
     ),
     nav_path(

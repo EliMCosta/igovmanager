@@ -177,6 +177,8 @@ def navigation_context(request):
                 sidebar_sections,
                 show_settings=show_settings_navigation and not settings_first,
                 pinned=sidebar_pinned,
+                allows=allows,
+                availability=availability,
             ),
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),

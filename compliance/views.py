@@ -126,6 +126,7 @@ from compliance.permissions import (
     scoped_programs,
 )
 from compliance.services.dashboard import (
+    build_compliance_dashboard,
     compliance_posture,
     diligence_next_action,
     external_audit_followups,
@@ -189,6 +190,7 @@ from compliance.services.programs import (
 )
 from compliance.services.workflow import (
     ASSESSMENT_STEPS,
+    EXCEPTION_RENEWAL_WINDOW_DAYS,
     add_assessment_test,
     approve_assessment,
     assessment_next_action,
@@ -835,6 +837,90 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
                 ("diligence-overdue", gettext("Overdue audit requests")),
             ],
             "applied_filters": applied_filters,
+        },
+    )
+
+
+@compliance_access
+def dashboard(request: HttpRequest) -> HttpResponse:
+    decision_count = None
+    # Only second-line reviewers take these decisions (see _decision_sources).
+    if has_action_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"):
+        decision_count = sum(
+            apply_active_unit_scope(queryset, request.user, field).count()
+            for queryset, field, _row in _decision_sources(request.user)
+        )
+    return render(
+        request,
+        "compliance/dashboard.html",
+        {
+            "compliance_dashboard": build_compliance_dashboard(request.user),
+            "decision_count": decision_count,
+            "decision_url": _filtered_url("compliance:tracking-list", focus="decision"),
+        },
+    )
+
+
+@compliance_access
+def exception_list(request: HttpRequest) -> HttpResponse:
+    today = timezone.localdate()
+    focuses = {
+        "decision": Q(status=ExceptionStatus.REQUESTED),
+        # The renewal of an approved exception can be requested inside this window.
+        "expiring": Q(
+            status=ExceptionStatus.APPROVED,
+            valid_until__gte=today,
+            valid_until__lte=today + timedelta(days=EXCEPTION_RENEWAL_WINDOW_DAYS),
+        ),
+        # Approved ones past their date count before the daily job marks them expired.
+        "expired": Q(status=ExceptionStatus.EXPIRED)
+        | Q(status=ExceptionStatus.APPROVED, valid_until__lt=today),
+    }
+    focus_choices = [
+        ("decision", gettext("Awaiting decision")),
+        ("expiring", gettext("Expiring")),
+        ("expired", pgettext("exceptions", "Expired")),
+    ]
+    query = request.GET.get("q", "").strip()
+    focus = request.GET.get("focus", "").strip()
+    if focus not in focuses:
+        focus = ""
+    exceptions = ControlException.objects.filter(
+        program_control__baseline__program__in=scoped_programs(request.user)
+    ).select_related(
+        "program_control__control", "program_control__baseline__program", "requested_by", "decided_by"
+    )
+    if query:
+        exceptions = exceptions.filter(
+            Q(program_control__control__code__icontains=query)
+            | Q(program_control__control__title__icontains=query)
+            | Q(program_control__baseline__program__code__icontains=query)
+        )
+    if focus:
+        exceptions = exceptions.filter(focuses[focus])
+    page = _page(request, exceptions.order_by("valid_until", "program_control__control__code"))
+    filters = list_filter_context(
+        clear_url=reverse("compliance:exception-list"),
+        total=page.paginator.count,
+        filter_id="exception-filters",
+        controls=[
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Control or program")),
+            choice_filter("focus", gettext("Focus"), focus, focus_choices, empty_label=gettext("All")),
+        ],
+        active_labels=[
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            dict(focus_choices).get(focus),
+        ],
+    )
+    return render(
+        request,
+        "compliance/exception_list.html",
+        {
+            "page": page,
+            "can_decide": has_action_capability(
+                request.user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""
+            ),
+            **filters,
         },
     )
 

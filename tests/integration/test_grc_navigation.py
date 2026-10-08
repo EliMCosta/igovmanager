@@ -1,0 +1,111 @@
+"""GRC navigation: the compliance dashboard, the exception list, palette tabs and overview priorities."""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import ControlException, ExceptionStatus, ProgramControl
+from core.models import Role
+from tests.support import compliance as compliance_cases
+from tests.support.compliance_campaigns import running_campaign
+
+catalog_factory = compliance_cases.catalog_factory
+pytestmark = pytest.mark.django_db
+
+
+def _exception(assessment, requester, *, days, status=ExceptionStatus.REQUESTED):
+    return ControlException.objects.create(
+        program_control=assessment.program_control,
+        requested_by=requester,
+        justification="Legacy system",
+        compensating_controls="Manual review",
+        valid_until=timezone.localdate() + timedelta(days=days),
+        status=status,
+    )
+
+
+@pytest.fixture
+def requested(catalog_factory, user_factory, unit):
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    ProgramControl.objects.filter(pk=assessment.program_control_id).update(classification="MCS")
+    return manager, assessment, _exception(assessment, manager, days=90)
+
+
+def test_compliance_dashboard_is_the_first_tab_and_counts_my_decisions(client, user_factory, requested):
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+
+    response = client.get(reverse("compliance:dashboard"))
+
+    assert response.status_code == 200
+    assert response.context["compliance_dashboard"]["program_count"] == 1
+    assert response.context["decision_count"] == 1
+    navigation = response.context["management_navigation"]
+    first = navigation["local_navigation"]["primary"][0]
+    assert (first["url"], first["active"]) == (reverse("compliance:dashboard"), True)
+    assert [str(crumb["label"]) for crumb in navigation["breadcrumbs"]][-2:] == ["Compliance", "Dashboard"]
+    # Links keep the analysis scope, which adds its own parameters.
+    assert f'href="{reverse("compliance:tracking-list")}?focus=decision' in response.content.decode()
+
+
+def test_exception_list_focuses_and_links_the_decision(client, user_factory, requested):
+    manager, assessment, waiting = requested
+    expiring = _exception(assessment, manager, days=10, status=ExceptionStatus.APPROVED)
+    _exception(assessment, manager, days=200, status=ExceptionStatus.APPROVED)
+    expired = _exception(assessment, manager, days=1, status=ExceptionStatus.EXPIRED)
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+    url = reverse("compliance:exception-list")
+
+    def listed(**query):
+        response = client.get(url, query)
+        assert response.status_code == 200
+        return {item.pk for item in response.context["page"]}
+
+    assert len(listed()) == 4
+    assert listed(focus="decision") == {waiting.pk}
+    assert listed(focus="expiring") == {expiring.pk}
+    assert listed(focus="expired") == {expired.pk}
+    body = client.get(url, {"focus": "decision"}).content.decode()
+    program = assessment.program_control.baseline.program
+    decide = re.findall(r'href="([^"]*)">Decide exception request<', body)
+    assert len(decide) == 1
+    assert decide[0].startswith(reverse("compliance:program-detail", args=[program.pk]))
+    assert decide[0].endswith("#program-exceptions")
+    secondary = client.get(url).context["management_navigation"]["local_navigation"]["secondary"]
+    assert [(link["url"], link["active"]) for link in secondary] == [
+        (reverse("compliance:program-list"), False),
+        (url, True),
+    ]
+
+
+def test_palette_lists_compliance_and_risk_tabs_the_reader_may_open(client, user_factory, unit):
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+    entries = client.get(reverse("management:task-list")).context["command_palette_entries"]
+    sections = {entry["url"].split("?")[0]: entry["section"] for entry in entries}
+    assert sections[reverse("compliance:exception-list")] == "Compliance"
+    assert sections[reverse("compliance:report-list")] == "Compliance"
+    assert sections[reverse("management:grc-report-list")] == "Risks"
+    # Policies need the governance management capability the compliance manager lacks.
+    assert reverse("management:risk-policy-list") not in sections
+
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
+    entries = client.get(reverse("management:task-list")).context["command_palette_entries"]
+    assert not any("/compliance/" in entry["url"] for entry in entries)
+
+
+def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, user_factory, requested):
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+    response = client.get(reverse("management:management-overview"))
+    assert '<details class="panel mb-4" open>' in response.content.decode()
+    urls = [item["url"] for item in response.context["priorities"]]
+    program = requested[1].program_control.baseline.program
+    assert reverse("compliance:program-detail", args=[program.pk]) + "#program-exceptions" in urls
+
+    client.force_login(user_factory(role=Role.VIEWER))
+    response = client.get(reverse("management:management-overview"))
+    assert '<details class="panel mb-4">' in response.content.decode()
+    assert not any("#program-exceptions" in item["url"] for item in response.context["priorities"])

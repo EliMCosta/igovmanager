@@ -1,0 +1,28 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Compliance" %} · {% translate "Dashboard" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
+    <h1>{% translate "Dashboard" %}</h1>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+{% if decision_count is not None %}
+<div class="grid grid-cols-12 gap-4 mb-4">
+  <div class="col-span-12 sm:col-span-6 2xl:col-span-3">
+    <article class="metric-card compact h-full{% if decision_count %} metric-attention{% endif %}">
+      <div class="metric-card-top">
+        <span>{% translate "Awaiting my decision" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#decision"></use></svg></span>
+      </div>
+      {% module_link decision_url %}<a class="metric-value-link" href="{% scope_link %}{{ decision_url }}{% endscope_link %}">{{ decision_count }}</a>{% endmodule_link %}
+    </article>
+  </div>
+</div>
+{% endif %}
+{% include "management/_dashboard_compliance.html" %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

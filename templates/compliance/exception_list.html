@@ -1,0 +1,58 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Control exceptions" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
+    <h1 id="compliance-exception-list-heading">{% translate "Control exceptions" %}</h1>
+    <p class="page-header-description">{% translate "Exception requests and granted exceptions of the programs in your scope, with their validity." %}</p>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+{% include "management/_list_filters.html" %}
+<div data-scroll-region class="panel ui-table-scroll operational-table">
+  <table class="ui-table ui-table-sticky" aria-labelledby="compliance-exception-list-heading">
+    <thead>
+      <tr>
+        <th>{% translate "Control" %}</th>
+        <th>{% translate "Program" %}</th>
+        <th>{% translate "Status" %}</th>
+        <th class="ui-cell-numeric">{% translate "Valid until" %}</th>
+        <th>{% translate "Requester" %}</th>
+        <th>{% translate "Decided by" %}</th>
+        <th><span class="sr-only">{% translate "Actions" %}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page %}
+      {% url 'compliance:program-detail' item.program_control.baseline.program_id as program_url %}
+        <tr>
+          <td>
+            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#program-exceptions">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+          </td>
+          <td data-label="{% translate "Program" %}">{{ item.program_control.baseline.program.code }}</td>
+          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
+          <td data-label="{% translate "Valid until" %}" class="ui-cell-numeric">{{ item.valid_until|date:"SHORT_DATE_FORMAT" }}</td>
+          <td data-label="{% translate "Requester" %}">{{ item.requested_by|person_label }}</td>
+          <td data-label="{% translate "Decided by" %}">{{ item.decided_by|person_label|default:"—" }}</td>
+          <td data-label="{% translate "Actions" %}">
+            {# The decision form, with its notes, lives on the program page. #}
+            {% if can_decide and item.status == "REQUESTED" and item.requested_by_id != request.user.pk %}{% module_link "compliance:exception-decide" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{{ program_url }}{% endscope_link %}#program-exceptions">{% translate "Decide exception request" %}</a>{% endmodule_link %}{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No exceptions.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No exceptions.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

@@ -22,6 +22,7 @@ from compliance.permissions import can_access_compliance
 from compliance.services.dashboard import build_compliance_dashboard
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
+    CapabilityCode,
     EmailDelivery,
     Notification,
     NotificationCategory,
@@ -30,6 +31,7 @@ from core.models import (
 )
 from core.module_access import current_availability
 from core.navigation import SECTIONS, settings_first_navigation
+from core.permissions import has_action_capability
 from core.unit_scope import (
     MANAGEMENT_UNIT_SCOPE_SESSION_KEY,
     SCOPE_MODE_SESSION_KEY,
@@ -158,6 +160,17 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
         and current_availability().route_enabled("compliance:program-list")
     ):
         context["compliance_dashboard"] = build_compliance_dashboard(request.user)
+        # Readers keep the details folded; people who work compliance or audit it see them open.
+        context["compliance_open"] = any(
+            has_action_capability(request.user, capability, action)
+            for capability, action in (
+                (CapabilityCode.COMPLIANCE_ASSURANCE_READ, "read"),
+                (CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "update"),
+                (CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"),
+                (CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update"),
+                (CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "update"),
+            )
+        )
     return render(request, "management/dashboard.html", context)
 
 

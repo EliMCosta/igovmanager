@@ -52942,3 +52942,23 @@ msgstr "Arquivo PDF"
 
 msgid "No supplier is available to you: suppliers appear here when they have a contract in a unit where you manage supplier evaluations, or when you can read suppliers or contracts. Ask an administrator for that access."
 msgstr "Nenhum fornecedor está disponível para você: os fornecedores aparecem aqui quando têm contrato em uma unidade onde você gerencia avaliações de fornecedores, ou quando você pode ler fornecedores ou contratos. Peça esse acesso a um administrador."
+
+msgid "Dashboard"
+msgstr "Painel"
+
+msgid "Expiring"
+msgstr "A vencer"
+
+msgctxt "exceptions"
+msgid "Expired"
+msgstr "Vencidas"
+
+msgid "Control or program"
+msgstr "Controle ou programa"
+
+msgid "Exception requests and granted exceptions of the programs in your scope, with their validity."
+msgstr "Solicitações de exceção e exceções concedidas dos programas no seu escopo, com a respectiva vigência."
+
+#, python-brace-format
+msgid "Exception · {value0}"
+msgstr "Exceção · {value0}"

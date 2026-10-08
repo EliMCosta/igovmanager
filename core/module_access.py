@@ -77,14 +77,8 @@ def _catalog():
                         LOCAL_ITEMS["publication-sources"].url_name,
                     ),
                 ),
-                "exports": (
-                    ("exports-contracts", gettext_lazy("Contracts"), item.url_name),
-                    (
-                        "compliance-reports",
-                        gettext_lazy("Compliance"),
-                        LOCAL_ITEMS["compliance-reports"].url_name,
-                    ),
-                ),
+                # Compliance reports moved to the compliance area under their original module key.
+                "exports": (("exports-contracts", gettext_lazy("Contracts"), item.url_name),),
             }.get(item.key, ())
             for key, child_label, url_name in children:
                 add(key, child_label, item.key, url_name)
@@ -138,6 +132,10 @@ def html_requirements(namespace, name):
         "contracts": "contracts-register",
         "publications": "publications-register",
         "exports": "exports-contracts",
+        # The risk tabs are pages of the risks module.
+        "risk-program": "risks",
+        "risk-reports": "risks",
+        "risk-policies": "risks",
     }.get(key, key)
     key = {
         ("compliance", "test-revisions"): "compliance-programs",

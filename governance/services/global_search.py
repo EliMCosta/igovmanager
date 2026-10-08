@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from django.db.models import Q
 from django.urls import reverse
@@ -123,6 +124,92 @@ def _findings(user, query):
     return [(finding.title, reverse("compliance:finding-detail", args=[finding.pk])) for finding in findings]
 
 
+def _compliance_programs(user, query):
+    from compliance.permissions import scoped_programs
+
+    programs = scoped_programs(user).filter(Q(code__icontains=query) | Q(name__icontains=query))
+    return [
+        (f"{program.code} — {program.name}", reverse("compliance:program-detail", args=[program.pk]))
+        for program in programs.order_by("code")[:RESULTS_PER_TYPE]
+    ]
+
+
+def _campaigns(user, query):
+    from compliance.models import AssessmentCampaign
+    from compliance.permissions import scoped_programs
+
+    campaigns = AssessmentCampaign.objects.filter(program__in=scoped_programs(user)).filter(
+        Q(name__icontains=query) | Q(program__code__icontains=query)
+    )
+    return [
+        (
+            f"{campaign.program.code} · {campaign.name}",
+            reverse("compliance:campaign-detail", args=[campaign.pk]),
+        )
+        for campaign in campaigns.select_related("program").order_by("-starts_on")[:RESULTS_PER_TYPE]
+    ]
+
+
+def _external_audits(user, query):
+    from compliance.permissions import scoped_external_audit_engagements
+
+    engagements = scoped_external_audit_engagements(user).filter(
+        Q(reference__icontains=query) | Q(title__icontains=query) | Q(audit_firm__icontains=query)
+    )[:RESULTS_PER_TYPE]
+    return [
+        (
+            f"{engagement.reference} — {engagement.title}",
+            reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]),
+        )
+        for engagement in engagements
+    ]
+
+
+def _diligences(user, query):
+    from compliance.permissions import scoped_external_audit_diligences
+
+    diligences = scoped_external_audit_diligences(user).filter(
+        Q(reference__icontains=query) | Q(title__icontains=query)
+    )[:RESULTS_PER_TYPE]
+    return [
+        (
+            f"{diligence.engagement.reference} · {diligence.reference} — {diligence.title}",
+            reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
+        )
+        for diligence in diligences
+    ]
+
+
+def _grc_reports(user, query):
+    from governance.models import GRCReport
+    from governance.services.grc_reports import can_read_report
+
+    reports = GRCReport.objects.select_related("unit", "program").filter(
+        Q(recipients__icontains=query) | Q(unit__code__icontains=query) | Q(program__name__icontains=query)
+    )[:RESULTS_PER_TYPE]
+    # ponytail: readability is checked after the bound, so an unreadable match can hide a later one.
+    return [
+        (
+            f"{report.get_kind_display()} · {report.recipients}",
+            reverse("management:grc-report-detail", args=[report.pk]),
+        )
+        for report in reports
+        if can_read_report(user, report)
+    ]
+
+
+def _risk_policies(user, query):
+    from governance.models import RiskPolicy
+
+    policies = RiskPolicy.objects.filter(Q(semver__icontains=query) | Q(notes__icontains=query))
+    # Policies have no page of their own: the register opens filtered to the version.
+    url = reverse("management:risk-policy-list")
+    return [
+        (f"{policy.semver} — {policy.get_state_display()}", f"{url}?{urlencode({'q': policy.semver})}")
+        for policy in policies.order_by("-version")[:RESULTS_PER_TYPE]
+    ]
+
+
 PROVIDERS = (
     SearchProvider("tasks", gettext_lazy("Tasks"), "tasks", ("management", "task-list"), _tasks),
     SearchProvider(
@@ -151,6 +238,48 @@ PROVIDERS = (
         "compliance-findings",
         ("compliance", "finding-list"),
         _findings,
+    ),
+    SearchProvider(
+        "compliance-programs",
+        gettext_lazy("Compliance programs"),
+        "compliance-programs",
+        ("compliance", "program-list"),
+        _compliance_programs,
+    ),
+    SearchProvider(
+        "campaigns",
+        gettext_lazy("Campaigns"),
+        "compliance-campaigns",
+        ("compliance", "campaign-list"),
+        _campaigns,
+    ),
+    SearchProvider(
+        "external-audits",
+        gettext_lazy("External audits"),
+        "compliance-external-audits",
+        ("compliance", "external-audit-engagement-list"),
+        _external_audits,
+    ),
+    SearchProvider(
+        "diligences",
+        gettext_lazy("Diligences"),
+        "compliance-external-audits",
+        ("compliance", "external-audit-engagement-list"),
+        _diligences,
+    ),
+    SearchProvider(
+        "grc-reports",
+        gettext_lazy("Periodic reports"),
+        "risk-reports",
+        ("management", "grc-report-list"),
+        _grc_reports,
+    ),
+    SearchProvider(
+        "risk-policies",
+        gettext_lazy("Risk policies"),
+        "risk-policies",
+        ("management", "risk-policy-list"),
+        _risk_policies,
     ),
 )
 

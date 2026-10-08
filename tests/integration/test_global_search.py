@@ -2,9 +2,11 @@ import pytest
 from django.urls import reverse
 
 from core.models import Role
+from tests.support import compliance as compliance_cases
 from tests.support.work import grant_work_management
 from work.services import create_task
 
+catalog_factory = compliance_cases.catalog_factory
 pytestmark = pytest.mark.django_db
 
 
@@ -53,6 +55,57 @@ def test_search_ranks_mirror_tasks_after_their_source_record(client, unit, user_
     assert urls.index(reverse("management:project-detail", args=[project.pk])) < urls.index(
         reverse("management:task-detail", args=[mirror.pk])
     )
+
+
+def test_search_finds_grc_records_by_code(client, catalog_factory, user_factory, unit):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from compliance.models import ExternalAuditDiligence, ExternalAuditEngagement
+    from tests.support.compliance_campaigns import running_campaign
+
+    _manager, campaign, _assessment = running_campaign(catalog_factory, user_factory, unit)
+    program = campaign.program
+    reader = user_factory(role=Role.COMPLIANCE_MANAGER)
+    today = timezone.localdate()
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="CAMP-AUD",
+        title="Annual audit",
+        audit_firm="Auditors Ltd.",
+        scope="Controls",
+        starts_on=today,
+        registered_by=reader,
+    )
+    diligence = ExternalAuditDiligence.objects.create(
+        engagement=engagement,
+        reference="GRC8-DIL-01",
+        title="Access review evidence",
+        request_text="Present evidence.",
+        received_on=today,
+        response_due_date=today + timedelta(days=5),
+        owner=reader,
+    )
+    url = reverse("management:global-search")
+
+    client.force_login(reader)
+    found = {row["url"]: row["section"] for row in client.get(url, {"q": "CAMP"}).json()["results"]}
+    assert found[reverse("compliance:program-detail", args=[program.pk])] == "Compliance programs"
+    assert found[reverse("compliance:campaign-detail", args=[campaign.pk])] == "Campaigns"
+    assert found[reverse("compliance:external-audit-engagement-detail", args=[engagement.pk])] == (
+        "External audits"
+    )
+    # The diligence comes before the task that mirrors it.
+    results = client.get(url, {"q": "GRC8-DIL-01"}).json()["results"]
+    assert results[0] == {
+        "label": "CAMP-AUD · GRC8-DIL-01 — Access review evidence",
+        "url": reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
+        "section": "Diligences",
+    }
+
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    assert client.get(url, {"q": "CAMP"}).json()["results"] == []
 
 
 def test_search_requires_sign_in(client):
