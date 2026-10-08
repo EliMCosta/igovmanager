@@ -69,6 +69,17 @@ def _program_reviewers(program):
     return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
 
 
+def _reconcile_review_pool(assessment) -> None:
+    """Open or close the shared review task now: saving reconciles only the people on the record."""
+    if assessment.reviewer_id:
+        return
+    from work.reconciliation import reconcile_responsibilities
+
+    reconcile_responsibilities(
+        set(_program_reviewers(assessment.campaign.program).values_list("pk", flat=True))
+    )
+
+
 def _without_effective_exceptions(queryset, on_date: date):
     effective_exception = ControlException.objects.filter(
         program_control_id=OuterRef("pk"),
@@ -663,11 +674,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
             ),
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )
-    if not assessment.reviewer_id:
-        from work.reconciliation import reconcile_responsibilities
-
-        # Saving reconciles only the people on the record: open the review pool task now.
-        reconcile_responsibilities({reviewer.pk for reviewer in reviewers})
+    _reconcile_review_pool(assessment)
     return assessment
 
 
@@ -704,6 +711,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "review_notes", "updated_at"])
+    _reconcile_review_pool(assessment)
     notify(
         assessment.executor,
         key=f"compliance-returned:{assessment.pk}:{assessment.updated_at.isoformat()}",
@@ -743,6 +751,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     # The reason lives in the audit trail and the reviewer's notification; review_notes stays the reviewer's.
     assessment.state = AssessmentState.RETURNED
     assessment.save(update_fields=["state", "updated_at"])
+    _reconcile_review_pool(assessment)
     if assessment.reviewer_id:
         notify(
             assessment.reviewer,
@@ -819,6 +828,7 @@ def approve_assessment(
     assessment.approved_at = now
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "approved_by", "approved_at", "review_notes", "updated_at"])
+    _reconcile_review_pool(assessment)
     if has_finding:
         finding, created = ComplianceFinding.objects.get_or_create(
             assessment=assessment,
@@ -956,7 +966,7 @@ def request_exception(
                 gettext_lazy("Exception requested: {value0}"), value0=f"{program_control.control.code}"
             ),
             message=exception.justification,
-            link=decision_queue_url(),
+            link=decision_queue_url(program_control.baseline.program),
             severity=NotificationSeverity.WARNING,
         )
     pending_task(

@@ -485,12 +485,16 @@ def _mitigation_for_outsider(grc_case, unit, user_factory, **risk_changes):
 def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documents(
     grc_case, unit, user_factory, client
 ):
+    from governance.templatetags.govtic import person_label
+
     owner, *_, risk = grc_case
     grant_work_management(owner)
     risks.send_treatment(
         risk, owner, authority="Committee", reference="P-SECRET", expected_on=timezone.localdate()
     )
-    owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    owner, assignee, risk, task = _mitigation_for_outsider(
+        grc_case, unit, user_factory, external_decision_required=True
+    )
     assert risk.code in task.title and "Replicate the database" in task.title
     action = task.risk_treatment_action
     notice = Notification.objects.get(
@@ -505,6 +509,9 @@ def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documen
     content = page.content.decode()
     assert "Replicate the database" in content
     assert "P-SECRET" not in content and 'name="action"' not in content
+    # The owner's next step is not theirs: they read what the work waits for.
+    assert f"awaiting the external decision ({person_label(owner)})" in content
+    assert "Send the current treatment" not in content
     assert client.post(url, {"action": "cancel-task", "item": action.pk, "reason": "No."}).status_code == 403
 
 

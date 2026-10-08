@@ -237,6 +237,20 @@ def treatment_issues(risk, *, show_reference=False):
     return [Issue(message, url=url + anchor, anchor=anchor[1:])]
 
 
+def awaiting_decision(risk) -> Issue:
+    """What the people executing the treatment are told while its external decision is missing.
+
+    No anchor: they cannot reach the owner's send or return forms.
+    """
+    from core.forms import person_label
+
+    return Issue(
+        gettext("The treatment of risk {value0} is awaiting the external decision ({value1}).").format(
+            value0=risk.code, value1=person_label(risk.owner)
+        )
+    )
+
+
 def require_treatment(risk):
     issues = treatment_issues(risk)
     if issues:

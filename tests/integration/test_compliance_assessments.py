@@ -625,12 +625,16 @@ def test_assessment_executor_task_and_late_alert_stop_on_submission(
 
 
 @pytest.mark.django_db
-def test_submitting_without_reviewer_opens_the_review_pool_task_at_once(catalog_factory, user_factory):
+@pytest.mark.parametrize("decision", ["approve", "return"])
+def test_review_pool_task_opens_on_submission_and_closes_with_the_decision(
+    catalog_factory, user_factory, decision
+):
+    from compliance.services.workflow import return_assessment
     from work.models import TERMINAL_TASK_STATUSES, Task
 
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
-    user_factory(role=Role.COMPLIANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="C7-POOL", name="Review pool task")
     baseline, _ = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
@@ -650,19 +654,26 @@ def test_submitting_without_reviewer_opens_the_review_pool_task_at_once(catalog_
     assessment.justification = "Missing control"
     assessment.save()
 
-    submit_assessment(assessment, executor)
-
-    # Without waiting for the daily reconciliation.
-    assert (
-        Task.objects.filter(
-            source_type="compliance",
-            source_object_id=str(assessment.pk),
-            assignee__isnull=True,
-            required_capability_id="compliance.programs.review",
+    def pool_task_open():
+        return (
+            Task.objects.filter(
+                source_type="compliance",
+                source_object_id=str(assessment.pk),
+                assignee__isnull=True,
+                required_capability_id="compliance.programs.review",
+            )
+            .exclude(status__in=TERMINAL_TASK_STATUSES)
+            .exists()
         )
-        .exclude(status__in=TERMINAL_TASK_STATUSES)
-        .exists()
-    )
+
+    # Neither waits for the daily reconciliation.
+    submit_assessment(assessment, executor)
+    assert pool_task_open()
+    if decision == "approve":
+        approve_assessment(assessment, reviewer)
+    else:
+        return_assessment(assessment, reviewer, "Attach the evidence.")
+    assert not pool_task_open()
 
 
 @pytest.mark.django_db

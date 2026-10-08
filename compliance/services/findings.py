@@ -48,9 +48,13 @@ def _reviewers(program):
     return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
 
 
-def decision_queue_url() -> str:
-    """Compliance pending items narrowed to what waits for the reader's second-line decision."""
-    return f"{reverse('compliance:tracking-list')}?focus=decision"
+def decision_queue_url(program) -> str:
+    """Compliance pending items narrowed to the reader's second-line decisions, on the program's tab.
+
+    An explicit scope also drops the remembered unit, so the decision is always on the page.
+    """
+    content = "local" if program.unit_id else "institutional"
+    return f"{reverse('compliance:tracking-list')}?focus=decision&scope_content={content}"
 
 
 def open_review_task(item, *, program, title, url, due_date):
@@ -511,7 +515,7 @@ def submit_finding_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=decision_queue_url(),
+            link=decision_queue_url(finding.program),
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(
@@ -667,7 +671,7 @@ def request_deadline_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=decision_queue_url(),
+            link=decision_queue_url(finding.program),
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(

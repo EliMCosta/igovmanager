@@ -1222,20 +1222,15 @@ def _require_task_planning(task: Task) -> None:
 
 def _require_mitigation_decision(task: Task) -> None:
     """A mitigation action waits for its risk's external decision, which the risk owner obtains."""
-    from core.forms import person_label
     from governance.models import GovernanceRisk, RiskTreatmentAction
-    from governance.services.institutional_risks import treatment_issues
+    from governance.services.institutional_risks import awaiting_decision, treatment_issues
 
     link = RiskTreatmentAction.objects.filter(task=task).first()
     if link is None:
         return
     risk = GovernanceRisk.objects.select_for_update().get(pk=link.risk_id)
     if treatment_issues(risk):
-        raise ValidationError(
-            gettext("The treatment of risk {value0} is awaiting the external decision ({value1}).").format(
-                value0=risk.code, value1=person_label(risk.owner)
-            )
-        )
+        raise ValidationError(awaiting_decision(risk))
 
 
 def prepare_task_transition(

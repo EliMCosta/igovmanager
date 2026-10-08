@@ -643,6 +643,9 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         deadline = ""
     if focus != "decision":
         focus = ""
+    elif tracking_type or deadline:
+        # The decision list has its own rows; the finding and diligence filters do not apply.
+        tracking_type = deadline = ""
 
     from core.unit_scope import authorization_only
 

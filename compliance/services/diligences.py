@@ -337,7 +337,7 @@ def submit_diligence_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=decision_queue_url(),
+            link=decision_queue_url(diligence.engagement.program),
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(
@@ -511,7 +511,7 @@ def request_diligence_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=decision_queue_url(),
+            link=decision_queue_url(diligence.engagement.program),
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(

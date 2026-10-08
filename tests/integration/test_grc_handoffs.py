@@ -148,7 +148,9 @@ def _request_diligence_extension(audit):
         (_request_diligence_extension, decide_diligence_extension),
     ],
 )
-def test_second_line_decision_opens_a_review_pool_task_closed_by_the_decision(audit, open_item, decide):
+def test_second_line_decision_opens_a_review_pool_task_closed_by_the_decision(
+    client, audit, open_item, decide
+):
     second_line = audit["second_line"]
     item, due_date, notification_key = open_item(audit)
 
@@ -157,7 +159,9 @@ def test_second_line_decision_opens_a_review_pool_task_closed_by_the_decision(au
     assert task.required_capability_id == "compliance.programs.review"
     assert task.kind == "REVIEW" and task.due_date == due_date and _open(task)
     notification = Notification.objects.get(dedup_key=f"{notification_key}:{second_line.pk}")
-    assert notification.link == _decision_link()
+    # The link lands on the decision list showing the item, whatever unit scope was remembered.
+    client.force_login(second_line)
+    assert client.get(notification.link).context["total"] == 1
 
     decide(item, second_line, approve=False, notes="Not enough.")
     assert not _open(task)
@@ -197,14 +201,21 @@ def test_awaiting_my_decision_lists_what_the_user_may_decide(client, audit, loca
     assert page.context["total"] == 1
     assert program_control.control.code in page.content.decode()
     assert client.get(url + "&scope_content=institutional").context["total"] == 4
+    # Finding and diligence filters do not narrow decisions, so the summary does not claim them.
+    assert client.get(url + "&type=external-diligence").context["applied_filters"] == [
+        "open",
+        "awaiting my decision",
+    ]
     # Who prepared or requested the items cannot decide them.
     client.force_login(owner)
     assert client.get(url).context["total"] == 0
     assert client.get(url + "&scope_content=institutional").context["total"] == 0
-    # The exception request notification leads to the same list.
-    assert Notification.objects.filter(
-        recipient=second_line, dedup_key__startswith="compliance-exception-requested:", link=url
-    ).exists()
+    # The exception request notification leads to the same list, showing the request.
+    notification = Notification.objects.get(
+        recipient=second_line, dedup_key__startswith="compliance-exception-requested:"
+    )
+    client.force_login(second_line)
+    assert program_control.control.code in client.get(notification.link).content.decode()
 
 
 def test_task_pools_tab_counts_waiting_tasks_of_closed_pools(client, audit):
