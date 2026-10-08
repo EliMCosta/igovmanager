@@ -340,12 +340,16 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    from governance.services.risk_planning import coverage
     action = "update" if pk else "create"
     if not any(
         has_action_capability(request.user, capability, action) for capability in GOVERNANCE_WRITE_ROLES
     ):
         raise PermissionDenied
     risk = get_object_or_404(GovernanceRisk, pk=pk) if pk else None
+    # ModelForm validation mutates its instance, including on rejected submissions.
+    # Guidance must describe the persisted record, never unsaved unit/owner changes.
+    planning_risk = GovernanceRisk.objects.get(pk=pk) if pk else None
     finding = None
     if risk is None and request.GET.get("finding"):
         try:
@@ -464,7 +468,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     locked_assessment.risks.add(item)
         except ValidationError as exc:
             # A rule naming a field of this form (the closure justification) sits under that field.
-            if hasattr(exc, "error_dict") and set(exc.error_dict) <= set(form.fields):
+            if any(error.code == "planning_coverage" for error in getattr(exc, "error_list", [])):
+                form.add_error(None, gettext("Link this risk to an authorized planning action to start treatment."))
+            elif hasattr(exc, "error_dict") and set(exc.error_dict) <= set(form.fields):
                 form.add_error(None, exc)
             else:
                 form.add_error(None, _error_message(exc))
@@ -480,6 +486,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("Risk of governance"),
+            "risk_planning": coverage(planning_risk, request.user),
             "description": (
                 gettext(
                     "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
@@ -505,6 +512,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @login_required
 def risk_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.risk_planning import coverage
     visible_services = scope_queryset(Service.objects.all(), request.user)
     visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
     visible_contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
@@ -540,6 +548,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/risk_detail.html",
         {
             "risk": risk,
+            "risk_planning": coverage(risk, request.user),
             # Readers of the risk see its mitigation tasks; only those they may open are links.
             "viewable_task_ids": {
                 item.task_id

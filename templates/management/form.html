@@ -20,6 +20,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 
+{% include "management/_risk_planning.html" with risk_planning_form=True %}
 <div class="panel form-panel">
   {% form_layout form form_sections as layout %}
   <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if contract_review_form %} data-contract-review{% endif %}{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>

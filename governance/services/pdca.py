@@ -348,16 +348,25 @@ def authorization_reason(action, on_date=None) -> Issue | None:
     )
 
 
-def require_actions(actions, *, on_date=None):
+def require_actions(actions, *, on_date=None, missing_message=None):
     if not planning_enforced():
         return None
     actions = list(actions.select_related("plan_revision__plan"))
     if not actions:
-        raise ValidationError(gettext("Link the project to a planned action to enable start and monitoring."))
+        raise ValidationError(
+            missing_message
+            or gettext("Link the project to a planned action to enable start and monitoring."),
+            code="planning_coverage",
+        )
     for action in actions:
         if action_authorized(action, on_date=on_date):
             return action
-    raise ValidationError([authorization_reason(action, on_date=on_date) for action in actions])
+    raise ValidationError(
+        [
+            ValidationError(authorization_reason(action, on_date=on_date), code="planning_coverage")
+            for action in actions
+        ]
+    )
 
 
 def action_coverage(action):
@@ -440,13 +449,19 @@ def require_continuity(plan, *, on_date=None):
     )
 
 
+def risk_actions(risk):
+    """The same coverage relationships for the execution gate and its UI guidance."""
+    if risk is None or risk._state.adding:
+        return m.PlanningAction.objects.none()
+    return m.PlanningAction.objects.filter(
+        Q(governance_risks=risk) | Q(plan_risks__linked_risk=risk) | Q(plan_risks__updates__linked_risk=risk)
+    ).distinct()
+
+
 def require_risk(risk):
     return require_actions(
-        m.PlanningAction.objects.filter(
-            Q(governance_risks=risk)
-            | Q(plan_risks__linked_risk=risk)
-            | Q(plan_risks__updates__linked_risk=risk)
-        ).distinct()
+        risk_actions(risk),
+        missing_message=gettext("Link this risk to an authorized planning action to start treatment."),
     )
 
 
@@ -473,7 +488,10 @@ def require_indicator(indicator, *, monitoring_period=None):
     ):
         if approved_revision(commitment.plan_revision, timezone.localdate()):
             return commitment
-    return require_actions(m.PlanningAction.objects.filter(linked_indicators=indicator))
+    return require_actions(
+        m.PlanningAction.objects.filter(linked_indicators=indicator),
+        missing_message=gettext("Link this indicator to an authorized planning action to enable monitoring."),
+    )
 
 
 @transaction.atomic

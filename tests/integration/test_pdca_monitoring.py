@@ -552,7 +552,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         )
     if after_expiry:
         monkeypatch.setattr(timezone, "localdate", lambda: revision.end_date + timedelta(days=1))
-        with pytest.raises(ValidationError, match="planned action"):
+        with pytest.raises(ValidationError, match="authorized planning action"):
             pdca.require_indicator(commitment.indicator)
     submit_ended_period(period, manager, approver)
     period.refresh_from_db()

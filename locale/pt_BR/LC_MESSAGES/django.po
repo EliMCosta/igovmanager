@@ -52475,3 +52475,39 @@ msgstr "O rascunho ficará no histórico como substituído e não poderá mais s
 
 msgid "Discard draft"
 msgstr "Descartar rascunho"
+
+msgid "Link this risk to an authorized planning action to start treatment."
+msgstr "Vincule este risco a uma ação de planejamento autorizada para iniciar o tratamento."
+
+msgid "Link this indicator to an authorized planning action to enable monitoring."
+msgstr "Vincule este indicador a uma ação de planejamento autorizada para permitir o monitoramento."
+
+msgid "Authorized planning"
+msgstr "Planejamento autorizado"
+
+msgid "Linked planning without current authorization"
+msgstr "Planejamento vinculado sem autorização vigente"
+
+msgid "No planning link"
+msgstr "Sem vínculo de planejamento"
+
+msgid "Planning coverage"
+msgstr "Cobertura de planejamento"
+
+msgid "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically."
+msgstr "Salve o novo risco como Aberto antes de vinculá-lo ao planejamento. Este formulário não cria um vínculo de planejamento automaticamente."
+
+msgid "Review planning authorization"
+msgstr "Revisar autorização de planejamento"
+
+msgid "Edit planning links"
+msgstr "Editar vínculos de planejamento"
+
+msgid "Open the risk to register or consult its planning demand"
+msgstr "Abra o risco para registrar ou consultar sua demanda de planejamento"
+
+msgid "Ask the planning management of your unit to regularize the risk's planning coverage."
+msgstr "Solicite à gestão de planejamento da sua unidade a regularização da cobertura de planejamento do risco."
+
+msgid "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision."
+msgstr "Altere os vínculos de planejamento em uma revisão editável e obtenha a decisão exigida. O planejamento aprovado permanece imutável. A autorização de planejamento não substitui a decisão externa do tratamento."

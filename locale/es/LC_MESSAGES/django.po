@@ -52885,3 +52885,39 @@ msgstr "El borrador quedará en el historial como reemplazado y ya no podrá edi
 
 msgid "Discard draft"
 msgstr "Descartar borrador"
+
+msgid "Link this risk to an authorized planning action to start treatment."
+msgstr "Vincule este riesgo a una acción de planificación autorizada para iniciar el tratamiento."
+
+msgid "Link this indicator to an authorized planning action to enable monitoring."
+msgstr "Vincule este indicador a una acción de planificación autorizada para permitir el seguimiento."
+
+msgid "Authorized planning"
+msgstr "Planificación autorizada"
+
+msgid "Linked planning without current authorization"
+msgstr "Planificación vinculada sin autorización vigente"
+
+msgid "No planning link"
+msgstr "Sin vínculo de planificación"
+
+msgid "Planning coverage"
+msgstr "Cobertura de planificación"
+
+msgid "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically."
+msgstr "Guarde el nuevo riesgo como Abierto antes de vincularlo a la planificación. Este formulario no crea un vínculo de planificación automáticamente."
+
+msgid "Review planning authorization"
+msgstr "Revisar autorización de planificación"
+
+msgid "Edit planning links"
+msgstr "Editar vínculos de planificación"
+
+msgid "Open the risk to register or consult its planning demand"
+msgstr "Abra el riesgo para registrar o consultar su demanda de planificación"
+
+msgid "Ask the planning management of your unit to regularize the risk's planning coverage."
+msgstr "Solicite a la gestión de planificación de su unidad la regularización de la cobertura de planificación del riesgo."
+
+msgid "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision."
+msgstr "Cambie los vínculos de planificación en una revisión editable y obtenga la decisión requerida. La planificación aprobada permanece inmutable. La autorización de planificación no sustituye la decisión externa del tratamiento."

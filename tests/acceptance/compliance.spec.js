@@ -5,6 +5,7 @@ test.use({ actionTimeout: 10000 });
 
 const API = "/api/v1/management/compliance/";
 const WEB = "/manage/management/compliance/";
+const evidence = require("./compliance-evidence.cjs");
 const unique = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 function day(offset = 0) {
   const date = new Date();
@@ -12,9 +13,11 @@ function day(offset = 0) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date);
 }
 async function session(page, user) {
+  evidence.actor(page, user);
   await resetSession(page);
   await login(page, user);
   await expectManagementHome(page, { overview: user === "hugo.auditor" ? "governance" : "" });
+  await evidence.capture(page, "Real login", {kind:"browser",expected:"authenticated",observed:"authenticated"});
 }
 async function list(page, resource) {
   const items = [];
@@ -33,6 +36,10 @@ async function mutate(page, method, resource, data = {}, status = 200, multipart
   const response = await page.request[method](API + resource, {
     [multipart ? "multipart" : "data"]: data,
     headers: { "X-CSRFToken": await csrfToken(page) },
+  });
+  await evidence.capture(page, `${method.toUpperCase()} ${resource}`, {
+    kind: "API — text response; screenshot of the context page", expected:status,
+    observed:response.status(), response:await response.text(),
   });
   expect(response.status(), await response.text()).toBe(status);
   return status === 204 ? null : response.json();
@@ -73,6 +80,10 @@ async function submitForm(page, selector, fields, button) {
 
 test.beforeEach(async ({ page }) => {
   page.on("dialog", dialog => dialog.accept());
+});
+
+test.afterEach(async ({page}, info) => {
+  await evidence.capture(page, info.title, {kind:"browser",expected:info.expectedStatus,observed:info.status});
 });
 
 test("program drafts, baselines, and RASCI preserve validation and history", async ({ page }) => {

@@ -378,7 +378,7 @@ def can_view_ppm(user, project=None):
 
 @register.simple_tag
 def planning_relations(item, user):
-    from governance.models import PlanningAction, PlanningNeed, PlanningRisk
+    from governance.models import PlanningAction, PlanningAnnex, PlanningNeed, PlanningRisk
     from governance.services.planning_access import scoped_planning_cycles
     from governance.services.planning_workspace import cycle_url, visible
     from work.models import Project
@@ -405,14 +405,18 @@ def planning_relations(item, user):
         condition = Q(**{relations[label]: item})
         if label == "governancerisk":
             condition |= Q(plan_risks__linked_risk=item)
+            condition |= Q(plan_risks__updates__linked_risk=item)
         actions = actions.filter(condition)
     else:
         return []
     result = []
     for action in actions.distinct():
-        if visible(
-            PlanningAction.objects.filter(pk=action.pk), user, action.plan_revision.plan.cycle
-        ).exists():
+        cycle = action.plan_revision.plan.cycle
+        # A restricted annex must not be exposed through its action.
+        if visible(PlanningAction.objects.filter(pk=action.pk), user, cycle).exists() and (
+            not action.annex_id
+            or visible(PlanningAnnex.objects.filter(pk=action.annex_id), user, cycle).exists()
+        ):
             result.append(
                 {
                     "title": str(action),

@@ -20,6 +20,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
+{% include "management/_risk_planning.html" %}
 
 {% if risk.response == 'ACCEPT' and not risk_posture.exposure.acceptance_valid %}
 <div class="ui-alert ui-alert-warning">{% translate "Acceptance of this risk has expired or does not meet the current policy. Register a new evaluation." %}</div>
