@@ -315,6 +315,7 @@ from governance.services.risks import (
     approve_risk_policy,
     assess_risk,
     ensure_risk_treatment_owner,
+    missing_justification,
     record_risk_snapshot,
     risk_control_posture,
     set_risk_controls,
@@ -2628,11 +2629,18 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 serializer.instance,
                 {**serializer.validated_data, "_acceptance_changed": acceptance_changed},
             )
+            data, current = serializer.validated_data, serializer.instance
             reassessed = acceptance_changed or any(
-                field in serializer.validated_data
-                and serializer.validated_data[field] != getattr(serializer.instance, field)
-                for field in RISK_ASSESSMENT_FIELDS
+                field in data and data[field] != getattr(current, field) for field in RISK_ASSESSMENT_FIELDS
             )
+            message = reassessed and missing_justification(
+                response=data.get("response", current.response),
+                status=data.get("status", current.status),
+                previous_status=current.status,
+                rationale=getattr(serializer, "_rationale", ""),
+            )
+            if message:
+                raise serializers.ValidationError({"rationale": message})
             item = serializer.save()
             controls = getattr(serializer, "_program_controls", None)
             if controls is not None:

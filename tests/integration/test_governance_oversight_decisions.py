@@ -403,6 +403,32 @@ def test_governance_decision_final_states_lock_and_destroy_blocked_past_open(cli
 
 
 @pytest.mark.django_db
+def test_read_only_auditor_finds_the_history_of_a_decision(client, unit, user_factory):
+    from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    body = GovernanceBody.objects.create(
+        code="CGOV-H1", name="Committee", unit=unit, mandate="Oversee GRC.", chair=manager
+    )
+    decision = GovernanceDecision.objects.create(
+        reference="DEC-H1",
+        title="Traced decision",
+        unit=unit,
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Approve.",
+        rationale="Audit need.",
+        owner=manager,
+        status=DecisionStatus.OPEN,
+    )
+
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("management:decision-detail", args=[decision.pk]))
+    assert page.status_code == 200
+    assert f"?object={decision.pk}&amp;type=governance.governancedecision" in page.content.decode()
+
+
+@pytest.mark.django_db
 def test_cancel_decision_requires_reason_and_edit_locks_both_terminal_states(client, unit, user_factory):
     from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision
     from governance.services.oversight import cancel_decision

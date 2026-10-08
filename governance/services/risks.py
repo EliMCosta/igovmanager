@@ -152,6 +152,22 @@ RISK_ASSESSMENT_FIELDS = frozenset(
     }
 )
 
+
+def missing_justification(*, response, status, previous_status, rationale: str) -> str | None:
+    """What a recorded assessment lacks without a justification typed now, or None.
+
+    ``previous_status`` is None for a new risk, whose first assessment needs one only to close
+    or accept it; a reassessment always needs one.
+    """
+    if rationale.strip():
+        return None
+    if status == RiskStatus.CLOSED and previous_status != RiskStatus.CLOSED:
+        return gettext("Justify the closure and register the updated residual assessment.")
+    if response == RiskResponse.ACCEPT:
+        return gettext("Justify acceptance of the risk.")
+    return gettext("Justify the reassessment of the risk.") if previous_status is not None else None
+
+
 _SNAPSHOT_COMPARISON_FIELDS = (
     "residual_probability",
     "residual_impact",

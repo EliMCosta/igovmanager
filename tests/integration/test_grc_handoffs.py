@@ -35,7 +35,7 @@ from compliance.services.findings import (
 )
 from compliance.services.workflow import request_exception, schedule_compliance_work
 from core.models import AuditEvent, Notification, Role
-from governance.services.audit_presentation import record_url
+from governance.services.audit_presentation import object_names, record_url
 from governance.services.grc_work import close_stale
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import _passive_pdf_bytes
@@ -324,6 +324,9 @@ def test_diligence_decisions_are_recorded_with_their_notes(audit):
     assert metadata[6]["notes"] == "Sufficient."
     assert metadata[7]["delivery_reference"] == "Letter 12"
     assert metadata[8]["notes"] == "Receipt confirmed."
+    upload = AuditEvent.objects.get(object_id=str(document.pk), action="CREATE")
+    assert object_names([upload]) == {(upload.object_type, str(document.pk)): "Log"}
+    assert record_url(upload) == reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
 
 
 def test_finding_response_and_action_decisions_are_recorded_with_their_notes(audit):
@@ -372,9 +375,14 @@ def test_finding_response_and_action_decisions_are_recorded_with_their_notes(aud
     assert metadata[5]["notes"] == "Cite the action."
     assert metadata[7]["notes"] == "Clear."
     assert metadata[8]["delivery_reference"] == "Letter 13"
-    # The trail opens the finding from its response's events.
+    # The trail names the response and the action and opens the finding from their events.
     sent = AuditEvent.objects.get(object_id=second, action="WORKFLOW_SEND")
-    assert record_url(sent) == reverse("compliance:finding-detail", args=[finding.pk])
+    done = AuditEvent.objects.get(object_id=task, action="WORKFLOW_ACTION_COMPLETED")
+    assert object_names([sent, done]) == {
+        (sent.object_type, second): f"{finding} · v2",
+        (done.object_type, task): "Fix the review",
+    }
+    assert {record_url(sent), record_url(done)} == {reverse("compliance:finding-detail", args=[finding.pk])}
 
 
 def test_finding_page_links_auditors_to_its_history_with_its_responses(client, audit, user_factory):

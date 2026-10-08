@@ -1916,6 +1916,9 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
         if bool(self.file) == bool(self.url):
             raise ValidationError(gettext("Report exactly a file or a link."))
 
+    def __str__(self) -> str:
+        return self.title
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             raise ValidationError(gettext("Industrious documents are immutable."))
@@ -1986,6 +1989,9 @@ class ExternalAuditDiligenceResponse(BusinessVersionMixin, TimeStampedUUIDModel)
                 name="uniq_audit_diligence_response_revision",
             )
         ] + semver_constraints("diligence", ["diligence"])
+
+    def __str__(self) -> str:
+        return f"{self.diligence} · v{self.revision}"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
@@ -2466,6 +2472,9 @@ class FindingAction(TimeStampedUUIDModel):
     def overdue(self) -> bool:
         return self.status not in CLOSED_ACTION_STATUSES and self.due_date < timezone.localdate()
 
+    def __str__(self) -> str:
+        return self.title
+
     @property
     def is_closed(self) -> bool:
         return self.status in CLOSED_ACTION_STATUSES
@@ -2564,6 +2573,9 @@ class FindingResponse(BusinessVersionMixin, TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(fields=["finding", "revision"], name="uniq_finding_response_revision")
         ] + semver_constraints("finding", ["finding"])
+
+    def __str__(self) -> str:
+        return f"{self.finding} · v{self.revision}"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:

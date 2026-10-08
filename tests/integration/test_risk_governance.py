@@ -284,7 +284,7 @@ def test_risk_closure_without_justification_points_at_the_justification_field(cl
         reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk, status=RiskStatus.CLOSED)
     )
     assert response.status_code == 200
-    assert "Justify the reassessment" in str(response.context["form"].errors["rationale"])
+    assert "Justify the closure" in str(response.context["form"].errors["rationale"])
 
 
 @pytest.mark.django_db
@@ -316,6 +316,24 @@ def test_changing_the_probability_of_a_risk_requires_a_justification(client, uni
         client.post(url, risk_payload(risk, probability=3, rationale="New threat data.")).status_code == 302
     )
     assert risk.assessments.first().rationale == "New threat data."
+
+
+@pytest.mark.django_db
+def test_api_reassessment_of_a_risk_requires_a_justification(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    record_risk_snapshot(risk, owner, rationale="Initial analysis.")
+    url = f"/api/v1/management/risks/{risk.pk}/"
+
+    client.force_login(owner)
+    refused = client.patch(url, {"probability": 3}, content_type="application/json")
+    assert refused.status_code == 400
+    assert "Justify the reassessment" in refused.content.decode()
+    accepted = client.patch(
+        url, {"probability": 3, "rationale": "New data."}, content_type="application/json"
+    )
+    assert accepted.status_code == 200, accepted.content
+    assert risk.assessments.first().rationale == "New data."
 
 
 @pytest.mark.django_db

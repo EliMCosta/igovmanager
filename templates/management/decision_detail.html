@@ -10,7 +10,6 @@
       <span class="ui-chip">{{ decision.decision_body.name }}</span>
     </div>
   </div>
-  {% if can_propose_need or can_edit %}
   <div class="page-header-actions">{% audit_history_link decision %}
   {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
   {% if can_edit %}
@@ -33,7 +32,6 @@
     {% module_link "management:decision-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:decision-edit' decision.pk %}#id_owner_section{% endscope_link %}" title="{% translate "Edit follow-up" %}" aria-label="{% translate "Edit follow-up" %}">{% include "_action_icon.html" with name="edit" label=_("Edit follow-up") %}</a>{% endmodule_link %}
   {% endif %}
   </div>
-  {% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}

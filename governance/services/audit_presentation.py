@@ -145,11 +145,16 @@ RECORD_ROUTES = {
     "compliance.complianceprogram": "compliance:program-detail",
     "compliance.controlassessment": "compliance:assessment-detail",
     "compliance.externalauditdiligence": "compliance:external-audit-diligence-detail",
+    "compliance.externalauditdiligenceartifact": (
+        "compliance:external-audit-diligence-detail",
+        "diligence_id",
+    ),
     "compliance.externalauditdiligenceresponse": (
         "compliance:external-audit-diligence-detail",
         "diligence_id",
     ),
     "compliance.externalauditengagement": "compliance:external-audit-engagement-detail",
+    "compliance.findingaction": ("compliance:finding-detail", "finding_id"),
     "compliance.findingresponse": ("compliance:finding-detail", "finding_id"),
     "governance.contract": "management:contract-detail",
     "governance.governancerisk": "management:risk-detail",

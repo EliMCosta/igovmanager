@@ -2545,18 +2545,22 @@ class GovernanceRiskForm(StyledModelForm):
                 "accepted_until",
                 gettext("Acceptance shall be valid."),
             )
-        from governance.services.risks import RISK_ASSESSMENT_FIELDS
+        from governance.services.risks import RISK_ASSESSMENT_FIELDS, missing_justification
 
         # A new risk always gets its initial assessment; an edit only when it reassesses the risk.
         editing = not self.instance._state.adding
         self.records_assessment = not editing or bool(
             {*RISK_ASSESSMENT_FIELDS, "accepted_until"}.intersection(self.changed_data)
         )
-        if self.records_assessment and not cleaned.get("rationale", "").strip():
-            if cleaned.get("response") == "ACCEPT":
-                self.add_error("rationale", gettext("Justify acceptance of the risk."))
-            elif editing:
-                self.add_error("rationale", gettext("Justify the reassessment of the risk."))
+        # The instance still holds the stored row: _post_clean applies the form after clean().
+        message = self.records_assessment and missing_justification(
+            response=cleaned.get("response"),
+            status=cleaned.get("status"),
+            previous_status=self.instance.status if editing else None,
+            rationale=cleaned.get("rationale", ""),
+        )
+        if message:
+            self.add_error("rationale", message)
         return cleaned
 
     class Meta:

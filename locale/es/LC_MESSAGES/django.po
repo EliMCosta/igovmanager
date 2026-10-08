@@ -52272,7 +52272,7 @@ msgstr "Revisión"
 
 msgctxt "audit action"
 msgid "Submitted"
-msgstr "Envío"
+msgstr "Presentado"
 
 msgctxt "audit action"
 msgid "Validated"
@@ -53229,7 +53229,7 @@ msgstr "Rechazo"
 
 msgctxt "audit action"
 msgid "Sent"
-msgstr "Envío"
+msgstr "Enviado al destinatario"
 
 msgctxt "audit action"
 msgid "Reassigned"

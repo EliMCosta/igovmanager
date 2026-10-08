@@ -39,6 +39,9 @@ GRC_TERMS = {
     ("verb", "Request"): "Solicitar",
     ("response status", "Submitted"): "Em revisão interna",
     (None, "Sent"): "Enviada",
+    # The trail tells a submission for review apart from the dispatch to the recipient.
+    ("audit action", "Submitted"): "Submetido",
+    ("audit action", "Sent"): "Enviado ao destinatário",
     (None, "Responsible parties"): "Responsáveis",
     (None, "Risk: {value0}"): "Risco: {value0}",
 }
