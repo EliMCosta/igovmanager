@@ -147,7 +147,7 @@
             </ul>
           </details>
         </td>
-        <td>{{ item.get_execution_mode_display }}{% if item.central_result %}<br><strong>{{ item.central_result.get_result_display }}</strong>{% for evidence in item.shared_evidence %}<br>{% module_link "compliance:evidence-download" %}<a class="text-sm" href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "Evidence:" %} {{ evidence.title }}</a>{% endmodule_link %}{% endfor %}{% elif item.execution_mode == 'CENTRAL' %}<br><small>{% translate "Pending the organizational program" %}</small>{% endif %}
+        <td>{{ item.get_execution_mode_display }}{% if item.central_result %}<br><strong>{{ item.central_result.get_result_display }}</strong>{% for evidence in item.shared_evidence %}<br>{% if evidence.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a class="text-sm" href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "Evidence:" %} {{ evidence.title }}</a>{% endmodule_link %}{% else %}<span class="text-sm">{% translate "Evidence:" %} {{ evidence.title }}</span>{% endif %}{% endfor %}{% elif item.execution_mode == 'CENTRAL' %}<br><small>{% translate "Pending the organizational program" %}</small>{% endif %}
         </td>
         <td>
           {% for assignment in item.responsibilities.all %}<span class="block text-sm"><strong>{{ assignment.responsibility }}</strong> · {{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% empty %}<span class="text-danger">{% translate "Pending" %}</span>{% endfor %}

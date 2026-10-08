@@ -48,7 +48,7 @@
   <p class="text-danger">{% translate "Generation failed:" %} {{ report.error }}</p>
   {% else %}
   <p role="status">{% translate "Files in preparation. Update the page to follow." %}</p>
-  {% endif %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Create corrected version" %}</button></form>{% endif %}
+  {% endif %}{% if can_prepare %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Create corrected version" %}</button></form>{% endif %}{% endif %}
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Preview" %}</h2>
@@ -92,7 +92,7 @@
   <p>{% if report.kind == 'RISKS' %}{% translate "No risk included in organizational management by the base date." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}?management_scope=departmental{% endscope_link %}">{% translate "Risks pending inclusion" %}</a>{% endmodule_link %}{% else %}{% translate "No information for the period and filters." %}{% endif %}</p>
   {% endfor %}{% endif %}
 </section>
-{% if report.state == 'VALIDATED' %}
+{% if report.state == 'VALIDATED' and can_prepare %}
 <details class="panel">
   <summary>{% translate "External shipments and returns" %}</summary>
   {% for item in report.correspondence.all %}

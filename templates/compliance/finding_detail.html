@@ -84,7 +84,7 @@
         <h3 class="text-sm">{% translate "Evidence" %}</h3>
         {% for evidence in action.evidence.all %}
         <p class="mb-1">
-          <strong>{{ evidence.title }}</strong> {% translate "· SHA-256" %} <code>{{ evidence.sha256|slice:":12" }}…</code> · {% if evidence.file %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "download" %}</a>{% endmodule_link %}{% else %}{% module_link evidence.access_url %}<a href="{% scope_link %}{{ evidence.access_url }}{% endscope_link %}"
+          <strong>{{ evidence.title }}</strong> {% translate "· SHA-256" %} <code>{{ evidence.sha256|slice:":12" }}…</code>{% if evidence.file %}{% if evidence.pk in downloadable_evidence %} · {% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' evidence.pk %}{% endscope_link %}">{% translate "download" %}</a>{% endmodule_link %}{% endif %}{% else %} · {% module_link evidence.access_url %}<a href="{% scope_link %}{{ evidence.access_url }}{% endscope_link %}"
               rel="external">{% translate "open link" %}</a>{% endmodule_link %}{% endif %}{% if action.user_can_handle and not action.is_closed %} {% module_link "compliance:finding-action-evidence-remove" hide %}<form class="inline"
               method="post"
               action="{% scope_link %}{% url 'compliance:finding-action-evidence-remove' evidence.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0"

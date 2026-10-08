@@ -28,7 +28,7 @@
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
-<details class="panel mb-4">
+{% if can_prepare %}<details class="panel mb-4">
   <summary>{% translate "Reporting templates" %}</summary>
   {% for profile in profiles %}
   <p>
@@ -37,7 +37,7 @@
   {% empty %}
   <p>{% translate "When preparing a report, please enter a name to save your choices as a template." %}</p>
   {% endfor %}
-</details>
+</details>{% endif %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table" aria-labelledby="grc-report-list-heading">
     <thead>
@@ -62,7 +62,7 @@
       </tr>
       {% empty %}
       <tr>
-        <td colspan="5">{% translate "No reports available." %}</td>
+        <td colspan="5">{% translate "No reports available." %}{% if not can_prepare %} {% translate "Governance managers prepare these reports. Validated reports appear here for auditors and for readers of their scope." %}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

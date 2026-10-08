@@ -100,10 +100,10 @@ from compliance.permissions import (
     authorized_programs,
     can_coordinate_findings,
     can_create_finding_action,
-    can_download_evidence,
     can_edit_finding,
     can_execute_assessment,
     can_execute_program,
+    can_export_evidence,
     can_export_program,
     can_handle_diligence,
     can_handle_finding_action,
@@ -113,6 +113,7 @@ from compliance.permissions import (
     can_register_external_report,
     can_review_program,
     can_view_program,
+    downloadable_evidence,
     ensure_program_access,
     review_queue_assessments,
     scoped_assessments,
@@ -1067,6 +1068,9 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "planning_references": references,
             "planning_paths": paths,
             "page": page,
+            "downloadable_evidence": downloadable_evidence(
+                request.user, (evidence for item in page.object_list for evidence in item.shared_evidence)
+            ),
             "query": query,
             "diff": baseline_diff(baseline),
             "can_manage": can_manage_program(request.user, baseline.program),
@@ -2097,6 +2101,7 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
         {
             "evidence": page,
             "page": page,
+            "downloadable_evidence": downloadable_evidence(request.user, page),
             "creation_options": creation_options,
             "query": query,
             "kind": kind,
@@ -2131,6 +2136,8 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
             "can_create_test": editable and can_manage,
             "test_form": AssessmentTestForm(assessment=assessment),
             "can_execute": can_execute,
+            "can_export": can_export_program(request.user, assessment.campaign.program),
+            "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
             "can_review": can_review_program(request.user, assessment.campaign.program)
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}
@@ -2428,19 +2435,19 @@ def evidence_remove(request: HttpRequest, pk) -> HttpResponse:
     return redirect("compliance:assessment-detail", pk=assessment_id)
 
 
+# Readers see the record but not its files: say so instead of pretending it does not exist.
+EXPORT_REFUSAL = gettext_lazy(
+    "You can see this record, but downloading its files requires permission to export compliance records in its unit."
+)
+
+
 @login_required
 def evidence_download(request: HttpRequest, pk) -> HttpResponse:
-    evidence = get_object_or_404(
-        EvidenceArtifact.objects.select_related(
-            "program",
-            "assessment",
-            "finding_action__finding__owner",
-            "finding_action__owner",
-        ),
-        pk=pk,
-    )
-    if not can_download_evidence(request.user, evidence) or not evidence.file:
+    evidence = get_object_or_404(scoped_evidence(request.user), pk=pk)
+    if not evidence.file:
         raise Http404
+    if not can_export_evidence(request.user, evidence):
+        raise PermissionDenied(EXPORT_REFUSAL)
     AuditEvent.append(
         action="DOWNLOAD",
         object_type="compliance.evidenceartifact",
@@ -2670,6 +2677,7 @@ def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=N
             "can_handle": can_handle_diligence(request.user, diligence),
             "can_respond": can_prepare_diligence_response(request.user, diligence),
             "can_manage": can_manage,
+            "can_download": can_export_program(request.user, diligence.engagement.program),
             "can_review": can_review_program(request.user, diligence.engagement.program),
             "artifact_form": ExternalAuditDiligenceArtifactForm(can_manage=can_manage),
             "response_form": response_form if response_form is not None else FindingResponseForm(),
@@ -2730,12 +2738,10 @@ def external_audit_diligence_artifact_download(request: HttpRequest, pk) -> Http
         diligence__in=scoped_external_audit_diligences(request.user),
     )
     program = artifact.diligence.engagement.program
-    if (
-        not artifact.file
-        or not can_view_program(request.user, program)
-        or not can_export_program(request.user, program)
-    ):
+    if not artifact.file or not can_view_program(request.user, program):
         raise Http404
+    if not can_export_program(request.user, program):
+        raise PermissionDenied(EXPORT_REFUSAL)
     AuditEvent.append(
         action="DOWNLOAD",
         object_type="compliance.externalauditdiligenceartifact",
@@ -3319,6 +3325,9 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
+            "downloadable_evidence": downloadable_evidence(
+                request.user, (item for action in finding.actions.all() for item in action.evidence.all())
+            ),
             "readable_risk_ids": set(
                 visible_risks(request.user).filter(compliance_findings=finding).values_list("pk", flat=True)
             ),

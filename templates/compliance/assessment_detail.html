@@ -12,7 +12,7 @@
   </div>
   <div class="page-header-actions">
     {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% translate "Execute evaluation" %}</a>{% endmodule_link %}{% endif %}
-    {% if assessment.state == 'APROVADA' %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if assessment.state == 'APROVADA' and can_export %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -99,7 +99,7 @@
     <h2 class="text-base">{% translate "Evidence" %}</h2>
     {% for item in assessment.evidence.all %}
     <div class="mb-4">
-      <strong>{{ item.title }}</strong><br><small>{{ item.get_kind_display }} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.shared_with_descendants %} {% translate "· shareable" %}{% else %} {% translate "· restricted" %}{% endif %}{% if item.supersedes %} {% translate "· supersedes" %} {{ item.supersedes.title }}{% endif %}</small><br>{% if item.file %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}"
+      <strong>{{ item.title }}</strong><br><small>{{ item.get_kind_display }} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.shared_with_descendants %} {% translate "· shareable" %}{% else %} {% translate "· restricted" %}{% endif %}{% if item.supersedes %} {% translate "· supersedes" %} {{ item.supersedes.title }}{% endif %}</small><br>{% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}"
           rel="external">{% translate "Open Link" %}</a>{% endmodule_link %}{% endif %}{% if can_execute %}{% module_link "compliance:evidence-remove" hide %}<form class="inline ms-2"
           method="post"
           action="{% scope_link %}{% url 'compliance:evidence-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0"

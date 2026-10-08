@@ -40,9 +40,11 @@ def _risk(user, pk):
     return get_object_or_404(risks.visible_risks(user), pk=pk)
 
 
-def _report(user, pk):
+def _report(user, pk, *, read=False):
     item = get_object_or_404(GRCReport, pk=pk)
-    reports.ensure_report_access(user, item)
+    # Reading a validated report reaches its readers; every other use stays with who prepares it.
+    if not read or not reports.can_read_report(user, item):
+        reports.ensure_report_access(user, item)
     return item
 
 
@@ -154,7 +156,8 @@ def risk_treatment(request, pk):
             "issues": issues,
             # Open the send form when sending is what the treatment is missing.
             "send_open": any(issue.anchor == "treatment-send" for issue in issues),
-            "referrals": risk.referrals.all() if can_read_documents else risk.referrals.none(),
+            # Readers see that each referral exists and how it ended; protocol and documents stay restricted.
+            "referrals": risk.referrals.all(),
             "actions": actions,
             "viewable_task_ids": {
                 item.task_id for item in actions if item.task_id and can_view_task(request.user, item.task)
@@ -213,7 +216,7 @@ def report_list(request):
         queryset = queryset.filter(state=state)
     else:
         state = ""
-    items = [r for r in queryset if reports.can_report(request.user, kind=r.kind, unit_id=r.unit_id)]
+    items = [r for r in queryset if reports.can_read_report(request.user, r)]
     profiles = [
         p
         for p in GRCReportProfile.objects.all()
@@ -293,14 +296,19 @@ def report_edit(request, pk=None):
 
 @login_required
 def report_detail(request, pk):
-    item = _report(request.user, pk)
-    reviewers = [
-        u
-        for u in get_user_model()
-        .objects.filter(is_active=True, is_superuser=False)
-        .exclude(pk=item.created_by_id)
-        if reports.can_report(u, kind=item.kind, unit_id=item.unit_id)
-    ]
+    item = _report(request.user, pk, read=True)
+    can_prepare = reports.can_report(request.user, kind=item.kind, unit_id=item.unit_id)
+    reviewers = (
+        [
+            u
+            for u in get_user_model()
+            .objects.filter(is_active=True, is_superuser=False)
+            .exclude(pk=item.created_by_id)
+            if reports.can_report(u, kind=item.kind, unit_id=item.unit_id)
+        ]
+        if can_prepare
+        else []
+    )
     try:
         preview = item.snapshot if item.state in {"REVIEW", "VALIDATED"} else reports.build_snapshot(item)
     except ValidationError as exc:
@@ -319,6 +327,7 @@ def report_detail(request, pk):
             "report": item,
             "preview": preview,
             "reviewers": reviewers,
+            "can_prepare": can_prepare,
             "can_reassign": reports.can_reassign_report(request.user, item),
             "correspondence_form": CorrespondenceForm(actor=request.user),
         },
@@ -357,7 +366,7 @@ def report_action(request, pk, action):
 
 @login_required
 def report_download(request, pk, format):
-    item = _report(request.user, pk)
+    item = _report(request.user, pk, read=True)
     if format not in {"PDF", "CSV"} or item.state != "VALIDATED" or item.generation_state != "READY":
         raise Http404
     field = item.pdf_file if format == "PDF" else item.csv_file

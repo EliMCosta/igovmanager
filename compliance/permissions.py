@@ -363,15 +363,30 @@ def scoped_evidence(user) -> QuerySet:
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
-def can_download_evidence(user, evidence) -> bool:
-    read_capability = _read_capability(user)
-    if not scoped_evidence(user).filter(pk=evidence.pk).exists():
-        return False
-    if has_action_capability(user, read_capability, "export", unit_id=str(evidence.program.unit_id or "")):
+def can_export_evidence(user, evidence) -> bool:
+    """Export in the evidence's unit, or in a unit it is shared with; visibility is checked apart."""
+
+    def exports(unit_id) -> bool:
+        # An auditor who also reads compliance keeps the assurance export of the audit role.
+        return any(
+            has_action_capability(user, capability, "export", unit_id=str(unit_id or ""))
+            for capability in (COMPLIANCE_CAPABILITY, COMPLIANCE_ASSURANCE_CAPABILITY)
+        )
+
+    if exports(evidence.program.unit_id):
         return True
     if evidence.program.unit_id is not None or not evidence.shared_with_descendants:
         return False
     return any(
-        has_action_capability(user, read_capability, "export", unit_id=str(unit_id))
+        exports(unit_id)
         for unit_id in evidence.program.unit_programs.exclude(unit_id=None).values_list("unit_id", flat=True)
     )
+
+
+def downloadable_evidence(user, evidence) -> set:
+    """Ids of the shown evidence files ``user`` may download; shown evidence is already visible."""
+    return {item.pk for item in evidence if item.file and can_export_evidence(user, item)}
+
+
+def can_download_evidence(user, evidence) -> bool:
+    return scoped_evidence(user).filter(pk=evidence.pk).exists() and can_export_evidence(user, evidence)

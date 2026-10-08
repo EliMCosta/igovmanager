@@ -1052,3 +1052,110 @@ def test_report_in_review_is_reassigned_when_the_reviewer_leaves(grc_case, user_
     assert report.reviewer_id == replacement.pk
     assert Task.objects.get(source_object_id=str(report.pk), status="TODO").assignee_id == replacement.pk
     assert reports.review_report(report, replacement, approve=True).state == "VALIDATED"
+
+
+def test_auditor_downloads_evidence_and_the_reader_is_told_why_not(
+    grc_case, user_factory, client, tmp_path, settings
+):
+    from django.core.files.base import ContentFile
+
+    from compliance.models import EvidenceArtifact, EvidenceKind
+    from tests.support.client import institutional_url
+
+    settings.MEDIA_ROOT = tmp_path
+    assessment = failed_assessment(grc_case)
+    # bulk_create skips the attach guard: the evidence was attached before the approval.
+    [evidence] = EvidenceArtifact.objects.bulk_create(
+        [
+            EvidenceArtifact(
+                program=assessment.campaign.program,
+                assessment=assessment,
+                kind=EvidenceKind.FILE,
+                title="Proof",
+                file=ContentFile(b"%PDF-1.4 proof", name="proof.pdf"),
+                original_name="proof.pdf",
+                mime_type="application/pdf",
+                uploaded_by=grc_case[0],
+            )
+        ]
+    )
+    download = reverse("compliance:evidence-download", args=[evidence.pk])
+    pages = [
+        institutional_url(reverse("compliance:evidence-list")),
+        reverse("compliance:assessment-detail", args=[assessment.pk]),
+    ]
+    client.force_login(user_factory(role=Role.AUDITOR))
+    assert client.get(download).status_code == 200
+    assert all(download in client.get(page).text for page in pages)
+    client.force_login(user_factory(role=Role.VIEWER))
+    refused = client.get(download)
+    assert refused.status_code == 403
+    assert "downloading its files requires permission to export compliance records" in refused.text
+    assert not any(download in client.get(page).text for page in pages)
+
+
+def test_rta_export_is_offered_only_to_who_can_export(grc_case, user_factory, client):
+    assessment = failed_assessment(grc_case)
+    rta = reverse("compliance:assessment-rta", args=[assessment.pk])
+    page = reverse("compliance:assessment-detail", args=[assessment.pk])
+    client.force_login(user_factory(role=Role.AUDITOR))
+    assert rta in client.get(page).text
+    client.force_login(user_factory(role=Role.VIEWER))
+    assert rta not in client.get(page).text
+
+
+def test_validated_report_reaches_the_third_line_but_its_draft_does_not(
+    grc_case, user_factory, client, tmp_path, settings
+):
+    settings.MEDIA_ROOT = tmp_path
+    report = report_for(grc_case)
+    detail = reverse("management:grc-report-detail", args=[report.pk])
+    client.force_login(user_factory(role=Role.AUDITOR))
+    listing = client.get(reverse("management:grc-report-list")).text
+    assert detail not in listing
+    assert "Governance managers prepare these reports." in listing
+    assert client.get(detail).status_code == 403
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    report = reports.submit_report(report, grc_case[0], reviewer)
+    reports.generate_report(reports.review_report(report, reviewer, approve=True))
+    assert detail in client.get(reverse("management:grc-report-list")).text
+    page = client.get(detail).text
+    assert reverse("management:grc-report-action", args=[report.pk, "revise"]) not in page
+    assert reverse("management:grc-report-action", args=[report.pk, "correspondence"]) not in page
+    for file_format in ("PDF", "CSV"):
+        url = reverse("management:grc-report-download", args=[report.pk, file_format])
+        assert url in page and client.get(url).status_code == 200
+
+
+def test_restricted_referrals_are_listed_without_protocol_or_documents(
+    grc_case, user_factory, client, tmp_path, settings
+):
+    settings.MEDIA_ROOT = tmp_path
+    owner, *_, risk = grc_case
+    risk.external_decision_required = True
+    risk.save()
+    referral = risks.send_treatment(
+        risk,
+        owner,
+        authority="Governance committee",
+        reference="PROT-RESTRICTED",
+        expected_on=timezone.localdate(),
+    )
+    risks.return_treatment(
+        referral,
+        owner,
+        outcome="APPROVED",
+        decided_on=timezone.localdate(),
+        notes="Restricted guidance",
+        document=pdf_upload(),
+    )
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("management:risk-treatment", args=[risk.pk])).text
+    assert "Governance committee" in page and "Approved" in page and "· decided on" in page
+    assert "No registered referrals." not in page
+    for restricted in (
+        "PROT-RESTRICTED",
+        "Restricted guidance",
+        reverse("management:risk-referral-download", args=[referral.pk]),
+    ):
+        assert restricted not in page

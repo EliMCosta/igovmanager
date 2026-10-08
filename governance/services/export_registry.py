@@ -91,8 +91,12 @@ def _task_rows(tasks):
 # Risks -------------------------------------------------------------------------------------
 
 
+# The third line exports the register it audits (read-only) with its assurance export.
+RISK_EXPORT_CAPABILITIES = (CapabilityCode.GOVERNANCE_MANAGE, CapabilityCode.COMPLIANCE_ASSURANCE_READ)
+
+
 def _can_export_risks(user) -> bool:
-    return has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "export")
+    return any(has_action_capability(user, capability, "export") for capability in RISK_EXPORT_CAPABILITIES)
 
 
 def _risk_records(user, parameters=None) -> QuerySet:
@@ -101,7 +105,11 @@ def _risk_records(user, parameters=None) -> QuerySet:
     queryset = authorized_queryset(
         visible_risks(user),
         user,
-        roles=action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "export"),
+        roles=[
+            candidate
+            for capability in RISK_EXPORT_CAPABILITIES
+            for candidate in action_capability_candidates(capability, "export")
+        ],
     )
     queryset, _applied = filter_risks(queryset, _filters(parameters))
     return queryset.select_related("unit", "owner", "category").order_by("code", "pk")

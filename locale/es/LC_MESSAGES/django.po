@@ -53086,3 +53086,15 @@ msgstr "Pida a un gestor de planificación: %(names)s."
 
 msgid "Ask the unit's planning management to do it."
 msgstr "Pida a la gestión de planificación de la unidad."
+
+msgid "You can see this record, but downloading its files requires permission to export compliance records in its unit."
+msgstr "Puede consultar este registro, pero descargar sus archivos requiere permiso para exportar registros de cumplimiento en la unidad del registro."
+
+msgid "Governance managers prepare these reports. Validated reports appear here for auditors and for readers of their scope."
+msgstr "Los gestores de gobernanza elaboran estos informes. Los informes validados aparecen aquí para los auditores y para los lectores de su ámbito."
+
+msgid "Protocols, guidance and documents are restricted to those who manage this risk."
+msgstr "Los protocolos, las orientaciones y los documentos están restringidos a quienes gestionan este riesgo."
+
+msgid "· decided on"
+msgstr "· decidido el"

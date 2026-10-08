@@ -105,6 +105,24 @@ def can_report(user, *, kind, unit_id=None):
     )
 
 
+def can_read_report(user, report):
+    """Preparers and reviewers read every state; a validated report also reaches the third line and the readers of its scope."""
+    if can_report(user, kind=report.kind, unit_id=report.unit_id):
+        return True
+    if report.state != "VALIDATED":
+        return False
+    unit_id = str(report.unit_id or "")
+    if has_action_capability(user, CapabilityCode.COMPLIANCE_ASSURANCE_READ, "read", unit_id=unit_id):
+        return True
+    if report.kind == "RISKS":
+        # The risk report covers the whole organization: only global governance readers see it.
+        return has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "read", unit_id="")
+    return bool(report.unit_id) and all(
+        has_action_capability(user, capability, "read", unit_id=unit_id)
+        for capability in (CapabilityCode.GOVERNANCE_MANAGE, CapabilityCode.COMPLIANCE_VIEW)
+    )
+
+
 def ensure_report_access(user, report):
     if not can_report(user, kind=report.kind, unit_id=report.unit_id):
         raise PermissionDenied(gettext("Full access to the scope of this report is required."))

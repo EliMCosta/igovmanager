@@ -99,3 +99,17 @@ def test_exports_follow_each_resource_module(client, unit, other_unit, user_fact
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["tasks"]})
     assert client.post(url, {"resource": "TASKS"}).status_code == 403
     assert client.get(reverse("management:export-download", args=[export_pk])).status_code == 403
+
+
+def test_auditor_exports_the_risk_register_and_the_reader_does_not(client, unit, user_factory):
+    from tests.support.risk_governance import create_risk
+
+    risk = create_risk(unit, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+    auditor = user_factory(role=Role.AUDITOR)
+    export, _job = request_export(actor=auditor, format=ExportFormat.CSV, resource="RISKS")
+    generate_export(export)
+    assert export.parameters["exported_ids"] == [str(risk.pk)]
+    client.force_login(auditor)
+    assert "Export risks" in client.get(reverse("management:risk-list")).text
+    client.force_login(user_factory(role=Role.VIEWER))
+    assert "Export risks" not in client.get(reverse("management:risk-list")).text

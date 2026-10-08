@@ -43,17 +43,18 @@
 {% if not assignee_view %}
 <section class="panel" id="treatment-referrals">
   <h2>{% translate "Forwarding and decisions" %}</h2>
+  {% if referrals and not can_record %}<p>{% translate "Protocols, guidance and documents are restricted to those who manage this risk." %}</p>{% endif %}
   {% for referral in referrals %}
   <article class="border-b py-4">
-    <h3 class="text-base">{{ referral.authority }} · {{ referral.reference }}</h3>
-    <p>{{ referral.get_outcome_display }} {% translate "· sent in" %} {{ referral.sent_on|date:"SHORT_DATE_FORMAT" }} {% translate "· expected return" %} {{ referral.expected_on|date:"SHORT_DATE_FORMAT" }}</p>
-    <p class="detail-prose">{{ referral.notes }}</p>
+    <h3 class="text-base">{{ referral.authority }}{% if can_record %} · {{ referral.reference }}{% endif %}</h3>
+    <p>{{ referral.get_outcome_display }} {% translate "· sent in" %} {{ referral.sent_on|date:"SHORT_DATE_FORMAT" }} {% translate "· expected return" %} {{ referral.expected_on|date:"SHORT_DATE_FORMAT" }}{% if referral.decided_on %} {% translate "· decided on" %} {{ referral.decided_on|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+    {% if can_record %}<p class="detail-prose">{{ referral.notes }}</p>
     {% if referral.sent_document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}?direction=SENT{% endscope_link %}">{% translate "Document sent" %}</a>{% endmodule_link %} {% endif %}{% if referral.document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}{% endscope_link %}">{% translate "Download decision" %}</a>{% endmodule_link %}{% endif %}{% if referral.outcome == 'PENDING' and can_record %}
     <details>
       <summary>{% translate "Register return" %}</summary>
       <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="referral" value="{{ referral.pk }}">{% include "management/_form_fields.html" with form=return_form %}<button class="ui-button ui-button-primary">{% translate "Registration decision received" %}</button></form>
     </details>
-    {% endif %}
+    {% endif %}{% endif %}
   </article>
   {% empty %}{% include "management/_empty_state.html" with title=_("No registered referrals.") variant="compact" %}{% endfor %}
 </section>
