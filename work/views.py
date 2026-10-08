@@ -778,6 +778,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
         },
     }
     context["board_view"] = board_view
+    if tab == "pools":
+        context["closed_pool_count"] = _closed_pool_count(request.user)
     if board_view:
         from .board_views import task_columns
 
@@ -794,6 +796,28 @@ def task_list(request: HttpRequest) -> HttpResponse:
             action="execute",
         )
     return render(request, "management/task_list.html", context)
+
+
+def _closed_pool_count(user) -> int:
+    """Open pool tasks the user qualifies for whose pool no self-claim policy opens."""
+    groups = (
+        Task.objects.filter(structure_type="ACTIVITY", assignee__isnull=True)
+        .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
+        .exclude(origin=TaskOrigin.OPERATION)
+        .values("unit_id", "required_role_id", "required_capability_id", "project_id")
+        .annotate(total=Count("pk"))
+        .order_by()
+    )
+    count = 0
+    for group in groups:
+        total = group.pop("total")
+        pool = Task(**group)
+        if user_meets_task_requirement(user, pool) and not getattr(
+            task_pool_policy(pool), "self_claim_enabled", False
+        ):
+            count += total
+    return count
 
 
 @login_required

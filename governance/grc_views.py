@@ -25,6 +25,7 @@ from governance.grc_forms import (
     TreatmentTaskForm,
 )
 from governance.models import (
+    GovernanceRisk,
     GRCReport,
     GRCReportCorrespondence,
     GRCReportProfile,
@@ -90,7 +91,15 @@ def risk_admit(request, pk):
 
 @login_required
 def risk_treatment(request, pk):
-    risk = _risk(request.user, pk)
+    risk = risks.visible_risks(request.user).filter(pk=pk).first()
+    # Whoever works one of its mitigation actions reads the treatment: no forms, referrals or documents.
+    assignee_view = risk is None
+    if assignee_view:
+        risk = get_object_or_404(
+            GovernanceRisk.objects.filter(treatment_actions__task__assignee=request.user).distinct(), pk=pk
+        )
+        if request.method == "POST":
+            raise PermissionDenied
     action = request.POST.get("action", "")
     referral_form = ReferralForm(
         request.POST if action == "send" else None, request.FILES if action == "send" else None
@@ -130,7 +139,7 @@ def risk_treatment(request, pk):
     from governance.services.risks import can_manage_risk
     from work.permissions import can_view_task
 
-    can_read_documents = can_manage_risk(request.user, risk)
+    can_read_documents = not assignee_view and can_manage_risk(request.user, risk)
     can_edit = can_read_documents and request.user.pk == risk.owner_id
     actions = list(risk.treatment_actions.select_related("task__assignee"))
     issues = risks.treatment_issues(risk, show_reference=can_read_documents)
@@ -152,6 +161,7 @@ def risk_treatment(request, pk):
             "task_form": task_form,
             "can_edit": can_edit,
             "can_record": can_read_documents,
+            "assignee_view": assignee_view,
         },
     )
 

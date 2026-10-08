@@ -429,7 +429,12 @@
     "governance.planningexecutionauthorization": "execution-authorization-decide-1",
     "governance.risktreatmentreferral": "risk-treatment-decide-1",
     "governance.processmodelrevision": "process-improvement-approve-1",
-    "governance.processcycle": "process-improvement-implement-1"
+    "governance.processcycle": "process-improvement-implement-1",
+    "compliance.findingresponse": "finding-response-review-1",
+    "compliance.findingdeadlineextension": "finding-response-review-1",
+    "compliance.externalauditdiligenceresponse": "audit-diligence-review-decide",
+    "compliance.externalauditdiligenceextension": "audit-diligence-review-decide",
+    "compliance.compliancefinding": "finding-response-correct-1"
   },
   "task_adapters": {
     "governance": "task-execution-prepare-reconcile",
@@ -445,6 +450,11 @@
     "governance.risktreatmentaction": "risk-treatment-plan-1",
     "governance.processmodelrevision": "process-improvement-approve-1",
     "governance.processcycle": "process-improvement-implement-1",
+    "compliance.findingresponse": "finding-response-review-1",
+    "compliance.findingdeadlineextension": "finding-response-review-1",
+    "compliance.externalauditdiligenceresponse": "audit-diligence-review-decide",
+    "compliance.externalauditdiligenceextension": "audit-diligence-review-decide",
+    "compliance.compliancefinding": "finding-response-correct-1",
     "release": "release-delivery-execute-request"
   },
   "workflow_handlers": {

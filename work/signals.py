@@ -411,6 +411,20 @@ def update_project_hierarchy(sender, instance, raw=False, **kwargs):
 
 
 @receiver(post_save, sender=Task)
+def announce_mitigation_outcome(sender, instance, created=False, raw=False, **kwargs):
+    # Completing and cancelling both save the task; the notice key makes repeated saves harmless.
+    if (
+        not raw
+        and not created
+        and instance.source_type == "governance.risktreatmentaction"
+        and instance.status in TERMINAL_TASK_STATUSES
+    ):
+        from governance.services.institutional_risks import announce_action_outcome
+
+        announce_action_outcome(instance)
+
+
+@receiver(post_save, sender=Task)
 def reproject_flow(sender, instance, created=False, raw=False, **kwargs):
     # Creation happens inside start_run, which already planned the dates.
     if not raw and not created and instance.source_type == "work.flowrun":

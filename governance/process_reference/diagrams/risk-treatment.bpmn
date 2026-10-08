@@ -26,7 +26,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_plan" name="Define treatment and actions" calledElement="Process_risk-treatment-plan">
-      <bpmn:documentation>Record the treatment plan and create mitigation actions as tasks with owners and due dates; they open from the risk and need no plan action link.</bpmn:documentation>
+      <bpmn:documentation>Record the treatment plan and mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the risk owner when done.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>

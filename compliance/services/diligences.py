@@ -31,6 +31,7 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
+from compliance.services.findings import decision_queue_url, open_review_task
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
 from core.review import notify, record_transition, reviewer_queryset
@@ -336,9 +337,16 @@ def submit_diligence_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+            link=decision_queue_url(),
             severity=NotificationSeverity.WARNING,
         )
+    open_review_task(
+        response,
+        program=diligence.engagement.program,
+        title=format_lazy("{}: {}", gettext_lazy("Review response"), diligence.reference),
+        url=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+        due_date=diligence.response_due_date,
+    )
     return response
 
 
@@ -372,6 +380,9 @@ def review_diligence_response(
     response.reviewed_by = actor
     response.reviewed_at = timezone.now()
     response.save()
+    from governance.services.grc_work import finish_task
+
+    finish_task(response, actor=actor)
     if not approve:
         response.diligence.status = ExternalAuditDiligenceStatus.IN_PROGRESS
         response.diligence.save(update_fields=["status", "updated_at"])
@@ -500,9 +511,16 @@ def request_diligence_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+            link=decision_queue_url(),
             severity=NotificationSeverity.WARNING,
         )
+    open_review_task(
+        extension,
+        program=diligence.engagement.program,
+        title=format_lazy("{}: {}", gettext_lazy("Decide deadline extension"), diligence.reference),
+        url=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+        due_date=extension.previous_due_date,
+    )
     return extension
 
 
@@ -547,6 +565,9 @@ def decide_diligence_extension(
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
     extension.save()
+    from governance.services.grc_work import finish_task
+
+    finish_task(extension, actor=actor)
     notify(
         recipient=extension.requested_by,
         key=f"external-audit-diligence-extension-decided:{extension.pk}:{extension.status}",

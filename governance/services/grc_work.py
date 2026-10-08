@@ -8,8 +8,8 @@ from work.services import close_source_task, upsert_source_task
 
 # Open states in which a grc-pending task for that model may legitimately stay open.
 # Derived from every pending_task/finish_task call site (dispositions, procedures,
-# grc_reports, institutional_risks): anything outside these states (or a deleted row)
-# means the task is stale.
+# grc_reports, institutional_risks, findings, diligences): anything outside these states
+# (or a deleted row) means the task is stale. A dict holds the open-row lookups instead.
 PENDING = {
     "compliance.findingdisposition": ("PENDING",),
     "compliance.controltestrevision": ("REVIEW",),
@@ -19,6 +19,12 @@ PENDING = {
     "governance.risktreatmentreferral": ("PENDING",),
     "governance.processmodelrevision": ("REVIEW",),
     "governance.processcycle": ("ANALYZE", "DESIGN", "IMPLEMENT", "MEASURE", "DEFERRED"),
+    "compliance.findingresponse": ("SUBMITTED",),
+    "compliance.externalauditdiligenceresponse": ("SUBMITTED",),
+    "compliance.findingdeadlineextension": ("REQUESTED",),
+    "compliance.externalauditdiligenceextension": ("REQUESTED",),
+    # Having no owner is not a state: the task to assign one stays open while it is empty.
+    "compliance.compliancefinding": {"owner__isnull": True},
 }
 
 _STATE_FIELDS = ("state", "decision", "outcome", "status")
@@ -79,11 +85,12 @@ def close_stale() -> int:
         if not tasks:
             continue
         model = apps.get_model(source_type)
-        state_field = _state_field(model)
+        if not isinstance(open_states, dict):
+            open_states = {f"{_state_field(model)}__in": open_states}
         live_ids = {
             str(pk)
             for pk in model.objects.filter(
-                pk__in=[task.source_object_id for task in tasks], **{f"{state_field}__in": open_states}
+                pk__in=[task.source_object_id for task in tasks], **open_states
             ).values_list("pk", flat=True)
         }
         for task in tasks:

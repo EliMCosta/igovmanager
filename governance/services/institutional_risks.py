@@ -13,7 +13,8 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import AssessmentState, ConformityResult
 from core.issues import Issue
-from core.models import CapabilityCode
+from core.localization import localized_choice_label, localized_date
+from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability, scope_queryset
 from core.review import notify, record_transition, reviewer_queryset
 from governance.models import (
@@ -343,7 +344,7 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
     item.task = pending_task(
         item,
         assignee=assignee,
-        title=title,
+        title=format_lazy("{} {}: {}", gettext_lazy("Risk mitigation"), risk.code, title),
         description=description,
         url=reverse("management:risk-treatment", kwargs={"pk": risk.pk}),
         unit_id=risk.unit_id,
@@ -353,7 +354,37 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
     if not (can_be_assigned(assignee, item.task) and can_execute_task(assignee, item.task)):
         raise ValidationError(gettext("The owner must be able to work on tasks in the risk unit."))
     item.save()
+    notify(
+        assignee,
+        key=f"governance:risk:{risk.pk}:action:{item.pk}:assigned",
+        title=format_lazy(gettext_lazy("Mitigation action assigned: {value0}"), value0=risk.code),
+        message=format_lazy(
+            gettext_lazy("{value0} — due {value1}."), value0=title, value1=localized_date(due_date)
+        ),
+        link=reverse("management:task-detail", kwargs={"pk": item.task.pk}),
+        severity=NotificationSeverity.WARNING,
+        actor=actor,
+    )
     return item.task
+
+
+def announce_action_outcome(task):
+    """Tell the risk owner that one of its mitigation actions was completed or cancelled."""
+    item = RiskTreatmentAction.objects.select_related("risk__owner").filter(task=task).first()
+    if item is None:
+        return
+    notify(
+        item.risk.owner,
+        key=f"governance:risk:{item.risk_id}:action:{item.pk}:{task.status}",
+        title=format_lazy(
+            gettext_lazy("Mitigation action {value0}: {value1}"),
+            value0=localized_choice_label(task, "status", lower=True),
+            value1=item.risk.code,
+        ),
+        message=task.title,
+        link=reverse("management:risk-treatment", kwargs={"pk": item.risk_id}),
+        actor=task.updated_by,
+    )
 
 
 @transaction.atomic

@@ -1220,6 +1220,24 @@ def _require_task_planning(task: Task) -> None:
         require_project(task.project)
 
 
+def _require_mitigation_decision(task: Task) -> None:
+    """A mitigation action waits for its risk's external decision, which the risk owner obtains."""
+    from core.forms import person_label
+    from governance.models import GovernanceRisk, RiskTreatmentAction
+    from governance.services.institutional_risks import treatment_issues
+
+    link = RiskTreatmentAction.objects.filter(task=task).first()
+    if link is None:
+        return
+    risk = GovernanceRisk.objects.select_for_update().get(pk=link.risk_id)
+    if treatment_issues(risk):
+        raise ValidationError(
+            gettext("The treatment of risk {value0} is awaiting the external decision ({value1}).").format(
+                value0=risk.code, value1=person_label(risk.owner)
+            )
+        )
+
+
 def prepare_task_transition(
     *, actor, task, action="", target_status=None, justification="", dependencies=None, grouped=None
 ):
@@ -1246,12 +1264,7 @@ def prepare_task_transition(
             grouped=grouped,
         )
         if target in {"IN_PROGRESS", "DONE"}:
-            from governance.models import GovernanceRisk, RiskTreatmentAction
-            from governance.services.institutional_risks import require_treatment
-
-            link = RiskTreatmentAction.objects.filter(task=task).select_related("risk").first()
-            if link:
-                require_treatment(GovernanceRisk.objects.select_for_update().get(pk=link.risk_id))
+            _require_mitigation_decision(task)
         task._gantt_execution_start = cycle_start or (
             timezone.localdate() if unstarted and target in {"IN_PROGRESS", "DONE"} else None
         )
@@ -1292,12 +1305,7 @@ def prepare_task_transition(
     cycle_start = execution_start(task)
     cycle_unstarted = execution_not_started(task)
     if action in {"start", "done"}:
-        from governance.models import GovernanceRisk, RiskTreatmentAction
-        from governance.services.institutional_risks import require_treatment
-
-        link = RiskTreatmentAction.objects.filter(task=task).select_related("risk").first()
-        if link:
-            require_treatment(GovernanceRisk.objects.select_for_update().get(pk=link.risk_id))
+        _require_mitigation_decision(task)
 
     if action == "start":
         _require_task_executor(actor, task)

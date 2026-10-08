@@ -37,7 +37,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_correct" name="Assign corrective actions" calledElement="Process_finding-response-correct">
-      <bpmn:documentation>Create compliance correction actions with accountable owners and due dates.</bpmn:documentation>
+      <bpmn:documentation>Assign an owner to unowned findings and create correction actions with accountable owners and due dates.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
@@ -54,7 +54,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_review" name="Review response" calledElement="Process_finding-response-review">
-      <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response.</bpmn:documentation>
+      <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>

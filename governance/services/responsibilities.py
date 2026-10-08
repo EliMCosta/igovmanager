@@ -451,10 +451,10 @@ def _personal_task_candidates(
         )
     if compliance_access:
         for item in records.get("diligences", []):
+            # Under review the second line holds the decision task; a return reopens this one.
             if item.owner_id != user.pk or item.status not in {
                 ExternalAuditDiligenceStatus.RECEIVED,
                 ExternalAuditDiligenceStatus.IN_PROGRESS,
-                ExternalAuditDiligenceStatus.UNDER_REVIEW,
             }:
                 continue
             candidates.append(
@@ -1464,11 +1464,7 @@ def collect_open_responsibilities(
             scoped_compliance_diligences(user)
             .filter(
                 owner=user,
-                status__in=[
-                    ExternalAuditDiligenceStatus.RECEIVED,
-                    ExternalAuditDiligenceStatus.IN_PROGRESS,
-                    ExternalAuditDiligenceStatus.UNDER_REVIEW,
-                ],
+                status__in=[ExternalAuditDiligenceStatus.RECEIVED, ExternalAuditDiligenceStatus.IN_PROGRESS],
             )
             .exclude(engagement__program__status=ProgramStatus.ARCHIVED)
         )

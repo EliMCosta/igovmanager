@@ -663,6 +663,11 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
             ),
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )
+    if not assessment.reviewer_id:
+        from work.reconciliation import reconcile_responsibilities
+
+        # Saving reconciles only the people on the record: open the review pool task now.
+        reconcile_responsibilities({reviewer.pk for reviewer in reviewers})
     return assessment
 
 
@@ -840,6 +845,9 @@ def approve_assessment(
         if action_details:
             create_finding_action(finding=finding, actor=actor, **action_details)
         if created:
+            from compliance.services.findings import sync_owner_task
+
+            sync_owner_task(finding, actor)
             notify(
                 finding.owner,
                 key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
@@ -935,9 +943,9 @@ def request_exception(
     )
     exception.full_clean()
     exception.save()
+    from compliance.services.findings import decision_queue_url
     from governance.services.grc_work import pending_task
 
-    link = reverse("compliance:program-detail", kwargs={"pk": program_control.baseline.program_id})
     for decider in reviewer_queryset(
         roles=_EXCEPTION_DECIDER_ROLES, unit_id=None, exclude_user_ids={actor.pk}
     ):
@@ -948,7 +956,7 @@ def request_exception(
                 gettext_lazy("Exception requested: {value0}"), value0=f"{program_control.control.code}"
             ),
             message=exception.justification,
-            link=link,
+            link=decision_queue_url(),
             severity=NotificationSeverity.WARNING,
         )
     pending_task(
@@ -957,7 +965,7 @@ def request_exception(
             CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve"
         )[0],
         title=format_lazy("{}: {}", gettext_lazy("Decide exception request"), program_control.control.code),
-        url=link,
+        url=reverse("compliance:program-detail", kwargs={"pk": program_control.baseline.program_id}),
         unit_id=None,
     )
     return exception
@@ -1270,23 +1278,28 @@ def schedule_compliance_work() -> dict:
             if days not in {7, 3, 1, 0}:
                 continue
             occurrence = today.isoformat()
-        notify(
-            finding.owner,
-            key=f"compliance-finding-response:{finding.pk}:{occurrence}:{finding.owner_id}",
-            title=format_lazy(
-                "{}: {}",
-                gettext_lazy("Delayed response") if overdue else gettext_lazy("Next response deadline"),
-                finding.source_label,
-            ),
-            message=format_lazy(
-                gettext_lazy("The response deadline expired at {value0}.")
-                if overdue
-                else gettext_lazy("The answer is due on {value0}."),
-                value0=localized_date(finding.response_due_date),
-            ),
-            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
-            severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
+        # Without an owner the reviewers get the reminders; once overdue the escalation below reaches them.
+        recipients = (
+            [finding.owner] if finding.owner_id else [] if overdue else _program_reviewers(finding.program)
         )
+        for recipient in recipients:
+            notify(
+                recipient,
+                key=f"compliance-finding-response:{finding.pk}:{occurrence}:{recipient.pk}",
+                title=format_lazy(
+                    "{}: {}",
+                    gettext_lazy("Delayed response") if overdue else gettext_lazy("Next response deadline"),
+                    finding.source_label,
+                ),
+                message=format_lazy(
+                    gettext_lazy("The response deadline expired at {value0}.")
+                    if overdue
+                    else gettext_lazy("The answer is due on {value0}."),
+                    value0=localized_date(finding.response_due_date),
+                ),
+                link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+                severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
+            )
         if overdue:
             for reviewer in _program_reviewers(finding.program):
                 notify(

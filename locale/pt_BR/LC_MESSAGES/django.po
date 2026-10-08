@@ -44963,8 +44963,8 @@ msgid "Schedule follow-up reminders"
 msgstr "Agendar lembretes de acompanhamento"
 
 msgctxt "process reference"
-msgid "Record the treatment plan and create mitigation actions as tasks with owners and due dates; they open from the risk and need no plan action link."
-msgstr "Registre o plano de tratamento e crie as ações de mitigação como tarefas com responsáveis e prazos; elas são abertas a partir do risco e não precisam de vínculo com ação do plano."
+msgid "Record the treatment plan and mitigation actions as owned, dated tasks; they open from the risk with no plan action link, notify the assignee and tell the risk owner when done."
+msgstr "Registre o plano de tratamento e as ações de mitigação como tarefas com responsável e prazo; elas abrem a partir do risco, sem vínculo com ação do plano, avisam o executor e informam o responsável pelo risco ao terminar."
 
 msgctxt "process reference"
 msgid "Risk response and accountable actors"
@@ -45631,8 +45631,8 @@ msgid "Prepared formal response. Verify the resulting source record and its reco
 msgstr "Resposta formal preparada. Verifique o registro de origem resultante e a evidência registrada."
 
 msgctxt "process reference"
-msgid "Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response. The reviewer must differ from its preparer; a return requires correction before resubmission."
-msgstr "Enviar a resposta preparada com evidências ao fluxo de revisão de segunda linha. Aprovar ou devolver a resposta enviada. O revisor deve ser diferente de quem a preparou; a devolução exige correção antes do reenvio."
+msgid "Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission."
+msgstr "Enviar a resposta preparada com evidências ao fluxo de revisão de segunda linha. Aprovar ou devolver a resposta enviada e decidir as prorrogações de prazo solicitadas. O revisor deve ser diferente de quem a preparou; a devolução exige correção antes do reenvio."
 
 msgctxt "process reference"
 msgid "Submitted response and independent reviewer"
@@ -45819,8 +45819,8 @@ msgid "Finding with risk lineage. Verify the resulting source record and its rec
 msgstr "Achado com rastreabilidade de risco. Verifique o registro de origem resultante e a evidência registrada."
 
 msgctxt "process reference"
-msgid "Create compliance correction actions with accountable owners and due dates."
-msgstr "Criar providências de correção de conformidade com responsáveis e prazos definidos."
+msgid "Assign an owner to unowned findings and create correction actions with accountable owners and due dates."
+msgstr "Atribuir responsável aos achados que não têm um e criar providências de correção com responsáveis e prazos definidos."
 
 msgctxt "process reference"
 msgid "Finding and correction requirements"
@@ -45867,8 +45867,8 @@ msgid "Submitted response or extension request. Verify the resulting source reco
 msgstr "Resposta enviada ou solicitação de prorrogação. Verifique o registro de origem resultante e a evidência registrada."
 
 msgctxt "process reference"
-msgid "An authorized second-line reviewer different from the preparer approves or returns the formal response."
-msgstr "Um revisor de segunda linha autorizado, diferente de quem preparou, aprova ou devolve a resposta formal."
+msgid "An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions."
+msgstr "Um revisor de segunda linha autorizado, diferente de quem preparou, aprova ou devolve a resposta formal e decide as prorrogações de prazo solicitadas."
 
 msgctxt "process reference"
 msgid "Ready to review response: Submitted response and independent reviewer."
@@ -49139,8 +49139,8 @@ msgid "Review the response independently"
 msgstr "Revisar a resposta de forma independente"
 
 msgctxt "process reference"
-msgid "Approve or return the submitted response. The reviewer must differ from its preparer; a return requires correction before resubmission."
-msgstr "Aprovar ou devolver a resposta enviada. O revisor deve ser diferente de quem a preparou; a devolução exige correção antes do reenvio."
+msgid "Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission."
+msgstr "Aprovar ou devolver a resposta enviada e decidir as prorrogações de prazo solicitadas. O revisor deve ser diferente de quem a preparou; a devolução exige correção antes do reenvio."
 
 msgctxt "process reference"
 msgid "Submitted response and review authority"
@@ -52573,3 +52573,43 @@ msgstr "Solicitar"
 msgctxt "response status"
 msgid "Submitted"
 msgstr "Em revisão interna"
+
+msgid "Assign an owner"
+msgstr "Atribuir responsável"
+
+msgid "Review response"
+msgstr "Revisar resposta"
+
+msgid "Decide deadline extension"
+msgstr "Decidir prorrogação de prazo"
+
+msgid "Awaiting my decision"
+msgstr "Aguardando minha decisão"
+
+msgid "awaiting my decision"
+msgstr "aguardando minha decisão"
+
+#, python-format
+msgid "%(count)s task is waiting in a pool without a self-claim policy. Ask an administrator to enable the pool."
+msgid_plural "%(count)s tasks are waiting in pools without a self-claim policy. Ask an administrator to enable the pool."
+msgstr[0] "%(count)s tarefa aguarda em uma fila sem política de autoatribuição. Peça a um administrador que habilite a fila."
+msgstr[1] "%(count)s tarefas aguardam em filas sem política de autoatribuição. Peça a um administrador que habilite a fila."
+
+msgid "Risk mitigation"
+msgstr "Mitigação do risco"
+
+#, python-brace-format
+msgid "Mitigation action assigned: {value0}"
+msgstr "Ação de mitigação atribuída: {value0}"
+
+#, python-brace-format
+msgid "{value0} — due {value1}."
+msgstr "{value0} — prazo: {value1}."
+
+#, python-brace-format
+msgid "Mitigation action {value0}: {value1}"
+msgstr "Ação de mitigação {value0}: {value1}"
+
+#, python-brace-format
+msgid "The treatment of risk {value0} is awaiting the external decision ({value1})."
+msgstr "O tratamento do risco {value0} aguarda a decisão externa ({value1})."

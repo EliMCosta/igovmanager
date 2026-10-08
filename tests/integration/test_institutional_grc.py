@@ -462,6 +462,81 @@ def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case
     assert "Encrypt the backup copies" in page and reverse("management:task-detail", args=[task.pk]) in page
 
 
+def _mitigation_for_outsider(grc_case, unit, user_factory, **risk_changes):
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    for field, value in risk_changes.items():
+        setattr(risk, field, value)
+    risk.save()
+    # Works tasks in the risk unit but has no governance scope to read the risk itself.
+    assignee = user_factory(role=None)
+    grant_work_management(assignee, unit=unit)
+    task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Replicate the database",
+        description="Second site",
+        assignee=assignee,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    return owner, assignee, risk, task
+
+
+def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documents(
+    grc_case, unit, user_factory, client
+):
+    owner, *_, risk = grc_case
+    grant_work_management(owner)
+    risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-SECRET", expected_on=timezone.localdate()
+    )
+    owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    assert risk.code in task.title and "Replicate the database" in task.title
+    action = task.risk_treatment_action
+    notice = Notification.objects.get(
+        recipient=assignee, dedup_key=f"governance:risk:{risk.pk}:action:{action.pk}:assigned"
+    )
+    assert notice.link == reverse("management:task-detail", args=[task.pk])
+
+    client.force_login(assignee)
+    url = reverse("management:risk-treatment", args=[risk.pk])
+    page = client.get(url)
+    assert page.status_code == 200
+    content = page.content.decode()
+    assert "Replicate the database" in content
+    assert "P-SECRET" not in content and 'name="action"' not in content
+    assert client.post(url, {"action": "cancel-task", "item": action.pk, "reason": "No."}).status_code == 403
+
+
+def test_risk_owner_hears_when_a_mitigation_action_is_completed(grc_case, unit, user_factory):
+    from work.services import transition_task
+
+    owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    transition_task(task=task, actor=assignee, action="start")
+    transition_task(task=task, actor=assignee, action="done")
+    assert Notification.objects.filter(
+        recipient=owner,
+        dedup_key=f"governance:risk:{risk.pk}:action:{task.risk_treatment_action.pk}:DONE",
+        link=reverse("management:risk-treatment", args=[risk.pk]),
+    ).exists()
+
+
+def test_mitigation_start_waiting_for_the_external_decision_names_the_risk_owner(
+    grc_case, unit, user_factory
+):
+    from governance.templatetags.govtic import person_label
+    from work.services import transition_task
+
+    owner, assignee, risk, task = _mitigation_for_outsider(
+        grc_case, unit, user_factory, external_decision_required=True
+    )
+    with pytest.raises(ValidationError) as refusal:
+        transition_task(task=task, actor=assignee, action="start")
+    assert refusal.value.messages == [
+        f"The treatment of risk {risk.code} is awaiting the external decision ({person_label(owner)})."
+    ]
+
+
 def test_mitigation_assignee_picker_offers_only_who_can_work_tasks_in_the_risk_unit(grc_case, user_factory):
     from governance.grc_forms import TreatmentTaskForm
 

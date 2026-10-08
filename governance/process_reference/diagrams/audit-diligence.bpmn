@@ -39,7 +39,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_review" name="Review formal response" calledElement="Process_audit-diligence-review">
-      <bpmn:documentation>Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
+      <bpmn:documentation>Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>

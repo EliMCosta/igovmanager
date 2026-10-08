@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review response" processRef="Process_finding-response-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_finding-response-review" isExecutable="false">
-    <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response.</bpmn:documentation>
+    <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Independent second-line reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_finding_response_review_1" name="Review response">
-      <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response.</bpmn:documentation>
+      <bpmn:documentation>An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

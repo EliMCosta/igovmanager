@@ -198,7 +198,7 @@ register_adapter(OperationSourceAdapter())
 
 def _grc_source_visible(source_type: str, user, pk) -> bool:
     """Mirror each GRC module's detail-page access rule for its pending item."""
-    from compliance.permissions import scoped_findings, scoped_programs
+    from compliance.permissions import scoped_external_audit_diligences, scoped_findings, scoped_programs
     from governance.services import bpm, grc_reports, planning_access
     from governance.services.institutional_risks import visible_risks
 
@@ -219,6 +219,15 @@ def _grc_source_visible(source_type: str, user, pk) -> bool:
             "test__program_control__baseline__program__in": scoped_programs(user)
         },
         "compliance.findingdisposition": lambda: {"finding__in": scoped_findings(user).values("pk")},
+        "compliance.findingresponse": lambda: {"finding__in": scoped_findings(user).values("pk")},
+        "compliance.findingdeadlineextension": lambda: {"finding__in": scoped_findings(user).values("pk")},
+        "compliance.compliancefinding": lambda: {"pk__in": scoped_findings(user).values("pk")},
+        "compliance.externalauditdiligenceresponse": lambda: {
+            "diligence__in": scoped_external_audit_diligences(user).values("pk")
+        },
+        "compliance.externalauditdiligenceextension": lambda: {
+            "diligence__in": scoped_external_audit_diligences(user).values("pk")
+        },
         "governance.risktreatmentreferral": lambda: {"risk__in": visible_risks(user).values("pk")},
         "governance.risktreatmentaction": lambda: {"risk__in": visible_risks(user).values("pk")},
     }[source_type]()

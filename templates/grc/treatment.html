@@ -7,9 +7,9 @@
     <h1>{% translate "Treatment" %}</h1>
     <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner|person_label }}</p>
   </div>
-  <div class="page-header-actions">
+  {% if not assignee_view %}<div class="page-header-actions">
     {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{% translate "Back to risk" %}</a>{% endmodule_link %}
-  </div>
+  </div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% for issue in issues %}
@@ -40,6 +40,7 @@
   <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register submission" %}</button></form>
 </details>
 {% endif %}
+{% if not assignee_view %}
 <section class="panel" id="treatment-referrals">
   <h2>{% translate "Forwarding and decisions" %}</h2>
   {% for referral in referrals %}
@@ -56,6 +57,7 @@
   </article>
   {% empty %}{% include "management/_empty_state.html" with title=_("No registered referrals.") variant="compact" %}{% endfor %}
 </section>
+{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

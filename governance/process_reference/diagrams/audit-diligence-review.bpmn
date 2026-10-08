@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review formal response" processRef="Process_audit-diligence-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_audit-diligence-review" isExecutable="false">
-    <bpmn:documentation>Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
+    <bpmn:documentation>Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Response owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -27,7 +27,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_audit_diligence_review_decide" name="Review the response independently">
-      <bpmn:documentation>Approve or return the submitted response. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
+      <bpmn:documentation>Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

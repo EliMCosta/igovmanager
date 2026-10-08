@@ -34,6 +34,9 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
+          <label class="ui-label" for="tracking-focus">{% translate "Focus" %}</label><select class="ui-select" id="tracking-focus" name="focus"><option value="">{% translate "All" %}</option><option value="decision"{% if focus == "decision" %} selected{% endif %}>{% translate "Awaiting my decision" %}</option></select>
+        </div>
+        <div class="filter-field">
           <label class="ui-label" for="tracking-type">{% translate "Type" %}</label><select class="ui-select" id="tracking-type" name="type"><option value="">{% translate "All" %}</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">

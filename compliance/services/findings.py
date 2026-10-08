@@ -40,11 +40,51 @@ from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_choice_label, localized_date
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
+from core.permissions import action_capability_candidates
 from core.review import notify, record_transition, reviewer_queryset
 
 
 def _reviewers(program):
     return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
+
+
+def decision_queue_url() -> str:
+    """Compliance pending items narrowed to what waits for the reader's second-line decision."""
+    return f"{reverse('compliance:tracking-list')}?focus=decision"
+
+
+def open_review_task(item, *, program, title, url, due_date):
+    """Pool task for the second line, who review or decide what was submitted or requested."""
+    from governance.services.grc_work import pending_task
+
+    reviewers = action_capability_candidates(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review")[0]
+    return pending_task(
+        item,
+        required_capability=reviewers,
+        unit_id=program.unit_id,
+        kind="REVIEW",
+        title=title,
+        url=url,
+        due_date=due_date,
+    )
+
+
+def sync_owner_task(finding: ComplianceFinding, actor) -> None:
+    """Without an owner, the program coordination gets a task to assign one; setting it closes the task."""
+    from governance.services.grc_work import finish_task, pending_task
+
+    if finding.owner_id:
+        finish_task(finding, actor=actor)
+        return
+    coordinators = action_capability_candidates(CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "reassign")[0]
+    pending_task(
+        finding,
+        required_capability=coordinators,
+        unit_id=finding.program.unit_id,
+        title=format_lazy("{}: {}", gettext_lazy("Assign an owner"), finding.source_label),
+        url=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+        due_date=finding.response_due_date,
+    )
 
 
 @transaction.atomic
@@ -203,6 +243,7 @@ def create_external_finding(
         if any(control.pk not in allowed for control in related_controls):
             raise ValidationError(gettext("Select controls of the program's current baseline."))
         finding.related_controls.set(related_controls)
+    sync_owner_task(finding, actor)
     notify(
         recipient=finding.owner,
         key=f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}",
@@ -285,7 +326,10 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
 def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, reason: str) -> None:
     """Tell the new owner and record the reassignment; edits that change the owner call it too."""
     owner = finding.owner
-    if owner is None or owner.pk == previous_id:
+    if finding.owner_id == previous_id:
+        return
+    sync_owner_task(finding, actor)
+    if owner is None:
         return
     title = (
         format_lazy(gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}")
@@ -467,9 +511,16 @@ def submit_finding_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+            link=decision_queue_url(),
             severity=NotificationSeverity.WARNING,
         )
+    open_review_task(
+        response,
+        program=finding.program,
+        title=format_lazy("{}: {}", gettext_lazy("Review response"), finding.source_label),
+        url=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+        due_date=finding.response_due_date,
+    )
     return response
 
 
@@ -503,6 +554,9 @@ def review_finding_response(
     response.reviewed_by = actor
     response.reviewed_at = timezone.now()
     response.save()
+    from governance.services.grc_work import finish_task
+
+    finish_task(response, actor=actor)
     notify(
         recipient=response.prepared_by,
         key=f"compliance-finding-response-reviewed:{response.pk}:{response.status}",
@@ -613,9 +667,16 @@ def request_deadline_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+            link=decision_queue_url(),
             severity=NotificationSeverity.WARNING,
         )
+    open_review_task(
+        extension,
+        program=finding.program,
+        title=format_lazy("{}: {}", gettext_lazy("Decide deadline extension"), finding.source_label),
+        url=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+        due_date=extension.previous_due_date,
+    )
     return extension
 
 
@@ -672,6 +733,9 @@ def decide_deadline_extension(
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
     extension.save()
+    from governance.services.grc_work import finish_task
+
+    finish_task(extension, actor=actor)
     notify(
         recipient=extension.requested_by,
         key=f"compliance-finding-extension-decided:{extension.pk}:{extension.status}",

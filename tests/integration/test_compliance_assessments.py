@@ -625,6 +625,47 @@ def test_assessment_executor_task_and_late_alert_stop_on_submission(
 
 
 @pytest.mark.django_db
+def test_submitting_without_reviewer_opens_the_review_pool_task_at_once(catalog_factory, user_factory):
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C7-POOL", name="Review pool task")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Campaign",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.justification = "Missing control"
+    assessment.save()
+
+    submit_assessment(assessment, executor)
+
+    # Without waiting for the daily reconciliation.
+    assert (
+        Task.objects.filter(
+            source_type="compliance",
+            source_object_id=str(assessment.pk),
+            assignee__isnull=True,
+            required_capability_id="compliance.programs.review",
+        )
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
+        .exists()
+    )
+
+
+@pytest.mark.django_db
 def test_reassigning_submitted_assessment_reviewer_enforces_separation(catalog_factory, user_factory):
     from work.models import TERMINAL_TASK_STATUSES, Task
 
