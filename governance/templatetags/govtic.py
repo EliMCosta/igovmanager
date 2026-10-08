@@ -15,11 +15,19 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
 from core.form_presentation import field_describedby, field_presentation, form_layout
+from core.forms import person_label as _person_label
 
 register = template.Library()
 register.filter("field_presentation", field_presentation)
 register.filter("field_describedby", field_describedby)
 register.simple_tag(form_layout)
+
+
+@register.filter
+def person_label(user):
+    """Return "Full name (login)" for a user, or an empty string for None."""
+    return _person_label(user) if user else ""
+
 
 ACTION_ICON_PATHS = {
     "next": "M5 12h14m-6-6 6 6-6 6",

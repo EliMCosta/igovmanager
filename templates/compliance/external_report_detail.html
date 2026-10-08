@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{{ report.reference }}{% endblock %}
 {% block content %}
 
@@ -66,7 +66,7 @@
               <td>
                 {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
               </td>
-              <td>{{ item.owner|default:_("Not allocated") }}</td>
+              <td>{{ item.owner|person_label|default:_("Not allocated") }}</td>
               <td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
               <td>{{ item.get_status_display }}</td>
             </tr>

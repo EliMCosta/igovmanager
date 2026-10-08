@@ -2638,6 +2638,8 @@ def external_audit_diligence_response_review(request: HttpRequest, pk, decision:
             messages.error(request, _error_message(exc))
         else:
             messages.success(request, gettext("Review of the registered response."))
+    else:
+        messages.error(request, gettext("Provide a reason for returning this item."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 
@@ -2661,6 +2663,8 @@ def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResp
             messages.error(request, _error_message(exc))
         else:
             messages.success(request, gettext("I'm sending the response to the registered stagecoach."))
+    else:
+        messages.error(request, gettext("Report the shipping reference."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 

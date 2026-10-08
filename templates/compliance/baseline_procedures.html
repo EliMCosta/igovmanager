@@ -1,5 +1,5 @@
 {% extends 'management/base.html' %}
-{% load i18n static %}
+{% load i18n static govtic %}
 {% block title %}{% translate "Test procedures" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -92,7 +92,7 @@
     <td>
       <a href="{% scope_link %}{% url 'compliance:test-revisions' revision.test_id %}{% endscope_link %}">{{ revision.name }}</a><small class="block text-muted">{{ revision.expected_result|truncatechars:160 }}</small>
     </td>
-    <td>{{ revision.author }}</td>
+    <td>{{ revision.author|person_label }}</td>
   </tr>
   {% endfor %}
   </tbody></table></div>

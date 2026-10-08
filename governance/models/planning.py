@@ -3482,6 +3482,9 @@ class PlanningRisk(ICTPlanRevisionContent):
             models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_risk_code")
         ]
 
+    def __str__(self) -> str:
+        return f"{self.code} — {self.title}"
+
     def clean(self) -> None:
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"action": gettext("The action must belong to the same review.")})

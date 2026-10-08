@@ -113,7 +113,9 @@ class DispositionForm(forms.Form):
         label=gettext_lazy("Owner"), queryset=get_user_model().objects.none(), required=False
     )
     due_date = forms.DateField(
-        label=gettext_lazy("Time limit"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+        label=gettext_lazy("Time limit"),
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
 
     def __init__(self, *args, actor, finding, **kwargs):

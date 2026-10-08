@@ -84,8 +84,8 @@
         <td data-label="{% translate "Control" %}">
           {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
         </td>
-        <td data-label="{% translate "Executor" %}">{{ item.executor }}</td>
-        <td data-label="{% translate "Reviewer" %}">{{ item.reviewer|default:_("Not allocated") }}</td>
+        <td data-label="{% translate "Executor" %}">{{ item.executor|person_label }}</td>
+        <td data-label="{% translate "Reviewer" %}">{{ item.reviewer|person_label|default:_("Not allocated") }}</td>
         <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>
         <td data-label="{% translate "Status" %}">{{ item.get_state_display }}{% if item.removal_reason %}<small class="block text-muted">{{ item.removal_reason }}</small>{% endif %}
         </td>

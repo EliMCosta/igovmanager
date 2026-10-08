@@ -132,6 +132,9 @@ class ComplianceStyledForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
             field.label = self.field_labels.get(name, field.label)
+            if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
+                field.widget.input_type = "date"
+                field.widget.format = "%Y-%m-%d"
             if isinstance(field.widget, forms.Textarea) and str(field.widget.attrs.get("rows")) == "10":
                 field.widget.attrs["rows"] = 4
             if isinstance(field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)):
@@ -401,8 +404,6 @@ class BaselineDefaultsForm(forms.Form):
             )
             self.fields["owner"].label_from_instance = person_label
             self.fields["domains"].queryset = baseline.release.domains.all()
-        for field in self.fields.values():
-            field.widget.attrs["class"] = "ui-select"
 
 
 class BaselineScheduleForm(forms.Form):

@@ -30,6 +30,7 @@ from compliance.permissions import (
     scoped_findings,
     scoped_programs,
 )
+from core.forms import person_label
 from core.models import RoleAssignment
 
 
@@ -388,17 +389,22 @@ def build_compliance_dashboard(user) -> dict:
     return context
 
 
+def _person(user) -> str:
+    return person_label(user) if user else ""
+
+
 def diligence_next_action(diligence) -> dict:
     reviewer = gettext("2nd row compliance manager")
+    owner = person_label(diligence.owner)
     guidance = {
         ExternalAuditDiligenceStatus.RECEIVED: (
             gettext("Gather documents and prepare the answer"),
-            diligence.owner,
+            owner,
             1,
         ),
         ExternalAuditDiligenceStatus.IN_PROGRESS: (
             gettext("Complement and submit the answer"),
-            diligence.owner,
+            owner,
             2,
         ),
         ExternalAuditDiligenceStatus.UNDER_REVIEW: (gettext("Review the answer"), reviewer, 3),
@@ -451,7 +457,7 @@ def external_audit_followups(engagement) -> list[dict]:
             responses = list(finding.responses.all())
             statuses = {response.status for response in responses}
             if FindingResponseStatus.SENT not in statuses:
-                action, responsible = gettext("Prepare and submit formal response"), finding.owner
+                action, responsible = gettext("Prepare and submit formal response"), _person(finding.owner)
                 if FindingResponseStatus.APPROVED in statuses:
                     action, responsible = gettext("Register sent approved reply"), reviewer
                 elif FindingResponseStatus.SUBMITTED in statuses:
@@ -484,7 +490,7 @@ def external_audit_followups(engagement) -> list[dict]:
                         "kind": gettext("Correction"),
                         "url": url + "#finding-actions",
                         "action": gettext("Define Arrangements"),
-                        "responsible": finding.owner,
+                        "responsible": _person(finding.owner),
                         "due_date": finding.remediation_due_date,
                     }
                 )
@@ -496,7 +502,7 @@ def external_audit_followups(engagement) -> list[dict]:
                             "kind": gettext("Action"),
                             "url": url + "#finding-actions",
                             "action": gettext("Run and check correction"),
-                            "responsible": action.owner,
+                            "responsible": _person(action.owner),
                             "due_date": action.due_date,
                         }
                     )

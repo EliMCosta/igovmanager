@@ -96,19 +96,14 @@ def _can_export_risks(user) -> bool:
 
 
 def _risk_records(user, parameters=None) -> QuerySet:
-    from governance.models import RiskStatus
-    from governance.services.institutional_risks import visible_risks
+    from governance.services.institutional_risks import filter_risks, visible_risks
 
     queryset = authorized_queryset(
         visible_risks(user),
         user,
         roles=action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "export"),
     )
-    filters = _filters(parameters)
-    if query := filters.get("q", "").strip():
-        queryset = queryset.filter(Q(code__icontains=query) | Q(title__icontains=query))
-    if filters.get("status") in RiskStatus.values:
-        queryset = queryset.filter(status=filters["status"])
+    queryset, _applied = filter_risks(queryset, _filters(parameters))
     return queryset.select_related("unit", "owner", "category").order_by("code", "pk")
 
 
@@ -259,7 +254,7 @@ RESOURCES = {
             can_export=_can_export_risks,
             records=_risk_records,
             rows=_risk_rows,
-            filter_keys=frozenset({"q", "status"}),
+            filter_keys=frozenset({"q", "status", "focus", "probability", "impact", "management_scope"}),
         ),
         ExportResource(
             key="FINDINGS",

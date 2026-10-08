@@ -2273,6 +2273,9 @@ class ComplianceFinding(TimeStampedUUIDModel):
             models.Index(fields=["response_due_date"], name="finding_response_due_idx"),
         ]
 
+    def __str__(self) -> str:
+        return f"{self.reference} — {self.title}" if self.reference else self.title
+
     def clean(self) -> None:
         if bool(self.assessment_id) == bool(self.external_report_id):
             raise ValidationError(gettext("Report exactly one source for the finding."))

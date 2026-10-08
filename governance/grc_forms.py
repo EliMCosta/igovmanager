@@ -192,7 +192,7 @@ class TreatmentTaskForm(forms.Form):
     )
     assignee = forms.ModelChoiceField(label=gettext_lazy("Owner"), queryset=get_user_model().objects.none())
     due_date = forms.DateField(
-        label=gettext_lazy("Time limit"), widget=forms.DateInput(attrs={"type": "date"})
+        label=gettext_lazy("Time limit"), widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
 
     def __init__(self, *args, risk, **kwargs):

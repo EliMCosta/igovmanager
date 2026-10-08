@@ -364,7 +364,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
         request,
         format_html(
             gettext('Export queued. <a href="{}">Track job</a>.'),
-            reverse("management:job-detail", args=[job.pk]),
+            reverse("management:export-detail", args=[export.pk]),
         ),
     )
     return redirect("management:export-detail", pk=export.pk)

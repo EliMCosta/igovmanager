@@ -1,11 +1,11 @@
 {% extends 'management/base.html' %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ risk.code }}</span>
     <h1>{% translate "Treatment" %}</h1>
-    <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner }}</p>
+    <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner|person_label }}</p>
   </div>
   <div class="page-header-actions">
     {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{% translate "Back to risk" %}</a>{% endmodule_link %}
@@ -19,7 +19,7 @@
   <h2>{% translate "Mitigation actions" %}</h2>
   {% for item in actions %}
   <p>
-    {% if item.task_id in viewable_task_ids %}{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %}{% else %}{{ item.task.display_title }}{% endif %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
+    {% if item.task_id in viewable_task_ids %}{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %}{% else %}{{ item.task.display_title }}{% endif %} · {{ item.task.assignee|person_label }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
   {% if can_edit and not item.task.is_terminal %}
   <details>
     <summary>{% translate "Cancel action" %}</summary>

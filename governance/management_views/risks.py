@@ -13,7 +13,6 @@ from django.db.models import (
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -99,55 +98,14 @@ RISK_SORT_FIELDS = {
 
 @navigation_read_required("risks")
 def risk_list(request: HttpRequest) -> HttpResponse:
-    from governance.services.institutional_risks import visible_risks
+    from governance.services.institutional_risks import filter_risks, visible_risks
 
     queryset = visible_risks(request.user).select_related("unit", "owner", "category")
-    management_scope = request.GET.get("management_scope", "")
-    if management_scope == "departmental":
-        queryset = queryset.filter(program__isnull=True)
-    elif management_scope == "institutional":
-        queryset = queryset.filter(program__isnull=False)
-    query = request.GET.get("q", "").strip()
-    focus = request.GET.get("focus", "").strip()
-    status = request.GET.get("status", "").strip()
-    probability = request.GET.get("probability", "").strip()
-    impact = request.GET.get("impact", "").strip()
-    if focus not in {"", "open", "high", "critical", "overdue"}:
-        focus = ""
-    if status not in {"", *RiskStatus.values}:
-        status = ""
-    if probability not in {"", "1", "2", "3", "4", "5"}:
-        probability = ""
-    if impact not in {"", "1", "2", "3", "4", "5"}:
-        impact = ""
-    if query:
-        queryset = queryset.filter(
-            Q(code__icontains=query)
-            | Q(title__icontains=query)
-            | Q(description__icontains=query)
-            | Q(category__label__icontains=query)
-            | Q(unit__code__icontains=query)
-            | Q(unit__name__icontains=query)
-        )
-    if status:
-        queryset = queryset.filter(status=status)
-    if probability:
-        queryset = queryset.filter(residual_probability=int(probability))
-    if impact:
-        queryset = queryset.filter(residual_impact=int(impact))
-    if focus in {"open", "high", "critical", "overdue"}:
-        queryset = queryset.exclude(status=RiskStatus.CLOSED)
+    queryset, applied = filter_risks(queryset, request.GET)
+    management_scope, query, focus, status, probability, impact = (
+        applied[name] for name in ("management_scope", "q", "focus", "status", "probability", "impact")
+    )
     queryset = apply_sort(queryset, request, RISK_SORT_FIELDS)
-    if focus in {"high", "critical"}:
-        policy = RiskPolicy.current()
-        threshold = (
-            (policy.critical_threshold if focus == "critical" else policy.high_threshold)
-            if policy
-            else (20 if focus == "critical" else 12)
-        )
-        queryset = [item for item in queryset if item.residual_score >= threshold]
-    elif focus == "overdue":
-        queryset = queryset.filter(next_review__lt=timezone.localdate())
     page = _page(request, queryset)
     labels = {
         "open": gettext("Open risks"),

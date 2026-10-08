@@ -1,5 +1,5 @@
 {% extends 'management/base.html' %}
-{% load i18n semantic_versions %}
+{% load i18n semantic_versions govtic %}
 {% load i18n %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -14,7 +14,7 @@
 {% for revision in revisions|semver_order %}
 <section class="panel mb-4">
   <h2 class="text-base">{% translate "Version" %} {{ revision.version }} · {{ revision.get_state_display }}</h2>
-  <p>{% translate "Prepared by:" %} {{ revision.author|default:_("Previous log") }} {% translate "· Reviewer:" %} {{ revision.reviewer|default:_("Unassigned") }}</p>
+  <p>{% translate "Prepared by:" %} {{ revision.author|person_label|default:_("Previous log") }} {% translate "· Reviewer:" %} {{ revision.reviewer|person_label|default:_("Unassigned") }}</p>
   <dl>
     <dt>{% translate "Objective" %}</dt>
     <dd>{{ revision.objective }}</dd>

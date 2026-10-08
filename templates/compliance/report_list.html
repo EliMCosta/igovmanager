@@ -43,7 +43,7 @@
         <td data-label="{% translate "Campaign" %}">{{ item.campaign.name|default:_("All approved results") }}</td>
         <td data-label="{% translate "Format" %}">{{ item.format }}</td>
         <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
-        <td data-label="{% translate "Requested by" %}">{{ item.requested_by }}</td>
+        <td data-label="{% translate "Requested by" %}">{{ item.requested_by|person_label }}</td>
         <td data-label="{% translate "Date" %}" class="ui-cell-numeric">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
           {% if item.status == 'READY' and item.program_id in export_program_ids %}{% module_link _("compliance:report-download") hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-download' item.pk %}{% endscope_link %}" title="{% translate "Download" %}" aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% elif item.error %}<span class="text-danger" title="{{ item.error }}">{% translate "Failed" %}</span>{% endif %}

@@ -5,7 +5,7 @@ import json
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -36,6 +36,57 @@ def visible_risks(user):
 
     related = RiskInstitutionalOrigin.objects.filter(finding__in=scoped_findings(user)).values("risk_id")
     return GovernanceRisk.objects.filter(Q(pk__in=base.values("pk")) | Q(pk__in=related)).distinct()
+
+
+def filter_risks(queryset, params):
+    """Apply the risk list filters (shared by the list and its export); returns (queryset, cleaned filters)."""
+    from governance.models import RiskPolicy, RiskStatus
+
+    def clean(name, allowed):
+        value = str(params.get(name) or "").strip()
+        return value if value in allowed else ""
+
+    found = {
+        "management_scope": clean("management_scope", {"departmental", "institutional"}),
+        "q": str(params.get("q") or "").strip(),
+        "focus": clean("focus", {"open", "high", "critical", "overdue"}),
+        "status": clean("status", set(RiskStatus.values)),
+        "probability": clean("probability", set("12345")),
+        "impact": clean("impact", set("12345")),
+    }
+    if found["management_scope"]:
+        queryset = queryset.filter(program__isnull=found["management_scope"] == "departmental")
+    if query := found["q"]:
+        queryset = queryset.filter(
+            Q(code__icontains=query)
+            | Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(category__label__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(unit__name__icontains=query)
+        )
+    if found["status"]:
+        queryset = queryset.filter(status=found["status"])
+    if found["probability"]:
+        queryset = queryset.filter(residual_probability=int(found["probability"]))
+    if found["impact"]:
+        queryset = queryset.filter(residual_impact=int(found["impact"]))
+    focus = found["focus"]
+    if focus:
+        queryset = queryset.exclude(status=RiskStatus.CLOSED)
+    if focus in {"high", "critical"}:
+        policy = RiskPolicy.current()
+        threshold = (
+            (policy.critical_threshold if focus == "critical" else policy.high_threshold)
+            if policy
+            else (20 if focus == "critical" else 12)
+        )
+        queryset = queryset.annotate(_residual=F("residual_probability") * F("residual_impact")).filter(
+            _residual__gte=threshold
+        )
+    elif focus == "overdue":
+        queryset = queryset.filter(next_review__lt=timezone.localdate())
+    return queryset, found
 
 
 def editable_risk(actor, risk):

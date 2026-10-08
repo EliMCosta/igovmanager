@@ -1,5 +1,5 @@
 {% extends 'management/base.html' %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -35,7 +35,7 @@
           {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} · {{ risk.title }}</a>{% endmodule_link %}<small class="block text-muted">{{ risk.institutional_id }}</small>{% if not risk.risk_factors or not risk.observations %}<span class="ui-badge ui-tone-warning">{% translate "Complete factors / observation" %}</span>{% endif %}
         </td>
         <td>{{ risk.unit }}</td>
-        <td>{{ risk.owner }}</td>
+        <td>{{ risk.owner|person_label }}</td>
         <td>{{ risk.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not informed") }}</td>
         <td>{{ risk.get_status_display }}</td>
       </tr>

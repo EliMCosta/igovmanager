@@ -209,7 +209,7 @@
         {% endfor %}
         </div>
       {% else %}<small>{{ revision.controls.count }} {% blocktranslate count count=revision.controls.count %}mapped SCF control{% plural %}mapped SCF controls{% endblocktranslate %}</small>{% endif %}
-      {% if revision.submitted_by %}<small class="block">{% translate "Submitted by" %} {{ revision.submitted_by }} {% translate "ed" %} {{ revision.submitted_at|date:"SHORT_DATETIME_FORMAT" }}{% if revision.approved_by %} {% translate "· approved by" %} {{ revision.approved_by }} {% translate "ed" %} {{ revision.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</small>{% endif %}
+      {% if revision.submitted_by %}<small class="block">{% translate "Submitted by" %} {{ revision.submitted_by|person_label }} {% translate "ed" %} {{ revision.submitted_at|date:"SHORT_DATETIME_FORMAT" }}{% if revision.approved_by %} {% translate "· approved by" %} {{ revision.approved_by|person_label }} {% translate "ed" %} {{ revision.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</small>{% endif %}
       {% if revision.source_sha256 %}
       <details class="mt-2">
         <summary>{% translate "Audit information" %}</summary>

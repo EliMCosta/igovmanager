@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Compliance pending items" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -69,7 +69,7 @@
           <td data-label="{% translate "Program" %}">
             {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code }}</a>{% endmodule_link %}
           </td>
-          <td data-label="{% translate "Owner" %}">{{ row.owner|default:"—" }}</td>
+          <td data-label="{% translate "Owner" %}">{{ row.owner|person_label|default:"—" }}</td>
           <td data-label="{% translate "Time limit for reply" %}" class="ui-cell-numeric">
             {% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}
           </td>

@@ -146,7 +146,7 @@
       <section class="detail-section" aria-labelledby="risk-actions-title">
         <h2 id="risk-actions-title">{% translate "Mitigation actions" %}</h2>
         {% for item in risk.treatment_actions.all %}
-        <p>{% if item.task_id in viewable_task_ids %}{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %}{% else %}{{ item.task.display_title }}{% endif %} · {{ item.task.assignee }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
+        <p>{% if item.task_id in viewable_task_ids %}{% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' item.task_id %}{% endscope_link %}">{{ item.task.display_title }}</a>{% endmodule_link %}{% else %}{{ item.task.display_title }}{% endif %} · {{ item.task.assignee|person_label }} · {{ item.task.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.task.get_status_display }}</p>
         {% empty %}<p>{% translate "No registered action." %}</p>{% endfor %}
       </section>
     </section>
