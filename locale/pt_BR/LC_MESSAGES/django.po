@@ -52688,3 +52688,6 @@ msgstr "Protocolos, orientações e documentos são restritos a quem gerencia es
 
 msgid "· decided on"
 msgstr "· decidido em"
+
+msgid "This report shows restricted decision references: only those who prepare or review it can open it."
+msgstr "Este relatório mostra referências de decisão restritas: só quem o elabora ou revisa pode abri-lo."

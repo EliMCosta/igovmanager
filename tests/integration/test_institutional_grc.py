@@ -1159,3 +1159,28 @@ def test_restricted_referrals_are_listed_without_protocol_or_documents(
         reverse("management:risk-referral-download", args=[referral.pk]),
     ):
         assert restricted not in page
+
+
+def test_validated_report_with_decision_references_stays_with_who_prepares_it(grc_case, user_factory, client):
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+
+    def validated(columns):
+        report = reports.submit_report(report_for(grc_case, columns=columns), grc_case[0], reviewer)
+        return reports.review_report(report, reviewer, approve=True)
+
+    restricted, readable = validated(["id", "decision"]), validated(["id", "status"])
+    # Referral protocols stay with the risk managers, also inside a frozen report.
+    for reader in (user_factory(role=Role.AUDITOR), user_factory(role=Role.VIEWER)):
+        client.force_login(reader)
+        listing = client.get(reverse("management:grc-report-list")).text
+        refused = client.get(reverse("management:grc-report-detail", args=[restricted.pk]))
+        assert refused.status_code == 403 and "restricted decision references" in refused.text
+        assert (
+            client.get(reverse("management:grc-report-download", args=[restricted.pk, "CSV"])).status_code
+            == 403
+        )
+        assert reverse("management:grc-report-detail", args=[restricted.pk]) not in listing
+        assert reverse("management:grc-report-detail", args=[readable.pk]) in listing
+        assert client.get(reverse("management:grc-report-detail", args=[readable.pk])).status_code == 200
+    client.force_login(reviewer)
+    assert client.get(reverse("management:grc-report-detail", args=[restricted.pk])).status_code == 200

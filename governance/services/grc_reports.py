@@ -105,12 +105,12 @@ def can_report(user, *, kind, unit_id=None):
     )
 
 
-def can_read_report(user, report):
-    """Preparers and reviewers read every state; a validated report also reaches the third line and the readers of its scope."""
-    if can_report(user, kind=report.kind, unit_id=report.unit_id):
-        return True
-    if report.state != "VALIDATED":
-        return False
+# Referral protocols are restricted to the risk managers; a report showing them stays with who prepares it.
+RESTRICTED_COLUMNS = {"decision"}
+
+
+def _reads_validated_scope(user, report):
+    """The third line (assurance read) and the readers of the report scope."""
     unit_id = str(report.unit_id or "")
     if has_action_capability(user, CapabilityCode.COMPLIANCE_ASSURANCE_READ, "read", unit_id=unit_id):
         return True
@@ -121,6 +121,29 @@ def can_read_report(user, report):
         has_action_capability(user, capability, "read", unit_id=unit_id)
         for capability in (CapabilityCode.GOVERNANCE_MANAGE, CapabilityCode.COMPLIANCE_VIEW)
     )
+
+
+def can_read_report(user, report):
+    """Preparers and reviewers read every state; a validated report also reaches the third line and the readers of its scope."""
+    if can_report(user, kind=report.kind, unit_id=report.unit_id):
+        return True
+    return (
+        report.state == "VALIDATED"
+        and not RESTRICTED_COLUMNS.intersection(report.columns)
+        and _reads_validated_scope(user, report)
+    )
+
+
+def ensure_report_read(user, report):
+    if can_read_report(user, report):
+        return
+    if report.state == "VALIDATED" and _reads_validated_scope(user, report):
+        raise PermissionDenied(
+            gettext(
+                "This report shows restricted decision references: only those who prepare or review it can open it."
+            )
+        )
+    ensure_report_access(user, report)
 
 
 def ensure_report_access(user, report):

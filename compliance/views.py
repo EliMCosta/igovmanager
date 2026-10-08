@@ -2265,6 +2265,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "formset": formset,
             "evidence_form": evidence_form,
+            "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
             "reusable_evidence": reusable_evidence(assessment),
             "submission_issues": assessment_submission_issues(assessment) if request.method == "GET" else [],
         },

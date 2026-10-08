@@ -43,8 +43,7 @@ def _risk(user, pk):
 def _report(user, pk, *, read=False):
     item = get_object_or_404(GRCReport, pk=pk)
     # Reading a validated report reaches its readers; every other use stays with who prepares it.
-    if not read or not reports.can_read_report(user, item):
-        reports.ensure_report_access(user, item)
+    (reports.ensure_report_read if read else reports.ensure_report_access)(user, item)
     return item
 
 

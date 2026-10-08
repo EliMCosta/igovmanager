@@ -537,3 +537,31 @@ def test_review_does_not_discard_an_unconfirmed_correction(client, execution, un
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
     assert not assessment.findings.exists()
+
+
+def test_execution_page_offers_evidence_download_only_to_who_can_export(
+    client, execution, tmp_path, settings
+):
+    from django.core.files.base import ContentFile
+
+    from compliance.models import EvidenceArtifact, EvidenceKind
+
+    settings.MEDIA_ROOT = tmp_path
+    assessment, _run, owner, _ = execution
+    evidence = EvidenceArtifact.objects.create(
+        program=assessment.campaign.program,
+        assessment=assessment,
+        kind=EvidenceKind.FILE,
+        title="Sample",
+        file=ContentFile(b"10/10 verified", name="sample.txt"),
+        original_name="sample.txt",
+        uploaded_by=owner,
+    )
+    url = reverse("compliance:assessment-execute", args=[assessment.pk])
+    download = reverse("compliance:evidence-download", args=[evidence.pk])
+    client.force_login(owner)
+    assert download in client.get(url).text
+    AccessRole.objects.get(pk=Role.GOVERNANCE_MANAGER).capabilities.remove(
+        Capability.objects.get(pk="compliance.export")
+    )
+    assert download not in client.get(url).text
