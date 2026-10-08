@@ -431,11 +431,11 @@ def test_treatment_gate_names_the_missing_step_on_the_risk_and_treatment_pages(g
     )
     assert gate()[0] == "treatment-send" and "changed after it was sent" in gate()[1]
     risk.status = "TREATING"
-    action = risk_next_action(risk, can_act=True)
+    action = risk_next_action(risk, can_act=True, show_reference=True)
     assert action["action"] == "Obtain the external decision before carrying out the treatment"
     assert action["pending"][0].url == treatment + "#treatment-send"
     risk.status = "OPEN"
-    planning = risk_next_action(risk, {"state": "UNLINKED"}, can_act=True)["pending"][0]
+    planning = risk_next_action(risk, {"state": "UNLINKED"}, can_act=True, show_reference=True)["pending"][0]
     assert planning.url.endswith("#risk-planning")
 
 
@@ -730,7 +730,7 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     client.force_login(viewer)
     for name in ("management:risk-detail", "management:risk-treatment"):
         page = client.get(reverse(name, args=[risk.pk])).text
-        assert str(risks.awaiting_decision(risk)) in page
+        assert f"The treatment of risk {risk.code} is awaiting the external decision" in page
         assert "RESTRITO" not in page
     client.force_login(owner)
     assert "protocol RESTRITO" in client.get(reverse("management:risk-treatment", args=[risk.pk])).text

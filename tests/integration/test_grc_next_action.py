@@ -108,9 +108,27 @@ def test_reader_is_told_who_the_risk_waits_for_without_owner_links(client, unit,
     content = page.content.decode()
     assert f"Waiting for {person_label(owner)}" in content
     assert "Send it for decision" not in content and "#treatment-send" not in content
-    assert str(risks.awaiting_decision(risk)) in content
+    waiting = f"The treatment of risk {risk.code} is awaiting the external decision"
+    assert waiting in content
     treatment = client.get(reverse("management:risk-treatment", args=[risk.pk])).content.decode()
-    assert "Send it for decision" not in treatment and str(risks.awaiting_decision(risk)) in treatment
+    assert "Send it for decision" not in treatment and waiting in treatment
+
+
+def test_non_owner_manager_waits_for_the_owner_but_reads_the_protocol(client, unit, user_factory):
+    owner, manager = _manager(user_factory, unit), _manager(user_factory, unit)
+    risk = create_risk(unit, owner, external_decision_required=True)
+    risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-9", expected_on=timezone.localdate()
+    )
+    client.force_login(manager)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert page.context["next_action"]["can_act"] is False
+    content = page.content.decode()
+    assert f"Waiting for {person_label(owner)}" in content and "protocol P-9" in content
+    assert "#treatment-referrals" not in content  # the gate is told, not linked
+    # Only the owner starts the treatment, so nobody else is pointed at the risk form.
+    ready = create_risk(unit, owner, code="R-READY")
+    assert not risk_next_action(ready, {"state": "AUTHORIZED"}, show_reference=True)["pending"]
 
 
 def test_finding_with_open_actions_names_their_owners_and_what_awaits_a_decision(
@@ -173,7 +191,13 @@ def test_campaign_names_who_acts_now_and_flags_the_overdue_deadline(
     url = reverse("compliance:campaign-detail", args=[campaign.pk])
     page = client.get(url)
     assert page.context["next_action"]["responsible"] == person_label(assessment.executor)
+    assert page.context["next_action"]["can_act"] is True
     assert b"Next in charge</th>" in page.content
+    client.force_login(user_factory(role=Role.AUDITOR))
+    reader = client.get(url)
+    assert reader.context["next_action"]["can_act"] is False
+    assert f"Waiting for {person_label(assessment.executor)}" in reader.content.decode()
+    client.force_login(manager)
     badge = b'<span class="ui-badge ui-tone-danger">Overdue</span>'
     assert badge not in page.content
     yesterday = timezone.localdate() - timedelta(days=1)

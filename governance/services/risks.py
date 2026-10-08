@@ -431,13 +431,20 @@ def risk_exposure_posture(risk: GovernanceRisk) -> dict:
 RISK_STEPS = (gettext_lazy("Assess"), gettext_lazy("Treat"), gettext_lazy("Review"))
 
 
-def risk_next_action(risk: GovernanceRisk, planning: dict | None = None, *, can_act: bool = False) -> dict:
+def risk_next_action(
+    risk: GovernanceRisk,
+    planning: dict | None = None,
+    *,
+    can_act: bool = False,
+    show_reference: bool = False,
+) -> dict:
     """What the risk owner does next, for the workflow block on the risk page.
 
     ``planning`` is the coverage panel already built for the page; the gates it and the
     external decision impose are listed so the owner sees them before being refused.
-    ``can_act`` is for who manages the risk: they get the protocol (as treatment_issues) and
-    the gates; everyone else is told what the treatment waits for.
+    ``can_act`` is for the owner, the only one who may move the treatment on.
+    ``show_reference`` follows treatment_issues: risk managers read the gates with their
+    protocol; everyone else is told what the treatment waits for.
     """
     from core.forms import person_label
     from core.issues import Issue
@@ -447,8 +454,8 @@ def risk_next_action(risk: GovernanceRisk, planning: dict | None = None, *, can_
     if risk.status == RiskStatus.CLOSED:
         return {"action": gettext("Risk closed"), "responsible": "", "step": 4}
     result = {"responsible": person_label(risk.owner), "can_act": can_act}
-    pending = list(treatment_issues(risk, show_reference=can_act))
-    if pending and not can_act:
+    pending = list(treatment_issues(risk, show_reference=show_reference))
+    if pending and not show_reference:
         pending = [awaiting_decision(risk)]
     review = format_date(risk.next_review)
     if risk.response == RiskResponse.ACCEPT:

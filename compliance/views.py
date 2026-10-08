@@ -1845,7 +1845,12 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
             "assessments": assessments,
             "progress": progress,
             "open_count": in_scope - counts[AssessmentState.APPROVED],
-            "next_action": campaign_next_action(campaign, assessments),
+            # Readers are told whom the campaign waits for; executors and reviewers get the links.
+            "next_action": {
+                **campaign_next_action(campaign, assessments),
+                "can_act": can_execute_program(request.user, campaign.program)
+                or can_review_program(request.user, campaign.program),
+            },
             "workflow_steps": ASSESSMENT_STEPS,
             "can_manage": can_manage_program(request.user, campaign.program),
             "can_export": can_export_program(request.user, campaign.program),

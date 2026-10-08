@@ -537,7 +537,13 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "source_findings": scoped_findings(request.user).filter(risks=risk),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
             "planning_demand": visible_demands(request.user).filter(source_risk=risk).first(),
-            "next_action": risk_next_action(risk, planning, can_act=can_manage),
+            # Managers read the protocol; only the owner moves the treatment on (ensure_risk_treatment_owner).
+            "next_action": risk_next_action(
+                risk,
+                planning,
+                can_act=can_manage and request.user.pk == risk.owner_id,
+                show_reference=can_manage,
+            ),
             "workflow_steps": RISK_STEPS,
         },
     )
