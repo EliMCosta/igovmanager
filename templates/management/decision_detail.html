@@ -36,6 +36,7 @@
   {% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 
 <div class="grid grid-cols-12 gap-4">
   <div class="col-span-12 xl:col-span-8">

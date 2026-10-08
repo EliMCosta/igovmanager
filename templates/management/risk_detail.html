@@ -6,7 +6,8 @@
     <span class="page-header-eyebrow">{{ risk.code }} · {{ risk.category.display_label }}</span>
     <h1>{{ risk.title }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>
+      <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>{% if risk.treatment_overdue %}
+      <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ risk.owner.get_full_name|default:risk.owner.username|initials }}</span>{{ risk.owner.get_full_name|default:risk.owner.username }}</span>
       <span class="ui-chip">{{ risk.unit }}</span>
     </div>

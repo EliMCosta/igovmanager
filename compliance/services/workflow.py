@@ -634,6 +634,46 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
     }
 
 
+def campaign_next_action(campaign: AssessmentCampaign, assessments) -> dict:
+    """Who acts now on the campaign: the executors while assessments are with them, then the reviewers."""
+    from core.forms import person_label
+    from core.issues import Issue
+
+    if campaign.status != CampaignStatus.ACTIVE:
+        step = len(ASSESSMENT_STEPS) + 1 if campaign.status == CampaignStatus.COMPLETED else 0
+        return {"action": campaign.get_status_display(), "responsible": "", "step": step}
+    open_items = [item for item in assessments if item.state not in CLOSED_ASSESSMENT_STATES]
+    executing = [item for item in open_items if item.state in ASSESSMENT_EXECUTOR_STATES]
+    # ponytail: names everyone who acts now; a campaign spread over many people gets a long line.
+    responsible = ", ".join(
+        dict.fromkeys(
+            person_label(item.in_charge) if item.in_charge else gettext("Second-line compliance reviewers")
+            for item in executing or open_items
+        )
+    )
+    deadline = localized_date(campaign.due_date)
+    action = (
+        gettext("Deadline passed on {value0}: finish the open assessments").format(value0=deadline)
+        if open_items and campaign.due_date < timezone.localdate()
+        else gettext("Execute and review the assessments by {value0}").format(value0=deadline)
+    )
+    # Each open state links to the assessment list filtered to it.
+    url = reverse("compliance:assessment-list")
+    counts = {state: sum(item.state == state for item in open_items) for state in AssessmentState.values}
+    return {
+        "action": action,
+        "responsible": responsible,
+        "step": 1 if executing else 2,
+        "pending": [
+            Issue(
+                f"{AssessmentState(state).label}: {count}", url=f"{url}?campaign={campaign.pk}&state={state}"
+            )
+            for state, count in counts.items()
+            if count
+        ],
+    }
+
+
 @transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (

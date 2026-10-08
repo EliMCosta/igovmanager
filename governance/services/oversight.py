@@ -620,6 +620,39 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
     return measurement
 
 
+def indicator_next_action(indicator, measurements, *, can_measure: bool) -> dict | None:
+    """Who moves the indicator on: the measurement in progress (as its page workflow says), else the owner."""
+    from core.forms import person_label
+
+    open_states = {MeasurementState.DRAFT, MeasurementState.RETURNED, MeasurementState.REVIEW}
+    measurement = next((item for item in measurements if item.state in open_states), None)
+    if measurement is None:
+        if not indicator.active:
+            return None
+        return {
+            "action": gettext("Record the next measurement"),
+            "responsible": person_label(indicator.owner),
+            "step": 4 if any(item.state == MeasurementState.APPROVED for item in measurements) else 0,
+            "can_act": can_measure,
+        }
+    workflow = measurement.workflow
+    if workflow["is_in_review"]:
+        return {
+            "action": gettext("Approve the measurement or return it"),
+            "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
+            "step": 2,
+            "can_act": workflow["can_decide"],
+        }
+    return {
+        "action": gettext("Address the return and submit the measurement again")
+        if measurement.state == MeasurementState.RETURNED
+        else gettext("Submit the measurement for review"),
+        "responsible": person_label(measurement.measured_by),
+        "step": 1,
+        "can_act": workflow["can_submit"],
+    }
+
+
 @transaction.atomic
 def reassign_measurement(
     measurement: IndicatorMeasurement, actor, reviewer, *, reason: str
@@ -1523,6 +1556,34 @@ def complete_supplier_action(
         metadata={"responsible_id": responsible.pk},
     )
     return evaluation
+
+
+DECISION_STEPS = (
+    DecisionStatus.OPEN.label,
+    DecisionStatus.IN_PROGRESS.label,
+    DecisionStatus.IMPLEMENTED.label,
+)
+
+
+def decision_next_action(decision: GovernanceDecision, *, can_act: bool) -> dict:
+    """Its owner implements the decision and records the evidence; a closed decision names nobody."""
+    from core.forms import person_label
+    from core.localization import format_date
+
+    if decision.status == DecisionStatus.IMPLEMENTED:
+        return {"action": gettext("Decision implemented"), "responsible": "", "step": len(DECISION_STEPS) + 1}
+    if decision.status == DecisionStatus.CANCELLED:
+        return {"action": gettext("Decision cancelled"), "responsible": "", "step": 0}
+    return {
+        "action": gettext("Implement the decision by {value0} and record the evidence").format(
+            value0=format_date(decision.due_date)
+        )
+        if decision.due_date
+        else gettext("Implement the decision and record the evidence"),
+        "responsible": person_label(decision.owner),
+        "step": 1 if decision.status == DecisionStatus.OPEN else 2,
+        "can_act": can_act,
+    }
 
 
 @transaction.atomic

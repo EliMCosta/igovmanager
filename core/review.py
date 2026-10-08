@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import audit_request_id, audit_source
 from core.models import (
@@ -141,6 +141,9 @@ def notify(
         )
     return notification
 
+
+# Stages of records that are drafted, reviewed by a second person and approved.
+REVIEW_STEPS = (gettext_lazy("Draft"), gettext_lazy("Review"), gettext_lazy("Approved"))
 
 # ponytail: hardcoded overdue milestones; revisit if reminders need finer-grained steps.
 _OVERDUE_MILESTONES = (30, 7, 0)

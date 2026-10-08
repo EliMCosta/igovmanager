@@ -47,8 +47,14 @@ def test_later_assessment_verifies_a_finding(client, catalog_factory, user_facto
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["verification"]["state"] == state
-    # Without a responsible, assigning one is the next step.
-    assert page.context["next_action"]["step"] == 1 and b'class="workflow-stepper"' in page.content
+    # A verified correction ends the work; otherwise, without a responsible, assigning one is next.
+    action = page.context["next_action"]
+    assert b'class="workflow-stepper"' in page.content
+    if state == "verified":
+        assert action["action"].startswith("Correction verified on") and action["step"] == 5
+        assert not action["responsible"]
+    else:
+        assert action["step"] == 1
 
 
 def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):

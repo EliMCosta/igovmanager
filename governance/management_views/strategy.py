@@ -61,7 +61,12 @@ from governance.models import (
     Service,
 )
 from governance.services.objectives import objective_catalog, objective_for_user
-from governance.services.oversight import cancel_decision, implement_decision
+from governance.services.oversight import (
+    DECISION_STEPS,
+    cancel_decision,
+    decision_next_action,
+    implement_decision,
+)
 
 
 @navigation_read_required("organization")
@@ -433,13 +438,16 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     from governance.services.planning_value import can_refer_decision
 
+    can_edit = _can_edit_decision(request.user, decision)
     return render(
         request,
         "management/decision_detail.html",
         {
             "decision": decision,
-            "can_edit": _can_edit_decision(request.user, decision),
+            "can_edit": can_edit,
             "can_propose_need": can_refer_decision(request.user, decision),
+            "next_action": decision_next_action(decision, can_act=can_edit),
+            "workflow_steps": DECISION_STEPS,
         },
     )
 

@@ -16,18 +16,18 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 {% if report.review_notes %}
 <div class="ui-alert {% if report.state == 'RETURNED' %}ui-alert-warning{% else %}ui-alert-info{% endif %}"><strong>{% if report.state == 'RETURNED' %}{% translate "Complement requested:" %}{% else %}{% translate "Review notes" %}:{% endif %}</strong> {{ report.review_notes }}</div>
 {% endif %}
+{% if report.state == 'VALIDATED' or can_reassign or report.state == 'REVIEW' and report.reviewer_id == request.user.pk or report.state != 'REVIEW' and report.created_by_id == request.user.pk %}{# Who prepares or reviews is named in the next action block; this panel only holds their actions. #}
 <section class="panel mb-4">
   {% if report.state == 'DRAFT' or report.state == 'RETURNED' %}{% if report.created_by_id == request.user.pk %}{% module_link "management:grc-report-edit" hide %}<a class="ui-button ui-button-secondary"
       href="{% scope_link %}{% url 'management:grc-report-edit' report.pk %}{% endscope_link %}"
       title="{% translate "Edit Info" %}"
       aria-label="{% translate "Edit Info" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Info") %}</a>{% endmodule_link %}<form method="post"
       action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'submit' %}{% endscope_link %}"
-      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Submit for review" %}</button></form>{% else %}
-  <p>{% blocktranslate with author=report.created_by|person_label %}{{ author }} prepares this report and submits it for review.{% endblocktranslate %}</p>{% endif %}{% elif report.state == 'REVIEW' %}
-  <p>{% translate "Awaiting review of" %} {{ report.reviewer|person_label }}.</p>
+      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Submit for review" %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
   {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Validate report" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% translate "Return for adjustments" %}</button></form>{% endif %}
   {% if can_reassign %}<details class="mt-4">
     <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Reassign" %}</summary>
@@ -49,7 +49,7 @@
   {% else %}
   <p role="status">{% translate "Files in preparation. Update the page to follow." %}</p>
   {% endif %}{% if can_prepare %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Create corrected version" %}</button></form>{% endif %}{% endif %}
-</section>
+</section>{% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Preview" %}</h2>
   <p>{% translate "Period" %} {{ report.period_start|date:"SHORT_DATE_FORMAT" }} — {{ report.period_end|date:"SHORT_DATE_FORMAT" }} {% translate "· Base date" %} {{ report.as_of|date:"SHORT_DATE_FORMAT" }}</p>

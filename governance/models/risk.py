@@ -390,6 +390,14 @@ class GovernanceRisk(TimeStampedUUIDModel):
         )
 
     @property
+    def treatment_overdue(self) -> bool:
+        return (
+            self.status == RiskStatus.TREATING
+            and self.due_date is not None
+            and self.due_date < timezone.localdate()
+        )
+
+    @property
     def acceptance_valid(self) -> bool:
         if self.response != RiskResponse.ACCEPT:
             return False

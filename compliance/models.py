@@ -1171,6 +1171,15 @@ class AssessmentCampaign(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Assessment campaigns")
         ordering = ["-starts_on", "name"]
 
+    @property
+    def overdue(self) -> bool:
+        """Running past its deadline with assessments still open."""
+        return (
+            self.status == CampaignStatus.ACTIVE
+            and self.due_date < timezone.localdate()
+            and self.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES).exists()
+        )
+
     def clean(self) -> None:
         if self.baseline_id and self.program_id != self.baseline.program_id:
             raise ValidationError({"baseline": gettext("The baseline must belong to the program.")})
@@ -1298,6 +1307,13 @@ class ControlAssessment(TimeStampedUUIDModel):
     @property
     def overdue(self) -> bool:
         return self.state not in CLOSED_ASSESSMENT_STATES and self.due_date < timezone.localdate()
+
+    @property
+    def in_charge(self):
+        """Who acts on the assessment now: the executor while it is with them, then the reviewer."""
+        if self.state in ASSESSMENT_EXECUTOR_STATES:
+            return self.executor
+        return self.reviewer if self.state == AssessmentState.SUBMITTED else None
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:

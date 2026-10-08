@@ -21,6 +21,15 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<section class="panel mb-4" aria-labelledby="program-summary-title">
+  <h2 class="text-base" id="program-summary-title">{% translate "Summary" %}</h2>
+  <dl class="detail-grid">{% for item in summary %}
+    <div>
+      <dt>{{ item.label }}</dt>
+      <dd>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.value }}</a>{% endmodule_link %}</dd>
+    </div>{% endfor %}
+  </dl>
+</section>
 
 {% if program.baseline_outdated %}
 <div class="ui-alert ui-alert-warning">
@@ -84,7 +93,7 @@
     </div>
   </div>
   <div class="col-span-12 lg:col-span-5">
-    <div class="panel">
+    <div class="panel" id="program-exceptions">
       <h2 class="text-base">{% translate "Exceptions" %}</h2>
       {% for item in exceptions %}
       <div class="border rounded p-2 mb-2">

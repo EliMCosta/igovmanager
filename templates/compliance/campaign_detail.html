@@ -7,7 +7,8 @@
     <span class="page-header-eyebrow">{{ campaign.program.code }} {% translate "· baseline" %} {{ campaign.baseline.revision }}</span>
     <h1>{{ campaign.name }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{{ campaign.status|status_class }}">{{ campaign.get_status_display }}</span>
+      <span class="ui-badge ui-tone-{{ campaign.status|status_class }}">{{ campaign.get_status_display }}</span>{% if campaign.overdue %}
+      <span class="ui-badge ui-tone-danger">{% translate "Overdue" context "campaign" %}</span>{% endif %}
       <span class="ui-chip">{% blocktranslate with start=campaign.starts_on|date:"SHORT_DATE_FORMAT" end=campaign.due_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
     </div>
   </div>
@@ -39,7 +40,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-
+{% include "management/_workflow_next_action.html" with steps=workflow_steps %}
 
 {% if campaign.status == 'CANCELLED' %}
   <div class="ui-alert ui-alert-secondary">
@@ -69,6 +70,7 @@
         <th>{% translate "Control" %}</th>
         <th>{% translate "First-line executor" %}</th>
         <th>{% translate "Second-line reviewer" %}</th>
+        <th>{% translate "Next in charge" %}</th>
         <th>{% translate "Result" %}</th>
         <th>{% translate "Status" %}</th>
         {% if can_manage and campaign.status == 'ACTIVE' %}
@@ -86,6 +88,7 @@
         </td>
         <td data-label="{% translate "Executor" %}">{{ item.executor|person_label }}</td>
         <td data-label="{% translate "Reviewer" %}">{{ item.reviewer|person_label|default:_("Not allocated") }}</td>
+        <td data-label="{% translate "Next in charge" %}">{% if campaign.status == 'ACTIVE' and item.in_charge %}{{ item.in_charge|person_label }}{% elif campaign.status == 'ACTIVE' and item.state == 'SUBMETIDA' %}{% translate "Second-line compliance reviewers" %}{% else %}—{% endif %}</td>
         <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>
         <td data-label="{% translate "Status" %}">{{ item.get_state_display }}{% if item.removal_reason %}<small class="block text-muted">{{ item.removal_reason }}</small>{% endif %}
         </td>
@@ -102,7 +105,7 @@
       </tr>
       {% empty %}
       <tr>
-        <td colspan="6">{% translate "No reviews in this campaign." %}</td>
+        <td colspan="7">{% translate "No reviews in this campaign." %}</td>
       </tr>
       {% endfor %}
     </tbody>

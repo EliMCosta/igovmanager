@@ -519,6 +519,39 @@ def _ensure_reviewer_access(reviewer, report):
         raise ValidationError(gettext("Select another active user to review.")) from exc
 
 
+REPORT_STEPS = (gettext_lazy("Draft"), gettext_lazy("Review"), gettext_lazy("Validated"))
+
+
+def report_next_action(report, user) -> dict:
+    """Who moves the report on: its preparer while drafting or answering a return, then the reviewer."""
+    from core.forms import person_label
+    from core.localization import format_date
+
+    if report.state == "VALIDATED":
+        return {
+            "action": gettext("Report validated on {value0}").format(
+                value0=format_date(timezone.localdate(report.validated_at))
+            ),
+            "responsible": "",
+            "step": 4,
+        }
+    if report.state == "REVIEW":
+        return {
+            "action": gettext("Validate the report or return it for adjustments"),
+            "responsible": person_label(report.reviewer),
+            "step": 2,
+            "can_act": user.pk == report.reviewer_id,
+        }
+    return {
+        "action": gettext("Address the return and submit the report for review again")
+        if report.state == "RETURNED"
+        else gettext("Prepare the report and submit it for review"),
+        "responsible": person_label(report.created_by),
+        "step": 1,
+        "can_act": user.pk == report.created_by_id,
+    }
+
+
 def can_reassign_report(user, report):
     return report.state == "REVIEW" and (
         user.pk == report.created_by_id

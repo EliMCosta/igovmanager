@@ -112,6 +112,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         "high": gettext("high or critical open risks"),
         "critical": gettext("critical open risks"),
         "overdue": gettext("Open risk with expired review"),
+        "treatment_overdue": gettext("Overdue treatment"),
     }
     dimensions = []
     if probability:
@@ -148,6 +149,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
                     ("high", gettext("High or critical open")),
                     ("critical", gettext("Critical Opens")),
                     ("overdue", gettext("Open with expired revision")),
+                    ("treatment_overdue", gettext("Overdue treatment")),
                 ],
                 empty_label=gettext("Full History"),
             ),
@@ -535,7 +537,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "source_findings": scoped_findings(request.user).filter(risks=risk),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
             "planning_demand": visible_demands(request.user).filter(source_risk=risk).first(),
-            "next_action": risk_next_action(risk, planning, show_reference=can_manage),
+            "next_action": risk_next_action(risk, planning, can_act=can_manage),
             "workflow_steps": RISK_STEPS,
         },
     )

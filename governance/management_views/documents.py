@@ -33,6 +33,7 @@ from core.permissions import (
     apply_active_unit_scope,
     has_action_capability,
 )
+from core.review import REVIEW_STEPS
 from governance.forms import (
     GuidingDocumentForm,
     GuidingDocumentRevisionForm,
@@ -70,6 +71,7 @@ from governance.services.guiding_documents import (
     approval_body_choices,
     approve_revision,
     create_revision,
+    guiding_document_next_action,
     has_review_in_progress,
     next_revision_number,
     reassign_revision,
@@ -514,6 +516,11 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             "revisions": revisions,
             "can_manage": actions["update"],
             "can_create_revision": can_create_revision,
+            # A selected past revision is history: the next action belongs to the full page.
+            "next_action": None
+            if selected_revision
+            else guiding_document_next_action(item, revisions, can_revise=can_create_revision),
+            "workflow_steps": REVIEW_STEPS,
             "can_revoke": actions["publish"],
             "can_publish": has_action_capability(
                 request.user,

@@ -128,6 +128,7 @@ from compliance.services.dashboard import (
     diligence_next_action,
     external_audit_followups,
     pending_finding_followups,
+    program_summary,
 )
 from compliance.services.diligences import (
     close_diligence,
@@ -189,6 +190,7 @@ from compliance.services.workflow import (
     approve_assessment,
     assessment_next_action,
     assessment_submission_issues,
+    campaign_next_action,
     cancel_campaign,
     close_campaign_with_open_items,
     decide_exception,
@@ -990,6 +992,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "exceptions": exceptions,
             "draft": baselines.filter(state=BaselineState.DRAFT).first(),
             "active_campaign_count": program.campaigns.filter(status=CampaignStatus.ACTIVE).count(),
+            "summary": program_summary(program),
         },
     )
 
@@ -1842,6 +1845,8 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
             "assessments": assessments,
             "progress": progress,
             "open_count": in_scope - counts[AssessmentState.APPROVED],
+            "next_action": campaign_next_action(campaign, assessments),
+            "workflow_steps": ASSESSMENT_STEPS,
             "can_manage": can_manage_program(request.user, campaign.program),
             "can_export": can_export_program(request.user, campaign.program),
         },
@@ -3300,6 +3305,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
     )
     deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
     can_edit = can_edit_finding(request.user, finding)
+    verification = finding_verifications([finding])[finding.pk]
     return render(
         request,
         "compliance/finding_detail.html",
@@ -3336,9 +3342,9 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
-            "next_action": finding_next_action(finding),
+            "next_action": {**finding_next_action(finding, verification), "can_act": can_edit},
             "workflow_steps": FINDING_STEPS,
-            "verification": finding_verifications([finding])[finding.pk],
+            "verification": verification,
             "control_choices": finding_control_choices(finding)
             if can_coordinate_findings(request.user, finding.program, action="update")
             else None,

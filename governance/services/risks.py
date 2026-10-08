@@ -431,26 +431,39 @@ def risk_exposure_posture(risk: GovernanceRisk) -> dict:
 RISK_STEPS = (gettext_lazy("Assess"), gettext_lazy("Treat"), gettext_lazy("Review"))
 
 
-def risk_next_action(
-    risk: GovernanceRisk, planning: dict | None = None, *, show_reference: bool = False
-) -> dict:
+def risk_next_action(risk: GovernanceRisk, planning: dict | None = None, *, can_act: bool = False) -> dict:
     """What the risk owner does next, for the workflow block on the risk page.
 
     ``planning`` is the coverage panel already built for the page; the gates it and the
     external decision impose are listed so the owner sees them before being refused.
-    ``show_reference`` follows treatment_issues: only referral readers see the protocol.
+    ``can_act`` is for who manages the risk: they get the protocol (as treatment_issues) and
+    the gates; everyone else is told what the treatment waits for.
     """
     from core.forms import person_label
     from core.issues import Issue
     from core.localization import format_date
-    from governance.services.institutional_risks import treatment_issues
+    from governance.services.institutional_risks import awaiting_decision, treatment_issues
 
-    owner = person_label(risk.owner)
     if risk.status == RiskStatus.CLOSED:
-        return {"action": gettext("Risk closed"), "responsible": owner, "step": 4}
-    pending = list(treatment_issues(risk, show_reference=show_reference))
+        return {"action": gettext("Risk closed"), "responsible": "", "step": 4}
+    result = {"responsible": person_label(risk.owner), "can_act": can_act}
+    pending = list(treatment_issues(risk, show_reference=can_act))
+    if pending and not can_act:
+        pending = [awaiting_decision(risk)]
+    review = format_date(risk.next_review)
+    if risk.response == RiskResponse.ACCEPT:
+        latest = risk.assessments.first()
+        until = latest.accepted_until if latest and latest.response == RiskResponse.ACCEPT else None
+        action = (
+            gettext("Accepted until {value0}; review by {value1}").format(
+                value0=format_date(until), value1=review
+            )
+            if until
+            else gettext("Review the risk by {value0}").format(value0=review)
+        )
+        return {**result, "action": action, "step": 3, "pending": pending}
     if risk.status == RiskStatus.OPEN:
-        if planning and planning["state"] != "AUTHORIZED" and risk.response != RiskResponse.ACCEPT:
+        if planning and planning["state"] != "AUTHORIZED":
             # The first path the panel offers, else the panel itself.
             url = next((path.url for path in planning.get("paths", ()) if path.url), None) or (
                 reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
@@ -462,22 +475,70 @@ def risk_next_action(
                     url=url,
                 ),
             )
+        if pending:
+            return {
+                **result,
+                "action": gettext("Assess the risk and choose the response"),
+                "step": 1,
+                "pending": pending,
+            }
+        # Every gate is met: what is left is starting the treatment on the risk form.
         return {
-            "action": gettext("Assess the risk and choose the response"),
-            "responsible": owner,
-            "step": 1,
-            "pending": pending,
+            **result,
+            "action": gettext("Start the treatment: change the status to {value0}").format(
+                value0=RiskStatus.TREATING.label
+            ),
+            "step": 2,
+            "pending": [
+                Issue(gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk}))
+            ]
+            if can_act
+            else [],
         }
     if risk.status == RiskStatus.TREATING:
         if pending:
-            action = gettext("Obtain the external decision before carrying out the treatment")
-        elif risk.due_date:
-            action = gettext("Carry out the treatment by {value0}").format(value0=format_date(risk.due_date))
-        else:
-            action = gettext("Carry out the treatment")
-        return {"action": action, "responsible": owner, "step": 2, "pending": pending}
-    action = gettext("Review the risk by {value0}").format(value0=format_date(risk.next_review))
-    return {"action": action, "responsible": owner, "step": 3, "pending": pending}
+            return {
+                **result,
+                "action": gettext("Obtain the external decision before carrying out the treatment"),
+                "step": 2,
+                "pending": pending,
+            }
+        tasks = [item.task for item in risk.treatment_actions.all() if item.task.status != "CANCELLED"]
+        open_tasks = [task for task in tasks if task.status != "DONE"]
+        if tasks and not open_tasks:
+            return {
+                **result,
+                "action": gettext("Reassess the residual risk and move it to monitoring"),
+                "step": 2,
+            }
+        treatment = reverse("management:risk-treatment", kwargs={"pk": risk.pk})
+        action = (
+            gettext("Carry out the treatment by {value0}").format(value0=format_date(risk.due_date))
+            if risk.due_date
+            else gettext("Carry out the treatment")
+        )
+        return {
+            **result,
+            "action": action,
+            "step": 2,
+            "pending": [
+                Issue(
+                    gettext("{value0} — {value1}, due {value2}").format(
+                        value0=task.display_title,
+                        value1=person_label(task.assignee) if task.assignee_id else "—",
+                        value2=format_date(task.due_date),
+                    ),
+                    url=treatment,
+                )
+                for task in open_tasks
+            ],
+        }
+    return {
+        **result,
+        "action": gettext("Review the risk by {value0}").format(value0=review),
+        "step": 3,
+        "pending": pending,
+    }
 
 
 @transaction.atomic

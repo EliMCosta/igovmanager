@@ -21,6 +21,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 {% include "management/_catalog_availability.html" %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 
 
 {% if display_revision %}

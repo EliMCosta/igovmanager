@@ -871,16 +871,46 @@ FINDING_STEPS = (
 )
 
 
-def finding_next_action(finding: ComplianceFinding) -> dict:
-    """What happens next to the finding, for the workflow block on its page."""
+def finding_next_action(finding: ComplianceFinding, verification: dict | None = None) -> dict:
+    """What happens next to the finding, for the workflow block on its page.
+
+    ``verification`` is the finding's entry of finding_verifications: a verified correction ends the work.
+    """
     from core.forms import person_label
+    from core.issues import Issue
     from core.localization import format_date
 
+    if verification and verification["state"] == VERIFIED:
+        verified_on = max(assessment.approved_at for assessment in verification["assessments"])
+        return {
+            "action": gettext("Correction verified on {value0}").format(
+                value0=format_date(timezone.localdate(verified_on))
+            ),
+            "responsible": "",
+            "step": len(FINDING_STEPS) + 1,
+        }
+    page = reverse("compliance:finding-detail", kwargs={"pk": finding.pk})
+    # Decisions the finding waits for, whatever step it is in.
+    waiting = [
+        Issue(gettext("A response awaits review"), url=page + "#finding-response")
+        for response in finding.responses.all()
+        if response.status == FindingResponseStatus.SUBMITTED
+    ] + [
+        Issue(
+            gettext("Deadline extension requested until {value0}").format(
+                value0=format_date(extension.requested_due_date)
+            ),
+            url=page + "#finding-extensions",
+        )
+        for extension in finding.deadline_extensions.all()
+        if extension.status == DeadlineExtensionStatus.REQUESTED
+    ]
     if not finding.owner_id:
         return {
             "action": gettext("Assign a responsible and time limits"),
             "responsible": gettext("Program coordination"),
             "step": 1,
+            "pending": waiting,
         }
     owner = person_label(finding.owner)
     if finding.risk_disposition == RiskDisposition.PENDING:
@@ -888,12 +918,19 @@ def finding_next_action(finding: ComplianceFinding) -> dict:
             "action": gettext("Link the exposed risks in the central risk register"),
             "responsible": owner,
             "step": 2,
+            "pending": waiting,
         }
     # Cancelled actions remediate nothing: a finding left with only those still needs a plan.
     actions = [action for action in finding.actions.all() if action.status != FindingActionStatus.CANCELLED]
     if not actions:
-        return {"action": gettext("Plan the remediation actions"), "responsible": owner, "step": 3}
-    if any(action.status not in CLOSED_ACTION_STATUSES for action in actions):
+        return {
+            "action": gettext("Plan the remediation actions"),
+            "responsible": owner,
+            "step": 3,
+            "pending": waiting,
+        }
+    open_actions = [action for action in actions if action.status not in CLOSED_ACTION_STATUSES]
+    if open_actions:
         action = (
             gettext("Complete the remediation actions by {value0}").format(
                 value0=format_date(finding.remediation_due_date)
@@ -901,9 +938,25 @@ def finding_next_action(finding: ComplianceFinding) -> dict:
             if finding.remediation_due_date
             else gettext("Complete the remediation actions")
         )
-        return {"action": action, "responsible": owner, "step": 3}
+        return {
+            "action": action,
+            # Whoever executes the open actions acts now, not the finding's owner.
+            "responsible": ", ".join(dict.fromkeys(person_label(item.owner) for item in open_actions)),
+            "step": 3,
+            "pending": [
+                Issue(
+                    gettext("{value0} — {value1}, due {value2}").format(
+                        value0=item.title, value1=person_label(item.owner), value2=format_date(item.due_date)
+                    ),
+                    url=page + "#finding-actions",
+                )
+                for item in open_actions
+            ]
+            + waiting,
+        }
     return {
         "action": gettext("Verify the remediation in a new control assessment"),
         "responsible": owner,
         "step": 4,
+        "pending": waiting,
     }

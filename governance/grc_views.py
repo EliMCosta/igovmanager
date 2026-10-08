@@ -144,8 +144,8 @@ def risk_treatment(request, pk):
     can_edit = can_read_documents and request.user.pk == risk.owner_id
     actions = list(risk.treatment_actions.select_related("task__assignee"))
     issues = risks.treatment_issues(risk, show_reference=can_read_documents)
-    if assignee_view and issues:
-        # The executor can neither send nor record the decision: say what the work waits for.
+    if not can_read_documents and issues:
+        # Executors and readers can neither send nor record the decision: say what the work waits for.
         issues = [risks.awaiting_decision(risk)]
     return render(
         request,
@@ -329,6 +329,8 @@ def report_detail(request, pk):
             "can_prepare": can_prepare,
             "can_reassign": reports.can_reassign_report(request.user, item),
             "correspondence_form": CorrespondenceForm(actor=request.user),
+            "next_action": reports.report_next_action(item, request.user),
+            "workflow_steps": reports.REPORT_STEPS,
         },
     )
 

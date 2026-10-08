@@ -45,7 +45,7 @@
         <td>{% translate "Baseline" %} {{ item.baseline.revision }}</td>
         <td class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="ui-cell-numeric">{{ item.assessments.count }}</td>
-        <td>{{ item.get_status_display }}</td>
+        <td>{{ item.get_status_display }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" context "campaign" %}</span>{% endif %}</td>
       </tr>
       {% empty %}
       <tr>

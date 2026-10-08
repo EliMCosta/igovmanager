@@ -50,7 +50,7 @@ def filter_risks(queryset, params):
     found = {
         "management_scope": clean("management_scope", {"departmental", "institutional"}),
         "q": str(params.get("q") or "").strip(),
-        "focus": clean("focus", {"open", "high", "critical", "overdue"}),
+        "focus": clean("focus", {"open", "high", "critical", "overdue", "treatment_overdue"}),
         "status": clean("status", set(RiskStatus.values)),
         "probability": clean("probability", set("12345")),
         "impact": clean("impact", set("12345")),
@@ -87,6 +87,8 @@ def filter_risks(queryset, params):
         )
     elif focus == "overdue":
         queryset = queryset.filter(next_review__lt=timezone.localdate())
+    elif focus == "treatment_overdue":
+        queryset = queryset.filter(status=RiskStatus.TREATING, due_date__lt=timezone.localdate())
     return queryset, found
 
 

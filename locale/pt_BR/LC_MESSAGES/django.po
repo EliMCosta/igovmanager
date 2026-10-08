@@ -52691,3 +52691,120 @@ msgstr "· decidido em"
 
 msgid "This report shows restricted decision references: only those who prepare or review it can open it."
 msgstr "Este relatório mostra referências de decisão restritas: só quem o elabora ou revisa pode abri-lo."
+
+#, python-brace-format
+msgid "Accepted until {value0}; review by {value1}"
+msgstr "Aceito até {value0}; revisar até {value1}"
+
+#, python-brace-format
+msgid "Start the treatment: change the status to {value0}"
+msgstr "Iniciar o tratamento: mudar a situação para {value0}"
+
+msgid "Edit the risk"
+msgstr "Editar o risco"
+
+msgid "Reassess the residual risk and move it to monitoring"
+msgstr "Reavaliar o risco residual e passá-lo para monitoramento"
+
+#, python-brace-format
+msgid "{value0} — {value1}, due {value2}"
+msgstr "{value0} — {value1}, prazo {value2}"
+
+msgid "Overdue treatment"
+msgstr "Tratamento atrasado"
+
+#, python-brace-format
+msgid "Correction verified on {value0}"
+msgstr "Correção verificada em {value0}"
+
+msgid "A response awaits review"
+msgstr "Uma resposta aguarda revisão"
+
+#, python-brace-format
+msgid "Deadline extension requested until {value0}"
+msgstr "Prorrogação de prazo solicitada até {value0}"
+
+#, python-brace-format
+msgid "Report validated on {value0}"
+msgstr "Relatório validado em {value0}"
+
+msgid "Validate the report or return it for adjustments"
+msgstr "Validar o relatório ou devolvê-lo para ajustes"
+
+msgid "Address the return and submit the report for review again"
+msgstr "Atender à devolução e submeter o relatório à revisão novamente"
+
+msgid "Prepare the report and submit it for review"
+msgstr "Elaborar o relatório e submetê-lo à revisão"
+
+#, python-brace-format
+msgid "Deadline passed on {value0}: finish the open assessments"
+msgstr "Prazo vencido em {value0}: concluir as avaliações em aberto"
+
+#, python-brace-format
+msgid "Execute and review the assessments by {value0}"
+msgstr "Executar e revisar as avaliações até {value0}"
+
+msgid "Running campaigns"
+msgstr "Campanhas em execução"
+
+msgid "Open findings"
+msgstr "Achados em aberto"
+
+msgid "Exceptions awaiting decision"
+msgstr "Exceções aguardando decisão"
+
+#, python-brace-format
+msgid "Review the document by {value0}"
+msgstr "Revisar o documento até {value0}"
+
+msgid "Create a revision when the document changes"
+msgstr "Criar uma revisão quando o documento mudar"
+
+#, python-brace-format
+msgid "Approve revision {value0} or return it"
+msgstr "Aprovar a revisão {value0} ou devolvê-la"
+
+#, python-brace-format
+msgid "Address the return and submit revision {value0} again"
+msgstr "Atender à devolução e submeter a revisão {value0} novamente"
+
+#, python-brace-format
+msgid "Prepare revision {value0} and submit it for review"
+msgstr "Elaborar a revisão {value0} e submetê-la à aprovação"
+
+msgid "Record the next measurement"
+msgstr "Registrar a próxima medição"
+
+msgid "Approve the measurement or return it"
+msgstr "Aprovar a medição ou devolvê-la"
+
+msgid "Address the return and submit the measurement again"
+msgstr "Atender à devolução e submeter a medição novamente"
+
+msgid "Submit the measurement for review"
+msgstr "Submeter a medição à revisão"
+
+msgid "Decision implemented"
+msgstr "Decisão implementada"
+
+msgid "Decision cancelled"
+msgstr "Decisão cancelada"
+
+#, python-brace-format
+msgid "Implement the decision by {value0} and record the evidence"
+msgstr "Implementar a decisão até {value0} e registrar a evidência"
+
+msgid "Implement the decision and record the evidence"
+msgstr "Implementar a decisão e registrar a evidência"
+
+#, python-format
+msgid "Waiting for %(person)s"
+msgstr "Aguardando %(person)s"
+
+msgctxt "campaign"
+msgid "Overdue"
+msgstr "Vencida"
+
+msgid "Next in charge"
+msgstr "Próximo responsável"

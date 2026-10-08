@@ -350,6 +350,51 @@ def clone_institutional_content(
             )
 
 
+def guiding_document_next_action(document, revisions, *, can_revise: bool) -> dict:
+    """Who moves the document on: the revision in progress (as its page workflow says), else the owner."""
+    from core.forms import person_label
+    from core.localization import format_date
+
+    revision = next(
+        (
+            item
+            for item in revisions
+            if item.state in {*EDITABLE_REVISION_STATES, GuidingDocumentRevisionState.REVIEW}
+        ),
+        None,
+    )
+    if revision is None:
+        current = document.current_revision
+        return {
+            "action": gettext("Review the document by {value0}").format(
+                value0=format_date(current.next_review)
+            )
+            if current and current.next_review
+            else gettext("Create a revision when the document changes"),
+            "responsible": person_label(document.owner),
+            "step": 4 if current else 0,
+            "can_act": can_revise,
+        }
+    workflow = revision.workflow
+    if workflow["is_in_review"]:
+        return {
+            "action": gettext("Approve revision {value0} or return it").format(value0=revision.revision),
+            "responsible": person_label(workflow["reviewer"]) if workflow["reviewer"] else "",
+            "step": 2,
+            "can_act": workflow["can_decide"],
+        }
+    return {
+        "action": (
+            gettext("Address the return and submit revision {value0} again")
+            if revision.state == GuidingDocumentRevisionState.RETURNED
+            else gettext("Prepare revision {value0} and submit it for review")
+        ).format(value0=revision.revision),
+        "responsible": person_label(revision.created_by),
+        "step": 1,
+        "can_act": workflow["can_submit"],
+    }
+
+
 def revision_authors(revision: GuidingDocumentRevision) -> set:
     """Creator, submitter and everyone who edited the draft: none of them may review it."""
     return {

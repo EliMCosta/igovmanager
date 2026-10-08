@@ -13,9 +13,13 @@ from compliance.models import (
     CLOSED_ASSESSMENT_STATES,
     AssessmentState,
     CampaignStatus,
+    ComplianceFinding,
+    ComplianceProgram,
     ConformityResult,
     ControlAssessment,
+    ControlException,
     DiligenceResponseStatus,
+    ExceptionStatus,
     ExecutionMode,
     ExternalAuditDiligenceStatus,
     FindingActionStatus,
@@ -236,6 +240,51 @@ def _filtered_url(route_name: str, **filters) -> str:
     query = urlencode({key: value for key, value in filters.items() if value not in {None, ""}})
     url = reverse(route_name)
     return f"{url}?{query}" if query else url
+
+
+def program_summary(program) -> list[dict]:
+    """A few figures of the program, each opening the existing list that explains it."""
+    posture = compliance_posture(ComplianceProgram.objects.filter(pk=program.pk))
+    # ponytail: the lists filter by a code search, so a code contained in another program's also matches it.
+    search = {"q": program.code}
+    overdue = (
+        ControlAssessment.objects.filter(
+            campaign__program=program,
+            campaign__status=CampaignStatus.ACTIVE,
+            due_date__lt=timezone.localdate(),
+        )
+        .exclude(state__in=CLOSED_ASSESSMENT_STATES)
+        .count()
+    )
+    return [
+        {
+            "label": gettext("Running campaigns"),
+            "value": program.campaigns.filter(status=CampaignStatus.ACTIVE).count(),
+            "url": _filtered_url("compliance:campaign-list", status=CampaignStatus.ACTIVE, **search),
+        },
+        {
+            "label": gettext("Approved coverage"),
+            "value": f"{posture['coverage']}%",
+            "url": _filtered_url("compliance:effective-control-list", evaluation="evaluated", **search),
+        },
+        {
+            "label": gettext("Overdue evaluations"),
+            "value": overdue,
+            "url": _filtered_url("compliance:assessment-list", focus="overdue", **search),
+        },
+        {
+            "label": gettext("Open findings"),
+            "value": pending_finding_followups(ComplianceFinding.objects.filter(program=program)).count(),
+            "url": _filtered_url("compliance:tracking-list", type="finding", **search),
+        },
+        {
+            "label": gettext("Exceptions awaiting decision"),
+            "value": ControlException.objects.filter(
+                program_control__baseline__program=program, status=ExceptionStatus.REQUESTED
+            ).count(),
+            "url": "#program-exceptions",
+        },
+    ]
 
 
 def compliance_chart(posture, *, state=None) -> dict:

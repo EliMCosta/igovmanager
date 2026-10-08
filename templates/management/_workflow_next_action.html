@@ -1,11 +1,16 @@
 {% load i18n govtic %}<section class="panel workflow-next-action mb-4" aria-labelledby="workflow-next-action">
   <div>
     <span class="eyebrow">{% translate "Next action" %}</span>
+    {% if next_action.can_act is False and next_action.responsible %}{# Who cannot act is told whom the work waits for, not what to do. #}
+    <h2 class="text-base" id="workflow-next-action">{% blocktranslate with person=next_action.responsible %}Waiting for {{ person }}{% endblocktranslate %}</h2>
+    <p class="mb-0">{{ next_action.action }}</p>
+    {% else %}
     <h2 class="text-base" id="workflow-next-action">{{ next_action.action }}</h2>
     {% if next_action.responsible %}<p class="mb-0">{% translate "Next in charge:" %} <strong>{{ next_action.responsible }}</strong>
     </p>{% endif %}
+    {% endif %}
     {% if next_action.pending %}<ul class="mb-0">
-      {% for issue in next_action.pending %}<li>{% if issue.url %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
+      {% for issue in next_action.pending %}<li>{% if issue.url and next_action.can_act is not False %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
     </ul>{% endif %}
   </div>
   <ol class="workflow-stepper" aria-label="{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}">

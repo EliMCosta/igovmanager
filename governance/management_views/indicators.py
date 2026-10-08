@@ -24,6 +24,7 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
+from core.review import REVIEW_STEPS
 from governance.forms import (
     IndicatorMeasurementForm,
     PerformanceIndicatorForm,
@@ -55,6 +56,7 @@ from governance.services.dashboard import (
 )
 from governance.services.oversight import (
     approve_measurement,
+    indicator_next_action,
     reassign_measurement,
     return_measurement,
     submit_measurement,
@@ -377,6 +379,10 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={measurement.measured_by_id},
         )
     unit_scope = "" if indicator.unit_id is None else str(indicator.unit_id)
+    can_measure = indicator.active and any(
+        has_action_capability(request.user, capability, "create", unit_id=unit_scope)
+        for capability in INDICATOR_WRITE_ROLES
+    )
     return render(
         request,
         "management/indicator_detail.html",
@@ -387,11 +393,9 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
                 has_action_capability(request.user, capability, "update", unit_id=unit_scope)
                 for capability in INDICATOR_WRITE_ROLES
             ),
-            "can_measure": indicator.active
-            and any(
-                has_action_capability(request.user, capability, "create", unit_id=unit_scope)
-                for capability in INDICATOR_WRITE_ROLES
-            ),
+            "can_measure": can_measure,
+            "next_action": indicator_next_action(indicator, measurements, can_measure=can_measure),
+            "workflow_steps": REVIEW_STEPS,
             "measurements": measurements,
             "commitments": visible_indicator_commitments(
                 indicator.planning_commitments.select_related(

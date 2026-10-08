@@ -1,0 +1,277 @@
+"""The "Next action" block follows the GRC work and tells readers who it waits for."""
+
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from compliance.models import (
+    AssessmentCampaign,
+    ComplianceFinding,
+    FindingAction,
+    FindingDeadlineExtension,
+    FindingResponse,
+)
+from core.forms import person_label
+from core.localization import format_date
+from core.models import Role
+from governance.models import GRCReport, GuidingDocument
+from governance.services import institutional_risks as risks
+from governance.services.risks import record_risk_snapshot, risk_next_action
+from tests.support import compliance as compliance_cases
+from tests.support.compliance_campaigns import running_campaign
+from tests.support.grc_governance import _catalog, _draft_revision
+from tests.support.institutional_grc import grc_case as _fixture_grc_case
+from tests.support.institutional_grc import report_for
+from tests.support.risk_governance import create_risk
+from tests.support.work import grant_work_management
+
+catalog_factory = compliance_cases.catalog_factory
+grc_case = _fixture_grc_case
+pytestmark = pytest.mark.django_db
+
+
+def _manager(user_factory, unit):
+    return user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+
+
+def _treating(unit, owner, **values):
+    """Treatment starts behind the planning gate, which these cases do not exercise."""
+    risk = create_risk(unit, owner, **values)
+    type(risk).objects.filter(pk=risk.pk).update(status="TREATING")
+    risk.refresh_from_db()
+    return risk
+
+
+def test_open_risk_with_nothing_pending_says_to_start_the_treatment(unit, user_factory):
+    risk = create_risk(unit, _manager(user_factory, unit))
+    action = risk_next_action(risk, {"state": "AUTHORIZED"}, can_act=True)
+    assert action["action"] == "Start the treatment: change the status to Under treatment"
+    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk])
+
+
+def test_treating_risk_lists_open_mitigation_actions_then_asks_to_reassess(unit, user_factory):
+    owner = _manager(user_factory, unit)
+    grant_work_management(owner)
+    risk = _treating(unit, owner, due_date=timezone.localdate() + timedelta(days=30))
+    due = timezone.localdate() + timedelta(days=5)
+    task = risks.add_treatment_task(
+        risk, owner, title="Encrypt backups", description="", assignee=owner, due_date=due
+    )
+    (item,) = risk_next_action(risk, can_act=True)["pending"]
+    assert "Encrypt backups" in item and person_label(owner) in item and format_date(due) in item
+    assert item.url == reverse("management:risk-treatment", args=[risk.pk])
+    type(task).objects.filter(pk=task.pk).update(status="DONE")
+    action = risk_next_action(risk, can_act=True)
+    assert action["action"] == "Reassess the residual risk and move it to monitoring"
+    assert not action.get("pending")
+
+
+def test_accepted_risk_states_until_when_and_its_review(unit, user_factory):
+    owner = _manager(user_factory, unit)
+    risk = create_risk(unit, owner, response="ACCEPT")
+    until = timezone.localdate() + timedelta(days=40)
+    record_risk_snapshot(risk, owner, rationale="Within tolerance", accepted_until=until)
+    action = risk_next_action(risk, can_act=True)
+    assert action["action"] == (
+        f"Accepted until {format_date(until)}; review by {format_date(risk.next_review)}"
+    )
+    assert action["responsible"] == person_label(owner)
+
+
+def test_closed_risk_names_nobody(unit, user_factory):
+    risk = create_risk(unit, _manager(user_factory, unit), status="CLOSED")
+    action = risk_next_action(risk, can_act=True)
+    assert (action["action"], action["responsible"]) == ("Risk closed", "")
+
+
+def test_overdue_treatment_is_flagged_and_filterable(client, unit, user_factory):
+    owner = _manager(user_factory, unit)
+    today = timezone.localdate()
+    late = _treating(unit, owner, code="R-LATE", due_date=today - timedelta(days=1))
+    _treating(unit, owner, code="R-ONTIME", due_date=today + timedelta(days=1))
+    create_risk(unit, owner, code="R-OPEN", due_date=today - timedelta(days=1))
+    client.force_login(owner)
+    listing = client.get(reverse("management:risk-list"), {"focus": "treatment_overdue"})
+    assert [item.code for item in listing.context["page"]] == ["R-LATE"]
+    assert b"Overdue treatment" in listing.content
+    assert b"Overdue treatment" in client.get(reverse("management:risk-detail", args=[late.pk])).content
+
+
+def test_reader_is_told_who_the_risk_waits_for_without_owner_links(client, unit, user_factory):
+    owner = _manager(user_factory, unit)
+    risk = create_risk(unit, owner, external_decision_required=True)
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert page.context["next_action"]["can_act"] is False
+    content = page.content.decode()
+    assert f"Waiting for {person_label(owner)}" in content
+    assert "Send it for decision" not in content and "#treatment-send" not in content
+    assert str(risks.awaiting_decision(risk)) in content
+    treatment = client.get(reverse("management:risk-treatment", args=[risk.pk])).content.decode()
+    assert "Send it for decision" not in treatment and str(risks.awaiting_decision(risk)) in treatment
+
+
+def test_finding_with_open_actions_names_their_owners_and_what_awaits_a_decision(
+    client, catalog_factory, user_factory, unit
+):
+    manager, _campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    other = _manager(user_factory, unit)
+    today = timezone.localdate()
+    finding = ComplianceFinding.objects.create(
+        program=assessment.campaign.program,
+        assessment=assessment,
+        title="Weak passwords",
+        description="D",
+        owner=manager,
+        risk_disposition="NOT_APPLICABLE",
+        remediation_due_date=today + timedelta(days=9),
+    )
+    for owner, title in ((manager, "Enforce MFA"), (other, "Rotate keys")):
+        FindingAction.objects.create(
+            finding=finding, title=title, description="D", owner=owner, due_date=today + timedelta(days=3)
+        )
+    FindingResponse.objects.create(
+        finding=finding, revision=1, response_text="R", status="SUBMITTED", prepared_by=manager
+    )
+    FindingDeadlineExtension.objects.create(
+        finding=finding,
+        kind="REMEDIATION",
+        previous_due_date=today + timedelta(days=9),
+        requested_due_date=today + timedelta(days=20),
+        justification="More time",
+        requested_by=manager,
+    )
+    client.force_login(manager)
+    action = client.get(reverse("compliance:finding-detail", args=[finding.pk])).context["next_action"]
+    assert action["responsible"] == f"{person_label(manager)}, {person_label(other)}"
+    pending = [str(item) for item in action["pending"]]
+    assert any("Enforce MFA" in item for item in pending) and any("Rotate keys" in item for item in pending)
+    assert "A response awaits review" in pending
+    assert any(item.startswith("Deadline extension requested") for item in pending)
+
+
+def test_grc_report_block_names_preparer_then_reviewer(grc_case, client):
+    owner, reviewer, *_ = grc_case
+    report = report_for(grc_case, kind="RISKS", recipients="Board")
+    url = reverse("management:grc-report-detail", args=[report.pk])
+    client.force_login(owner)
+    page = client.get(url)
+    assert page.context["next_action"]["responsible"] == person_label(owner)
+    assert b"prepares this report and submits it for review" not in page.content
+    GRCReport.objects.filter(pk=report.pk).update(state="REVIEW", reviewer=reviewer)
+    content = client.get(url).content.decode()
+    assert f"Waiting for {person_label(reviewer)}" in content and "Awaiting review of" not in content
+
+
+def test_campaign_names_who_acts_now_and_flags_the_overdue_deadline(
+    client, catalog_factory, user_factory, unit
+):
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    client.force_login(manager)
+    url = reverse("compliance:campaign-detail", args=[campaign.pk])
+    page = client.get(url)
+    assert page.context["next_action"]["responsible"] == person_label(assessment.executor)
+    assert b"Next in charge</th>" in page.content
+    badge = b'<span class="ui-badge ui-tone-danger">Overdue</span>'
+    assert badge not in page.content
+    yesterday = timezone.localdate() - timedelta(days=1)
+    AssessmentCampaign.objects.filter(pk=campaign.pk).update(
+        starts_on=yesterday - timedelta(days=5), due_date=yesterday
+    )
+    assert badge in client.get(url).content
+    assert badge in client.get(reverse("compliance:campaign-list")).content
+
+
+def test_program_summary_links_its_figures_to_the_lists(client, catalog_factory, user_factory, unit):
+    manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
+    client.force_login(manager)
+    page = client.get(reverse("compliance:program-detail", args=[campaign.program_id]))
+    figures = {str(item["label"]): item["value"] for item in page.context["summary"]}
+    assert figures["Running campaigns"] == 1 and figures["Overdue evaluations"] == 0
+    assert figures["Exceptions awaiting decision"] == 0
+    assert f"{reverse('compliance:campaign-list')}?status=ACTIVE&amp;q=CAMP".encode() in page.content
+
+
+def test_guiding_document_block_follows_the_open_revision(client, unit, user_factory):
+    from governance.services.guiding_documents import submit_revision
+
+    author, approver = _manager(user_factory, unit), _manager(user_factory, unit)
+    release, control = _catalog(author)
+    document = GuidingDocument.objects.create(code="POL-NA", kind="POLICY", unit=unit, owner=author)
+    revision = _draft_revision(document, release, control, author)
+    url = reverse("management:guiding-document-detail", args=[document.pk])
+    client.force_login(author)
+    assert client.get(url).context["next_action"]["responsible"] == person_label(author)
+    submit_revision(revision, author, approver)
+    action = client.get(url).context["next_action"]
+    assert (action["responsible"], action["step"], action["can_act"]) == (person_label(approver), 2, False)
+
+
+def test_decision_block_names_its_owner(client, unit, user_factory):
+    from governance.models import GovernanceBody, GovernanceDecision
+
+    manager = _manager(user_factory, unit)
+    body = GovernanceBody.objects.create(
+        code="CG", name="Committee", unit=unit, mandate="Oversee.", chair=manager
+    )
+    decision = GovernanceDecision.objects.create(
+        reference="DEC-1",
+        title="Adopt policy",
+        unit=unit,
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Adopt.",
+        rationale="Audit.",
+        owner=manager,
+    )
+    client.force_login(manager)
+    action = client.get(reverse("management:decision-detail", args=[decision.pk])).context["next_action"]
+    assert action["responsible"] == person_label(manager) and action["can_act"] is True
+
+
+def test_indicator_block_follows_the_open_measurement(client, unit, user_factory):
+    from decimal import Decimal
+
+    from governance.models import (
+        IndicatorMeasurement,
+        PerformanceIndicator,
+        ReferenceValueKind,
+        Service,
+        ServiceType,
+    )
+    from tests.support.governance_oversight import reference
+    from tests.support.planning_helpers import plan_execution
+
+    measurer = _manager(user_factory, unit)
+    service = Service.objects.create(
+        name="Portal", service_type=ServiceType.BUSINESS, description="Service", unit=unit
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="DISP",
+        name="Availability",
+        description="D",
+        unit=unit,
+        owner=measurer,
+        service=service,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction="AT_LEAST",
+        target_value=Decimal("99.5"),
+        warning_value=Decimal("99"),
+        periodicity="MONTHLY",
+        calculation_method="Hours.",
+    )
+    plan_execution(indicator=indicator)
+    IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("99.2"),
+        measured_by=measurer,
+    )
+    client.force_login(measurer)
+    action = client.get(reverse("management:indicator-detail", args=[indicator.pk])).context["next_action"]
+    assert action["responsible"] == person_label(measurer) and action["step"] == 1
