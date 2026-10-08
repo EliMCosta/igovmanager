@@ -52648,13 +52648,6 @@ msgid "See more options in planning."
 msgstr "Veja mais opções no planejamento."
 
 #, python-format
-msgid "Ask the planning team to do it: %(names)s."
-msgstr "Peça à equipe de planejamento: %(names)s."
-
-msgid "No plan revision covering this unit is open for changes; ask the unit's planning management to open one."
-msgstr "Nenhuma revisão de plano que abranja esta unidade está aberta para alterações; peça à gestão de planejamento da unidade que abra uma."
-
-#, python-format
 msgid "View the demand registered from this risk (%(state)s)."
 msgstr "Ver a demanda registrada a partir deste risco (%(state)s)."
 
@@ -52672,3 +52665,14 @@ msgstr "Ir para o planejamento"
 
 msgid "Activation requires planning coverage (a management commitment in an approved plan) or an urgent authorization."
 msgstr "A ativação exige cobertura de planejamento (um compromisso de gestão em um plano aprovado) ou uma autorização urgente."
+
+#, python-format
+msgid "via monitoring update %(period)s — cancelled period"
+msgstr "pela atualização de acompanhamento %(period)s — período cancelado"
+
+#, python-format
+msgid "Ask a planning manager to do it: %(names)s."
+msgstr "Peça a um gestor de planejamento: %(names)s."
+
+msgid "Ask the unit's planning management to do it."
+msgstr "Peça à gestão de planejamento da unidade."

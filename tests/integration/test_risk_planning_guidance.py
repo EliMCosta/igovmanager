@@ -265,3 +265,93 @@ def test_baseline_detail_links_to_a_commitment_path(planning_case, catalog_facto
     (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
     assert planning["url"] == url
     assert client.get(url).context["form"]["baseline"].value() == str(baseline.pk)
+
+
+def _many_plan_risks(planning_case, user_factory, count=12):
+    """Plan risks with several owners, approved, with every monitoring period started and open."""
+    manager, approver, _, _, need, revision, action = planning_case
+    template = action.plan_risks.get()
+    values = {
+        field.attname: getattr(template, field.attname)
+        for field in m.PlanningRisk._meta.concrete_fields
+        if not field.primary_key
+    }
+    owners = [user_factory(unit=need.unit) for _ in range(3)]
+    clones = [
+        m.PlanningRisk(**{**values, "code": f"PR-{index:02}", "owner_id": owners[index % 3].pk})
+        for index in range(count)
+    ]
+    m.PlanningRisk.objects.bulk_create(clones)
+    approve(revision, manager, approver)
+    for offset, period in enumerate(revision.monitoring_periods.order_by("period_start")):
+        m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(
+            period_start=timezone.localdate() - timedelta(days=offset)
+        )
+    return create_risk(need.unit, manager)
+
+
+def test_planning_paths_stay_cheap_for_who_cannot_update(
+    planning_case, user_factory, django_assert_max_num_queries
+):
+    from governance.services.risk_planning import planning_paths
+
+    risk = _many_plan_risks(planning_case, user_factory)
+    reader = user_factory(role=Role.VIEWER, unit=risk.unit)
+    with django_assert_max_num_queries(40):
+        paths = planning_paths(reader, risk=risk)
+    assert not _urls(paths)
+
+
+def test_planning_paths_link_to_planning_beyond_the_limit(planning_case, user_factory):
+    from governance.services.risk_planning import PATH_LIMIT, planning_paths
+
+    risk = _many_plan_risks(planning_case, user_factory)
+    urls = _urls(planning_paths(planning_case[0], risk=risk))
+    assert urls[-1] == reverse("management:planning-list")
+    assert len(urls) == PATH_LIMIT + 1
+
+
+def test_planning_paths_offer_only_the_latest_open_period(planning_case, user_factory):
+    from governance.services.risk_planning import planning_paths
+
+    risk = _many_plan_risks(planning_case, user_factory, count=2)
+    revision = planning_case[5]
+    latest = revision.monitoring_periods.order_by("-period_start").first()
+    urls = _urls(planning_paths(planning_case[0], risk=risk))
+    assert len(urls) == 3
+    assert all(f"/monitoring/{latest.pk}/" in url for url in urls)
+
+
+def test_update_in_a_cancelled_period_is_not_called_provisional(planning_case):
+    manager, approver, _, _, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    m.PlanningRiskUpdate.objects.create(
+        risk=action.plan_risks.get(),
+        linked_risk=risk,
+        updated_by=manager,
+        period=period,
+        status="OPEN",
+        probability=2,
+        impact=2,
+        narrative="Linked during monitoring.",
+    )
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="CANCELLED")
+    with override("en"):
+        (provenance,) = coverage(risk, manager)["rows"][0]["provenance"]
+    assert "cancelled period" in provenance and "provisional" not in provenance
+
+
+def test_ask_names_planning_managers_not_plain_team_members(planning_case, user_factory):
+    from core.forms import person_label
+    from governance.services.risk_planning import planning_paths
+    from tests.support.planning_workspace import add_team_member
+
+    manager, _, cycle, _, need, _, _ = planning_case
+    collaborator = user_factory(unit=need.unit)
+    add_team_member(cycle, collaborator)
+    risk = create_risk(need.unit, manager)
+    ask = planning_paths(risk_only_reader(user_factory, need.unit), risk=risk)[-1]
+    assert not ask.url
+    assert person_label(collaborator) not in ask

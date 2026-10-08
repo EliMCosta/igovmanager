@@ -21,7 +21,7 @@ def _period_label(period):
 
 
 def _provenance(risk, action_ids):
-    """How each action covers the risk; an update in a period not yet approved is provisional."""
+    """How each action covers the risk; an update in a period still under way is provisional."""
     result = {pk: [] for pk in action_ids}
     for pk in m.PlanningAction.objects.filter(pk__in=action_ids, governance_risks=risk).values_list(
         "pk", flat=True
@@ -35,9 +35,12 @@ def _provenance(risk, action_ids):
         result[pk].append(gettext("via a plan risk"))
     updates = m.PlanningRiskUpdate.objects.filter(risk__action_id__in=action_ids, linked_risk=risk)
     for update in updates.select_related("period", "risk").order_by("period__period_start"):
+        state = update.period.state
         label = (
             gettext("via monitoring update %(period)s")
-            if update.period.state == "APPROVED"
+            if state == "APPROVED"
+            else gettext("via monitoring update %(period)s — cancelled period")
+            if state == "CANCELLED"
             else gettext("via monitoring update %(period)s — provisional")
         )
         result[update.risk.action_id].append(label % {"period": _period_label(update.period)})
@@ -50,21 +53,24 @@ def _create_url(kind, revision, field, pk):
 
 
 def _period_paths(user, risk, cycles):
-    """Monitoring updates of plan risks with an action, in started open periods the user updates."""
+    """Monitoring updates of plan risks with an action, in the latest started open period of each
+    revision, that the user may record."""
     from governance.services.planning import can_update_monitoring_item
 
-    paths = []
-    periods = (
+    paths, allowed, latest = [], {}, {}
+    for period in (
         m.PlanningMonitoringPeriod.objects.filter(
             plan_revision__plan__cycle__in=cycles,
             state__in=["OPEN", "RETURNED"],
             period_start__lte=timezone.localdate(),
         )
         .exclude(plan_revision__plan__kind=m.ICTPlanKind.STRATEGIC)
-        .select_related("plan_revision__plan__cycle")
-        .order_by("-period_start")[:PATH_LIMIT]
-    )
-    for period in periods:
+        .order_by("-period_start")
+        .only("pk", "plan_revision_id")
+    ):
+        latest.setdefault(period.plan_revision_id, period.pk)
+    periods = m.PlanningMonitoringPeriod.objects.filter(pk__in=list(latest.values())[:PATH_LIMIT])
+    for period in periods.select_related("plan_revision__plan__cycle").order_by("-period_start"):
         cycle = period.plan_revision.plan.cycle
         updates = {update.risk_id: update for update in period.risk_updates.all()}
         for planned in planning_workspace.monitoring_targets(period, "risk", user).filter(
@@ -73,9 +79,11 @@ def _period_paths(user, risk, cycles):
             update = updates.get(planned.pk)
             if update and update.linked_risk_id not in {None, risk.pk}:
                 continue  # The update already reports another corporate risk.
-            if not can_update_monitoring_item(
-                user, cycle, owner_id=planned.owner_id, action="update" if update else "create"
-            ):
+            # One permission check per cycle, owner and action, not per plan risk.
+            key = (cycle.pk, planned.owner_id, "update" if update else "create")
+            if key not in allowed:
+                allowed[key] = can_update_monitoring_item(user, cycle, owner_id=key[1], action=key[2])
+            if not allowed[key]:
                 continue
             url = (
                 reverse("management:planning-monitoring-update-edit", args=[period.pk, "risk", update.pk])
@@ -167,22 +175,19 @@ def planning_paths(user, *, risk=None, baseline=None):
     if more:
         paths.append(Issue(gettext("See more options in planning."), url=reverse("management:planning-list")))
     if not paths:
-        asked = Q(pk__in=revisions.values("plan__cycle_id"))
-        if risk:
-            asked |= Q(plans__revisions__monitoring_periods__state__in=["OPEN", "RETURNED"])
-        people = {}
-        for cycle in cycles.filter(asked).distinct().select_related("owner")[:PATH_LIMIT]:
-            members = cycle.team_memberships.filter(active=True).select_related("user")
-            for person in (cycle.owner, *(member.user for member in members)):
-                people.setdefault(person.pk, person_label(person))
-        names = ", ".join(list(people.values())[:PATH_LIMIT])
+        from core.models import CapabilityCode
+        from work.permissions import eligible_users
+
+        # Same contacts as the project planning gate: who holds planning management in the unit.
+        managers = eligible_users(
+            {str(unit_id)} if unit_id else set(), capability=CapabilityCode.PLANNING_MANAGE, action="update"
+        ).exclude(pk=user.pk)[:PATH_LIMIT]
+        names = ", ".join(person_label(manager) for manager in managers)
         paths.append(
-            Issue(gettext("Ask the planning team to do it: %(names)s.") % {"names": names})
-            if names
-            else Issue(
-                gettext(
-                    "No plan revision covering this unit is open for changes; ask the unit's planning management to open one."
-                )
+            Issue(
+                gettext("Ask a planning manager to do it: %(names)s.") % {"names": names}
+                if names
+                else gettext("Ask the unit's planning management to do it.")
             )
         )
     if risk:
