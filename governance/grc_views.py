@@ -129,12 +129,15 @@ def risk_treatment(request, pk):
     can_read_documents = can_manage_risk(request.user, risk)
     can_edit = can_read_documents and request.user.pk == risk.owner_id
     actions = list(risk.treatment_actions.select_related("task__assignee"))
+    issues = risks.treatment_issues(risk, show_reference=can_read_documents)
     return render(
         request,
         "grc/treatment.html",
         {
             "risk": risk,
-            "issues": risks.treatment_issues(risk),
+            "issues": issues,
+            # Open the send form when sending is what the treatment is missing.
+            "send_open": any(issue.anchor == "treatment-send" for issue in issues),
             "referrals": risk.referrals.all() if can_read_documents else risk.referrals.none(),
             "actions": actions,
             "viewable_task_ids": {

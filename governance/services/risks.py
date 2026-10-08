@@ -431,25 +431,50 @@ def risk_exposure_posture(risk: GovernanceRisk) -> dict:
 RISK_STEPS = (gettext_lazy("Assess"), gettext_lazy("Treat"), gettext_lazy("Review"))
 
 
-def risk_next_action(risk: GovernanceRisk) -> dict:
-    """What the risk owner does next, for the workflow block on the risk page."""
+def risk_next_action(
+    risk: GovernanceRisk, planning: dict | None = None, *, show_reference: bool = False
+) -> dict:
+    """What the risk owner does next, for the workflow block on the risk page.
+
+    ``planning`` is the coverage panel already built for the page; the gates it and the
+    external decision impose are listed so the owner sees them before being refused.
+    ``show_reference`` follows treatment_issues: only referral readers see the protocol.
+    """
     from core.forms import person_label
+    from core.issues import Issue
     from core.localization import format_date
+    from governance.services.institutional_risks import treatment_issues
 
     owner = person_label(risk.owner)
+    if risk.status == RiskStatus.CLOSED:
+        return {"action": gettext("Risk closed"), "responsible": owner, "step": 4}
+    pending = list(treatment_issues(risk, show_reference=show_reference))
     if risk.status == RiskStatus.OPEN:
-        return {"action": gettext("Assess the risk and choose the response"), "responsible": owner, "step": 1}
+        if planning and planning["state"] != "AUTHORIZED" and risk.response != RiskResponse.ACCEPT:
+            url = reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
+            pending.insert(
+                0,
+                Issue(
+                    gettext("Link the risk to an authorized planning action before starting treatment."),
+                    url=url,
+                ),
+            )
+        return {
+            "action": gettext("Assess the risk and choose the response"),
+            "responsible": owner,
+            "step": 1,
+            "pending": pending,
+        }
     if risk.status == RiskStatus.TREATING:
-        action = (
-            gettext("Carry out the treatment by {value0}").format(value0=format_date(risk.due_date))
-            if risk.due_date
-            else gettext("Carry out the treatment")
-        )
-        return {"action": action, "responsible": owner, "step": 2}
-    if risk.status == RiskStatus.MONITORING:
-        action = gettext("Review the risk by {value0}").format(value0=format_date(risk.next_review))
-        return {"action": action, "responsible": owner, "step": 3}
-    return {"action": gettext("Risk closed"), "responsible": owner, "step": 4}
+        if pending:
+            action = gettext("Obtain the external decision before carrying out the treatment")
+        elif risk.due_date:
+            action = gettext("Carry out the treatment by {value0}").format(value0=format_date(risk.due_date))
+        else:
+            action = gettext("Carry out the treatment")
+        return {"action": action, "responsible": owner, "step": 2, "pending": pending}
+    action = gettext("Review the risk by {value0}").format(value0=format_date(risk.next_review))
+    return {"action": action, "responsible": owner, "step": 3, "pending": pending}
 
 
 @transaction.atomic

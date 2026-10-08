@@ -16,6 +16,11 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if assessment.state == 'DEVOLVIDA' and assessment.review_notes %}
+<div class="ui-alert ui-alert-warning">
+  <strong>{% translate "Complement requested:" %}</strong> {{ assessment.review_notes }}</div>
+{% endif %}
+{% if next_action.step %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 
 {% if central_result %}
 <div class="ui-alert ui-alert-info">
@@ -109,9 +114,9 @@
 {% if can_execute and assessment.state != 'SUBMETIDA' %}{% module_link "compliance:assessment-submit" hide %}<form class="panel mt-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-submit' assessment.pk %}{% endscope_link %}">{% csrf_token %}
 <h2 class="text-base">{% translate "Commit" %}</h2>
 <p>{% translate "After submitting, the evaluation will proceed for conformity review of the 2nd line." %}</p>
-{% if not has_tests %}
-<p id="missing-tests" role="status">{% translate "Add at least one test and register your result before submitting the evaluation." %}</p>
-{% endif %}<button class="ui-button ui-button-primary" {% if not has_tests %}disabled aria-describedby="missing-tests"{% endif %}>{% translate "Submit evaluation" %}</button></form>{% endmodule_link %}{% endif %}
+{% if submission_blocked %}
+<p id="submission-blocked" role="status">{% translate "Resolve the items listed under Next action before submitting." %}</p>
+{% endif %}<button class="ui-button ui-button-primary" {% if submission_blocked %}disabled aria-describedby="submission-blocked"{% endif %}>{% translate "Submit evaluation" %}</button></form>{% endmodule_link %}{% endif %}
 {% if can_withdraw %}{% module_link "compliance:assessment-withdraw" hide %}<form class="panel mt-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-withdraw' assessment.pk %}{% endscope_link %}">{% csrf_token %}
 <h2 class="text-base">{% translate "Withdraw from review" %}</h2>
 <p>{% translate "Pull this evaluation back to make adjustments instead of waiting for the reviewer." %}</p>

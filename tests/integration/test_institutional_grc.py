@@ -394,6 +394,51 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
         transition_task(task=task, actor=owner, action="done")
 
 
+def test_treatment_gate_names_the_missing_step_on_the_risk_and_treatment_pages(grc_case, client):
+    from governance.services.risks import risk_next_action
+
+    owner, _, _, _, risk = grc_case
+    grant_work_management(owner)
+    risk.external_decision_required = True
+    risk.save()
+    client.force_login(owner)
+    treatment = reverse("management:risk-treatment", args=[risk.pk])
+
+    def gate():
+        (issue,) = risks.treatment_issues(risk, show_reference=True)
+        return issue.anchor, str(issue)
+
+    assert gate() == (
+        "treatment-send",
+        "This treatment needs an approved external decision. Send it for decision.",
+    )
+    assert b'id="treatment-send" open' in client.get(treatment).content
+    ref = risks.send_treatment(
+        risk, owner, authority="Governance committee", reference="P-77", expected_on=timezone.localdate()
+    )
+    assert gate()[0] == "treatment-referrals" and "protocol P-77" in gate()[1]
+    risks.return_treatment(
+        ref, owner, outcome="APPROVED", decided_on=timezone.localdate(), notes="Ok", document=pdf_upload()
+    )
+    assert risks.treatment_issues(risk) == []
+    risks.add_treatment_task(
+        risk,
+        owner,
+        title="Mitigate",
+        description="Fix configuration",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    assert gate()[0] == "treatment-send" and "changed after it was sent" in gate()[1]
+    risk.status = "TREATING"
+    action = risk_next_action(risk)
+    assert action["action"] == "Obtain the external decision before carrying out the treatment"
+    assert action["pending"][0].url == treatment + "#treatment-send"
+    risk.status = "OPEN"
+    planning = risk_next_action(risk, {"state": "UNLINKED"})["pending"][0]
+    assert planning.url.endswith("#risk-planning")
+
+
 def test_mitigation_action_runs_from_its_risk_outside_the_planning_gate(grc_case, client):
     from work.services import transition_task
 
@@ -594,9 +639,19 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
         == admissions
     )
     assert risks.visible_risks(viewer).filter(pk=risk.pk).exists()
+    risk.external_decision_required = True
+    risk.save()
     ref = risks.send_treatment(
         risk, owner, authority="Governance committee", reference="RESTRITO", expected_on=timezone.localdate()
     )
+    # A pending decision is announced to the reader without its restricted protocol.
+    client.force_login(viewer)
+    for name in ("management:risk-detail", "management:risk-treatment"):
+        page = client.get(reverse(name, args=[risk.pk])).text
+        assert "Waiting for the external decision." in page
+        assert "RESTRITO" not in page
+    client.force_login(owner)
+    assert "protocol RESTRITO" in client.get(reverse("management:risk-treatment", args=[risk.pk])).text
     risks.return_treatment(
         ref,
         owner,

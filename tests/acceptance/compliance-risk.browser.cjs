@@ -455,10 +455,10 @@ async function prepareRiskAndPlanning() {
 }
 async function externalDecision(reference, rejectMissing=false) {
   await page.goto(`/manage/management/risks/${setup.risk}/treatment/`);
-  await page.locator('summary',{hasText:'Register Upload'}).click();
+  await page.locator('#treatment-send').evaluate(el=>{el.open=true;});
   let form=page.locator('form').filter({has:page.locator('[name=action][value=send]')});
   await fields({authority:'Simulated committee',reference,sent_on:setup.today,expected_on:setup.today},form);
-  await submitAndWait(form.getByRole('button',{name:'Register Upload',exact:true}));
+  await submitAndWait(form.getByRole('button',{name:'Register submission',exact:true}));
   await page.getByText('Register return',{exact:true}).first().click();
   form=page.locator('form').filter({has:page.locator('[name=action][value=return]')}).first();
   await fields({outcome:'APPROVED',decided_on:setup.today,notes:'Fictitious decision on the current treatment.'},form);

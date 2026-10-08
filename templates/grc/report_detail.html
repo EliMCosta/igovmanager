@@ -17,7 +17,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if report.review_notes %}
-<div class="ui-alert ui-alert-info">{{ report.review_notes }}</div>
+<div class="ui-alert {% if report.state == 'RETURNED' %}ui-alert-warning{% else %}ui-alert-info{% endif %}"><strong>{% if report.state == 'RETURNED' %}{% translate "Complement requested:" %}{% else %}{% translate "Review notes" %}:{% endif %}</strong> {{ report.review_notes }}</div>
 {% endif %}
 <section class="panel mb-4">
   {% if report.state == 'DRAFT' or report.state == 'RETURNED' %}{% if report.created_by_id == request.user.pk %}{% module_link "management:grc-report-edit" hide %}<a class="ui-button ui-button-secondary"
@@ -25,7 +25,8 @@
       title="{% translate "Edit Info" %}"
       aria-label="{% translate "Edit Info" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Info") %}</a>{% endmodule_link %}<form method="post"
       action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'submit' %}{% endscope_link %}"
-      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Submit to revision" %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
+      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% translate "Submit to revision" %}</button></form>{% else %}
+  <p>{% blocktranslate with author=report.created_by %}{{ author }} prepares this report and submits it for review.{% endblocktranslate %}</p>{% endif %}{% elif report.state == 'REVIEW' %}
   <p>{% translate "Awaiting review of" %} {{ report.reviewer }}.</p>
   {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Validate report" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% translate "Return for adjustments" %}</button></form>{% endif %}
   {% if can_reassign %}<details class="mt-4">

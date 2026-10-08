@@ -583,6 +583,46 @@ def validate_assessment_result(assessment: ControlAssessment) -> None:
         raise ValidationError(issues)
 
 
+ASSESSMENT_STEPS = (gettext_lazy("Execute"), gettext_lazy("Review"), gettext_lazy("Approved"))
+
+
+def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool = False) -> dict:
+    """Who acts next on the evaluation; while it is open, what still blocks its submission."""
+    from core.forms import person_label
+    from core.issues import Issue
+
+    if assessment.state == AssessmentState.APPROVED:
+        return {"action": gettext("Evaluation approved"), "responsible": "", "step": 4}
+    if assessment.state == AssessmentState.REMOVED or assessment.campaign.status != CampaignStatus.ACTIVE:
+        return {
+            "action": gettext("No action: the evaluation is kept for history"),
+            "responsible": "",
+            "step": 0,
+        }
+    if assessment.state == AssessmentState.SUBMITTED:
+        reviewer = (
+            person_label(assessment.reviewer)
+            if assessment.reviewer_id
+            else gettext("Second-line compliance reviewers")
+        )
+        return {"action": gettext("Review the evaluation"), "responsible": reviewer, "step": 2}
+    # Only the executor can fix the gaps, so only they get links to the execution page.
+    url = reverse("compliance:assessment-execute", kwargs={"pk": assessment.pk}) if can_execute else None
+    action = (
+        gettext("Address the return and submit the evaluation again")
+        if assessment.state == AssessmentState.RETURNED
+        else gettext("Execute and submit the evaluation by {value0}").format(
+            value0=localized_date(assessment.due_date)
+        )
+    )
+    return {
+        "action": action,
+        "responsible": person_label(assessment.executor),
+        "step": 1,
+        "pending": [Issue(issue, url=url) for issue in assessment_submission_issues(assessment)],
+    }
+
+
 @transaction.atomic
 def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment:
     assessment = (

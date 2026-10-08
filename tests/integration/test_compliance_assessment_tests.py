@@ -44,7 +44,8 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     base = f"/api/v1/management/compliance/assessments/{assessment.pk}/"
     submit_url = base + "submit/" if api else reverse("compliance:assessment-submit", args=[assessment.pk])
     response = client.get(detail)
-    assert b'disabled aria-describedby="missing-tests"' in response.content
+    assert b'disabled aria-describedby="submission-blocked"' in response.content
+    assert b"Add at least one test and register your result" in response.content
     response = client.post(submit_url)
     assert response.status_code == (400 if api else 302)
     assessment.refresh_from_db()
@@ -132,6 +133,23 @@ def test_old_submission_without_tests_must_be_returned(client, assessment_setup,
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
     assert assessment.approved_at is None
+
+
+def test_detail_page_says_who_acts_next_and_why_it_was_returned(client, assessment_setup):
+    assessment, manager, reviewer = assessment_setup
+    client.force_login(manager)
+    detail = reverse("compliance:assessment-detail", args=[assessment.pk])
+    assessment.state = AssessmentState.SUBMITTED
+    assessment.save()
+    page = without_analysis_html(client.get(detail).content.decode())
+    assert "Review the evaluation" in page
+    assessment.state = AssessmentState.RETURNED
+    assessment.review_notes = "Detail the sampled versions."
+    assessment.save()
+    page = without_analysis_html(client.get(detail).content.decode())
+    assert "Address the return and submit the evaluation again" in page
+    assert "Detail the sampled versions." in page
+    assert "Add at least one test" in page
 
 
 def test_add_preserves_snapshot_and_rejects_duplicates_and_invalid_tests(assessment_setup, catalog_factory):

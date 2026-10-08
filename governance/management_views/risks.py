@@ -341,6 +341,7 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     from governance.services.risk_planning import coverage
+
     action = "update" if pk else "create"
     if not any(
         has_action_capability(request.user, capability, action) for capability in GOVERNANCE_WRITE_ROLES
@@ -469,7 +470,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             # A rule naming a field of this form (the closure justification) sits under that field.
             if any(error.code == "planning_coverage" for error in getattr(exc, "error_list", [])):
-                form.add_error(None, gettext("Link this risk to an authorized planning action to start treatment."))
+                form.add_error(
+                    None, gettext("Link this risk to an authorized planning action to start treatment.")
+                )
             elif hasattr(exc, "error_dict") and set(exc.error_dict) <= set(form.fields):
                 form.add_error(None, exc)
             else:
@@ -513,6 +516,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
 @login_required
 def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services.risk_planning import coverage
+
     visible_services = scope_queryset(Service.objects.all(), request.user)
     visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
     visible_contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
@@ -543,12 +547,14 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services.planning_value import can_refer
     from work.permissions import can_view_task
 
+    planning = coverage(risk, request.user)
+    can_manage = can_manage_risk(request.user, risk)
     return render(
         request,
         "management/risk_detail.html",
         {
             "risk": risk,
-            "risk_planning": coverage(risk, request.user),
+            "risk_planning": planning,
             # Readers of the risk see its mitigation tasks; only those they may open are links.
             "viewable_task_ids": {
                 item.task_id
@@ -556,13 +562,13 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 if item.task_id and can_view_task(request.user, item.task)
             },
             "risk_policy": RiskPolicy.current(),
-            "can_manage_risk": can_manage_risk(request.user, risk),
+            "can_manage_risk": can_manage,
             "central_manager": central_manager(request.user),
             "risk_history": risk.assessments.all(),
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": scoped_findings(request.user).filter(risks=risk),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
-            "next_action": risk_next_action(risk),
+            "next_action": risk_next_action(risk, planning, show_reference=can_manage),
             "workflow_steps": RISK_STEPS,
         },
     )

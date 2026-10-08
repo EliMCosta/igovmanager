@@ -34,13 +34,13 @@
   {% endif %}
 </section>
 {% if can_record %}
-<details class="panel mb-4"{% if referral_form.errors %} open{% endif %}>
-  <summary class="text-base">{% translate "Register Upload" %}</summary>
+<details class="panel mb-4" id="treatment-send"{% if referral_form.errors or send_open %} open{% endif %}>
+  <summary class="text-base">{% translate "Send for external decision" %}</summary>
   <p>{% translate "The document will be formalized externally. Register here the treatment protocol sent." %}</p>
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register Upload" %}</button></form>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "management/_form_fields.html" with form=referral_form %}<button class="ui-button ui-button-primary">{% translate "Register submission" %}</button></form>
 </details>
 {% endif %}
-<section class="panel">
+<section class="panel" id="treatment-referrals">
   <h2>{% translate "Forwarding and decisions" %}</h2>
   {% for referral in referrals %}
   <article class="border-b py-4">

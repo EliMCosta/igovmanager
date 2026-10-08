@@ -179,8 +179,10 @@ from compliance.services.programs import (
     schedule_baseline_controls,
 )
 from compliance.services.workflow import (
+    ASSESSMENT_STEPS,
     add_assessment_test,
     approve_assessment,
+    assessment_next_action,
     assessment_submission_issues,
     cancel_campaign,
     close_campaign_with_open_items,
@@ -1955,17 +1957,21 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
         AssessmentState.RETURNED,
     }
     can_manage = can_manage_program(request.user, assessment.campaign.program)
+    can_execute = can_execute_assessment(request.user, assessment)
+    next_action = assessment_next_action(assessment, can_execute=can_execute)
     return render(
         request,
         "compliance/assessment_detail.html",
         {
             "assessment": assessment,
             "central_result": central,
-            "has_tests": assessment.test_runs.exists(),
+            "next_action": next_action,
+            "workflow_steps": ASSESSMENT_STEPS,
+            "submission_blocked": bool(next_action.get("pending")),
             "can_add_test": editable and (can_manage or assessment.executor_id == request.user.pk),
             "can_create_test": editable and can_manage,
             "test_form": AssessmentTestForm(assessment=assessment),
-            "can_execute": can_execute_assessment(request.user, assessment),
+            "can_execute": can_execute,
             "can_review": can_review_program(request.user, assessment.campaign.program)
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}

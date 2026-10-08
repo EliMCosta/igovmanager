@@ -12,6 +12,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import AssessmentState, ConformityResult
+from core.issues import Issue
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from core.review import notify, record_transition, reviewer_queryset
@@ -136,7 +137,12 @@ def treatment_hash(risk):
     ).hexdigest()
 
 
-def treatment_issues(risk):
+def treatment_issues(risk, *, show_reference=False):
+    """What the external decision gate still lacks.
+
+    ``show_reference`` is for viewers who may read the referrals: the protocol is restricted
+    like the referral documents, so everyone else gets the same guidance without it.
+    """
     from governance.services.risks import risk_exposure_posture
 
     posture = risk_exposure_posture(risk)
@@ -144,18 +150,39 @@ def treatment_issues(risk):
     if not required:
         return []
     latest = risk.referrals.first()
-    if (
-        not latest
-        or latest.outcome != "APPROVED"
-        or not latest.document
-        or latest.treatment_hash != treatment_hash(risk)
-    ):
-        return [
+    current = treatment_hash(risk)
+    if latest and latest.outcome == "APPROVED" and latest.document and latest.treatment_hash == current:
+        return []
+    # Say which step is missing: each one is fixed in a different place on the treatment page.
+    url = reverse("management:risk-treatment", kwargs={"pk": risk.pk})
+    if latest is None:
+        message = gettext("This treatment needs an approved external decision. Send it for decision.")
+        anchor = "#treatment-send"
+    elif latest.treatment_hash != current:
+        message = gettext(
+            "The treatment changed after it was sent for external decision. Send the current treatment for a new decision."
+        )
+        anchor = "#treatment-send"
+    elif latest.outcome == "PENDING":
+        message = (
             gettext(
-                "The current treatment requires approved and attached external decision. Register sending and return at risk."
-            )
-        ]
-    return []
+                "Waiting for the external decision on protocol {value0}. Register the return when it arrives."
+            ).format(value0=latest.reference)
+            if show_reference
+            else gettext("Waiting for the external decision. Register the return when it arrives.")
+        )
+        anchor = "#treatment-referrals"
+    elif latest.outcome != "APPROVED":
+        message = gettext(
+            "The external decision did not approve this treatment. Adjust the treatment and send it again."
+        )
+        anchor = "#treatment-send"
+    else:
+        message = gettext(
+            "The current treatment requires approved and attached external decision. Register sending and return at risk."
+        )
+        anchor = "#treatment-referrals"
+    return [Issue(message, url=url + anchor, anchor=anchor[1:])]
 
 
 def require_treatment(risk):

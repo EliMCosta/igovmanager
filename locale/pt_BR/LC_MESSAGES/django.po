@@ -52511,3 +52511,55 @@ msgstr "Solicite à gestão de planejamento da sua unidade a regularização da 
 
 msgid "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision."
 msgstr "Altere os vínculos de planejamento em uma revisão editável e obtenha a decisão exigida. O planejamento aprovado permanece imutável. A autorização de planejamento não substitui a decisão externa do tratamento."
+
+msgid "This treatment needs an approved external decision. Send it for decision."
+msgstr "Este tratamento precisa de decisão externa aprovada. Envie-o para decisão."
+
+msgid "The treatment changed after it was sent for external decision. Send the current treatment for a new decision."
+msgstr "O tratamento mudou depois de ser enviado para decisão externa. Envie o tratamento atual para nova decisão."
+
+msgid "Waiting for the external decision on protocol {value0}. Register the return when it arrives."
+msgstr "Aguardando a decisão externa do protocolo {value0}. Registre o retorno quando chegar."
+
+msgid "The external decision did not approve this treatment. Adjust the treatment and send it again."
+msgstr "A decisão externa não aprovou este tratamento. Ajuste o tratamento e envie-o novamente."
+
+msgid "Link the risk to an authorized planning action before starting treatment."
+msgstr "Vincule o risco a uma ação de planejamento autorizada antes de iniciar o tratamento."
+
+msgid "Obtain the external decision before carrying out the treatment"
+msgstr "Obter a decisão externa antes de executar o tratamento"
+
+msgid "Send for external decision"
+msgstr "Enviar para decisão externa"
+
+msgid "Register submission"
+msgstr "Registrar envio"
+
+msgid "Evaluation approved"
+msgstr "Avaliação aprovada"
+
+msgid "No action: the evaluation is kept for history"
+msgstr "Nenhuma ação: a avaliação fica apenas como histórico"
+
+msgid "Second-line compliance reviewers"
+msgstr "Revisores de conformidade da 2ª linha"
+
+msgid "Review the evaluation"
+msgstr "Revisar a avaliação"
+
+msgid "Address the return and submit the evaluation again"
+msgstr "Atender à devolução e enviar a avaliação novamente"
+
+msgid "Execute and submit the evaluation by {value0}"
+msgstr "Executar e enviar a avaliação até {value0}"
+
+msgid "Resolve the items listed under Next action before submitting."
+msgstr "Resolva os itens listados em Próxima ação antes de enviar."
+
+#, python-format
+msgid "%(author)s prepares this report and submits it for review."
+msgstr "%(author)s elabora este relatório e o envia para revisão."
+
+msgid "Waiting for the external decision. Register the return when it arrives."
+msgstr "Aguardando a decisão externa. Registre o retorno quando chegar."
