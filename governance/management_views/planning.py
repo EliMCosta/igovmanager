@@ -911,6 +911,20 @@ def _limit_catalog_links(form, request) -> None:
             form.fields[field].queryset = _scoped(model.objects.all(), request)
 
 
+def _prefill_visible(form, request, names) -> None:
+    """Preselect querystring choices (a coverage path's subject) only when the user may pick them."""
+    for name in names:
+        value = request.GET.get(name)
+        if not value or name not in form.fields:
+            continue
+        try:
+            visible = form.fields[name].queryset.filter(pk=value).exists()
+        except ValidationError:
+            visible = False
+        if visible:
+            form.initial[name] = [value] if name == "governance_risks" else value
+
+
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -> HttpResponse:
     from governance.services.planning_workspace import planning_form_sections, suggest_content_defaults
@@ -980,6 +994,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields["existing_objective"].required = True
     setattr(form.instance, parent_field, parent)
     _limit_planning_content_form(form, parent, parent_field, request)
+    if item is None and not form.is_bound:
+        _prefill_visible(form, request, ("linked_risk", "governance_risks", "baseline"))
     if "owner" in form.fields:
         from governance.services.planning_access import cycle_unit_ids
         from work.permissions import eligible_users
@@ -2273,6 +2289,8 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 form.initial["progress_percent"] = computed
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
+        if not form.is_bound:
+            _prefill_visible(form, request, ("linked_risk",))
     form.fields[target_field].queryset = monitoring_targets(
         period, kind, request.user, editable_only=True, action=permission_action
     )

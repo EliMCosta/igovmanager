@@ -374,6 +374,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
             pk=assessment.campaign.program.unit_id
         )
+    planning = None
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -428,8 +429,14 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             # A rule naming a field of this form (the closure justification) sits under that field.
             if any(error.code == "planning_coverage" for error in getattr(exc, "error_list", [])):
+                # Name only the actions this user may see; the panel above links each to its fix.
+                planning = coverage(planning_risk, request.user)
+                reasons = (
+                    [str(row["reason"]) for row in planning["rows"] if row["reason"]] if planning else []
+                )
                 form.add_error(
-                    None, gettext("Link this risk to an authorized planning action to start treatment.")
+                    None,
+                    reasons or gettext("Link this risk to an authorized planning action to start treatment."),
                 )
             elif hasattr(exc, "error_dict") and set(exc.error_dict) <= set(form.fields):
                 form.add_error(None, exc)
@@ -447,7 +454,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("Governance risk"),
-            "risk_planning": coverage(planning_risk, request.user),
+            "risk_planning": planning or coverage(planning_risk, request.user),
             "description": (
                 gettext(
                     "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
@@ -502,6 +509,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     from governance.services.institutional_risks import central_manager
+    from governance.services.planning_access import visible_demands
     from governance.services.planning_value import can_refer
     from work.permissions import can_view_task
 
@@ -526,6 +534,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": scoped_findings(request.user).filter(risks=risk),
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
+            "planning_demand": visible_demands(request.user).filter(source_risk=risk).first(),
             "next_action": risk_next_action(risk, planning, show_reference=can_manage),
             "workflow_steps": RISK_STEPS,
         },

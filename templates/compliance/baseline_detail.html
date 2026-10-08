@@ -11,6 +11,12 @@
   {% if baseline.legacy_unplanned %}
   <p class="text-warning">{% translate "Basic line prior to implementation of integrated planning: preserved ongoing work; regularize the next cycles." %}</p>
   {% endif %}{% endfor %}
+  {% if planning_paths %}
+  <ul>
+    {% for path in planning_paths %}<li>{% if path.url %}{% module_link path.url %}<a href="{% scope_link %}{{ path.url }}{% endscope_link %}">{{ path }}</a>{% endmodule_link %}{% else %}{{ path }}{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if baseline.state == 'DRAFT' %}<p class="text-sm text-muted mb-0">{% translate "An urgent authorization covers the baseline as it was when authorized: editing it afterwards requires a new authorization." %}</p>{% endif %}
 </section>
 
 <header class="page-header content-heading">
@@ -45,7 +51,7 @@
     <article class="readiness-item {% if item.ready %}is-ready{% else %}has-issues{% endif %}">
       <span class="readiness-icon" aria-hidden="true">{% if item.ready %}✓{% else %}!{% endif %}</span>
       <div>
-        <strong>{{ item.label }}</strong>{% if item.ready %}<small>{% translate "Verified" %}</small>{% else %}<small>{{ item.issue_count }} {% blocktranslate count count=item.issue_count %}outstanding item{% plural %}outstanding items{% endblocktranslate %}. {{ item.guidance }}</small>{% endif %}
+        <strong>{{ item.label }}</strong>{% if item.ready %}<small>{% translate "Verified" %}</small>{% else %}<small>{{ item.issue_count }} {% blocktranslate count count=item.issue_count %}outstanding item{% plural %}outstanding items{% endblocktranslate %}. {{ item.guidance }}{% if item.url %} {% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{% translate "Go to planning" %}</a>{% endmodule_link %}{% endif %}</small>{% endif %}
       </div>
     </article>
     {% endfor %}

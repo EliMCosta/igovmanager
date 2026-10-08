@@ -6,7 +6,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
     <h1>{{ title }}</h1>
-    <p class="page-header-description">{% translate "Fields marked with asterisk are mandatory." %}</p>
+    <p class="page-header-description">{% if description %}{{ description }} {% endif %}{% translate "Fields marked with asterisk are mandatory." %}</p>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

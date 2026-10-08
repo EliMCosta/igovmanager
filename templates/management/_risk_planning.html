@@ -2,15 +2,24 @@
 {% if risk_planning %}
 <section class="panel mb-4" id="risk-planning" aria-labelledby="risk-planning-heading">
   <h2 id="risk-planning-heading">{% translate "Planning coverage" %}</h2>
+  {% if risk_planning.accepted %}
+  <p>{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}</p>
+  {% else %}
   <p><strong>{{ risk_planning.label }}</strong></p>
   {% if risk_planning.new %}
   <p>{% translate "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically." %}</p>
   {% elif risk_planning.state != 'AUTHORIZED' %}
   <p>{% translate "Link this risk to an authorized planning action to start treatment." %}</p>
   {% endif %}
+  {% if risk_planning.paths %}
+  <ul>
+    {% for path in risk_planning.paths %}<li>{% if path.url %}{% module_link path.url %}<a href="{% scope_link %}{{ path.url }}{% endscope_link %}">{{ path }}</a>{% endmodule_link %}{% else %}{{ path }}{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
   {% for row in risk_planning.rows %}
   <div class="version-row">
     {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}
+    {% if row.provenance %}<small>{{ row.provenance|join:" · " }}</small>{% endif %}
     {% if row.reason %}<p>{{ row.reason }}</p>{% module_link row.resolution_url %}<a href="{% scope_link %}{{ row.resolution_url }}{% endscope_link %}">{% translate "Review planning authorization" %}</a>{% endmodule_link %}{% endif %}
     {% if row.edit_url %}{% module_link row.edit_url %}<a href="{% scope_link %}{{ row.edit_url }}{% endscope_link %}">{% translate "Edit planning links" %}</a>{% endmodule_link %}{% endif %}
   </div>
@@ -21,10 +30,11 @@
     {% if risk_planning_form %}
     {% module_link 'management:risk-detail' %}<a href="{% scope_link %}{% url 'management:risk-detail' risk_planning.risk.pk %}{% endscope_link %}">{% translate "Open the risk to register or consult its planning demand" %}</a>{% endmodule_link %}
     {% endif %}
-  {% else %}
+  {% elif not risk_planning.paths %}
   <p>{% translate "Ask the planning management of your unit to regularize the risk's planning coverage." %}</p>
   {% endif %}
   <p>{% translate "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision." %}</p>
+  {% endif %}
   {% endif %}
 </section>
 {% endif %}

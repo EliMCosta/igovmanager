@@ -451,7 +451,10 @@ def risk_next_action(
     pending = list(treatment_issues(risk, show_reference=show_reference))
     if risk.status == RiskStatus.OPEN:
         if planning and planning["state"] != "AUTHORIZED" and risk.response != RiskResponse.ACCEPT:
-            url = reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
+            # The first path the panel offers, else the panel itself.
+            url = next((path.url for path in planning.get("paths", ()) if path.url), None) or (
+                reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
+            )
             pending.insert(
                 0,
                 Issue(

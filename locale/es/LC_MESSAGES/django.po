@@ -53023,3 +53023,62 @@ msgstr "Medida de mitigación {value0}: {value1}"
 #, python-brace-format
 msgid "The treatment of risk {value0} is awaiting the external decision ({value1})."
 msgstr "El tratamiento del riesgo {value0} espera la decisión externa ({value1})."
+
+msgid "linked directly on the action"
+msgstr "vinculado directamente en la acción"
+
+msgid "via a plan risk"
+msgstr "mediante un riesgo del plan"
+
+#, python-format
+msgid "via monitoring update %(period)s"
+msgstr "mediante la actualización de seguimiento %(period)s"
+
+#, python-format
+msgid "via monitoring update %(period)s — provisional"
+msgstr "mediante la actualización de seguimiento %(period)s — provisional"
+
+#, python-format
+msgid "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
+msgstr "Registre este riesgo en la actualización de seguimiento %(period)s del riesgo del plan %(code)s (%(plan)s)."
+
+#, python-format
+msgid "Add an action for this risk to %(plan)s, revision %(revision)s."
+msgstr "Agregue una acción para este riesgo en %(plan)s, revisión %(revision)s."
+
+#, python-format
+msgid "Tie this risk to an existing action of %(plan)s, revision %(revision)s, through a plan risk."
+msgstr "Vincule este riesgo a una acción existente de %(plan)s, revisión %(revision)s, mediante un riesgo del plan."
+
+#, python-format
+msgid "Add a management commitment for this baseline to %(plan)s, revision %(revision)s."
+msgstr "Agregue un compromiso de gestión para esta línea base en %(plan)s, revisión %(revision)s."
+
+msgid "See more options in planning."
+msgstr "Vea más opciones en la planificación."
+
+#, python-format
+msgid "Ask the planning team to do it: %(names)s."
+msgstr "Pida al equipo de planificación: %(names)s."
+
+msgid "No plan revision covering this unit is open for changes; ask the unit's planning management to open one."
+msgstr "Ninguna revisión de plan que abarque esta unidad está abierta a cambios; pida a la gestión de planificación de la unidad que abra una."
+
+#, python-format
+msgid "View the demand registered from this risk (%(state)s)."
+msgstr "Ver la demanda registrada a partir de este riesgo (%(state)s)."
+
+msgid "An accepted risk is monitored without treatment, so it needs no planning link."
+msgstr "Un riesgo aceptado se monitorea sin tratamiento; por eso no necesita vínculo de planificación."
+
+msgid "View demand"
+msgstr "Ver demanda"
+
+msgid "An urgent authorization covers the baseline as it was when authorized: editing it afterwards requires a new authorization."
+msgstr "La autorización urgente cubre la línea base tal como estaba al autorizarse: editarla después requiere una nueva autorización."
+
+msgid "Go to planning"
+msgstr "Ir a la planificación"
+
+msgid "Activation requires planning coverage (a management commitment in an approved plan) or an urgent authorization."
+msgstr "La activación requiere cobertura de planificación (un compromiso de gestión en un plan aprobado) o una autorización urgente."

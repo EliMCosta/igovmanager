@@ -1021,6 +1021,10 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("New revision of baseline"),
+            "description": gettext(
+                "Activation requires planning coverage (a management commitment in an approved plan) "
+                "or an urgent authorization."
+            ),
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
         },
@@ -1046,12 +1050,22 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
     readiness = baseline_readiness(baseline) if baseline.state == BaselineState.DRAFT else []
+    references = baseline_references(baseline, request.user)
+    planning_item = next((item for item in readiness if item["key"] == "planning"), None)
+    paths = []
+    if not references or (planning_item and not planning_item["ready"]):
+        from governance.services.risk_planning import planning_paths
+
+        paths = planning_paths(request.user, baseline=baseline)
+    if planning_item and not planning_item["ready"]:
+        planning_item["url"] = next((path.url for path in paths if path.url), None)
     return render(
         request,
         "compliance/baseline_detail.html",
         {
             "baseline": baseline,
-            "planning_references": baseline_references(baseline, request.user),
+            "planning_references": references,
+            "planning_paths": paths,
             "page": page,
             "query": query,
             "diff": baseline_diff(baseline),
