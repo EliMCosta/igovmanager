@@ -143,3 +143,39 @@ def test_exception_on_a_draft_row_takes_effect_when_the_baseline_is_activated(
     activate_baseline(draft, manager)
     assessment.refresh_from_db()
     assert assessment.state == "REMOVIDA"
+
+
+def test_reassign_page_offers_only_eligible_people_and_reassigns_the_executor(
+    client, catalog_factory, user_factory, unit
+):
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    colleague = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    reader = user_factory(role=Role.VIEWER, unit=unit)
+    client.force_login(manager)
+    url = reverse("compliance:assessment-reassign", args=[assessment.pk])
+    for page in ("compliance:campaign-detail", "compliance:assessment-detail"):
+        pk = campaign.pk if page == "compliance:campaign-detail" else assessment.pk
+        assert url in client.get(reverse(page, args=[pk])).content.decode()
+
+    forms = client.get(url).context["forms"]
+    executors = set(forms["executor"].fields["person"].queryset)
+    reviewers = set(forms["reviewer"].fields["person"].queryset)
+    assert colleague in executors and reader not in executors
+    assert manager not in executors  # already the executor
+    assert reviewer in reviewers and reader not in reviewers and manager not in reviewers
+
+    response = client.post(
+        url, {"field": "executor", "executor-person": str(colleague.pk), "executor-reason": "Leave"}
+    )
+
+    assert response.status_code == 302
+    assessment.refresh_from_db()
+    assert assessment.executor == colleague
+
+
+def test_campaign_form_says_where_recurrence_is_configured(client, catalog_factory, user_factory, unit):
+    manager, campaign, _assessment = running_campaign(catalog_factory, user_factory, unit)
+    client.force_login(manager)
+    page = client.get(reverse("compliance:campaign-create", args=[campaign.program_id]))
+    assert "Schedule assessments" in page.content.decode()

@@ -59,6 +59,7 @@
           <dd>{{ assessment.justification|default:"—" }}</dd>
         </div>
       </dl>
+      {% if can_reassign %}{% module_link "compliance:assessment-reassign" hide %}<p><a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-reassign' assessment.pk %}{% endscope_link %}">{% translate "Reassign executor or reviewer" %}</a></p>{% endmodule_link %}{% endif %}
       <h2 class="text-base">{% translate "Linked risks" %}</h2>
       {% for risk in assessment.risks.all %}
       <p>{{ risk.code }} — {{ risk.title }}</p>

@@ -237,66 +237,82 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
     return retained
 
 
+def baseline_default_changes(
+    baseline: BaselineRevision,
+    *,
+    owner,
+    target_maturity: int,
+    execution_mode: str | None,
+    cadence: str | None,
+    only_unset: bool = False,
+    domain_ids: list | None = None,
+) -> list[tuple[ProgramControl, dict]]:
+    """The controls of `baseline` (optionally narrowed by `domain_ids`) the defaults would change,
+    each with the new value of every field that actually changes. When `only_unset`, a field only
+    fills controls where it is still empty; the execution mode is never empty, so it is then kept,
+    as it is when no mode is given. Inherited CENTRAL controls (unit baselines) keep their
+    inherited execution mode.
+    """
+    items = baseline.controls.select_related("control", "owner").prefetch_related("responsibilities")
+    if domain_ids:
+        items = items.filter(control__domain_id__in=domain_ids)
+    changes = []
+    for item in items:
+        new = {}
+        if (not only_unset or item.owner_id is None) and item.owner_id != owner.pk:
+            new["owner"] = owner
+        if (not only_unset or item.target_maturity is None) and item.target_maturity != target_maturity:
+            new["target_maturity"] = target_maturity
+        if (
+            execution_mode
+            and not only_unset
+            and not (item.inherited and item.execution_mode == ExecutionMode.CENTRAL)
+            and item.execution_mode != execution_mode
+        ):
+            new["execution_mode"] = execution_mode
+        if (
+            cadence
+            and (not only_unset or item.cadence == ControlCadence.UNSPECIFIED)
+            and item.cadence != cadence
+        ):
+            new["cadence"] = cadence
+        if new:
+            changes.append((item, new))
+    return changes
+
+
 def apply_baseline_defaults(
     baseline: BaselineRevision,
     actor,
     *,
     owner,
     target_maturity: int,
-    execution_mode: str,
+    execution_mode: str | None,
     cadence: str | None,
     only_unset: bool = False,
     domain_ids: list | None = None,
-    dry_run: bool = False,
 ) -> int:
-    """Apply default owner/maturity/execution mode/cadence to every control in
-    `baseline`'s scope (optionally narrowed by `domain_ids`). Each control is
-    saved individually via `full_clean()` (like `rebuild_baseline_controls`
-    above), instead of a raw bulk `.update()` that skips per-control
-    validation. Inherited CENTRAL controls (unit baselines) keep their
-    inherited execution mode. When `only_unset`, a field is only applied to
-    controls where it is currently empty. The Accountable RASCI assignment is
-    only replaced on controls where the owner field is actually applied to
-    that specific control -- never across the whole baseline. `dry_run`
-    counts the controls that would change without saving or auditing
-    anything.
+    """Apply the `baseline_default_changes` and return how many controls changed. Each control is
+    saved individually via `full_clean()` (like `rebuild_baseline_controls` above), instead of a
+    raw bulk `.update()` that skips per-control validation. The Accountable RASCI assignment is
+    only replaced on controls whose owner actually changes -- never across the whole baseline.
     """
-    items = baseline.controls.select_related("control").prefetch_related("responsibilities")
-    if domain_ids:
-        items = items.filter(control__domain_id__in=domain_ids)
-
-    changed = 0
-    for item in items:
-        apply_owner = not only_unset or item.owner_id is None
-        apply_maturity = not only_unset or item.target_maturity is None
-        apply_cadence = bool(cadence) and (not only_unset or item.cadence == ControlCadence.UNSPECIFIED)
-        apply_mode = not (item.inherited and item.execution_mode == ExecutionMode.CENTRAL)
-
-        if (
-            (not apply_owner or item.owner_id == owner.pk)
-            and (not apply_maturity or item.target_maturity == target_maturity)
-            and (not apply_mode or item.execution_mode == execution_mode)
-            and (not apply_cadence or item.cadence == cadence)
-        ):
-            continue  # nothing applicable would actually change this control
-
-        changed += 1
-        if dry_run:
-            continue
-
-        owner_changed = apply_owner and item.owner_id != owner.pk
-        if apply_owner:
-            item.owner = owner
-        if apply_maturity:
-            item.target_maturity = target_maturity
-        if apply_mode:
-            item.execution_mode = execution_mode
-        if apply_cadence:
-            item.cadence = cadence
+    changes = baseline_default_changes(
+        baseline,
+        owner=owner,
+        target_maturity=target_maturity,
+        execution_mode=execution_mode,
+        cadence=cadence,
+        only_unset=only_unset,
+        domain_ids=domain_ids,
+    )
+    for item, new in changes:
+        for field, value in new.items():
+            setattr(item, field, value)
         item.full_clean(exclude=["services", "processes", "contracts"])
         item.save()
 
-        if owner_changed:
+        if "owner" in new:
             # save() above already get_or_create's the R role and fills A when
             # unset; here we drop a stale A left over from the previous owner.
             item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE).exclude(
@@ -307,24 +323,23 @@ def apply_baseline_defaults(
                     program_control=item, user=owner, responsibility=ResponsibilityKind.ACCOUNTABLE
                 )
 
-    if not dry_run:
-        AuditEvent.append(
-            action="COMPLIANCE_BASELINE_DEFAULTS_APPLIED",
-            object_type="compliance.baselinerevision",
-            object_id=str(baseline.pk),
-            actor=actor,
-            source="WEB",
-            after={
-                "updated_controls": changed,
-                "owner": str(owner.pk),
-                "target_maturity": target_maturity,
-                "execution_mode": execution_mode,
-                "cadence": cadence or "",
-                "only_unset": only_unset,
-                "domain_ids": [str(value) for value in domain_ids] if domain_ids else [],
-            },
-        )
-    return changed
+    AuditEvent.append(
+        action="COMPLIANCE_BASELINE_DEFAULTS_APPLIED",
+        object_type="compliance.baselinerevision",
+        object_id=str(baseline.pk),
+        actor=actor,
+        source="WEB",
+        after={
+            "updated_controls": len(changes),
+            "owner": str(owner.pk),
+            "target_maturity": target_maturity,
+            "execution_mode": execution_mode or "",
+            "cadence": cadence or "",
+            "only_unset": only_unset,
+            "domain_ids": [str(value) for value in domain_ids] if domain_ids else [],
+        },
+    )
+    return len(changes)
 
 
 def _validate_link_scope(item: ProgramControl) -> None:

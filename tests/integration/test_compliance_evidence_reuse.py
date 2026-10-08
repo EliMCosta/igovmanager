@@ -122,3 +122,31 @@ def test_expired_evidence_does_not_support_a_conforming_result(catalog_factory, 
     with_expired = assessment_submission_issues(second)
     EvidenceArtifact.objects.filter(pk=copy.pk).update(valid_until=None)
     assert len(with_expired) == len(assessment_submission_issues(second)) + 1
+
+
+def test_reused_evidence_is_saved_with_the_unsaved_draft_in_one_submit(
+    client, catalog_factory, user_factory, unit
+):
+    from django.urls import reverse
+
+    from tests.support.compliance_streamlined import execution_data
+
+    manager, evidence, second = _two_assessments(catalog_factory, user_factory, unit)
+    client.force_login(manager)
+    url = reverse("compliance:assessment-execute", args=[second.pk])
+    assert f'name="reuse_evidence" value="{evidence.pk}"' in client.get(url).content.decode()
+
+    response = client.post(
+        url,
+        execution_data(
+            second.test_runs.get(),
+            intent="save",
+            justification="Typed before reusing",
+            reuse_evidence=[str(evidence.pk)],
+        ),
+    )
+
+    assert response.status_code == 302
+    second.refresh_from_db()
+    assert second.justification == "Typed before reusing"
+    assert second.evidence.get().reused_from_id == evidence.pk

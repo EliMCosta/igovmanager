@@ -469,10 +469,27 @@ urlpatterns = [
         item="compliance-evidence",
     ),
     compliance_path(
-        "assessments/<uuid:pk>/evidence/reuse/<uuid:source_pk>/",
-        views.evidence_reuse,
-        name="evidence-reuse",
-        item="compliance-evidence",
+        "assessments/<uuid:pk>/reassign/",
+        views.assessment_reassign,
+        name="assessment-reassign",
+        item="compliance-campaigns",
+        label=gettext_lazy("Reassign"),
+        label_source="assessment.program_control.control.code",
+        label_prefix=gettext_lazy("Reassign"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Campaign"),
+                url_name="compliance:campaign-detail",
+                label_source="assessment.campaign.name",
+                url_arg_sources=("assessment.campaign_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Evaluation"),
+                url_name="compliance:assessment-detail",
+                label_source="assessment.program_control.control.code",
+                url_arg_sources=("assessment.pk",),
+            ),
+        ),
     ),
     compliance_path(
         "assessments/<uuid:pk>/withdraw/",

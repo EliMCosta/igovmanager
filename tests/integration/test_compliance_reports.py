@@ -760,3 +760,27 @@ def test_auditor_downloads_exports_and_readers_get_no_dead_download_link(tmp_pat
         listing = client.get(reverse("compliance:report-list"))
         assert list(listing.context["reports"]) == [report]
         assert download not in listing.content.decode()
+
+
+@pytest.mark.django_db
+def test_external_report_form_asks_to_attach_the_file_again_after_errors(client, user_factory):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="EXT-FILE", name="External report file")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-FILE",
+        title="Audit",
+        audit_firm="Firm",
+        scope="Scope",
+        starts_on=timezone.localdate(),
+    )
+    client.force_login(second_line)
+
+    response = client.post(
+        reverse("compliance:external-report-create", args=[engagement.pk]),
+        {"file": SimpleUploadedFile("report.pdf", _passive_pdf_bytes(), content_type="application/pdf")},
+    )
+
+    assert response.status_code == 200
+    assert "Attach the file again" in response.content.decode()

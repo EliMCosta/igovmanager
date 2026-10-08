@@ -547,6 +547,71 @@ def test_baseline_defaults_view_requires_confirmation_before_applying(client, ca
     assert item.target_maturity == 4
 
 
+def test_baseline_defaults_form_keeps_the_mode_and_fills_only_unset_fields_by_default():
+    from compliance.forms import BaselineDefaultsForm
+
+    form = BaselineDefaultsForm()
+    assert form.fields["only_unset"].initial is True
+    assert form.fields["execution_mode"].required is False
+    assert form.fields["execution_mode"].choices[0][0] == ""
+
+
+@pytest.mark.django_db
+def test_apply_baseline_defaults_keeps_the_execution_mode_when_blank_or_only_unset(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-MODE", name="Defaults mode")
+    baseline, item = configured_baseline(program, release, control, owner)
+
+    for options in (
+        {"execution_mode": ExecutionMode.CENTRAL, "only_unset": True},
+        {"execution_mode": None},
+    ):
+        apply_baseline_defaults(baseline, owner, owner=owner, target_maturity=3, cadence=None, **options)
+        item.refresh_from_db()
+        assert item.execution_mode == ExecutionMode.LOCAL
+
+
+@pytest.mark.django_db
+def test_baseline_defaults_preview_lists_each_change_before_applying(client, catalog_factory, user_factory):
+    from core.forms import person_label
+
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    new_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-PREVIEW", name="Defaults preview")
+    baseline, item = configured_baseline(program, release, control, owner)
+    client.force_login(owner)
+    url = reverse("compliance:baseline-defaults", args=[baseline.pk])
+
+    response = client.post(
+        url,
+        {
+            "owner": str(new_owner.pk),
+            "target_maturity": "3",
+            "execution_mode": ExecutionMode.CENTRAL,
+            "cadence": "",
+        },
+    )
+
+    assert response.context["changes"] == [
+        (control.code, "Owner", person_label(owner), person_label(new_owner)),
+        (control.code, "Execution mode", "Local", "Central"),
+    ]
+    assert person_label(new_owner) in response.content.decode()
+
+    unchanged = client.post(
+        url,
+        {"owner": str(new_owner.pk), "target_maturity": "3", "execution_mode": "", "only_unset": "on"},
+    )
+    assert unchanged.context["changes"] == []
+    assert "No control matches the chosen options" in unchanged.content.decode()
+    item.refresh_from_db()
+    assert (item.owner_id, item.execution_mode) == (owner.pk, ExecutionMode.LOCAL)
+
+
 @pytest.mark.django_db
 def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_factory, user_factory, unit):
     release, control, _ = catalog_factory()

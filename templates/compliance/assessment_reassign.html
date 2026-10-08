@@ -1,0 +1,28 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Reassign executor or reviewer" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ assessment.campaign.program.code }} · {{ assessment.campaign.name }}</span>
+    <h1>{% translate "Reassign executor or reviewer" %} · {{ assessment.program_control.control.code }}</h1>
+    <p class="page-header-description">{% translate "Only people who may take on the role in this program's unit are listed." %}</p>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% for field, form in forms.items %}
+<section class="panel form-panel mb-4" aria-labelledby="reassign-{{ field }}-title">
+  <h2 class="text-base" id="reassign-{{ field }}-title">{% if field == "executor" %}{% translate "First-line executor" %}{% else %}{% translate "Second-line reviewer" %}{% endif %}</h2>
+  <p class="text-sm">{% if field == "executor" %}{{ assessment.executor|person_label }}{% else %}{{ assessment.reviewer|person_label|default:_("Not allocated") }}{% endif %}</p>
+  <form method="post" novalidate>{% csrf_token %}
+    <input type="hidden" name="field" value="{{ field }}">
+    {% include "management/_form_fields.html" with form=form %}
+    <div class="form-actions">
+      <button class="ui-button ui-button-primary" type="submit">{% translate "Confirm reallocation" %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}
+    </div>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

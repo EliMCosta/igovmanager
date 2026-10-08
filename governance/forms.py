@@ -2121,6 +2121,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         },
     )
 
+    field_labels = {"file": gettext_lazy("PDF file")}
     field_descriptions = {
         "file": gettext_lazy("Select a PDF without active content, with a maximum of 20 MiB."),
     }
@@ -2178,6 +2179,13 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         self.fields.pop("mission")
         self.fields.pop("vision")
         self.fields.pop("values")
+        # Normative documents map controls of one catalog; required here so every gap shows at once.
+        for name, message in (
+            ("catalog_release", gettext_lazy("Select the SCF catalog applicable to the document.")),
+            ("controls", gettext_lazy("Select at least one SCF control.")),
+        ):
+            self.fields[name].required = True
+            self.fields[name].error_messages["required"] = message
 
         release_id = (
             self.data.get(self.add_prefix("catalog_release"))
@@ -2250,10 +2258,15 @@ class GuidingDocumentRevisionForm(StyledModelForm):
 
     def clean(self):
         data = super().clean()
-        # Switching to a link drops the stored PDF before the model checks the source; the other
-        # source, catalog and control rules live in guiding_documents.create_revision/update_revision.
+        # Switching to a link drops the stored PDF before the model checks the source; the
+        # services re-check these source rules, here they join the other field errors.
         if data.get("source_kind") == GuidingDocumentSourceKind.LINK:
             data["file"] = False
+            if not data.get("url") and "url" not in self.errors:
+                self.add_error("url", gettext("Report the official link."))
+        elif data.get("source_kind") == GuidingDocumentSourceKind.FILE and not data.get("file"):
+            if "file" not in self.errors:
+                self.add_error("file", gettext("Select the PDF file."))
         return data
 
 

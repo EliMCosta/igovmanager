@@ -80,3 +80,36 @@ def test_evaluator_without_contract_access_is_told_so(client, unit, user_factory
     client.force_login(manager)
     page = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk]))
     assert page.context["evidence"]["contracts_visible"] is False
+
+
+def test_evaluation_manager_picks_the_suppliers_of_their_units(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    Supplier.objects.create(legal_name="Elsewhere")
+    client.force_login(manager)
+
+    form = client.get(reverse("management:supplier-evaluation-create")).context["form"]
+
+    assert list(form.fields["supplier"].queryset) == [supplier]
+
+
+def test_evaluation_form_explains_an_empty_supplier_list(client, unit, user_factory):
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+    page = client.get(reverse("management:supplier-evaluation-create")).content.decode()
+    assert "No supplier is available" in page
+
+
+def test_evaluation_contracts_follow_the_selected_supplier(client, unit, user_factory):
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    acme, other = (Supplier.objects.create(legal_name=name) for name in ("Acme", "Other"))
+    own = Contract.objects.create(number="1", year=2026, object="Obj", supplier=acme, unit=unit)
+    foreign = Contract.objects.create(number="2", year=2026, object="Obj", supplier=other, unit=unit)
+    client.force_login(manager)
+    url = reverse("management:supplier-evaluation-create")
+
+    form = client.get(url, {"supplier": str(acme.pk)}).context["form"]
+    assert list(form.fields["contract"].queryset) == [own]
+
+    response = client.post(url, {"supplier": str(acme.pk), "contract": str(foreign.pk)})
+    assert "contract" in response.context["form"].errors

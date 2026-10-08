@@ -53322,3 +53322,33 @@ msgstr "El rechazo indica su motivo; se notifica al solicitante con el código d
 msgctxt "process reference"
 msgid "Only one request per control awaits decision. An approved exception may be renewed in its last 30 days; the renewal ends after it, takes over the day after it ends and is revoked with it."
 msgstr "Solo una solicitud por control espera decisión. Una excepción aprobada puede renovarse en sus últimos 30 días; la renovación termina después de ella, rige desde el día siguiente a su fin y se revoca junto con ella."
+
+msgid "Keep current"
+msgstr "Mantener actual"
+
+msgid "Every control already has a mode, so it only changes when “Only fill fields that are still unset” is unchecked."
+msgstr "Todo control ya tiene un modo, por lo que solo cambia cuando “Rellenar solo los campos aún no definidos” está desmarcado."
+
+msgid "Current evidence already collected in this program, starting with this control's earlier assessments. Ticked items are attached with their hash when you save; nothing is uploaded again."
+msgstr "Evidencias vigentes ya recopiladas en este programa, empezando por las evaluaciones anteriores de este control. Los elementos marcados se adjuntan con su hash al guardar; no se vuelve a subir nada."
+
+msgid "New executor"
+msgstr "Nuevo ejecutor"
+
+msgid "Reassign executor or reviewer"
+msgstr "Reasignar ejecutor o revisor"
+
+msgid "Only people who may take on the role in this program's unit are listed."
+msgstr "Solo se listan las personas que pueden asumir el rol en la unidad de este programa."
+
+msgid "A campaign runs once. Recurring assessments are configured on the active baseline:"
+msgstr "Una campaña se ejecuta una sola vez. Las evaluaciones recurrentes se configuran en la línea base activa:"
+
+msgid "Attach the file again"
+msgstr "Adjunte el archivo de nuevo"
+
+msgid "PDF file"
+msgstr "Archivo PDF"
+
+msgid "No supplier is available to you: suppliers appear here when they have a contract in a unit where you manage supplier evaluations, or when you can read suppliers or contracts. Ask an administrator for that access."
+msgstr "No hay ningún proveedor disponible para usted: los proveedores aparecen aquí cuando tienen un contrato en una unidad donde usted gestiona evaluaciones de proveedores, o cuando puede leer proveedores o contratos. Solicite ese acceso a un administrador."

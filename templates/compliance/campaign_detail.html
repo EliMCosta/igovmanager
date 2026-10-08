@@ -73,11 +73,11 @@
         <th>{% translate "Next in charge" %}</th>
         <th>{% translate "Result" %}</th>
         <th>{% translate "Status" %}</th>
-        {% if can_manage and campaign.status == 'ACTIVE' %}
+        {% if can_manage or can_reassign %}{% if campaign.status == 'ACTIVE' %}
         <th>
           <span class="sr-only">{% translate "Actions" %}</span>
         </th>
-        {% endif %}
+        {% endif %}{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -92,16 +92,17 @@
         <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>
         <td data-label="{% translate "Status" %}">{{ item.get_state_display }}{% if item.removal_reason %}<small class="block text-muted">{{ item.removal_reason }}</small>{% endif %}
         </td>
-        {% if can_manage and campaign.status == 'ACTIVE' %}
+        {% if can_manage or can_reassign %}{% if campaign.status == 'ACTIVE' %}
         <td>
-          {% if item.state != 'APROVADA' and item.state != 'REMOVIDA' %}{% module_link "compliance:assessment-remove" hide %}
+          {% if can_reassign and item.state != 'APROVADA' and item.state != 'REMOVIDA' %}{% module_link "compliance:assessment-reassign" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-reassign' item.pk %}{% endscope_link %}">{% translate "Reassign" %}</a>{% endmodule_link %}{% endif %}
+          {% if can_manage and item.state != 'APROVADA' and item.state != 'REMOVIDA' %}{% module_link "compliance:assessment-remove" hide %}
           <details>
             <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Remove" %}</summary>
             <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:assessment-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="remove-reason-{{ item.pk }}">{% translate "Reason for removal" %}</label><input class="ui-input" id="remove-reason-{{ item.pk }}" name="reason" required maxlength="500"><button class="ui-button ui-button-small ui-button-destructive mt-2">{% translate "Remove from campaign" %}</button></form>
           </details>
           {% endmodule_link %}{% endif %}
         </td>
-        {% endif %}
+        {% endif %}{% endif %}
       </tr>
       {% empty %}
       <tr>

@@ -11,6 +11,7 @@ from django.db.models import (
     ProtectedError,
     Q,
 )
+from django.forms.models import model_to_dict
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -566,6 +567,26 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
             ).distinct(),
             "source_kind": GuidingDocumentSourceKind.LINK,
         }
+    elif revision is None and document.current_revision_id:
+        # A new revision starts from the current one; the file, hashes and approval are its own.
+        initial = model_to_dict(
+            document.current_revision,
+            fields=[
+                "title",
+                "summary",
+                "mission",
+                "vision",
+                "values",
+                "issuer",
+                "reference",
+                "jurisdiction",
+                "approval_body",
+                "catalog_release",
+                "controls",
+                "source_kind",
+                "url",
+            ],
+        )
     if revision is None:
         revision = GuidingDocumentRevision(
             document=document, revision=next_revision_number(document), created_by=request.user

@@ -256,23 +256,43 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied(gettext("Only editable evaluations can be changed."))
         if evaluation.evaluator_id != request.user.pk:
             raise PermissionDenied(gettext("Only the responsible evaluator can change the evaluation."))
-    # "Create an assessment of this contract" arrives with the contract, supplier and unit.
-    initial = (
-        {}
-        if evaluation
-        else {k: request.GET[k] for k in ("contract", "supplier", "unit") if k in request.GET}
-    )
+    # "Create an assessment of this contract" arrives with the contract, supplier and unit; the
+    # supplier picker re-requests the page with its choice to narrow the contracts.
+    initial = {k: request.GET[k] for k in ("contract", "supplier", "unit") if k in request.GET}
     form = SupplierEvaluationForm(request.POST or None, instance=evaluation, initial=initial)
-    form.fields["contract"].queryset = scope_queryset(
-        Contract.objects.select_related("supplier"), request.user
-    ).order_by("-year", "number")
     _limit_form_units(
         form,
         request.user,
         *SUPPLIER_EVALUATION_ROLES,
         action="update" if evaluation else "create",
     )
-    form.fields["supplier"].queryset = scoped_suppliers(request.user)
+    supplier_field = form.fields["supplier"]
+    supplier_field.queryset = scoped_suppliers(request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE)
+    if not supplier_field.queryset.exists():
+        supplier_field.disabled = True
+        supplier_field.help_text = gettext(
+            "No supplier is available to you: suppliers appear here when they have a contract in a unit "
+            "where you manage supplier evaluations, or when you can read suppliers or contracts. Ask an "
+            "administrator for that access."
+        )
+    contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
+    if supplier_id := form["supplier"].value():
+        try:
+            contracts = contracts.filter(supplier_id=supplier_id)
+        except ValidationError:
+            contracts = contracts.none()
+    form.fields["contract"].queryset = contracts.order_by("-year", "number")
+    contract_id = f"#{form['contract'].auto_id}"
+    supplier_field.widget.attrs.update(
+        {
+            "hx-get": request.path,
+            "hx-trigger": "change",
+            "hx-include": contract_id,
+            "hx-target": contract_id,
+            "hx-select": contract_id,
+            "hx-swap": "outerHTML",
+        }
+    )
     from work.permissions import eligible_users
 
     # SupplierEvaluation.clean() requires the evaluator to manage evaluations in the unit.

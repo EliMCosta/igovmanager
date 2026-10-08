@@ -60,16 +60,19 @@ def suppliers_for_units(unit_ids, scope):
     return queryset
 
 
-def scoped_suppliers(user):
+def scoped_suppliers(user, *capabilities):
     # The supplier registry is common to every supplier reader; contract
-    # inspectors see only the suppliers of the contracts they read.
-    inspect = CapabilityCode.CONTRACTS_INSPECT
-    if has_action_capability(user, CapabilityCode.SUPPLIERS_MANAGE, "read") or globally_scoped(
-        user, capability=inspect
+    # inspectors (and the holders of `capabilities`, e.g. supplier evaluators)
+    # see only the suppliers with contracts in their units.
+    capabilities = (CapabilityCode.CONTRACTS_INSPECT, *capabilities)
+    if has_action_capability(user, CapabilityCode.SUPPLIERS_MANAGE, "read") or any(
+        globally_scoped(user, capability=capability) for capability in capabilities
     ):
         unit_ids = None
     else:
-        unit_ids = permitted_unit_ids(user, capability=inspect)
+        unit_ids = set().union(
+            *(permitted_unit_ids(user, capability=capability) for capability in capabilities)
+        )
     return suppliers_for_units(unit_ids, active_unit_scope(user))
 
 

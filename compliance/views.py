@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 
 from compliance.forms import (
     AssessmentForm,
+    AssessmentReassignForm,
     AssessmentReviewForm,
     AssessmentTestForm,
     BaselineCreateForm,
@@ -65,6 +66,7 @@ from compliance.models import (
     ComplianceReport,
     ConformityResult,
     ControlAssessment,
+    ControlCadence,
     ControlException,
     ControlResponsibility,
     DeadlineExtensionStatus,
@@ -176,6 +178,7 @@ from compliance.services.programs import (
     add_normative_requirement,
     apply_baseline_defaults,
     archive_program,
+    baseline_default_changes,
     baseline_diff,
     baseline_readiness,
     create_next_baseline,
@@ -196,6 +199,8 @@ from compliance.services.workflow import (
     decide_exception,
     exception_request_state,
     inherited_result,
+    reassign_assessment_executor,
+    reassign_assessment_reviewer,
     remove_assessment,
     request_exception,
     return_assessment,
@@ -204,6 +209,7 @@ from compliance.services.workflow import (
     submit_assessment,
     withdraw_assessment,
 )
+from core.forms import person_label
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
@@ -1196,14 +1202,30 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
     options = {
         "owner": form.cleaned_data["owner"],
         "target_maturity": form.cleaned_data["target_maturity"],
-        "execution_mode": form.cleaned_data["execution_mode"],
+        "execution_mode": form.cleaned_data["execution_mode"] or None,
         "cadence": form.cleaned_data["cadence"] or None,
         "only_unset": form.cleaned_data["only_unset"],
         "domain_ids": [domain.pk for domain in form.cleaned_data["domains"]],
     }
 
     if not request.POST.get("confirm"):
-        affected = apply_baseline_defaults(baseline, request.user, dry_run=True, **options)
+        plan = baseline_default_changes(baseline, **options)
+        display = {
+            "owner": lambda value: person_label(value) if value else "—",
+            "target_maturity": lambda value: "—" if value is None else str(value),
+            "execution_mode": lambda value: ExecutionMode(value).label,
+            "cadence": lambda value: ControlCadence(value).label,
+        }
+        changes = [
+            (
+                item.control.code,
+                str(ProgramControl._meta.get_field(field).verbose_name),
+                display[field](getattr(item, field)),
+                display[field](value),
+            )
+            for item, new in plan
+            for field, value in new.items()
+        ]
         # Re-post the same choices with confirm=1 attached, so the second step
         # applies exactly what was previewed here (multi-value fields included).
         hidden_fields = [
@@ -1215,7 +1237,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
         return render(
             request,
             "compliance/_baseline_defaults_confirm.html",
-            {"baseline": baseline, "affected": affected, "hidden_fields": hidden_fields},
+            {"baseline": baseline, "affected": len(plan), "changes": changes, "hidden_fields": hidden_fields},
         )
 
     with transaction.atomic():
@@ -1879,6 +1901,7 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
             },
             "workflow_steps": ASSESSMENT_STEPS,
             "can_manage": can_manage_program(request.user, campaign.program),
+            "can_reassign": can_manage_program(request.user, campaign.program, action="reassign"),
             "can_export": can_export_program(request.user, campaign.program),
         },
     )
@@ -2172,6 +2195,9 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
             "can_create_test": editable and can_manage,
             "test_form": AssessmentTestForm(assessment=assessment),
             "can_execute": can_execute,
+            "can_reassign": assessment.campaign.status == CampaignStatus.ACTIVE
+            and assessment.state not in CLOSED_ASSESSMENT_STATES
+            and can_manage_program(request.user, assessment.campaign.program, action="reassign"),
             "can_export": can_export_program(request.user, assessment.campaign.program),
             # Submissions, returns and approvals with their notes; review_notes keeps only the last.
             "review_history": AuditEvent.objects.filter(
@@ -2251,10 +2277,11 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         empty_permitted=True,
         use_required_attribute=False,
     )
+    reuse_ids = request.POST.getlist("reuse_evidence")
     if request.method == "POST":
         valid = all([form.is_valid(), formset.is_valid(), evidence_form.is_valid()])
         if valid:
-            if evidence_form.has_changed():
+            if evidence_form.has_changed() or reuse_ids:
                 require_modules(request, "compliance-evidence")
             try:
                 with transaction.atomic():
@@ -2278,6 +2305,11 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                             supersedes=data["supersedes"],
                             valid_until=data["valid_until"],
                         )
+                    # Ticked earlier evidence is attached in the same save, so typed fields survive.
+                    for source in EvidenceArtifact.objects.filter(
+                        program_id=assessment.campaign.program_id, pk__in=reuse_ids
+                    ):
+                        reuse_evidence(actor=request.user, assessment=assessment, source=source)
             except ValidationError as exc:
                 form.add_error(None, _error_message(exc))
             else:
@@ -2311,6 +2343,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "evidence_form": evidence_form,
             "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
             "reusable_evidence": reusable_evidence(assessment),
+            "reuse_selected": reuse_ids,
             "submission_issues": assessment_submission_issues(assessment) if request.method == "GET" else [],
         },
     )
@@ -2396,6 +2429,31 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
 
 
 @login_required
+def assessment_reassign(request: HttpRequest, pk) -> HttpResponse:
+    assessment = _assessment_for_user(request, pk)
+    if not can_manage_program(request.user, assessment.campaign.program, action="reassign"):
+        raise PermissionDenied
+    posted = request.POST.get("field") if request.method == "POST" else None
+    forms = {
+        field: AssessmentReassignForm(
+            request.POST if field == posted else None, assessment=assessment, field=field
+        )
+        for field in ("executor", "reviewer")
+    }
+    if posted in forms and forms[posted].is_valid():
+        service = reassign_assessment_executor if posted == "executor" else reassign_assessment_reviewer
+        data = forms[posted].cleaned_data
+        try:
+            service(assessment, request.user, data["person"], reason=data["reason"])
+        except ValidationError as exc:
+            forms[posted].add_error(None, _error_message(exc))
+        else:
+            messages.success(request, gettext("Responsible reassigned"))
+            return redirect("compliance:assessment-detail", pk=assessment.pk)
+    return render(request, "compliance/assessment_reassign.html", {"assessment": assessment, "forms": forms})
+
+
+@login_required
 @require_POST
 def assessment_withdraw(request: HttpRequest, pk) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
@@ -2446,22 +2504,6 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
-
-
-@login_required
-@require_POST
-def evidence_reuse(request: HttpRequest, pk, source_pk) -> HttpResponse:
-    assessment = _assessment_for_user(request, pk)
-    source = get_object_or_404(
-        EvidenceArtifact.objects.filter(program_id=assessment.campaign.program_id), pk=source_pk
-    )
-    try:
-        reuse_evidence(actor=request.user, assessment=assessment, source=source)
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
-    else:
-        messages.success(request, gettext("Evidence attached without a new upload."))
-    return redirect("compliance:assessment-execute", pk=assessment.pk)
 
 
 @login_required

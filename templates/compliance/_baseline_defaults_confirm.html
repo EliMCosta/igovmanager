@@ -12,6 +12,15 @@
 <p>{% blocktranslate count count=affected %}This will change {{ count }} control.{% plural %}This will change {{ count }} controls.{% endblocktranslate %}</p>
 {% if not affected %}
 <p class="text-sm text-muted">{% translate "No control matches the chosen options and scope; applying now would have no effect." %}</p>
+{% else %}
+<div class="ui-table-scroll mb-4">
+<table class="ui-table">
+  <thead><tr><th>{% translate "Control" %}</th><th>{% translate "Field" %}</th><th>{% translate "Before" context "audit value" %}</th><th>{% translate "After" context "audit value" %}</th></tr></thead>
+  <tbody>
+    {% for control, field, before, after in changes %}<tr><td data-label="{% translate "Control" %}">{{ control }}</td><td data-label="{% translate "Field" %}">{{ field }}</td><td data-label="{% translate "Before" context "audit value" %}">{{ before }}</td><td data-label="{% translate "After" context "audit value" %}">{{ after }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
 {% endif %}
 {% module_link "compliance:baseline-defaults" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-defaults' baseline.pk %}{% endscope_link %}">
 {% csrf_token %}

@@ -32,6 +32,7 @@
     {% if presentation.guidance == 'disclosure' %}</details>{% endif %}
   {% endif %}
   {% if field.help_text %}<div class="ui-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+  {% if field.field.widget.input_type == 'file' and field.data and form.errors %}<div class="ui-hint text-warning" id="{{ field.auto_id }}_reattach">{% translate "Attach the file again" %}</div>{% endif %}
   {% if field.errors %}
   <div class="ui-error block" id="{{ field.auto_id }}_error">
     {% for error in field.errors %}

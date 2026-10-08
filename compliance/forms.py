@@ -44,6 +44,7 @@ from compliance.models import (
     SCFReferenceSource,
     TestExecution,
 )
+from compliance.permissions import can_execute_program, can_review_program
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.forms import person_label
 from core.models import CapabilityCode, OrganizationUnit
@@ -390,7 +391,14 @@ class BaselineDefaultsForm(forms.Form):
         label=gettext_lazy("Standard target maturity"), min_value=0, max_value=5
     )
     execution_mode = forms.ChoiceField(
-        label=gettext_lazy("Execution mode"), choices=ProgramControl._meta.get_field("execution_mode").choices
+        label=gettext_lazy("Execution mode"),
+        required=False,
+        choices=[("", gettext_lazy("Keep current"))]
+        + list(ProgramControl._meta.get_field("execution_mode").choices),
+        help_text=gettext_lazy(
+            "Every control already has a mode, so it only changes when “Only fill fields that are still "
+            "unset” is unchecked."
+        ),
     )
     cadence = forms.ChoiceField(
         label=gettext_lazy("Cadence (optional)"),
@@ -406,6 +414,7 @@ class BaselineDefaultsForm(forms.Form):
     only_unset = forms.BooleanField(
         label=gettext_lazy("Only fill fields that are still unset"),
         required=False,
+        initial=True,
     )
 
     def __init__(self, *args, baseline=None, **kwargs):
@@ -718,6 +727,42 @@ class EvidenceForm(forms.Form):
         if bool(data.get("file")) == bool(data.get("url")):
             raise ValidationError(gettext("Report exactly a file or a link."))
         return data
+
+
+class AssessmentReassignForm(forms.Form):
+    """Pick a new executor or reviewer among the people the reassignment service accepts."""
+
+    person = forms.ModelChoiceField(queryset=get_user_model().objects.none(), widget=forms.Select)
+    reason = forms.CharField(
+        label=gettext_lazy("Reason for reassignment"), widget=forms.Textarea(attrs={"rows": 3})
+    )
+
+    def __init__(self, *args, assessment, field, **kwargs):
+        super().__init__(*args, prefix=field, **kwargs)
+        program = assessment.campaign.program
+        # start_campaign keeps executors and reviewers apart across the whole campaign.
+        rows = assessment.campaign.assessments.values_list("executor_id", "reviewer_id", "submitted_by_id")
+        if field == "executor":
+            candidates = _active_users_for_program(
+                program, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute"
+            )
+            eligible, conflicts = can_execute_program, {reviewer for _, reviewer, _ in rows}
+            self.fields["person"].label = gettext_lazy("New executor")
+        else:
+            candidates = reviewer_queryset(
+                roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id
+            )
+            eligible = can_review_program
+            conflicts = {person for executor, _, submitter in rows for person in (executor, submitter)}
+            self.fields["person"].label = gettext_lazy("New Reviewer")
+        conflicts.add(getattr(assessment, f"{field}_id"))
+        # ponytail: one permission check per candidate; fine for a unit's eligible people.
+        self.fields["person"].queryset = candidates.filter(
+            pk__in=[user.pk for user in candidates if user.pk not in conflicts and eligible(user, program)]
+        )
+        self.fields["person"].label_from_instance = person_label
+        self.fields["person"].widget.attrs["class"] = "ui-select"
+        self.fields["reason"].widget.attrs["class"] = "ui-input"
 
 
 class ReviewForm(forms.Form):

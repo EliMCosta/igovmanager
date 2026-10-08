@@ -469,3 +469,91 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
             {**{"q": "LGPD"}, "scope_content": "institutional", "scope_unit": "all"},
         ).content.decode()
     )
+
+
+def _revision_create_url(document):
+    return reverse("management:guiding-document-revision-create", args=[document.pk])
+
+
+@pytest.mark.django_db
+def test_new_revision_starts_from_the_current_revision(client, unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    release, control = _catalog(author, "31")
+    document = GuidingDocument.objects.create(
+        code="POL-PREFILL",
+        kind="POLICY",
+        unit=unit,
+        owner=author,
+        visibility=GuidingDocumentVisibility.INTERNAL,
+    )
+    first = _draft_revision(document, release, control, author, title="Approved policy")
+    submit_revision(first, author, approver)
+    approve_revision(first, approver)
+    client.force_login(author)
+
+    form = client.get(_revision_create_url(document)).context["form"]
+
+    assert form["title"].value() == "Approved policy"
+    assert form["issuer"].value() == first.issuer
+    assert form["catalog_release"].value() == release.pk
+    assert [item["id"] for item in form.control_picker["selected_items"]] == [str(control.pk)]
+    assert not form["file"].value()
+
+
+@pytest.mark.django_db
+def test_revision_form_requires_catalog_and_controls_by_type_and_reports_every_gap_at_once(
+    client, unit, user_factory
+):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER)
+    policy, plan = (
+        GuidingDocument.objects.create(
+            code=code, kind=kind, unit=scope, owner=author, visibility=GuidingDocumentVisibility.INTERNAL
+        )
+        for code, kind, scope in (
+            ("POL-REQ", "POLICY", unit),
+            ("PLAN-REQ", GuidingDocumentKind.INSTITUTIONAL_PLAN, None),
+        )
+    )
+    client.force_login(author)
+
+    form = client.get(_revision_create_url(policy)).context["form"]
+    assert form.fields["catalog_release"].required and form.fields["controls"].required
+    assert str(form.fields["file"].label) == "PDF file"
+    assert "catalog_release" not in client.get(_revision_create_url(plan)).context["form"].fields
+
+    response = client.post(
+        _revision_create_url(policy),
+        {
+            "title": "Policy",
+            "summary": "Summary",
+            "issuer": "Issuer",
+            "reference": "POL-REQ-1",
+            "source_kind": GuidingDocumentSourceKind.FILE,
+        },
+    )
+    assert {"catalog_release", "controls", "file"} <= set(response.context["form"].errors)
+
+
+@pytest.mark.django_db
+def test_revision_form_asks_to_attach_the_file_again_after_errors(client, unit, user_factory):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    document = GuidingDocument.objects.create(
+        code="POL-FILE", kind="POLICY", unit=unit, owner=author, visibility=GuidingDocumentVisibility.INTERNAL
+    )
+    client.force_login(author)
+    url = _revision_create_url(document)
+    assert "Attach the file again" not in client.get(url).content.decode()
+
+    response = client.post(
+        url,
+        {
+            "source_kind": GuidingDocumentSourceKind.FILE,
+            "file": SimpleUploadedFile("policy.pdf", b"%PDF-1.7", content_type="application/pdf"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert "Attach the file again" in response.content.decode()

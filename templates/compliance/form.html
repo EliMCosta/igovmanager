@@ -21,6 +21,7 @@
   {% if program.current_baseline_id %}{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' program.current_baseline_id %}{% endscope_link %}" target="_blank" rel="noopener">{% translate "Prepare control tests" %} <span class="sr-only">{% translate "(Opens in new tab)" %}</span></a>{% endmodule_link %}{% endif %}
   <h2 class="text-base mt-4">{% translate "2. Create the campaign" %}</h2>
   <p class="mb-0">{% translate "Select the prepared controls and set the period and the reviewer. Then, the executables will register the results in “Realize test”." %}</p>
+  {% if program.current_baseline_id %}<p class="text-sm text-muted mt-2 mb-0">{% translate "A campaign runs once. Recurring assessments are configured on the active baseline:" %} {% module_link "compliance:baseline-detail" hide %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' program.current_baseline_id %}{% endscope_link %}#baseline-schedule-title">{% translate "Schedule assessments" %}</a>{% endmodule_link %}</p>{% endif %}
 </section>
 {% endif %}
 <div class="panel form-panel">
