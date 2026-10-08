@@ -677,6 +677,28 @@ def test_review_pool_task_opens_on_submission_and_closes_with_the_decision(
 
 
 @pytest.mark.django_db
+def test_approved_assessment_keeps_its_review_history(catalog_factory, user_factory, client):
+    from compliance.services.workflow import return_assessment
+
+    assessment, executor, reviewer = _submitted_assessment(catalog_factory, user_factory, "C7-HIST")
+    return_assessment(assessment, reviewer, "Attach the signed log.")
+    submit_assessment(assessment, executor)
+    approve_assessment(assessment, reviewer, "The signed log is enough.")
+
+    client.force_login(executor)
+    page = client.get(reverse("compliance:assessment-detail", args=[assessment.pk]))
+    assert [event.action for event in page.context["review_history"]] == [
+        "WORKFLOW_SUBMIT",
+        "WORKFLOW_RETURN",
+        "WORKFLOW_SUBMIT",
+        "WORKFLOW_APPROVE",
+    ]
+    html = page.content.decode()
+    assert "Attach the signed log." in html
+    assert "The signed log is enough." in html
+
+
+@pytest.mark.django_db
 def test_reassigning_submitted_assessment_reviewer_enforces_separation(catalog_factory, user_factory):
     from work.models import TERMINAL_TASK_STATUSES, Task
 

@@ -11,7 +11,7 @@
     </div>
   </div>
   {% if can_propose_need or can_edit %}
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link decision %}
   {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Register as a demand" %}</button></form>{% endmodule_link %}{% endif %}
   {% if can_edit %}
   {% module_link "management:decision-implement" hide %}<details class="workflow-action">

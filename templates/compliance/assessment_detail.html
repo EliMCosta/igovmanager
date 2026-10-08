@@ -10,7 +10,7 @@
       <span class="ui-chip">{% translate "Time limit" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link assessment %}
     {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% translate "Execute evaluation" %}</a>{% endmodule_link %}{% endif %}
     {% if assessment.state == 'APROVADA' and can_export %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
@@ -132,6 +132,14 @@
   </details>
   {% endif %}<button class="ui-button ui-button-primary">{% translate "Approve" %}</button> <button class="ui-button ui-button-secondary" type="submit" name="next" value="1">{% translate "Approve and open next" %}</button></form>{% endmodule_link %}{% module_link "compliance:assessment-review" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'return' %}{% endscope_link %}">{% csrf_token %}<textarea class="ui-input mb-2" name="notes" required placeholder="{% translate "Reason for return" %}" aria-label="{% translate "Reason for return" %}"></textarea><button class="ui-button ui-button-destructive">{% translate "Return" %}</button></form>{% endmodule_link %}
 </div>
+{% endif %}
+{% if review_history %}
+<section class="panel mt-4" aria-labelledby="assessment-review-history">
+  <h2 class="text-base" id="assessment-review-history">{% translate "Review history" %}</h2>
+  <ul class="mb-0">
+    {% for event in review_history %}<li class="py-1">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.actor|person_label|default:event.actor_identifier }} · <strong>{{ event.action|audit_action }}</strong>{% firstof event.metadata.notes event.metadata.reason as notes %}{% if notes %}: {{ notes }}{% endif %}</li>{% endfor %}
+  </ul>
+</section>
 {% endif %}
 {% for finding in assessment.findings.all %}
 <div class="panel mt-4">

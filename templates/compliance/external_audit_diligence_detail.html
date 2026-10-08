@@ -13,7 +13,7 @@
       <span class="ui-chip">{% translate "Responsible:" %} {{ diligence.owner|person_label }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link diligence diligence.responses.all diligence.artifacts.all %}
     {% if can_handle and diligence.status != 'RESPONDED' and diligence.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-diligence-extension-request' diligence.pk %}{% endscope_link %}">{% translate "Request extension" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

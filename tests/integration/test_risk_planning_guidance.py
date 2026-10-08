@@ -95,7 +95,8 @@ def test_hidden_action_and_error_do_not_expose_planning_details(planning_case, c
     assert not result["can_refer"]
     client.force_login(reader)
     response = client.post(
-        reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk, status="TREATING")
+        reverse("management:risk-edit", args=[risk.pk]),
+        risk_payload(risk, status="TREATING", rationale="Treatment starts."),
     )
     assert response.status_code == 200
     assert action.code not in str(response.context["form"].errors)
@@ -221,7 +222,8 @@ def test_risk_edit_names_the_specific_coverage_failure(planning_case, client):
     action.governance_risks.add(risk)
     client.force_login(manager)
     response = client.post(
-        reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk, status="TREATING")
+        reverse("management:risk-edit", args=[risk.pk]),
+        risk_payload(risk, status="TREATING", rationale="Treatment starts."),
     )
     assert response.status_code == 200
     errors = response.context["form"].non_field_errors()

@@ -173,3 +173,26 @@ def test_audit_values_read_like_the_record_and_the_list_names_the_record(client,
     assert "2026" in rows["Closing date"] and ".123456" not in rows["Closing date"]
     page = client.get(reverse("management:audit-list"), {"object": str(contract.pk)}).content.decode()
     assert f"{contract}</a>" in page
+
+
+def test_return_and_link_events_have_readable_labels():
+    assert action_label("WORKFLOW_RETURN") == "Returned"
+    assert action_label("M2M_ADD") == "Link added"
+
+
+def test_audit_history_of_several_records_ignores_the_type(client, user_factory):
+    auditor = user_factory(role=Role.AUDITOR)
+    for object_type, object_id in [
+        ("compliance.compliancefinding", "7"),
+        ("compliance.findingresponse", "8"),
+    ]:
+        AuditEvent.append(action="UPDATE", object_type=object_type, object_id=object_id, actor=None)
+    AuditEvent.append(action="UPDATE", object_type="governance.contract", object_id="9", actor=None)
+    client.force_login(auditor)
+    response = client.get(
+        reverse("management:audit-list"), {"object": ["7", "8"], "type": "compliance.compliancefinding"}
+    )
+    assert sorted(event.object_id for event in response.context["page"]) == ["7", "8"]
+    html = response.content.decode()
+    assert '<input type="hidden" name="object" value="8">' in html
+    assert '<input type="hidden" name="type"' not in html

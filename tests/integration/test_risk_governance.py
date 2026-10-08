@@ -159,10 +159,12 @@ def test_record_risk_snapshot_enforces_acceptance_rules(unit, user_factory):
     )
     assert accepted.decision == RiskAssessmentDecision.ACCEPTANCE
 
-    fallback = record_risk_snapshot(risk, owner)
+    # A later snapshot keeps the acceptance terms but not the earlier justification.
+    with pytest.raises(ValidationError):
+        record_risk_snapshot(risk, owner)
+    fallback = record_risk_snapshot(risk, owner, rationale="Still within the appetite.")
     assert fallback.decision == RiskAssessmentDecision.REASSESSMENT
     assert fallback.accepted_until is not None
-    assert fallback.rationale == "Within the institutional appetite."
 
 
 @pytest.mark.django_db
@@ -233,7 +235,7 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
     client.force_login(manager)
     response = client.post(
         reverse("management:risk-edit", args=[risk.pk]),
-        risk_payload(risk, residual_impact=5),
+        risk_payload(risk, residual_impact=5, rationale="Higher impact."),
     )
     # The form comes back with the error instead of a denial that would discard the typed data.
     assert response.status_code == 200
@@ -257,20 +259,15 @@ def test_non_owner_edits_an_accepted_risk_without_touching_the_acceptance(client
     response = client.post(
         reverse("management:risk-edit", args=[risk.pk]),
         # The form prefills the standing acceptance terms.
-        risk_payload(
-            risk,
-            title="Renamed risk",
-            accepted_until=accepted_until.isoformat(),
-            rationale="Within appetite.",
-        ),
+        risk_payload(risk, title="Renamed risk", accepted_until=accepted_until.isoformat()),
     )
     assert response.status_code == 302
-    assert risk.assessments.first().decision == RiskAssessmentDecision.REASSESSMENT
     api = client.patch(
         f"/api/v1/management/risks/{risk.pk}/", {"title": "Renamed via API"}, content_type="application/json"
     )
     assert api.status_code == 200, api.content
-    assert risk.assessments.count() == 3
+    # Renaming is no reassessment: the audit log keeps it, the assessment history does not.
+    assert risk.assessments.count() == 1
     with pytest.raises(ValidationError, match="Only the person responsible"):
         record_risk_snapshot(
             risk, manager, rationale="Extended.", accepted_until=accepted_until + timedelta(days=30)
@@ -287,7 +284,38 @@ def test_risk_closure_without_justification_points_at_the_justification_field(cl
         reverse("management:risk-edit", args=[risk.pk]), risk_payload(risk, status=RiskStatus.CLOSED)
     )
     assert response.status_code == 200
-    assert "Justify the closure" in str(response.context["form"].errors["rationale"])
+    assert "Justify the reassessment" in str(response.context["form"].errors["rationale"])
+
+
+@pytest.mark.django_db
+def test_editing_only_the_notes_of_a_risk_records_no_assessment(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    record_risk_snapshot(risk, owner, rationale="Initial analysis.")
+    url = reverse("management:risk-edit", args=[risk.pk])
+
+    client.force_login(owner)
+    assert not client.get(url).context["form"]["rationale"].value()
+    response = client.post(url, risk_payload(risk, observations="Contacts reviewed."))
+    assert response.status_code == 302
+    assert risk.assessments.count() == 1
+
+
+@pytest.mark.django_db
+def test_changing_the_probability_of_a_risk_requires_a_justification(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    record_risk_snapshot(risk, owner, rationale="Initial analysis.")
+    url = reverse("management:risk-edit", args=[risk.pk])
+
+    client.force_login(owner)
+    response = client.post(url, risk_payload(risk, probability=3))
+    assert response.status_code == 200
+    assert response.context["form"].errors["rationale"]
+    assert (
+        client.post(url, risk_payload(risk, probability=3, rationale="New threat data.")).status_code == 302
+    )
+    assert risk.assessments.first().rationale == "New threat data."
 
 
 @pytest.mark.django_db

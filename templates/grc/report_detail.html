@@ -11,13 +11,13 @@
       <span class="ui-chip">{% translate "Responsible:" %} {{ report.created_by|person_label }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link report %}
     {% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Back to reports" %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
-{% if report.review_notes %}
+{% if report.review_notes and report.state != 'REVIEW' %}{# After a resubmission the notes are the previous return. #}
 <div class="ui-alert {% if report.state == 'RETURNED' %}ui-alert-warning{% else %}ui-alert-info{% endif %}"><strong>{% if report.state == 'RETURNED' %}{% translate "Complement requested:" %}{% else %}{% translate "Review notes" %}:{% endif %}</strong> {{ report.review_notes }}</div>
 {% endif %}
 {% if next_action.can_act or can_reassign or report.state == 'VALIDATED' %}{# Who prepares or reviews is named in the next action block; this panel only holds their actions. #}

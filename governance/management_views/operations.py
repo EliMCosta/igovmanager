@@ -770,6 +770,8 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 AUDIT_SORT_FIELDS = {"date": "occurred_at", "actor": "actor_identifier", "action": "action"}
+# ponytail: a record's history beyond 50 records (itself and its children) drops the rest; page it if needed.
+MAX_HISTORY_OBJECTS = 50
 
 
 @navigation_read_required("audit")
@@ -791,12 +793,18 @@ def audit_list(request: HttpRequest) -> HttpResponse:
                     date_from = ""
                 else:
                     date_to = ""
-    object_id = request.GET.get("object", "").strip()[:64]
-    object_type = request.GET.get("type", "").strip()[:100]
-    if object_id:
-        queryset = queryset.filter(object_id=object_id)
+    # A record's history may add its children (responses, documents...); the type names one record only.
+    object_ids = list(
+        dict.fromkeys(value.strip()[:64] for value in request.GET.getlist("object") if value.strip())
+    )[:MAX_HISTORY_OBJECTS]
+    object_type = request.GET.get("type", "").strip()[:100] if len(object_ids) == 1 else ""
+    if object_ids:
+        queryset = queryset.filter(object_id__in=object_ids)
         if object_type:
             queryset = queryset.filter(object_type=object_type)
+        record = f"{object_label(object_type)} {object_ids[0]}" if object_type else object_ids[0]
+        if len(object_ids) > 1:
+            record += f" +{len(object_ids) - 1}"
     if query:
         matches = (
             Q(action__icontains=query)
@@ -833,7 +841,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         clear_url=reverse("management:audit-list"),
         total=page.paginator.count,
         filter_id="audit-filters",
-        hidden={"object": object_id, "type": object_type if object_id else ""},
+        hidden={"type": object_type},
         controls=[
             search_filter(
                 "q",
@@ -853,11 +861,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            gettext("record: {value0}").format(
-                value0=f"{object_label(object_type)} {object_id}" if object_type else object_id
-            )
-            if object_id
-            else None,
+            gettext("record: {value0}").format(value0=record) if object_ids else None,
             gettext("origin: {value0}").format(value0=source) if source else None,
             gettext("from {value0}").format(value0=localized_date(date.fromisoformat(date_from)))
             if date_from
@@ -867,6 +871,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
             else None,
         ],
     )
+    filters["filter_hidden"] = [("object", value) for value in object_ids] + filters["filter_hidden"]
     return render(
         request,
         "management/audit_list.html",

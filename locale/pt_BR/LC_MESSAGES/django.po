@@ -52808,3 +52808,64 @@ msgstr "Vencida"
 
 msgid "Next in charge"
 msgstr "Próximo responsável"
+
+msgctxt "audit action"
+msgid "Returned"
+msgstr "Devolução"
+
+msgctxt "audit action"
+msgid "Rejected"
+msgstr "Rejeição"
+
+msgctxt "audit action"
+msgid "Sent"
+msgstr "Envio"
+
+msgctxt "audit action"
+msgid "Reassigned"
+msgstr "Reatribuição"
+
+msgctxt "audit action"
+msgid "Edited"
+msgstr "Edição"
+
+msgctxt "audit action"
+msgid "Withdrawn"
+msgstr "Retirada"
+
+msgctxt "audit action"
+msgid "Revoked"
+msgstr "Revogação"
+
+msgctxt "audit action"
+msgid "Link added"
+msgstr "Inclusão de vínculo"
+
+msgctxt "audit action"
+msgid "Link removed"
+msgstr "Remoção de vínculo"
+
+msgctxt "audit action"
+msgid "Links cleared"
+msgstr "Remoção de todos os vínculos"
+
+msgctxt "audit action"
+msgid "Extension requested"
+msgstr "Pedido de prorrogação"
+
+msgctxt "audit action"
+msgid "Extension approved"
+msgstr "Aprovação de prorrogação"
+
+msgctxt "audit action"
+msgid "Extension rejected"
+msgstr "Rejeição de prorrogação"
+
+msgid "Review history"
+msgstr "Histórico da revisão"
+
+msgid "Justify the reassessment of the risk."
+msgstr "Justifique a reavaliação do risco."
+
+msgid "Risk saved."
+msgstr "Risco salvo."

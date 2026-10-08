@@ -284,6 +284,12 @@ def create_diligence_artifact(
     ):
         diligence.status = ExternalAuditDiligenceStatus.IN_PROGRESS
         diligence.save(update_fields=["status", "updated_at"])
+    record_transition(
+        diligence,
+        actor,
+        "ARTIFACT_UPLOAD",
+        metadata={"document": str(artifact.pk), "direction": direction, "title": artifact.title},
+    )
     return artifact
 
 
@@ -347,6 +353,7 @@ def submit_diligence_response(
         url=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
         due_date=diligence.response_due_date,
     )
+    record_transition(response, actor, "SUBMIT", metadata={"revision": response.revision})
     return response
 
 
@@ -386,6 +393,12 @@ def review_diligence_response(
     if not approve:
         response.diligence.status = ExternalAuditDiligenceStatus.IN_PROGRESS
         response.diligence.save(update_fields=["status", "updated_at"])
+    record_transition(
+        response,
+        actor,
+        "APPROVE" if approve else "RETURN",
+        metadata={"decision": response.status, "notes": response.review_notes},
+    )
     notify(
         recipient=response.prepared_by,
         key=f"external-audit-diligence-response-reviewed:{response.pk}:{response.status}",
@@ -432,6 +445,7 @@ def send_diligence_response(
     response.save()
     response.diligence.status = ExternalAuditDiligenceStatus.RESPONDED
     response.diligence.save(update_fields=["status", "updated_at"])
+    record_transition(response, actor, "SEND", metadata={"delivery_reference": response.delivery_reference})
     notify(
         recipient=response.diligence.owner,
         key=f"external-audit-diligence-response-sent:{response.pk}",
@@ -469,6 +483,7 @@ def close_diligence(
     diligence.closed_by = actor
     diligence.closed_at = timezone.now()
     diligence.save()
+    record_transition(diligence, actor, "CLOSE", metadata={"notes": diligence.closure_notes})
     return diligence
 
 
@@ -502,6 +517,16 @@ def request_diligence_extension(
     )
     extension.full_clean()
     extension.save()
+    record_transition(
+        diligence,
+        actor,
+        "EXTENSION_REQUEST",
+        metadata={
+            "extension": str(extension.pk),
+            "requested_due_date": str(extension.requested_due_date),
+            "justification": extension.justification,
+        },
+    )
     for reviewer in _reviewers(diligence.engagement.program).exclude(pk=actor.pk):
         notify(
             recipient=reviewer,
@@ -565,6 +590,17 @@ def decide_diligence_extension(
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
     extension.save()
+    record_transition(
+        extension.diligence,
+        actor,
+        "EXTENSION_APPROVE" if approve else "EXTENSION_REJECT",
+        metadata={
+            "extension": str(extension.pk),
+            "decision": extension.status,
+            "notes": extension.decision_notes,
+            "due_date": str(extension.diligence.response_due_date),
+        },
+    )
     from governance.services.grc_work import finish_task
 
     finish_task(extension, actor=actor)

@@ -560,19 +560,19 @@ def audit_object(object_type):
 
 
 @register.inclusion_tag("management/_audit_history_link.html", takes_context=True)
-def audit_history_link(context, record):
-    """A link to the audit trail of ``record`` for users who may read the audit trail."""
+def audit_history_link(context, record, *related):
+    """A link to the audit trail of ``record``, and of the records in each ``related`` list (its
+    responses, documents...), for users who may read the audit trail."""
     from core.navigation import can_read_navigation
 
     request = context.get("request")
-    allowed = bool(request and record is not None and can_read_navigation(request.user, "audit"))
-    return {
-        "request": request,
-        "url": f"{reverse('management:audit-list')}?"
-        + urlencode({"object": str(record.pk), "type": record._meta.label_lower})
-        if allowed
-        else "",
-    }
+    if not (request and record is not None and can_read_navigation(request.user, "audit")):
+        return {"request": request, "url": ""}
+    ids = [str(record.pk), *(str(item.pk) for items in related for item in items)]
+    query = [("object", value) for value in ids]
+    if len(ids) == 1:
+        query.append(("type", record._meta.label_lower))
+    return {"request": request, "url": f"{reverse('management:audit-list')}?{urlencode(query)}"}
 
 
 @register.simple_tag

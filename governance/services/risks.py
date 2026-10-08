@@ -136,6 +136,22 @@ def _history_values(risk: GovernanceRisk, policy: RiskPolicy, actor, decision: s
     }
 
 
+# What an assessment snapshot keeps (_history_values) besides the acceptance terms: a risk edit
+# touching none of them is no reassessment, and the generic audit log records it.
+RISK_ASSESSMENT_FIELDS = frozenset(
+    {
+        "probability",
+        "impact",
+        "residual_probability",
+        "residual_impact",
+        "response",
+        "treatment_plan",
+        "due_date",
+        "next_review",
+        "status",
+    }
+)
+
 _SNAPSHOT_COMPARISON_FIELDS = (
     "residual_probability",
     "residual_impact",
@@ -195,11 +211,10 @@ def record_risk_snapshot(
         if not rationale.strip():
             raise ValidationError({"rationale": gettext("Justify acceptance of the risk.")})
     elif risk.response == RiskResponse.ACCEPT:
-        # Acceptance carried forward unchanged: keep the still-valid prior terms.
+        # Acceptance carried forward unchanged: keep the still-valid prior terms, not the
+        # justification, which belongs to whoever assessed then.
         if not accepted_until:
             accepted_until = previous.accepted_until if previous else None
-        if not rationale.strip():
-            rationale = (previous.rationale if previous else "") or ""
         if not accepted_until:
             raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
         if not rationale.strip():

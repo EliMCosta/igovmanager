@@ -471,6 +471,7 @@ def transition_finding_action(
         action.completed_at = timezone.now()
     action.status = target
     action.save()
+    record_transition(action, actor, f"ACTION_{target}", metadata={"notes": action.completion_notes})
     return action
 
 
@@ -525,6 +526,7 @@ def submit_finding_response(
         url=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
         due_date=finding.response_due_date,
     )
+    record_transition(response, actor, "SUBMIT", metadata={"revision": response.revision})
     return response
 
 
@@ -558,6 +560,12 @@ def review_finding_response(
     response.reviewed_by = actor
     response.reviewed_at = timezone.now()
     response.save()
+    record_transition(
+        response,
+        actor,
+        "APPROVE" if approve else "RETURN",
+        metadata={"decision": response.status, "notes": response.review_notes},
+    )
     from governance.services.grc_work import finish_task
 
     finish_task(response, actor=actor)
@@ -599,6 +607,7 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     response.sent_at = timezone.now()
     response.delivery_reference = delivery_reference.strip()
     response.save()
+    record_transition(response, actor, "SEND", metadata={"delivery_reference": response.delivery_reference})
     notify(
         recipient=response.finding.owner,
         key=f"compliance-finding-response-sent:{response.pk}",
@@ -660,6 +669,17 @@ def request_deadline_extension(
     )
     extension.full_clean()
     extension.save()
+    record_transition(
+        finding,
+        actor,
+        "EXTENSION_REQUEST",
+        metadata={
+            "extension": str(extension.pk),
+            "kind": kind,
+            "requested_due_date": str(extension.requested_due_date),
+            "justification": extension.justification,
+        },
+    )
     for reviewer in _reviewers(finding.program).exclude(pk=actor.pk):
         notify(
             recipient=reviewer,
@@ -737,6 +757,18 @@ def decide_deadline_extension(
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
     extension.save()
+    record_transition(
+        extension.finding,
+        actor,
+        "EXTENSION_APPROVE" if approve else "EXTENSION_REJECT",
+        metadata={
+            "extension": str(extension.pk),
+            "kind": extension.kind,
+            "decision": extension.status,
+            "notes": extension.decision_notes,
+            "due_date": str(getattr(extension.finding, field)),
+        },
+    )
     from governance.services.grc_work import finish_task
 
     finish_task(extension, actor=actor)

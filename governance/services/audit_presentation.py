@@ -22,6 +22,13 @@ ACTION_LABELS = {
     "ARTIFACT_INTEGRITY_FAILED": pgettext_lazy("audit action", "Integrity check failed"),
     "COMPLIANCE_CAMPAIGN_CLOSED_WITH_OPEN_ITEMS": pgettext_lazy("audit action", "Closed with open items"),
     "EXTERNAL_EXECUTION_WITHOUT_PLANNING": pgettext_lazy("audit action", "Executed without planning"),
+    "M2M_ADD": pgettext_lazy("audit action", "Link added"),
+    "M2M_REMOVE": pgettext_lazy("audit action", "Link removed"),
+    "M2M_CLEAR": pgettext_lazy("audit action", "Links cleared"),
+    "WORKFLOW_ACTION_IN_PROGRESS": pgettext_lazy("audit action", "Started"),
+    "WORKFLOW_EXTENSION_REQUEST": pgettext_lazy("audit action", "Extension requested"),
+    "WORKFLOW_EXTENSION_APPROVE": pgettext_lazy("audit action", "Extension approved"),
+    "WORKFLOW_EXTENSION_REJECT": pgettext_lazy("audit action", "Extension rejected"),
 }
 
 # The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;
@@ -46,10 +53,19 @@ VERB_LABELS = {
     "SAVED": _SAVED,
     "DELETE": _REMOVED,
     "DELETED": _REMOVED,
+    "REMOVE": _REMOVED,
     "REMOVED": _REMOVED,
     "APPROVE": _APPROVED,
     "APPROVED": _APPROVED,
     "SUBMIT": pgettext_lazy("audit action", "Submitted"),
+    "RETURN": pgettext_lazy("audit action", "Returned"),
+    "REJECT": pgettext_lazy("audit action", "Rejected"),
+    "SEND": pgettext_lazy("audit action", "Sent"),
+    "REASSIGN": pgettext_lazy("audit action", "Reassigned"),
+    "EDIT": pgettext_lazy("audit action", "Edited"),
+    "CANCEL": pgettext_lazy("audit action", "Cancelled"),
+    "WITHDRAW": pgettext_lazy("audit action", "Withdrawn"),
+    "REVOKE": pgettext_lazy("audit action", "Revoked"),
     "VALIDATE": pgettext_lazy("audit action", "Validated"),
     "VERIFIED": pgettext_lazy("audit action", "Verified"),
     "CONFIRMED": pgettext_lazy("audit action", "Confirmed"),
@@ -120,11 +136,21 @@ def object_label(object_type: str) -> str:
     return str(model._meta.verbose_name).capitalize() if model else object_type
 
 
-# Detail pages of the records people usually trace from an audit event.
+# Detail pages of the records people usually trace from an audit event; a (route, field) pair
+# opens the page of the parent record the field points to.
 RECORD_ROUTES = {
     "auth.user": "management:user-detail",
+    "compliance.baselinerevision": "compliance:baseline-detail",
     "compliance.compliancefinding": "compliance:finding-detail",
     "compliance.complianceprogram": "compliance:program-detail",
+    "compliance.controlassessment": "compliance:assessment-detail",
+    "compliance.externalauditdiligence": "compliance:external-audit-diligence-detail",
+    "compliance.externalauditdiligenceresponse": (
+        "compliance:external-audit-diligence-detail",
+        "diligence_id",
+    ),
+    "compliance.externalauditengagement": "compliance:external-audit-engagement-detail",
+    "compliance.findingresponse": ("compliance:finding-detail", "finding_id"),
     "governance.contract": "management:contract-detail",
     "governance.governancerisk": "management:risk-detail",
     "governance.planningcycle": "management:planning-cycle-detail",
@@ -140,10 +166,10 @@ def record_url(event) -> str:
     route, model = RECORD_ROUTES.get(event.object_type), object_model(event.object_type)
     if not route or not event.object_id or model is None:
         return ""
+    route, field = route if isinstance(route, tuple) else (route, "pk")
     try:
-        if not model._default_manager.filter(pk=event.object_id).exists():
-            return ""
-        return reverse(route, args=[event.object_id])
+        target = model._default_manager.filter(pk=event.object_id).values_list(field, flat=True).first()
+        return reverse(route, args=[target]) if target is not None else ""
     except (ValueError, ValidationError, NoReverseMatch):
         return ""
 

@@ -286,6 +286,8 @@ def _finding_for_user(request, pk):
             "actions__owner",
             "actions__evidence__collectedexecutionevidence_set__execution",
             "responses__prepared_by",
+            "responses__reviewed_by",
+            "responses__sent_by",
             "deadline_extensions__requested_by",
             "deadline_extensions__decided_by",
             "related_controls",
@@ -2147,6 +2149,14 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
             "test_form": AssessmentTestForm(assessment=assessment),
             "can_execute": can_execute,
             "can_export": can_export_program(request.user, assessment.campaign.program),
+            # Submissions, returns and approvals with their notes; review_notes keeps only the last.
+            "review_history": AuditEvent.objects.filter(
+                object_type=assessment._meta.label_lower,
+                object_id=str(assessment.pk),
+                action__startswith="WORKFLOW_",
+            )
+            .select_related("actor")
+            .order_by("id"),
             "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
             "can_review": can_review_program(request.user, assessment.campaign.program)
             and assessment.campaign.status == CampaignStatus.ACTIVE
@@ -3311,6 +3321,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
     deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
     can_edit = can_edit_finding(request.user, finding)
     verification = finding_verifications([finding])[finding.pk]
+    evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     return render(
         request,
         "compliance/finding_detail.html",
@@ -3337,9 +3348,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
-            "downloadable_evidence": downloadable_evidence(
-                request.user, (item for action in finding.actions.all() for item in action.evidence.all())
-            ),
+            "downloadable_evidence": downloadable_evidence(request.user, evidence),
+            "action_evidence": evidence,
             "readable_risk_ids": set(
                 visible_risks(request.user).filter(compliance_findings=finding).values_list("pk", flat=True)
             ),

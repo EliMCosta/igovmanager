@@ -697,6 +697,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     assessment.submitted_at = timezone.now()
     assessment.review_notes = ""
     assessment.save(update_fields=["state", "submitted_by", "submitted_at", "review_notes", "updated_at"])
+    record_transition(assessment, actor, "SUBMIT")
     reviewers = (
         [assessment.reviewer] if assessment.reviewer_id else _program_reviewers(assessment.campaign.program)
     )
@@ -751,6 +752,8 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "review_notes", "updated_at"])
+    # submit_assessment clears review_notes; the trail keeps every return for the review history.
+    record_transition(assessment, actor, "RETURN", metadata={"notes": notes})
     _reconcile_review_pool(assessment)
     notify(
         assessment.executor,
@@ -868,6 +871,7 @@ def approve_assessment(
     assessment.approved_at = now
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "approved_by", "approved_at", "review_notes", "updated_at"])
+    record_transition(assessment, actor, "APPROVE", metadata={"notes": notes})
     _reconcile_review_pool(assessment)
     if has_finding:
         finding, created = ComplianceFinding.objects.get_or_create(

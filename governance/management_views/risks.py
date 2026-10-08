@@ -414,12 +414,13 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     request.user,
                     form.cleaned_data.get("program_control_ids", []),
                 )
-                record_risk_snapshot(
-                    item,
-                    request.user,
-                    rationale=form.cleaned_data.get("rationale", ""),
-                    accepted_until=form.cleaned_data.get("accepted_until"),
-                )
+                if form.records_assessment:
+                    record_risk_snapshot(
+                        item,
+                        request.user,
+                        rationale=form.cleaned_data.get("rationale", ""),
+                        accepted_until=form.cleaned_data.get("accepted_until"),
+                    )
                 if finding:
                     # Keep risk creation, its assessment and the origin link atomic.
                     locked_finding = ComplianceFinding.objects.select_for_update().get(pk=finding.pk)
@@ -445,7 +446,12 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             else:
                 form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Saved risk and recorded assessment."))
+            messages.success(
+                request,
+                gettext("Saved risk and recorded assessment.")
+                if form.records_assessment
+                else gettext("Risk saved."),
+            )
             if assessment:
                 messages.success(request, gettext("Risk linked to the evaluation."))
                 return redirect("compliance:assessment-execute", pk=assessment.pk)

@@ -1,4 +1,4 @@
-"""Second-line decisions and unowned findings reach someone who can act on them."""
+"""Second-line decisions and unowned findings reach someone who can act on them and stay in the trail."""
 
 from __future__ import annotations
 
@@ -10,24 +10,32 @@ from django.utils import timezone
 
 from compliance.models import ComplianceProgram
 from compliance.services.diligences import (
+    close_diligence,
+    create_diligence_artifact,
     create_external_audit_diligence,
     create_external_audit_engagement,
     decide_diligence_extension,
     request_diligence_extension,
     review_diligence_response,
+    send_diligence_response,
     submit_diligence_response,
 )
+from compliance.services.evidence import create_action_evidence
 from compliance.services.findings import (
     create_external_audit_report,
     create_external_finding,
+    create_finding_action,
     decide_deadline_extension,
     reassign_finding,
     request_deadline_extension,
     review_finding_response,
+    send_finding_response,
     submit_finding_response,
+    transition_finding_action,
 )
 from compliance.services.workflow import request_exception, schedule_compliance_work
-from core.models import Notification, Role
+from core.models import AuditEvent, Notification, Role
+from governance.services.audit_presentation import record_url
 from governance.services.grc_work import close_stale
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import _passive_pdf_bytes
@@ -264,3 +272,116 @@ def test_finding_without_owner_reminds_the_reviewers_before_the_deadline(audit):
     assert Notification.objects.filter(
         recipient=audit["second_line"], dedup_key__startswith=f"compliance-finding-response:{finding.pk}:"
     ).exists()
+
+
+def _trail(*records):
+    """The named workflow events of the records, oldest first."""
+    return [
+        (event.action, event.object_id, event.metadata)
+        for event in AuditEvent.objects.filter(
+            object_id__in=[str(record.pk) for record in records], action__startswith="WORKFLOW_"
+        ).order_by("id")
+    ]
+
+
+def test_diligence_decisions_are_recorded_with_their_notes(audit):
+    diligence, owner, second_line = audit["diligence"], audit["owner"], audit["second_line"]
+    document = create_diligence_artifact(
+        diligence=diligence, actor=owner, direction="RESPONSE", title="Log", url="https://example.org/log"
+    )
+    extension = request_diligence_extension(
+        diligence,
+        owner,
+        requested_due_date=diligence.response_due_date + timedelta(days=5),
+        justification="More evidence",
+    )
+    decide_diligence_extension(extension, second_line, approve=False, notes="The date is fixed.")
+    returned = submit_diligence_response(diligence, owner, response_text="Answer")
+    review_diligence_response(returned, second_line, approve=False, notes="Attach the log.")
+    approved = submit_diligence_response(diligence, owner, response_text="Answer with the log")
+    review_diligence_response(approved, second_line, approve=True, notes="Sufficient.")
+    send_diligence_response(approved, second_line, delivery_reference="Letter 12")
+    close_diligence(diligence, second_line, notes="Receipt confirmed.")
+
+    trail = _trail(diligence, returned, approved)
+    record, first, second = str(diligence.pk), str(returned.pk), str(approved.pk)
+    assert [(action, object_id) for action, object_id, _ in trail] == [
+        ("WORKFLOW_ARTIFACT_UPLOAD", record),
+        ("WORKFLOW_EXTENSION_REQUEST", record),
+        ("WORKFLOW_EXTENSION_REJECT", record),
+        ("WORKFLOW_SUBMIT", first),
+        ("WORKFLOW_RETURN", first),
+        ("WORKFLOW_SUBMIT", second),
+        ("WORKFLOW_APPROVE", second),
+        ("WORKFLOW_SEND", second),
+        ("WORKFLOW_CLOSE", record),
+    ]
+    metadata = [item for _, _, item in trail]
+    assert metadata[0]["document"] == str(document.pk)
+    assert metadata[1]["justification"] == "More evidence"
+    assert metadata[2]["notes"] == "The date is fixed."
+    assert metadata[4]["notes"] == "Attach the log."
+    assert metadata[6]["notes"] == "Sufficient."
+    assert metadata[7]["delivery_reference"] == "Letter 12"
+    assert metadata[8]["notes"] == "Receipt confirmed."
+
+
+def test_finding_response_and_action_decisions_are_recorded_with_their_notes(audit):
+    finding, owner, second_line = audit["finding"], audit["owner"], audit["second_line"]
+    action = create_finding_action(
+        finding=finding,
+        actor=second_line,
+        title="Fix the review",
+        description="Run the review.",
+        owner=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    transition_finding_action(action, owner, "IN_PROGRESS")
+    create_action_evidence(actor=owner, action=action, title="Review log", url="https://example.org/review")
+    transition_finding_action(action, owner, "COMPLETED", completion_notes="Review done.")
+    extension = request_deadline_extension(
+        finding,
+        owner,
+        kind="RESPONSE",
+        requested_due_date=finding.response_due_date + timedelta(days=5),
+        justification="More evidence",
+    )
+    decide_deadline_extension(extension, second_line, approve=True, notes="Granted once.")
+    returned = submit_finding_response(finding, owner, response_text="Answer")
+    review_finding_response(returned, second_line, approve=False, notes="Cite the action.")
+    approved = submit_finding_response(finding, owner, response_text="Answer citing the action")
+    review_finding_response(approved, second_line, approve=True, notes="Clear.")
+    send_finding_response(approved, second_line, delivery_reference="Letter 13")
+
+    trail = _trail(finding, action, returned, approved)
+    record, task, first, second = (str(item.pk) for item in (finding, action, returned, approved))
+    assert [(name, object_id) for name, object_id, _ in trail] == [
+        ("WORKFLOW_ACTION_IN_PROGRESS", task),
+        ("WORKFLOW_ACTION_COMPLETED", task),
+        ("WORKFLOW_EXTENSION_REQUEST", record),
+        ("WORKFLOW_EXTENSION_APPROVE", record),
+        ("WORKFLOW_SUBMIT", first),
+        ("WORKFLOW_RETURN", first),
+        ("WORKFLOW_SUBMIT", second),
+        ("WORKFLOW_APPROVE", second),
+        ("WORKFLOW_SEND", second),
+    ]
+    metadata = [item for _, _, item in trail]
+    assert metadata[1]["notes"] == "Review done."
+    assert metadata[3]["notes"] == "Granted once."
+    assert metadata[5]["notes"] == "Cite the action."
+    assert metadata[7]["notes"] == "Clear."
+    assert metadata[8]["delivery_reference"] == "Letter 13"
+    # The trail opens the finding from its response's events.
+    sent = AuditEvent.objects.get(object_id=second, action="WORKFLOW_SEND")
+    assert record_url(sent) == reverse("compliance:finding-detail", args=[finding.pk])
+
+
+def test_finding_page_links_auditors_to_its_history_with_its_responses(client, audit, user_factory):
+    finding = audit["finding"]
+    response = submit_finding_response(finding, audit["owner"], response_text="Answer")
+    client.force_login(user_factory(role=Role.AUDITOR))
+
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+    assert page.status_code == 200
+    assert f"?object={finding.pk}&amp;object={response.pk}" in page.content.decode()

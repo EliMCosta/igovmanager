@@ -13,7 +13,7 @@
       <span class="ui-chip">{% translate "Started at" %} {{ engagement.starts_on|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link engagement %}
   {% if can_manage %}
     {% if engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" hide %}<a class="ui-button ui-button-primary"
         href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "Register diligence" %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"

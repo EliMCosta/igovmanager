@@ -311,6 +311,7 @@ from governance.services.publication import (
     withdraw,
 )
 from governance.services.risks import (
+    RISK_ASSESSMENT_FIELDS,
     approve_risk_policy,
     assess_risk,
     ensure_risk_treatment_owner,
@@ -2621,14 +2622,16 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         with transaction.atomic():
             # Locked: concurrent edits must not label snapshots against state never persisted.
             serializer.instance = GovernanceRisk.objects.select_for_update().get(pk=serializer.instance.pk)
+            acceptance_changed = hasattr(serializer, "_accepted_until") or hasattr(serializer, "_rationale")
             ensure_risk_treatment_owner(
                 self.request.user,
                 serializer.instance,
-                {
-                    **serializer.validated_data,
-                    "_acceptance_changed": hasattr(serializer, "_accepted_until")
-                    or hasattr(serializer, "_rationale"),
-                },
+                {**serializer.validated_data, "_acceptance_changed": acceptance_changed},
+            )
+            reassessed = acceptance_changed or any(
+                field in serializer.validated_data
+                and serializer.validated_data[field] != getattr(serializer.instance, field)
+                for field in RISK_ASSESSMENT_FIELDS
             )
             item = serializer.save()
             controls = getattr(serializer, "_program_controls", None)
@@ -2637,12 +2640,13 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
             accepted_until = getattr(serializer, "_accepted_until", None)
             if accepted_until is None and item.response == "ACCEPT":
                 accepted_until = item.assessments.values_list("accepted_until", flat=True).first()
-            record_risk_snapshot(
-                item,
-                self.request.user,
-                rationale=getattr(serializer, "_rationale", ""),
-                accepted_until=accepted_until,
-            )
+            if reassessed:
+                record_risk_snapshot(
+                    item,
+                    self.request.user,
+                    rationale=getattr(serializer, "_rationale", ""),
+                    accepted_until=accepted_until,
+                )
         serializer.instance = item
 
     @decorators.action(detail=True, methods=["get"])

@@ -295,7 +295,7 @@ def test_acceptance_expires_and_cannot_be_reused(unit, user_factory, monkeypatch
     assert not risk.acceptance_valid
     assert risk.review_overdue
     with pytest.raises(ValidationError, match="future"):
-        record_risk_snapshot(risk, owner)
+        record_risk_snapshot(risk, owner, rationale="Still within tolerance")
 
 
 def test_baseline_reconciles_risk_links_and_flags_removed_controls(local_baseline, unit, catalog_factory):

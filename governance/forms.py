@@ -2526,9 +2526,6 @@ class GovernanceRiskForm(StyledModelForm):
             )
             if accepted_until:
                 self.fields["accepted_until"].initial = accepted_until
-            rationale = self.instance.assessments.values_list("rationale", flat=True).first()
-            if rationale:
-                self.fields["rationale"].initial = rationale
 
     def clean(self):
         cleaned = super().clean()
@@ -2548,8 +2545,18 @@ class GovernanceRiskForm(StyledModelForm):
                 "accepted_until",
                 gettext("Acceptance shall be valid."),
             )
-        if cleaned.get("response") == "ACCEPT" and not cleaned.get("rationale", "").strip():
-            self.add_error("rationale", gettext("Justify acceptance of the risk."))
+        from governance.services.risks import RISK_ASSESSMENT_FIELDS
+
+        # A new risk always gets its initial assessment; an edit only when it reassesses the risk.
+        editing = not self.instance._state.adding
+        self.records_assessment = not editing or bool(
+            {*RISK_ASSESSMENT_FIELDS, "accepted_until"}.intersection(self.changed_data)
+        )
+        if self.records_assessment and not cleaned.get("rationale", "").strip():
+            if cleaned.get("response") == "ACCEPT":
+                self.add_error("rationale", gettext("Justify acceptance of the risk."))
+            elif editing:
+                self.add_error("rationale", gettext("Justify the reassessment of the risk."))
         return cleaned
 
     class Meta:
