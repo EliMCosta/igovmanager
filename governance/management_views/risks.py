@@ -361,7 +361,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 ).format(value0=control.code, value1=control.title),
                 "unit": assessment.campaign.program.unit_id,
             }
-    form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
+    form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial, actor=request.user)
     _limit_form_units(
         form,
         request.user,

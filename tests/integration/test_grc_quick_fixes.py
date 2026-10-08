@@ -17,6 +17,7 @@ from compliance.services.diligences import (
     create_external_audit_diligence,
     create_external_audit_engagement,
     review_diligence_response,
+    send_diligence_response,
     submit_diligence_response,
 )
 from compliance.services.findings import create_external_audit_report, create_external_finding
@@ -131,6 +132,31 @@ def test_diligence_send_without_reference_reports_the_error(client, audit, dilig
     assert _messages(response)
     diligence_response.refresh_from_db()
     assert diligence_response.status == DiligenceResponseStatus.APPROVED
+
+
+def test_diligence_offers_only_the_documents_and_extension_its_state_accepts(
+    client, audit, diligence_response
+):
+    diligence = diligence_response.diligence
+    page = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
+    upload = reverse("compliance:external-audit-diligence-artifact-upload", args=[diligence.pk])
+    extension = reverse("compliance:external-audit-diligence-extension-request", args=[diligence.pk])
+
+    def directions():
+        return {value for value, _ in client.get(page).context["artifact_form"].fields["direction"].choices}
+
+    client.force_login(audit["owner"])
+    under_review = client.get(page).text
+    assert upload not in under_review
+    assert "cannot change after its submission to the review" in under_review
+    client.force_login(audit["second_line"])
+    assert directions() == {"RECEIVED"}
+
+    review_diligence_response(diligence_response, audit["second_line"], approve=True)
+    send_diligence_response(diligence_response, audit["second_line"], delivery_reference="MSG-1")
+    assert directions() == {"RECEIVED", "DELIVERY"}
+    client.force_login(audit["owner"])
+    assert extension not in client.get(page).text
 
 
 def test_risk_export_applies_the_list_filters(unit, user_factory):

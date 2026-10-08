@@ -61,6 +61,10 @@ from core.review import notify, overdue_milestone, record_transition, reviewer_q
 # their own recurrence lead time.
 RECURRENCE_DUE_DAYS = 30
 
+# ponytail: fixed renewal window; upgrade to a per-program setting if programs need their own lead time.
+# An approved exception may be renewed from this many days before it ends.
+EXCEPTION_RENEWAL_WINDOW_DAYS = 30
+
 # Global exception deciders hold this capability at unit_id="" (no unit scoping).
 _EXCEPTION_DECIDER_ROLES = (CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,)
 
@@ -964,6 +968,31 @@ def inherited_result(item: ProgramControl):
     )
 
 
+def exception_request_state(program_control: ProgramControl, exceptions=None):
+    """(the approved exception a new request renews, why a request is refused now or "").
+
+    ``exceptions`` are the control's REQUESTED and still valid APPROVED ones, when prefetched.
+    """
+    today = timezone.localdate()
+    if exceptions is None:
+        exceptions = program_control.exceptions.filter(
+            Q(status=ExceptionStatus.REQUESTED) | Q(status=ExceptionStatus.APPROVED, valid_until__gte=today)
+        )
+    exceptions = list(exceptions)
+    # At most one request awaits decision, renewal or not.
+    if any(item.status == ExceptionStatus.REQUESTED for item in exceptions):
+        return None, gettext("The control already has a pending or approved exception.")
+    current = max(exceptions, key=lambda item: item.valid_until, default=None)
+    if current is None:
+        return None, ""
+    opens = current.valid_until - timedelta(days=EXCEPTION_RENEWAL_WINDOW_DAYS)
+    if opens > today:
+        return current, gettext(
+            "The exception is valid until {value0}; its renewal can be requested from {value1}."
+        ).format(value0=localized_date(current.valid_until), value1=localized_date(opens))
+    return current, ""
+
+
 @transaction.atomic
 def request_exception(
     program_control: ProgramControl,
@@ -983,11 +1012,18 @@ def request_exception(
     if not can_manage_program(actor, program_control.baseline.program, action="create"):
         raise ValidationError(gettext("The user cannot request exceptions in this scope."))
     _ensure_exception_target(program_control)
-    if program_control.exceptions.filter(
-        Q(status=ExceptionStatus.REQUESTED)
-        | Q(status=ExceptionStatus.APPROVED, valid_until__gte=timezone.localdate())
-    ).exists():
-        raise ValidationError(gettext("The control already has a pending or approved exception."))
+    renewed, refusal = exception_request_state(program_control)
+    if refusal:
+        raise ValidationError(refusal)
+    # A renewal takes over the day after the current exception ends.
+    if renewed and valid_until <= renewed.valid_until:
+        raise ValidationError(
+            {
+                "valid_until": gettext(
+                    "The renewal must end after the current exception, valid until {value0}."
+                ).format(value0=localized_date(renewed.valid_until))
+            }
+        )
     exception = ControlException(
         program_control=program_control,
         justification=justification.strip(),
@@ -1132,6 +1168,9 @@ def decide_exception(
         raise ValidationError(gettext("Only another Global Governance Manager can decide the exception."))
     if exception.status != ExceptionStatus.REQUESTED:
         raise ValidationError(gettext("The exception has already been decided."))
+    notes = notes.strip()
+    if not approve and not notes:
+        raise ValidationError(gettext("Provide a reason for rejecting the exception."))
     if approve:
         _ensure_exception_target(exception.program_control)
     if actor.pk == exception.requested_by_id:
@@ -1157,7 +1196,9 @@ def decide_exception(
         exception.requested_by,
         key=f"compliance-exception:{exception.pk}:{exception.status}",
         title=format_lazy(
-            gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
+            gettext_lazy("Exception {value0}: {value1}"),
+            value0=localized_choice_label(exception, "status", lower=True),
+            value1=exception.program_control.control.code,
         ),
         message=notes
         or format_lazy(
@@ -1190,6 +1231,13 @@ def schedule_compliance_work() -> dict:
         ):
             continue
         expired += 1
+        # A renewal approved in time keeps the control excepted: nothing to tell.
+        if ControlException.objects.filter(
+            program_control_id=exception.program_control_id,
+            status=ExceptionStatus.APPROVED,
+            valid_until__gte=today,
+        ).exists():
+            continue
         notify(
             exception.requested_by,
             key=f"compliance-exception-expired:{exception.pk}",
@@ -1203,10 +1251,20 @@ def schedule_compliance_work() -> dict:
         )
     for exception in (
         ControlException.objects.select_related(
-            "requested_by", "program_control__control", "program_control__owner"
+            "requested_by", "program_control__control", "program_control__owner", "program_control__baseline"
         )
         .filter(status=ExceptionStatus.APPROVED, valid_until__gte=today)
         .exclude(program_control__baseline__program__status=ProgramStatus.ARCHIVED)
+        # An approved renewal already takes over: no reminder to renew.
+        .exclude(
+            Exists(
+                ControlException.objects.filter(
+                    program_control_id=OuterRef("program_control_id"),
+                    status=ExceptionStatus.APPROVED,
+                    valid_until__gt=OuterRef("valid_until"),
+                )
+            )
+        )
     ):
         days = (exception.valid_until - today).days
         if days not in {7, 3, 1, 0}:
@@ -1226,7 +1284,11 @@ def schedule_compliance_work() -> dict:
                     gettext_lazy("The exception is valid until {value0}."),
                     value0=localized_date(exception.valid_until),
                 ),
-                link=assessment_list_url,
+                # Its renewal is requested from the exception, on the program page.
+                link=reverse(
+                    "compliance:program-detail", kwargs={"pk": exception.program_control.baseline.program_id}
+                )
+                + "#program-exceptions",
                 severity=NotificationSeverity.WARNING,
             )
     open_diligence_statuses = {

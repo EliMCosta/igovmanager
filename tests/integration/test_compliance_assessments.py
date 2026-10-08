@@ -134,6 +134,10 @@ def test_schedule_compliance_work_sends_pre_expiry_exception_reminders(catalog_f
     schedule_compliance_work()
     assert owner.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 1
     assert requester.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 1
+    # The warning opens the exception, where its renewal is requested.
+    assert requester.notifications.get(dedup_key__startswith="compliance-exception-expiring").link == (
+        reverse("compliance:program-detail", args=[item.baseline.program_id]) + "#program-exceptions"
+    )
 
     # Same day, same valid_until: re-running must not duplicate the reminder.
     schedule_compliance_work()
@@ -224,6 +228,80 @@ def test_request_exception_notifies_global_deciders_and_supports_withdrawal(
     assert task.status in TERMINAL_TASK_STATUSES
     assert decider.notifications.filter(
         dedup_key=f"compliance-exception:{exception.pk}:REVOKED:{decider.pk}"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_exception_rejection_states_its_reason_to_the_requester(catalog_factory, user_factory, unit, client):
+    from django.utils.formats import date_format
+
+    from core.forms import person_label
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+    client.force_login(unit_manager)
+    sent = client.post(
+        reverse("compliance:exception-create", args=[item.pk]),
+        {
+            "justification": "Supplier delay",
+            "compensating_controls": "Manual review",
+            "valid_until": (timezone.localdate() + timedelta(days=10)).isoformat(),
+        },
+        follow=True,
+    )
+    assert "Exception sent for second-line decision." in sent.text
+    exception = item.exceptions.get()
+
+    client.force_login(decider)
+    program = reverse("compliance:program-detail", args=[item.baseline.program_id])
+    page = client.get(program).text
+    requested_on = date_format(timezone.localtime(exception.requested_at), "SHORT_DATE_FORMAT")
+    assert person_label(unit_manager) in page and requested_on in page and 'name="notes"' in page
+    decide = reverse("compliance:exception-decide", args=[exception.pk, "reject"])
+    client.post(decide, {"notes": ""})
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.REQUESTED
+    client.post(decide, {"notes": "Compensation is not enough"})
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.REJECTED
+    note = unit_manager.notifications.get(dedup_key=f"compliance-exception:{exception.pk}:REJECTED")
+    assert item.control.code in note.title and note.message == "Compensation is not enough"
+
+
+@pytest.mark.django_db
+def test_exception_renewal_opens_near_the_end_and_extends_the_current_validity(
+    catalog_factory, user_factory, unit, client
+):
+    from compliance.services.workflow import EXCEPTION_RENEWAL_WINDOW_DAYS as WINDOW
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+    today = timezone.localdate()
+    fields = {"justification": "Supplier delay", "compensating_controls": "Manual review"}
+    current = request_exception(item, unit_manager, valid_until=today + timedelta(days=WINDOW + 10), **fields)
+    decide_exception(current, decider, approve=True)
+    client.force_login(unit_manager)
+    page = client.get(reverse("compliance:baseline-detail", args=[item.baseline_id])).text
+    assert reverse("compliance:exception-create", args=[item.pk]) not in page
+    assert "its renewal can be requested from" in page
+    with pytest.raises(ValidationError, match="its renewal can be requested from"):
+        request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
+
+    ControlException.objects.filter(pk=current.pk).update(valid_until=today + timedelta(days=WINDOW))
+    with pytest.raises(ValidationError, match="must end after"):
+        request_exception(item, unit_manager, valid_until=today + timedelta(days=WINDOW), **fields)
+    renewal = request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
+    with pytest.raises(ValidationError, match="pending or approved"):
+        request_exception(item, unit_manager, valid_until=today + timedelta(days=120), **fields)
+
+    # Once renewed, the old validity ends without telling anyone the control is back in scope.
+    decide_exception(renewal, decider, approve=True)
+    ControlException.objects.filter(pk=current.pk).update(valid_until=today - timedelta(days=1))
+    schedule_compliance_work()
+    current.refresh_from_db()
+    assert current.status == ExceptionStatus.EXPIRED
+    assert not unit_manager.notifications.filter(
+        dedup_key__startswith="compliance-exception-expired"
     ).exists()
 
 

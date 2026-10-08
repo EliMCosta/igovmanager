@@ -12,6 +12,7 @@ from compliance.models import (
     AssessmentState,
     BaselineDirectControl,
     BaselineRevision,
+    BaselineState,
     ComplianceFinding,
     ComplianceProgram,
     ComplianceReport,
@@ -26,6 +27,7 @@ from compliance.models import (
     ExternalAuditDiligence,
     ExternalAuditDiligenceArtifact,
     ExternalAuditDiligenceExtension,
+    ExternalAuditDiligenceStatus,
     ExternalAuditEngagement,
     ExternalAuditReport,
     FindingAction,
@@ -34,6 +36,7 @@ from compliance.models import (
     FindingResponseStatus,
     FindingSeverity,
     ProgramControl,
+    ProgramStatus,
     ReportFormat,
     RequirementClass,
     SCFCatalogRelease,
@@ -186,7 +189,16 @@ class ProgramForm(ComplianceStyledForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["parent"].queryset = ComplianceProgram.objects.filter(unit=None)
+        # Unit programs adopt an active organizational revision (create_next_baseline); the current
+        # parent stays so an existing program still saves.
+        adoptable = (
+            ComplianceProgram.objects.filter(unit=None, baselines__state=BaselineState.ACTIVE)
+            .exclude(status=ProgramStatus.ARCHIVED)
+            .values("pk")
+        )
+        self.fields["parent"].queryset = ComplianceProgram.objects.filter(
+            Q(pk__in=adoptable) | Q(pk=self.instance.parent_id)
+        )
 
 
 class BaselineCreateForm(forms.Form):
@@ -948,15 +960,21 @@ class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
         model = ExternalAuditDiligenceArtifact
         fields = ["direction", "title", "description", "file", "url"]
 
-    def __init__(self, *args, can_manage=False, **kwargs):
+    def __init__(self, *args, diligence, can_manage=False, **kwargs):
         super().__init__(*args, **kwargs)
-        if not can_manage:
-            self.fields["direction"].choices = [
-                (
-                    DiligenceArtifactDirection.RESPONSE,
-                    DiligenceArtifactDirection.RESPONSE.label,
-                )
-            ]
+        # create_diligence_artifact's rules: the 2nd line registers received documents and, once the
+        # response is sent, its proof; response evidence is frozen from the review on.
+        status = diligence.status
+        allowed = {
+            DiligenceArtifactDirection.RECEIVED: can_manage,
+            DiligenceArtifactDirection.RESPONSE: status
+            not in {ExternalAuditDiligenceStatus.UNDER_REVIEW, ExternalAuditDiligenceStatus.RESPONDED},
+            DiligenceArtifactDirection.DELIVERY: can_manage
+            and status == ExternalAuditDiligenceStatus.RESPONDED,
+        }
+        self.fields["direction"].choices = [
+            (value, label) for value, label in DiligenceArtifactDirection.choices if allowed[value]
+        ]
 
     def clean(self):
         data = super().clean()

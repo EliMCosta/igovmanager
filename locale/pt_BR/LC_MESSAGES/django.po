@@ -3361,8 +3361,8 @@ msgstr "Procedimento criado em rascunho. Submeta-o à revisão antes de usar."
 msgid "New test — {value0}"
 msgstr "Novo teste — {value0}"
 
-msgid "Exception sent to another global manager's decision."
-msgstr "Exceção enviada para decisão de outro gestor global."
+msgid "Exception sent for second-line decision."
+msgstr "Exceção enviada para decisão da 2ª linha."
 
 #, python-brace-format
 msgid "Request exception — {value0}"
@@ -10032,8 +10032,8 @@ msgstr "Defina o prazo para acompanhar o retorno."
 msgid "Attach, if available, the PDF of the sent treatment."
 msgstr "Anexe, se disponível, o PDF do tratamento enviado."
 
-msgid "Attach the PDF of the deliberation; required for approval."
-msgstr "Anexe o PDF da deliberação; obrigatório para aprovação."
+msgid "Attach the PDF of the deliberation; required if Approved."
+msgstr "Anexe o PDF da deliberação; obrigatório se Aprovada."
 
 msgid "Choose the frequency of reporting."
 msgstr "Escolha a frequência da prestação de informações."
@@ -52869,3 +52869,46 @@ msgstr "Justifique a reavaliação do risco."
 
 msgid "Risk saved."
 msgstr "Risco salvo."
+
+msgid "Only the risk owner can record acceptance or treatment."
+msgstr "Somente o responsável pelo risco pode registrar a aceitação ou o tratamento."
+
+msgid "A referral is awaiting the external decision: adding or changing a mitigation action changes the treatment, and the treatment will need to be sent again."
+msgstr "Há um encaminhamento aguardando a decisão externa: incluir ou alterar uma ação de mitigação muda o tratamento, que precisará ser enviado novamente."
+
+#, python-brace-format
+msgid "The exception is valid until {value0}; its renewal can be requested from {value1}."
+msgstr "A exceção vale até {value0}; a renovação pode ser solicitada a partir de {value1}."
+
+#, python-brace-format
+msgid "The renewal must end after the current exception, valid until {value0}."
+msgstr "A renovação deve terminar depois da exceção atual, válida até {value0}."
+
+msgid "Provide a reason for rejecting the exception."
+msgstr "Informe o motivo da rejeição da exceção."
+
+#, python-brace-format
+msgid "Exception {value0}: {value1}"
+msgstr "Exceção {value0}: {value1}"
+
+#, python-brace-format
+msgid "This request renews the exception valid until {value0}: the renewal takes effect the day after."
+msgstr "Esta solicitação renova a exceção válida até {value0}: a renovação passa a valer no dia seguinte."
+
+msgid "Open the draft revision"
+msgstr "Abrir a revisão em rascunho"
+
+msgid "Required to reject; optional to approve."
+msgstr "Obrigatório para rejeitar; opcional para aprovar."
+
+msgctxt "process reference"
+msgid "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; reminders skip replaced referrals and closed risks."
+msgstr "Enviar um novo encaminhamento ou encerrar o risco marca como substituídos os encaminhamentos pendentes de um tratamento anterior e cancela a cobrança deles; os lembretes ignoram encaminhamentos substituídos e riscos encerrados."
+
+msgctxt "process reference"
+msgid "A rejection states its reason; the requester is notified with the control code and that reason."
+msgstr "A rejeição informa o motivo; o solicitante é notificado com o código do controle e esse motivo."
+
+msgctxt "process reference"
+msgid "Only one request per control awaits decision. An approved exception may be renewed in its last 30 days; the renewal ends after it and takes over the day after it ends."
+msgstr "Apenas uma solicitação por controle aguarda decisão. Uma exceção aprovada pode ser renovada nos seus últimos 30 dias; a renovação termina depois dela e passa a valer no dia seguinte ao seu término."

@@ -161,9 +161,9 @@
                 href="{% scope_link %}{% url 'compliance:program-control-edit' item.pk %}{% endscope_link %}">{% translate "Configure and RASCI" %}</a>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "compliance:control-test-create" hide %}<a data-secondary-action
                 class="ui-button ui-button-small ui-button-secondary"
                 href="{% scope_link %}{% url 'compliance:control-test-create' item.pk %}{% endscope_link %}">{% translate "Register test" %}</a>{% endmodule_link %}{% endif %}{% for test in item.tests.all %}{% module_link "compliance:test-revisions" %}<a class="block text-sm"
-                href="{% scope_link %}{% url 'compliance:test-revisions' test.pk %}{% endscope_link %}">{{ test.name }} · {% if test.approved_revision_id %}{% translate "Approved" %}{% else %}{% translate "Pending revision" %}{% endif %}</a>{% endmodule_link %}{% endfor %}{% if item.inherited and baseline.program.unit %} {% module_link "compliance:exception-create" hide %}<a data-secondary-action
+                href="{% scope_link %}{% url 'compliance:test-revisions' test.pk %}{% endscope_link %}">{{ test.name }} · {% if test.approved_revision_id %}{% translate "Approved" %}{% else %}{% translate "Pending revision" %}{% endif %}</a>{% endmodule_link %}{% endfor %}{% if item.inherited and baseline.program.unit %} {% if item.exception_refusal %}<button type="button" class="ui-button ui-button-small ui-button-secondary" disabled aria-describedby="exception-refusal-{{ item.pk }}">{% translate "Exception" %}</button><small class="block text-sm" id="exception-refusal-{{ item.pk }}">{{ item.exception_refusal }}</small>{% else %}{% module_link "compliance:exception-create" hide %}<a data-secondary-action
                 class="ui-button ui-button-small ui-button-secondary"
-                href="{% scope_link %}{% url 'compliance:exception-create' item.pk %}{% endscope_link %}">{% translate "Exception" %}</a>{% endmodule_link %}{% endif %}
+                href="{% scope_link %}{% url 'compliance:exception-create' item.pk %}{% endscope_link %}">{% translate "Exception" %}</a>{% endmodule_link %}{% endif %}{% endif %}
           </div>
         </td>
       </tr>

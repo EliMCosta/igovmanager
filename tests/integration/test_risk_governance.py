@@ -239,7 +239,7 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
     )
     # The form comes back with the error instead of a denial that would discard the typed data.
     assert response.status_code == 200
-    assert "Only the person responsible" in str(response.context["form"].non_field_errors())
+    assert "Only the person responsible" in str(response.context["form"].errors["response"])
     risk.refresh_from_db()
     assert risk.residual_impact == 3
 
@@ -334,6 +334,31 @@ def test_api_reassessment_of_a_risk_requires_a_justification(client, unit, user_
     )
     assert accepted.status_code == 200, accepted.content
     assert risk.assessments.first().rationale == "New data."
+
+
+@pytest.mark.django_db
+def test_risk_form_points_the_owner_rule_at_the_response_and_owner(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    client.force_login(manager)
+    url = reverse("management:risk-create")
+    assert "Only the risk owner can record acceptance or treatment." in client.get(url).text
+
+    response = client.post(
+        url,
+        risk_payload(
+            unit=unit.pk,
+            owner=owner.pk,
+            response=RiskResponse.ACCEPT,
+            accepted_until=(timezone.localdate() + timedelta(days=90)).isoformat(),
+            rationale="Within appetite.",
+        ),
+    )
+    assert response.status_code == 200
+    form = response.context["form"]
+    for field in ("response", "owner"):
+        assert "Only the person responsible" in str(form.errors[field])
+    assert not form.non_field_errors()
 
 
 @pytest.mark.django_db

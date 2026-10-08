@@ -103,6 +103,7 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
             ("APPROVED", gettext_lazy("Approved")),
             ("RETURNED", gettext_lazy("Returned for adjustments")),
             ("REJECTED", gettext_lazy("Rejected")),
+            ("SUPERSEDED", gettext_lazy("Replaced")),
         ],
         verbose_name=gettext_lazy("Result"),
     )

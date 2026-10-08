@@ -68,7 +68,7 @@
     {% endfor %}
     {% if can_handle and diligence.status != 'CLOSED' %}
     <hr>
-      {% module_link "compliance:external-audit-diligence-artifact-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:external-audit-diligence-artifact-upload' diligence.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=artifact_form %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Register Document" %}</button></form>{% endmodule_link %}{% endif %}
+      {% if artifact_form.fields.direction.choices %}{% module_link "compliance:external-audit-diligence-artifact-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:external-audit-diligence-artifact-upload' diligence.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=artifact_form %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Register Document" %}</button></form>{% endmodule_link %}{% else %}<p class="ui-hint">{% translate "The evidence of the answer cannot change after its submission to the review." %}</p>{% endif %}{% endif %}
   </section></div>
   <div class="col-span-12 xl:col-span-5">
     <section class="panel h-full">

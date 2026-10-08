@@ -261,6 +261,10 @@ def require_treatment(risk):
 
 @transaction.atomic
 def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=None, sent_document=None):
+    from work.project_services import lock_graph
+
+    # Graph before risk, as transition_task does: replacing an older referral closes its follow-up task.
+    lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     from governance.services.risks import _ensure_risk_manager
 
@@ -277,6 +281,7 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
         )
     if risk.referrals.filter(outcome="PENDING", treatment_hash=treatment_hash(risk)).exists():
         raise ValidationError(gettext("This treatment is already awaiting external return."))
+    supersede_stale_referrals(risk, actor)
     sent_name, sent_sha = "", ""
     if sent_document:
         sent_name, _, _, sent_sha = inspect_safe_pdf(sent_document)
@@ -295,6 +300,19 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
     )
     record_transition(risk, actor, "TREATMENT_SENT", metadata={"referral": str(referral.pk)})
     return referral
+
+
+def supersede_stale_referrals(risk, actor):
+    """Pending referrals of an earlier treatment will not decide the current one: replace them."""
+    from governance.services.grc_work import finish_task
+
+    current = treatment_hash(risk)
+    for referral in risk.referrals.filter(outcome="PENDING").exclude(treatment_hash=current):
+        referral.outcome = "SUPERSEDED"
+        referral.save(update_fields=["outcome", "updated_at"])
+        # Nobody chases the return of a replaced referral.
+        finish_task(referral, cancelled=True, actor=actor)
+        record_transition(risk, actor, "TREATMENT_SUPERSEDED", metadata={"referral": str(referral.pk)})
 
 
 @transaction.atomic
@@ -436,9 +454,11 @@ def schedule_referral_followups():
     from governance.services.grc_work import pending_task
 
     count = 0
-    for referral in RiskTreatmentReferral.objects.filter(
-        outcome="PENDING", expected_on__lte=timezone.localdate()
-    ).select_related("risk__owner"):
+    for referral in (
+        RiskTreatmentReferral.objects.filter(outcome="PENDING", expected_on__lte=timezone.localdate())
+        .exclude(risk__status="CLOSED")
+        .select_related("risk__owner")
+    ):
         pending_task(
             referral,
             assignee=referral.risk.owner,

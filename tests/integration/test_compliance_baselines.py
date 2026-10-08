@@ -732,3 +732,31 @@ def test_draft_control_writes_take_the_audit_lock_before_the_row(catalog_factory
             compensating_controls="Manual review",
             valid_until=timezone.localdate() + timedelta(days=30),
         )
+
+
+@pytest.mark.django_db
+def test_program_form_and_page_offer_only_what_the_revision_rules_accept(
+    client, catalog_factory, user_factory
+):
+    from compliance.forms import ProgramForm
+    from compliance.models import ProgramStatus
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    active = ComplianceProgram.objects.create(code="ACT", name="Active")
+    baseline, _ = configured_baseline(active, release, control, manager)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    ComplianceProgram.objects.create(code="DRF", name="Draft without active revision")
+    archived = ComplianceProgram.objects.create(code="ARC", name="Archived")
+    retired, _ = configured_baseline(archived, release, control, manager)
+    plan_execution(baseline=retired)
+    activate_baseline(retired, manager)
+    ComplianceProgram.objects.filter(pk=archived.pk).update(status=ProgramStatus.ARCHIVED)
+    assert list(ProgramForm().fields["parent"].queryset) == [active]
+
+    create_next_baseline(active, release, manager)
+    client.force_login(manager)
+    page = client.get(reverse("compliance:program-detail", args=[active.pk])).text
+    assert reverse("compliance:baseline-create", args=[active.pk]) not in page
+    assert "Open the draft revision" in page

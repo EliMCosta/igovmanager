@@ -2498,8 +2498,12 @@ class GovernanceRiskForm(StyledModelForm):
         "program_control_ids": gettext_lazy("Select the compliance controls that treat this risk."),
     }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.actor = actor
+        self.fields["response"].help_text = gettext_lazy(
+            "Only the risk owner can record acceptance or treatment."
+        )
 
         from governance.services.risks import eligible_risk_owners
 
@@ -2545,13 +2549,16 @@ class GovernanceRiskForm(StyledModelForm):
                 "accepted_until",
                 gettext("Acceptance shall be valid."),
             )
-        from governance.services.risks import RISK_ASSESSMENT_FIELDS, missing_justification
+        from governance.services.risks import (
+            RISK_ASSESSMENT_FIELDS,
+            RISK_TREATMENT_FIELDS,
+            missing_justification,
+        )
 
         # A new risk always gets its initial assessment; an edit only when it reassesses the risk.
         editing = not self.instance._state.adding
-        self.records_assessment = not editing or bool(
-            {*RISK_ASSESSMENT_FIELDS, "accepted_until"}.intersection(self.changed_data)
-        )
+        changed = set(self.changed_data)
+        self.records_assessment = not editing or bool({*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed)
         # The instance still holds the stored row: _post_clean applies the form after clean().
         message = self.records_assessment and missing_justification(
             response=cleaned.get("response"),
@@ -2561,6 +2568,21 @@ class GovernanceRiskForm(StyledModelForm):
         )
         if message:
             self.add_error("rationale", message)
+        # The services' owner rule, on the fields that settle it: an edit by someone else may not
+        # touch the treatment (ensure_risk_treatment_owner), and only the owner grants acceptance.
+        accepting = cleaned.get("response") == "ACCEPT" and (
+            not editing or bool({"response", "accepted_until"} & changed)
+        )
+        owner = cleaned.get("owner")
+        if self.actor is not None and (
+            (accepting and owner and owner != self.actor)
+            or (editing and self.instance.owner_id != self.actor.pk and RISK_TREATMENT_FIELDS & changed)
+        ):
+            message = gettext(
+                "Only the person responsible for the risk can register treatment or acceptance."
+            )
+            self.add_error("response", message)
+            self.add_error("owner", message)
         return cleaned
 
     class Meta:

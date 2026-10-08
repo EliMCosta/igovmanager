@@ -194,6 +194,7 @@ from compliance.services.workflow import (
     cancel_campaign,
     close_campaign_with_open_items,
     decide_exception,
+    exception_request_state,
     inherited_result,
     remove_assessment,
     request_exception,
@@ -204,6 +205,7 @@ from compliance.services.workflow import (
     withdraw_assessment,
 )
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
+from core.localization import localized_date
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
 from core.permissions import CapabilityGrants, apply_active_unit_scope, has_action_capability, scope_queryset
@@ -969,7 +971,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
     program = _program_for_user(request, pk)
     baselines = program.baselines.select_related("release", "parent_revision").all()
     exceptions = ControlException.objects.filter(program_control__baseline__program=program).select_related(
-        "program_control__control"
+        "program_control__control", "requested_by"
     )
     return render(
         request,
@@ -1045,12 +1047,24 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
     )
     ensure_program_access(request.user, baseline.program)
-    controls = baseline.controls.select_related("control", "owner").prefetch_related("responsibilities__user")
+    controls = baseline.controls.select_related("control", "owner").prefetch_related(
+        "responsibilities__user",
+        Prefetch(
+            "exceptions",
+            queryset=ControlException.objects.filter(
+                Q(status=ExceptionStatus.REQUESTED)
+                | Q(status=ExceptionStatus.APPROVED, valid_until__gte=timezone.localdate())
+            ),
+            to_attr="open_exceptions",
+        ),
+    )
     query = request.GET.get("q", "").strip()
     if query:
         controls = controls.filter(Q(control__code__icontains=query) | Q(control__title__icontains=query))
     page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     for item in page.object_list:
+        # Why "Exception" cannot be requested now (pending request, renewal window not open yet).
+        item.exception_refusal = exception_request_state(item, item.open_exceptions)[1]
         item.central_result = inherited_result(item)
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
@@ -1392,6 +1406,7 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
 def exception_create(request: HttpRequest, pk) -> HttpResponse:
     item = get_object_or_404(ProgramControl.objects.select_related("baseline__program", "control"), pk=pk)
     ensure_program_access(request.user, item.baseline.program, manage=True, action="create")
+    renewed, _ = exception_request_state(item)
     form = ExceptionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -1405,7 +1420,7 @@ def exception_create(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Exception sent to another global manager's decision."))
+            messages.success(request, gettext("Exception sent for second-line decision."))
             return redirect("compliance:program-detail", pk=item.baseline.program_id)
     return render(
         request,
@@ -1413,6 +1428,11 @@ def exception_create(request: HttpRequest, pk) -> HttpResponse:
         {
             "form": form,
             "title": format_lazy(gettext_lazy("Request exception — {value0}"), value0=f"{item.control.code}"),
+            "description": gettext(
+                "This request renews the exception valid until {value0}: the renewal takes effect the day after."
+            ).format(value0=localized_date(renewed.valid_until))
+            if renewed
+            else "",
             "cancel_url": reverse("compliance:program-detail", args=[item.baseline.program_id]),
         },
     )
@@ -2700,7 +2720,7 @@ def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=N
             "can_manage": can_manage,
             "can_download": can_export_program(request.user, diligence.engagement.program),
             "can_review": can_review_program(request.user, diligence.engagement.program),
-            "artifact_form": ExternalAuditDiligenceArtifactForm(can_manage=can_manage),
+            "artifact_form": ExternalAuditDiligenceArtifactForm(diligence=diligence, can_manage=can_manage),
             "response_form": response_form if response_form is not None else FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
@@ -2725,6 +2745,7 @@ def external_audit_diligence_artifact_upload(request: HttpRequest, pk) -> HttpRe
     form = ExternalAuditDiligenceArtifactForm(
         request.POST,
         request.FILES,
+        diligence=diligence,
         can_manage=can_manage_external_audit(
             request.user,
             diligence.engagement.program,

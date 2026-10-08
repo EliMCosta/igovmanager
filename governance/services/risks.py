@@ -263,6 +263,11 @@ def record_risk_snapshot(
             "residual_score": risk.residual_score,
         },
     )
+    if decision == RiskAssessmentDecision.CLOSURE:
+        from governance.services.institutional_risks import supersede_stale_referrals
+
+        # The risk was saved (and the task graph locked) before its snapshot.
+        supersede_stale_referrals(risk, actor)
     return history
 
 

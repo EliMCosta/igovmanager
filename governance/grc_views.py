@@ -143,6 +143,7 @@ def risk_treatment(request, pk):
     can_read_documents = not assignee_view and can_manage_risk(request.user, risk)
     can_edit = can_read_documents and request.user.pk == risk.owner_id
     actions = list(risk.treatment_actions.select_related("task__assignee"))
+    referrals = list(risk.referrals.all())
     issues = risks.treatment_issues(risk, show_reference=can_read_documents)
     if not can_read_documents and issues:
         # Executors and readers can neither send nor record the decision: say what the work waits for.
@@ -156,7 +157,10 @@ def risk_treatment(request, pk):
             # Open the send form when sending is what the treatment is missing.
             "send_open": any(issue.anchor == "treatment-send" for issue in issues),
             # Readers see that each referral exists and how it ended; protocol and documents stay restricted.
-            "referrals": risk.referrals.all(),
+            "referrals": referrals,
+            "referral_pending": any(referral.outcome == "PENDING" for referral in referrals),
+            # A refused return reopens the form of the referral it was for.
+            "return_open": request.POST.get("referral", "") if action == "return" else "",
             "actions": actions,
             "viewable_task_ids": {
                 item.task_id for item in actions if item.task_id and can_view_task(request.user, item.task)

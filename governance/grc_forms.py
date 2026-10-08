@@ -33,7 +33,7 @@ class ReferralForm(StyledModelForm):
 class ReturnForm(StyledModelForm):
     field_descriptions = {
         "outcome": gettext_lazy("Select the decision the addressee body returned on the treatment."),
-        "document": gettext_lazy("Attach the PDF of the deliberation; required for approval."),
+        "document": gettext_lazy("Attach the PDF of the deliberation; required if Approved."),
     }
 
     class Meta:
@@ -46,8 +46,17 @@ class ReturnForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["outcome"].choices = [c for c in self.fields["outcome"].choices if c[0] != "PENDING"]
+        self.fields["outcome"].choices = [
+            c for c in self.fields["outcome"].choices if c[0] not in {"PENDING", "SUPERSEDED"}
+        ]
         self.fields["decided_on"].required = True
+
+    def clean(self):
+        data = super().clean()
+        # return_treatment's rule, shown on the field to fill in.
+        if data.get("outcome") == "APPROVED" and not data.get("document"):
+            self.add_error("document", gettext("Approval requires PDF document."))
+        return data
 
 
 class OrderedColumnsField(forms.Field):

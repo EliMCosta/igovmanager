@@ -1184,3 +1184,95 @@ def test_validated_report_with_decision_references_stays_with_who_prepares_it(gr
         assert client.get(reverse("management:grc-report-detail", args=[readable.pk])).status_code == 200
     client.force_login(reviewer)
     assert client.get(reverse("management:grc-report-detail", args=[restricted.pk])).status_code == 200
+
+
+def test_approval_without_its_pdf_is_flagged_on_the_document_of_the_reopened_referral(grc_case, client):
+    owner, *_, risk = grc_case
+    referral = risks.send_treatment(
+        risk, owner, authority="Governance committee", reference="P-14", expected_on=timezone.localdate()
+    )
+    client.force_login(owner)
+    response = client.post(
+        reverse("management:risk-treatment", args=[risk.pk]),
+        {
+            "action": "return",
+            "referral": str(referral.pk),
+            "outcome": "APPROVED",
+            "decided_on": timezone.localdate().isoformat(),
+            "notes": "Approved as sent",
+        },
+    )
+    assert response.status_code == 200
+    assert "document" in response.context["return_form"].errors
+    assert f'id="referral-return-{referral.pk}" open' in response.text
+    assert "required if Approved" in response.text
+
+
+def test_resending_or_closing_replaces_pending_referrals_of_an_earlier_treatment(grc_case):
+    from core.models import AuditEvent
+    from governance.services.risks import record_risk_snapshot
+    from work.models import Task, TaskStatus
+
+    owner, *_, risk = grc_case
+    today = timezone.localdate()
+    first = risks.send_treatment(risk, owner, authority="Committee", reference="P-1", expected_on=today)
+    risks.schedule_referral_followups()
+    followup = Task.objects.get(source_key=f"governance.risktreatmentreferral:{first.pk}:grc-pending")
+    risk.treatment_plan = "Broader scope"
+    risk.save()
+    second = risks.send_treatment(risk, owner, authority="Committee", reference="P-2", expected_on=today)
+    first.refresh_from_db()
+    followup.refresh_from_db()
+    assert first.outcome == "SUPERSEDED" and followup.status == TaskStatus.CANCELLED
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_TREATMENT_SUPERSEDED", object_id=str(risk.pk), metadata__referral=str(first.pk)
+    ).exists()
+
+    risk.treatment_plan = "Narrower scope"
+    risk.save()
+    risk.status = "CLOSED"
+    record_risk_snapshot(risk, owner, rationale="Risk mitigated.")
+    second.refresh_from_db()
+    assert second.outcome == "SUPERSEDED"
+
+
+def test_referral_followups_skip_closed_risks(grc_case):
+    from governance.models import GovernanceRisk
+
+    owner, *_, risk = grc_case
+    risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-9", expected_on=timezone.localdate()
+    )
+    GovernanceRisk.objects.filter(pk=risk.pk).update(status="CLOSED")
+    assert risks.schedule_referral_followups() == 0
+
+
+def test_treatment_page_warns_that_new_actions_need_a_new_referral_and_shows_replaced_ones(grc_case, client):
+    owner, *_, risk = grc_case
+    today = timezone.localdate()
+    risks.send_treatment(risk, owner, authority="Committee", reference="P-1", expected_on=today)
+    client.force_login(owner)
+    url = reverse("management:risk-treatment", args=[risk.pk])
+    assert "the treatment will need to be sent again" in client.get(url).text
+    risk.treatment_plan = "Broader scope"
+    risk.save()
+    risks.send_treatment(risk, owner, authority="Committee", reference="P-2", expected_on=today)
+    replaced = client.get(url).text.split("Committee · P-1")[1].split("</article>")[0]
+    assert "Replaced" in replaced and "Register return" not in replaced
+
+
+def test_closed_risk_offers_no_mitigation_demand_or_edit(grc_case, client):
+    from governance.models import GovernanceRisk
+
+    owner, *_, risk = grc_case
+    client.force_login(owner)
+    detail = reverse("management:risk-detail", args=[risk.pk])
+    treatment = reverse("management:risk-treatment", args=[risk.pk])
+    edit = reverse("management:risk-edit", args=[risk.pk])
+    page = client.get(detail).text
+    assert edit in page and "Register as a demand" in page
+    assert "Add mitigation action" in client.get(treatment).text
+    GovernanceRisk.objects.filter(pk=risk.pk).update(status="CLOSED")
+    page = client.get(detail).text
+    assert edit not in page and "Register as a demand" not in page
+    assert "Add mitigation action" not in client.get(treatment).text
