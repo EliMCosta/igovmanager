@@ -188,7 +188,7 @@ def reassign_diligence(
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
-        raise ValidationError(gettext("The stagecoach has already been answered or terminated."))
+        raise ValidationError(gettext("The diligence has already been answered or closed."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Inform the reason for the reassignment."))
@@ -240,7 +240,7 @@ def create_diligence_artifact(
             gettext("Only the 2nd line can register documents received or proof of shipment.")
         )
     if diligence.status == ExternalAuditDiligenceStatus.CLOSED:
-        raise ValidationError(gettext("The staged stage is immutable."))
+        raise ValidationError(gettext("A closed diligence cannot be changed."))
     if direction == DiligenceArtifactDirection.RESPONSE and diligence.status in {
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
         ExternalAuditDiligenceStatus.RESPONDED,
@@ -307,7 +307,7 @@ def submit_diligence_response(
         ExternalAuditDiligenceStatus.RESPONDED,
         ExternalAuditDiligenceStatus.CLOSED,
     }:
-        raise ValidationError(gettext("The stagecoach has already been answered."))
+        raise ValidationError(gettext("The diligence has already been answered."))
     if not response_text.strip():
         raise ValidationError(gettext("Tell the administration response."))
     if diligence.responses.filter(
@@ -526,7 +526,7 @@ def decide_diligence_extension(
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
-        raise ValidationError(gettext("The stagecoach has already been answered or terminated."))
+        raise ValidationError(gettext("The diligence has already been answered or closed."))
     if not can_review_program(
         actor,
         extension.diligence.engagement.program,

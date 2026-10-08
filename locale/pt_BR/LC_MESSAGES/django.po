@@ -515,9 +515,6 @@ msgstr "Referência da diligência"
 msgid "Request received"
 msgstr "Solicitação recebida"
 
-msgid "Head of the 1st line"
-msgstr "Responsável da 1ª linha"
-
 msgid "New deadline requested"
 msgstr "Novo prazo solicitado"
 
@@ -1257,7 +1254,7 @@ msgid "Test executions"
 msgstr "Execuções de teste"
 
 msgid "Select Pass or Fail for the test."
-msgstr "Selecione Passar ou Falhar para o teste."
+msgstr "Selecione Aprovado ou Reprovado para o teste."
 
 msgid "Trial tests submitted or approved are immutable."
 msgstr "Testes de avaliação submetida ou aprovada são imutáveis."
@@ -1471,16 +1468,10 @@ msgstr "A diligência não pode anteceder o início da auditoria."
 msgid "The deadline for reply cannot precede receipt."
 msgstr "O prazo de resposta não pode anteceder o recebimento."
 
-msgid "The person in charge of the stagecoach must be active."
-msgstr "O responsável pela diligência deve estar ativo."
-
 msgid ""
 "The person responsible for the diligence does not act within the scope of "
 "the program."
 msgstr "O responsável pela diligência não atua no escopo do programa."
-
-msgid "The original request of the stagecoach is immutable."
-msgstr "A solicitação original da diligência é imutável."
 
 msgid "Received with the request"
 msgstr "Recebido com o pedido"
@@ -1534,10 +1525,10 @@ msgid "Delivery reference"
 msgstr "Referência da entrega"
 
 msgid "External audit diligence response"
-msgstr "Resposta da auditoria externa"
+msgstr "Resposta à diligência de auditoria externa"
 
 msgid "External audit diligence responses"
-msgstr "Respostas de auditoria externa"
+msgstr "Respostas à diligência de auditoria externa"
 
 msgid "The original content of the answer is unchangeable."
 msgstr "O conteúdo original da resposta é imutável."
@@ -1624,7 +1615,7 @@ msgid "Risk disposition"
 msgstr "Disposição do risco"
 
 msgid "Risk justification"
-msgstr "Justificação do risco"
+msgstr "Justificativa do risco"
 
 msgid ""
 "Controls whose later assessments verify that the finding was remediated."
@@ -1632,10 +1623,10 @@ msgstr ""
 "Controles cujas avaliações posteriores verificam que o achado foi sanado."
 
 msgid "Compliance finding"
-msgstr "Verificação da conformidade"
+msgstr "Achado de conformidade"
 
 msgid "Compliance findings"
-msgstr "Resultados de conformidade"
+msgstr "Achados de conformidade"
 
 msgid "Report exactly one source for the finding."
 msgstr "Informe exatamente uma origem para o achado."
@@ -1709,16 +1700,16 @@ msgid "Actions completed cannot be deleted."
 msgstr "Providências concluídas não podem ser excluídas."
 
 msgid "Finding response"
-msgstr "A procura de resposta"
+msgstr "Resposta ao achado"
 
 msgid "Finding responses"
 msgstr "Respostas do achado"
 
 msgid "Finding deadline extension"
-msgstr "Extensão do prazo de pesquisa"
+msgstr "Prorrogação de prazo do achado"
 
 msgid "Finding deadline extensions"
-msgstr "Encontrar extensões de prazo"
+msgstr "Prorrogações de prazo de achados"
 
 msgid "Pending"
 msgstr "Pendente"
@@ -1808,7 +1799,7 @@ msgid "Finding disposition"
 msgstr "Destinação do achado"
 
 msgid "Finding dispositions"
-msgstr "Encontrar disposições"
+msgstr "Destinações de achados"
 
 msgid "Check the procedure data."
 msgstr "Confira os dados do procedimento."
@@ -2071,9 +2062,6 @@ msgstr "A resposta deve ser enviada até {value0}."
 msgid "You cannot reassign this responsibility."
 msgstr "Você não pode reatribuir esta responsabilidade."
 
-msgid "The stagecoach has already been answered or terminated."
-msgstr "A diligência já foi respondida ou encerrada."
-
 msgid "Inform the reason for the reassignment."
 msgstr "Informe o motivo da reatribuição."
 
@@ -2084,9 +2072,6 @@ msgid "Only the 2nd line can register documents received or proof of shipment."
 msgstr ""
 "Somente a 2ª linha pode registrar documentos recebidos ou comprovantes de "
 "envio."
-
-msgid "The staged stage is immutable."
-msgstr "A diligência encerrada é imutável."
 
 msgid ""
 "The evidence of the answer cannot change after its submission to the review."
@@ -2101,9 +2086,6 @@ msgstr "Informe um arquivo ou link."
 
 msgid "Only the person responsible or the second line can prepare the answer."
 msgstr "Somente o responsável ou a 2ª linha pode preparar a resposta."
-
-msgid "The stagecoach has already been answered."
-msgstr "A diligência já foi respondida."
 
 msgid "Tell the administration response."
 msgstr "Informe a resposta da administração."
@@ -2936,7 +2918,7 @@ msgid "A compliant result requires all tests to have passed."
 msgstr "Resultado conforme exige que todos os testes tenham passado."
 
 msgid "Select Pass or Fail for all tests before submitting."
-msgstr "Selecione Passar ou Falhar para todos os testes antes de submeter."
+msgstr "Selecione Aprovado ou Reprovado para todos os testes antes de submeter."
 
 msgid ""
 "There is test with failure. Link one or more existing or new risks before "
@@ -3578,12 +3560,6 @@ msgstr "Informe exatamente um arquivo ou link válido."
 msgid "Response submitted to revision of the 2nd line."
 msgstr "Resposta submetida à revisão da 2ª linha."
 
-msgid "Review of the registered response."
-msgstr "Revisão da resposta registrada."
-
-msgid "I'm sending the response to the registered stagecoach."
-msgstr "Envio da resposta à diligência registrado."
-
 msgid "Request for an extension registered."
 msgstr "Solicitação de prorrogação registrada."
 
@@ -3671,12 +3647,6 @@ msgstr "Evidência da providência excluída."
 
 msgid "New version of the response submitted to the 2nd line."
 msgstr "Nova versão da resposta submetida à 2ª linha."
-
-msgid "I'm sending you the registered response."
-msgstr "Envio da resposta registrado."
-
-msgid "Report the shipping reference."
-msgstr "Informe a referência de envio."
 
 msgid "Request deadline extension"
 msgstr "Solicitar prorrogação de prazo"
@@ -7563,7 +7533,7 @@ msgid "Technical document"
 msgstr "Documento técnico"
 
 msgid "Guiding document"
-msgstr "Documento de orientação"
+msgstr "Documento direcionador"
 
 msgid "Versions"
 msgstr "Versões"
@@ -10327,9 +10297,6 @@ msgstr "Risco incluído no programa organizacional."
 msgid "Check the required fields of the selected action."
 msgstr "Confira os campos obrigatórios da ação selecionada."
 
-msgid "Follow-up on the record."
-msgstr "Acompanhamento registrado."
-
 msgid "Only the person responsible can configure the model."
 msgstr "Somente o responsável pode configurar o modelo."
 
@@ -10979,10 +10946,6 @@ msgstr "Informe a justificativa para repetir o trabalho."
 msgid "Work back in line."
 msgstr "Trabalho devolvido à fila."
 
-#, python-brace-format
-msgid "Export queued. <a href=\"{}\">Track job</a>."
-msgstr "Exportação na fila. <a href=\"{}\">Acompanhar processamento</a>."
-
 msgid "Export expired."
 msgstr "Exportação expirada."
 
@@ -11604,9 +11567,6 @@ msgstr "Risco salvo e avaliação registrada."
 
 msgid "Risk linked to the evaluation."
 msgstr "Risco vinculado à avaliação."
-
-msgid "Risk of governance"
-msgstr "Risco de governança"
 
 #, python-brace-format
 msgid ""
@@ -17256,10 +17216,6 @@ msgid "Time limit expired"
 msgstr "Prazo vencido"
 
 #, python-brace-format
-msgid "Risk {value0}"
-msgstr "Risco {value0}"
-
-#, python-brace-format
 msgid "Contract {value0}"
 msgstr "Contrato {value0}"
 
@@ -22360,7 +22316,7 @@ msgid ""
 "risks before submission. The control owner will receive the finding for "
 "acknowledgment and resolution."
 msgstr ""
-"Selecione Passar ou Falhar em cada teste realizado. Uma falha exige vínculo "
+"Selecione Aprovado ou Reprovado em cada teste realizado. Uma falha exige vínculo "
 "com riscos antes da submissão. O responsável pelo controle receberá o achado "
 "para ciência e solução."
 
@@ -22500,7 +22456,7 @@ msgstr "Há pendências"
 
 msgid "outstanding item"
 msgid_plural "outstanding items"
-msgstr[0] "Posição em curso"
+msgstr[0] "ponto pendente"
 msgstr[1] "pontos pendentes"
 
 msgid "Schedule assessments"
@@ -22610,8 +22566,8 @@ msgstr ""
 
 msgid "justification"
 msgid_plural "justifications"
-msgstr[0] "justificação"
-msgstr[1] "justificações"
+msgstr[0] "justificativa"
+msgstr[1] "justificativas"
 
 msgid "Evidence:"
 msgstr "Evidência:"
@@ -23201,9 +23157,6 @@ msgstr "Registrar envio externo"
 msgid "No response prepared."
 msgstr "Nenhuma resposta preparada."
 
-msgid "Submit to revision of the 2nd row"
-msgstr "Submeter à revisão da 2ª linha"
-
 msgid "Confirmation or reason for closure"
 msgstr "Confirmação ou motivo do encerramento"
 
@@ -23250,12 +23203,6 @@ msgstr ""
 "O encerramento administrativo registra o atendimento das diligências e o "
 "envio das respostas. As providências continuam acompanhadas até a conclusão; "
 "a eficácia da correção depende de verificação posterior."
-
-msgid "Pre-issue dilemmas"
-msgstr "Diligências pré-emissão"
-
-msgid "No registered stagecoach."
-msgstr "Nenhuma diligência registrada."
 
 msgid "Receipt"
 msgstr "Recebimento"
@@ -23428,13 +23375,6 @@ msgstr "Nenhuma providência cadastrada."
 
 msgid "3. Audit response"
 msgstr "3. Resposta à auditoria"
-
-msgid ""
-"The answer has preparation, revision and registration of the shipment. Its "
-"sending does not change the finding or the origin evaluation."
-msgstr ""
-"A resposta possui preparação, revisão e registro de envio. Seu envio não "
-"altera o achado nem a avaliação de origem."
 
 msgid "Submit new version"
 msgstr "Submeter nova versão"
@@ -23681,9 +23621,6 @@ msgstr[1] "campanhas ativas"
 msgid "No active campaigns"
 msgstr "Sem campanhas ativas"
 
-msgid "File Program"
-msgstr "Arquivar programa"
-
 msgid "The program will no longer accept new cycles."
 msgstr "O programa deixará de aceitar novos ciclos. Confirma o arquivamento?"
 
@@ -23692,9 +23629,6 @@ msgstr "Confirmar arquivamento"
 
 msgid "Revisions"
 msgstr "Revisões"
-
-msgid "Father"
-msgstr "Pai"
 
 msgid "Create the first revision."
 msgstr "Crie a primeira revisão."
@@ -24200,9 +24134,6 @@ msgstr "Editar informações"
 msgid "Select another IT user"
 msgstr "Selecione outro usuário da TI"
 
-msgid "Submit to revision"
-msgstr "Submeter à revisão"
-
 msgid "Awaiting review of"
 msgstr "Aguardando revisão de"
 
@@ -24680,8 +24611,8 @@ msgstr "pendências"
 
 msgid "finding with linked tasks"
 msgid_plural "findings with linked tasks"
-msgstr[0] "encontrar com tarefas ligadas"
-msgstr[1] "conclusões com tarefas ligadas"
+msgstr[0] "achado com tarefas vinculadas"
+msgstr[1] "achados com tarefas vinculadas"
 
 msgid "audit request"
 msgid_plural "audit requests"
@@ -33501,9 +33432,6 @@ msgstr "Vigente desde"
 
 msgid "· next revision"
 msgstr "· próxima revisão"
-
-msgid "Threads"
-msgstr "Limiares"
 
 msgid "No registered policies."
 msgstr "Nenhuma política cadastrada."
@@ -52563,3 +52491,85 @@ msgstr "%(author)s elabora este relatório e o envia para revisão."
 
 msgid "Waiting for the external decision. Register the return when it arrives."
 msgstr "Aguardando a decisão externa. Registre o retorno quando chegar."
+
+#, python-brace-format
+msgid "Export queued. <a href=\"{}\">Open export</a>."
+msgstr "Exportação na fila. <a href=\"{}\">Abrir exportação</a>."
+
+msgid "Provide the delivery reference."
+msgstr "Informe a referência de envio."
+
+msgid "The diligence has already been answered or closed."
+msgstr "A diligência já foi respondida ou encerrada."
+
+msgid "The diligence has already been answered."
+msgstr "A diligência já foi respondida."
+
+msgid "A closed diligence cannot be changed."
+msgstr "Uma diligência encerrada não pode ser alterada."
+
+msgid "The diligence owner must be active."
+msgstr "O responsável pela diligência deve estar ativo."
+
+msgid "The original diligence request cannot be changed."
+msgstr "A solicitação original da diligência não pode ser alterada."
+
+msgid "No registered diligences."
+msgstr "Nenhuma diligência registrada."
+
+msgid "Response sent to the auditor."
+msgstr "Resposta enviada ao auditor."
+
+msgid "Response sent."
+msgstr "Resposta enviada."
+
+msgid "Response review recorded."
+msgstr "Revisão da resposta registrada."
+
+msgid "Pre-issue diligences"
+msgstr "Diligências pré-emissão"
+
+msgid "Thresholds"
+msgstr "Limiares"
+
+msgid "First-line owner"
+msgstr "Responsável da 1ª linha"
+
+msgid "Submit for review"
+msgstr "Submeter à revisão"
+
+msgid "Submit for second-line review"
+msgstr "Submeter à revisão da 2ª linha"
+
+msgid "The response goes through preparation, review and a recorded delivery. Sending it does not change the finding or the origin evaluation."
+msgstr "A resposta passa por preparação, revisão e registro do envio. O envio não altera o achado nem a avaliação de origem."
+
+msgid "Archive program"
+msgstr "Arquivar programa"
+
+#, python-brace-format
+msgid "Risk: {value0}"
+msgstr "Risco: {value0}"
+
+msgid "Sent for external decision."
+msgstr "Enviado para decisão externa."
+
+msgid "Mitigation action added."
+msgstr "Ação de mitigação adicionada."
+
+msgid "External decision recorded."
+msgstr "Decisão externa registrada."
+
+msgid "Mitigation action cancelled."
+msgstr "Ação de mitigação cancelada."
+
+msgid "Responsible parties"
+msgstr "Responsáveis"
+
+msgctxt "verb"
+msgid "Request"
+msgstr "Solicitar"
+
+msgctxt "response status"
+msgid "Submitted"
+msgstr "Em revisão interna"

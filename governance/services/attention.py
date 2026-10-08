@@ -112,7 +112,7 @@ def _risk_policy_thresholds() -> tuple[int, int, int]:
 
 def _high_risk_level(score: int, critical_threshold: int) -> str:
     """``residual_level`` of a risk at or above the high threshold, without a policy query per risk."""
-    return str((Criticality.CRITICAL if score >= critical_threshold else Criticality.HIGH).label).lower()
+    return str((Criticality.CRITICAL if score >= critical_threshold else Criticality.HIGH).label)
 
 
 class _DashboardAccess:

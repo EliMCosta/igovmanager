@@ -11,7 +11,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
@@ -1797,9 +1797,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                 )
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError(
-                    {"owner": gettext("The person in charge of the stagecoach must be active.")}
-                )
+                raise ValidationError({"owner": gettext("The diligence owner must be active.")})
             if not has_action_capability(
                 self.owner,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
@@ -1827,7 +1825,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError(gettext("The original request of the stagecoach is immutable."))
+                raise ValidationError(gettext("The original diligence request cannot be changed."))
         super().save(*args, **kwargs)
 
     @property
@@ -1912,7 +1910,7 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
 
 
 class DiligenceResponseStatus(models.TextChoices):
-    SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
+    SUBMITTED = "SUBMITTED", pgettext_lazy("response status", "Submitted")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     REJECTED = "REJECTED", gettext_lazy("Returned")
     SENT = "SENT", gettext_lazy("Sent")
@@ -2493,7 +2491,7 @@ class FindingAction(TimeStampedUUIDModel):
 
 
 class FindingResponseStatus(models.TextChoices):
-    SUBMITTED = "SUBMITTED", gettext_lazy("Submitted")
+    SUBMITTED = "SUBMITTED", pgettext_lazy("response status", "Submitted")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     REJECTED = "REJECTED", gettext_lazy("Returned")
     SENT = "SENT", gettext_lazy("Sent")

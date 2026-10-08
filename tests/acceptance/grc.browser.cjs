@@ -66,7 +66,7 @@ const { chromium, expect } = require('@playwright/test');
       await expect(page.getByRole('heading',{name:'Preview',exact:true})).toBeVisible();
       const reportURL = page.url();
       await page.locator('[name=reviewer]').selectOption(s.reportReviewer);
-      await page.getByRole('button',{name:'Submit to revision',exact:true}).click();
+      await page.getByRole('button',{name:'Submit for review',exact:true}).click();
       await login(s.reportReviewerSession);
       await page.reload();
       await page.getByRole('button',{name:'Validate report',exact:true}).click();

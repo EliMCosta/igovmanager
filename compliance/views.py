@@ -2637,7 +2637,7 @@ def external_audit_diligence_response_review(request: HttpRequest, pk, decision:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Review of the registered response."))
+            messages.success(request, gettext("Response review recorded."))
     else:
         messages.error(request, gettext("Provide a reason for returning this item."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
@@ -2662,9 +2662,9 @@ def external_audit_diligence_response_send(request: HttpRequest, pk) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("I'm sending the response to the registered stagecoach."))
+            messages.success(request, gettext("Response sent to the auditor."))
     else:
-        messages.error(request, gettext("Report the shipping reference."))
+        messages.error(request, gettext("Provide the delivery reference."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
 
 
@@ -3485,7 +3485,7 @@ def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Review of the registered response."))
+            messages.success(request, gettext("Response review recorded."))
     else:
         messages.error(request, gettext("Provide a reason for returning this item."))
     return redirect("compliance:finding-detail", pk=response.finding_id)
@@ -3512,9 +3512,9 @@ def finding_response_send(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("I'm sending you the registered response."))
+            messages.success(request, gettext("Response sent."))
     else:
-        messages.error(request, gettext("Report the shipping reference."))
+        messages.error(request, gettext("Provide the delivery reference."))
     return redirect("compliance:finding-detail", pk=response.finding_id)
 
 

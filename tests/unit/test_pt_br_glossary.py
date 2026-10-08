@@ -23,3 +23,42 @@ def test_pt_br_catalog_uses_brazilian_portuguese():
             if text and EUROPEAN_PORTUGUESE.search(PLACEHOLDER.sub("", text)):
                 offenders.append((message.id, text))
     assert not offenders
+
+
+GRC_TERMS = {
+    (None, "Finding response"): "Resposta ao achado",
+    (None, "Compliance finding"): "Achado de conformidade",
+    (None, "Compliance findings"): "Achados de conformidade",
+    (None, "Finding deadline extension"): "Prorrogação de prazo do achado",
+    (None, "Finding dispositions"): "Destinações de achados",
+    (None, "External audit diligence response"): "Resposta à diligência de auditoria externa",
+    (None, "Guiding document"): "Documento direcionador",
+    (None, "outstanding item"): "ponto pendente",
+    (None, "justification"): "justificativa",
+    (None, "Findings"): "Achados",
+    ("verb", "Request"): "Solicitar",
+    ("response status", "Submitted"): "Em revisão interna",
+    (None, "Sent"): "Enviada",
+    (None, "Responsible parties"): "Responsáveis",
+    (None, "Risk: {value0}"): "Risco: {value0}",
+}
+
+
+def _grc_term_mismatches(path):
+    with Path(path).open("rb") as source:
+        catalog = read_po(source)
+    mismatches = {}
+    for (context, msgid), expected in GRC_TERMS.items():
+        message = catalog.get(msgid, context)
+        text = (
+            message.string[0]
+            if message and isinstance(message.string, tuple | list)
+            else message and message.string
+        )
+        if text != expected:
+            mismatches[(context, msgid)] = text
+    return mismatches
+
+
+def test_pt_br_names_grc_records_consistently():
+    assert not _grc_term_mismatches("locale/pt_BR/LC_MESSAGES/django.po")

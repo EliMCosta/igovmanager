@@ -83,7 +83,7 @@ test("compliance connects first-line and second-line work lists", async ({
     "Programs",
     "Control assessment",
     "Audit",
-    "Results",
+    "Findings",
   ]) {
     await expect(localNavigation.getByRole("link", { name: label, exact: true })).toHaveCount(1);
   }
@@ -126,7 +126,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(url => url.pathname === "/manage/management/compliance/reports/");
     await expect(page.getByRole("heading", { name: "Exports and reports", exact: true })).toBeVisible();
     await expect(page.locator(".management-breadcrumbs")).toContainText("Operation");
-    await expect(page.locator(".management-breadcrumbs")).not.toContainText("Results");
+    await expect(page.locator(".management-breadcrumbs")).not.toContainText("Findings");
     await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports and reports");
     await expectNoDocumentOverflow(page);
 
@@ -282,12 +282,12 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
     if (width === 390) {
       await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Compliance: Results");
       await page.locator(".module-navigation-mobile summary").click();
-      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Results");
+      await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Findings");
     } else {
       const complianceNavigation = page.locator(".module-navigation-desktop");
       await expect(complianceNavigation).toBeVisible();
       await expect(
-        complianceNavigation.getByRole("link", { name: "Results", exact: true }),
+        complianceNavigation.getByRole("link", { name: "Findings", exact: true }),
       ).toHaveAttribute("aria-current", "page");
     }
 

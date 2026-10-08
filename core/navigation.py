@@ -106,7 +106,7 @@ AREAS = {
 BRANCHES = {
     "compliance-assessment": gettext_lazy("Control assessment"),
     "compliance-external-audit": gettext_lazy("Audit"),
-    "compliance-results": gettext_lazy("Results"),
+    "compliance-results": gettext_lazy("Findings"),
 }
 
 OVERVIEW_SECTIONS = ("governance", "management", "portfolio", "operation")

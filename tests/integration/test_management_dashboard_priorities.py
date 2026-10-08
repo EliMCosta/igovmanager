@@ -546,7 +546,7 @@ def test_risk_priorities_read_the_policy_once(client, unit, user_factory):
 
     states = {item["title"]: item["state"] for item in response.context["priorities"]}
     assert [states[f"{risk.code} · {risk.title}"] for risk in risks] == [
-        f"Risk {risk.residual_level.lower()}" for risk in risks
+        f"Risk: {risk.residual_level}" for risk in risks
     ]
     assert sum("governance_riskpolicy" in query["sql"] for query in queries.captured_queries) == 1
 

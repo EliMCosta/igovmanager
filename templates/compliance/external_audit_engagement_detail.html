@@ -110,7 +110,7 @@
 </div>
 <section class="panel mb-4">
   <div class="panel-heading">
-    <h2 class="text-base">{% translate "Pre-issue dilemmas" %}</h2>
+    <h2 class="text-base">{% translate "Pre-issue diligences" %}</h2>
     {% if can_manage and engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" %}<a href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "New diligence" %}</a>{% endmodule_link %}{% endif %}
   </div>
   <div data-scroll-region class="ui-table-scroll">
@@ -139,7 +139,7 @@
     </tr>
     {% empty %}
     <tr>
-      <td colspan="5">{% translate "No registered stagecoach." %}</td>
+      <td colspan="5">{% translate "No registered diligences." %}</td>
     </tr>
     {% endfor %}
   </tbody></table></div>

@@ -221,7 +221,7 @@ def _personal_task_candidates(
                 unit=item.unit,
                 state=gettext("Review overdue")
                 if item.review_overdue
-                else gettext("Risk {value0}").format(
+                else gettext("Risk: {value0}").format(
                     value0=_high_risk_level(item.residual_score, critical_threshold)
                 ),
                 url=reverse("management:risk-detail", args=[item.pk]),

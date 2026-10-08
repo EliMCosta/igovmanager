@@ -124,7 +124,7 @@ def test_second_line_registers_external_report_and_finding_through_web(tmp_path,
         detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
         assert detail.status_code == 200
         assert (
-            "The answer has preparation, revision and registration of the shipment"
+            "The response goes through preparation, review and a recorded delivery"
             in without_analysis_html(detail.content.decode())
         )
 

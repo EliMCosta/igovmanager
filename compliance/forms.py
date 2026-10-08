@@ -937,7 +937,7 @@ class ExternalAuditDiligenceForm(ComplianceStyledForm):
         self.fields["request_text"].label = gettext("Request received")
         self.fields["received_on"].label = gettext("Date of receipt")
         self.fields["response_due_date"].label = gettext("Time limit for reply")
-        self.fields["owner"].label = gettext("Head of the 1st line")
+        self.fields["owner"].label = gettext("First-line owner")
         self.fields["owner"].queryset = _active_users_for_program(
             engagement.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "update"
         )

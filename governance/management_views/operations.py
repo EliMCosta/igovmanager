@@ -363,7 +363,7 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
     messages.success(
         request,
         format_html(
-            gettext('Export queued. <a href="{}">Track job</a>.'),
+            gettext('Export queued. <a href="{}">Open export</a>.'),
             reverse("management:export-detail", args=[export.pk]),
         ),
     )

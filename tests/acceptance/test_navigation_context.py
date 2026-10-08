@@ -91,7 +91,7 @@ def test_navigation_context_in_all_browsers(
             },
             {
                 "path": reverse("compliance:finding-disposition", args=[finding.pk]),
-                "selected": "Results",
+                "selected": "Findings",
                 "parent": reverse("compliance:finding-detail", args=[finding.pk]),
             },
         ],

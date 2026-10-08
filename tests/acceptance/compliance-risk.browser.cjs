@@ -257,7 +257,7 @@ async function externalAudit() {
       await a11y('diligence');
       await fields({ response_text: 'We provide the list of accounts and current authorizations, as in the registered document.' });
       await shot("Prepare a response with supporting documents", "Diego attaches a fictitious document, drafts the response and submits it to the second line.");
-      await button('Submit to revision of the 2nd row').click();
+      await button('Submit for second-line review').click();
       await as('carla');
       await page.goto(auditURL);
       await expect(link('Review the answer')).toBeVisible();
@@ -563,14 +563,14 @@ async function grcReport(corrected) {
   if(!corrected) state.grcURL=reportURL;
   state.grcReports.push(reportURL.split('?')[0].split('/').at(-2));
   await a11y('report');
-  await page.locator('[name=reviewer]').selectOption(setup.diego); await button('Submit to revision').click();
+  await page.locator('[name=reviewer]').selectOption(setup.diego); await button('Submit for review').click();
   await as('diego'); await page.goto(reportURL);
   if(!corrected) {
     await page.locator('[name=notes]').fill('Detail the SSDP sample and treatment status.'); await button('Return for adjustments').click();
     await shot('Report returned by the independent reviewer');
     await as('bruno'); await page.goto(reportURL); await link('Edit Info').click();
     await fields({recipients:`Simulated committee ${setup.run} — after review`}); await button('Save and preview').click();
-    await page.locator('[name=reviewer]').selectOption(setup.diego); await button('Submit to revision').click();
+    await page.locator('[name=reviewer]').selectOption(setup.diego); await button('Submit for review').click();
     await as('diego'); await page.goto(reportURL);
   }
   await button('Validate report').click();

@@ -229,7 +229,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await expect(page).toHaveURL(url);
   const extension = (await list(page, "audit-diligence-extensions")).find(item => item.diligence === id);
   await mutate(page, "post", `audit-diligence-extensions/${extension.id}/approve/`, {}, 400);
-  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "First version of the response" }, "Submit to revision of the 2nd row");
+  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "First version of the response" }, "Submit for second-line review");
   await expect(page.locator(".content-heading")).toContainText("In review");
   await session(page, "carla.conformidade");
   await page.goto(url);
@@ -239,7 +239,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await expect(page.locator(".content-heading")).toContainText("In attendance");
   await session(page, "diego.arquiteto");
   await page.goto(url);
-  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "Final version: ten records examined" }, "Submit to revision of the 2nd row");
+  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "Final version: ten records examined" }, "Submit for second-line review");
   await session(page, "carla.conformidade");
   await page.goto(url);
   // The review form posts Return by default; Approve overrides it with formaction.

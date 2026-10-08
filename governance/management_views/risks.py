@@ -446,7 +446,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Risk of governance"),
+            "title": gettext_lazy("Governance risk"),
             "risk_planning": coverage(planning_risk, request.user),
             "description": (
                 gettext(

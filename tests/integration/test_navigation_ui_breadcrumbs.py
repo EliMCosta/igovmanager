@@ -234,7 +234,7 @@ def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(rou
     label, destination = (
         ("Programs", "compliance:program-list")
         if route == "test-revisions"
-        else ("Results", "compliance:finding-list")
+        else ("Findings", "compliance:finding-list")
     )
     desktop = body.index('<div class="module-navigation-desktop">')
     mobile = body.index('<details class="module-navigation-mobile">', desktop)
@@ -271,17 +271,16 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
     desktop = body[start:end]
 
     assert ">Audit</a>" in desktop
-    assert ">Results</a>" in desktop
+    assert desktop.count(">Findings</a>") == 1
     assert desktop.count('class="module-navigation-row') == 1
-    assert ">Findings</a>" not in desktop
     assert "module-navigation-secondary" not in body
     mobile = body[end : body.index("</details>", end)]
-    assert "<summary>Compliance: Results</summary>" in compact_html(mobile)
+    assert "<summary>Compliance: Findings</summary>" in compact_html(mobile)
     assert "In this section" not in mobile
     for navigation in (desktop, mobile):
         assert navigation.count('aria-current="page"') == 1
         assert (
-            f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Results</a>'
+            f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Findings</a>'
         ) in navigation
     for label in ("Exports", "Audits", "Reports received"):
         assert f">{label}</a>" not in desktop
@@ -316,7 +315,7 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     assert f'href="{reverse("management:operation-overview")}">Operation</a>' in breadcrumbs
     assert "Exports and reports" in breadcrumbs
     assert "<span>Management</span>" not in breadcrumbs
-    assert "Results" not in breadcrumbs
+    assert "Findings" not in breadcrumbs
     if route_name.endswith(("-list", "-request", "-detail")):
         assert tab in breadcrumbs
     if route_name == "compliance:report-request":

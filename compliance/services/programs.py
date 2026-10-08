@@ -486,7 +486,12 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
             pending_exceptions,
             gettext("Decide pending exception requests."),
         ),
-        ("owners", gettext("Assets"), owner_issues, gettext("Set an active guardian at each control.")),
+        (
+            "owners",
+            gettext("Responsible parties"),
+            owner_issues,
+            gettext("Set an active guardian at each control."),
+        ),
         (
             "rasci",
             gettext("Valid RASCI matrix"),

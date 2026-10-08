@@ -40,7 +40,7 @@
     <span class="ui-badge {% if active_campaign_count %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if active_campaign_count %}{{ active_campaign_count }} {% blocktranslate count count=active_campaign_count %}active campaign{% plural %}active campaigns{% endblocktranslate %}{% else %}{% translate "No active campaigns" %}{% endif %}</span>
   </div>
   <details class="sensitive-action" {% if active_campaign_count %}aria-disabled="true"{% endif %}>
-    <summary class="ui-button ui-button-destructive {% if active_campaign_count %}disabled{% endif %}">{% translate "File Program" %}</summary>
+    <summary class="ui-button ui-button-destructive {% if active_campaign_count %}disabled{% endif %}">{% translate "Archive program" %}</summary>
     {% if not active_campaign_count %}{% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program will no longer accept new cycles." %}">{% translate "Confirm archive" %}</button></form>{% endmodule_link %}{% endif %}
   </details>
 </section>
@@ -55,7 +55,7 @@
             <tr>
               <th>{% translate "Review" context "noun" %}</th>
               <th>SCF</th>
-              <th>{% translate "Father" %}</th>
+              <th>{% translate "Parent revision" %}</th>
               <th>{% translate "Controls" %}</th>
               <th>{% translate "Status" %}</th>
             </tr>

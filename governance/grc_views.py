@@ -106,22 +106,26 @@ def risk_treatment(request, pk):
         try:
             if action == "send" and referral_form.is_valid():
                 risks.send_treatment(risk, request.user, **referral_form.cleaned_data)
+                done = gettext("Sent for external decision.")
             elif action == "task" and task_form.is_valid():
                 risks.add_treatment_task(risk, request.user, **task_form.cleaned_data)
+                done = gettext("Mitigation action added.")
             elif action == "return" and return_form.is_valid():
                 referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
                 risks.return_treatment(referral, request.user, **return_form.cleaned_data)
+                done = gettext("External decision recorded.")
             elif action == "cancel-task":
                 item = get_object_or_404(risk.treatment_actions, pk=request.POST.get("item"))
                 risks.cancel_treatment_task(
                     risk, request.user, action=item, reason=request.POST.get("reason", "")
                 )
+                done = gettext("Mitigation action cancelled.")
             else:
                 raise ValidationError(gettext("Check the required fields of the selected action."))
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
         else:
-            messages.success(request, gettext("Follow-up on the record."))
+            messages.success(request, done)
             return redirect("management:risk-treatment", pk=pk)
     from governance.services.risks import can_manage_risk
     from work.permissions import can_view_task
