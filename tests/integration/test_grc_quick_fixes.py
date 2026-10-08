@@ -154,7 +154,8 @@ def test_diligence_offers_only_the_documents_and_extension_its_state_accepts(
 
     review_diligence_response(diligence_response, audit["second_line"], approve=True)
     send_diligence_response(diligence_response, audit["second_line"], delivery_reference="MSG-1")
-    assert directions() == {"RECEIVED", "DELIVERY"}
+    # More than one type: the blank option makes the choice explicit.
+    assert directions() == {"", "RECEIVED", "DELIVERY"}
     client.force_login(audit["owner"])
     assert extension not in client.get(page).text
 

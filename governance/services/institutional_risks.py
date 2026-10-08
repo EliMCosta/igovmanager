@@ -317,6 +317,10 @@ def supersede_stale_referrals(risk, actor):
 
 @transaction.atomic
 def return_treatment(referral, actor, *, outcome, decided_on, notes, document=None):
+    from work.project_services import lock_graph
+
+    # Graph before referral, as send_treatment does: closing the follow-up task takes the graph.
+    lock_graph()
     referral = RiskTreatmentReferral.objects.select_for_update().select_related("risk").get(pk=referral.pk)
     from governance.services.risks import _ensure_risk_manager
 

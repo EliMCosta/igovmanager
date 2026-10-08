@@ -1096,6 +1096,28 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
     title = format_lazy(
         gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
     )
+    # A renewal only extends the revoked exception: it falls with it.
+    renewals = ControlException.objects.select_for_update(of=("self",)).filter(
+        program_control_id=exception.program_control_id,
+        status__in=[ExceptionStatus.APPROVED, ExceptionStatus.REQUESTED],
+        valid_until__gt=exception.valid_until,
+    )
+    for renewal in [] if withdrawal else renewals.select_related("requested_by"):
+        renewal.status = ExceptionStatus.REVOKED
+        renewal.decided_by = actor
+        renewal.decided_at = exception.decided_at
+        renewal.decision_notes = reason
+        renewal.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
+        finish_task(renewal)
+        record_transition(renewal, actor, "REVOKE", metadata={"reason": reason, "renews": str(exception.pk)})
+        notify(
+            renewal.requested_by,
+            key=f"compliance-exception:{renewal.pk}:{renewal.status}",
+            title=title,
+            message=reason,
+            link=link,
+            severity=NotificationSeverity.WARNING,
+        )
     if withdrawal:
         for decider in reviewer_queryset(
             roles=_EXCEPTION_DECIDER_ROLES, unit_id=None, exclude_user_ids={actor.pk}

@@ -2573,16 +2573,20 @@ class GovernanceRiskForm(StyledModelForm):
         accepting = cleaned.get("response") == "ACCEPT" and (
             not editing or bool({"response", "accepted_until"} & changed)
         )
-        owner = cleaned.get("owner")
-        if self.actor is not None and (
-            (accepting and owner and owner != self.actor)
-            or (editing and self.instance.owner_id != self.actor.pk and RISK_TREATMENT_FIELDS & changed)
-        ):
+        if self.actor is not None:
+            owner = cleaned.get("owner")
+            treating_for_owner = (
+                editing and self.instance.owner_id != self.actor.pk and RISK_TREATMENT_FIELDS & changed
+            )
+            accepting_for_owner = accepting and owner and owner != self.actor
             message = gettext(
                 "Only the person responsible for the risk can register treatment or acceptance."
             )
-            self.add_error("response", message)
-            self.add_error("owner", message)
+            if treating_for_owner or accepting_for_owner:
+                self.add_error("response", message)
+            # Choosing oneself as owner clears it only when the acceptance is the issue.
+            if accepting_for_owner and not treating_for_owner:
+                self.add_error("owner", message)
         return cleaned
 
     class Meta:

@@ -264,10 +264,14 @@ def record_risk_snapshot(
         },
     )
     if decision == RiskAssessmentDecision.CLOSURE:
+        from governance.services.grc_work import finish_task
         from governance.services.institutional_risks import supersede_stale_referrals
 
         # The risk was saved (and the task graph locked) before its snapshot.
         supersede_stale_referrals(risk, actor)
+        # Nobody chases a closed risk's current referral; its return can still be recorded.
+        for referral in risk.referrals.filter(outcome="PENDING"):
+            finish_task(referral, cancelled=True, actor=actor)
     return history
 
 
@@ -288,6 +292,10 @@ def assess_risk(
     next_review=None,
     status: str | None = None,
 ) -> GovernanceRiskAssessment:
+    from work.project_services import lock_graph
+
+    # Graph before risk, as transition_task does: saving the risk syncs its tasks.
+    lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
     if actor.pk != risk.owner_id:

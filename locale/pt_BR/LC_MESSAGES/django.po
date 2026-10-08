@@ -52902,13 +52902,13 @@ msgid "Required to reject; optional to approve."
 msgstr "Obrigatório para rejeitar; opcional para aprovar."
 
 msgctxt "process reference"
-msgid "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; reminders skip replaced referrals and closed risks."
-msgstr "Enviar um novo encaminhamento ou encerrar o risco marca como substituídos os encaminhamentos pendentes de um tratamento anterior e cancela a cobrança deles; os lembretes ignoram encaminhamentos substituídos e riscos encerrados."
+msgid "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. Reminders skip replaced referrals and closed risks."
+msgstr "Enviar um novo encaminhamento ou encerrar o risco marca como substituídos os encaminhamentos pendentes de um tratamento anterior e cancela a cobrança deles; o encerramento também deixa de cobrar o encaminhamento atual, cujo retorno ainda pode ser registrado. Os lembretes ignoram encaminhamentos substituídos e riscos encerrados."
 
 msgctxt "process reference"
 msgid "A rejection states its reason; the requester is notified with the control code and that reason."
 msgstr "A rejeição informa o motivo; o solicitante é notificado com o código do controle e esse motivo."
 
 msgctxt "process reference"
-msgid "Only one request per control awaits decision. An approved exception may be renewed in its last 30 days; the renewal ends after it and takes over the day after it ends."
-msgstr "Apenas uma solicitação por controle aguarda decisão. Uma exceção aprovada pode ser renovada nos seus últimos 30 dias; a renovação termina depois dela e passa a valer no dia seguinte ao seu término."
+msgid "Only one request per control awaits decision. An approved exception may be renewed in its last 30 days; the renewal ends after it, takes over the day after it ends and is revoked with it."
+msgstr "Apenas uma solicitação por controle aguarda decisão. Uma exceção aprovada pode ser renovada nos seus últimos 30 dias; a renovação termina depois dela, passa a valer no dia seguinte ao seu término e é revogada junto com ela."

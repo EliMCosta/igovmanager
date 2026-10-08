@@ -649,6 +649,7 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_mitigation_actions_lock_the_task_graph_first(grc_case):
+    from governance.services.risks import assess_risk
     from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
 
     # transition_task locks the graph, then the task, then its risk: any other order deadlocks.
@@ -665,6 +666,17 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case):
         )
     with advisory_lock_before_rows("work_task", GRAPH_LOCK):
         risks.cancel_treatment_task(risk, owner, action=task.risk_treatment_action, reason="Replaced.")
+    # Referrals close their follow-up tasks: sending, replacing and returning lock the graph first too.
+    today = timezone.localdate()
+    with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
+        risks.send_treatment(risk, owner, authority="Committee", reference="P-1", expected_on=today)
+    risk.treatment_plan = "Broader scope"
+    risk.save()
+    with advisory_lock_before_rows("governance_risktreatmentreferral", GRAPH_LOCK):
+        second = risks.send_treatment(risk, owner, authority="Committee", reference="P-2", expected_on=today)
+        risks.return_treatment(second, owner, outcome="RETURNED", decided_on=today, notes="Adjust")
+    with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
+        assess_risk(risk, owner, rationale="Lower impact after the actions.", residual_impact=2)
 
 
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(
@@ -1236,6 +1248,27 @@ def test_resending_or_closing_replaces_pending_referrals_of_an_earlier_treatment
     assert second.outcome == "SUPERSEDED"
 
 
+def test_closing_a_risk_stops_chasing_its_pending_referral(grc_case, client):
+    from governance.models import GovernanceRisk
+    from governance.services.risks import record_risk_snapshot
+    from work.models import Task, TaskStatus
+
+    owner, *_, risk = grc_case
+    referral = risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-5", expected_on=timezone.localdate()
+    )
+    risks.schedule_referral_followups()
+    followup = Task.objects.get(source_key=f"governance.risktreatmentreferral:{referral.pk}:grc-pending")
+    GovernanceRisk.objects.filter(pk=risk.pk).update(status="CLOSED")
+    risk.status = "CLOSED"
+    record_risk_snapshot(risk, owner, rationale="Risk mitigated.")
+    followup.refresh_from_db()
+    referral.refresh_from_db()
+    assert followup.status == TaskStatus.CANCELLED and referral.outcome == "PENDING"
+    client.force_login(owner)
+    assert "Register return" in client.get(reverse("management:risk-treatment", args=[risk.pk])).text
+
+
 def test_referral_followups_skip_closed_risks(grc_case):
     from governance.models import GovernanceRisk
 
@@ -1261,7 +1294,7 @@ def test_treatment_page_warns_that_new_actions_need_a_new_referral_and_shows_rep
     assert "Replaced" in replaced and "Register return" not in replaced
 
 
-def test_closed_risk_offers_no_mitigation_demand_or_edit(grc_case, client):
+def test_closed_risk_offers_no_mitigation_or_demand_but_can_be_reopened(grc_case, client):
     from governance.models import GovernanceRisk
 
     owner, *_, risk = grc_case
@@ -1274,5 +1307,6 @@ def test_closed_risk_offers_no_mitigation_demand_or_edit(grc_case, client):
     assert "Add mitigation action" in client.get(treatment).text
     GovernanceRisk.objects.filter(pk=risk.pk).update(status="CLOSED")
     page = client.get(detail).text
-    assert edit not in page and "Register as a demand" not in page
+    # Editing reopens a risk that re-emerges.
+    assert edit in page and "Register as a demand" not in page
     assert "Add mitigation action" not in client.get(treatment).text

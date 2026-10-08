@@ -240,6 +240,8 @@ def test_risk_edit_by_non_owner_cannot_change_treatment(client, unit, user_facto
     # The form comes back with the error instead of a denial that would discard the typed data.
     assert response.status_code == 200
     assert "Only the person responsible" in str(response.context["form"].errors["response"])
+    # The stored owner decides: picking another owner would not clear it.
+    assert "owner" not in response.context["form"].errors
     risk.refresh_from_db()
     assert risk.residual_impact == 3
 

@@ -15020,7 +15020,7 @@
       "rules": [
         "Treatment, institutional referral and response preserve source evidence and authorized scope.",
         "An external authority decision is recorded in GovTIC; the platform does not make that external decision.",
-        "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; reminders skip replaced referrals and closed risks."
+        "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. Reminders skip replaced referrals and closed risks."
       ],
       "measures": [
         {
@@ -17928,7 +17928,7 @@
         "Historical mandatory-control exceptions must not remove controls from campaigns or reporting.",
         "Only a globally authorized governance reviewer different from the requester may decide. The service rejects approval for MCR controls; the requester may withdraw a pending request.",
         "A rejection states its reason; the requester is notified with the control code and that reason.",
-        "Only one request per control awaits decision. An approved exception may be renewed in its last 30 days; the renewal ends after it and takes over the day after it ends."
+        "Only one request per control awaits decision. An approved exception may be renewed in its last 30 days; the renewal ends after it, takes over the day after it ends and is revoked with it."
       ],
       "measures": [
         {

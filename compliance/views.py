@@ -1418,7 +1418,11 @@ def exception_create(request: HttpRequest, pk) -> HttpResponse:
                 valid_until=form.cleaned_data["valid_until"],
             )
         except ValidationError as exc:
-            form.add_error(None, _error_message(exc))
+            # A rule naming a field of this form (the renewal end) sits under that field.
+            if hasattr(exc, "error_dict") and set(exc.error_dict) <= set(form.fields):
+                form.add_error(None, exc)
+            else:
+                form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Exception sent for second-line decision."))
             return redirect("compliance:program-detail", pk=item.baseline.program_id)

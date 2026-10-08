@@ -288,8 +288,11 @@ def test_exception_renewal_opens_near_the_end_and_extends_the_current_validity(
         request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
 
     ControlException.objects.filter(pk=current.pk).update(valid_until=today + timedelta(days=WINDOW))
-    with pytest.raises(ValidationError, match="must end after"):
-        request_exception(item, unit_manager, valid_until=today + timedelta(days=WINDOW), **fields)
+    refused = client.post(
+        reverse("compliance:exception-create", args=[item.pk]),
+        {**fields, "valid_until": (today + timedelta(days=WINDOW)).isoformat()},
+    )
+    assert "must end after" in str(refused.context["form"].errors["valid_until"])
     renewal = request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
     with pytest.raises(ValidationError, match="pending or approved"):
         request_exception(item, unit_manager, valid_until=today + timedelta(days=120), **fields)
@@ -303,6 +306,29 @@ def test_exception_renewal_opens_near_the_end_and_extends_the_current_validity(
     assert not unit_manager.notifications.filter(
         dedup_key__startswith="compliance-exception-expired"
     ).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("renewal_approved", [True, False])
+def test_revoking_an_exception_revokes_its_renewal(catalog_factory, user_factory, unit, renewal_approved):
+    from compliance.services.workflow import EXCEPTION_RENEWAL_WINDOW_DAYS as WINDOW
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+    today = timezone.localdate()
+    fields = {"justification": "Supplier delay", "compensating_controls": "Manual review"}
+    current = request_exception(item, unit_manager, valid_until=today + timedelta(days=WINDOW), **fields)
+    decide_exception(current, decider, approve=True)
+    renewal = request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
+    if renewal_approved:
+        decide_exception(renewal, decider, approve=True)
+
+    revoke_exception(current, user_factory(role=Role.COMPLIANCE_MANAGER), reason="Risk changed level.")
+    renewal.refresh_from_db()
+    assert renewal.status == ExceptionStatus.REVOKED and renewal.decision_notes == "Risk changed level."
+    task = Task.objects.get(source_key=f"compliance.controlexception:{renewal.pk}:grc-pending")
+    assert task.status in TERMINAL_TASK_STATUSES
 
 
 @pytest.mark.django_db

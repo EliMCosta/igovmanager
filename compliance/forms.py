@@ -3,7 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import BLANK_CHOICE_DASH, Q
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
@@ -972,9 +972,8 @@ class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
             DiligenceArtifactDirection.DELIVERY: can_manage
             and status == ExternalAuditDiligenceStatus.RESPONDED,
         }
-        self.fields["direction"].choices = [
-            (value, label) for value, label in DiligenceArtifactDirection.choices if allowed[value]
-        ]
+        choices = [(value, label) for value, label in DiligenceArtifactDirection.choices if allowed[value]]
+        self.fields["direction"].choices = BLANK_CHOICE_DASH + choices if len(choices) > 1 else choices
 
     def clean(self):
         data = super().clean()

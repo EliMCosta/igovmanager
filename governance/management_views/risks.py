@@ -378,8 +378,12 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         )
     planning = None
     if request.method == "POST" and form.is_valid():
+        from work.project_services import lock_graph
+
         try:
             with transaction.atomic():
+                # Graph before risk, as transition_task does: saving the risk syncs its tasks.
+                lock_graph()
                 if risk is not None:
                     # The bound ModelForm already applied cleaned_data onto ``risk``
                     # during validation, so compare against the stored row, locked
