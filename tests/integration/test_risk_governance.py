@@ -610,9 +610,40 @@ def test_acceptances_awaiting_approval_are_listed_for_who_may_approve_them(clien
     # The Tasks page and the overview lead there, whatever the closed task pool.
     assert f'href="{focus}' in client.get(reverse("management:task-list")).text
     priorities = client.get(reverse("management:management-overview")).context["priorities"]
-    assert priorities[0]["url"] == focus
+    assert priorities[0]["url"].startswith(focus)
     client.force_login(owner)
     assert listed() == set()
+
+
+@pytest.mark.django_db
+def test_an_acceptance_without_a_recorded_acceptance_assessment_is_still_listed(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    # Accepted above appetite with no ACCEPTANCE assessment (e.g. recorded before the snapshots).
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=3, residual_impact=3)
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+
+    page = client.get(reverse("management:risk-list"), {"focus": "acceptance_pending"}).context["page"]
+    assert {item.pk for item in page} == {risk.pk}
+
+
+@pytest.mark.django_db
+def test_decision_counts_match_their_list_whatever_unit_is_selected(client, unit, other_unit, user_factory):
+    import html
+    import re
+
+    from tests.support.management_dashboard import _select_unit
+
+    for risk_unit in (unit, other_unit):
+        _accepted_above_appetite(risk_unit, user_factory(role=Role.GOVERNANCE_MANAGER, unit=risk_unit))
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=None))
+    _select_unit(client, unit)
+
+    tasks = client.get(reverse("management:task-list")).text
+    url, count = re.search(
+        r'href="([^"]*focus=acceptance_pending[^"]*)">Risk acceptances to approve \((\d+)\)', tasks
+    ).groups()
+    assert int(count) == 2
+    assert client.get(html.unescape(url)).context["page"].paginator.count == 2
 
 
 @pytest.mark.django_db

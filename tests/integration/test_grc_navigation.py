@@ -106,13 +106,13 @@ def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, u
     assert 'data-label="Unit"' in response.content.decode()
     # The exception request is counted with the other decisions, first among the priorities.
     first = response.context["priorities"][0]
-    assert (first["url"], first["state"]) == (reverse("compliance:decision-list"), "1 waiting")
+    assert first["url"].startswith(reverse("compliance:decision-list")) and first["state"] == "1 waiting"
 
     client.force_login(user_factory(role=Role.VIEWER))
     response = client.get(reverse("management:management-overview"))
     assert '<details class="panel mb-4">' in response.content.decode()
     assert not any(
-        item["url"] == reverse("compliance:decision-list") for item in response.context["priorities"]
+        item["url"].startswith(reverse("compliance:decision-list")) for item in response.context["priorities"]
     )
 
 

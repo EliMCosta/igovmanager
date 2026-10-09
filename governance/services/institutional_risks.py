@@ -266,11 +266,13 @@ def treatment_hash(risk):
     ).hexdigest()
 
 
-def treatment_issues(risk, *, show_reference=False):
+def treatment_issues(risk, *, show_reference=False, recorders=""):
     """What the external decision gate still lacks.
 
     ``show_reference`` is for viewers who may read the referrals: the protocol is restricted
-    like the referral documents, so everyone else gets the same guidance without it.
+    like the referral documents, so everyone else gets the same guidance without it. They are
+    also told who records a pending return; ``recorders`` is that sentence (who_records_return)
+    when the caller already has it.
     """
     from governance.services.risks import risk_exposure_posture
 
@@ -293,12 +295,15 @@ def treatment_issues(risk, *, show_reference=False):
         )
         anchor = "#treatment-send"
     elif latest.outcome == "PENDING":
-        waiting = (
-            gettext("Waiting for the external decision on protocol {value0}.").format(value0=latest.reference)
-            if show_reference
-            else gettext("Waiting for the external decision.")
-        )
-        message = f"{waiting} {who_records_return(risk, latest.recorded_by_id)}"
+        if show_reference:
+            waiting = gettext("Waiting for the external decision on protocol {value0}.").format(
+                value0=latest.reference
+            )
+            message = f"{waiting} {recorders or who_records_return(risk, latest.recorded_by_id)}"
+        else:
+            message = gettext(
+                "Waiting for the external decision. A risk manager other than the sender registers the return when it arrives."
+            )
         anchor = "#treatment-referrals"
     elif latest.outcome != "APPROVED":
         message = gettext(

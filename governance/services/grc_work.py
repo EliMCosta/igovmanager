@@ -138,11 +138,12 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
                 institutional=Count("pk", filter=Q(**{f"{field}__isnull": True})),
             )
             local, institutional = local + counts["local"], institutional + counts["institutional"]
+        # Every unit, as counted, whatever unit the session narrows to; on the tab that shows them.
+        params["scope_unit"] = "all"
         if not local and institutional:
-            # Open the list on the tab that shows them, as decision_queue_url does.
             params["scope_content"] = "institutional"
         if local or institutional:
-            url = reverse(route) + (f"?{urlencode(params)}" if params else "")
+            url = f"{reverse(route)}?{urlencode(params)}"
             entries.append({"domain": domain, "label": label, "count": local + institutional, "url": url})
 
     if sources := decision_sources(user):

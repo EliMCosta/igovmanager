@@ -433,6 +433,9 @@ def test_guiding_documents_awaiting_my_review_are_one_focus_away(client, unit, u
     client.force_login(reviewer)
     assert {item.pk for item in client.get(focus).context["page"]} == {waiting.pk}
     assert f'href="{focus}' in client.get(reverse("management:task-list")).text
+    # The management overview lists them although guiding documents sit under Governance.
+    priorities = client.get(reverse("management:management-overview")).context["priorities"]
+    assert priorities[0]["url"].startswith(focus) and priorities[0]["state"] == "1 waiting"
     client.force_login(author)
     assert not client.get(focus).context["page"]
 

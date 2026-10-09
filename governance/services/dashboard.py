@@ -204,8 +204,12 @@ def _status_donut(counts, choices, tones: dict, *, route: str, parameter: str, *
 
 
 def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) -> list[dict]:
-    # The viewer's own decisions come first: balancing the domains must never drop them.
-    selected = sorted((item for item in items if item.get("group") == "review"), key=_priority_sort)[:limit]
+    # The viewer's own decisions come first, their decision lists before single records: balancing
+    # the domains must never drop them.
+    selected = sorted(
+        (item for item in items if item.get("group") == "review"),
+        key=lambda item: (item.get("kind") != "decision-list", _priority_sort(item)),
+    )[:limit]
     selected_keys = {item["_key"] for item in selected}
     if len(selected) == limit:
         return selected
@@ -1388,6 +1392,7 @@ def _grc_decision_priorities(user, *, today, risk_policy) -> list[dict]:
                 url=entry["url"],
                 urgency=1,
                 group="review",
+                kind="decision-list",
             ),
             "unit": "—",
         }
@@ -2121,10 +2126,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         return availability.url_enabled(url) and navigation_readable(route_read_key(*route(url)), allows)
 
     def belongs(item):
-        # A restricted card names a domain the user cannot read, which the menu hides too.
+        # A restricted card names a domain the user cannot read, which the menu hides too. The
+        # user's own decisions show here whatever section their list belongs to.
         return (
             item.get("state") != "restricted"
-            and ITEMS[ROUTES[route(item["url"])].item].section == section
+            and (item.get("group") == "review" or ITEMS[ROUTES[route(item["url"])].item].section == section)
             and readable(item["url"])
         )
 

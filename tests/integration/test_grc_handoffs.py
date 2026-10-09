@@ -356,7 +356,8 @@ def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit
 
     mine = client.get(reverse("management:task-list")).text
     # The audit program is institutional: the link opens the tab that shows the decision.
-    assert f'href="{queue}?scope_content=institutional' in mine and "Decisions waiting for you" in mine
+    assert f'href="{queue}?scope_unit=all&amp;scope_content=institutional' in mine
+    assert "Decisions waiting for you" in mine
     pools = client.get(reverse("management:task-list"), {"tab": "pools"}).text
     assert "Decisions you can take are in the lists above" in pools
     client.force_login(audit["owner"])

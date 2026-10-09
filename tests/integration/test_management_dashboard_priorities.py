@@ -470,12 +470,15 @@ def test_priority_balancing_keeps_the_viewers_decisions_first():
 
     # Twelve overdue items of other domains would fill every slot before a decision without a date.
     items = [item(domain, 0, timezone.localdate()) for domain in "ABCDEFGHIJKL"]
-    items.append({**item("mine", 1, None), "group": "review"})
+    items.append({**item("mine", 1, None), "group": "review", "kind": "decision-list"})
+    # A dated report to review would sort before the undated list of decisions.
+    items.append({**item("report", 1, timezone.localdate()), "group": "review"})
 
     selected = _balanced_priorities(items, limit=SCOPE_PRIORITY_LIMIT)
 
     assert len(selected) == SCOPE_PRIORITY_LIMIT
-    assert selected[0]["_key"] == "mine"
+    assert [item["_key"] for item in selected[:2]] == ["mine", "report"]
+    assert _balanced_priorities(items, limit=1)[0]["_key"] == "mine"
 
 
 @pytest.mark.django_db

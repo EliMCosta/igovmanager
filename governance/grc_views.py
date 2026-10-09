@@ -149,7 +149,12 @@ def risk_treatment(request, pk):
     can_edit = can_read_documents and request.user.pk == risk.owner_id
     actions = list(risk.treatment_actions.select_related("task__assignee"))
     referrals = list(risk.referrals.all())
-    issues = risks.treatment_issues(risk, show_reference=can_read_documents)
+    # Who records a pending return, named once for the gate and for the sender's hint.
+    pending = next((item for item in referrals if item.outcome == "PENDING"), None)
+    recorders = (
+        risks.who_records_return(risk, pending.recorded_by_id) if pending and can_read_documents else ""
+    )
+    issues = risks.treatment_issues(risk, show_reference=can_read_documents, recorders=recorders)
     if not can_read_documents and issues:
         # Executors and readers can neither send nor record the decision: say what the work waits for.
         issues = [risks.awaiting_decision(risk)]
@@ -175,10 +180,8 @@ def risk_treatment(request, pk):
             "task_form": task_form,
             "can_edit": can_edit,
             "can_record": can_read_documents,
-            # The sender of a pending referral reads who records its return instead of the form.
-            "return_recorders": risks.who_records_return(risk, request.user.pk)
-            if any(item.outcome == "PENDING" and item.recorded_by_id == request.user.pk for item in referrals)
-            else "",
+            # The sender of the pending referral reads who records its return instead of the form.
+            "return_recorders": recorders,
             "assignee_view": assignee_view,
         },
     )

@@ -301,13 +301,13 @@
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
     "governance/management_views/risks.py#risk_policy_edit": "8114808601e20fc84d140c99bf32a029b0161f5e9450af9ab3a127a4c2d3df94",
-    "governance/services/risks.py": "7838abe94fc90fdfdf6b079be9fe45d13550f9f4210053396b3ae32d1917dc2c",
+    "governance/services/risks.py": "60e3e761e9c818bcf13665f4e80544b78d76de04e79ffa166328e53627376731",
     "governance/services/risks.py#approve_risk_policy": "ec028bacbf61e90bebc0bc4d566e85c46e3bb38ce4c3177a30895344dc3ee0c7",
     "governance/services/risks.py#assess_risk": "308c768c98e246f0eb97e22cc78f1e806919ed84fde641d22f353600fb0e9ab8",
     "governance/services/risks.py#record_risk_snapshot": "c0cf7178132fdd9fc13afd45b21b9ffe2ebc5ba57d87d4c4117ed28211f283fb"
   },
   "risk-treatment": {
-    "governance/services/institutional_risks.py": "91659b6fcd7407c95f3c35d9dd7c5fa5810691266dc5c96f1204cd5b315d5768",
+    "governance/services/institutional_risks.py": "095af85c435b16e73aefc802a5631626e2128f0dfb5a8645118121f0a103bbbf",
     "governance/services/institutional_risks.py#add_treatment_task": "b3c3b686ba6e68508f81975f9233bd6247a3bd0d66364608c4b14fd0cbfc294e",
     "governance/services/institutional_risks.py#institutionalize": "a151adf49aaf3d5b11fe3ab272e4597b6ba321f9e1e563ec1a77347fd36fc9bf",
     "governance/services/institutional_risks.py#return_treatment": "204402f73935dd72bf169c1fa6eba68c5c8270737e1f0129dcb6bdf85db182d1",

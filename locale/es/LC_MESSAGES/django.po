@@ -53477,8 +53477,8 @@ msgstr[1] "{value0} riesgos incluidos en el programa organizacional."
 msgid "Waiting for the external decision on protocol {value0}."
 msgstr "Esperando la decisión externa del protocolo {value0}."
 
-msgid "Waiting for the external decision."
-msgstr "Esperando la decisión externa."
+msgid "Waiting for the external decision. A risk manager other than the sender registers the return when it arrives."
+msgstr "Esperando la decisión externa. Un gestor de riesgos distinto de quien envió registra la respuesta cuando llegue."
 
 msgid "Only a risk report being prepared takes new risks."
 msgstr "Solo un informe de riesgos en elaboración admite nuevos riesgos."

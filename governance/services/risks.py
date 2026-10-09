@@ -422,7 +422,8 @@ def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
         .exclude(owner=user)
         .annotate(_residual=F("residual_probability") * F("residual_impact"), _recorder=Subquery(recorder))
         .filter(_residual__gt=policy.appetite_limit, _residual__lt=policy.escalation_threshold)
-        .exclude(_recorder=user.pk)
+        # Spelled out: excluding a NULL subquery value would also drop risks without a recorder.
+        .filter(Q(_recorder__isnull=True) | ~Q(_recorder=user.pk))
     )
 
 
