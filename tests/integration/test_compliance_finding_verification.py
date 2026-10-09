@@ -87,11 +87,7 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
     _later_assessment(manager, first, "CONFORME")
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk])).text
-    for name in (
-        "compliance:finding-deadline-extension-request",
-        "compliance:finding-edit",
-        "compliance:finding-link-risks",
-    ):
+    for name in ("compliance:finding-deadline-extension-request", "compliance:finding-link-risks"):
         assert reverse(name, args=[finding.pk]) not in page
     reason = (
         "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
@@ -107,7 +103,11 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
         )
     with pytest.raises(ValidationError, match="is verified"):
         set_finding_risks(finding, manager, [create_risk(unit, manager)])
-    assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 403
+    # The edit page stays for owner and severity; the deadlines are frozen with the reason.
+    deadline = client.get(reverse("compliance:finding-edit", args=[finding.pk])).context["form"][
+        "remediation_due_date"
+    ]
+    assert deadline.field.disabled and deadline.help_text == reason
 
 
 def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_factory, user_factory, unit):
@@ -178,3 +178,37 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
         )
     with pytest.raises(ValidationError, match="is verified"):
         set_finding_risks(finding, manager, [create_risk(unit, manager)])
+
+
+def test_verified_unowned_finding_still_takes_its_owner(client, catalog_factory, user_factory, unit):
+    from core.models import Role
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = ComplianceFinding.objects.create(
+        program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
+    )
+    _later_assessment(manager, first, "CONFORME")
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+    detail = reverse("compliance:finding-detail", args=[finding.pk])
+    edit = reverse("compliance:finding-edit", args=[finding.pk])
+
+    def listed():
+        page = client.get(reverse("compliance:awaiting-decision-list"), {"scope_content": "local"})
+        return {row["url"] for row in page.context["page"]}
+
+    # "Assign an owner" stays decidable: only the deadlines are frozen by the verification.
+    assert detail in listed() and edit in client.get(detail).text
+    form = client.get(edit).context["form"]
+    assert form.fields["remediation_due_date"].disabled and not form.fields["owner"].disabled
+    owner = form.fields["owner"].queryset.first()
+    response = client.post(edit, {"severity": finding.severity, "owner": owner.pk})
+    assert response.status_code == 302
+    finding.refresh_from_db()
+    assert finding.owner == owner and finding.remediation_due_date is None
+    assert detail not in listed()
+    refused = client.patch(
+        f"/api/v1/management/compliance/findings/{finding.pk}/",
+        {"remediation_due_date": (timezone.localdate() + timedelta(days=9)).isoformat()},
+        content_type="application/json",
+    )
+    assert refused.status_code == 400 and "is verified" in refused.text

@@ -878,7 +878,9 @@ class FindingForm(ComplianceStyledForm):
             "remediation_due_date": forms.DateInput(attrs={"type": "date"}),
         }
 
-    def __init__(self, *args, program=None, **kwargs):
+    def __init__(self, *args, program=None, settled="", **kwargs):
+        """``settled`` is finding_settled: a verified correction freezes the action deadline, and the
+        reply deadline once the reply is sent."""
         super().__init__(*args, **kwargs)
         if program:
             self.fields["owner"].queryset = _active_users_for_program(
@@ -889,10 +891,20 @@ class FindingForm(ComplianceStyledForm):
         else:
             self.fields["response_due_date"].label = gettext("Time limit for reply")
         self.fields["remediation_due_date"].label = gettext("Deadline for action")
+        frozen = set()
+        if settled:
+            from compliance.services.findings import finding_reply_open
+
+            frozen = {"remediation_due_date"} | (
+                set() if finding_reply_open(self.instance) else {"response_due_date"}
+            )
         for name in ("response_due_date", "remediation_due_date"):
             if name not in self.fields:
                 continue
-            if getattr(self.instance, name):
+            if name in frozen:
+                self.fields[name].disabled = True
+                self.fields[name].help_text = settled
+            elif getattr(self.instance, name):
                 self.fields[name].disabled = True
                 self.fields[name].help_text = gettext("Use an extension request to change this deadline.")
 
@@ -1126,14 +1138,17 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
         labels = {"kind": gettext_lazy("Deadline type")}
         widgets = {"requested_due_date": forms.DateInput(attrs={"type": "date"})}
 
-    def __init__(self, *args, finding=None, **kwargs):
+    def __init__(self, *args, finding=None, settled=None, **kwargs):
+        """``settled`` is finding_settled when the caller already has it."""
         super().__init__(*args, **kwargs)
         self.finding = finding
         from compliance.services.findings import finding_settled
 
         choices = []
         # A verified correction takes no new action deadline (_validate_deadline_extension_allowed).
-        if finding and finding.remediation_due_date and not finding_settled(finding):
+        if finding and settled is None:
+            settled = finding_settled(finding)
+        if finding and finding.remediation_due_date and not settled:
             choices.append((FindingDeadlineKind.REMEDIATION, gettext("Deadline for action")))
         if (
             finding

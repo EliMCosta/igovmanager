@@ -53,7 +53,7 @@ pytestmark = pytest.mark.django_db
 
 
 def _decision_link():
-    return reverse("compliance:decision-list") + "?scope_content=local"
+    return reverse("compliance:awaiting-decision-list") + "?scope_content=local"
 
 
 @pytest.fixture
@@ -321,7 +321,7 @@ def test_awaiting_my_decision_gathers_reviews_owner_assignments_and_responses_to
     client.force_login(second_line)
 
     def listed(content):
-        page = client.get(reverse("compliance:decision-list"), {"scope_content": content})
+        page = client.get(reverse("compliance:awaiting-decision-list"), {"scope_content": content})
         return {row["url"] for row in page.context["page"]}
 
     assert reverse("compliance:assessment-detail", args=[assessment.pk]) in listed("local")
@@ -343,7 +343,7 @@ def test_decision_list_sits_under_the_compliance_dashboard(client, audit):
     old = client.get(reverse("compliance:tracking-list"), {"focus": "decision", "q": "HO"})
     assert old.status_code == 302
     page = client.get(old.url)
-    assert page.request["PATH_INFO"] == reverse("compliance:decision-list")
+    assert page.request["PATH_INFO"] == reverse("compliance:awaiting-decision-list")
     assert page.context["query"] == "HO"
     crumbs = [str(crumb["label"]) for crumb in page.context["management_navigation"]["breadcrumbs"]]
     assert crumbs[-3:] == ["Compliance", "Dashboard", "Awaiting my decision"]
@@ -351,7 +351,7 @@ def test_decision_list_sits_under_the_compliance_dashboard(client, audit):
 
 def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit):
     _submit_finding_response(audit)
-    queue = reverse("compliance:decision-list")
+    queue = reverse("compliance:awaiting-decision-list")
     client.force_login(audit["second_line"])
 
     mine = client.get(reverse("management:task-list")).text

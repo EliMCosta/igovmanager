@@ -118,7 +118,7 @@ urlpatterns = [
         "decisions/",
         views.tracking_list,
         {"decisions": True},
-        name="decision-list",
+        name="awaiting-decision-list",
         item="compliance-dashboard",
         label=gettext_lazy("Awaiting my decision"),
         list_destination=True,

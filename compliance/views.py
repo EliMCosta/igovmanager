@@ -164,7 +164,6 @@ from compliance.services.findings import (
     edit_finding_action,
     finding_control_choices,
     finding_next_action,
-    finding_reply_open,
     finding_settled,
     finding_verifications,
     link_finding_controls,
@@ -535,7 +534,9 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         # The decisions have their own page under the dashboard; older links keep working.
         params = request.GET.copy()
         params.pop("focus")
-        return redirect(reverse("compliance:decision-list") + (f"?{params.urlencode()}" if params else ""))
+        return redirect(
+            reverse("compliance:awaiting-decision-list") + (f"?{params.urlencode()}" if params else "")
+        )
     allowed_types = {"", "finding", "internal-finding", "external-finding", "external-diligence"}
     allowed_deadlines = {"", "response-overdue", "remediation-overdue", "diligence-overdue"}
     if tracking_type not in allowed_types:
@@ -735,7 +736,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     # page, it counts them in every unit and opens the list showing all of them.
     sources = decision_sources(request.user)
     count, url = decision_count(
-        [(queryset, field) for queryset, field, _row in sources], "compliance:decision-list"
+        [(queryset, field) for queryset, field, _row in sources], "compliance:awaiting-decision-list"
     )
     return render(
         request,
@@ -3415,13 +3416,13 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             FindingResponseStatus.SENT,
         }
     )
-    deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
     verification = finding_verifications([finding])[finding.pk]
     # A verified correction ends the remediation: triage and the action deadline stay as they are,
-    # while an unsent audit reply keeps its owner and deadline.
+    # while the owner, the severity and an unsent audit reply can still be handled.
     settled = finding_settled(finding, verification)
-    can_triage = can_edit_finding(request.user, finding) and not settled
-    can_edit = can_edit_finding(request.user, finding) and (not settled or finding_reply_open(finding))
+    deadline_extension_form = FindingDeadlineExtensionForm(finding=finding, settled=settled)
+    can_edit = can_edit_finding(request.user, finding)
+    can_triage = can_edit and not settled
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     return render(
         request,
@@ -3476,10 +3477,11 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     if not can_edit_finding(request.user, finding):
         raise PermissionDenied
-    if (settled := finding_settled(finding)) and not finding_reply_open(finding):
-        raise PermissionDenied(settled)
     previous_owner_id = finding.owner_id
-    form = FindingForm(request.POST or None, instance=finding, program=finding.program)
+    # A verified correction freezes its deadlines; owner and severity can still be set.
+    form = FindingForm(
+        request.POST or None, instance=finding, program=finding.program, settled=finding_settled(finding)
+    )
     if request.method == "POST" and form.is_valid():
         from work.project_services import lock_graph
 

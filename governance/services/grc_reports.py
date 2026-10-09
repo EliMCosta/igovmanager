@@ -723,7 +723,7 @@ def generate_report(report):
         report.generation_state = "PROCESSING"
         report.save(update_fields=["generation_state"])
     try:
-        from core.forms import person_label
+        from core.forms import picker_label
 
         # The job runs in the language recorded when it was queued (see BackgroundJob.enqueue).
         view = rendered(report.snapshot)
@@ -736,8 +736,9 @@ def generate_report(report):
             {
                 **view,
                 "emitted_on": timezone.localdate(report.validated_at).isoformat(),
-                "prepared_by": person_label(report.created_by),
-                "validated_by": person_label(report.reviewer),
+                # The PDF is evidence: name and login, as the audit trail keeps.
+                "prepared_by": picker_label(report.created_by),
+                "validated_by": picker_label(report.reviewer),
             }
         )
         with transaction.atomic():

@@ -159,7 +159,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
             "conformidade",
             gettext_lazy("Awaiting my decision"),
             [(queryset, field) for queryset, field, _row in sources],
-            "compliance:decision-list",
+            "compliance:awaiting-decision-list",
         )
     if can_manage_risk(user):
         policy = risk_policy or RiskPolicy.current()

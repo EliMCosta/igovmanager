@@ -17277,7 +17277,7 @@
         "Risk creation/linking preserves source assessment and authority; it does not automatically reassess the risk.",
         "Likelihood, impact, treatment and acceptance remain in the central risk register.",
         "Formal responses are available only for external audit findings. Assessment findings proceed through corrective actions without formal audit dispatch.",
-        "Once a later assessment verifies the correction, the finding's risk links and action deadline no longer change; an unsent audit reply keeps its owner, deadline and extensions."
+        "Once a later assessment verifies the correction, the finding's risk links and action deadline no longer change; its owner and severity can still be set, and an unsent audit reply keeps its deadline and extensions."
       ],
       "measures": [
         {

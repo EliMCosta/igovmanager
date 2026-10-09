@@ -777,7 +777,7 @@ PALETTE_TABS = {
 }
 # Lists reached from a tab that people look for by their own name, listed after it.
 PALETTE_PAGES = {
-    "compliance-dashboard": ("compliance:decision-list",),
+    "compliance-dashboard": ("compliance:awaiting-decision-list",),
     "compliance-findings": ("compliance:tracking-list",),
 }
 

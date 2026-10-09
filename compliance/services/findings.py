@@ -54,7 +54,7 @@ def decision_queue_url(program) -> str:
     An explicit scope also drops the remembered unit, so the decision is always on the page.
     """
     content = "local" if program.unit_id else "institutional"
-    return f"{reverse('compliance:decision-list')}?scope_content={content}"
+    return f"{reverse('compliance:awaiting-decision-list')}?scope_content={content}"
 
 
 def open_review_task(item, *, program, title, url, due_date):

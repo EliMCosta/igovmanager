@@ -49,7 +49,7 @@ def test_compliance_dashboard_is_the_first_tab_and_counts_my_decisions(client, u
     assert (first["url"], first["active"]) == (reverse("compliance:dashboard"), True)
     assert [str(crumb["label"]) for crumb in navigation["breadcrumbs"]][-2:] == ["Compliance", "Dashboard"]
     # Links keep the analysis scope, which adds its own parameters.
-    assert f'href="{reverse("compliance:decision-list")}' in response.content.decode()
+    assert f'href="{reverse("compliance:awaiting-decision-list")}' in response.content.decode()
 
 
 def test_dashboard_decision_card_opens_its_decisions_from_the_institutional_tab(
@@ -116,7 +116,7 @@ def test_palette_lists_compliance_and_risk_tabs_the_reader_may_open(client, user
     labels = {entry["label"]: entry["url"].split("?")[0] for entry in entries}
     assert labels["Dashboard"] == reverse("compliance:dashboard")
     assert labels["Compliance pending items"] == reverse("compliance:tracking-list")
-    assert labels["Awaiting my decision"] == reverse("compliance:decision-list")
+    assert labels["Awaiting my decision"] == reverse("compliance:awaiting-decision-list")
 
     client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
     entries = client.get(reverse("management:task-list")).context["command_palette_entries"]
@@ -132,13 +132,17 @@ def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, u
     assert 'data-label="Unit"' in response.content.decode()
     # The exception request is counted with the other decisions, first among the priorities.
     first = response.context["priorities"][0]
-    assert first["url"].startswith(reverse("compliance:decision-list")) and first["state"] == "1 waiting"
+    assert (
+        first["url"].startswith(reverse("compliance:awaiting-decision-list"))
+        and first["state"] == "1 waiting"
+    )
 
     client.force_login(user_factory(role=Role.VIEWER))
     response = client.get(reverse("management:management-overview"))
     assert '<details class="panel mb-4">' in response.content.decode()
     assert not any(
-        item["url"].startswith(reverse("compliance:decision-list")) for item in response.context["priorities"]
+        item["url"].startswith(reverse("compliance:awaiting-decision-list"))
+        for item in response.context["priorities"]
     )
 
 
@@ -181,3 +185,11 @@ def test_overview_lists_overdue_audits_only_where_the_user_manages_audits(
     detail = "compliance:external-audit-engagement-detail"
     assert reverse(detail, args=[engagements["MANAGED"].pk]) in urls
     assert reverse(detail, args=[engagements["READ-ONLY"].pk]) not in urls
+
+
+def test_governance_decision_register_has_no_compliance_partition_tabs(client, user_factory):
+    # The compliance "Awaiting my decision" list is partitioned; the governance register is not.
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    page = client.get(reverse("management:decision-list"))
+    assert page.status_code == 200
+    assert 'aria-label="Information coverage"' not in page.text

@@ -18467,7 +18467,7 @@ msgstr "Justifique el cierre y registre la evaluación residual actualizada."
 
 #, python-brace-format
 msgid "Charge external return: {value0}"
-msgstr "Retorno externo de carga: {value0}"
+msgstr "Reclamar el retorno externo: {value0}"
 
 #, python-brace-format
 msgid "The user does not have permission {value0} in this scope."

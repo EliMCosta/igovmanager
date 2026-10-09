@@ -271,6 +271,8 @@ def test_report_csv_pdf_same_frozen_columns(grc_case, user_factory, tmp_path, se
     settings.MEDIA_ROOT = tmp_path
     report = report_for(grc_case, columns=["plan", "id", "owner"])
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer.first_name, reviewer.last_name = "Vera", "Lima"
+    reviewer.save()
     report = reports.submit_report(report, grc_case[0], reviewer)
     frozen = report.snapshot
     risk = grc_case[-1]
@@ -288,10 +290,11 @@ def test_report_csv_pdf_same_frozen_columns(grc_case, user_factory, tmp_path, se
     assert "Later change" not in text
     assert "Mitigation plan" in text
     assert report.snapshot["columns"] == ["plan", "id", "owner"] and "headers" not in report.snapshot
-    from core.forms import person_label
+    from core.forms import picker_label
 
+    # The PDF is evidence: it names who prepared and validated it with their login.
     compact = "".join(text.split())
-    for label in ("Prepared by", person_label(grc_case[0]), "Validated by", person_label(reviewer)):
+    for label in ("Prepared by", picker_label(grc_case[0]), "Validated by", "Vera Lima", reviewer.username):
         assert "".join(label.split()) in compact
 
 

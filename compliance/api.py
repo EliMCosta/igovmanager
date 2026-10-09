@@ -128,6 +128,7 @@ from compliance.services.findings import (
     create_external_finding,
     create_finding_action,
     decide_deadline_extension,
+    finding_settled,
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
@@ -1263,6 +1264,10 @@ class FindingViewSet(
             requested = serializer.validated_data.get(field, current)
             if current and requested != current:
                 raise ValidationError({field: gettext("Use an extension request to change this deadline.")})
+        # Nor is an action deadline set once the correction is verified (FindingForm freezes it too).
+        requested = serializer.validated_data.get("remediation_due_date", item.remediation_due_date)
+        if requested != item.remediation_due_date and (settled := finding_settled(item)):
+            raise ValidationError({"remediation_due_date": settled})
         risks = serializer.validated_data.get("risks")
         unit_id = item.program.unit_id
         from governance.services.institutional_risks import central_manager
