@@ -580,8 +580,7 @@ def audit_history_link(context, record, *related):
         return {"request": request, "url": ""}
     ids = [str(record.pk), *(str(item.pk) for items in related for item in items)]
     query = [("object", value) for value in ids]
-    if len(ids) == 1:
-        query.append(("type", record._meta.label_lower))
+    query.append(("type", record._meta.label_lower))
     return {"request": request, "url": f"{reverse('management:audit-list')}?{urlencode(query)}"}
 
 

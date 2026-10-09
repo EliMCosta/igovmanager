@@ -33,7 +33,7 @@
   {% if can_reassign %}<details class="mt-4">
     <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Reassign" %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'reassign' %}{% endscope_link %}">{% csrf_token %}
-      <label class="ui-label">{% translate "New Reviewer" %}
+      <label class="ui-label">{% translate "New reviewer" %}
         <select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for user in reviewers %}{% if user.pk != report.reviewer_id %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endif %}{% endfor %}</select>
       </label>
       <label class="ui-label">{% translate "Reason for reassignment" %}

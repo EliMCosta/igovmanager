@@ -541,7 +541,7 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
                 gettext("Approved planning or early authorization"),
                 planning_issue,
                 gettext(
-                    "Link the baseline to a compromise and approve the plan or register urgent authorization."
+                    "Link the baseline to a commitment and approve the plan or register urgent authorization."
                 ),
             )
         )

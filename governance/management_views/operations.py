@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import re
 from datetime import date
+from types import SimpleNamespace
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -798,12 +799,20 @@ def audit_list(request: HttpRequest) -> HttpResponse:
     object_ids = list(
         dict.fromkeys(value.strip()[:64] for value in request.GET.getlist("object") if value.strip())
     )[:MAX_HISTORY_OBJECTS]
-    object_type = request.GET.get("type", "").strip()[:100] if len(object_ids) == 1 else ""
+    named_type = request.GET.get("type", "").strip()[:100]
+    object_type = named_type if len(object_ids) == 1 else ""
     if object_ids:
         queryset = queryset.filter(object_id__in=object_ids)
         if object_type:
             queryset = queryset.filter(object_type=object_type)
-        record = f"{object_label(object_type)} {object_ids[0]}" if object_type else object_ids[0]
+        # The first record is the one the link was opened from.
+        first = SimpleNamespace(object_type=named_type, object_id=object_ids[0])
+        name = (
+            object_names([first]).get((named_type, object_ids[0]), object_ids[0])
+            if named_type
+            else object_ids[0]
+        )
+        record = f"{object_label(named_type)} {name}" if named_type else name
         if len(object_ids) > 1:
             record += f" +{len(object_ids) - 1}"
     if query:

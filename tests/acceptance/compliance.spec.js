@@ -302,7 +302,7 @@ test("external findings preserve records and independent response review", async
   await evidenceForm.locator('[name="url"]').fill("https://example.org/correction");
   await evidenceForm.getByRole("button", { name: "Add Evidence", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed and verified" }, "Conclude action");
-  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit new version");
+  await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit response");
   const extension = await mutate(page, "post", "finding-extensions/", { finding: findingId, kind: "RESPONSE", requested_due_date: day(15), justification: "Additional time for filing" }, 201);
   await session(page, "carla.conformidade");
   await page.goto(url);

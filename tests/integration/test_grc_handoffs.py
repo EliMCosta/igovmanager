@@ -584,3 +584,18 @@ def test_reviewer_without_finding_edit_links_only_the_decision_and_waits_for_the
 
     assert f"Waiting for {person_label(audit['owner'])}" in page.text
     assert re.search(r'<a href="[^"]*#finding-response">A response awaits review</a>', page.text)
+
+
+def test_finding_response_page_names_the_preparer_and_labels_the_first_version(client, audit):
+    from core.forms import person_label
+
+    finding, owner = audit["finding"], audit["owner"]
+    client.force_login(owner)
+    url = reverse("compliance:finding-detail", args=[finding.pk])
+    first = html.unescape(client.get(url).content.decode())
+    assert "Submit response</button>" in first and "Submit new version" not in first
+
+    submit_finding_response(finding, owner, response_text="Answer")
+    page = html.unescape(client.get(url).content.decode())
+    assert re.search(rf"Prepared by {re.escape(person_label(owner))} on ", page)
+    assert " ed " not in page

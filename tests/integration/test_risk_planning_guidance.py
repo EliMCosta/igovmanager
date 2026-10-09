@@ -395,7 +395,11 @@ def test_monitoring_update_of_a_closed_risk_is_offered_for_re_pointing(planning_
     (path,) = [path for path in planning_paths(manager, risk=risk) if path.url and path.url.startswith(edit)]
     assert closed.code in path and "closed" in path
     client.force_login(manager)
-    assert client.get(path.url).context["form"]["linked_risk"].value() == str(risk.pk)
+    form = client.get(path.url).context["form"]
+    assert form["linked_risk"].value() == str(risk.pk)
+    # The report described the previous risk; the same risk keeps it.
+    assert form["narrative"].value() == "" and form["evidence_url"].value() == ""
+    assert client.get(edit).context["form"]["narrative"].value() == "Reported the risk before it closed."
     m.GovernanceRisk.objects.filter(pk=closed.pk).update(status=m.RiskStatus.OPEN)
     assert not any(url.startswith(edit) for url in _urls(planning_paths(manager, risk=risk)))
 

@@ -223,3 +223,23 @@ def test_audit_trail_finds_grc_records_by_code_or_title_and_reads_as_cards(clien
     html = response.content.decode()
     assert "operational-table operational-table--wide" in html
     assert 'data-label="Actor"' in html and 'data-label="Action"' in html
+
+
+def test_link_controls_audit_action_is_translated():
+    from django.utils.translation import override
+
+    with override("pt-br"):
+        assert action_label("WORKFLOW_LINK_CONTROLS") == "Controles vinculados"
+    assert action_label("WORKFLOW_LINK_CONTROLS") == "Controls linked"
+
+
+def test_audit_summary_resolves_the_record_name_for_several_ids(client, unit, user_factory):
+    auditor = user_factory(role=Role.AUDITOR)
+    supplier = Supplier.objects.create(legal_name="Summary Supplier")
+    client.force_login(auditor)
+    response = client.get(
+        reverse("management:audit-list"),
+        {"object": [str(supplier.pk), str(uuid.uuid4())], "type": "governance.supplier"},
+    )
+    html = response.content.decode()
+    assert "Summary Supplier" in html and f"{supplier.pk} +1" not in html and "+1" in html

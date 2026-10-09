@@ -179,7 +179,7 @@
     {% module_link "management:change-reassign" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-reassign' change.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-4 items-end">
       {% csrf_token %}
       <div class="col-span-12 lg:col-span-4">
-        <label class="ui-label">{% translate "New Reviewer" %}<select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label>
+        <label class="ui-label">{% translate "New reviewer" %}<select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label>
       </div>
       <div class="col-span-12 lg:col-span-6">
         <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="2" minlength="3" required></textarea></label>

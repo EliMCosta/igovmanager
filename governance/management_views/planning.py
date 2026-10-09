@@ -2376,6 +2376,11 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
         if not form.is_bound:
             _prefill_visible(form, request, ("linked_risk",))
+            if item is not None and str(form.initial.get("linked_risk") or item.linked_risk_id) != str(
+                item.linked_risk_id
+            ):
+                # The period report and evidence described the previous corporate risk.
+                form.initial.update({"narrative": "", "evidence_url": ""})
     form.fields[target_field].queryset = monitoring_targets(
         period, kind, request.user, editable_only=True, action=permission_action
     )

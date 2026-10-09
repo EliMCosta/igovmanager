@@ -298,7 +298,7 @@ async function externalAudit() {
       await page.goto(externalFindingURL);
       await fields({ response_text: 'Management acknowledges the need and assigned formalizing the schedule to Diego, within the recorded deadline. The action remains in progress and will have its own proof.' });
       await shot("Submit a formal response to the finding", "Diego records the institutional position and correction commitment. The response distinguishes a commitment from a completed action.");
-      await button('Submit new version').click();
+      await button('Submit response').click();
       await as('carla');
       await page.reload();
       await button('Approve reply').click();

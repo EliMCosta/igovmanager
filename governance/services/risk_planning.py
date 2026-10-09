@@ -43,7 +43,7 @@ def _provenance(risk, action_ids):
             if state == "APPROVED"
             else gettext("via monitoring update %(period)s — cancelled period")
             if state == "CANCELLED"
-            else gettext("via monitoring update %(period)s — provisional")
+            else gettext("via monitoring update %(period)s — provisional until that period is approved")
         )
         result[update.risk.action_id].append(label % {"period": _period_label(update.period)})
     return result

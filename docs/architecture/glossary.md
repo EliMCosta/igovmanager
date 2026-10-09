@@ -103,6 +103,7 @@ English source strings were machine-translated and are full of false friends (fo
 | Merge | Fundir / Combinar | Combinar | Consolidate need-triage records into one; not "Blend". |
 | Goal | Meta | Meta | A `PlanningGoal`; distinct from a "target date" or KPI/KR target value. |
 | Disposition | Encaminhamento | Derivación | The routing decision recorded for a planning need (`PlanningNeedDisposition`). |
+| Finding disposition | Destinação | Destino | The handling outcome recorded for a finding (`Finding dispositions` in the UI); not the planning need "Disposition" (Encaminhamento). |
 | Demand | Demanda | Demanda | A `PlanningDemand` of the continuing inventory; never "Need", which is reserved for the ICT need of a cycle. |
 | Personnel plan | Plano de gestão de pessoas | Plan de gestión de personas | The personnel actions of a plan revision and their spreadsheet. |
 | Retry | Repetir | Reintentar | `BackgroundJob`/`JobStatus.RETRY` state. |

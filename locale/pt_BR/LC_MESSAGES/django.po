@@ -2603,7 +2603,7 @@ msgid "Approved planning or early authorization"
 msgstr "Planejamento aprovado ou início urgente autorizado"
 
 msgid ""
-"Link the baseline to a compromise and approve the plan or register urgent "
+"Link the baseline to a commitment and approve the plan or register urgent "
 "authorization."
 msgstr ""
 "Vincule a linha de base a um compromisso e aprove o plano ou registre "
@@ -3336,7 +3336,7 @@ msgstr[0] "Avaliação agendada para %(count)s controle."
 msgstr[1] "Avaliações agendadas para %(count)s controles."
 
 msgid "Baseline activated. The review has become immutable."
-msgstr "Linha de base ativado. A revisão tornou-se imutável."
+msgstr "Linha de base ativada. A revisão tornou-se imutável."
 
 msgid "Active baseline controls are immutable."
 msgstr "Controles de linha de base ativa são imutáveis."
@@ -14539,7 +14539,7 @@ msgstr "O plano está fora do seu acesso."
 msgid "The commitment has no baseline."
 msgstr "O compromisso não possui linha de base."
 
-msgid "The compromise is beyond your access."
+msgid "The commitment is beyond your access."
 msgstr "O compromisso está fora do seu acesso."
 
 msgid "An analysis cannot change action or period."
@@ -26678,7 +26678,7 @@ msgstr "Confirma a aprovação deste item?"
 msgid "Confirm Return"
 msgstr "Confirmar devolução"
 
-msgid "New Reviewer"
+msgid "New reviewer"
 msgstr "Novo revisor"
 
 msgid "Reason for reassignment"
@@ -52625,8 +52625,8 @@ msgid "via monitoring update %(period)s"
 msgstr "pela atualização de acompanhamento %(period)s"
 
 #, python-format
-msgid "via monitoring update %(period)s — provisional"
-msgstr "pela atualização de acompanhamento %(period)s — provisória"
+msgid "via monitoring update %(period)s — provisional until that period is approved"
+msgstr "pela atualização de acompanhamento %(period)s — provisória até a aprovação desse período"
 
 #, python-format
 msgid "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
@@ -53508,3 +53508,22 @@ msgstr "Este registro não precisa de solicitação de cobertura de planejamento
 
 msgid "findings"
 msgstr "achados"
+
+#, python-format
+msgid "Prepared by %(person)s on %(date)s"
+msgstr "Preparada por %(person)s em %(date)s"
+
+#, python-format
+msgid "Submitted by %(person)s on %(date)s"
+msgstr "Enviada por %(person)s em %(date)s"
+
+#, python-format
+msgid "· approved by %(person)s on %(date)s"
+msgstr "· aprovada por %(person)s em %(date)s"
+
+msgid "Submit response"
+msgstr "Enviar resposta"
+
+msgctxt "audit action"
+msgid "Controls linked"
+msgstr "Controles vinculados"

@@ -759,7 +759,7 @@ class AssessmentReassignForm(forms.Form):
             )
             eligible = can_review_program
             conflicts = {person for executor, _, submitter in rows for person in (executor, submitter)}
-            self.fields["person"].label = gettext_lazy("New Reviewer")
+            self.fields["person"].label = gettext_lazy("New reviewer")
         conflicts.add(getattr(assessment, f"{field}_id"))
         # ponytail: one permission check per candidate; fine for a unit's eligible people.
         self.fields["person"].queryset = candidates.filter(

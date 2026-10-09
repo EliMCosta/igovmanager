@@ -2634,7 +2634,7 @@ msgid "Approved planning or early authorization"
 msgstr "Planificación aprobada o autorización temprana"
 
 msgid ""
-"Link the baseline to a compromise and approve the plan or register urgent "
+"Link the baseline to a commitment and approve the plan or register urgent "
 "authorization."
 msgstr ""
 "Vincular la base de referencia a un compromiso y aprobar el plan o registrar "
@@ -14759,7 +14759,7 @@ msgstr "El plan está fuera de su alcance."
 msgid "The commitment has no baseline."
 msgstr "El compromiso no tiene línea de referencia."
 
-msgid "The compromise is beyond your access."
+msgid "The commitment is beyond your access."
 msgstr "El compromiso está más allá de tu acceso."
 
 msgid "An analysis cannot change action or period."
@@ -26999,7 +26999,7 @@ msgstr "¿Usted confirma la aprobación de este artículo?"
 msgid "Confirm Return"
 msgstr "Confirmación"
 
-msgid "New Reviewer"
+msgid "New reviewer"
 msgstr "Nuevo revisor"
 
 msgid "Reason for reassignment"
@@ -53035,8 +53035,8 @@ msgid "via monitoring update %(period)s"
 msgstr "mediante la actualización de seguimiento %(period)s"
 
 #, python-format
-msgid "via monitoring update %(period)s — provisional"
-msgstr "mediante la actualización de seguimiento %(period)s — provisional"
+msgid "via monitoring update %(period)s — provisional until that period is approved"
+msgstr "mediante la actualización de seguimiento %(period)s — provisional hasta la aprobación de ese período"
 
 #, python-format
 msgid "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
@@ -53918,3 +53918,22 @@ msgstr "Este registro no necesita una solicitud de cobertura de planificación."
 
 msgid "findings"
 msgstr "hallazgos"
+
+#, python-format
+msgid "Prepared by %(person)s on %(date)s"
+msgstr "Preparada por %(person)s el %(date)s"
+
+#, python-format
+msgid "Submitted by %(person)s on %(date)s"
+msgstr "Presentada por %(person)s el %(date)s"
+
+#, python-format
+msgid "· approved by %(person)s on %(date)s"
+msgstr "· aprobada por %(person)s el %(date)s"
+
+msgid "Submit response"
+msgstr "Enviar respuesta"
+
+msgctxt "audit action"
+msgid "Controls linked"
+msgstr "Controles vinculados"

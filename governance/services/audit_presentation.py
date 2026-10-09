@@ -26,6 +26,7 @@ ACTION_LABELS = {
     "M2M_ADD": pgettext_lazy("audit action", "Link added"),
     "M2M_REMOVE": pgettext_lazy("audit action", "Link removed"),
     "M2M_CLEAR": pgettext_lazy("audit action", "Links cleared"),
+    "WORKFLOW_LINK_CONTROLS": pgettext_lazy("audit action", "Controls linked"),
     "WORKFLOW_ACTION_IN_PROGRESS": pgettext_lazy("audit action", "Started"),
     "WORKFLOW_EXTENSION_REQUEST": pgettext_lazy("audit action", "Extension requested"),
     "WORKFLOW_EXTENSION_APPROVE": pgettext_lazy("audit action", "Extension approved"),

@@ -53,7 +53,7 @@
           <form method="post" action="{% scope_link %}{{ reassign_url }}{% endscope_link %}" class="workflow-popover">
             {% csrf_token %}
             {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
-          <label class="ui-label">{% translate "New Reviewer" %}
+          <label class="ui-label">{% translate "New reviewer" %}
             <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
               {% for reviewer in workflow.reviewer_choices %}

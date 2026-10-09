@@ -16,7 +16,8 @@ def test_breadcrumb_returns_to_the_filtered_list(client, user_factory):
     detail = client.get(reverse("management:supplier-detail", args=[supplier.pk]))
     crumbs = detail.context["management_navigation"]["breadcrumbs"]
     [crumb] = [crumb for crumb in crumbs if crumb.get("url", "").startswith(list_url)]
-    assert crumb["url"] == f"{list_url}?q=Acme&status=ACTIVE"
+    # The search text is not remembered; the filters are.
+    assert crumb["url"] == f"{list_url}?status=ACTIVE"
 
     client.get(list_url)
     detail = client.get(reverse("management:supplier-detail", args=[supplier.pk]))

@@ -163,7 +163,7 @@ class PlanningActionAccessMixin:
             not scoped_planning_cycles(self.request.user).filter(pk=revision.plan.cycle_id).exists()
             or not visible_actions(revision, self.request.user).filter(pk=action_item.pk).exists()
         ):
-            raise serializers.ValidationError(gettext("The compromise is beyond your access."))
+            raise serializers.ValidationError(gettext("The commitment is beyond your access."))
 
 
 class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):

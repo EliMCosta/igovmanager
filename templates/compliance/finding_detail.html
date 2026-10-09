@@ -125,7 +125,7 @@
     <section class="panel">
       <h2 class="text-base" id="finding-response">{% translate "3. Audit response" %}</h2>
       <p>{% translate "The response goes through preparation, review and a recorded delivery. Sending it does not change the finding or the origin evaluation." %}</p>
-      {% if can_submit_response %}{% module_link "compliance:finding-response-submit" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-response-submit' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_form %}<button class="ui-button ui-button-primary">{% translate "Submit new version" %}</button></form>{% endmodule_link %}
+      {% if can_submit_response %}{% module_link "compliance:finding-response-submit" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-response-submit' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_form %}<button class="ui-button ui-button-primary">{% if finding.responses.all %}{% translate "Submit new version" %}{% else %}{% translate "Submit response" %}{% endif %}</button></form>{% endmodule_link %}
       <hr>
         {% endif %}
       {% for response in finding.responses.all|semver_order %}
@@ -134,7 +134,7 @@
           <strong>{% translate "Version" %} {{ response.revision }}</strong><span>{{ response.get_status_display }}</span>
         </div>
         <p class="mt-2 detail-prose">{{ response.response_text }}</p>
-        <p class="text-sm">{% translate "Prepared by" %} {{ response.prepared_by }} {% translate "ed" %} {{ response.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+        <p class="text-sm">{% blocktranslate with person=response.prepared_by|person_label date=response.created_at|date:"SHORT_DATETIME_FORMAT" %}Prepared by {{ person }} on {{ date }}{% endblocktranslate %}</p>
         {% if response.reviewed_by %}
         <p>
           <strong>{% translate "Review by" %} {{ response.reviewed_by|person_label }}</strong> · {{ response.reviewed_at|date:"SHORT_DATETIME_FORMAT" }}: {{ response.review_notes|default:_("Approved without observations.") }}</p>

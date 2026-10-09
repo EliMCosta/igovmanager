@@ -983,8 +983,8 @@ def _remember_list_query(request, url_name: str) -> None:
         return
     params = request.GET.copy()
     # The analysis scope travels separately (scope_link adds it to every link); the page number
-    # is not worth restoring once records change.
-    for key in [key for key in params if key.startswith("scope_") or key == "page"]:
+    # and the search text are not worth restoring once records change.
+    for key in [key for key in params if key.startswith("scope_") or key in ("page", "q")]:
         params.pop(key)
     query = params.urlencode()
     entry = {"query": query, "scope": _scope_signature(request)}
