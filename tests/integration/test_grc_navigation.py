@@ -52,6 +52,24 @@ def test_compliance_dashboard_is_the_first_tab_and_counts_my_decisions(client, u
     assert f'href="{reverse("compliance:decision-list")}' in response.content.decode()
 
 
+def test_dashboard_decision_card_opens_its_decisions_from_the_institutional_tab(
+    client, user_factory, requested
+):
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
+    institutional = reverse("compliance:dashboard") + "?scope_unit=all&scope_content=institutional"
+
+    html = client.get(institutional).content.decode()
+
+    # The waiting exception is local: the card keeps the local tab whatever tab the dashboard shows.
+    href = (
+        re.search(r'class="metric-value-link" href="([^"]*decisions/[^"]*)"', html)
+        .group(1)
+        .replace("&amp;", "&")
+    )
+    assert "scope_content=local" in href and "scope_content=institutional" not in href
+    assert client.get(href).context["total"] == 1
+
+
 def test_exception_list_focuses_and_links_the_decision(client, user_factory, requested):
     manager, assessment, waiting = requested
     expiring = _exception(assessment, manager, days=10, status=ExceptionStatus.APPROVED)

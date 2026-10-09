@@ -265,8 +265,12 @@ def test_overview_and_compliance_dashboard_report_the_same_posture(client, unit,
     assert [row["count"] for row in overview["institutional_context"]] == [1]
     tabs = dashboard["analysis"]["tabs"]
     assert [(tab["count"], tab["active"]) for tab in tabs] == [(1, True), (1, False)]
-    institutional = client.get(tabs[1]["url"]).context["compliance_dashboard"]
-    assert [institutional[key] for key in keys] == [1, 1, 0, 0]
+    institutional = client.get(tabs[1]["url"])
+    assert [institutional.context["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
+    # The tabs sit under the heading and the local navigation, as on the other partitioned pages.
+    html = institutional.content.decode()
+    assert html.index("<h1>") < html.index('aria-label="Information coverage"')
+    assert html.count('aria-label="Information coverage"') == 1
 
 
 @pytest.mark.django_db

@@ -9,6 +9,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_analysis_tabs.html" %}
 
 {% if decision_count is not None %}
 <div class="grid grid-cols-12 gap-4 mb-4">
@@ -26,3 +27,4 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
+{% block analysis_tabs %}{% endblock %}

@@ -125,9 +125,9 @@ def decision_count(sources, route, **params) -> tuple[int, str]:
             institutional=Count("pk", filter=Q(**{f"{field}__isnull": True})),
         )
         local, institutional = local + counts["local"], institutional + counts["institutional"]
+    # Explicit content too, so the link never inherits the other tab from the page it is on.
     params["scope_unit"] = "all"
-    if not local and institutional:
-        params["scope_content"] = "institutional"
+    params["scope_content"] = "institutional" if institutional and not local else "local"
     return local + institutional, f"{reverse(route)}?{urlencode(params)}"
 
 
