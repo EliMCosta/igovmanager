@@ -1315,22 +1315,11 @@ def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def baseline_planning_request(request: HttpRequest, pk) -> HttpResponse:
-    from core.forms import person_label
-    from governance.services.risk_planning import request_planning_coverage
+    from governance.services.risk_planning import flash_coverage_request
 
     baseline = get_object_or_404(BaselineRevision.objects.select_related("program"), pk=pk)
     ensure_program_access(request.user, baseline.program)
-    try:
-        managers = request_planning_coverage(request.user, baseline=baseline)
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
-    else:
-        messages.success(
-            request,
-            gettext("Coverage requested from: {value0}.").format(
-                value0=", ".join(person_label(user) for user in managers)
-            ),
-        )
+    flash_coverage_request(request, baseline=baseline)
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 

@@ -166,6 +166,21 @@ def can_request_coverage(actor, paths, *, risk=None, baseline=None):
     return allowed and planning_managers(actor, unit_id).exists()
 
 
+def _request_offered(actor, risk, baseline):
+    """The page's own rule: the "Ask" entry is shown for this record."""
+    if risk:
+        return bool(coverage(risk, actor)["request_url"])
+    from compliance.models import BaselineState
+    from compliance.services.programs import baseline_readiness
+
+    references = pdca.baseline_references(baseline, actor)
+    readiness = baseline_readiness(baseline) if baseline.state == BaselineState.DRAFT else []
+    planning = next((item for item in readiness if item["key"] == "planning"), None)
+    if references and not (planning and not planning["ready"]):
+        return False
+    return can_request_coverage(actor, planning_paths(actor, baseline=baseline), baseline=baseline)
+
+
 def request_planning_coverage(actor, *, risk=None, baseline=None):
     """The record's owner or manager asks the unit's planning managers to provide planning coverage."""
     from django.core.exceptions import PermissionDenied
@@ -178,6 +193,8 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
     unit_id, allowed = _coverage_subject(actor, risk, baseline)
     if not allowed:
         raise PermissionDenied
+    if not _request_offered(actor, risk, baseline):
+        raise ValidationError(gettext("This record needs no planning coverage request."))
     managers = list(planning_managers(actor, unit_id))
     if not managers:
         raise ValidationError(gettext("No planning manager of this unit can be asked."))
@@ -453,3 +470,22 @@ def coverage(risk, actor):
         "paths": paths,
         "can_refer": bool(not new and can_refer(actor, risk, "source_risk")),
     }
+
+
+def flash_coverage_request(request, *, risk=None, baseline=None):
+    """Ask for coverage on behalf of the signed-in user and flash who was notified, or why not."""
+    from django.contrib import messages
+
+    from core.forms import person_label
+
+    try:
+        managers = request_planning_coverage(request.user, risk=risk, baseline=baseline)
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(
+            request,
+            gettext("Coverage requested from: {value0}.").format(
+                value0=", ".join(person_label(user) for user in managers)
+            ),
+        )

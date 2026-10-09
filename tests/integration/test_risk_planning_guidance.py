@@ -665,9 +665,34 @@ def test_risk_owner_asks_each_planning_manager_once_a_day(planning_case, client,
 def test_coverage_request_is_refused_to_who_cannot_act_on_the_record(planning_case, client, user_factory):
     manager, *_, need, _, _ = planning_case
     risk = create_risk(need.unit, manager)
-    outsider = user_factory()
-    client.force_login(outsider)
-    assert client.post(reverse("management:risk-planning-request", args=[risk.pk])).status_code in (403, 404)
+    # Sees the risk (reads it in its unit) but neither owns it nor holds the update grant.
+    role = AccessRole.objects.create(code="RISK_READER_ONLY", name="Risk reader")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                c
+                for c in granular_codes_for_capability(CapabilityCode.GOVERNANCE_MANAGE)
+                if c.endswith(".read")
+            ]
+        )
+    )
+    reader = user_factory(role=role, unit=need.unit)
+    client.force_login(reader)
+    assert client.post(reverse("management:risk-planning-request", args=[risk.pk])).status_code == 403
+
+
+def test_coverage_request_is_refused_when_the_record_needs_none(planning_case, client, user_factory):
+    from core.models import Notification
+
+    manager, approver, _, _, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    action.governance_risks.add(risk)
+    approve(revision, manager, approver)
+    assert coverage(risk, reader)["state"] == "AUTHORIZED"
+    client.force_login(reader)
+    client.post(reverse("management:risk-planning-request", args=[risk.pk]))
+    assert not Notification.objects.filter(dedup_key__startswith="planning-coverage-request:").exists()
 
 
 def test_baseline_manager_asks_planning_for_coverage(planning_case, catalog_factory, client, user_factory):

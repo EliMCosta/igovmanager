@@ -616,20 +616,9 @@ def risk_acceptance_return(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def risk_planning_request(request: HttpRequest, pk) -> HttpResponse:
-    from core.forms import person_label
     from governance.services.institutional_risks import visible_risks
-    from governance.services.risk_planning import request_planning_coverage
+    from governance.services.risk_planning import flash_coverage_request
 
     risk = get_object_or_404(visible_risks(request.user), pk=pk)
-    try:
-        managers = request_planning_coverage(request.user, risk=risk)
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
-    else:
-        messages.success(
-            request,
-            gettext("Coverage requested from: {value0}.").format(
-                value0=", ".join(person_label(user) for user in managers)
-            ),
-        )
+    flash_coverage_request(request, risk=risk)
     return redirect("management:risk-detail", pk=risk.pk)

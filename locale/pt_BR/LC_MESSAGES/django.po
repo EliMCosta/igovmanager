@@ -44987,8 +44987,8 @@ msgid "Treatment plan and linked tasks. Verify the resulting source record and i
 msgstr "Plano de tratamento e tarefas vinculadas. Verifique o registro de origem resultante e sua evidência registrada."
 
 msgctxt "process reference"
-msgid "Institutionalize eligible risks and send the treatment to the external authority with protocol, expected response date and current treatment evidence."
-msgstr "Institucionalize os riscos elegíveis e envie o tratamento à autoridade externa com protocolo, data de resposta prevista e evidência atual do tratamento."
+msgid "Institutionalize eligible risks and send the treatment to the external authority with protocol and expected response date; the unit's other risk managers are notified."
+msgstr "Institucionalize os riscos elegíveis e envie o tratamento à autoridade externa com protocolo e data de resposta prevista; os demais gestores de riscos da unidade são notificados."
 
 msgctxt "process reference"
 msgid "Institutional risk and treatment evidence"
@@ -53502,3 +53502,6 @@ msgstr "Retorno externo a registrar: {value0}"
 #, python-brace-format
 msgid "Sent on {value0}; return expected by {value1}."
 msgstr "Enviado em {value0}; retorno esperado até {value1}."
+
+msgid "This record needs no planning coverage request."
+msgstr "Este registro não precisa de solicitação de cobertura de planejamento."
