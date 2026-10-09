@@ -263,7 +263,7 @@ async function externalAudit() {
       await expect(link('Review the answer')).toBeVisible();
       await shot("Open the review from the pending list", "Carla checks next steps, owners and deadlines and opens the response for independent review.");
       await link('Review the answer').click();
-      await button('Approve').click();
+      await button('Approve reply').click();
       await fields({ delivery_reference: 'PROTO-DEMO-DIL-001' });
       await shot("Record the external submission of the approved response", "Carla records a fictitious filing reference after approval. The system records the institutional submission without sending the response automatically.");
       await button('Register external upload').click();
@@ -315,7 +315,7 @@ async function externalAudit() {
       await as('hugo');
       await page.goto(diligenceURL);
       await expect(button('Register Document')).toHaveCount(0);
-      await expect(button('Approve')).toHaveCount(0);
+      await expect(button('Approve reply')).toHaveCount(0);
 
 state.auditURL=auditURL; state.externalFindingURL=externalFindingURL;
 }
