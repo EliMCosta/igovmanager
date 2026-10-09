@@ -26,6 +26,10 @@ def _pending_task(item, finding):
 
 @transaction.atomic
 def create_pending(finding, actor):
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     item, created = FindingDisposition.objects.get_or_create(finding=finding)
     if created and finding.owner_id:
         item.task = _pending_task(item, finding)
@@ -52,6 +56,10 @@ def refresh_pending(finding):
 def decide_disposition(
     finding, actor, *, decision, rationale, owner=None, due_date=None, title="", action=None
 ):
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     if not can_create_finding_action(actor, finding):
         raise PermissionDenied
     if decision == "REPLAN" and not can_manage_program(

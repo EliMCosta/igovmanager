@@ -139,6 +139,10 @@ def create_external_audit_diligence(
     response_due_date,
     owner,
 ) -> ExternalAuditDiligence:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     engagement = (
         ExternalAuditEngagement.objects.select_for_update(of=("self",))
         .select_related("program")
@@ -177,6 +181,10 @@ def create_external_audit_diligence(
 def reassign_diligence(
     diligence: ExternalAuditDiligence, actor, owner, *, reason: str
 ) -> ExternalAuditDiligence:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     diligence = (
         ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program")
@@ -483,6 +491,10 @@ def close_diligence(
     *,
     notes: str,
 ) -> ExternalAuditDiligence:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     diligence = (
         ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program")

@@ -1250,6 +1250,10 @@ class FindingViewSet(
 
     @transaction.atomic
     def perform_update(self, serializer):
+        from work.project_services import lock_graph
+
+        # Graph before the finding row, as the response and extension decisions take them.
+        lock_graph()
         item = ComplianceFinding.objects.select_for_update().get(pk=self.get_object().pk)
         serializer.instance = item
         if not can_edit_finding(self.request.user, item):

@@ -3529,7 +3529,11 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     previous_owner_id = finding.owner_id
     form = FindingForm(request.POST or None, instance=finding, program=finding.program)
     if request.method == "POST" and form.is_valid():
+        from work.project_services import lock_graph
+
         with transaction.atomic():
+            # Graph before the finding row, as the response and extension decisions take them.
+            lock_graph()
             form.save()
             refresh_pending(form.instance)
             announce_finding_owner(

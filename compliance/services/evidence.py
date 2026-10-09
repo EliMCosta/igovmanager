@@ -394,6 +394,10 @@ def create_action_evidence(
     upload=None,
     url: str = "",
 ) -> EvidenceArtifact:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     action = (
         FindingAction.objects.select_for_update(of=("self",))
         .select_related("finding__program", "finding__owner", "owner")
@@ -437,6 +441,10 @@ def create_action_evidence(
 
 @transaction.atomic
 def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     evidence = (
         EvidenceArtifact.objects.select_for_update(of=("self",))
         .select_related("finding_action__finding__program", "finding_action__finding__owner")

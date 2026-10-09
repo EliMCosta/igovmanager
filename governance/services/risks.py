@@ -352,12 +352,20 @@ def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
     stranded once the appetite was raised or the external decision took over.
     """
     from governance.services.grc_work import finish_task
+    from work.models import TERMINAL_TASK_STATUSES, Task
 
-    if acceptance_awaits_decision(risk):
-        # The latest assessment keys the notice: the deciders hear once, not daily.
-        _sync_acceptance_decision(risk, None, previous=None, reopened_by=risk.assessments.first())
-    else:
-        finish_task(risk, cancelled=True)
+    # Act only on a change: opening or closing takes the global task-graph lock until commit.
+    is_open = (
+        Task.objects.filter(source_key=f"{risk._meta.label_lower}:{risk.pk}:grc-pending")
+        .exclude(status__in=TERMINAL_TASK_STATUSES)
+        .exists()
+    )
+    if acceptance_awaits_decision(risk) != is_open:
+        if is_open:
+            finish_task(risk, cancelled=True)
+        else:
+            # The latest assessment keys the notice: the deciders hear once, not daily.
+            _sync_acceptance_decision(risk, None, previous=None, reopened_by=risk.assessments.first())
 
 
 def _accepted_by(risk: GovernanceRisk) -> set:

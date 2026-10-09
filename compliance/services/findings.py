@@ -93,6 +93,10 @@ def sync_owner_task(finding: ComplianceFinding, actor) -> None:
 
 @transaction.atomic
 def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFinding:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
     )
@@ -215,6 +219,10 @@ def create_external_finding(
     remediation_due_date=None,
     related_controls=(),
 ) -> ComplianceFinding:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     report = (
         ExternalAuditReport.objects.select_for_update(of=("self",))
         .select_related("engagement", "program")
@@ -276,6 +284,10 @@ def create_finding_action(
     owner,
     due_date,
 ) -> FindingAction:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
     )
@@ -309,6 +321,10 @@ def create_finding_action(
 
 @transaction.atomic
 def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -> ComplianceFinding:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     # Findings have no terminal state: the owner stays editable for their whole life (finding_edit).
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
@@ -358,6 +374,10 @@ def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, re
 
 @transaction.atomic
 def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str) -> FindingAction:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     action = (
         FindingAction.objects.select_for_update(of=("self",))
         .select_related("finding__program")
@@ -398,6 +418,10 @@ def edit_finding_action(
     owner,
     due_date,
 ) -> FindingAction:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     action = (
         FindingAction.objects.select_for_update(of=("self",))
         .select_related("finding__program", "owner")
@@ -420,6 +444,10 @@ def edit_finding_action(
 
 @transaction.atomic
 def cancel_finding_action(action: FindingAction, actor, *, reason: str) -> FindingAction:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     action = (
         FindingAction.objects.select_for_update(of=("self",))
         .select_related("finding__program", "finding__owner", "owner")
@@ -446,6 +474,10 @@ def transition_finding_action(
     *,
     completion_notes: str = "",
 ) -> FindingAction:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     action = (
         FindingAction.objects.select_for_update(of=("self",))
         .select_related("finding__program", "finding__owner", "owner")
@@ -885,6 +917,10 @@ def finding_verifications(findings) -> dict:
 
 @transaction.atomic
 def link_finding_controls(finding: ComplianceFinding, actor, controls) -> ComplianceFinding:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as every compliance write on these records takes them.
+    lock_graph()
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
     )

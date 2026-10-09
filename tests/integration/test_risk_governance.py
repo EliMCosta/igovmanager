@@ -618,3 +618,22 @@ def test_daily_review_opens_the_acceptance_task_of_legacy_risks_and_closes_clear
     schedule_risk_reviews()
     task.refresh_from_db()
     assert task.status == "CANCELLED"
+
+
+@pytest.mark.django_db
+def test_daily_review_takes_no_task_graph_lock_when_no_acceptance_task_changes(
+    unit, user_factory, monkeypatch
+):
+    from governance.services.risks import schedule_risk_reviews
+    from work import project_services
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    _accepted_above_appetite(unit, owner)  # Its task is already open.
+    create_risk(unit, owner, code="R-LOW", response=RiskResponse.ACCEPT)  # Within appetite: no task.
+    locks = []
+    # The graph lock is global until commit: an unchanged daily run must not take it.
+    monkeypatch.setattr(project_services, "lock_graph", lambda: locks.append(True))
+
+    schedule_risk_reviews()
+    assert locks == []

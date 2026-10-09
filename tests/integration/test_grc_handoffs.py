@@ -16,6 +16,7 @@ from compliance.services.diligences import (
     create_external_audit_diligence,
     create_external_audit_engagement,
     decide_diligence_extension,
+    reassign_diligence,
     request_diligence_extension,
     review_diligence_response,
     send_diligence_response,
@@ -204,23 +205,43 @@ def test_an_extension_request_overtaken_by_a_new_deadline_can_still_be_rejected(
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_finding_and_diligence_decisions_lock_the_task_graph_before_the_audit_trail(audit):
-    from tests.support.lock_order import graph_before_audit
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
 
     second_line, owner, diligence = audit["second_line"], audit["owner"], audit["diligence"]
+    finding = audit["finding"]
     # Each of these writes audited rows and syncs a task: transition_task takes graph, then audit.
-    with graph_before_audit():
-        response = submit_finding_response(audit["finding"], owner, response_text="Answer")
+    # Writers of the same finding, action or diligence rows take the graph first as well, or a
+    # decision (graph, then rows) and an edit of that record (rows, then graph) deadlock.
+    with (
+        graph_before_audit(),
+        advisory_lock_before_rows("compliance_compliancefinding", GRAPH_LOCK),
+        advisory_lock_before_rows("compliance_findingaction", GRAPH_LOCK),
+        advisory_lock_before_rows("compliance_externalauditdiligence", GRAPH_LOCK),
+    ):
+        response = submit_finding_response(finding, owner, response_text="Answer")
         review_finding_response(response, second_line, approve=False, notes="Not enough.")
         extension = _request_finding_extension(audit)[0]
         decide_deadline_extension(extension, second_line, approve=False, notes="Not now.")
+        action = create_finding_action(
+            finding=finding,
+            actor=owner,
+            title="Fix",
+            description="Fix the control",
+            owner=owner,
+            due_date=timezone.localdate() + timedelta(days=10),
+        )
+        transition_finding_action(action, owner, "IN_PROGRESS")
+        reassign_finding(finding, second_line, owner, reason="Confirmed owner.")
         create_diligence_artifact(
             diligence=diligence, actor=owner, direction="RESPONSE", title="Log", url="https://example.org/log"
         )
+        reassign_diligence(diligence, second_line, owner, reason="Confirmed owner.")
         extension = _request_diligence_extension(audit)[0]
         decide_diligence_extension(extension, second_line, approve=False, notes="Not now.")
         response = submit_diligence_response(diligence, owner, response_text="Answer")
         review_diligence_response(response, second_line, approve=True)
         send_diligence_response(response, second_line, delivery_reference="P-1")
+        close_diligence(diligence, second_line, notes="Delivery confirmed.")
 
 
 def test_diligence_owner_task_waits_while_the_second_line_reviews(audit):
