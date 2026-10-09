@@ -166,19 +166,29 @@ def can_request_coverage(actor, paths, *, risk=None, baseline=None):
     return allowed and planning_managers(actor, unit_id).exists()
 
 
+def baseline_planning(user, baseline):
+    """(readiness, references, planning item, paths) of a baseline's planning panel.
+
+    Paths (and so the "Ask" entry) are built only when no commitment covers it or its planning
+    readiness item is not ready.
+    """
+    from compliance.models import BaselineState
+    from compliance.services.programs import baseline_readiness
+
+    readiness = baseline_readiness(baseline) if baseline.state == BaselineState.DRAFT else []
+    references = pdca.baseline_references(baseline, user)
+    planning_item = next((item for item in readiness if item["key"] == "planning"), None)
+    paths = []
+    if not references or (planning_item and not planning_item["ready"]):
+        paths = planning_paths(user, baseline=baseline)
+    return readiness, references, planning_item, paths
+
+
 def _request_offered(actor, risk, baseline):
     """The page's own rule: the "Ask" entry is shown for this record."""
     if risk:
         return bool(coverage(risk, actor)["request_url"])
-    from compliance.models import BaselineState
-    from compliance.services.programs import baseline_readiness
-
-    references = pdca.baseline_references(baseline, actor)
-    readiness = baseline_readiness(baseline) if baseline.state == BaselineState.DRAFT else []
-    planning = next((item for item in readiness if item["key"] == "planning"), None)
-    if references and not (planning and not planning["ready"]):
-        return False
-    return can_request_coverage(actor, planning_paths(actor, baseline=baseline), baseline=baseline)
+    return can_request_coverage(actor, baseline_planning(actor, baseline)[3], baseline=baseline)
 
 
 def request_planning_coverage(actor, *, risk=None, baseline=None):

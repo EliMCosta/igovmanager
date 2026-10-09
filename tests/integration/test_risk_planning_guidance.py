@@ -722,3 +722,42 @@ def test_baseline_manager_asks_planning_for_coverage(planning_case, catalog_fact
     assert Notification.objects.filter(
         recipient=manager, dedup_key__startswith=f"planning-coverage-request:{baseline.pk}:"
     ).exists()
+
+
+def test_baseline_coverage_request_is_refused_when_planning_is_ready(
+    planning_case, catalog_factory, client, user_factory
+):
+    from compliance.models import ComplianceProgram
+    from core.models import Notification
+    from tests.support.compliance import configured_baseline
+
+    manager, approver, _, _, need, revision, action = planning_case
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="READY", name="Ready", unit=need.unit)
+    baseline, _ = configured_baseline(program, release, control, manager)
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        baseline=baseline,
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
+    )
+    approve(revision, manager, approver)
+    role = AccessRole.objects.create(code="BASELINE_READY_ASKER", name="Baseline asker")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_VIEW),
+                *granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE),
+            ]
+        )
+    )
+    asker = user_factory(role=role, unit=need.unit)
+    client.force_login(asker)
+    detail = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+    assert detail.context["planning_references"] and not detail.context["planning_request_url"]
+    client.post(reverse("compliance:baseline-planning-request", args=[baseline.pk]))
+    assert not Notification.objects.filter(dedup_key__startswith="planning-coverage-request:").exists()

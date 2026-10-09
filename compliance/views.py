@@ -181,7 +181,6 @@ from compliance.services.programs import (
     archive_program,
     baseline_default_changes,
     baseline_diff,
-    baseline_readiness,
     create_next_baseline,
     discard_baseline,
     rebuild_baseline_controls,
@@ -1045,7 +1044,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
 
 @compliance_access
 def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
-    from governance.services.pdca import authorization_reason, baseline_references
+    from governance.services.pdca import authorization_reason
 
     baseline = get_object_or_404(
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
@@ -1073,15 +1072,9 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
-    readiness = baseline_readiness(baseline) if baseline.state == BaselineState.DRAFT else []
-    references = baseline_references(baseline, request.user)
-    planning_item = next((item for item in readiness if item["key"] == "planning"), None)
-    paths = []
-    if not references or (planning_item and not planning_item["ready"]):
-        from governance.services.risk_planning import planning_paths
+    from governance.services.risk_planning import baseline_planning, can_request_coverage
 
-        paths = planning_paths(request.user, baseline=baseline)
-    from governance.services.risk_planning import can_request_coverage
+    readiness, references, planning_item, paths = baseline_planning(request.user, baseline)
 
     planning_request_url = (
         reverse("compliance:baseline-planning-request", args=[baseline.pk])
