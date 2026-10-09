@@ -111,7 +111,7 @@ const unscoped = href => {
       }
       for (const route of data.compliance) {
         await visit(route.path);
-        await selected(route.selected);
+        await selected(width < 600 ? route.mobileSelected ?? route.selected : route.selected);
         await expect(page.locator(`.management-breadcrumbs a[href="${route.parent}"], .management-breadcrumbs a[href^="${route.parent}?scope_unit="]`)).toBeVisible();
         await page.screenshot({ path: `/screenshots/${name}-${width}-${route.selected}.png`, fullPage: true });
       }

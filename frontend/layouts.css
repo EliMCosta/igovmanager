@@ -3770,6 +3770,7 @@ a.panel:focus-visible {
 
   .operational-table--wide tbody td {
     display: grid;
+    overflow-wrap: anywhere;
     grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr);
     gap: .75rem;
     align-items: baseline;
@@ -3812,6 +3813,11 @@ a.panel:focus-visible {
   .operational-table--wide tbody td:has(.record-link)::before,
   .operational-table--wide tbody td[colspan]::before {
     display: none;
+  }
+
+  .operational-table--wide tbody td.ui-cell-actions {
+    white-space: normal;
+    text-align: start;
   }
 }
 
@@ -4027,6 +4033,7 @@ a.panel:focus-visible {
 
   .operational-table tbody td {
     display: grid;
+    overflow-wrap: anywhere;
     grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr);
     gap: .75rem;
     align-items: baseline;
@@ -4075,6 +4082,17 @@ a.panel:focus-visible {
 
   .operational-table tbody td[colspan]::before {
     display: none;
+  }
+
+  /* In a card, a long action label wraps inside its column instead of widening the page. */
+  .operational-table tbody td.ui-cell-actions {
+    white-space: normal;
+    text-align: start;
+  }
+
+  /* The desktop minimum keeps the priority title readable in a table; a card already is. */
+  .operational-table .dashboard-priority-table td:first-child {
+    min-width: 0;
   }
 }
 
