@@ -367,10 +367,10 @@ def test_draft_revision_whose_actions_cannot_run_today_is_explained_not_offered(
     today = timezone.localdate()
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(start_date=today + timedelta(days=1))
     m.PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=2))
-    # The manager who can edit the draft gets the cause and where to fix it, not whom to ask.
-    (note,) = planning_paths(manager, risk=risk)
-    assert action.code in note and "outside" in note
-    assert note.url == reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    note, ask = planning_paths(manager, risk=risk)
+    assert "starts on" in note and not ask.url
+    # No window edit can cover today while the revision itself has not started.
+    assert not note.url and "cannot authorize coverage before then" in note
 
 
 def test_monitoring_update_of_a_closed_risk_is_offered_for_re_pointing(planning_case, client):
@@ -552,3 +552,87 @@ def test_draft_paths_ignore_actions_the_manager_cannot_see(planning_case, user_f
     tie = reverse("management:planning-content-create", args=["risk", revision.pk])
     assert _urls(paths) and not any(url.startswith(tie) for url in _urls(paths))
     assert not any(action.code in path for path in paths)
+
+
+def _commit_baseline(planning_case, catalog_factory, code):
+    from compliance.models import ComplianceProgram
+    from tests.support.compliance import configured_baseline
+
+    manager, *_, revision, action = planning_case
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code=code, name=f"{code} program")
+    baseline, _ = configured_baseline(program, release, control, manager)
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        baseline=baseline,
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
+    )
+    return manager, baseline, revision, action
+
+
+def test_unselected_solution_reason_links_to_the_solution(planning_case):
+    *_, action = planning_case
+    m.PlanningSolution.objects.filter(pk=action.solution_id).update(state="PROPOSED", selected_option=None)
+    action.refresh_from_db()
+    reason = pdca.authorization_reason(action)
+    assert "Select the solution" in reason
+    assert reason.url == reverse("management:planning-value-detail", args=["solutions", action.solution_id])
+
+
+def test_baseline_checklist_links_to_the_pdca_page_of_its_commitment(planning_case, catalog_factory, client):
+    manager, baseline, revision, _ = _commit_baseline(planning_case, catalog_factory, "GOTO")
+    client.force_login(manager)
+    response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+    (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
+    assert planning["url"] == reverse("management:planning-pdca", args=[revision.pk])
+
+
+def test_started_revision_note_keeps_the_action_edit_link(planning_case):
+    from governance.services.risk_planning import planning_paths
+
+    manager, *_, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        planned_start=timezone.localdate() + timedelta(days=2)
+    )
+    note = next(path for path in planning_paths(manager, risk=risk) if "outside" in path)
+    assert note.url == reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+
+
+def test_campaign_start_on_an_uncovered_baseline_carries_the_pdca_url(planning_case, catalog_factory):
+    manager, baseline, revision, _ = _commit_baseline(planning_case, catalog_factory, "START")
+    with pytest.raises(ValidationError) as caught:
+        pdca.require_baseline(baseline)
+    (error,) = caught.value.error_list
+    assert error.code == "planning_coverage"
+    assert error.message.url == reverse("management:planning-pdca", args=[revision.pk])
+
+
+def test_baseline_without_commitment_keeps_the_generic_error(planning_case, catalog_factory):
+    from compliance.models import ComplianceProgram
+    from tests.support.compliance import configured_baseline
+
+    manager, *_ = planning_case
+    release, control, _ = catalog_factory()
+    baseline, _ = configured_baseline(
+        ComplianceProgram.objects.create(code="NONE", name="None"), release, control, manager
+    )
+    with pytest.raises(ValidationError) as caught:
+        pdca.require_baseline(baseline)
+    assert not getattr(caught.value.error_list[0].message, "url", None)
+
+
+def test_risk_next_action_links_the_row_reason(planning_case):
+    from governance.services.risks import risk_next_action
+
+    manager, *_, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    m.PlanningRisk.objects.filter(action=action).update(linked_risk=risk)
+    m.PlanningSolution.objects.filter(pk=action.solution_id).update(state="PROPOSED", selected_option=None)
+    result = risk_next_action(risk, coverage(risk, manager), can_act=True)
+    urls = [issue.url for issue in result["pending"] if getattr(issue, "url", None)]
+    assert reverse("management:planning-value-detail", args=["solutions", action.solution_id]) in urls

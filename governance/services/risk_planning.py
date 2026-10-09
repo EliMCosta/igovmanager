@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.issues import Issue
+from core.localization import localized_date
 from core.permissions import scope_queryset
 from governance import models as m
 from governance.services import pdca, planning_access, planning_workspace
@@ -234,6 +235,17 @@ def planning_paths(user, *, risk=None, baseline=None):
         elif actions:
             # The manager edits this draft, so the note links to where its cause is fixed.
             notes += 1
+            if revision.start_date > today:
+                # No window edit can cover today: the action cannot start before its plan.
+                paths.append(
+                    Issue(
+                        gettext(
+                            "Revision %(revision)s of %(plan)s starts on %(date)s and cannot authorize coverage before then."
+                        )
+                        % {**names, "date": localized_date(revision.start_date)}
+                    )
+                )
+                continue
             reason = pdca.authorization_reason(actions[0])
             paths.append(
                 Issue(

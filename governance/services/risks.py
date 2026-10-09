@@ -815,9 +815,11 @@ def risk_next_action(
         return {**result, "action": action, "step": 3, "pending": pending}
     if risk.status == RiskStatus.OPEN:
         if planning and planning["state"] != "AUTHORIZED":
-            # The first path the panel offers, else the panel itself.
-            url = next((path.url for path in planning.get("paths", ()) if path.url), None) or (
-                reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
+            # Where the first linked action is fixed, else the first path the panel offers, else the panel.
+            url = (
+                next((row["resolution_url"] for row in planning.get("rows", ()) if row["reason"]), None)
+                or next((path.url for path in planning.get("paths", ()) if path.url), None)
+                or reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-planning"
             )
             pending.insert(
                 0,

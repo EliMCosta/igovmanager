@@ -138,7 +138,7 @@
     "governance/services/planning_value.py#review_result": "e6f3b1c1d84d597505748fcd853cf0d96f4f9f7c04171aacdca1ab930676b154"
   },
   "execution-authorization": {
-    "governance/services/pdca.py": "aa94891e8174a84cf7e499a0bb8322273a40926af86166ba3098bf19564820be",
+    "governance/services/pdca.py": "a170889996cdca029890e6da2cca6ac9d2d55d04399a821f3c8612a3bc6dce45",
     "governance/services/pdca.py#action_authorized": "80403be6b3d05e826dcf61e7c9840d968bf79f335cb404f0d6378b1e3833d134",
     "governance/services/pdca.py#decide_authorization": "fbe5447532c23d3056d0eb494db6ad7dcd7e02bfb48c8b31864f0d87c9183471",
     "governance/services/pdca.py#request_authorization": "0f53cd8745210c1aa69193ce4afdc80885669e21c1f5592fd1bc0d10d83eb9a6"
@@ -301,7 +301,7 @@
   "risk-assessment": {
     "governance/jobs.py#risk_reviews": "044d38ed85fc004155f43c09285f95d3c4d66dadda6df6ad9c053fb0f773034b",
     "governance/management_views/risks.py#risk_policy_edit": "c85278bb6c9b36079c812383b6540bbe858f5a4e7e19e952b4476052bef0056b",
-    "governance/services/risks.py": "560fb9f04ed3644756c57e50449e63f04019cdb63f522e6c77cb94a65835a93e",
+    "governance/services/risks.py": "2581fe05f06b4c06db65f4ce97ade14148a5747a3522f7bf85c7ff3ed6314948",
     "governance/services/risks.py#approve_risk_policy": "ec028bacbf61e90bebc0bc4d566e85c46e3bb38ce4c3177a30895344dc3ee0c7",
     "governance/services/risks.py#assess_risk": "308c768c98e246f0eb97e22cc78f1e806919ed84fde641d22f353600fb0e9ab8",
     "governance/services/risks.py#record_risk_snapshot": "c0cf7178132fdd9fc13afd45b21b9ffe2ebc5ba57d87d4c4117ed28211f283fb"

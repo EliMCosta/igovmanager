@@ -25,7 +25,7 @@ pytestmark = pytest.mark.django_db
 
 def test_baseline_requires_approved_plan_and_internal_campaign_is_covered(planning_case, catalog_factory):
     manager, approver, revision, action, baseline, item, _ = commitment_case(planning_case, catalog_factory)
-    with pytest.raises(ValidationError, match="planning"):
+    with pytest.raises(ValidationError, match="urgent authorization"):
         activate_baseline(baseline, manager)
     baseline.refresh_from_db()
     assert baseline.state == "DRAFT"

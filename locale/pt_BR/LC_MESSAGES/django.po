@@ -53099,6 +53099,10 @@ msgid "No action of %(plan)s, revision %(revision)s, can authorize coverage toda
 msgstr "Nenhuma ação de %(plan)s, revisão %(revision)s, pode autorizar a cobertura hoje. %(reason)s"
 
 #, python-format
+msgid "Revision %(revision)s of %(plan)s starts on %(date)s and cannot authorize coverage before then."
+msgstr "A revisão %(revision)s de %(plan)s começa em %(date)s e não pode autorizar a cobertura antes disso."
+
+#, python-format
 msgid "No other plan revision can authorize it today: create a revision of the approved plan %(plan)s and cover it with an action whose window includes today."
 msgstr "Nenhuma outra revisão de plano pode autorizá-lo hoje: crie uma revisão do plano aprovado %(plan)s e cubra-o com uma ação cuja janela inclua a data de hoje."
 

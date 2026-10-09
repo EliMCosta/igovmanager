@@ -1088,7 +1088,9 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         reasons = [str(item.reason) for item in references if item.reason]
         if reasons:
             planning_item["guidance"] = " ".join(reasons)
-        planning_item["url"] = next((path.url for path in paths if path.url), None)
+        planning_item["url"] = next(
+            (item.reason.url for item in references if item.reason and item.reason.url), None
+        ) or next((path.url for path in paths if path.url), None)
     return render(
         request,
         "compliance/baseline_detail.html",
@@ -1655,6 +1657,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             raise Http404 from exc
         initial["controls"] = [control.pk]
     form = CampaignForm(request.POST or None, program=program, initial=initial)
+    planning_url = None
     if request.method == "POST" and form.is_valid():
         try:
             campaign = start_campaign(
@@ -1668,6 +1671,14 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
+            planning_url = next(
+                (
+                    error.message.url
+                    for error in getattr(exc, "error_list", ())
+                    if getattr(error.message, "url", None)
+                ),
+                None,
+            )
         else:
             messages.success(request, gettext("Campaign initiated and executors notified."))
             if campaign.skipped_control_codes:
@@ -1686,6 +1697,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             "title": gettext("Reevaluate control") if finding else gettext("New evaluation campaign"),
             "finding": finding,
             "campaign_preparation": True,
+            "planning_url": planning_url,
             "cancel_url": reverse("compliance:program-detail", args=[program.pk]),
             "program": program,
         },

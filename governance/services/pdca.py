@@ -332,9 +332,11 @@ def authorization_reason(action, on_date=None) -> Issue | None:
             0, gettext("Detail the strategic macro action in a tactical plan before linking execution.")
         )
     if issues:
+        # The first pending item that knows where it is fixed; the action edit page otherwise.
         return Issue(
             " ".join(str(issue) for issue in issues),
-            url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+            url=next((issue.url for issue in issues if getattr(issue, "url", None)), None)
+            or reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
         )
     if revision.state not in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}:
         return Issue(
@@ -396,9 +398,11 @@ def require_baseline(baseline, *, on_date=None):
     commitments = m.PlanningManagementCommitment.objects.filter(baseline=baseline).select_related(
         "action__plan_revision__plan"
     )
+    first = None
     for commitment in commitments:
         action = commitment.action
         if not action_authorized(action, on_date=on_date):
+            first = first or commitment
             continue
         if action.plan_revision.state == "APPROVED":
             planned = (
@@ -410,6 +414,9 @@ def require_baseline(baseline, *, on_date=None):
             if not any(row.get("baseline") == definition for row in planned):
                 continue
         return commitment
+    # The first commitment whose action is not covered says where to fix it, as ``require_actions`` does.
+    if first and (reason := authorization_reason(first.action, on_date=on_date)):
+        raise ValidationError(reason, code="planning_coverage")
     raise ValidationError(
         gettext(
             "The baseline requires configuration corresponding to approved and current planning or valid urgent authorization."
