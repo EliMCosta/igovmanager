@@ -53837,3 +53837,13 @@ msgstr "riesgos críticos no cerrados"
 
 msgid "risks not closed with an overdue review"
 msgstr "riesgos no cerrados con revisión vencida"
+
+#, python-format
+msgid "Urgent start requested on %(date)s by %(person)s; awaiting deliberation by %(names)s."
+msgstr "Inicio urgente solicitado el %(date)s por %(person)s; espera la deliberación de %(names)s."
+
+msgid "no one can deliberate it yet: set up the cycle's decision body"
+msgstr "nadie puede deliberar todavía: configure el órgano de decisión del ciclo"
+
+msgid "Urgent starts to deliberate"
+msgstr "Inicios urgentes por deliberar"

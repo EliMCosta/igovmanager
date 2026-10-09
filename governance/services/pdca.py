@@ -346,6 +346,32 @@ def authorization_reason(action, on_date=None) -> Issue | None:
             % {"code": action.code},
             url=cycle_url(revision.plan.cycle, "plan", revision=revision, section="approvals"),
         )
+    pending = (
+        action.execution_authorizations.filter(decision="PENDING", regularize_by__gte=on_date)
+        .select_related("requested_by")
+        .order_by("-created_at")
+        .first()
+    )
+    if pending:
+        from core.forms import person_label
+        from governance.services.planning_workspace import recorders
+
+        cycle = revision.plan.cycle
+        names = [person_label(user) for user in recorders(pending.requested_by, cycle, cycle.final_body)]
+        who = (
+            ", ".join(names[:3]) + ("…" if len(names) > 3 else "")
+            if names
+            else gettext("no one can deliberate it yet: set up the cycle's decision body")
+        )
+        return Issue(
+            gettext("Urgent start requested on %(date)s by %(person)s; awaiting deliberation by %(names)s.")
+            % {
+                "date": localized_date(timezone.localtime(pending.created_at).date()),
+                "person": person_label(pending.requested_by),
+                "names": who,
+            },
+            url=reverse("management:planning-pdca", args=[revision.pk]),
+        )
     return Issue(
         gettext("Action %(code)s has no valid urgent authorization for this date; request or renew it.")
         % {"code": action.code},
@@ -983,3 +1009,31 @@ def governance_attention(user, *, cycles, today=None):
             }
         )
     return rows
+
+
+def authorizations_to_deliberate(user):
+    """Pending, unexpired urgent starts on draft revisions that ``user`` may record."""
+    from core.models import CapabilityCode
+    from core.permissions import has_action_capability
+    from governance.services.planning import _validate_decision_recorder
+
+    if not (
+        has_action_capability(user, CapabilityCode.PLANNING_APPROVE, "approve")
+        or has_action_capability(user, CapabilityCode.PLANNING_MANAGE, "update")
+    ):
+        return []
+    rows = m.PlanningExecutionAuthorization.objects.filter(
+        decision="PENDING",
+        regularize_by__gte=timezone.localdate(),
+        action__plan_revision__state__in=("DRAFT", "RETURNED"),
+    ).select_related("requested_by", "action__plan_revision__plan__cycle__final_body")
+    result = []
+    # ponytail: Python filter over the few pending rows; push into SQL if they ever number in the thousands.
+    for item in rows:
+        cycle = item.action.plan_revision.plan.cycle
+        try:
+            _validate_decision_recorder(user, item.requested_by, cycle, cycle.final_body)
+        except ValidationError:
+            continue
+        result.append(item)
+    return result

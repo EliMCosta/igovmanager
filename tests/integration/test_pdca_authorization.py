@@ -553,3 +553,47 @@ def test_urgent_authorization_requires_new_decision_for_added_risk(planning_case
     planned_risk.linked_risk = risk
     planned_risk.save()
     assert pdca.require_risk(risk).pk == action.pk
+
+
+def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_deliberates(
+    planning_case, user_factory, client
+):
+    from core.forms import person_label
+    from governance.services.grc_work import waiting_decisions
+
+    manager, approver, _, _, _, revision, action = planning_case
+    pdca_url = reverse("management:planning-pdca", args=[revision.pk])
+    item = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+
+    reason = pdca.authorization_reason(action)
+    assert person_label(approver) in reason
+    assert "Immediate need" not in reason and "no valid urgent authorization" not in reason
+    assert reason.url == pdca_url
+
+    def planning_entries(user):
+        return [entry for entry in waiting_decisions(user) if entry["domain"] == "planejamento"]
+
+    (entry,) = planning_entries(approver)
+    assert (entry["count"], entry["url"]) == (1, pdca_url)
+    assert planning_entries(manager) == []
+    assert planning_entries(user_factory()) == []
+
+    client.force_login(approver)
+    assert "Decisions waiting for you" in client.get(reverse("management:task-list")).text
+    focused = client.get(reverse("management:planning-list"), {"focus": "urgent-decisions"})
+    assert planning_case[2].code in focused.text
+
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=item,
+        approve=True,
+        reference="URG-9",
+        evidence_url="https://minutes.example.invalid/urgency-9",
+    )
+    assert planning_entries(approver) == []

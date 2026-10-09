@@ -137,6 +137,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     Counted from the source records with the deciding services' own rules, so a closed task pool
     never hides them. ``risk_policy`` saves reading the policy again when the caller has it.
     """
+    from django.urls import reverse
     from django.utils.translation import gettext_lazy
 
     from compliance.services.dashboard import decision_sources
@@ -145,6 +146,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     from governance.models import RiskPolicy
     from governance.services.guiding_documents import revisions_awaiting_review
     from governance.services.institutional_risks import returns_to_record
+    from governance.services.pdca import authorizations_to_deliberate
     from governance.services.risks import acceptances_awaiting_approval, can_manage_risk
 
     entries = []
@@ -184,5 +186,17 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
             [(revisions_awaiting_review(user), "document__unit_id")],
             "management:guiding-document-list",
             focus="review",
+        )
+    if pending := authorizations_to_deliberate(user):
+        revisions = {item.action.plan_revision_id for item in pending}
+        entries.append(
+            {
+                "domain": "planejamento",
+                "label": gettext_lazy("Urgent starts to deliberate"),
+                "count": len(pending),
+                "url": reverse("management:planning-pdca", args=[revisions.pop()])
+                if len(revisions) == 1
+                else reverse("management:planning-list") + "?focus=urgent-decisions",
+            }
         )
     return entries

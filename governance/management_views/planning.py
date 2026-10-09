@@ -285,6 +285,14 @@ def planning_list(request: HttpRequest) -> HttpResponse:
         cycles = cycles.filter(plans__current_revision__isnull=False)
     elif focus == "attention-cycles":
         cycles = cycles.filter(pk__in=planning_cycles_in_attention(cycles).values("pk"))
+    elif focus == "urgent-decisions":
+        from governance.services.pdca import authorizations_to_deliberate
+
+        cycles = cycles.filter(
+            pk__in=[
+                item.action.plan_revision.plan.cycle_id for item in authorizations_to_deliberate(request.user)
+            ]
+        )
     else:
         focus = ""
     year = request.GET.get("year", "")
