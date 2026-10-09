@@ -361,6 +361,10 @@ def pending_finding_followups(queryset):
 
 
 def build_compliance_dashboard(user) -> dict:
+    from core.unit_scope import authorization_only
+
+    with authorization_only(user):
+        review_queue_count = review_queue_assessments(user).count()
     programs = scoped_programs(user)
     assessments = scoped_assessments(user)
     findings = scoped_findings(user)
@@ -448,14 +452,15 @@ def build_compliance_dashboard(user) -> dict:
         "my_assessments": operational_assessments.filter(executor=user).order_by(
             "-program_control__control__weight", "due_date"
         )[:8],
-        "review_queue_count": review_queue_assessments(user).count(),
+        # Every unit, as the decision list counts them.
+        "review_queue_count": review_queue_count,
         "programs": programs[:8],
         "urls": {
             "programs": _filtered_url("compliance:program-list", focus="scope"),
             "controls": reverse("compliance:effective-control-list"),
             "coverage": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
             "overdue_assessments": _filtered_url("compliance:assessment-list", focus="overdue"),
-            "review_queue": _filtered_url("compliance:assessment-list", focus="review"),
+            "review_queue": _filtered_url("compliance:assessment-list", focus="review", scope_unit="all"),
             "without_tests": _filtered_url("compliance:effective-control-list", issue="no-test"),
             "tracking": reverse("compliance:tracking-list"),
             "findings": _filtered_url("compliance:tracking-list", type="finding"),
@@ -737,7 +742,12 @@ def decision_sources(user) -> list[tuple]:
                 .select_related(*finding_related, "requested_by"),
                 "finding__program__unit_id",
                 # Decided before the current deadline runs out.
-                lambda item: finding_row(item, item.requested_by, item.previous_due_date),
+                lambda item: finding_row(
+                    item,
+                    item.requested_by,
+                    item.previous_due_date,
+                    status=f"{item.get_status_display()} · {item.get_kind_display()}",
+                ),
             ),
             (
                 ExternalAuditDiligenceResponse.objects.filter(

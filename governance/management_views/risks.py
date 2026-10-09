@@ -576,6 +576,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 can_act=can_manage and request.user.pk == risk.owner_id,
                 show_reference=can_manage,
                 can_decide=can_decide,
+                viewer=request.user,
             ),
             "can_decide_acceptance": can_decide,
             "workflow_steps": RISK_STEPS,

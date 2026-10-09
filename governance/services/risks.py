@@ -755,6 +755,7 @@ def risk_next_action(
     can_act: bool = False,
     show_reference: bool = False,
     can_decide: bool = False,
+    viewer=None,
 ) -> dict:
     """What the risk owner does next, for the workflow block on the risk page.
 
@@ -764,6 +765,7 @@ def risk_next_action(
     ``show_reference`` follows treatment_issues: risk managers read the gates with their
     protocol; everyone else is told what the treatment waits for.
     ``can_decide`` is for the other risk managers, who approve an acceptance above appetite.
+    ``viewer`` is the reader: while the treatment runs, the assignees of the open tasks are the ones in charge.
     """
     from core.forms import person_label
     from core.issues import Issue
@@ -877,6 +879,13 @@ def risk_next_action(
             if risk.due_date
             else gettext("Carry out the treatment")
         )
+        assignees = {task.assignee_id: task.assignee for task in open_tasks if task.assignee_id}
+        if assignees:
+            # Whoever carries out the open tasks acts now, not the owner.
+            result = {
+                "responsible": ", ".join(dict.fromkeys(person_label(user) for user in assignees.values())),
+                "can_act": can_act or (viewer is not None and viewer.pk in assignees),
+            }
         return {
             **result,
             "action": action,

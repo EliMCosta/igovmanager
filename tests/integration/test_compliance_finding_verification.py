@@ -212,3 +212,80 @@ def test_verified_unowned_finding_still_takes_its_owner(client, catalog_factory,
         content_type="application/json",
     )
     assert refused.status_code == 400 and "is verified" in refused.text
+
+
+def _external_finding(manager, first):
+    from compliance.models import ExternalAuditEngagement, ExternalAuditReport
+
+    program, today = first.campaign.program, timezone.localdate()
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="EXT",
+        title="Audit",
+        audit_firm="Firm",
+        scope="Controls",
+        starts_on=today,
+        registered_by=manager,
+    )
+    report = ExternalAuditReport.objects.create(
+        engagement=engagement,
+        program=program,
+        reference="REL",
+        title="Report",
+        issuer="Firm",
+        issued_on=today,
+        received_on=today,
+        response_due_date=today + timedelta(days=10),
+        file="r.pdf",
+        original_name="r.pdf",
+        mime_type="application/pdf",
+        size=1,
+        sha256="a" * 64,
+        registered_by=manager,
+    )
+    finding = ComplianceFinding.objects.create(
+        program=program,
+        external_report=report,
+        title="Weak passwords",
+        description="D",
+        owner=manager,
+        response_due_date=today + timedelta(days=10),
+    )
+    finding.related_controls.add(first.program_control.control)
+    return finding
+
+
+@pytest.mark.locale("en")
+def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_text(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.models import FindingResponse
+    from compliance.services.findings import finding_next_action
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = _external_finding(manager, first)
+    FindingResponse.objects.create(
+        finding=finding, revision=1, response_text="R", status="APPROVED", prepared_by=manager
+    )
+    _later_assessment(manager, first, "CONFORME")
+    verification = finding_verifications([finding])[finding.pk]
+    action = finding_next_action(finding, verification)
+    assert [str(item) for item in action["pending"]] == [
+        "Register the external submission of the approved response"
+    ]
+    client.force_login(manager)
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+    assert page.context["next_action"]["can_act"] and "#finding-response" in page.text
+    assert "Link with pending risk" not in page.text
+
+
+@pytest.mark.locale("en")
+def test_tracking_list_names_the_verified_finding_and_the_diligence_step(
+    client, catalog_factory, user_factory, unit
+):
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = _external_finding(manager, first)
+    _later_assessment(manager, first, "CONFORME")
+    client.force_login(manager)
+    rows = client.get(reverse("compliance:tracking-list")).context["page"]
+    assert [row["status"] for row in rows if row["url"].endswith(str(finding.pk) + "/")] == ["Verified"]

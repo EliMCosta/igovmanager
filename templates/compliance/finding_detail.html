@@ -191,7 +191,7 @@
         {% if risk.pk in readable_risk_ids %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} — {{ risk.title }}</a>{% endmodule_link %}{% else %}{{ risk.code }} — {{ risk.title }} ({% translate "no access" %}){% endif %} · {{ risk.get_status_display }}{% if risk.program_id %}<small class="block text-muted">{% translate "Treatment in the organizational program:" %} {{ risk.code }}</small>{% endif %}
       </p>
       {% empty %}
-      <p>{% translate "Link with pending risk. Create or select a risk to proceed." %}</p>
+      {% if not settled %}<p>{% translate "Link with pending risk. Create or select a risk to proceed." %}</p>{% endif %}
       {% if finding.risk_justification %}
       <p>{% translate "Historical justification:" %} {{ finding.risk_justification }}</p>
       {% endif %}{% endfor %}{% if can_triage %}{% module_link "compliance:finding-link-risks" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-link-risks' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=risk_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Register Triage" %}</button></form>{% endmodule_link %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:risk-create" hide %}<a class="ui-button ui-button-small ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:risk-create' %}?finding={{ finding.pk }}{% endscope_link %}">{% translate "Create Linked Risk" %}</a>{% endmodule_link %}{% else %}

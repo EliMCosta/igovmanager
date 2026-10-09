@@ -69,6 +69,7 @@ from compliance.models import (
     ControlCadence,
     ControlException,
     ControlResponsibility,
+    DeadlineExtensionStatus,
     EvidenceArtifact,
     EvidenceKind,
     ExceptionStatus,
@@ -155,6 +156,7 @@ from compliance.services.evidence import (
 )
 from compliance.services.findings import (
     FINDING_STEPS,
+    VERIFIED,
     announce_finding_owner,
     cancel_finding_action,
     create_external_audit_report,
@@ -555,7 +557,7 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         authorized_diligences = scoped_external_audit_diligences(request.user)
     findings = apply_active_unit_scope(
         authorized_findings, request.user, "program__unit_id"
-    ).prefetch_related("responses")
+    ).prefetch_related("responses", "risks")
     authorized_diligences = authorized_diligences.filter(
         status__in={
             ExternalAuditDiligenceStatus.RECEIVED,
@@ -610,6 +612,8 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         findings, diligences = findings.none(), diligences.none()
 
     rows = []
+    findings = list(findings)
+    verifications = finding_verifications(findings)
     for item in findings:
         has_sent_response = any(
             response.status == FindingResponseStatus.SENT for response in item.responses.all()
@@ -627,7 +631,9 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                     item.response_due_date and item.response_due_date < today and not has_sent_response
                 ),
                 "remediation_overdue": item.overdue,
-                "status": item.risk_link_label,
+                "status": gettext("Verified")
+                if verifications[item.pk]["state"] == VERIFIED
+                else item.risk_link_label,
                 "url": reverse("compliance:finding-detail", args=[item.pk]),
                 "sort_date": min(
                     [
@@ -642,7 +648,8 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                 ),
             }
         )
-    for item in diligences.select_related("engagement__program", "owner"):
+    for item in diligences.select_related("engagement__program", "owner").prefetch_related("responses"):
+        next_step = diligence_next_action(item)
         rows.append(
             {
                 "type": gettext("External Diligence"),
@@ -654,7 +661,8 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                 "remediation_due_date": None,
                 "response_overdue": item.overdue,
                 "remediation_overdue": False,
-                "status": item.get_status_display(),
+                # The step that is open, when the status alone does not say it (an approved reply awaits dispatch).
+                "status": next_step["action"] if next_step["step"] == 4 else item.get_status_display(),
                 "url": reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
                 "sort_date": item.response_due_date,
             }
@@ -677,7 +685,7 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         )
     )
     type_labels = {
-        "finding": "findings",
+        "finding": gettext("findings"),
         "internal-finding": gettext("internal findings"),
         "external-finding": gettext("external findings"),
         "external-diligence": gettext("external diligence"),
@@ -3485,7 +3493,25 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
-            "next_action": {**finding_next_action(finding, verification), "can_act": can_edit},
+            "next_action": {
+                **finding_next_action(finding, verification),
+                # Deciders follow the links to the reply or extension they decide or dispatch.
+                "can_act": can_edit
+                or (
+                    can_review_program(request.user, finding.program)
+                    and (
+                        FindingResponseStatus.SUBMITTED in response_statuses
+                        or any(
+                            extension.status == DeadlineExtensionStatus.REQUESTED
+                            for extension in finding.deadline_extensions.all()
+                        )
+                    )
+                )
+                or (
+                    FindingResponseStatus.APPROVED in response_statuses
+                    and can_review_program(request.user, finding.program, action="publish")
+                ),
+            },
             "workflow_steps": FINDING_STEPS,
             "verification": verification,
             "control_choices": finding_control_choices(finding)

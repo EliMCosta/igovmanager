@@ -531,3 +531,50 @@ def test_finding_page_links_auditors_to_its_history_with_its_responses(client, a
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.status_code == 200
     assert f"?object={finding.pk}&amp;object={response.pk}" in page.content.decode()
+
+
+@pytest.mark.locale("en")
+def test_tracking_list_names_the_diligence_step_awaiting_dispatch(client, audit):
+    review_diligence_response(
+        submit_diligence_response(audit["diligence"], audit["owner"], response_text="Answer"),
+        audit["second_line"],
+        approve=True,
+    )
+    client.force_login(audit["second_line"])
+    rows = client.get(reverse("compliance:tracking-list"), {"scope_content": "institutional"}).context["page"]
+    url = reverse("compliance:external-audit-diligence-detail", args=[audit["diligence"].pk])
+    (row,) = [row for row in rows if row["url"] == url]
+    assert row["status"] == "Register the external submission of the approved response"
+
+
+@pytest.mark.locale("en")
+def test_extension_decision_row_says_which_deadline_is_extended(client, audit):
+    _request_finding_extension(audit)
+    client.force_login(audit["second_line"])
+    page = client.get(reverse("compliance:awaiting-decision-list"), {"scope_content": "institutional"})
+    (row,) = [row for row in page.context["page"] if "xtension" in str(row["type"])]
+    assert row["status"] == "Requested · Time limit for reply"
+
+
+def test_reviewer_without_finding_edit_follows_the_links_of_what_awaits_a_decision(
+    client, audit, user_factory
+):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+
+    _submit_finding_response(audit)
+    reviewer = user_factory(role=Role.VIEWER)
+    role = AccessRole.objects.create(code="TEST_REVIEWER", name="Reviewer")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW),
+                "compliance.findings.read",
+            }
+        )
+    )
+    RoleAssignment.objects.create(user=reviewer, role=role)
+    client.force_login(reviewer)
+    page = client.get(reverse("compliance:finding-detail", args=[audit["finding"].pk]))
+    assert page.status_code == 200
+    assert not page.context["can_edit"] and page.context["next_action"]["can_act"]

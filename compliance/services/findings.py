@@ -995,6 +995,33 @@ def finding_next_action(finding: ComplianceFinding, verification: dict | None = 
     from core.issues import Issue
     from core.localization import format_date
 
+    page = reverse("compliance:finding-detail", kwargs={"pk": finding.pk})
+    # Decisions the finding waits for, whatever step it is in.
+    waiting = (
+        [
+            Issue(gettext("A response awaits review"), url=page + "#finding-response")
+            for response in finding.responses.all()
+            if response.status == FindingResponseStatus.SUBMITTED
+        ]
+        + [
+            Issue(
+                gettext("Register the external submission of the approved response"),
+                url=page + "#finding-response",
+            )
+            for response in finding.responses.all()
+            if response.status == FindingResponseStatus.APPROVED
+        ]
+        + [
+            Issue(
+                gettext("Deadline extension requested until {value0}").format(
+                    value0=format_date(extension.requested_due_date)
+                ),
+                url=page + "#finding-extensions",
+            )
+            for extension in finding.deadline_extensions.all()
+            if extension.status == DeadlineExtensionStatus.REQUESTED
+        ]
+    )
     if verification and verification["state"] == VERIFIED:
         verified_on = max(assessment.approved_at for assessment in verification["assessments"])
         return {
@@ -1003,23 +1030,8 @@ def finding_next_action(finding: ComplianceFinding, verification: dict | None = 
             ),
             "responsible": "",
             "step": len(FINDING_STEPS) + 1,
+            "pending": waiting,
         }
-    page = reverse("compliance:finding-detail", kwargs={"pk": finding.pk})
-    # Decisions the finding waits for, whatever step it is in.
-    waiting = [
-        Issue(gettext("A response awaits review"), url=page + "#finding-response")
-        for response in finding.responses.all()
-        if response.status == FindingResponseStatus.SUBMITTED
-    ] + [
-        Issue(
-            gettext("Deadline extension requested until {value0}").format(
-                value0=format_date(extension.requested_due_date)
-            ),
-            url=page + "#finding-extensions",
-        )
-        for extension in finding.deadline_extensions.all()
-        if extension.status == DeadlineExtensionStatus.REQUESTED
-    ]
     if not finding.owner_id:
         return {
             "action": gettext("Assign a responsible and time limits"),

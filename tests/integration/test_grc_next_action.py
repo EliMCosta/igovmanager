@@ -349,3 +349,17 @@ def test_indicator_block_follows_the_open_measurement(client, unit, user_factory
     client.force_login(measurer)
     action = client.get(reverse("management:indicator-detail", args=[indicator.pk])).context["next_action"]
     assert action["responsible"] == person_label(measurer) and action["step"] == 1
+
+
+def test_mitigation_assignee_is_in_charge_and_may_act_while_the_owner_waits(unit, user_factory):
+    owner, assignee = _manager(user_factory, unit), _manager(user_factory, unit)
+    grant_work_management(owner)
+    risk = _treating(unit, owner, due_date=timezone.localdate() + timedelta(days=30))
+    risks.add_treatment_task(
+        risk, owner, title="Encrypt", description="", assignee=assignee, due_date=timezone.localdate()
+    )
+    risk.refresh_from_db()
+    action = risk_next_action(risk, can_act=False, viewer=assignee)
+    assert action["responsible"] == person_label(assignee) and action["can_act"] is True
+    assert risk_next_action(risk, can_act=True, viewer=owner)["can_act"] is True
+    assert risk_next_action(risk, can_act=False, viewer=_manager(user_factory, unit))["can_act"] is False

@@ -53505,3 +53505,6 @@ msgstr "Enviado em {value0}; retorno esperado até {value1}."
 
 msgid "This record needs no planning coverage request."
 msgstr "Este registro não precisa de solicitação de cobertura de planejamento."
+
+msgid "findings"
+msgstr "achados"
