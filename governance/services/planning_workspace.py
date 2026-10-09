@@ -1042,6 +1042,7 @@ def workspace(request, cycle):
         "can_manage": can_manage,
         # Submitting and withdrawing a plan revision require the publish action.
         "can_submit": can_manage and managers(user, cycle, action="publish"),
+        "can_discard": editable and managers(user, cycle, action="delete"),
         "editable": editable,
         "preparation_editable": preparation_editable,
         "diagnosis_editable": diagnosis_editable,

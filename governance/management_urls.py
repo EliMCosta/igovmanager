@@ -2074,6 +2074,13 @@ urlpatterns = [
         local_item="planning-cycles",
     ),
     nav_path(
+        "management/planning/plans/<uuid:plan_pk>/revisions/<uuid:pk>/discard/",
+        planning.planning_plan_revision_discard,
+        name="planning-plan-revision-discard",
+        item="planning",
+        local_item="planning-cycles",
+    ),
+    nav_path(
         "management/planning/plans/<uuid:plan_pk>/history/record/",
         planning.planning_legacy_plan_register,
         name="planning-plan-history-register",

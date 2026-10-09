@@ -1637,6 +1637,8 @@ class ICTPlanRevisionState(models.TextChoices):
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
+    # A draft dropped before approval; kept as evidence of what it authorized.
+    DISCARDED = "DISCARDED", gettext_lazy("Discarded")
 
 
 class ICTPlanOrigin(models.TextChoices):
@@ -1881,7 +1883,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                     end_date__gte=self.start_date,
                 )
                 .exclude(plan_id=self.plan_id)
-                .exclude(state=ICTPlanRevisionState.SUPERSEDED)
+                .exclude(state__in=[ICTPlanRevisionState.SUPERSEDED, ICTPlanRevisionState.DISCARDED])
                 .exists()
             ):
                 raise ValidationError(
@@ -1930,6 +1932,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             if previous and previous.state in {
                 ICTPlanRevisionState.APPROVED,
                 ICTPlanRevisionState.SUPERSEDED,
+                ICTPlanRevisionState.DISCARDED,
             }:
                 raise ValidationError(gettext("Approved reviews are immutable."))
             if (

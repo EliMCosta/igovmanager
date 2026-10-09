@@ -159,6 +159,7 @@ from governance.services.planning import (
     decide_plan_revision,
     decide_work_plan,
     defer_needs_below_rank,
+    discard_plan_revision,
     ensure_cycle_update_scope,
     ensure_monitor_contributor,
     ensure_need_alignment_editor,
@@ -259,7 +260,12 @@ def planning_list(request: HttpRequest) -> HttpResponse:
     from governance.services.planning_workspace import cycle_url
 
     cycles = scoped_planning_cycles(request.user)
-    latest = ICTPlanRevision.objects.filter(plan_id=OuterRef("pk")).order_by("-revision")
+    # A discarded draft is history: the plan shows the revision it still stands on.
+    latest = (
+        ICTPlanRevision.objects.filter(plan_id=OuterRef("pk"))
+        .exclude(state=ICTPlanRevisionState.DISCARDED)
+        .order_by("-revision")
+    )
     plans = ICTPlan.objects.annotate(
         display_state=Subquery(latest.values("state")[:1]),
         display_start=Subquery(latest.values("start_date")[:1]),
@@ -331,7 +337,10 @@ def planning_list(request: HttpRequest) -> HttpResponse:
         "approved-plans": gettext("cycles with an approved plan"),
         "attention-cycles": gettext("cycles needing attention"),
     }
-    state_choices = [*ICTPlanRevisionState.choices, ("UNAPPROVED", gettext("No approved revision"))]
+    state_choices = [
+        *(c for c in ICTPlanRevisionState.choices if c[0] != ICTPlanRevisionState.DISCARDED),
+        ("UNAPPROVED", gettext("No approved revision")),
+    ]
     return render(
         request,
         "management/planning_list.html",
@@ -1676,8 +1685,40 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
             ),
             "navigation_cycle": plan.cycle,
             "navigation_plan": plan,
+            **(
+                {
+                    "description": gettext(
+                        "This opens a draft revision of the whole plan %(plan)s with a copy of all of its "
+                        "content. While it is open no other revision of the plan can be started: approve it, "
+                        "or discard it. Urgent starts authorized on it must be regularized by their dates."
+                    )
+                    % {"plan": plan.code},
+                    "submit_confirmation": gettext("Open a new revision of %(plan)s?") % {"plan": plan.code},
+                }
+                if revision is None
+                else {}
+            ),
         },
     )
+
+
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="delete")
+@require_POST
+def planning_plan_revision_discard(request: HttpRequest, plan_pk, pk) -> HttpResponse:
+    from governance.services.planning_workspace import cycle_url
+
+    revision = get_object_or_404(
+        ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk, plan_id=plan_pk
+    )
+    try:
+        discard_plan_revision(revision, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+        return redirect(
+            _planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision)
+        )
+    messages.success(request, gettext("Draft revision discarded."))
+    return redirect(cycle_url(revision.plan.cycle, "plan", plan=revision.plan, filters=request.GET))
 
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="create")

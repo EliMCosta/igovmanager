@@ -247,7 +247,7 @@
     <summary class="ui-button ui-button-secondary">{% translate "Withdraw" %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:planning-plan-withdraw' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of withdrawal" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-secondary">{% translate "Confirm withdrawal" %}</button></form>
   </details>
-  {% endmodule_link %}{% endif %}{% endif %}{% include "management/_planning_decisions.html" with decisions=revision.decisions.all %}
+  {% endmodule_link %}{% endif %}{% endif %}{% if can_discard %}{% module_link "management:planning-plan-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-revision-discard' revision.plan_id revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% blocktranslate with revision=revision.revision plan=revision.plan.code %}Revision {{ revision }} of {{ plan }} will be kept in history as discarded and can no longer be edited, submitted or approved. Urgent starts authorized on it stop authorizing work, and pending requests are closed. Discard it?{% endblocktranslate %}">{% translate "Discard draft" %}</button></form>{% endmodule_link %}{% endif %}{% include "management/_planning_decisions.html" with decisions=revision.decisions.all %}
 </section>
 {% endif %}
 

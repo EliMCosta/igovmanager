@@ -69,6 +69,7 @@ VERB_LABELS = {
     "EDIT": pgettext_lazy("audit action", "Edited"),
     "CANCEL": pgettext_lazy("audit action", "Cancelled"),
     "WITHDRAW": pgettext_lazy("audit action", "Withdrawn"),
+    "DISCARD": pgettext_lazy("audit action", "Discarded"),
     "REVOKE": pgettext_lazy("audit action", "Revoked"),
     "VALIDATE": pgettext_lazy("audit action", "Validated"),
     "VERIFIED": pgettext_lazy("audit action", "Verified"),

@@ -637,3 +637,72 @@ def test_changed_urgent_start_request_can_be_rejected_but_not_approved_and_is_no
     client.force_login(user_factory())
     focused = client.get(reverse("management:planning-list"), {"focus": "urgent-decisions"})
     assert cycle.code not in focused.text
+
+
+def test_discarding_a_draft_revision_closes_its_urgent_starts_and_frees_the_plan(
+    planning_case, user_factory, client
+):
+    from core.models import AuditEvent
+    from governance.models import ExecutionState, ProcessExecution
+    from governance.services import planning
+    from governance.services.planning_workspace import cycle_url
+    from tests.support.risk_governance import create_risk
+    from work.models import Task, TaskStatus
+
+    manager, approver, cycle, _, need, revision, action = planning_case
+    plan = revision.plan
+    risk = create_risk(need.unit, manager, code="DISCARD-RISK")
+    action.governance_risks.add(risk)
+
+    def request():
+        return pdca.request_authorization(
+            actor=manager,
+            action=action,
+            justification="Immediate need",
+            scope="Execute the defined commitment",
+            regularize_by=timezone.localdate() + timedelta(days=5),
+        )
+
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=request(),
+        approve=True,
+        reference="URG-D",
+        evidence_url="https://minutes.example.invalid/urgency-d",
+    )
+    pending = request()
+    assert pdca.action_authorized(action) and pdca.risk_actions(risk).exists()
+
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPRAISAL")
+    with pytest.raises(ValidationError, match="Withdraw it from deliberation first"):
+        planning.discard_plan_revision(revision, manager)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
+
+    url = reverse("management:planning-plan-revision-discard", args=[plan.pk, revision.pk])
+    client.force_login(user_factory())
+    assert client.post(url).status_code == 403
+    client.force_login(manager)
+    assert url in client.get(cycle_url(cycle, "plan", revision=revision, section="approvals")).text
+    response = client.post(url)
+    assert response.status_code == 302
+
+    revision.refresh_from_db()
+    pending.refresh_from_db()
+    assert revision.state == "DISCARDED" and pending.decision == "EXPIRED"
+    task = Task.objects.get(source_key=f"governance.planningexecutionauthorization:{pending.pk}:grc-pending")
+    assert task.status == TaskStatus.CANCELLED
+    assert not pdca.action_authorized(m.PlanningAction.objects.get(pk=action.pk))
+    assert not pdca.risk_actions(risk).exists()
+    assert pdca.authorizations_to_deliberate(approver) == []
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_PLANNING_PLAN_DISCARD", object_id=str(revision.pk)
+    ).exists()
+    execution = ProcessExecution.objects.get(
+        subject_type="governance.ictplanrevision", subject_id=str(revision.pk)
+    )
+    assert execution.state == ExecutionState.CANCELLED
+
+    create_url = reverse("management:planning-plan-revision-create", args=[plan.pk])
+    assert "While it is open no other revision of the plan can be started" in client.get(create_url).text
+    texts = {"presentation": "Presentation", "introduction": "Introduction"}
+    assert planning.create_plan_revision(plan, manager, **texts).revision == revision.revision + 1

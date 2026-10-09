@@ -381,7 +381,7 @@ def portfolio(queryset, view="", history=False, *, scope=None):
         supply_maximum=Subquery(current.values("maximum_quantity")[:1]),
     )
     if not history:
-        queryset = queryset.exclude(action__plan_revision__state="SUPERSEDED")
+        queryset = queryset.exclude(action__plan_revision__state__in=["SUPERSEDED", "DISCARDED"])
     filters = {
         "planning": (
             Q(need__isnull=False) | Q(action__isnull=False) & ~Q(action__plan_revision__state="APPROVED")
@@ -450,7 +450,7 @@ def totals(queryset):
     """Separate stages and units/currencies; never sum a procurement chain."""
     result = []
     plans = queryset.filter(contract__isnull=True, lot__isnull=True).exclude(
-        action__plan_revision__state="SUPERSEDED"
+        action__plan_revision__state__in=["SUPERSEDED", "DISCARDED"]
     )
     # Once a need has been copied, its estimates are represented by its action.
     plans = plans.exclude(need__isnull=False, derived_items__in=queryset.filter(action__isnull=False))

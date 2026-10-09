@@ -421,8 +421,10 @@ def action_coverage(action):
 def require_baseline(baseline, *, on_date=None):
     if not planning_enforced():
         return None
-    commitments = m.PlanningManagementCommitment.objects.filter(baseline=baseline).select_related(
-        "action__plan_revision__plan"
+    commitments = (
+        m.PlanningManagementCommitment.objects.filter(baseline=baseline)
+        .exclude(plan_revision__state="DISCARDED")
+        .select_related("action__plan_revision__plan")
     )
     first = None
     for commitment in commitments:
@@ -489,9 +491,15 @@ def risk_actions(risk):
     """The same coverage relationships for the execution gate and its UI guidance."""
     if risk is None or risk._state.adding:
         return m.PlanningAction.objects.none()
-    return m.PlanningAction.objects.filter(
-        Q(governance_risks=risk) | Q(plan_risks__linked_risk=risk) | Q(plan_risks__updates__linked_risk=risk)
-    ).distinct()
+    return (
+        m.PlanningAction.objects.filter(
+            Q(governance_risks=risk)
+            | Q(plan_risks__linked_risk=risk)
+            | Q(plan_risks__updates__linked_risk=risk)
+        )
+        .exclude(plan_revision__state="DISCARDED")
+        .distinct()
+    )
 
 
 def require_risk(risk):
@@ -897,9 +905,12 @@ def schedule_authorization_alerts():
         )
 
     count = 0
-    for item in m.PlanningExecutionAuthorization.objects.filter(
-        decision="APPROVED", regularize_by__lte=today
-    ).select_related("action__plan_revision__plan__cycle__final_body", "requested_by", "recorded_by"):
+    # A discarded draft can no longer be regularized; its authorizations stopped authorizing.
+    for item in (
+        m.PlanningExecutionAuthorization.objects.filter(decision="APPROVED", regularize_by__lte=today)
+        .exclude(action__plan_revision__state="DISCARDED")
+        .select_related("action__plan_revision__plan__cycle__final_body", "requested_by", "recorded_by")
+    ):
         if approved_revision(item.action.plan_revision, today):
             continue
         cycle = item.action.plan_revision.plan.cycle
@@ -932,9 +943,11 @@ def schedule_authorization_alerts():
 def baseline_references(baseline, user):
     from governance.services.planning_access import can_view_cycle, scoped_planning_cycles
 
-    items = baseline.planning_commitments.filter(
-        plan_revision__plan__cycle__in=scoped_planning_cycles(user)
-    ).select_related("plan_revision__plan__cycle", "action__annex")
+    items = (
+        baseline.planning_commitments.filter(plan_revision__plan__cycle__in=scoped_planning_cycles(user))
+        .exclude(plan_revision__state="DISCARDED")
+        .select_related("plan_revision__plan__cycle", "action__annex")
+    )
     return [
         item
         for item in items

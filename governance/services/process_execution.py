@@ -268,6 +268,7 @@ PLANS = Instrumentation(
         "WORKFLOW_PLANNING_PLAN_WITHDRAW": "WITHDRAWN",
         "WORKFLOW_PLANNING_TACTICAL_RETURN_FOR_STRATEGIC_REVISION": "REALIGNMENT_RETURNED",
         "WORKFLOW_PLANNING_RECORDER_REASSIGN": "REASSIGNED",
+        "WORKFLOW_PLANNING_PLAN_DISCARD": "CANCELLED",
     },
     expected={
         "DRAFT": (ExecutionState.RUNNING, PREPARE),
@@ -276,6 +277,7 @@ PLANS = Instrumentation(
         "REVIEW": (ExecutionState.RUNNING, frozenset({"review"})),
         "APPROVED": (ExecutionState.COMPLETED, DONE),
         "SUPERSEDED": (ExecutionState.COMPLETED, DONE),
+        "DISCARDED": (ExecutionState.CANCELLED, DONE),
     },
     rework_definition=_(
         "A submitted draft sent back to preparation by the appraisal, the approval body or a strategic "

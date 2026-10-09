@@ -53847,3 +53847,36 @@ msgstr "nadie puede deliberar todavía: configure el órgano de decisión del ci
 
 msgid "Urgent starts to deliberate"
 msgstr "Inicios urgentes por deliberar"
+
+msgid "Discarded"
+msgstr "Descartada"
+
+msgctxt "audit action"
+msgid "Discarded"
+msgstr "Descarte"
+
+msgid "Withdraw it from deliberation first."
+msgstr "Retírela primero de la deliberación."
+
+msgid "Draft revision discarded."
+msgstr "Revisión en borrador descartada."
+
+#, python-format
+msgid "This opens a draft revision of the whole plan %(plan)s with a copy of all of its content. While it is open no other revision of the plan can be started: approve it, or discard it. Urgent starts authorized on it must be regularized by their dates."
+msgstr "Esto abre una revisión en borrador de todo el plan %(plan)s, con una copia de todo su contenido. Mientras esté abierta, no se puede iniciar ninguna otra revisión del plan: apruébela o descártela. Los inicios urgentes autorizados en ella deben regularizarse en sus fechas."
+
+#, python-format
+msgid "Open a new revision of %(plan)s?"
+msgstr "¿Abrir una nueva revisión de %(plan)s?"
+
+#, python-format
+msgid "Revision %(revision)s of %(plan)s will be kept in history as discarded and can no longer be edited, submitted or approved. Urgent starts authorized on it stop authorizing work, and pending requests are closed. Discard it?"
+msgstr "La revisión %(revision)s de %(plan)s quedará en el historial como descartada y ya no podrá editarse, enviarse ni aprobarse. Los inicios urgentes autorizados en ella dejan de autorizar trabajo y las solicitudes pendientes se cierran. ¿Descartarla?"
+
+msgctxt "process reference"
+msgid "A planning manager with delete authority may discard a draft or returned revision; one in deliberation is withdrawn first. The discarded revision stays in history, frees the plan for a new revision and expires its pending urgent requests."
+msgstr "Un gestor de planificación con permiso de eliminación puede descartar una revisión en borrador o devuelta; una revisión en deliberación debe retirarse antes. La revisión descartada permanece en el historial, libera el plan para una nueva revisión y hace expirar sus solicitudes urgentes pendientes."
+
+msgctxt "process reference"
+msgid "Discarding the draft plan revision expires its pending requests; its approved authorizations stop authorizing work and no longer raise regularization alerts."
+msgstr "Descartar la revisión del plan en borrador hace expirar sus solicitudes pendientes; sus autorizaciones aprobadas dejan de autorizar trabajo y ya no generan alertas de regularización."

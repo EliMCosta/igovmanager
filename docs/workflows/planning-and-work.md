@@ -14,7 +14,7 @@ ICT objectives derive from selected institutional objective revisions and descri
 
 New institutional revisions preserve approved plans but flag updates and block new submissions based on superseded sources. Annual revision remaps stable objective identities to current sources. Public PDFs contain only PUBLIC items and visible omission markers.
 
-In separate-plan cycles each managerial unit has its own IT tactical plan; revisions of plans of the same unit cannot overlap in validity (superseded revisions excepted), while different units may share a period. Cycles with selected units start with one tactical plan per covered unit; organization-wide cycles add them per unit from the cycle panel ("New IT tactical plan"). Consolidated cycles keep a single plan without a unit.
+In separate-plan cycles each managerial unit has its own IT tactical plan; revisions of plans of the same unit cannot overlap in validity (superseded and discarded revisions excepted), while different units may share a period. Cycles with selected units start with one tactical plan per covered unit; organization-wide cycles add them per unit from the cycle panel ("New IT tactical plan"). Consolidated cycles keep a single plan without a unit.
 
 Tactical plan content is classified with managed selection lists:
 - Actions have an initiative type, such as infrastructure and cloud, security and compliance, identity and access, or integration and automation. The Actions tab groups cost and person-days by type.
@@ -42,6 +42,8 @@ Each period requires an update for every objective, indicator, and action, excep
 An indicator may declare a suggested calculation: average procurement cycle days, year-to-date budget execution, or duration-weighted availability of the plan services. Its plan measurement form is then pre-filled with the value for the exact period, and the owner confirms or adjusts it.
 
 Annual revision clones foundation and structured content. Preparation changes invalidate all gates; diagnosis changes invalidate inventory and drafts; strategic plan changes invalidate the strategic and tactical plans; tactical-only changes require its final gate alone. Execution updates never create document revisions. Historical plans retain metadata, decisions, and safe PDFs and can be published or used as predecessors, without retroactive structure or monitoring.
+
+A plan has at most one open revision (draft, returned, in committee appraisal or awaiting final approval). Opening one copies the whole plan, so the form warns that no other revision can start until it is approved or discarded and that urgent starts authorized on it must be regularized by their dates. A planning manager allowed to delete in the cycle can discard a draft or returned revision ("Discard draft" in Review and submit); one in deliberation must be withdrawn first. The discarded revision stays in history and can no longer be edited, submitted or approved: its urgent authorizations stop authorizing work, pending requests expire and their tasks close, risk and baseline coverage no longer list it, process monitoring records the execution as cancelled, and a new revision can be opened.
 
 ```mermaid
 flowchart TB

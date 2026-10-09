@@ -3934,6 +3934,54 @@ def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> 
     return revision
 
 
+@transaction.atomic
+def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
+    """Retire a draft that will not be approved, so the plan can open another revision.
+
+    The draft stays as evidence: its content and decided urgent starts are protected.
+    """
+    from governance.models import PlanningExecutionAuthorization
+    from governance.services.grc_work import finish_task
+    from work.project_services import lock_graph
+
+    lock_graph()
+    revision = (
+        ICTPlanRevision.objects.select_for_update(of=("self",))
+        .select_related("plan__cycle")
+        .get(pk=revision.pk)
+    )
+    ensure_cycle_manager(actor, revision.plan.cycle, action="delete")
+    if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
+        raise ValidationError(gettext("Withdraw it from deliberation first."))
+    authorizations = PlanningExecutionAuthorization.objects.filter(action__plan_revision=revision)
+    pending = list(authorizations.filter(decision="PENDING"))
+    now = timezone.now()
+    authorizations.filter(pk__in=[item.pk for item in pending]).update(decision="EXPIRED", updated_at=now)
+    for item in pending:
+        finish_task(item, cancelled=True, actor=actor)
+    previous_state = revision.state
+    # A stale draft may no longer pass full_clean(); the state change alone must not depend on it.
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(
+        state=ICTPlanRevisionState.DISCARDED, updated_at=now
+    )
+    revision.state, revision.updated_at = ICTPlanRevisionState.DISCARDED, now
+    # The bulk update skips signals: let reconciliation close the draft's elaboration tasks.
+    BackgroundJob.enqueue("work.reconcile", unique_key=f"work-reconcile:discard:{revision.pk}", priority=44)
+    record_transition(
+        revision,
+        actor,
+        "PLANNING_PLAN_DISCARD",
+        metadata={
+            "previous_state": previous_state,
+            "expired_authorizations": [str(item.pk) for item in pending],
+            "approved_authorizations": [
+                str(pk) for pk in authorizations.filter(decision="APPROVED").values_list("pk", flat=True)
+            ],
+        },
+    )
+    return revision
+
+
 def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
     snapshot = deepcopy(revision.snapshot["public" if public else "restricted"])
 
