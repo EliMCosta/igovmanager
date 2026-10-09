@@ -6,6 +6,9 @@ class Issue(str):
     handles message strings, while carrying optional routing hints.
     """
 
+    # Set when the reader decides this item: it is linked even where the rest of the block is not.
+    linked = False
+
     def __new__(cls, message, *, section=None, anchor=None, url=None):
         self = super().__new__(cls, str(message))
         self.section = section

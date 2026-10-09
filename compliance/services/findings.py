@@ -986,37 +986,51 @@ FINDING_STEPS = (
 )
 
 
-def finding_next_action(finding: ComplianceFinding, verification: dict | None = None) -> dict:
+def finding_next_action(
+    finding: ComplianceFinding, verification: dict | None = None, *, decides: frozenset = frozenset()
+) -> dict:
     """What happens next to the finding, for the workflow block on its page.
 
     ``verification`` is the finding's entry of finding_verifications: a verified correction ends the work.
+    ``decides`` lists the waiting items the reader decides ("review", "extension", "dispatch"): they are linked.
     """
     from core.forms import person_label
     from core.issues import Issue
     from core.localization import format_date
 
     page = reverse("compliance:finding-detail", kwargs={"pk": finding.pk})
+
+    def mark(issue, kind):
+        issue.linked = kind in decides
+        return issue
+
     # Decisions the finding waits for, whatever step it is in.
     waiting = (
         [
-            Issue(gettext("A response awaits review"), url=page + "#finding-response")
+            mark(Issue(gettext("A response awaits review"), url=page + "#finding-response"), "review")
             for response in finding.responses.all()
             if response.status == FindingResponseStatus.SUBMITTED
         ]
         + [
-            Issue(
-                gettext("Register the external submission of the approved response"),
-                url=page + "#finding-response",
+            mark(
+                Issue(
+                    gettext("Register the external submission of the approved response"),
+                    url=page + "#finding-response",
+                ),
+                "dispatch",
             )
             for response in finding.responses.all()
             if response.status == FindingResponseStatus.APPROVED
         ]
         + [
-            Issue(
-                gettext("Deadline extension requested until {value0}").format(
-                    value0=format_date(extension.requested_due_date)
+            mark(
+                Issue(
+                    gettext("Deadline extension requested until {value0}").format(
+                        value0=format_date(extension.requested_due_date)
+                    ),
+                    url=page + "#finding-extensions",
                 ),
-                url=page + "#finding-extensions",
+                "extension",
             )
             for extension in finding.deadline_extensions.all()
             if extension.status == DeadlineExtensionStatus.REQUESTED

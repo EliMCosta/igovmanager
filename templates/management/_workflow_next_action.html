@@ -10,7 +10,7 @@
     </p>{% endif %}
     {% endif %}
     {% if next_action.pending %}<ul class="mb-0">
-      {% for issue in next_action.pending %}<li>{% if issue.url and next_action.can_act is not False %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
+      {% for issue in next_action.pending %}<li>{% if issue.url and next_action.can_act is not False or issue.url and issue.linked %}{% module_link issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% endmodule_link %}{% else %}{{ issue }}{% endif %}</li>{% endfor %}
     </ul>{% endif %}
   </div>
   <ol class="workflow-stepper" aria-label="{% if steps_label %}{{ steps_label }}{% else %}{% translate "Workflow stages" %}{% endif %}">

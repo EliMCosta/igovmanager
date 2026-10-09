@@ -280,9 +280,7 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
 
 
 @pytest.mark.locale("en")
-def test_tracking_list_names_the_verified_finding_and_the_diligence_step(
-    client, catalog_factory, user_factory, unit
-):
+def test_tracking_list_names_the_verified_finding(client, catalog_factory, user_factory, unit):
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = _external_finding(manager, first)
     _later_assessment(manager, first, "CONFORME")

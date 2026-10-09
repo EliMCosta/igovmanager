@@ -69,7 +69,6 @@ from compliance.models import (
     ControlCadence,
     ControlException,
     ControlResponsibility,
-    DeadlineExtensionStatus,
     EvidenceArtifact,
     EvidenceKind,
     ExceptionStatus,
@@ -3456,6 +3455,12 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
     can_edit = can_edit_finding(request.user, finding)
     can_triage = can_edit and not settled
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
+    # The waiting items the reader decides stay linked while the owner's main action is not theirs.
+    decides = set()
+    if can_review_program(request.user, finding.program):
+        decides |= {"review", "extension"}
+    if can_review_program(request.user, finding.program, action="publish"):
+        decides.add("dispatch")
     return render(
         request,
         "compliance/finding_detail.html",
@@ -3494,23 +3499,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
             "next_action": {
-                **finding_next_action(finding, verification),
-                # Deciders follow the links to the reply or extension they decide or dispatch.
-                "can_act": can_edit
-                or (
-                    can_review_program(request.user, finding.program)
-                    and (
-                        FindingResponseStatus.SUBMITTED in response_statuses
-                        or any(
-                            extension.status == DeadlineExtensionStatus.REQUESTED
-                            for extension in finding.deadline_extensions.all()
-                        )
-                    )
-                )
-                or (
-                    FindingResponseStatus.APPROVED in response_statuses
-                    and can_review_program(request.user, finding.program, action="publish")
-                ),
+                **finding_next_action(finding, verification, decides=decides),
+                "can_act": can_edit,
             },
             "workflow_steps": FINDING_STEPS,
             "verification": verification,

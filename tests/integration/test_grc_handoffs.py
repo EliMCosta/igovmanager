@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from datetime import timedelta
 
 import pytest
@@ -556,7 +557,8 @@ def test_extension_decision_row_says_which_deadline_is_extended(client, audit):
     assert row["status"] == "Requested · Time limit for reply"
 
 
-def test_reviewer_without_finding_edit_follows_the_links_of_what_awaits_a_decision(
+@pytest.mark.locale("en")
+def test_reviewer_without_finding_edit_links_only_the_decision_and_waits_for_the_owner(
     client, audit, user_factory
 ):
     from core.access_control import granular_codes_for_capability
@@ -577,4 +579,8 @@ def test_reviewer_without_finding_edit_follows_the_links_of_what_awaits_a_decisi
     client.force_login(reviewer)
     page = client.get(reverse("compliance:finding-detail", args=[audit["finding"].pk]))
     assert page.status_code == 200
-    assert not page.context["can_edit"] and page.context["next_action"]["can_act"]
+    assert not page.context["can_edit"] and page.context["next_action"]["can_act"] is False
+    from core.forms import person_label
+
+    assert f"Waiting for {person_label(audit['owner'])}" in page.text
+    assert re.search(r'<a href="[^"]*#finding-response">A response awaits review</a>', page.text)

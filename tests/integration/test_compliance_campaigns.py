@@ -876,7 +876,9 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
 
 
 @pytest.mark.django_db
-def test_dashboard_review_line_counts_every_unit_like_the_decision_list(catalog_factory, user_factory, unit):
+def test_dashboard_review_line_counts_every_unit_like_the_decision_list(
+    client, catalog_factory, user_factory, unit
+):
     from compliance.models import ControlAssessment
     from compliance.services.dashboard import build_compliance_dashboard
     from core.models import OrganizationUnit
@@ -885,7 +887,14 @@ def test_dashboard_review_line_counts_every_unit_like_the_decision_list(catalog_
     _manager, _campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
     ControlAssessment.objects.filter(pk=assessment.pk).update(state=AssessmentState.SUBMITTED)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    client.force_login(reviewer)
+    listed = client.get(
+        reverse("compliance:awaiting-decision-list"), {"scope_unit": "all", "scope_content": "local"}
+    ).context["page"]
+    in_list = [
+        row for row in listed if row["url"] == reverse("compliance:assessment-detail", args=[assessment.pk])
+    ]
     reviewer._management_unit_scope = OrganizationUnit.objects.create(name="Elsewhere", code="ELSE")
     dashboard = build_compliance_dashboard(reviewer)
-    assert dashboard["review_queue_count"] == 1
+    assert dashboard["review_queue_count"] == len(in_list) == 1
     assert "scope_unit=all" in dashboard["urls"]["review_queue"]
