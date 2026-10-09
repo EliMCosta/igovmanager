@@ -52986,8 +52986,8 @@ msgstr "Aprovar aceitação de risco acima do apetite: {value0}"
 msgid "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
 msgstr "O responsável aceitou o risco acima do apetite a risco. Um gestor de riscos que não seja o responsável aprova a aceitação antes de o risco passar para monitoramento."
 
-msgid "The acceptance must be approved by a risk manager other than the owner."
-msgstr "A aceitação deve ser aprovada por um gestor de riscos que não seja o responsável."
+msgid "The acceptance must be approved by a risk manager other than the owner and whoever recorded it."
+msgstr "A aceitação deve ser aprovada por um gestor de riscos que não seja o responsável nem quem a registrou."
 
 msgid "This risk acceptance does not await approval."
 msgstr "Esta aceitação de risco não aguarda aprovação."
@@ -53009,8 +53009,8 @@ msgstr "Aprovar a aceitação acima do apetite a risco"
 msgid "The residual risk {value0} is above the appetite: it moves to monitoring once approved."
 msgstr "O risco residual {value0} está acima do apetite: passa para monitoramento depois de aprovado."
 
-msgid "Another risk manager must approve this acceptance above the risk appetite before the risk moves to monitoring."
-msgstr "Outro gestor de riscos deve aprovar esta aceitação acima do apetite a risco antes de o risco passar para monitoramento."
+msgid "An acceptance above the risk appetite needs another risk manager's approval before the risk is in monitoring: keep it open until approved, or keep the approved terms."
+msgstr "Uma aceitação acima do apetite a risco precisa da aprovação de outro gestor de riscos antes de o risco ficar em monitoramento: mantenha-o aberto até a aprovação ou mantenha os termos aprovados."
 
 msgid "The return must be recorded by someone other than the person who sent the treatment."
 msgstr "O retorno deve ser registrado por alguém que não seja quem enviou o tratamento."
@@ -53062,3 +53062,20 @@ msgid "{value0} risk included in the organizational program."
 msgid_plural "{value0} risks included in the organizational program."
 msgstr[0] "{value0} risco incluído no programa organizacional."
 msgstr[1] "{value0} riscos incluídos no programa organizacional."
+
+#, python-brace-format
+msgid "Waiting for the external decision on protocol {value0}. A risk manager other than the sender registers the return when it arrives."
+msgstr "Aguardando a decisão externa do protocolo {value0}. Um gestor de riscos que não seja quem enviou registra o retorno quando chegar."
+
+msgid "Waiting for the external decision. A risk manager other than the sender registers the return when it arrives."
+msgstr "Aguardando a decisão externa. Um gestor de riscos que não seja quem enviou registra o retorno quando chegar."
+
+msgid "Only a risk report being prepared takes new risks."
+msgstr "Somente um relatório de riscos em elaboração recebe novos riscos."
+
+msgid "Select at least one suggested risk."
+msgstr "Selecione ao menos um risco sugerido."
+
+#, python-format
+msgid "Showing the %(count)s suggestions with the highest residual risk."
+msgstr "Exibindo as %(count)s sugestões com maior risco residual."

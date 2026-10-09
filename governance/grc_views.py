@@ -35,6 +35,9 @@ from governance.models import (
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
 
+# ponytail: fixed cap on the report preview suggestions; page them if installations need more.
+SUGGESTION_LIMIT = 50
+
 
 def _risk(user, pk):
     return get_object_or_404(risks.visible_risks(user), pk=pk)
@@ -317,6 +320,14 @@ def report_detail(request, pk):
     except ValidationError as exc:
         preview = {}
         messages.error(request, " ".join(exc.messages))
+    # Risks an external audit points at, offered to who may include them while the preview is live.
+    suggested = (
+        list(risks.inclusion_suggestions(request.user)[: SUGGESTION_LIMIT + 1])
+        if item.kind == "RISKS"
+        and item.state in {"DRAFT", "RETURNED"}
+        and risks.central_manager(request.user)
+        else []
+    )
     if preview:
         preview = {
             **preview,
@@ -333,12 +344,8 @@ def report_detail(request, pk):
             "can_prepare": can_prepare,
             "can_reassign": reports.can_reassign_report(request.user, item),
             "correspondence_form": CorrespondenceForm(actor=request.user),
-            # Risks an external audit points at, offered to who may include them while the preview is live.
-            "suggested_risks": risks.inclusion_suggestions(request.user)
-            if item.kind == "RISKS"
-            and item.state in {"DRAFT", "RETURNED"}
-            and risks.central_manager(request.user)
-            else [],
+            "suggested_risks": suggested[:SUGGESTION_LIMIT],
+            "suggestions_cut": len(suggested) > SUGGESTION_LIMIT,
             "next_action": reports.report_next_action(item, request.user),
             "workflow_steps": reports.REPORT_STEPS,
         },
@@ -364,7 +371,13 @@ def report_action(request, pk, action):
             # The same check as including one risk from its page (institutionalize).
             if not risks.central_manager(request.user):
                 raise PermissionDenied
-            selected = risks.inclusion_suggestions(request.user).filter(pk__in=request.POST.getlist("risks"))
+            if item.kind != "RISKS" or item.state not in {"DRAFT", "RETURNED"}:
+                raise ValidationError(gettext("Only a risk report being prepared takes new risks."))
+            selected = list(
+                risks.inclusion_suggestions(request.user).filter(pk__in=request.POST.getlist("risks"))
+            )
+            if not selected:
+                raise ValidationError(gettext("Select at least one suggested risk."))
             with transaction.atomic():
                 included = [risks.institutionalize(risk, request.user) for risk in selected]
             messages.success(

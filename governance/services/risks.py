@@ -345,6 +345,23 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
             )
 
 
+def _accepted_by(risk: GovernanceRisk) -> set:
+    """Who stands behind the acceptance: its owner and whoever recorded it, even after a hand-over."""
+    recorder = (
+        risk.assessments.filter(decision=RiskAssessmentDecision.ACCEPTANCE)
+        .values_list("assessed_by_id", flat=True)
+        .first()
+    )
+    return {risk.owner_id, recorder}
+
+
+def can_approve_acceptance(user, risk: GovernanceRisk) -> bool:
+    """The second line: a risk manager who neither owns nor recorded the pending acceptance."""
+    return (
+        can_manage_risk(user, risk) and user.pk not in _accepted_by(risk) and acceptance_awaits_decision(risk)
+    )
+
+
 @transaction.atomic
 def approve_risk_acceptance(risk: GovernanceRisk, actor) -> GovernanceRisk:
     from governance.services.grc_work import finish_task
@@ -354,9 +371,11 @@ def approve_risk_acceptance(risk: GovernanceRisk, actor) -> GovernanceRisk:
     lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
-    if actor.pk == risk.owner_id:
+    if actor.pk in _accepted_by(risk):
         raise ValidationError(
-            gettext("The acceptance must be approved by a risk manager other than the owner.")
+            gettext(
+                "The acceptance must be approved by a risk manager other than the owner and whoever recorded it."
+            )
         )
     if not acceptance_awaits_decision(risk):
         raise ValidationError(gettext("This risk acceptance does not await approval."))

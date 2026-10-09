@@ -462,7 +462,7 @@ def test_acceptance_above_appetite_waits_for_another_risk_manager(client, unit, 
     assert not Notification.objects.filter(recipient=owner, dedup_key__startswith="risk-acceptance:").exists()
     risk.status = RiskStatus.MONITORING
     risk.save()
-    with pytest.raises(ValidationError, match="Another risk manager must approve"):
+    with pytest.raises(ValidationError, match="needs another risk manager.s approval"):
         record_risk_snapshot(risk, owner, rationale="Monitor it.")
 
     client.force_login(manager)
@@ -505,5 +505,87 @@ def test_changing_the_accepted_residual_reopens_the_second_line_decision(unit, u
     assess_risk(risk, owner, rationale="New threat data.", residual_probability=4, residual_impact=2)
     risk.refresh_from_db()
     assert risk.acceptance_approved_by is None
-    with pytest.raises(ValidationError, match="Another risk manager must approve"):
+    with pytest.raises(ValidationError, match="needs another risk manager.s approval"):
         assess_risk(risk, owner, rationale="Monitor it.", status=RiskStatus.MONITORING)
+
+
+@pytest.mark.django_db
+def test_whoever_recorded_the_acceptance_cannot_approve_it_after_handing_the_risk_over(
+    client, unit, user_factory
+):
+    from governance.services.risks import approve_risk_acceptance
+
+    accepter = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    successor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, accepter)
+    # Handing the risk over records no assessment: the acceptance is still the accepter's.
+    GovernanceRisk.objects.filter(pk=risk.pk).update(owner=successor)
+    risk.refresh_from_db()
+
+    with pytest.raises(ValidationError, match="whoever recorded it"):
+        approve_risk_acceptance(risk, accepter)
+    client.force_login(accepter)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert page.context["can_decide_acceptance"] is False
+    assert reverse("management:risk-acceptance-approve", args=[risk.pk]) not in page.text
+
+
+@pytest.mark.django_db
+def test_accepting_above_appetite_while_in_monitoring_keeps_the_risk_open_until_approved(unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance, assess_risk
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner, residual_probability=3, residual_impact=3)
+    GovernanceRisk.objects.filter(pk=risk.pk).update(status=RiskStatus.MONITORING)
+    record_risk_snapshot(GovernanceRisk.objects.get(pk=risk.pk), owner, rationale="Treated; monitoring.")
+    acceptance = {
+        "response": RiskResponse.ACCEPT,
+        "rationale": "Treating further costs more.",
+        "accepted_until": timezone.localdate() + timedelta(days=90),
+    }
+
+    with pytest.raises(ValidationError, match="keep it open until approved"):
+        assess_risk(risk, owner, **acceptance)
+    risk.refresh_from_db()
+    assert (risk.response, risk.status) == (RiskResponse.MITIGATE, RiskStatus.MONITORING)
+    assess_risk(risk, owner, status=RiskStatus.OPEN, **acceptance)
+    approve_risk_acceptance(risk, manager)
+    assert (
+        assess_risk(risk, owner, status=RiskStatus.MONITORING, rationale="Approved.").status == "MONITORING"
+    )
+
+
+@pytest.mark.django_db
+def test_a_new_acceptance_term_clears_the_approval(unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    approve_risk_acceptance(risk, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+    risk.refresh_from_db()
+
+    record_risk_snapshot(
+        risk, owner, rationale="Extended.", accepted_until=timezone.localdate() + timedelta(days=120)
+    )
+    risk.refresh_from_db()
+    assert risk.acceptance_approved_at is None
+
+
+@pytest.mark.django_db
+def test_an_api_residual_change_clears_the_approval(client, unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    approve_risk_acceptance(risk, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+
+    client.force_login(owner)
+    response = client.patch(
+        f"/api/v1/management/risks/{risk.pk}/",
+        {"residual_probability": 4, "residual_impact": 2, "rationale": "New threat data."},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    risk.refresh_from_db()
+    assert risk.acceptance_approved_at is None

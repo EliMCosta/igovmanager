@@ -167,8 +167,9 @@ def inclusion_suggestions(user):
         visible_risks(user)
         .filter(program__isnull=True, compliance_findings__external_report__isnull=False)
         .exclude(status="CLOSED")
+        .annotate(_residual=F("residual_probability") * F("residual_impact"))
         .distinct()
-        .order_by("code")
+        .order_by("-_residual", "code")
     )
 
 
@@ -231,10 +232,12 @@ def treatment_issues(risk, *, show_reference=False):
     elif latest.outcome == "PENDING":
         message = (
             gettext(
-                "Waiting for the external decision on protocol {value0}. Register the return when it arrives."
+                "Waiting for the external decision on protocol {value0}. A risk manager other than the sender registers the return when it arrives."
             ).format(value0=latest.reference)
             if show_reference
-            else gettext("Waiting for the external decision. Register the return when it arrives.")
+            else gettext(
+                "Waiting for the external decision. A risk manager other than the sender registers the return when it arrives."
+            )
         )
         anchor = "#treatment-referrals"
     elif latest.outcome != "APPROVED":
@@ -460,13 +463,14 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
     changed_state = previous is None or previous.status != risk.status
     if changed_state and risk.status in {"TREATING", "MONITORING", "CLOSED"}:
         require_treatment(risk)
-    if changed_state and risk.status == "MONITORING":
+    # Also when the risk stays in monitoring: a new acceptance or residual cleared the approval.
+    if risk.status == "MONITORING":
         from governance.services.risks import acceptance_awaits_decision
 
         if acceptance_awaits_decision(risk):
             raise ValidationError(
                 gettext(
-                    "Another risk manager must approve this acceptance above the risk appetite before the risk moves to monitoring."
+                    "An acceptance above the risk appetite needs another risk manager's approval before the risk is in monitoring: keep it open until approved, or keep the approved terms."
                 )
             )
     if risk.status == "CLOSED" and changed_state:

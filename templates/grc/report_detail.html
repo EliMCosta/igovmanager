@@ -95,7 +95,8 @@
 {% if suggested_risks %}
 <section class="panel mb-4" id="report-suggested-risks">
   <h2>{% translate "Suggested for inclusion" %}</h2>
-  <p>{% translate "Departmental risks linked to external audit findings. Include them in the organizational program so this report covers them." %}</p>
+  <p>{% translate "Departmental risks linked to external audit findings. Include them in the organizational program so this report covers them." %}</p>{% if suggestions_cut %}
+  <p class="ui-hint">{% blocktranslate with count=suggested_risks|length %}Showing the {{ count }} suggestions with the highest residual risk.{% endblocktranslate %}</p>{% endif %}
   <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'include' %}{% endscope_link %}">{% csrf_token %}
     <fieldset>
       <legend class="sr-only">{% translate "Suggested for inclusion" %}</legend>

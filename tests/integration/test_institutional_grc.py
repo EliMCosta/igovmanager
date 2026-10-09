@@ -1417,3 +1417,43 @@ def test_report_preview_suggests_risks_named_by_external_audit_findings(grc_case
     named.refresh_from_db()
     assert named.program_id and named.institutional_id in client.get(detail).text
     assert not client.get(detail).context["suggested_risks"]
+
+
+def test_report_include_takes_only_suggested_risks_of_a_draft_from_central_managers(
+    grc_case, client, unit, user_factory
+):
+    from governance.models import GovernanceRisk
+
+    owner, _, baseline, _, _ = grc_case
+    report = report_for(grc_case)
+    named = create_risk(unit, owner, code="R-EXT")
+    plain = create_risk(unit, owner, code="R-PLAIN")
+    _external_finding(baseline.program, owner).risks.add(named)
+    include = reverse("management:grc-report-action", args=[report.pk, "include"])
+
+    # Who cannot include is refused (the explained 403 comes back as a message).
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+    page = client.post(include, {"risks": [str(named.pk)]}, follow=True)
+    assert "Full access to the scope of this report is required." in page.text
+    client.force_login(owner)
+    # A crafted id outside the suggestions is ignored, and an empty selection is an error.
+    page = client.post(include, {"risks": [str(plain.pk)]}, follow=True)
+    assert "Select at least one suggested risk." in page.text
+    reports.submit_report(report, owner, user_factory(role=Role.GOVERNANCE_MANAGER))
+    page = client.post(include, {"risks": [str(named.pk)]}, follow=True)
+    assert "Only a risk report being prepared takes new risks." in page.text
+    assert not GovernanceRisk.objects.filter(pk__in=[named.pk, plain.pk], program__isnull=False).exists()
+
+
+def test_report_suggestions_show_the_highest_residuals_first_and_say_when_cut(grc_case, client, unit):
+    owner, _, baseline, _, _ = grc_case
+    report = report_for(grc_case)
+    finding = _external_finding(baseline.program, owner)
+    finding.risks.add(*(create_risk(unit, owner, code=f"S-{index:02}") for index in range(50)))
+    finding.risks.add(create_risk(unit, owner, code="R-TOP", residual_probability=4, residual_impact=4))
+
+    client.force_login(owner)
+    page = client.get(reverse("management:grc-report-detail", args=[report.pk]))
+    suggested = page.context["suggested_risks"]
+    assert len(suggested) == 50 and suggested[0].code == "R-TOP"
+    assert "Showing the 50 suggestions with the highest residual risk." in page.text

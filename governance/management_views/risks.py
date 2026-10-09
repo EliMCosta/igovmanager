@@ -64,9 +64,9 @@ from governance.models import (
 from governance.services.export_registry import can_export
 from governance.services.risks import (
     RISK_STEPS,
-    acceptance_awaits_decision,
     approve_risk_acceptance,
     approve_risk_policy,
+    can_approve_acceptance,
     can_manage_risk,
     ensure_risk_treatment_owner,
     record_risk_snapshot,
@@ -529,8 +529,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
 
     planning = coverage(risk, request.user)
     can_manage = can_manage_risk(request.user, risk)
-    # The second line: another risk manager approves an acceptance above appetite.
-    can_decide = can_manage and request.user.pk != risk.owner_id and acceptance_awaits_decision(risk)
+    can_decide = can_approve_acceptance(request.user, risk)
     return render(
         request,
         "management/risk_detail.html",
