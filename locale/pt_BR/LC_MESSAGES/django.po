@@ -53086,3 +53086,6 @@ msgstr "Ver critérios"
 #, python-format
 msgid "Prepared by %(prepared_by)s · Validated by %(validated_by)s on %(validated_on)s"
 msgstr "Elaborado por %(prepared_by)s · Validado por %(validated_by)s em %(validated_on)s"
+
+msgid "Operation → Exports → Contracts"
+msgstr "Operação → Exportações → Contratos"

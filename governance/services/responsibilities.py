@@ -147,13 +147,15 @@ def _person(user) -> str:
     return (user.get_full_name() or user.get_username()) if user else ""
 
 
-def _responsibility_item(*, source, assignment_field: str, **values) -> dict:
+def _responsibility_item(*, source, assignment_field: str, next_step: str = "", **values) -> dict:
     return {
         **_priority_item(**values),
         "_source_model": source._meta.label_lower,
         "_source_object_id": str(source.pk),
         "_assignment_field": assignment_field,
-        "_source_description": str(getattr(source, "description", "") or ""),
+        # A source without a description of its own is described by its next step, never by a
+        # bare status (GRC-15): only workflow steps pass one.
+        "_source_description": str(getattr(source, "description", next_step) or ""),
     }
 
 
@@ -585,6 +587,7 @@ def _workflow_task_candidates(
                 title=title,
                 unit=unit,
                 state=state,
+                next_step=state,
                 url=url,
                 urgency=urgency,
                 due_date=due_date,

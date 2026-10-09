@@ -113,3 +113,29 @@ def test_evaluation_contracts_follow_the_selected_supplier(client, unit, user_fa
 
     response = client.post(url, {"supplier": str(acme.pk), "contract": str(foreign.pk)})
     assert "contract" in response.context["form"].errors
+
+
+def test_evaluation_api_takes_only_the_suppliers_of_the_evaluator_units(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    acme = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Obj", supplier=acme, unit=unit)
+    elsewhere = Supplier.objects.create(legal_name="Elsewhere")
+    client.force_login(manager)
+    payload = {
+        "unit": str(unit.pk),
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "evaluator": manager.pk,
+        "quality_score": 3,
+        "timeliness_score": 3,
+        "support_score": 3,
+        "compliance_score": 3,
+        "findings": "Observed",
+    }
+    url = "/api/v1/management/supplier-evaluations/"
+
+    refused = client.post(url, {**payload, "supplier": str(elsewhere.pk)}, content_type="application/json")
+    assert refused.status_code == 403
+    created = client.post(url, {**payload, "supplier": str(acme.pk)}, content_type="application/json")
+    assert created.status_code == 201, created.content
+    assert SupplierEvaluation.objects.get().supplier == acme

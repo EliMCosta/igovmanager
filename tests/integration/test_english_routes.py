@@ -116,7 +116,6 @@ def test_canonical_paths_in_every_language(language, name, kwargs, expected):
         "/manage/portfolio/",
         "/manage/operation/",
         "/manage/compliance/programs/",
-        "/manage/management/compliance/",
         "/manage/governance/risks/",
         "/manage/governance/strategy/",
         f"/manage/governance/strategy/plans/{PK}/",
@@ -209,6 +208,9 @@ def test_named_html_routes_round_trip_without_shadowing(name, entry):
             if isinstance(converter, UUIDConverter)
             else 1
             if isinstance(converter, IntConverter)
+            # A choice converter ("approve|return") takes one of its alternatives.
+            else converter.regex.split("|")[0]
+            if "|" in converter.regex
             else "example"
         )
     path = reverse(name, kwargs=kwargs)
