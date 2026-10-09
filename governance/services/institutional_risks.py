@@ -236,6 +236,21 @@ def inclusion_suggestions(user):
     )
 
 
+def inclusion_blocker(risk) -> str:
+    """Why a suggested risk cannot enter the organizational program now, or "": admission saves it."""
+    from core.forms import person_label
+    from governance.services.risks import validate_risk_owner
+
+    try:
+        validate_risk_owner(risk.owner, risk.unit_id)
+    except ValidationError:
+        return gettext(
+            "{value0}: its owner {value1} is inactive or cannot update risks in its unit; "
+            "change the risk owner first."
+        ).format(value0=risk.code, value1=person_label(risk.owner))
+    return ""
+
+
 def treatment_payload(risk):
     return {
         "response": risk.response,
@@ -326,9 +341,9 @@ def awaiting_decision(risk) -> Issue:
     from core.forms import person_label
 
     return Issue(
-        gettext("The treatment of risk {value0} is awaiting the external decision ({value1}).").format(
-            value0=risk.code, value1=person_label(risk.owner)
-        )
+        gettext(
+            "The treatment of risk {value0} is awaiting the external decision (risk owner: {value1})."
+        ).format(value0=risk.code, value1=person_label(risk.owner))
     )
 
 

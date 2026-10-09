@@ -35,6 +35,7 @@ from governance.models import (
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
     GuidingDocumentSourceKind,
+    GuidingDocumentVisibility,
     InstitutionalIndicatorTarget,
     InstitutionalObjectiveVersion,
     InstitutionalTheme,
@@ -580,6 +581,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
         _notify_planning_realignment(revision)
     _notify_baseline_reviewers(revision, event="approved")
     _notify_outdated_publication(revision, document, actor)
+    _notify_first_publication(revision, document)
     record_transition(revision, actor, "APPROVE")
     return revision
 
@@ -824,6 +826,43 @@ def _notify_outdated_publication(revision: GuidingDocumentRevision, document: Gu
             severity=NotificationSeverity.WARNING,
         )
     record_transition(publication, actor, "SOURCE_OUTDATED", metadata={"revision_id": str(revision.pk)})
+
+
+def _notify_first_publication(revision: GuidingDocumentRevision, document: GuidingDocument) -> None:
+    """A publishable document approved before any publication exists: its editors prepare the first one."""
+    from django.utils.http import urlencode
+
+    from work.permissions import eligible_users
+
+    if (
+        document.visibility != GuidingDocumentVisibility.PUBLISHABLE
+        or Publication.objects.filter(
+            resource_type=PublicationResource.GUIDING_DOCUMENT, resource_id=document.pk
+        ).exists()
+    ):
+        return
+    editors = eligible_users(
+        [document.unit_id] if document.unit_id else [],
+        capability=CapabilityCode.PUBLICATIONS_PREPARE,
+        action="create",
+    )
+    for editor in editors:
+        notify(
+            editor,
+            key=f"guiding-document-publishable:{revision.pk}:{editor.pk}",
+            title=format_lazy(
+                gettext_lazy("Guiding document ready to publish: {value0}"), value0=f"{document.code}"
+            ),
+            message=format_lazy(
+                gettext_lazy(
+                    "Revision {value0} was approved and has no publication yet; prepare it for the portal."
+                ),
+                value0=f"{revision.revision}",
+            ),
+            link=reverse("management:publication-source-list")
+            + "?"
+            + urlencode({"type": PublicationResource.GUIDING_DOCUMENT, "q": document.code}),
+        )
 
 
 @transaction.atomic

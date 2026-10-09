@@ -110,6 +110,7 @@ from .services import (
     edit_checklist_item,
     follow_task,
     log_time,
+    mitigation_wait,
     move_checklist_item,
     open_project_tasks,
     project_close_issues,
@@ -986,6 +987,8 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         and user_meets_task_requirement(request.user, task)
         and not getattr(task_pool_policy(task), "self_claim_enabled", False),
         "can_execute": can_execute_task(request.user, task),
+        # Starting or finishing would be refused: the reason stands in for the buttons.
+        "mitigation_wait": None if task.is_terminal else mitigation_wait(task),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
         "transitions": transition_options(request.user, task),

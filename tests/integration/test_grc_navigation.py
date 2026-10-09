@@ -55,7 +55,6 @@ def test_compliance_dashboard_is_the_first_tab_and_counts_my_decisions(client, u
 def test_exception_list_focuses_and_links_the_decision(client, user_factory, requested):
     manager, assessment, waiting = requested
     expiring = _exception(assessment, manager, days=10, status=ExceptionStatus.APPROVED)
-    _exception(assessment, manager, days=200, status=ExceptionStatus.APPROVED)
     expired = _exception(assessment, manager, days=1, status=ExceptionStatus.EXPIRED)
     client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
     url = reverse("compliance:exception-list")
@@ -65,9 +64,12 @@ def test_exception_list_focuses_and_links_the_decision(client, user_factory, req
         assert response.status_code == 200
         return {item.pk for item in response.context["page"]}
 
+    assert listed(focus="expiring") == {expiring.pk}
+    # An approved renewal takes over: neither it nor the exception it renews is expiring.
+    _exception(assessment, manager, days=200, status=ExceptionStatus.APPROVED)
+    assert listed(focus="expiring") == set()
     assert len(listed()) == 4
     assert listed(focus="decision") == {waiting.pk}
-    assert listed(focus="expiring") == {expiring.pk}
     assert listed(focus="expired") == {expired.pk}
     body = client.get(url, {"focus": "decision"}).content.decode()
     program = assessment.program_control.baseline.program

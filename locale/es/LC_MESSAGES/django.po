@@ -53587,3 +53587,86 @@ msgstr[1] "%(count)s tareas esperan en bolsas sin política de autoasignación. 
 msgctxt "audit action"
 msgid "Acceptance returned"
 msgstr "Aceptación devuelta"
+
+#, python-format
+msgid "Requested by %(person)s on %(date)s"
+msgstr "Solicitada por %(person)s el %(date)s"
+
+#, python-format
+msgid "Decided by %(person)s on %(date)s"
+msgstr "Decidida por %(person)s el %(date)s"
+
+msgid "Approve extension"
+msgstr "Aprobar la prórroga"
+
+msgid "Reject extension"
+msgstr "Rechazar la prórroga"
+
+msgid "Return reply"
+msgstr "Devolver la respuesta"
+
+#, python-format
+msgid "%(status)s on %(date)s"
+msgstr "%(status)s el %(date)s"
+
+#, python-format
+msgid "Renewed until %(date)s"
+msgstr "Renovada hasta el %(date)s"
+
+#, python-format
+msgid "Renewal requested until %(date)s"
+msgstr "Renovación solicitada hasta el %(date)s"
+
+#, python-format
+msgid "Renews the exception valid until %(date)s"
+msgstr "Renueva la excepción vigente hasta el %(date)s"
+
+#, python-format
+msgid "Do you confirm revoking this exception? Its renewal until %(date)s will also be revoked."
+msgstr "¿Confirma la revocación de esta excepción? Su renovación hasta el %(date)s también será revocada."
+
+msgid "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
+msgstr "La corrección de este hallazgo está verificada: sus plazos, riesgos y prórrogas ya no cambian."
+
+msgid "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it."
+msgstr "La columna de referencia de la decisión restringe el informe a quienes lo elaboran o revisan: auditores y lectores no podrán abrirlo."
+
+msgid "External finding recorded without a responsible: assign one next."
+msgstr "Hallazgo externo registrado sin responsable: asigne uno a continuación."
+
+#, python-brace-format
+msgid "{value0}: its owner {value1} is inactive or cannot update risks in its unit; change the risk owner first."
+msgstr "{value0}: el responsable {value1} está inactivo o no puede actualizar riesgos en su unidad; cambie primero el responsable del riesgo."
+
+msgid "This report shows restricted decision references: only those who prepare or review it can open it. Ask whoever prepared it for a version without the decision reference column."
+msgstr "Este informe muestra referencias de decisión restringidas: solo quienes lo elaboran o revisan pueden abrirlo. Pida a quien lo elaboró una versión sin la columna de referencia de la decisión."
+
+msgid "You have no access to this supplier's contracts, so none can be linked here. Ask an administrator for contract read access, or evaluate the supplier without a contract."
+msgstr "No tiene acceso a los contratos de este proveedor, por eso no se puede vincular ninguno aquí. Pida a un administrador acceso de lectura a contratos o evalúe al proveedor sin contrato."
+
+#, python-brace-format
+msgid "{value0} Its renewal until {value1} was revoked with it."
+msgstr "{value0} Su renovación hasta el {value1} fue revocada junto con ella."
+
+#, python-brace-format
+msgid "The treatment of risk {value0} is awaiting the external decision (risk owner: {value1})."
+msgstr "El tratamiento del riesgo {value0} espera la decisión externa (responsable del riesgo: {value1})."
+
+#, python-brace-format
+msgid "Risk policy {value0} awaits your approval"
+msgstr "La política de riesgo {value0} espera su aprobación"
+
+#, python-brace-format
+msgid "Drafted by {value0}; it takes effect from {value1} once approved."
+msgstr "Redactada por {value0}; entra en vigor a partir del {value1} una vez aprobada."
+
+msgid "Justify the status change."
+msgstr "Justifique el cambio de situación."
+
+#, python-brace-format
+msgid "Guiding document ready to publish: {value0}"
+msgstr "Documento rector listo para publicar: {value0}"
+
+#, python-brace-format
+msgid "Revision {value0} was approved and has no publication yet; prepare it for the portal."
+msgstr "La revisión {value0} fue aprobada y aún no tiene publicación; prepárela para el portal."

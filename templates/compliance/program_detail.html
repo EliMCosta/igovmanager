@@ -98,7 +98,8 @@
       <h2 class="text-base">{% translate "Exceptions" %}</h2>
       {% for item in exceptions %}
       <div class="border rounded p-2 mb-2">
-        <strong>{{ item.program_control.control.code }}</strong> · {{ item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}
+        <strong>{{ item.program_control.control.code }}</strong> · {% if item.status == 'REJECTED' or item.status == 'REVOKED' %}{% blocktranslate with status=item.get_status_display date=item.decided_at|date:"SHORT_DATE_FORMAT" %}{{ status }} on {{ date }}{% endblocktranslate %}{% else %}{{ item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}
+        {% include "compliance/_exception_renewal.html" %}
         <small class="block">{% translate "Requested by" %} {{ item.requested_by|person_label }} · {{ item.requested_at|date:"SHORT_DATE_FORMAT" }}</small><details class="text-sm mt-1">
           <summary>{% translate "Justification and compensation" %}</summary>
           <p class="mb-1">
@@ -123,7 +124,7 @@
         {% elif item.status == 'APPROVED' and can_decide_exceptions %}
         <details class="sensitive-action mt-2">
           <summary class="ui-button ui-button-small ui-button-destructive">{% translate "Revoke exception" %}</summary>
-          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm revoking this exception?" %}">{% translate "Confirm revocation" %}</button></form>{% endmodule_link %}
+          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% if item.renewed_by %}{% blocktranslate with date=item.renewed_by.valid_until|date:"SHORT_DATE_FORMAT" %}Do you confirm revoking this exception? Its renewal until {{ date }} will also be revoked.{% endblocktranslate %}{% else %}{% translate "Do you confirm revoking this exception?" %}{% endif %}">{% translate "Confirm revocation" %}</button></form>{% endmodule_link %}
         </details>
         {% endif %}
       </div>

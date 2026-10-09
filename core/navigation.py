@@ -1071,7 +1071,16 @@ def management_navigation_state(
         if route_name == item.url_name:
             _remember_list_query(request, item.url_name)
     else:
-        breadcrumbs.append({"label": item.label, "url": list_url(request, item.url_name)})
+        # A page reached from elsewhere (a task, a notification) may sit under a list its reader
+        # cannot open: name the list without linking to a refusal.
+        breadcrumbs.append(
+            {
+                "label": item.label,
+                **(
+                    {"url": list_url(request, item.url_name)} if navigation_readable(item.key, allows) else {}
+                ),
+            }
+        )
         for parent_label, parent_url_name in owner.parents:
             breadcrumbs.append({"label": parent_label, "url": list_url(request, parent_url_name)})
         for parent in owner.context_parents:

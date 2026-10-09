@@ -88,6 +88,29 @@ def _current_policy() -> RiskPolicy:
     return policy
 
 
+def announce_risk_policy_draft(policy: RiskPolicy, actor) -> None:
+    """Ask who may approve a new draft to do it: approve_risk_policy refuses its author."""
+    from core.forms import person_label
+    from core.localization import localized_date
+    from work.permissions import eligible_users
+
+    approvers = eligible_users([], capability=CapabilityCode.GOVERNANCE_MANAGE, action="approve")
+    for approver in approvers.exclude(pk=actor.pk):
+        notify(
+            approver,
+            key=f"risk-policy-draft:{policy.pk}:{approver.pk}",
+            title=format_lazy(
+                gettext_lazy("Risk policy {value0} awaits your approval"), value0=f"{policy.version}"
+            ),
+            message=format_lazy(
+                gettext_lazy("Drafted by {value0}; it takes effect from {value1} once approved."),
+                value0=person_label(actor),
+                value1=localized_date(policy.effective_from),
+            ),
+            link=reverse("management:risk-policy-list"),
+        )
+
+
 @transaction.atomic
 def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     if not has_action_capability(actor, CapabilityCode.GOVERNANCE_MANAGE, "approve", unit_id=""):
@@ -161,11 +184,12 @@ RISK_ASSESSMENT_FIELDS = frozenset(
 )
 
 
-def missing_justification(*, response, status, previous_status, rationale: str) -> str | None:
+def missing_justification(*, response, status, previous_status, rationale: str, changed=()) -> str | None:
     """What a recorded assessment lacks without a justification typed now, or None.
 
     ``previous_status`` is None for a new risk, whose first assessment needs one only to close
-    or accept it; a reassessment always needs one.
+    or accept it; a reassessment always needs one. ``changed`` names the assessed fields the edit
+    changes: moving only the status is justified as such.
     """
     if rationale.strip():
         return None
@@ -173,12 +197,14 @@ def missing_justification(*, response, status, previous_status, rationale: str) 
         return gettext("Justify the closure and register the updated residual assessment.")
     if response == RiskResponse.ACCEPT:
         return gettext("Justify acceptance of the risk.")
-    return gettext("Justify the reassessment of the risk.") if previous_status is not None else None
+    if previous_status is None:
+        return None
+    if set(changed) == {"status"}:
+        return gettext("Justify the status change.")
+    return gettext("Justify the reassessment of the risk.")
 
 
 _SNAPSHOT_COMPARISON_FIELDS = (
-    "residual_probability",
-    "residual_impact",
     "response",
     "treatment_plan",
     "due_date",
@@ -192,8 +218,9 @@ def _derive_risk_decision(risk: GovernanceRisk, previous, *, accepted_until) -> 
 
     Precedence: CLOSURE (status just became CLOSED) > ACCEPTANCE (response is
     ACCEPT and either it wasn't before, or the acceptance terms changed) >
-    INITIAL (no prior snapshot) > TREATMENT (treatment/response data changed
-    since the last snapshot) > REASSESSMENT (nothing material changed).
+    INITIAL (no prior snapshot) > REASSESSMENT (the residual changed, whatever moved
+    with it) > TREATMENT (treatment, response or status changed since the last
+    snapshot) > REASSESSMENT (nothing material changed).
     """
     was_closed = previous is not None and previous.status == RiskStatus.CLOSED
     if risk.status == RiskStatus.CLOSED and not was_closed:
@@ -204,6 +231,11 @@ def _derive_risk_decision(risk: GovernanceRisk, previous, *, accepted_until) -> 
         return RiskAssessmentDecision.ACCEPTANCE
     if previous is None:
         return RiskAssessmentDecision.INITIAL
+    if (previous.residual_probability, previous.residual_impact) != (
+        risk.residual_probability,
+        risk.residual_impact,
+    ):
+        return RiskAssessmentDecision.REASSESSMENT
     if any(getattr(previous, field) != getattr(risk, field) for field in _SNAPSHOT_COMPARISON_FIELDS):
         return RiskAssessmentDecision.TREATMENT
     return RiskAssessmentDecision.REASSESSMENT

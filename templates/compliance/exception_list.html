@@ -33,8 +33,9 @@
             {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#program-exceptions">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Program" %}">{{ item.program_control.baseline.program.code }}</td>
-          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
-          <td data-label="{% translate "Valid until" %}" class="ui-cell-numeric">{{ item.valid_until|date:"SHORT_DATE_FORMAT" }}</td>
+          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}{% include "compliance/_exception_renewal.html" %}</td>
+          {# A rejected or revoked request never had or no longer has a validity. #}
+          <td data-label="{% translate "Valid until" %}" class="ui-cell-numeric">{% if item.status == 'REJECTED' or item.status == 'REVOKED' %}—{% else %}{{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
           <td data-label="{% translate "Requester" %}">{{ item.requested_by|person_label }}</td>
           <td data-label="{% translate "Decided by" %}">{{ item.decided_by|person_label|default:"—" }}</td>
           <td data-label="{% translate "Actions" %}">

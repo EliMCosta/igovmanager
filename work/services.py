@@ -1220,17 +1220,25 @@ def _require_task_planning(task: Task) -> None:
         require_project(task.project)
 
 
-def _require_mitigation_decision(task: Task) -> None:
-    """A mitigation action waits for its risk's external decision, which the risk owner obtains."""
+def mitigation_wait(task: Task, *, lock: bool = False):
+    """What a mitigation action waits for before it starts or ends, or None.
+
+    It waits for its risk's external decision, which the risk owner obtains.
+    """
     from governance.models import GovernanceRisk, RiskTreatmentAction
     from governance.services.institutional_risks import awaiting_decision, treatment_issues
 
     link = RiskTreatmentAction.objects.filter(task=task).first()
     if link is None:
-        return
-    risk = GovernanceRisk.objects.select_for_update().get(pk=link.risk_id)
-    if treatment_issues(risk):
-        raise ValidationError(awaiting_decision(risk))
+        return None
+    risks = GovernanceRisk.objects.select_for_update() if lock else GovernanceRisk.objects
+    risk = risks.get(pk=link.risk_id)
+    return awaiting_decision(risk) if treatment_issues(risk) else None
+
+
+def _require_mitigation_decision(task: Task) -> None:
+    if wait := mitigation_wait(task, lock=True):
+        raise ValidationError(wait)
 
 
 def prepare_task_transition(

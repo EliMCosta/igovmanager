@@ -22,6 +22,7 @@
     <input id="column-search" type="search" class="ui-input mb-2">
     <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% translate "Restore Default" %}</button>
     <div id="report-columns"></div>
+    <p class="ui-alert ui-alert-warning" id="restricted-column-warning" data-columns="{{ restricted_columns|join:',' }}" hidden>{% translate "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it." %}</p>
     <p class="ui-hint">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
   </fieldset>
   <div class="form-actions-sticky">

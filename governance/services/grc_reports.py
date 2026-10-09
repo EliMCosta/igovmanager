@@ -147,7 +147,8 @@ def ensure_report_read(user, report):
     if report.state == "VALIDATED" and _reads_validated_scope(user, report):
         raise PermissionDenied(
             gettext(
-                "This report shows restricted decision references: only those who prepare or review it can open it."
+                "This report shows restricted decision references: only those who prepare or review it can "
+                "open it. Ask whoever prepared it for a version without the decision reference column."
             )
         )
     ensure_report_access(user, report)

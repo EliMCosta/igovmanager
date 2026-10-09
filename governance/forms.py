@@ -2578,6 +2578,7 @@ class GovernanceRiskForm(StyledModelForm):
             status=cleaned.get("status"),
             previous_status=self.instance.status if editing else None,
             rationale=cleaned.get("rationale", ""),
+            changed={*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed,
         )
         if message:
             self.add_error("rationale", message)

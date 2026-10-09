@@ -205,3 +205,61 @@ def test_baseline_defaults_checkbox_is_not_drawn_as_select():
     rendered = render_field(BaselineDefaultsForm()["only_unset"])
     assert "ui-choice" in rendered
     assert "ui-select" not in rendered
+
+
+def test_diligence_names_what_each_decision_button_decides_and_who_decided(client, audit, diligence_response):
+    from compliance.services.diligences import decide_diligence_extension, request_diligence_extension
+
+    diligence = diligence_response.diligence
+    extension = request_diligence_extension(
+        diligence,
+        audit["owner"],
+        requested_due_date=diligence.response_due_date + timedelta(days=5),
+        justification="More time",
+    )
+    page = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
+    client.force_login(audit["second_line"])
+    text = client.get(page).text
+    # The extension and the response each say what they decide: no bare "Approve" to confuse.
+    for label in ("Approve extension", "Reject extension", "Approve reply", "Return reply"):
+        assert f">{label}</button>" in text
+    assert ">Approve</button>" not in text
+    assert f"Requested by {person_label(audit['owner'])} on " in text
+
+    decide_diligence_extension(extension, audit["second_line"], approve=True)
+    assert f"Decided by {person_label(audit['second_line'])} on " in client.get(page).text
+
+
+def test_finding_extension_shows_who_decided_it(client, audit):
+    from compliance.services.findings import decide_deadline_extension, request_deadline_extension
+
+    finding = audit["finding"]
+    extension = request_deadline_extension(
+        finding,
+        audit["owner"],
+        kind="RESPONSE",
+        requested_due_date=finding.response_due_date + timedelta(days=5),
+        justification="More time",
+    )
+    client.force_login(audit["second_line"])
+    page = reverse("compliance:finding-detail", args=[finding.pk])
+    assert ">Approve extension</button>" in client.get(page).text
+    decide_deadline_extension(extension, audit["second_line"], approve=False, notes="Not needed")
+    assert f"Decided by {person_label(audit['second_line'])} on " in client.get(page).text
+
+
+def test_external_finding_without_owner_is_not_announced_as_assigned(client, audit):
+    report = audit["finding"].external_report
+    client.force_login(audit["second_line"])
+    response = client.post(
+        reverse("compliance:external-finding-create", args=[report.pk]),
+        {
+            "reference": "ACH-NO-OWNER",
+            "title": "Unowned",
+            "description": "D",
+            "severity": "LOW",
+            "response_due_date": (timezone.localdate() + timedelta(days=7)).isoformat(),
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert _messages(response) == ["External finding recorded without a responsible: assign one next."]

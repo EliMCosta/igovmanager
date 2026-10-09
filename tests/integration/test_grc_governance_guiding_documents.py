@@ -581,3 +581,39 @@ def test_revision_form_asks_to_attach_the_file_again_after_errors(client, unit, 
 
     assert response.status_code == 200
     assert "Attach the file again" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_first_publishable_approval_tells_the_editorial_team_once(unit, user_factory):
+    from core.models import Notification
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    release, control = _catalog(author, "40")
+    document = GuidingDocument.objects.create(
+        code="POL-EDITORIAL",
+        kind="POLICY",
+        unit=unit,
+        owner=author,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    internal = GuidingDocument.objects.create(code="POL-INTERNAL", kind="POLICY", unit=unit, owner=author)
+    for item in (document, internal):
+        revision = _draft_revision(item, release, control, author)
+        submit_revision(revision, author, approver)
+        approve_revision(revision, approver)
+
+    notices = Notification.objects.filter(dedup_key__startswith="guiding-document-publishable:")
+    assert [(notice.recipient, notice.title) for notice in notices] == [
+        (editor, "Guiding document ready to publish: POL-EDITORIAL")
+    ]
+    # Once a publication exists, a new revision only tells it is outdated.
+    publication = prepare_draft(document, editor)
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    second = _draft_revision(document, release, control, author, number=2)
+    submit_revision(second, author, approver)
+    approve_revision(second, approver)
+    assert notices.count() == 1

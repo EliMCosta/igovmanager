@@ -139,3 +139,17 @@ def test_evaluation_api_takes_only_the_suppliers_of_the_evaluator_units(client, 
     created = client.post(url, {**payload, "supplier": str(acme.pk)}, content_type="application/json")
     assert created.status_code == 201, created.content
     assert SupplierEvaluation.objects.get().supplier == acme
+
+
+def test_evaluation_form_explains_contracts_the_evaluator_cannot_read(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    acme = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Obj", supplier=acme, unit=unit)
+    client.force_login(manager)
+    url = reverse("management:supplier-evaluation-create")
+
+    page = client.get(url, {"supplier": str(acme.pk)})
+    assert not page.context["form"].fields["contract"].queryset.exists()
+    assert "so none can be linked here." in page.text
+    # The supplier picker refreshes the whole contract field, so the explanation follows the choice.
+    assert 'hx-select="[data-field-name=contract]"' in page.text

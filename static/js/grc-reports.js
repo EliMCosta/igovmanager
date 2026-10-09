@@ -23,6 +23,8 @@
     const choices = kind.value === 'RISKS' ? risk : performance;
     selected = selected.filter(key => choices.some(([id]) => id === key));
     input.value = selected.join(',');
+    const warning = document.getElementById('restricted-column-warning');
+    warning.hidden = !selected.some(key => warning.dataset.columns.split(',').includes(key));
     container.replaceChildren();
     const ordered = [...selected.map(key => choices.find(([id]) => id === key)), ...choices.filter(([key]) => !selected.includes(key))];
     for (const [key, title] of ordered) {

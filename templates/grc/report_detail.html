@@ -100,7 +100,8 @@
   <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'include' %}{% endscope_link %}">{% csrf_token %}
     <fieldset>
       <legend class="sr-only">{% translate "Suggested for inclusion" %}</legend>
-      {% for risk in suggested_risks %}<label class="person-row"><input class="ui-choice" type="checkbox" name="risks" value="{{ risk.pk }}"><span>{{ risk.code }} — {{ risk.title }}</span></label>{% endfor %}
+      {% for risk in suggested_risks %}<label class="person-row"><input class="ui-choice" type="checkbox" name="risks" value="{{ risk.pk }}"{% if risk.blocker %} disabled aria-describedby="suggestion-blocker-{{ risk.pk }}"{% endif %}><span>{{ risk.code }} — {{ risk.title }}</span></label>{% if risk.blocker %}
+      <p class="ui-hint" id="suggestion-blocker-{{ risk.pk }}">{{ risk.blocker }} {% module_link "management:risk-edit" %}<a href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}">{% translate "Edit the risk" %}</a>{% endmodule_link %}</p>{% endif %}{% endfor %}
     </fieldset>
     <button class="ui-button ui-button-primary mt-2">{% translate "Include selected" %}</button>
   </form>

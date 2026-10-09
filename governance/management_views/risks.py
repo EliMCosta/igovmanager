@@ -64,6 +64,7 @@ from governance.models import (
 from governance.services.export_registry import can_export
 from governance.services.risks import (
     RISK_STEPS,
+    announce_risk_policy_draft,
     approve_risk_acceptance,
     approve_risk_policy,
     can_approve_acceptance,
@@ -273,9 +274,12 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         try:
             with transaction.atomic():
                 item = form.save(commit=False)
-                if item.created_by_id is None:
+                created = item.created_by_id is None
+                if created:
                     item.created_by = request.user
                 item.save()
+                if created:
+                    announce_risk_policy_draft(item, request.user)
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:

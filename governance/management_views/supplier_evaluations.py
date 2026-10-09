@@ -279,17 +279,25 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if supplier_id := form["supplier"].value():
         try:
             contracts = contracts.filter(supplier_id=supplier_id)
+            # Contract read is its own grant: say why the supplier's contracts are not offered.
+            hidden = not contracts.exists() and Contract.objects.filter(supplier_id=supplier_id).exists()
         except ValidationError:
-            contracts = contracts.none()
+            contracts, hidden = contracts.none(), False
+        if hidden:
+            form.fields["contract"].help_text = gettext(
+                "You have no access to this supplier's contracts, so none can be linked here. Ask an "
+                "administrator for contract read access, or evaluate the supplier without a contract."
+            )
     form.fields["contract"].queryset = contracts.order_by("-year", "number")
-    contract_id = f"#{form['contract'].auto_id}"
+    # The whole field is refreshed, so its explanation follows the chosen supplier.
+    contract_field = "[data-field-name=contract]"
     supplier_field.widget.attrs.update(
         {
             "hx-get": request.path,
             "hx-trigger": "change",
-            "hx-include": contract_id,
-            "hx-target": contract_id,
-            "hx-select": contract_id,
+            "hx-include": f"#{form['contract'].auto_id}",
+            "hx-target": contract_field,
+            "hx-select": contract_field,
             "hx-swap": "outerHTML",
         }
     )

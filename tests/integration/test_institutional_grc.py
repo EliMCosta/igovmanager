@@ -602,7 +602,7 @@ def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documen
     assert "Replicate the database" in content
     assert "P-SECRET" not in content and 'name="action"' not in content
     # The owner's next step is not theirs: they read what the work waits for.
-    assert f"awaiting the external decision ({person_label(owner)})" in content
+    assert f"awaiting the external decision (risk owner: {person_label(owner)})" in content
     assert "Send the current treatment" not in content
     assert client.post(url, {"action": "cancel-task", "item": action.pk, "reason": "No."}).status_code == 403
 
@@ -632,7 +632,7 @@ def test_mitigation_start_waiting_for_the_external_decision_names_the_risk_owner
     with pytest.raises(ValidationError) as refusal:
         transition_task(task=task, actor=assignee, action="start")
     assert refusal.value.messages == [
-        f"The treatment of risk {risk.code} is awaiting the external decision ({person_label(owner)})."
+        f"The treatment of risk {risk.code} is awaiting the external decision (risk owner: {person_label(owner)})."
     ]
 
 
@@ -1299,6 +1299,7 @@ def test_validated_report_with_decision_references_stays_with_who_prepares_it(gr
         listing = client.get(reverse("management:grc-report-list")).text
         refused = client.get(reverse("management:grc-report-detail", args=[restricted.pk]))
         assert refused.status_code == 403 and "restricted decision references" in refused.text
+        assert "Ask whoever prepared it for a version without the decision reference column." in refused.text
         assert (
             client.get(reverse("management:grc-report-download", args=[restricted.pk, "CSV"])).status_code
             == 403
@@ -1602,3 +1603,64 @@ def test_report_suggestions_show_the_highest_residuals_first_and_say_when_cut(gr
     suggested = page.context["suggested_risks"]
     assert len(suggested) == 50 and suggested[0].code == "R-TOP"
     assert "Showing the 50 suggestions with the highest residual risk." in page.text
+
+
+def test_report_suggestions_flag_what_cannot_enter_and_include_the_rest(grc_case, client, unit, user_factory):
+    from governance.templatetags.govtic import person_label
+
+    owner, _, baseline, _, _ = grc_case
+    report = report_for(grc_case)
+    gone = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    blocked = create_risk(unit, gone, code="R-BLOCK")
+    ready = create_risk(unit, owner, code="R-READY")
+    _external_finding(baseline.program, owner).risks.add(blocked, ready)
+    gone.is_active = False
+    gone.save()
+    reason = (
+        f"R-BLOCK: its owner {person_label(gone)} is inactive or cannot update risks in its unit; "
+        "change the risk owner first."
+    )
+
+    client.force_login(owner)
+    page = client.get(reverse("management:grc-report-detail", args=[report.pk])).text
+    assert reason in page and f'value="{blocked.pk}" disabled' in page
+    assert reverse("management:risk-edit", args=[blocked.pk]) in page
+    # The valid risk enters; the refused one is named with its fix instead of undoing both.
+    page = client.post(
+        reverse("management:grc-report-action", args=[report.pk, "include"]),
+        {"risks": [str(blocked.pk), str(ready.pk)]},
+        follow=True,
+    ).text
+    assert "1 risk included in the organizational program." in page and reason in page
+    blocked.refresh_from_db()
+    ready.refresh_from_db()
+    assert ready.program_id and blocked.program_id is None
+
+
+def test_report_form_warns_that_the_decision_reference_restricts_its_readers(grc_case, client):
+    client.force_login(grc_case[0])
+    page = client.get(reverse("management:grc-report-create")).text
+    assert (
+        "The decision reference column restricts the report to those who prepare or review it: "
+        "auditors and readers will not open it."
+    ) in page
+
+
+def test_mitigation_assignee_meets_no_dead_links_or_refused_buttons(grc_case, unit, user_factory, client):
+    from governance.templatetags.govtic import person_label
+
+    owner, assignee, risk, task = _mitigation_for_outsider(
+        grc_case, unit, user_factory, external_decision_required=True
+    )
+    client.force_login(assignee)
+    page = client.get(reverse("management:risk-treatment", args=[risk.pk])).text
+    trail = page.split('class="management-breadcrumbs"')[1].split("</nav>")[0]
+    assert "Risks" in trail and reverse("management:risk-list") not in trail
+    page = client.get(reverse("management:task-detail", args=[task.pk])).text
+    # Starting or finishing waits for the external decision: the reason replaces the buttons.
+    for action in ("start", "done"):
+        assert reverse("management:task-transition", args=[task.pk, action]) not in page
+    assert (
+        f"The treatment of risk {risk.code} is awaiting the external decision (risk owner: {person_label(owner)})."
+        in page
+    )

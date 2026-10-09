@@ -305,6 +305,7 @@ def report_edit(request, pk=None):
             "risk_columns": list(reports.RISK_COLUMNS.items()),
             "performance_columns": list(reports.PERFORMANCE_COLUMNS.items()),
             "defaults": reports.DEFAULT_COLUMNS,
+            "restricted_columns": sorted(reports.RESTRICTED_COLUMNS),
         },
     )
 
@@ -337,6 +338,8 @@ def report_detail(request, pk):
         and risks.central_manager(request.user)
         else []
     )
+    for risk in suggested:
+        risk.blocker = risks.inclusion_blocker(risk)
     if preview:
         preview = reports.rendered(preview)
         preview = {
@@ -388,16 +391,22 @@ def report_action(request, pk, action):
             )
             if not selected:
                 raise ValidationError(gettext("Select at least one suggested risk."))
-            with transaction.atomic():
-                included = [risks.institutionalize(risk, request.user) for risk in selected]
-            messages.success(
-                request,
-                ngettext(
-                    "{value0} risk included in the organizational program.",
-                    "{value0} risks included in the organizational program.",
-                    len(included),
-                ).format(value0=len(included)),
-            )
+            # Each risk enters on its own: one that cannot is named with its fix, the rest go in.
+            blockers = {risk.pk: risks.inclusion_blocker(risk) for risk in selected}
+            included = [
+                risks.institutionalize(risk, request.user) for risk in selected if not blockers[risk.pk]
+            ]
+            if included:
+                messages.success(
+                    request,
+                    ngettext(
+                        "{value0} risk included in the organizational program.",
+                        "{value0} risks included in the organizational program.",
+                        len(included),
+                    ).format(value0=len(included)),
+                )
+            for reason in filter(None, blockers.values()):
+                messages.error(request, reason)
         elif action == "revise":
             new = reports.revise_report(item, request.user)
             return redirect("management:grc-report-edit", pk=new.pk)
@@ -482,5 +491,6 @@ def profile_edit(request, pk):
             "risk_columns": list(reports.RISK_COLUMNS.items()),
             "performance_columns": list(reports.PERFORMANCE_COLUMNS.items()),
             "defaults": reports.DEFAULT_COLUMNS,
+            "restricted_columns": sorted(reports.RESTRICTED_COLUMNS),
         },
     )

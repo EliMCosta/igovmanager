@@ -1127,3 +1127,87 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
             evidence.save()
         with pytest.raises(ValidationError, match="may not be deleted"):
             evidence.delete()
+
+
+def _renewed_exception(catalog_factory, user_factory, unit, *, approve_renewal=True):
+    from compliance.services.workflow import EXCEPTION_RENEWAL_WINDOW_DAYS as WINDOW
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+    today = timezone.localdate()
+    fields = {"justification": "Supplier delay", "compensating_controls": "Manual review"}
+    current = request_exception(item, unit_manager, valid_until=today + timedelta(days=WINDOW), **fields)
+    decide_exception(current, decider, approve=True)
+    renewal = request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
+    if approve_renewal:
+        decide_exception(renewal, decider, approve=True)
+    return item, unit_manager, decider, current, renewal
+
+
+@pytest.mark.django_db
+def test_renewed_exception_leaves_the_expiring_focus_and_both_show_the_renewal(
+    catalog_factory, user_factory, unit, client
+):
+    from django.utils.formats import date_format
+
+    item, _, decider, current, renewal = _renewed_exception(
+        catalog_factory, user_factory, unit, approve_renewal=False
+    )
+    client.force_login(decider)
+    listing = reverse("compliance:exception-list")
+    # A pending renewal still leaves the exception to act on; an approved one takes over.
+    assert list(client.get(listing, {"focus": "expiring"}).context["page"]) == [current]
+    assert f"Renewal requested until {date_format(renewal.valid_until, 'SHORT_DATE_FORMAT')}" in (
+        client.get(listing).text
+    )
+    decide_exception(renewal, decider, approve=True)
+    assert not list(client.get(listing, {"focus": "expiring"}).context["page"])
+    program = reverse("compliance:program-detail", args=[item.baseline.program_id])
+    for page in (client.get(listing).text, client.get(program).text):
+        assert f"Renewed until {date_format(renewal.valid_until, 'SHORT_DATE_FORMAT')}" in page
+        assert (
+            f"Renews the exception valid until {date_format(current.valid_until, 'SHORT_DATE_FORMAT')}"
+            in page
+        )
+
+
+@pytest.mark.django_db
+def test_revoking_a_renewed_exception_warns_first_and_tells_the_requester_once(
+    catalog_factory, user_factory, unit, client
+):
+    from django.utils.formats import date_format
+
+    item, unit_manager, decider, current, renewal = _renewed_exception(catalog_factory, user_factory, unit)
+    renewed_until = date_format(renewal.valid_until, "SHORT_DATE_FORMAT")
+    client.force_login(decider)
+    page = client.get(reverse("compliance:program-detail", args=[item.baseline.program_id])).text
+    assert f"Its renewal until {renewed_until} will also be revoked." in page
+
+    revoke_exception(current, user_factory(role=Role.COMPLIANCE_MANAGER), reason="Risk changed level.")
+    revoked = list(unit_manager.notifications.filter(dedup_key__endswith=":REVOKED"))
+    assert len(revoked) == 1
+    assert revoked[0].title == f"Exception repealed: {item.control.code}"
+    assert revoked[0].message == f"Risk changed level. Its renewal until {renewed_until} was revoked with it."
+
+
+@pytest.mark.django_db
+def test_rejected_and_revoked_exceptions_show_no_validity(catalog_factory, user_factory, unit, client):
+    from django.utils.formats import date_format
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+    exception = request_exception(
+        item,
+        unit_manager,
+        justification="Supplier delay",
+        compensating_controls="Manual review",
+        valid_until=timezone.localdate() + timedelta(days=10),
+    )
+    decide_exception(exception, decider, approve=False, notes="Not enough")
+    exception.refresh_from_db()
+    client.force_login(decider)
+    program = client.get(reverse("compliance:program-detail", args=[item.baseline.program_id])).text
+    decided_on = date_format(timezone.localtime(exception.decided_at), "SHORT_DATE_FORMAT")
+    assert f"Rejected on {decided_on}" in program and "Rejected up to" not in program
+    listing = client.get(reverse("compliance:exception-list")).text
+    assert date_format(exception.valid_until, "SHORT_DATE_FORMAT") not in listing

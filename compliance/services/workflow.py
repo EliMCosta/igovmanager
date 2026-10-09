@@ -1001,6 +1001,41 @@ def exception_request_state(program_control: ProgramControl, exceptions=None):
     return current, ""
 
 
+def link_renewals(exceptions) -> list:
+    """The exceptions, each with ``renews`` and ``renewed_by``: the approved one a later request extends.
+
+    A renewal is the control's later requested or approved exception (exception_request_state),
+    the one revoke_exception takes down with it.
+    """
+    exceptions = list(exceptions)
+    live = {}
+    for other in ControlException.objects.filter(
+        Q(status=ExceptionStatus.REQUESTED)
+        | Q(status=ExceptionStatus.APPROVED, valid_until__gte=timezone.localdate()),
+        program_control_id__in={item.program_control_id for item in exceptions},
+    ):
+        live.setdefault(other.program_control_id, []).append(other)
+    for item in exceptions:
+        siblings = live.get(item.program_control_id, [])
+        later = [other for other in siblings if other.valid_until > item.valid_until]
+        earlier = [
+            other
+            for other in siblings
+            if other.status == ExceptionStatus.APPROVED and other.valid_until < item.valid_until
+        ]
+        item.renewed_by = (
+            min(later, key=lambda other: other.valid_until)
+            if item.status == ExceptionStatus.APPROVED and later
+            else None
+        )
+        item.renews = (
+            max(earlier, key=lambda other: other.valid_until)
+            if item.status in {ExceptionStatus.APPROVED, ExceptionStatus.REQUESTED} and earlier
+            else None
+        )
+    return exceptions
+
+
 @transaction.atomic
 def request_exception(
     program_control: ProgramControl,
@@ -1124,8 +1159,17 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
     record_transition(exception, actor, "WITHDRAW" if withdrawal else "REVOKE", metadata={"reason": reason})
     link = reverse("compliance:program-detail", kwargs={"pk": exception.program_control.baseline.program_id})
     title = format_lazy(
-        gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
+        gettext_lazy("Exception {value0}: {value1}"),
+        value0=localized_choice_label(exception, "status", lower=True),
+        value1=exception.program_control.control.code,
     )
+    message = reason
+    if renewals:
+        message = format_lazy(
+            gettext_lazy("{value0} Its renewal until {value1} was revoked with it."),
+            value0=reason,
+            value1=localized_date(max(renewal.valid_until for renewal in renewals)),
+        )
     for renewal in renewals:
         renewal.status = ExceptionStatus.REVOKED
         renewal.decided_by = actor
@@ -1134,11 +1178,17 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
         renewal.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
         finish_task(renewal)
         record_transition(renewal, actor, "REVOKE", metadata={"reason": reason, "renews": str(exception.pk)})
+    # One notice per person: the original's requester usually asked for the renewal too.
+    for renewal in {
+        renewal.requested_by_id: renewal
+        for renewal in renewals
+        if renewal.requested_by_id != exception.requested_by_id
+    }.values():
         notify(
             renewal.requested_by,
             key=f"compliance-exception:{renewal.pk}:{renewal.status}",
             title=title,
-            message=reason,
+            message=message,
             link=link,
             severity=NotificationSeverity.WARNING,
         )
@@ -1159,7 +1209,7 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
             exception.requested_by,
             key=f"compliance-exception:{exception.pk}:{exception.status}",
             title=title,
-            message=reason,
+            message=message,
             link=link,
             severity=NotificationSeverity.WARNING,
         )

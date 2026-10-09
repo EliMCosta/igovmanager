@@ -312,6 +312,7 @@ from governance.services.publication import (
 )
 from governance.services.risks import (
     RISK_ASSESSMENT_FIELDS,
+    announce_risk_policy_draft,
     approve_risk_policy,
     assess_risk,
     ensure_risk_treatment_owner,
@@ -2511,6 +2512,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
             source="API",
             metadata={"version": policy.version},
         )
+        announce_risk_policy_draft(policy, self.request.user)
         serializer.instance = policy
 
     def perform_update(self, serializer):
@@ -2634,14 +2636,18 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 {**serializer.validated_data, "_acceptance_changed": acceptance_changed},
             )
             data, current = serializer.validated_data, serializer.instance
-            reassessed = acceptance_changed or any(
-                field in data and data[field] != getattr(current, field) for field in RISK_ASSESSMENT_FIELDS
-            )
+            changed = {
+                field
+                for field in RISK_ASSESSMENT_FIELDS
+                if field in data and data[field] != getattr(current, field)
+            } | ({"accepted_until"} if acceptance_changed else set())
+            reassessed = bool(changed)
             message = reassessed and missing_justification(
                 response=data.get("response", current.response),
                 status=data.get("status", current.status),
                 previous_status=current.status,
                 rationale=getattr(serializer, "_rationale", ""),
+                changed=changed,
             )
             if message:
                 raise serializers.ValidationError({"rationale": message})

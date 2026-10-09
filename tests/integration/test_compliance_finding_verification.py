@@ -64,3 +64,47 @@ def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):
     )
     _later_assessment(manager, first, "NAO_APLICAVEL")
     assert finding_verifications([finding])[finding.pk]["state"] is None
+
+
+def test_verified_finding_offers_no_extension_triage_or_deadline_change(
+    client, catalog_factory, user_factory, unit
+):
+    from django.core.exceptions import ValidationError
+
+    from compliance.services.findings import request_deadline_extension, set_finding_risks
+    from tests.support.risk_governance import create_risk
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    due = timezone.localdate() + timedelta(days=30)
+    finding = ComplianceFinding.objects.create(
+        program=first.campaign.program,
+        assessment=first,
+        title="Weak passwords",
+        description="D",
+        owner=manager,
+        remediation_due_date=due,
+    )
+    _later_assessment(manager, first, "CONFORME")
+    client.force_login(manager)
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk])).text
+    for name in (
+        "compliance:finding-deadline-extension-request",
+        "compliance:finding-edit",
+        "compliance:finding-link-risks",
+    ):
+        assert reverse(name, args=[finding.pk]) not in page
+    reason = (
+        "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
+    )
+    assert reason in page
+    with pytest.raises(ValidationError, match="is verified"):
+        request_deadline_extension(
+            finding,
+            manager,
+            kind="REMEDIATION",
+            requested_due_date=due + timedelta(days=5),
+            justification="x",
+        )
+    with pytest.raises(ValidationError, match="is verified"):
+        set_finding_risks(finding, manager, [create_risk(unit, manager)])
+    assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 403

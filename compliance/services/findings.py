@@ -102,6 +102,8 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
     )
     if not can_edit_finding(actor, finding):
         raise ValidationError(gettext("The user cannot link risks to this finding."))
+    if settled := finding_settled(finding):
+        raise ValidationError(settled)
     risks = list(risks)
     if not risks:
         raise ValidationError(gettext("Create or link at least one risk in the central risk record."))
@@ -662,7 +664,21 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     return response
 
 
+def finding_settled(finding: ComplianceFinding) -> str:
+    """Why the finding's deadlines, risks and extensions no longer change, or "".
+
+    A verified correction ends the finding's work (finding_next_action).
+    """
+    if finding_verifications([finding])[finding.pk]["state"] == VERIFIED:
+        return gettext(
+            "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
+        )
+    return ""
+
+
 def _validate_deadline_extension_allowed(finding: ComplianceFinding, kind: str) -> None:
+    if settled := finding_settled(finding):
+        raise ValidationError(settled)
     if (
         kind == FindingDeadlineKind.RESPONSE
         and finding.responses.filter(status=FindingResponseStatus.SENT).exists()

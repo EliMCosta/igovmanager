@@ -741,3 +741,65 @@ def test_current_policy_box_lays_out_its_figures_and_shows_the_escalation_thresh
     assert f"<dd>{RiskPolicy.current().escalation_threshold}</dd>" in box
     # As a shrink-to-fit flex item the figure grid collapsed to a one-character column.
     assert "justify-between" not in box
+
+
+@pytest.mark.django_db
+def test_new_policy_draft_asks_the_other_governance_managers_to_approve_it(client, user_factory, unit):
+    from core.models import Notification
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)  # Cannot approve: not global.
+    current = RiskPolicy.current()
+    today = timezone.localdate()
+    fields = (
+        "medium_threshold",
+        "high_threshold",
+        "critical_threshold",
+        "appetite_limit",
+        "tolerance_limit",
+        "escalation_threshold",
+    )
+    client.force_login(author)
+    response = client.post(
+        reverse("management:risk-policy-create"),
+        {
+            **{field: getattr(current, field) for field in fields},
+            "semver": "9.0.0",
+            "effective_from": today.isoformat(),
+            "next_review": (today + timedelta(days=365)).isoformat(),
+            "notes": "Raise the escalation threshold.",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    draft = RiskPolicy.objects.get(semver="9.0.0")
+    notices = Notification.objects.filter(dedup_key__startswith=f"risk-policy-draft:{draft.pk}:")
+    assert [notice.recipient for notice in notices] == [approver]
+    assert notices.get().title == f"Risk policy {draft.version} awaits your approval"
+    assert not {author, unit_manager} & {notice.recipient for notice in notices}
+
+
+@pytest.mark.django_db
+def test_status_only_change_asks_to_justify_the_status_and_reads_as_such(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    record_risk_snapshot(risk, owner, rationale="Initial analysis.")
+    url = reverse("management:risk-edit", args=[risk.pk])
+    client.force_login(owner)
+
+    refused = client.post(url, risk_payload(risk, status=RiskStatus.MONITORING))
+    assert refused.context["form"].errors["rationale"] == ["Justify the status change."]
+    saved = client.post(url, risk_payload(risk, status=RiskStatus.MONITORING, rationale="Under watch."))
+    assert saved.status_code == 302, saved.context["form"].errors
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert "Treatment · In monitoring" in page
+    # A new residual is a reassessment, even when the status moves with it.
+    risk.refresh_from_db()
+    saved = client.post(
+        url,
+        risk_payload(
+            risk, status=RiskStatus.OPEN, residual_probability=1, residual_impact=1, rationale="New data."
+        ),
+    )
+    assert saved.status_code == 302, saved.context["form"].errors
+    assert risk.assessments.first().decision == RiskAssessmentDecision.REASSESSMENT

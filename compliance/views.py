@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -154,6 +154,7 @@ from compliance.services.evidence import (
 )
 from compliance.services.findings import (
     FINDING_STEPS,
+    VERIFIED,
     announce_finding_owner,
     cancel_finding_action,
     create_external_audit_report,
@@ -163,6 +164,7 @@ from compliance.services.findings import (
     edit_finding_action,
     finding_control_choices,
     finding_next_action,
+    finding_settled,
     finding_verifications,
     link_finding_controls,
     request_deadline_extension,
@@ -199,6 +201,7 @@ from compliance.services.workflow import (
     decide_exception,
     exception_request_state,
     inherited_result,
+    link_renewals,
     reassign_assessment_executor,
     reassign_assessment_reviewer,
     remove_assessment,
@@ -748,11 +751,21 @@ def exception_list(request: HttpRequest) -> HttpResponse:
     today = timezone.localdate()
     focuses = {
         "decision": Q(status=ExceptionStatus.REQUESTED),
-        # The renewal of an approved exception can be requested inside this window.
+        # The renewal of an approved exception can be requested inside this window; an approved
+        # renewal already takes over.
         "expiring": Q(
             status=ExceptionStatus.APPROVED,
             valid_until__gte=today,
             valid_until__lte=today + timedelta(days=EXCEPTION_RENEWAL_WINDOW_DAYS),
+        )
+        & ~Q(
+            Exists(
+                ControlException.objects.filter(
+                    program_control_id=OuterRef("program_control_id"),
+                    status=ExceptionStatus.APPROVED,
+                    valid_until__gt=OuterRef("valid_until"),
+                )
+            )
         ),
         # Approved ones past their date count before the daily job marks them expired.
         "expired": Q(status=ExceptionStatus.EXPIRED)
@@ -781,6 +794,7 @@ def exception_list(request: HttpRequest) -> HttpResponse:
     if focus:
         exceptions = exceptions.filter(focuses[focus])
     page = _page(request, exceptions.order_by("valid_until", "program_control__control__code"))
+    page.object_list = link_renewals(page.object_list)
     filters = list_filter_context(
         clear_url=reverse("compliance:exception-list"),
         total=page.paginator.count,
@@ -944,8 +958,10 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def program_detail(request: HttpRequest, pk) -> HttpResponse:
     program = _program_for_user(request, pk)
     baselines = program.baselines.select_related("release", "parent_revision").all()
-    exceptions = ControlException.objects.filter(program_control__baseline__program=program).select_related(
-        "program_control__control", "requested_by"
+    exceptions = link_renewals(
+        ControlException.objects.filter(program_control__baseline__program=program).select_related(
+            "program_control__control", "requested_by"
+        )
     )
     return render(
         request,
@@ -3181,7 +3197,12 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("External finding recorded and assigned."))
+            messages.success(
+                request,
+                gettext("External finding recorded and assigned.")
+                if finding.owner_id
+                else gettext("External finding recorded without a responsible: assign one next."),
+            )
             return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,
@@ -3360,8 +3381,10 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
         }
     )
     deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
-    can_edit = can_edit_finding(request.user, finding)
     verification = finding_verifications([finding])[finding.pk]
+    # A verified correction ends the work: deadlines, triage and extensions stay as they are.
+    settled = verification["state"] == VERIFIED
+    can_edit = can_edit_finding(request.user, finding) and not settled
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     return render(
         request,
@@ -3385,7 +3408,9 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             and finding.external_report_id is not None
             and not has_open_or_sent_response,
             "can_request_extension": can_coordinate_findings(request.user, finding.program, action="create")
-            and bool(deadline_extension_form.fields["kind"].choices),
+            and bool(deadline_extension_form.fields["kind"].choices)
+            and not settled,
+            "settled": settled,
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
@@ -3414,6 +3439,8 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     if not can_edit_finding(request.user, finding):
         raise PermissionDenied
+    if settled := finding_settled(finding):
+        raise PermissionDenied(settled)
     previous_owner_id = finding.owner_id
     form = FindingForm(request.POST or None, instance=finding, program=finding.program)
     if request.method == "POST" and form.is_valid():
