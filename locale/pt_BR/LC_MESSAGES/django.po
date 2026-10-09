@@ -53414,3 +53414,12 @@ msgstr "Nenhuma fonte mapeada."
 
 msgid "My open assessments"
 msgstr "Minhas avaliações abertas"
+
+msgid "high or critical risks not closed"
+msgstr "riscos altos ou críticos não encerrados"
+
+msgid "critical risks not closed"
+msgstr "riscos críticos não encerrados"
+
+msgid "risks not closed with an overdue review"
+msgstr "riscos não encerrados com revisão vencida"

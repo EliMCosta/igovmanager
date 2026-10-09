@@ -633,6 +633,34 @@ def test_freeze_text_round_trip_and_fallback():
     assert render_text(None, "stored") == "stored"
 
 
+def test_thawed_recipe_freezes_back_with_its_lowercase_label():
+    from django.utils.text import format_lazy
+    from django.utils.translation import gettext_lazy
+
+    from core.localization import freeze_text, render_text, thaw_text
+    from work.models import Task, TaskStatus
+
+    # A choice label lowered inside a recipe stays translatable after a thaw and a new freeze.
+    task = Task(status=TaskStatus.DONE)
+    node = freeze_text(
+        format_lazy(
+            gettext_lazy("Mitigation action {value0}: {value1}"), value0=_lower_status(task), value1="R-1"
+        )
+    )
+    again = freeze_text(thaw_text(node, "stored"))
+    assert again["kwargs"]["value0"]["fn"] == "lower"
+    with translation.override("pt-br"):
+        assert render_text(again, "stored") == render_text(node, "stored")
+        assert render_text(again, "stored").startswith("Ação de mitigação ")
+    assert thaw_text(None, "stored") == "stored"
+
+
+def _lower_status(task):
+    from core.localization import localized_choice_label
+
+    return localized_choice_label(task, "status", lower=True)
+
+
 def test_release_reassignment_title_follows_reader(release_setup, user_factory):  # noqa: F811
     from core.models import AccessRole, Notification, RoleAssignment
     from governance.services.releases import approve_release, reassign_release_owner

@@ -41,6 +41,8 @@ UNIT_SCOPE_EXEMPT_ROUTES = frozenset(
 INSTITUTIONAL_MODELS = DIRECTION_MODELS | {"compliance.complianceprogram"}
 # Only resources with explicit shared semantics belong here. NULL alone is not institutional.
 PARTITION_ROUTES = {
+    # The compliance dashboard: its posture splits like the programs it counts.
+    "dashboard": "compliance.complianceprogram",
     "program-list": "compliance.complianceprogram",
     "assessment-list": "compliance.controlassessment",
     "finding-list": "compliance.compliancefinding",

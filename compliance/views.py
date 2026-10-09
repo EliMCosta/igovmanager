@@ -729,7 +729,6 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
 
 @compliance_access
 def dashboard(request: HttpRequest) -> HttpResponse:
-    from core.unit_scope import institutional_summary
     from governance.services.grc_work import decision_count
 
     # Only who takes some of these decisions gets the card (see decision_sources); like the Tasks
@@ -738,14 +737,12 @@ def dashboard(request: HttpRequest) -> HttpResponse:
     count, url = decision_count(
         [(queryset, field) for queryset, field, _row in sources], "compliance:decision-list"
     )
-    # The same analysis scope as the overview: same posture, institutional programs counted apart.
-    compliance_dashboard = build_compliance_dashboard(request.user)
     return render(
         request,
         "compliance/dashboard.html",
         {
-            "compliance_dashboard": compliance_dashboard,
-            "institutional_context": institutional_summary(request),
+            # The overview's analysis scope, so the same posture; institutional programs on their tab.
+            "compliance_dashboard": build_compliance_dashboard(request.user),
             "decision_count": count if sources else None,
             "decision_url": url,
         },

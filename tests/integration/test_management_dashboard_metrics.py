@@ -530,7 +530,7 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     assert list(response.context["page"].object_list) == [expected]
     assert response.context["filter_total"] == 1
     assert response.context["active_filter"] == (
-        "search: “portal” · high or critical open risks · Open · residual probability 4 · residual impact 3"
+        "search: “portal” · high or critical risks not closed · Open · residual probability 4 · residual impact 3"
     )
     body = without_analysis_html(response.content.decode())
     assert 'aria-label="Filter list"' in body

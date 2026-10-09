@@ -820,3 +820,6 @@ def test_risk_list_lists_closed_risks_last_and_names_its_focus_apart_from_the_st
     focus = next(control for control in response.context["filter_controls"] if control["name"] == "focus")
     labels = dict((str(value), str(label)) for value, label in focus["choices"])
     assert labels["open"] == "Not closed" and labels["critical"] == "Critical, not closed"
+    # The active filter summary says the same.
+    summary = client.get(reverse("management:risk-list"), {"focus": "overdue"}).context["active_filter"]
+    assert summary == "risks not closed with an overdue review"

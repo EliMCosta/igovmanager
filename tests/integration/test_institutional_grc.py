@@ -1702,3 +1702,14 @@ def test_grc_report_reads_as_its_kind_and_period(grc_case):
     report = report_for(grc_case)
     assert str(report).startswith(str(report.get_kind_display()))
     assert str(report).endswith(f"{format_date(report.period_start)}–{format_date(report.period_end)}")
+
+
+def test_report_reviewer_picker_shows_name_and_login(grc_case, client):
+    owner = grc_case[0]
+    report = report_for(grc_case, kind="RISKS", recipients="Board")
+    url = reverse("management:grc-report-detail", args=[report.pk])
+    client.force_login(owner)
+    reviewer = list(client.get(url).context["reviewers"])[0]
+    reviewer.first_name, reviewer.last_name = "Rita", "Souza"
+    reviewer.save()
+    assert f">Rita Souza ({reviewer.username})</option>" in client.get(url).content.decode()

@@ -114,13 +114,23 @@ VERB_LABELS = {
 }
 
 
-def action_label(action: str) -> str:
-    """Turn a stored action code (e.g. WORKFLOW_APPROVE) into words for people."""
+def action_label(action: str, metadata=None) -> str:
+    """Turn a stored action code (e.g. WORKFLOW_APPROVE) into words for people.
+
+    An external decision also says its outcome, kept in the event ``metadata``.
+    """
     if not action:
         return ""
     code = action.upper()
     if code in ACTION_LABELS:
-        return str(ACTION_LABELS[code])
+        label = str(ACTION_LABELS[code])
+        outcome = metadata.get("outcome") if isinstance(metadata, dict) else None
+        if code == "WORKFLOW_TREATMENT_RETURNED" and outcome:
+            from governance.models import RiskTreatmentReferral
+
+            choices = dict(RiskTreatmentReferral._meta.get_field("outcome").flatchoices)
+            label = f"{label} · {choices.get(outcome, outcome)}"
+        return label
     verb = re.split(r"[_.]", code)[-1]
     if verb in VERB_LABELS:
         return str(VERB_LABELS[verb])
@@ -190,6 +200,8 @@ def named_records(query: str) -> Q:
     Bounded: at most NAMED_RECORD_LIMIT records, each found by an indexed key lookup afterwards.
     """
     condition, left = Q(pk__in=[]), NAMED_RECORD_LIMIT
+    # ponytail: one shared budget in NAMED_RECORDS order, so a broad query that fills it with risks
+    # leaves later models (findings, diligences...) unsearched; split it per model if that bites.
     for label, fields in NAMED_RECORDS.items():
         if left <= 0:
             break
@@ -252,9 +264,10 @@ def field_label(model, name: str) -> str:
 
 
 def _record_label(record) -> str:
-    from core.forms import person_label
+    from core.forms import picker_label
 
-    return person_label(record) if isinstance(record, get_user_model()) else str(record)
+    # The trail is evidence: people keep their login, the stable identifier.
+    return picker_label(record) if isinstance(record, get_user_model()) else str(record)
 
 
 def _field_display(field, value) -> str:

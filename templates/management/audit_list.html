@@ -32,7 +32,7 @@
         </td>
         <td data-label="{% translate "Date" %}" class="ui-cell-numeric">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}</td>
         <td data-label="{% translate "Actor" %}">{{ event.actor_identifier|default:_("System") }}</td>
-        <td data-label="{% translate "Action" %}">{{ event.action|audit_action }}<small class="block text-muted"><code>{{ event.action }}</code></small>
+        <td data-label="{% translate "Action" %}">{{ event|audit_action }}<small class="block text-muted"><code>{{ event.action }}</code></small>
         </td>
         <td data-label="{% translate "Subject matter" %}">{{ event.object_type|audit_object }} · <a href="{% scope_link %}{% url 'management:audit-list' %}?object={{ event.object_id|urlencode }}&amp;type={{ event.object_type|urlencode }}{% endscope_link %}"{% if event.object_name %} title="{{ event.object_id }}"{% endif %}>{{ event.object_name|default:event.object_id }}</a>{% audit_portfolio_reference event as reference %}{% if reference %}<br><a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% endif %}
         </td>

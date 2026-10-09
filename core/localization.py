@@ -331,9 +331,13 @@ def _choice_node(instance, field_name, lower=False):
     return {"fn": "lower", "args": [label]} if lower else label
 
 
+def _lower(text):
+    return str(text).lower()
+
+
 _FROZEN = {gettext: "gettext", ngettext: "ngettext", pgettext: "pgettext", npgettext: "npgettext"}
-_FROZEN |= {_format_lazy: "format", format_date: "date", format_number: "number"}
-_RENDER = {name: func for func, name in _FROZEN.items()} | {"lower": lambda text: str(text).lower()}
+_FROZEN |= {_format_lazy: "format", format_date: "date", format_number: "number", _lower: "lower"}
+_RENDER = {name: func for func, name in _FROZEN.items()}
 
 
 def freeze_text(value):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -203,7 +204,11 @@ def test_person_label_filter_handles_none_and_full_names(audit):
 def test_finding_detail_shows_owner_full_name(client, audit):
     client.force_login(audit["second_line"])
     page = client.get(reverse("compliance:finding-detail", args=[audit["finding"].pk]))
-    assert "Ana Souza" in page.content.decode()
+    content = page.content.decode()
+    assert "Ana Souza" in content
+    # Pickers aside (their options carry the login), the page names her without it.
+    without_options = re.sub(r"<option[^>]*>.*?</option>", "", content, flags=re.S)
+    assert f"({audit['owner'].username})" not in without_options
 
 
 def test_baseline_defaults_checkbox_is_not_drawn_as_select():

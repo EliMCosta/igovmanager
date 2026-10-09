@@ -138,7 +138,7 @@
 <section class="panel mt-4" aria-labelledby="assessment-review-history">
   <h2 class="text-base" id="assessment-review-history">{% translate "Review history" %}</h2>
   <ul class="mb-0">
-    {% for event in review_history %}<li class="py-1">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.actor|person_label|default:event.actor_identifier }} · <strong>{{ event.action|audit_action }}</strong>{% firstof event.metadata.notes event.metadata.reason as notes %}{% if notes %}: {{ notes }}{% endif %}</li>{% endfor %}
+    {% for event in review_history %}<li class="py-1">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.actor|person_label|default:event.actor_identifier }} · <strong>{{ event|audit_action }}</strong>{% firstof event.metadata.notes event.metadata.reason as notes %}{% if notes %}: {{ notes }}{% endif %}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}

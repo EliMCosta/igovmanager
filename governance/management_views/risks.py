@@ -122,9 +122,9 @@ def risk_list(request: HttpRequest) -> HttpResponse:
     page = _page(request, queryset)
     labels = {
         "open": gettext("risks not closed"),
-        "high": gettext("high or critical open risks"),
-        "critical": gettext("critical open risks"),
-        "overdue": gettext("Open risk with expired review"),
+        "high": gettext("high or critical risks not closed"),
+        "critical": gettext("critical risks not closed"),
+        "overdue": gettext("risks not closed with an overdue review"),
         "treatment_overdue": gettext("Overdue treatment"),
         "acceptance_pending": gettext("Risk acceptances to approve"),
         "return_pending": gettext("External returns to record"),

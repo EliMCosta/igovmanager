@@ -1,9 +1,0 @@
-{% load i18n %}{% if institutional_context %}
-<section class="panel mb-4" aria-labelledby="institutional-context-title">
-  <h2 id="institutional-context-title">{% translate "Institutional context" %}</h2>
-  <p class="text-muted">{% translate "Authorized shared information, counted separately from local results." %}</p>
-  <ul>
-    {% for row in institutional_context %}<li><a href="{{ row.url }}">{{ row.label }}</a> · {{ row.count }}</li>{% endfor %}
-  </ul>
-</section>
-{% endif %}

@@ -16,6 +16,7 @@ from django.utils.translation import gettext
 
 from core.form_presentation import field_describedby, field_presentation, form_layout
 from core.forms import person_label as _person_label
+from core.forms import picker_label as _picker_label
 
 register = template.Library()
 register.filter("field_presentation", field_presentation)
@@ -27,6 +28,12 @@ register.simple_tag(form_layout)
 def person_label(user):
     """Return the user's full name (or login when unnamed), or an empty string for None."""
     return _person_label(user) if user else ""
+
+
+@register.filter
+def picker_label(user):
+    """Return "Full name (login)" for a person picker option, or an empty string for None."""
+    return _picker_label(user) if user else ""
 
 
 ACTION_ICON_PATHS = {
@@ -546,10 +553,13 @@ def snapshot_status(value, resource_type):
 
 
 @register.filter
-def audit_action(action):
+def audit_action(value):
+    """Words for an audit event's action; given the event, its metadata adds an outcome."""
     from governance.services.audit_presentation import action_label
 
-    return action_label(action)
+    if hasattr(value, "action"):
+        return action_label(value.action, value.metadata)
+    return action_label(value)
 
 
 @register.filter

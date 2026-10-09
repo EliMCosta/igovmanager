@@ -19,6 +19,10 @@ def test_action_labels_are_readable():
     # Risk treatment referrals read as words, not codes.
     assert action_label("WORKFLOW_TREATMENT_SENT") == "Treatment sent for decision"
     assert action_label("WORKFLOW_TREATMENT_RETURNED") == "External decision recorded"
+    assert (
+        action_label("WORKFLOW_TREATMENT_RETURNED", {"outcome": "REJECTED"})
+        == "External decision recorded · Rejected"
+    )
 
 
 def test_audit_detail_names_the_event_and_shows_initial_values_on_creation(client, user_factory):
@@ -171,7 +175,7 @@ def test_audit_values_read_like_the_record_and_the_list_names_the_record(client,
         row["field"]: row["after"]
         for row in client.get(reverse("management:audit-detail", args=[event.pk])).context["changes"]
     }
-    assert rows["Assignee"] == "Ana Lima"
+    assert rows["Assignee"] == f"Ana Lima ({owner.username})"
     assert rows["Status"] == "Completed"
     assert "2026" in rows["Closing date"] and ".123456" not in rows["Closing date"]
     page = client.get(reverse("management:audit-list"), {"object": str(contract.pk)}).content.decode()

@@ -261,9 +261,12 @@ def test_overview_and_compliance_dashboard_report_the_same_posture(client, unit,
 
     assert [overview["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
     assert [dashboard["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
-    # Both pages count the institutional program apart, the same way.
-    assert [row["count"] for row in dashboard["institutional_context"]] == [1]
+    # Both count the institutional program apart: the overview in its panel, the dashboard on a tab.
     assert [row["count"] for row in overview["institutional_context"]] == [1]
+    tabs = dashboard["analysis"]["tabs"]
+    assert [(tab["count"], tab["active"]) for tab in tabs] == [(1, True), (1, False)]
+    institutional = client.get(tabs[1]["url"]).context["compliance_dashboard"]
+    assert [institutional[key] for key in keys] == [1, 1, 0, 0]
 
 
 @pytest.mark.django_db
