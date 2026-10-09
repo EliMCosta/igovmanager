@@ -585,7 +585,8 @@ def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_d
     assert planning_entries(user_factory()) == []
 
     client.force_login(approver)
-    assert "Decisions waiting for you" in client.get(reverse("management:task-list")).text
+    tasks = client.get(reverse("management:task-list")).text
+    assert "Decisions waiting for you" in tasks and "Urgent starts to deliberate (1)" in tasks
     focused = client.get(reverse("management:planning-list"), {"focus": "urgent-decisions"})
     assert planning_case[2].code in focused.text
 
@@ -597,3 +598,42 @@ def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_d
         evidence_url="https://minutes.example.invalid/urgency-9",
     )
     assert planning_entries(approver) == []
+
+
+def test_changed_urgent_start_request_can_be_rejected_but_not_approved_and_is_not_called_pending(
+    planning_case, user_factory, client
+):
+    from governance.services.grc_work import waiting_decisions
+
+    manager, approver, cycle, _, _, _, action = planning_case
+    item = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    action.description = "Changed after the request"
+    action.save()
+
+    assert "no valid urgent authorization" in pdca.authorization_reason(action)
+
+    def queued():
+        return [e for e in waiting_decisions(approver) if e["domain"] == "planejamento"]
+
+    assert len(queued()) == 1
+    with pytest.raises(ValidationError, match="commitment has changed"):
+        pdca.decide_authorization(actor=approver, authorization=item, approve=True, reference="URG-X")
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=item,
+        approve=False,
+        reference="URG-X",
+        evidence_url="https://minutes.example.invalid/urgency-x",
+    )
+    item.refresh_from_db()
+    assert item.decision == "REJECTED" and queued() == []
+
+    client.force_login(user_factory())
+    focused = client.get(reverse("management:planning-list"), {"focus": "urgent-decisions"})
+    assert cycle.code not in focused.text

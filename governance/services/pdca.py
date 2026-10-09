@@ -352,7 +352,7 @@ def authorization_reason(action, on_date=None) -> Issue | None:
         .order_by("-created_at")
         .first()
     )
-    if pending:
+    if pending and same_action_definition(pending.snapshot, action_definition(action)):
         from core.forms import person_label
         from governance.services.planning_workspace import recorders
 
@@ -646,9 +646,9 @@ def decide_authorization(
     _validate_decision_recorder(actor, item.requested_by, cycle, cycle.final_body)
     if item.decision != "PENDING":
         raise ValidationError(gettext("The authorization has already been deliberate."))
-    if item.regularize_by < timezone.localdate() or not same_action_definition(
-        item.snapshot, action_definition(item.action)
-    ):
+    changed = not same_action_definition(item.snapshot, action_definition(item.action))
+    # A changed commitment can still be rejected; only approving it is refused.
+    if item.regularize_by < timezone.localdate() or (approve and changed):
         raise ValidationError(
             gettext("The request has expired or the commitment has changed. Register new request.")
         )
@@ -1028,6 +1028,7 @@ def authorizations_to_deliberate(user):
         action__plan_revision__state__in=("DRAFT", "RETURNED"),
     ).select_related("requested_by", "action__plan_revision__plan__cycle__final_body")
     result = []
+    # Rows whose commitment changed stay counted: they can still be rejected.
     # ponytail: Python filter over the few pending rows; push into SQL if they ever number in the thousands.
     for item in rows:
         cycle = item.action.plan_revision.plan.cycle
