@@ -53089,3 +53089,19 @@ msgstr "Elaborado por %(prepared_by)s · Validado por %(validated_by)s em %(vali
 
 msgid "Operation → Exports → Contracts"
 msgstr "Operação → Exportações → Contratos"
+
+#, python-format
+msgid "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s) from the closed risk %(closed)s to this risk."
+msgstr "Transfira para este risco a atualização de acompanhamento %(period)s do risco do plano %(code)s (%(plan)s), hoje ligada ao risco encerrado %(closed)s."
+
+#, python-format
+msgid "No action of %(plan)s, revision %(revision)s, can authorize coverage today. %(reason)s"
+msgstr "Nenhuma ação de %(plan)s, revisão %(revision)s, pode autorizar a cobertura hoje. %(reason)s"
+
+#, python-format
+msgid "No other plan revision can authorize it today: create a revision of the approved plan %(plan)s and cover it with an action whose window includes today."
+msgstr "Nenhuma outra revisão de plano pode autorizá-lo hoje: crie uma revisão do plano aprovado %(plan)s e cubra-o com uma ação cuja janela inclua a data de hoje."
+
+#, python-format
+msgid "%(action)s (outside its execution window today: %(start)s–%(end)s)"
+msgstr "%(action)s (fora da janela de execução hoje: %(start)s–%(end)s)"

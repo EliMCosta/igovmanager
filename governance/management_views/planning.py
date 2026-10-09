@@ -925,6 +925,40 @@ def _prefill_visible(form, request, names) -> None:
             form.initial[name] = [value] if name == "governance_risks" else value
 
 
+def _start_from_corporate_risk(form, item) -> None:
+    """Fill a new plan risk from its corporate risk and flag actions that cannot run today."""
+    if item is None and not form.is_bound and form.initial.get("linked_risk"):
+        source = GovernanceRisk.objects.get(pk=form.initial["linked_risk"])
+        # Only fields that mean the same on both records; querystring choices are kept.
+        values = {
+            "title": source.title,
+            "description": source.description,
+            "probability": source.probability,
+            "impact": source.impact,
+            "response": source.response,
+            "treatment": source.treatment_plan,
+            "due_date": source.due_date,
+        }
+        if form.fields["owner"].queryset.filter(pk=source.owner_id).exists():
+            values["owner"] = source.owner_id
+        for name, value in values.items():
+            if value not in (None, ""):
+                form.initial.setdefault(name, value)
+    if form["linked_risk"].value():
+        today = timezone.localdate()
+
+        def label(action):
+            if action.planned_start <= today <= action.planned_end:
+                return str(action)
+            return gettext("%(action)s (outside its execution window today: %(start)s–%(end)s)") % {
+                "action": action,
+                "start": localized_date(action.planned_start),
+                "end": localized_date(action.planned_end),
+            }
+
+        form.fields["action"].label_from_instance = label
+
+
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -> HttpResponse:
     from governance.services.planning_workspace import planning_form_sections, suggest_content_defaults
@@ -1007,6 +1041,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             action="create",
             include=[form.instance.owner_id],
         )
+    if model is PlanningRisk:
+        _start_from_corporate_risk(form, item)
     if model is PlanningGuidingDocument and item is None:
         selected_ids = PlanningGuidingDocument.objects.filter(foundation=parent).values_list(
             "document_revision_id", flat=True

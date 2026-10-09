@@ -270,20 +270,23 @@ def planning_enforced():
     return current_availability().enabled("planning")
 
 
-def action_authorized(action, *, on_date=None):
-    today = timezone.localdate()
-    on_date = on_date or today
-    revision = action.plan_revision
-    if (
-        revision.plan.kind == ICTPlanKind.STRATEGIC
+def action_executable(action, on_date):
+    """The action's own conditions to run on ``on_date``, before any approval or urgent authorization."""
+    return action.planned_start <= on_date <= action.planned_end and not (
+        action.plan_revision.plan.kind == ICTPlanKind.STRATEGIC
         or not action.solution_id
         or action.solution.state != "SELECTED"
         or not action.solution.selected_option_id
         or not action.execution_scope.strip()
         or not (action.goal_id or action.contributing_goals.exists())
-    ):
-        return False
-    if not (action.planned_start <= on_date <= action.planned_end):
+    )
+
+
+def action_authorized(action, *, on_date=None):
+    today = timezone.localdate()
+    on_date = on_date or today
+    revision = action.plan_revision
+    if not action_executable(action, on_date):
         return False
     if approved_revision(revision, today) and approved_revision(revision, on_date):
         return True

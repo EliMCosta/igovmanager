@@ -57,7 +57,7 @@ def _period_paths(user, risk, cycles):
     revision, that the user may record."""
     from governance.services.planning import can_update_monitoring_item
 
-    paths, allowed, latest = [], {}, {}
+    paths, allowed, authorized, latest = [], {}, {}, {}
     for period in (
         m.PlanningMonitoringPeriod.objects.filter(
             plan_revision__plan__cycle__in=cycles,
@@ -72,18 +72,26 @@ def _period_paths(user, risk, cycles):
     periods = m.PlanningMonitoringPeriod.objects.filter(pk__in=list(latest.values())[:PATH_LIMIT])
     for period in periods.select_related("plan_revision__plan__cycle").order_by("-period_start"):
         cycle = period.plan_revision.plan.cycle
-        updates = {update.risk_id: update for update in period.risk_updates.all()}
-        for planned in planning_workspace.monitoring_targets(period, "risk", user).filter(
-            action__isnull=False
+        updates = {update.risk_id: update for update in period.risk_updates.select_related("linked_risk")}
+        for planned in (
+            planning_workspace.monitoring_targets(period, "risk", user)
+            .filter(action__isnull=False)
+            .select_related("action__plan_revision__plan", "action__solution")
         ):
             update = updates.get(planned.pk)
-            if update and update.linked_risk_id not in {None, risk.pk}:
-                continue  # The update already reports another corporate risk.
+            replaced = update.linked_risk if update and update.linked_risk_id not in {None, risk.pk} else None
+            if replaced and replaced.status != m.RiskStatus.CLOSED:
+                continue  # The update already reports another corporate risk that is still open.
             # One permission check per cycle, owner and action, not per plan risk.
             key = (cycle.pk, planned.owner_id, "update" if update else "create")
             if key not in allowed:
                 allowed[key] = can_update_monitoring_item(user, cycle, owner_id=key[1], action=key[2])
             if not allowed[key]:
+                continue
+            # The update covers the risk only through an action authorized today.
+            if planned.action_id not in authorized:
+                authorized[planned.action_id] = pdca.action_authorized(planned.action)
+            if not authorized[planned.action_id]:
                 continue
             url = (
                 reverse("management:planning-monitoring-update-edit", args=[period.pk, "risk", update.pk])
@@ -95,13 +103,23 @@ def _period_paths(user, risk, cycles):
                 "linked_risk": risk.pk,
                 **planning_workspace.monitoring_context(period),
             }
-            text = gettext(
-                "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
-            ) % {
+            names = {
                 "period": _period_label(period),
                 "code": planned.code,
                 "plan": period.plan_revision.plan.code,
             }
+            text = (
+                gettext(
+                    "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s) "
+                    "from the closed risk %(closed)s to this risk."
+                )
+                % {**names, "closed": replaced.code}
+                if replaced
+                else gettext(
+                    "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
+                )
+                % names
+            )
             paths.append(Issue(text, url=url + "?" + urlencode(query)))
             if len(paths) > PATH_LIMIT:
                 return paths  # Enough to show the limit and the "more" link.
@@ -111,8 +129,10 @@ def _period_paths(user, risk, cycles):
 def planning_paths(user, *, risk=None, baseline=None):
     """Where ``user`` can obtain planning coverage for a risk or a baseline, or whom to ask.
 
-    Entries with a url are paths the user may follow. When there is none, an entry names the
-    owners and team of the cycles that can act. Only cycles covering the subject's unit count.
+    Entries with a url are paths the user may follow, offered only when they can authorize
+    coverage today (``pdca.action_authorized``'s conditions); an editable revision that cannot
+    says why. With no path, cycle managers are offered a revision of the approved plan in effect,
+    and an entry names who can act. Only cycles covering the subject's unit count.
     """
     from core.forms import person_label
 
@@ -127,9 +147,12 @@ def planning_paths(user, *, risk=None, baseline=None):
     revisions = m.ICTPlanRevision.objects.filter(
         plan__cycle__in=cycles, state__in=["DRAFT", "RETURNED"]
     ).exclude(plan__kind=m.ICTPlanKind.STRATEGIC)
-    if baseline:
-        # A revision already committed to the baseline is listed among its references.
-        revisions = revisions.exclude(pk__in=baseline.planning_commitments.values("plan_revision_id"))
+    # A revision already committed to the baseline or covering the risk is explained by its own row.
+    revisions = revisions.exclude(
+        pk__in=baseline.planning_commitments.values("plan_revision_id")
+        if baseline
+        else pdca.risk_actions(risk).values("plan_revision_id")
+    )
     manages, editable = {}, []
     for revision in (
         revisions.filter(plan__cycle__in=scoped)
@@ -144,15 +167,22 @@ def planning_paths(user, *, risk=None, baseline=None):
     paths = _period_paths(user, risk, scoped) if risk else []
     more = len(paths) > PATH_LIMIT or len(editable) > PATH_LIMIT
     paths = paths[:PATH_LIMIT]
+    today = timezone.localdate()
     for revision in editable[:PATH_LIMIT]:
         names = {"plan": revision.plan.code, "revision": revision.revision}
-        if risk:
+        # Only a revision with an action able to run today can be authorized for today.
+        actions = list(
+            revision.planningactions.select_related("plan_revision__plan", "solution").order_by("code")
+        )
+        runs = any(pdca.action_executable(action, today) for action in actions)
+        if risk and revision.start_date <= today <= revision.end_date:
             paths.append(
                 Issue(
                     gettext("Add an action for this risk to %(plan)s, revision %(revision)s.") % names,
                     url=_create_url("action", revision, "governance_risks", risk.pk),
                 )
             )
+        if runs and risk:
             paths.append(
                 Issue(
                     gettext(
@@ -162,7 +192,7 @@ def planning_paths(user, *, risk=None, baseline=None):
                     url=_create_url("risk", revision, "linked_risk", risk.pk),
                 )
             )
-        else:
+        elif runs:
             paths.append(
                 Issue(
                     gettext(
@@ -172,9 +202,45 @@ def planning_paths(user, *, risk=None, baseline=None):
                     url=_create_url("commitment", revision, "baseline", baseline.pk),
                 )
             )
+        elif actions:
+            paths.append(
+                Issue(
+                    gettext(
+                        "No action of %(plan)s, revision %(revision)s, can authorize coverage today. %(reason)s"
+                    )
+                    % {**names, "reason": pdca.authorization_reason(actions[0])}
+                )
+            )
     if more:
         paths.append(Issue(gettext("See more options in planning."), url=reverse("management:planning-list")))
-    if not paths:
+    if not any(path.url for path in paths):
+        # Nothing can authorize today: an approved plan in effect can still be revised to cover it.
+        for plan in (
+            m.ICTPlan.objects.filter(
+                cycle__in=scoped,
+                current_revision__state="APPROVED",
+                current_revision__start_date__lte=today,
+                current_revision__end_date__gte=today,
+            )
+            .exclude(kind=m.ICTPlanKind.STRATEGIC)
+            .exclude(revisions__state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
+            .select_related("cycle")
+            .order_by("code")[:PATH_LIMIT]
+        ):
+            if plan.cycle_id not in manages:
+                manages[plan.cycle_id] = planning_workspace.managers(user, plan.cycle, action="create")
+            if manages[plan.cycle_id]:
+                paths.append(
+                    Issue(
+                        gettext(
+                            "No other plan revision can authorize it today: create a revision of the approved "
+                            "plan %(plan)s and cover it with an action whose window includes today."
+                        )
+                        % {"plan": plan.code},
+                        url=reverse("management:planning-plan-revision-create", args=[plan.pk]),
+                    )
+                )
+    if not any(path.url for path in paths):
         from core.models import CapabilityCode
         from work.permissions import eligible_users
 
@@ -262,13 +328,18 @@ def coverage(risk, actor):
     new = risk is None or risk._state.adding
     # An accepted risk is not treated, so the gate does not apply (as in risk_next_action).
     accepted = not new and risk.response == m.RiskResponse.ACCEPT
+    # A closed risk keeps its links as history, with nothing left to do.
+    closed = not new and risk.status == m.RiskStatus.CLOSED
     return {
         "state": state,
         "label": labels[state],
         "new": new,
         "accepted": accepted,
+        "closed": closed,
         "risk": risk,
         "rows": rows,
-        "paths": planning_paths(actor, risk=risk) if state == "UNLINKED" and not new and not accepted else [],
+        "paths": planning_paths(actor, risk=risk)
+        if state != "AUTHORIZED" and not (new or accepted or closed)
+        else [],
         "can_refer": bool(not new and can_refer(actor, risk, "source_risk")),
     }

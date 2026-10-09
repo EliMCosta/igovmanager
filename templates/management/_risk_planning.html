@@ -8,7 +8,7 @@
   <p><strong>{{ risk_planning.label }}</strong></p>
   {% if risk_planning.new %}
   <p>{% translate "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically." %}</p>
-  {% elif risk_planning.state != 'AUTHORIZED' %}
+  {% elif risk_planning.state != 'AUTHORIZED' and not risk_planning.closed %}
   <p>{% translate "Link this risk to an authorized planning action to start treatment." %}</p>
   {% endif %}
   {% if risk_planning.paths %}
@@ -20,18 +20,16 @@
   <div class="version-row">
     {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}
     {% if row.provenance %}<small>{{ row.provenance|join:" · " }}</small>{% endif %}
+    {% if not risk_planning.closed %}
     {% if row.reason %}<p>{{ row.reason }}</p>{% module_link row.resolution_url %}<a href="{% scope_link %}{{ row.resolution_url }}{% endscope_link %}">{% translate "Review planning authorization" %}</a>{% endmodule_link %}{% endif %}
     {% if row.edit_url %}{% module_link row.edit_url %}<a href="{% scope_link %}{{ row.edit_url }}{% endscope_link %}">{% translate "Edit planning links" %}</a>{% endmodule_link %}{% endif %}
+    {% endif %}
   </div>
   {% endfor %}
-  {% if not risk_planning.new %}
-  {% if risk_planning.can_refer %}
-    {# The risk detail header already offers "Register as a demand". #}
-    {% if risk_planning_form %}
+  {% if not risk_planning.new and not risk_planning.closed %}
+  {# The risk detail header already offers "Register as a demand"; uncovered risks list whom to ask. #}
+  {% if risk_planning.can_refer and risk_planning_form %}
     {% module_link 'management:risk-detail' %}<a href="{% scope_link %}{% url 'management:risk-detail' risk_planning.risk.pk %}{% endscope_link %}">{% translate "Open the risk to register or consult its planning demand" %}</a>{% endmodule_link %}
-    {% endif %}
-  {% elif not risk_planning.paths %}
-  <p>{% translate "Ask the planning management of your unit to regularize the risk's planning coverage." %}</p>
   {% endif %}
   <p>{% translate "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision." %}</p>
   {% endif %}

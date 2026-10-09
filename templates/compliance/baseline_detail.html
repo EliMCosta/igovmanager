@@ -22,6 +22,7 @@
   {% for item in planning_references %}
   <p>
     {% module_link "management:planning-pdca" %}<a href="{% scope_link %}{% url 'management:planning-pdca' item.plan_revision_id %}{% endscope_link %}">{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }} · {{ item.action.code }}</a>{% endmodule_link %} · {{ item.plan_revision.get_state_display }}</p>
+  {% if item.reason %}<p class="text-sm">{{ item.reason }}</p>{% endif %}
   {% empty %}
   <p>{% translate "No planning commitment available in this access. New activations and internal evaluations require approved coverage or urgent authorization." %}</p>
   {% if baseline.legacy_unplanned %}

@@ -637,3 +637,15 @@ def test_daily_review_takes_no_task_graph_lock_when_no_acceptance_task_changes(
 
     schedule_risk_reviews()
     assert locks == []
+
+
+@pytest.mark.django_db
+def test_current_policy_box_lays_out_its_figures_and_shows_the_escalation_threshold(client, user_factory):
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=None))
+    page = client.get(reverse("management:risk-policy-list")).text
+    start = page.rindex("<section", 0, page.index("Existing policy"))
+    box = page[start : page.index("</section>", start)]
+    assert "Escalation threshold" in box
+    assert f"<dd>{RiskPolicy.current().escalation_threshold}</dd>" in box
+    # As a shrink-to-fit flex item the figure grid collapsed to a one-character column.
+    assert "justify-between" not in box

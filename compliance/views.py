@@ -1133,7 +1133,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
 
 @compliance_access
 def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
-    from governance.services.pdca import baseline_references
+    from governance.services.pdca import authorization_reason, baseline_references
 
     baseline = get_object_or_404(
         BaselineRevision.objects.select_related("program__unit", "release", "parent_revision"), pk=pk
@@ -1170,6 +1170,12 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
 
         paths = planning_paths(request.user, baseline=baseline)
     if planning_item and not planning_item["ready"]:
+        # Why each commitment this user may see cannot authorize the activation today.
+        for item in references:
+            item.reason = authorization_reason(item.action)
+        reasons = [str(item.reason) for item in references if item.reason]
+        if reasons:
+            planning_item["guidance"] = " ".join(reasons)
         planning_item["url"] = next((path.url for path in paths if path.url), None)
     return render(
         request,

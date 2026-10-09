@@ -357,3 +357,151 @@ def test_ask_names_planning_managers_not_plain_team_members(planning_case, user_
     ask = planning_paths(risk_only_reader(user_factory, need.unit), risk=risk)[-1]
     assert not ask.url
     assert person_label(collaborator) not in ask
+
+
+def test_draft_revision_whose_actions_cannot_run_today_is_explained_not_offered(planning_case):
+    from governance.services.risk_planning import planning_paths
+
+    manager, *_, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        planned_start=timezone.localdate() + timedelta(days=2)
+    )
+    paths = planning_paths(manager, risk=risk)
+    tie = reverse("management:planning-content-create", args=["risk", revision.pk])
+    assert not any(url.startswith(tie) for url in _urls(paths))
+    (note,) = [path for path in paths if action.code in path]
+    assert not note.url and "outside" in note
+
+
+def test_monitoring_update_of_a_closed_risk_is_offered_for_re_pointing(planning_case, client):
+    from governance.services.risk_planning import planning_paths
+
+    manager, approver, _, _, need, revision, action = planning_case
+    approve(revision, manager, approver)
+    closed = create_risk(need.unit, manager, code="R-CLOSED", status=m.RiskStatus.CLOSED)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    update = m.PlanningRiskUpdate.objects.create(
+        risk=action.plan_risks.get(),
+        linked_risk=closed,
+        updated_by=manager,
+        period=period,
+        status="OPEN",
+        probability=2,
+        impact=2,
+        narrative="Reported the risk before it closed.",
+    )
+    risk = create_risk(need.unit, manager)
+    edit = reverse("management:planning-monitoring-update-edit", args=[period.pk, "risk", update.pk])
+    (path,) = [path for path in planning_paths(manager, risk=risk) if path.url and path.url.startswith(edit)]
+    assert closed.code in path and "closed" in path
+    client.force_login(manager)
+    assert client.get(path.url).context["form"]["linked_risk"].value() == str(risk.pk)
+    m.GovernanceRisk.objects.filter(pk=closed.pk).update(status=m.RiskStatus.OPEN)
+    assert not any(url.startswith(edit) for url in _urls(planning_paths(manager, risk=risk)))
+
+
+def test_approved_plan_that_cannot_run_today_offers_a_new_revision(planning_case, user_factory):
+    from core.forms import person_label
+    from governance.services.risk_planning import planning_paths
+
+    manager, approver, _, _, need, revision, action = planning_case
+    approve(revision, manager, approver)
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        planned_start=timezone.localdate() + timedelta(days=2)
+    )
+    risk = create_risk(need.unit, manager)
+    # The open period's update would not authorize today, so only a new revision helps.
+    assert _urls(planning_paths(manager, risk=risk)) == [
+        reverse("management:planning-plan-revision-create", args=[revision.plan_id])
+    ]
+    reader_paths = planning_paths(risk_only_reader(user_factory, need.unit), risk=risk)
+    assert not _urls(reader_paths) and person_label(manager) in reader_paths[-1]
+
+
+def test_unauthorized_link_keeps_the_remaining_paths_and_contacts(planning_case, user_factory):
+    from core.forms import person_label
+
+    manager, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    action.governance_risks.add(risk)
+    result = coverage(risk, reader)
+    assert result["state"] == "UNAUTHORIZED"
+    assert person_label(manager) in result["paths"][-1]
+    # The revision already linked is explained by its row, not offered again.
+    assert not any(str(revision.pk) in url for url in _urls(coverage(risk, manager)["paths"]))
+
+
+def test_closed_risk_shows_its_planning_history_without_calls_to_action(planning_case, client):
+    manager, *_, need, _, action = planning_case
+    risk = create_risk(need.unit, manager, status=m.RiskStatus.CLOSED)
+    action.governance_risks.add(risk)
+    assert coverage(risk, manager)["rows"] and not coverage(risk, manager)["paths"]
+    client.force_login(manager)
+    content = client.get(reverse("management:risk-detail", args=[risk.pk])).content
+    assert action.code.encode() in content
+    assert b"Review planning authorization" not in content
+    assert b"Link this risk to an authorized planning action" not in content
+
+
+def test_authorized_coverage_asks_for_no_regularization(planning_case, client, user_factory):
+    manager, approver, _, _, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    action.governance_risks.add(risk)
+    approve(revision, manager, approver)
+    client.force_login(reader)
+    response = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert response.context["risk_planning"]["state"] == "AUTHORIZED"
+    assert b"regularize the risk" not in response.content
+
+
+def test_baseline_checklist_names_why_its_commitment_cannot_authorize(planning_case, catalog_factory, client):
+    from compliance.models import ComplianceProgram
+    from tests.support.compliance import configured_baseline
+
+    manager, *_, revision, action = planning_case
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="REASON", name="Reason program")
+    baseline, _ = configured_baseline(program, release, control, manager)
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        baseline=baseline,
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
+    )
+    client.force_login(manager)
+    response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+    (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
+    assert action.code in planning["guidance"] and "urgent authorization" in planning["guidance"]
+    # The panel explains the same cause next to the commitment.
+    assert response.content.decode().count(planning["guidance"]) == 2
+
+
+def test_plan_risk_form_starts_from_the_corporate_risk(planning_case, client):
+    manager, *_, need, revision, _ = planning_case
+    risk = create_risk(need.unit, manager, due_date=timezone.localdate() + timedelta(days=30))
+    client.force_login(manager)
+    url = reverse("management:planning-content-create", args=["risk", revision.pk])
+    form = client.get(url, {"linked_risk": risk.pk}).context["form"]
+    copied = ("title", "description", "probability", "impact", "response", "due_date")
+    assert {name: form[name].value() for name in copied} == {name: getattr(risk, name) for name in copied}
+    assert form["treatment"].value() == risk.treatment_plan
+    assert str(form["owner"].value()) == str(risk.owner_id)
+    # Without a corporate risk the form starts empty.
+    assert client.get(url).context["form"]["title"].value() is None
+
+
+def test_plan_risk_form_flags_actions_outside_their_window_today(planning_case, client):
+    manager, *_, need, revision, action = planning_case
+    risk = create_risk(need.unit, manager)
+    client.force_login(manager)
+    url = reverse("management:planning-content-create", args=["risk", revision.pk])
+    field = client.get(url, {"linked_risk": risk.pk}).context["form"].fields["action"]
+    assert "outside" not in field.label_from_instance(action)
+    action.planned_start = timezone.localdate() + timedelta(days=2)
+    assert "outside" in field.label_from_instance(action)
