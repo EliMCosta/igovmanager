@@ -1638,12 +1638,17 @@ def test_report_suggestions_flag_what_cannot_enter_and_include_the_rest(grc_case
 
 
 def test_report_form_warns_that_the_decision_reference_restricts_its_readers(grc_case, client):
-    client.force_login(grc_case[0])
-    page = client.get(reverse("management:grc-report-create")).text
-    assert (
+    warning = (
         "The decision reference column restricts the report to those who prepare or review it: "
         "auditors and readers will not open it."
-    ) in page
+    )
+    client.force_login(grc_case[0])
+    assert warning in client.get(reverse("management:grc-report-create")).text
+    # The report page says it too, without relying on the form script.
+    for columns, shown in ((["id", "decision"], True), (["id", "status"], False)):
+        report = report_for(grc_case, columns=columns)
+        page = client.get(reverse("management:grc-report-detail", args=[report.pk])).text
+        assert (warning in page) is shown
 
 
 def test_mitigation_assignee_meets_no_dead_links_or_refused_buttons(grc_case, unit, user_factory, client):

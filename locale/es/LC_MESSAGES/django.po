@@ -53670,3 +53670,6 @@ msgstr "Documento rector listo para publicar: {value0}"
 #, python-brace-format
 msgid "Revision {value0} was approved and has no publication yet; prepare it for the portal."
 msgstr "La revisión {value0} fue aprobada y aún no tiene publicación; prepárela para el portal."
+
+msgid "The correction of this finding is verified: its risk links and action deadline no longer change; the audit reply stays open."
+msgstr "La corrección de este hallazgo está verificada: sus vínculos de riesgo y el plazo de las acciones ya no cambian; la respuesta a la auditoría sigue abierta."

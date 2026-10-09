@@ -228,6 +228,7 @@ def inclusion_suggestions(user):
     """Departmental risks an external audit finding points at: candidates for the organizational program."""
     return (
         visible_risks(user)
+        .select_related("owner")
         .filter(program__isnull=True, compliance_findings__external_report__isnull=False)
         .exclude(status="CLOSED")
         .annotate(_residual=F("residual_probability") * F("residual_impact"))
@@ -236,14 +237,23 @@ def inclusion_suggestions(user):
     )
 
 
-def inclusion_blocker(risk) -> str:
-    """Why a suggested risk cannot enter the organizational program now, or "": admission saves it."""
+def inclusion_blocker(risk, checked: dict | None = None) -> str:
+    """Why a suggested risk cannot enter the organizational program now, or "": admission saves it.
+
+    ``checked`` remembers the owner check per (owner, unit) across a list of suggestions.
+    """
     from core.forms import person_label
     from governance.services.risks import validate_risk_owner
 
-    try:
-        validate_risk_owner(risk.owner, risk.unit_id)
-    except ValidationError:
+    checked = {} if checked is None else checked
+    key = (risk.owner_id, risk.unit_id)
+    if key not in checked:
+        try:
+            validate_risk_owner(risk.owner, risk.unit_id)
+            checked[key] = True
+        except ValidationError:
+            checked[key] = False
+    if not checked[key]:
         return gettext(
             "{value0}: its owner {value1} is inactive or cannot update risks in its unit; "
             "change the risk owner first."

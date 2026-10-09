@@ -617,3 +617,35 @@ def test_first_publishable_approval_tells_the_editorial_team_once(unit, user_fac
     submit_revision(second, author, approver)
     approve_revision(second, approver)
     assert notices.count() == 1
+
+
+@pytest.mark.django_db
+def test_document_made_publishable_after_approval_tells_the_other_editors(client, unit, user_factory):
+    from core.models import Notification
+
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=author, role_id=Role.EDITOR, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    release, control = _catalog(author, "41")
+    document = GuidingDocument.objects.create(code="POL-LATER", kind="POLICY", unit=unit, owner=author)
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, approver)
+    approve_revision(revision, approver)
+    notices = Notification.objects.filter(dedup_key__startswith="guiding-document-publishable:")
+    assert not notices.exists()
+
+    client.force_login(author)
+    response = client.post(
+        reverse("management:guiding-document-edit", args=[document.pk]),
+        {
+            "code": document.code,
+            "kind": "POLICY",
+            "unit": unit.pk,
+            "owner": author.pk,
+            "visibility": GuidingDocumentVisibility.PUBLISHABLE,
+        },
+    )
+    assert response.status_code == 302
+    # Whoever made it publishable is not told about their own change.
+    assert [notice.recipient for notice in notices] == [editor]

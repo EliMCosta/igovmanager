@@ -75,6 +75,7 @@ from governance.services.guiding_documents import (
     guiding_document_next_action,
     has_review_in_progress,
     next_revision_number,
+    notify_first_publication,
     reassign_revision,
     return_revision,
     revision_authors,
@@ -338,6 +339,8 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
         document = form.save(commit=False)
         document.full_clean()
         document.save()
+        # Made publishable after its approval: the editors hear of it as on approval.
+        notify_first_publication(document, request.user)
         messages.success(request, gettext("Guiding document saved."))
         if item is None:
             target = reverse("management:guiding-document-revision-create", args=[document.pk])

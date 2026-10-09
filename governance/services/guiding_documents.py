@@ -581,7 +581,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
         _notify_planning_realignment(revision)
     _notify_baseline_reviewers(revision, event="approved")
     _notify_outdated_publication(revision, document, actor)
-    _notify_first_publication(revision, document)
+    notify_first_publication(document, actor)
     record_transition(revision, actor, "APPROVE")
     return revision
 
@@ -828,14 +828,20 @@ def _notify_outdated_publication(revision: GuidingDocumentRevision, document: Gu
     record_transition(publication, actor, "SOURCE_OUTDATED", metadata={"revision_id": str(revision.pk)})
 
 
-def _notify_first_publication(revision: GuidingDocumentRevision, document: GuidingDocument) -> None:
-    """A publishable document approved before any publication exists: its editors prepare the first one."""
+def notify_first_publication(document: GuidingDocument, actor) -> None:
+    """A publishable document with an approved revision and no publication yet: its editors prepare one.
+
+    Called when a revision is approved and when the document becomes publishable; once per revision.
+    """
     from django.utils.http import urlencode
 
     from work.permissions import eligible_users
 
+    revision = document.current_revision
     if (
-        document.visibility != GuidingDocumentVisibility.PUBLISHABLE
+        revision is None
+        or revision.state != GuidingDocumentRevisionState.APPROVED
+        or document.visibility != GuidingDocumentVisibility.PUBLISHABLE
         or Publication.objects.filter(
             resource_type=PublicationResource.GUIDING_DOCUMENT, resource_id=document.pk
         ).exists()
@@ -862,6 +868,7 @@ def _notify_first_publication(revision: GuidingDocumentRevision, document: Guidi
             link=reverse("management:publication-source-list")
             + "?"
             + urlencode({"type": PublicationResource.GUIDING_DOCUMENT, "q": document.code}),
+            actor=actor,
         )
 
 

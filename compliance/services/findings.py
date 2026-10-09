@@ -664,20 +664,35 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     return response
 
 
-def finding_settled(finding: ComplianceFinding) -> str:
-    """Why the finding's deadlines, risks and extensions no longer change, or "".
+def finding_reply_open(finding: ComplianceFinding) -> bool:
+    """An external finding whose formal reply is not sent yet: its owner and reply deadline still matter."""
+    return (
+        bool(finding.external_report_id)
+        and not finding.responses.filter(status=FindingResponseStatus.SENT).exists()
+    )
 
-    A verified correction ends the finding's work (finding_next_action).
+
+def finding_settled(finding: ComplianceFinding, verification: dict | None = None) -> str:
+    """Why the finding's risk links and action deadline no longer change, or "".
+
+    A verified correction ends the remediation work (finding_next_action); an unsent audit reply
+    keeps its owner, deadline and extensions. ``verification`` is the finding's entry of
+    finding_verifications when already computed.
     """
-    if finding_verifications([finding])[finding.pk]["state"] == VERIFIED:
+    if (verification or finding_verifications([finding])[finding.pk])["state"] != VERIFIED:
+        return ""
+    if finding_reply_open(finding):
         return gettext(
-            "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
+            "The correction of this finding is verified: its risk links and action deadline no longer "
+            "change; the audit reply stays open."
         )
-    return ""
+    return gettext(
+        "The correction of this finding is verified: its deadlines, risks and extensions no longer change."
+    )
 
 
 def _validate_deadline_extension_allowed(finding: ComplianceFinding, kind: str) -> None:
-    if settled := finding_settled(finding):
+    if kind == FindingDeadlineKind.REMEDIATION and (settled := finding_settled(finding)):
         raise ValidationError(settled)
     if (
         kind == FindingDeadlineKind.RESPONSE

@@ -1023,8 +1023,9 @@ def link_renewals(exceptions) -> list:
             for other in siblings
             if other.status == ExceptionStatus.APPROVED and other.valid_until < item.valid_until
         ]
+        # The latest one, as the revocation notice names it.
         item.renewed_by = (
-            min(later, key=lambda other: other.valid_until)
+            max(later, key=lambda other: other.valid_until)
             if item.status == ExceptionStatus.APPROVED and later
             else None
         )

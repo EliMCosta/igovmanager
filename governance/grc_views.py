@@ -338,8 +338,9 @@ def report_detail(request, pk):
         and risks.central_manager(request.user)
         else []
     )
+    checked = {}
     for risk in suggested:
-        risk.blocker = risks.inclusion_blocker(risk)
+        risk.blocker = risks.inclusion_blocker(risk, checked)
     if preview:
         preview = reports.rendered(preview)
         preview = {
@@ -355,6 +356,8 @@ def report_detail(request, pk):
             "preview": preview,
             "reviewers": reviewers,
             "can_prepare": can_prepare,
+            # Who reads it here prepares or reviews it; say why others cannot (can_read_report).
+            "restricted": can_prepare and bool(reports.RESTRICTED_COLUMNS.intersection(item.columns)),
             "can_reassign": reports.can_reassign_report(request.user, item),
             "correspondence_form": CorrespondenceForm(actor=request.user),
             "suggested_risks": suggested[:SUGGESTION_LIMIT],
@@ -392,7 +395,8 @@ def report_action(request, pk, action):
             if not selected:
                 raise ValidationError(gettext("Select at least one suggested risk."))
             # Each risk enters on its own: one that cannot is named with its fix, the rest go in.
-            blockers = {risk.pk: risks.inclusion_blocker(risk) for risk in selected}
+            checked = {}
+            blockers = {risk.pk: risks.inclusion_blocker(risk, checked) for risk in selected}
             included = [
                 risks.institutionalize(risk, request.user) for risk in selected if not blockers[risk.pk]
             ]

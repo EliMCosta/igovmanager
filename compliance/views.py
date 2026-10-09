@@ -154,7 +154,6 @@ from compliance.services.evidence import (
 )
 from compliance.services.findings import (
     FINDING_STEPS,
-    VERIFIED,
     announce_finding_owner,
     cancel_finding_action,
     create_external_audit_report,
@@ -164,6 +163,7 @@ from compliance.services.findings import (
     edit_finding_action,
     finding_control_choices,
     finding_next_action,
+    finding_reply_open,
     finding_settled,
     finding_verifications,
     link_finding_controls,
@@ -3382,9 +3382,11 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
     )
     deadline_extension_form = FindingDeadlineExtensionForm(finding=finding)
     verification = finding_verifications([finding])[finding.pk]
-    # A verified correction ends the work: deadlines, triage and extensions stay as they are.
-    settled = verification["state"] == VERIFIED
-    can_edit = can_edit_finding(request.user, finding) and not settled
+    # A verified correction ends the remediation: triage and the action deadline stay as they are,
+    # while an unsent audit reply keeps its owner and deadline.
+    settled = finding_settled(finding, verification)
+    can_triage = can_edit_finding(request.user, finding) and not settled
+    can_edit = can_edit_finding(request.user, finding) and (not settled or finding_reply_open(finding))
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
     return render(
         request,
@@ -3408,9 +3410,9 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             and finding.external_report_id is not None
             and not has_open_or_sent_response,
             "can_request_extension": can_coordinate_findings(request.user, finding.program, action="create")
-            and bool(deadline_extension_form.fields["kind"].choices)
-            and not settled,
+            and bool(deadline_extension_form.fields["kind"].choices),
             "settled": settled,
+            "can_triage": can_triage,
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
@@ -3439,7 +3441,7 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     if not can_edit_finding(request.user, finding):
         raise PermissionDenied
-    if settled := finding_settled(finding):
+    if (settled := finding_settled(finding)) and not finding_reply_open(finding):
         raise PermissionDenied(settled)
     previous_owner_id = finding.owner_id
     form = FindingForm(request.POST or None, instance=finding, program=finding.program)

@@ -108,3 +108,73 @@ def test_verified_finding_offers_no_extension_triage_or_deadline_change(
     with pytest.raises(ValidationError, match="is verified"):
         set_finding_risks(finding, manager, [create_risk(unit, manager)])
     assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 403
+
+
+def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_factory, user_factory, unit):
+    from django.core.exceptions import ValidationError
+
+    from compliance.models import ExternalAuditEngagement, ExternalAuditReport
+    from compliance.services.findings import request_deadline_extension, set_finding_risks
+    from tests.support.risk_governance import create_risk
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    program = first.campaign.program
+    today = timezone.localdate()
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="EXT",
+        title="Audit",
+        audit_firm="Firm",
+        scope="Controls",
+        starts_on=today,
+        registered_by=manager,
+    )
+    report = ExternalAuditReport.objects.create(
+        engagement=engagement,
+        program=program,
+        reference="REL",
+        title="Report",
+        issuer="Firm",
+        issued_on=today,
+        received_on=today,
+        response_due_date=today + timedelta(days=10),
+        file="r.pdf",
+        original_name="r.pdf",
+        mime_type="application/pdf",
+        size=1,
+        sha256="a" * 64,
+        registered_by=manager,
+    )
+    finding = ComplianceFinding.objects.create(
+        program=program,
+        external_report=report,
+        title="Weak passwords",
+        description="D",
+        owner=manager,
+        response_due_date=today + timedelta(days=10),
+        remediation_due_date=today + timedelta(days=30),
+    )
+    finding.related_controls.add(first.program_control.control)
+    _later_assessment(manager, first, "CONFORME")
+    client.force_login(manager)
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
+    # The reply to the audit is still owed: its owner, deadline and extension stay available.
+    assert page.context["settled"] and page.context["can_edit"] and page.context["can_request_extension"]
+    assert [kind for kind, _ in page.context["deadline_extension_form"].fields["kind"].choices] == [
+        "RESPONSE"
+    ]
+    assert reverse("compliance:finding-link-risks", args=[finding.pk]) not in page.text
+    assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 200
+    request_deadline_extension(
+        finding, manager, kind="RESPONSE", requested_due_date=today + timedelta(days=15), justification="x"
+    )
+    with pytest.raises(ValidationError, match="is verified"):
+        request_deadline_extension(
+            finding,
+            manager,
+            kind="REMEDIATION",
+            requested_due_date=today + timedelta(days=40),
+            justification="x",
+        )
+    with pytest.raises(ValidationError, match="is verified"):
+        set_finding_risks(finding, manager, [create_risk(unit, manager)])

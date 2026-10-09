@@ -17,6 +17,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
+{% if restricted %}<p class="ui-alert ui-alert-info">{% translate "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it." %}</p>{% endif %}
 {% if report.review_notes and report.state != 'REVIEW' %}{# After a resubmission the notes are the previous return. #}
 <div class="ui-alert {% if report.state == 'RETURNED' %}ui-alert-warning{% else %}ui-alert-info{% endif %}"><strong>{% if report.state == 'RETURNED' %}{% translate "Complement requested:" %}{% else %}{% translate "Review notes" %}:{% endif %}</strong> {{ report.review_notes }}</div>
 {% endif %}

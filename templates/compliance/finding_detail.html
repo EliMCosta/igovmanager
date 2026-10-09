@@ -24,7 +24,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
-{% if settled %}<p class="ui-hint">{% translate "The correction of this finding is verified: its deadlines, risks and extensions no longer change." %}</p>{% endif %}
+{% if settled %}<p class="ui-hint">{{ settled }}</p>{% endif %}
 
 
 <section class="panel mb-4">
@@ -193,7 +193,7 @@
       <p>{% translate "Link with pending risk. Create or select a risk to proceed." %}</p>
       {% if finding.risk_justification %}
       <p>{% translate "Historical justification:" %} {{ finding.risk_justification }}</p>
-      {% endif %}{% endfor %}{% if can_edit %}{% module_link "compliance:finding-link-risks" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-link-risks' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=risk_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Register Triage" %}</button></form>{% endmodule_link %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:risk-create" hide %}<a class="ui-button ui-button-small ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:risk-create' %}?finding={{ finding.pk }}{% endscope_link %}">{% translate "Create Linked Risk" %}</a>{% endmodule_link %}{% else %}
+      {% endif %}{% endfor %}{% if can_triage %}{% module_link "compliance:finding-link-risks" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-link-risks' finding.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=risk_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Register Triage" %}</button></form>{% endmodule_link %}{% if 'governance.strategy.create' in capabilities %}{% module_link "management:risk-create" hide %}<a class="ui-button ui-button-small ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:risk-create' %}?finding={{ finding.pk }}{% endscope_link %}">{% translate "Create Linked Risk" %}</a>{% endmodule_link %}{% else %}
       <p class="mt-2">{% translate "Ask the risk manager to register new risks and link them here." %}</p>
       {% endif %}{% endif %}
     </section>
@@ -212,8 +212,8 @@
           <strong>{% translate "Decision:" %}</strong> {{ extension.decision_notes }}</p>
         {% endif %}{% if can_review and extension.status == 'REQUESTED' and extension.requested_by_id != request.user.pk %}
         <div class="mt-2">
-          {# A verified correction takes no new deadline: the request can only be rejected. #}
-          {% if not settled %}{% module_link "compliance:finding-deadline-extension-decide" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'compliance:finding-deadline-extension-decide' extension.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Approve extension" %}</button></form>{% endmodule_link %}{% endif %}{% module_link "compliance:finding-deadline-extension-decide" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:finding-deadline-extension-decide' extension.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<textarea class="ui-input mb-2" name="notes" required placeholder="{% translate "Reason for rejection" %}" aria-label="{% translate "Reason for rejection" %}"></textarea><button class="ui-button ui-button-small ui-button-destructive">{% translate "Reject extension" %}</button></form>{% endmodule_link %}
+          {# A verified correction takes no new action deadline: that request can only be rejected. #}
+          {% if not settled or extension.kind == 'RESPONSE' %}{% module_link "compliance:finding-deadline-extension-decide" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'compliance:finding-deadline-extension-decide' extension.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Approve extension" %}</button></form>{% endmodule_link %}{% endif %}{% module_link "compliance:finding-deadline-extension-decide" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:finding-deadline-extension-decide' extension.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<textarea class="ui-input mb-2" name="notes" required placeholder="{% translate "Reason for rejection" %}" aria-label="{% translate "Reason for rejection" %}"></textarea><button class="ui-button ui-button-small ui-button-destructive">{% translate "Reject extension" %}</button></form>{% endmodule_link %}
         </div>
         {% endif %}
       </article>

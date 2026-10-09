@@ -1122,8 +1122,11 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
     def __init__(self, *args, finding=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.finding = finding
+        from compliance.services.findings import finding_settled
+
         choices = []
-        if finding and finding.remediation_due_date:
+        # A verified correction takes no new action deadline (_validate_deadline_extension_allowed).
+        if finding and finding.remediation_due_date and not finding_settled(finding):
             choices.append((FindingDeadlineKind.REMEDIATION, gettext("Deadline for action")))
         if (
             finding
