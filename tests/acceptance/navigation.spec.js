@@ -109,41 +109,43 @@ test("compliance connects first-line and second-line work lists", async ({
 });
 
 for (const width of [1440, 390]) {
-  test(`exports and reports combine contracts and compliance at ${width}px`, async ({ page }) => {
+  test(`exports stay in operation and compliance reports in compliance at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page, "operator.local");
     await page.goto("/manage/operation/exports/");
     const sidebar = page.locator(".sidebar");
     await expect(sidebar.locator("details[open] > summary")).toHaveText("Operation");
-    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports and reports");
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports");
+    await expect(page.getByRole("heading", { name: "Exports", exact: true })).toBeVisible();
+    // Exports has a single page: no tab row.
+    await expect(page.locator(".module-navigation")).toHaveCount(0);
+    await expectNoDocumentOverflow(page);
 
+    await page.goto("/manage/management/compliance/");
     const navigation = page.locator(
       width < 768 ? ".module-navigation-mobile" : ".module-navigation-desktop",
     );
     if (width < 768) await navigation.locator("summary").click();
-    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Exports");
-    await navigation.getByRole("link", { name: "Compliance", exact: true }).click();
+    await navigation.getByRole("link", { name: "Reports", exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === "/manage/management/compliance/reports/");
-    await expect(page.getByRole("heading", { name: "Exports and reports", exact: true })).toBeVisible();
-    await expect(page.locator(".management-breadcrumbs")).toContainText("Operation");
-    await expect(page.locator(".management-breadcrumbs")).not.toContainText("Findings");
-    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports and reports");
+    await expect(page.getByRole("heading", { name: "Compliance reports", exact: true })).toBeVisible();
+    const breadcrumbs = page.locator(".management-breadcrumbs");
+    await expect(breadcrumbs).toContainText("Compliance");
+    await expect(breadcrumbs).not.toContainText("Operation");
+    await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Compliance");
     await expectNoDocumentOverflow(page);
 
     if (width < 768) await navigation.locator("summary").click();
-    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Compliance");
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Reports");
     const creationMenu = page.locator(".creation-menu");
     if (await creationMenu.count()) await creationMenu.locator("summary").click();
     await page.locator('#content a[href*="/reports/create/"]').first().click();
     await expect(page.getByRole("heading", { name: "Export compliance results" })).toBeVisible();
     if (width < 768) await navigation.locator("summary").click();
-    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Compliance");
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText("Reports");
     await page.getByRole("link", { name: "Cancel", exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === "/manage/management/compliance/reports/");
-    if (width < 768) await navigation.locator("summary").click();
-    await navigation.getByRole("link", { name: "Exports", exact: true }).click();
-    await expect(page).toHaveURL(url => url.pathname === "/manage/operation/exports/");
-    await expect(page.getByRole("heading", { name: "Exports and reports", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Compliance reports", exact: true })).toBeVisible();
     await expectNoDocumentOverflow(page);
   });
 }

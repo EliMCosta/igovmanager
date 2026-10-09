@@ -53378,3 +53378,6 @@ msgstr ". Para exportar los resultados de cumplimiento, abra"
 
 msgid "Compliance → Reports"
 msgstr "Cumplimiento → Informes"
+
+msgid "RTA requested. The file will be available in Compliance reports."
+msgstr "RTA solicitado. El archivo estará disponible en Informes de cumplimiento."

@@ -291,7 +291,7 @@ ITEMS = {
     ),
     "exports": NavigationItem(
         "exports",
-        gettext_lazy("Exports and reports"),
+        gettext_lazy("Exports"),
         "management:export-list",
         "operation",
         icon="export",

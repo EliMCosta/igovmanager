@@ -175,7 +175,7 @@ def request_rta(request, pk):
     from compliance.services.reports import create_rta
 
     create_rta(a, request.user)
-    messages.success(request, gettext("RTA requested. The file will be available in Exports and reports."))
+    messages.success(request, gettext("RTA requested. The file will be available in Compliance reports."))
     return redirect("compliance:report-list")
 
 

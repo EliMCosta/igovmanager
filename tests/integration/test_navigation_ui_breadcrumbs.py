@@ -310,7 +310,7 @@ def test_exports_keep_operation_navigation_without_compliance_tabs(route_name, k
     )
     breadcrumbs = _breadcrumbs(body)
     assert f'href="{reverse("management:operation-overview")}">Operation</a>' in breadcrumbs
-    assert "Exports and reports" in breadcrumbs
+    assert ">Exports<" in breadcrumbs
     assert 'class="module-navigation"' not in body
     assert reverse("compliance:report-list") not in body
 
