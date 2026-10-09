@@ -441,10 +441,12 @@ def create_action_evidence(
 
 @transaction.atomic
 def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
-    from work.project_services import lock_graph
+    if evidence.finding_action_id:
+        from work.project_services import lock_graph
 
-    # Graph before rows and audit, as every compliance write on these records takes them.
-    lock_graph()
+        # Finding actions sync tasks: graph before their rows and the audit lock. Assessment
+        # evidence must not take it first, assessment services lock assessment rows, then the graph.
+        lock_graph()
     evidence = (
         EvidenceArtifact.objects.select_for_update(of=("self",))
         .select_related("finding_action__finding__program", "finding_action__finding__owner")

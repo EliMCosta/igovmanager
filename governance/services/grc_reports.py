@@ -805,6 +805,9 @@ def previous_period(today, cadence):
 
 @transaction.atomic
 def schedule_reports():
+    from work.project_services import lock_graph
+
+    lock_graph()
     today = timezone.localdate()
     created = 0
     for profile in (

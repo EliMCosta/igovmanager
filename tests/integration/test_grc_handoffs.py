@@ -599,3 +599,28 @@ def test_finding_response_page_names_the_preparer_and_labels_the_first_version(c
     page = html.unescape(client.get(url).content.decode())
     assert re.search(rf"Prepared by {re.escape(person_label(owner))} on ", page)
     assert " ed " not in page
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_deleting_finding_action_evidence_locks_the_task_graph_first(audit):
+    from compliance.services.evidence import delete_evidence
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    finding, owner = audit["finding"], audit["owner"]
+    action = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Fix",
+        description="Fix the control",
+        owner=owner,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    transition_finding_action(action, owner, "IN_PROGRESS")
+    evidence = create_action_evidence(actor=owner, action=action, title="Log", url="https://example.org/l")
+    with (
+        advisory_lock_before_rows("compliance_evidenceartifact", GRAPH_LOCK),
+        advisory_lock_before_rows("compliance_findingaction", GRAPH_LOCK),
+        graph_before_audit(),
+    ):
+        delete_evidence(actor=owner, evidence=evidence)

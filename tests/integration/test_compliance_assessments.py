@@ -1211,3 +1211,46 @@ def test_rejected_and_revoked_exceptions_show_no_validity(catalog_factory, user_
     assert f"Rejected on {decided_on}" in program and "Rejected up to" not in program
     listing = client.get(reverse("compliance:exception-list")).text
     assert date_format(exception.valid_until, "SHORT_DATE_FORMAT") not in listing
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_deleting_assessment_evidence_does_not_take_the_graph_lock_first(
+    tmp_path, catalog_factory, user_factory
+):
+    from django.db import connection
+
+    from tests.support.lock_order import GRAPH_LOCK
+
+    # Assessment services lock assessment and campaign rows, then the graph: taking it first inverts.
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Evidence",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate(),
+        actor=executor,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    evidence = create_evidence(
+        actor=executor, program=program, assessment=assessment, title="Proof", url="https://example.org/p"
+    )
+    graph_locked_first = []
+
+    def watch(execute, sql, params, many, context):
+        if "pg_advisory_xact_lock" in sql and list(params or ()) == [GRAPH_LOCK]:
+            graph_locked_first.append(sql)
+        if '"compliance_controlassessment"' in sql and "FOR UPDATE" in sql:
+            assert not graph_locked_first, "graph lock taken before the assessment row"
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(watch):
+        delete_evidence(actor=executor, evidence=evidence)
+    assert not EvidenceArtifact.objects.filter(pk=evidence.pk).exists()

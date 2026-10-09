@@ -889,7 +889,11 @@ def verify_improvement(*, actor, improvement, verification):
     return item
 
 
+@transaction.atomic
 def schedule_authorization_alerts():
+    from work.project_services import lock_graph
+
+    lock_graph()
     from core.review import record_transition
     from governance.services.grc_work import finish_task
     from governance.services.planning import notify

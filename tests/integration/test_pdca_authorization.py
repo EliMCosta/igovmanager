@@ -751,3 +751,26 @@ def test_urgent_start_services_lock_the_task_graph_first(planning_case):
     request()
     with advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK), graph_before_audit():
         discard_plan_revision(revision, manager)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_authorization_alerts_job_locks_the_task_graph_first(planning_case, monkeypatch):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    manager, _, _, _, _, _, action = planning_case
+    pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    later = timezone.localdate() + timedelta(days=6)
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: later)
+    with (
+        advisory_lock_before_rows("governance_planningexecutionauthorization", GRAPH_LOCK),
+        graph_before_audit(),
+    ):
+        pdca.schedule_authorization_alerts()
+    assert m.PlanningExecutionAuthorization.objects.get(action=action).decision == "EXPIRED"

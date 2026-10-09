@@ -41,6 +41,7 @@ from compliance.services.evidence import create_evidence
 from compliance.services.programs import (
     activate_baseline,
     apply_baseline_defaults,
+    archive_program,
     create_next_baseline,
     rebuild_baseline_controls,
 )
@@ -825,3 +826,18 @@ def test_program_form_and_page_offer_only_what_the_revision_rules_accept(
     page = client.get(reverse("compliance:program-detail", args=[active.pk])).text
     assert reverse("compliance:baseline-create", args=[active.pk]) not in page
     assert "Open the draft revision" in page
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_archive_and_next_baseline_take_the_task_graph_lock_first(catalog_factory, user_factory):
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    # The daily workflow job is graph first; these lock the program row, then write audited rows.
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="LOCK-G", name="Graph first")
+    with advisory_lock_before_rows("compliance_complianceprogram", GRAPH_LOCK), graph_before_audit():
+        create_next_baseline(program, release, manager)
+    with advisory_lock_before_rows("compliance_complianceprogram", GRAPH_LOCK), graph_before_audit():
+        archive_program(program, manager, reason="Replaced.")

@@ -780,6 +780,10 @@ def archive_program(
     *,
     reason: str,
 ) -> ComplianceProgram:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as the daily workflow jobs take them.
+    lock_graph()
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program, action="delete"):
         raise ValidationError(gettext("The user cannot archive this program."))
@@ -856,6 +860,10 @@ def create_next_baseline(
     notes: str = "",
     semver: str | None = None,
 ) -> tuple[BaselineRevision, list[str]]:
+    from work.project_services import lock_graph
+
+    # Graph before rows and audit, as the daily workflow jobs take them.
+    lock_graph()
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program, action="create"):
         raise ValidationError(gettext("The user cannot create revisions in this scope."))

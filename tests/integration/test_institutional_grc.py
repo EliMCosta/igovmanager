@@ -1750,3 +1750,25 @@ def test_who_records_the_return_names_managers_with_update_but_no_review_grant(g
     )
     updater = user_factory(role=role, unit=risk.unit)
     assert person_label(updater) in str(risks.who_records_return(risk, owner.pk))
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_schedule_reports_takes_the_task_graph_lock_first(grc_case, monkeypatch):
+    from datetime import date
+
+    from governance.models import GRCReportProfile
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    program = RiskManagementProgram.objects.get(code="RISCOS-TI")
+    profile = GRCReportProfile.objects.create(
+        program=program, cadence="MONTHLY", name="M", owner=grc_case[0], columns=reports.DEFAULT_COLUMNS
+    )
+    GRCReportProfile.objects.filter(pk=profile.pk).update(
+        created_at=timezone.now().replace(year=2025, month=1, day=1)
+    )
+    monkeypatch.setattr(
+        reports.timezone, "localdate", lambda value=None: value.date() if value else date(2026, 1, 1)
+    )
+    with advisory_lock_before_rows("governance_grcreportprofile", GRAPH_LOCK), graph_before_audit():
+        assert reports.schedule_reports()["created"] == 1
