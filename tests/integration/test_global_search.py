@@ -151,3 +151,12 @@ def test_search_reaches_a_readable_grc_report_behind_unreadable_matches(client, 
     urls = {row["url"] for row in results}
     assert reverse("management:grc-report-detail", args=[validated.pk]) in urls
     assert not urls & {reverse("management:grc-report-detail", args=[item.pk]) for item in drafts}
+
+
+def test_search_names_risk_policies(client, user_factory):
+    from governance.models import RiskPolicy
+
+    policy = RiskPolicy.current()
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    results = client.get(reverse("management:global-search"), {"q": policy.semver}).json()["results"]
+    assert f"Risk policy {policy.semver} — {policy.get_state_display()}" in [row["label"] for row in results]

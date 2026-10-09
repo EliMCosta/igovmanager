@@ -364,6 +364,24 @@ def _render(node):
     return _RENDER[node["fn"]](*args, **kwargs)
 
 
+def thaw_text(node, fallback):
+    """The lazy text a recipe was frozen from, so quoting it (a task title in a notification) stays translatable."""
+
+    def thaw(item):
+        if not isinstance(item, dict):
+            return item
+        args = [thaw(value) for value in item.get("args", [])]
+        kwargs = {key: thaw(value) for key, value in item.get("kwargs", {}).items()}
+        return lazy(_RENDER[item["fn"]], str)(*args, **kwargs)
+
+    if not isinstance(node, dict):
+        return fallback
+    try:
+        return thaw(node)
+    except KeyError:
+        return fallback
+
+
 def render_text(node, fallback):
     if not isinstance(node, dict):
         return fallback

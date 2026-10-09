@@ -73,6 +73,7 @@ from governance.services.audit_presentation import (
     action_label,
     event_changes,
     metadata_rows,
+    named_records,
     object_label,
     object_names,
     record_url,
@@ -812,6 +813,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
             | Q(object_id__icontains=query)
             | Q(actor_identifier__icontains=query)
             | Q(request_id__icontains=query)
+            | named_records(query)
         )
         try:
             record_id = str(UUID(query))

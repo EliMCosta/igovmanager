@@ -51,7 +51,7 @@ from .forms import (
     TaskPoolPolicyForm,
     TimeEntryForm,
     assignee_candidates,
-    person_label,
+    picker_label,
     selected_pk,
 )
 from .models import (
@@ -843,7 +843,7 @@ def task_assignee_options(request: HttpRequest) -> HttpResponse:
         "management/_assignee_options.html",
         {
             "empty_label": TaskForm.base_fields["assignee"].empty_label,
-            "options": [(str(user.pk), person_label(user)) for user in users],
+            "options": [(str(user.pk), picker_label(user)) for user in users],
             "selected": request.GET.get("assignee", ""),
         },
     )

@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 from django.db.models import Q
 from django.urls import reverse
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy
 
 SEARCH_MIN_LENGTH = 3
 SEARCH_MAX_LENGTH = 100
@@ -214,7 +214,12 @@ def _risk_policies(user, query):
     # Policies have no page of their own: the register opens filtered to the version.
     url = reverse("management:risk-policy-list")
     return [
-        (f"{policy.semver} — {policy.get_state_display()}", f"{url}?{urlencode({'q': policy.semver})}")
+        (
+            gettext("Risk policy {value0} — {value1}").format(
+                value0=policy.semver, value1=policy.get_state_display()
+            ),
+            f"{url}?{urlencode({'q': policy.semver})}",
+        )
         for policy in policies.order_by("-version")[:RESULTS_PER_TYPE]
     ]
 

@@ -1100,11 +1100,17 @@ def _attention_priorities(
                 value1=f"{revision.revision}",
             ),
             unit=None,
-            state=(
-                gettext(
-                    "{value0} outstanding commitments · {value1} expired adjustments · {value2} open improvements"
-                ).format(
-                    value0=f"{row['pending']}", value1=f"{row['expired']}", value2=f"{row['improvements']}"
+            state=" · ".join(
+                (
+                    ngettext(
+                        "{value0} pending authorization", "{value0} pending authorizations", row["pending"]
+                    ).format(value0=row["pending"]),
+                    ngettext(
+                        "{value0} overdue regularization", "{value0} overdue regularizations", row["expired"]
+                    ).format(value0=row["expired"]),
+                    ngettext(
+                        "{value0} open improvement", "{value0} open improvements", row["improvements"]
+                    ).format(value0=row["improvements"]),
                 )
             ),
             url=reverse("management:planning-pdca", args=[revision.pk]),
@@ -1343,7 +1349,7 @@ def _attention_priorities(
                     identity=item.pk,
                     domain="conformidade",
                     title=format_lazy(
-                        gettext_lazy("Evaluation · {value0}"), value0=f"{item.program_control.control.code}"
+                        gettext_lazy("Assessment · {value0}"), value0=f"{item.program_control.control.code}"
                     ),
                     unit=item.campaign.program.unit,
                     state=gettext("Time limit expired") if item.overdue else item.get_state_display(),

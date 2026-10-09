@@ -274,7 +274,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('http://frontend.test/dashboard.html');
-        await expect(page.getByRole('heading', { name: 'Scope Priorities', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Priorities in scope', exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Work in progress' })).toHaveCount(0);
         await expect(page.getByText('My overdue tasks', { exact: true })).toHaveCount(0);
         await expect(page.getByText('Task pools', { exact: true })).toHaveCount(0);

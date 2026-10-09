@@ -638,7 +638,12 @@ def review_report(report, actor, *, approve, notes=""):
     notify(
         report.created_by,
         key=f"grc-report-result:{report.pk}:{report.updated_at.isoformat()}",
-        title=gettext_lazy("Validated report") if approve else gettext_lazy("Report returned"),
+        title=format_lazy(
+            gettext_lazy("Report validated: {value0}")
+            if approve
+            else gettext_lazy("Report returned: {value0}"),
+            value0=localized_choice_label(report, "kind"),
+        ),
         message=notes,
         link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
     )

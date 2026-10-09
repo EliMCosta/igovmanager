@@ -25,7 +25,7 @@ register.simple_tag(form_layout)
 
 @register.filter
 def person_label(user):
-    """Return "Full name (login)" for a user, or an empty string for None."""
+    """Return the user's full name (or login when unnamed), or an empty string for None."""
     return _person_label(user) if user else ""
 
 

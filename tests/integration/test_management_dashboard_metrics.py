@@ -534,7 +534,7 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     )
     body = without_analysis_html(response.content.decode())
     assert 'aria-label="Filter list"' in body
-    assert '<option value="high" selected>High or critical open</option>' in body
+    assert '<option value="high" selected>High or critical, not closed</option>' in body
     assert 'name="probability"' in body
     assert 'name="impact"' in body
 

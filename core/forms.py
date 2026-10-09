@@ -25,6 +25,14 @@ from .security_events import security_event
 
 
 def person_label(user):
+    """A person in text and lists: the full name, or the login when there is no name.
+
+    ponytail: namesakes outside pickers are not told apart; add a namesake lookup if that happens.
+    """
+    return user.get_full_name() or user.username
+
+
+def picker_label(user):
     """People pickers show "Full name (login)", telling namesakes apart."""
     name = user.get_full_name()
     return f"{name} ({user.username})" if name else user.username

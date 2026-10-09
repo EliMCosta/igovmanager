@@ -120,6 +120,7 @@ def test_risk_pages_label_cells_and_show_the_risk_code(grc_case, client):
     risk.refresh_from_db()
     program = _page(client, owner, reverse("management:risk-program"))
     assert risk.code in program and risk.institutional_id not in program
+    assert CARDS in program and _labelled(program, "Unit", "Risk owner", "Mitigation", "Status")
 
 
 def test_wide_lists_keep_cards_up_to_tablets(grc_case, client):
@@ -130,9 +131,24 @@ def test_wide_lists_keep_cards_up_to_tablets(grc_case, client):
         (reader, "compliance:effective-control-list"),
         (reader, "compliance:tracking-list"),
         (reader, "compliance:finding-list"),
+        (reader, "compliance:exception-list"),
     ]:
         html = _page(client, user, institutional_url(reverse(name)))
         assert "operational-table operational-table--wide" in html, name
+
+
+def test_dashboard_program_and_campaign_tables_turn_into_cards(grc_case, client):
+    owner, reviewer, baseline = grc_case[:3]
+    assessment = failed_assessment(grc_case)
+
+    dashboard = _page(client, reviewer, institutional_url(reverse("compliance:dashboard")))
+    assert dashboard.count('class="ui-table-scroll operational-table"') == 3
+    assert _labelled(dashboard, "Class", "Partial", "Not conforming", "N/A")
+    program = _page(client, owner, reverse("compliance:program-detail", args=[baseline.program_id]))
+    assert 'class="ui-table-scroll operational-table"' in program
+    assert _labelled(program, "Parent revision", "Controls")
+    campaign = _page(client, owner, reverse("compliance:campaign-detail", args=[assessment.campaign_id]))
+    assert "operational-table operational-table--wide" in campaign
 
 
 def test_baseline_detail_starts_with_its_title(grc_case, client):

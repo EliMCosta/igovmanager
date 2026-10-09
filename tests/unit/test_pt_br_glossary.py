@@ -44,6 +44,12 @@ GRC_TERMS = {
     ("audit action", "Sent"): "Enviado ao destinatário",
     (None, "Responsible parties"): "Responsáveis",
     (None, "Risk: {value0}"): "Risco: {value0}",
+    (None, "External audit engagement"): "Auditoria externa",
+    (None, "External audit diligence"): "Diligência de auditoria externa",
+    (None, "External audit diligence extension"): "Prorrogação de prazo da diligência",
+    (None, "Guiding document revision"): "Revisão de documento direcionador",
+    (None, "Define the finding actions"): "Definir as providências",
+    ("audit action", "Treatment sent for decision"): "Tratamento enviado para decisão",
 }
 
 

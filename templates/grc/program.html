@@ -17,7 +17,7 @@
   <input id="risk-search" class="ui-input" name="q" value="{{ query }}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
 </div>
 </form>
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table">
     <thead>
       <tr>
@@ -32,12 +32,12 @@
       {% for risk in page %}
       <tr>
         <td>
-          {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} · {{ risk.title }}</a>{% endmodule_link %}{% if not risk.risk_factors or not risk.observations %}<span class="ui-badge ui-tone-warning">{% translate "Complete factors / observation" %}</span>{% endif %}
+          {% module_link "management:risk-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} · {{ risk.title }}</a>{% endmodule_link %}{% if not risk.risk_factors or not risk.observations %}<span class="ui-badge ui-tone-warning">{% translate "Complete factors / observation" %}</span>{% endif %}
         </td>
-        <td>{{ risk.unit }}</td>
-        <td>{{ risk.owner|person_label }}</td>
-        <td>{{ risk.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not informed") }}</td>
-        <td>{{ risk.get_status_display }}</td>
+        <td data-label="{% translate "Unit" %}">{{ risk.unit }}</td>
+        <td data-label="{% translate "Risk owner" %}">{{ risk.owner|person_label }}</td>
+        <td data-label="{% translate "Mitigation" %}">{{ risk.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not informed") }}</td>
+        <td data-label="{% translate "Status" %}">{{ risk.get_status_display }}</td>
       </tr>
       {% empty %}
       <tr>

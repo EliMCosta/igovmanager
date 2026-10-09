@@ -46,7 +46,7 @@ from compliance.models import (
 )
 from compliance.permissions import can_execute_program, can_review_program
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
-from core.forms import person_label
+from core.forms import picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import authorized_queryset
 from core.review import reviewer_queryset
@@ -55,6 +55,7 @@ from governance.models import (
     GuidingDocumentKind,
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
+    RiskStatus,
 )
 from work.permissions import eligible_users
 
@@ -155,7 +156,7 @@ class ComplianceStyledForm(forms.ModelForm):
                     field.queryset = field.queryset.filter(
                         Q(is_active=True, is_superuser=False) | Q(pk=current_id)
                     ).order_by("first_name", "last_name", "username")
-                    field.label_from_instance = person_label
+                    field.label_from_instance = picker_label
                 elif field.queryset.model is OrganizationUnit:
                     field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
 
@@ -423,7 +424,7 @@ class BaselineDefaultsForm(forms.Form):
             self.fields["owner"].queryset = _active_users_for_program(
                 baseline.program, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "update"
             )
-            self.fields["owner"].label_from_instance = person_label
+            self.fields["owner"].label_from_instance = picker_label
             self.fields["domains"].queryset = baseline.release.domains.all()
 
 
@@ -638,8 +639,13 @@ class AssessmentForm(ComplianceStyledForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        risk_form = RiskLinkForm(program=self.instance.campaign.program, user=user)
+        risk_form = RiskLinkForm(
+            program=self.instance.campaign.program,
+            user=user,
+            linked=self.instance.risks.all() if self.instance.pk else None,
+        )
         self.fields["risks"].queryset = risk_form.fields["risks"].queryset
+        self.fields["risks"].label_from_instance = risk_form.fields["risks"].label_from_instance
         self.fields["risks"].label = gettext("Linked risks")
         self.fields["risks"].help_text = gettext(
             "If any test fails, link one or more risks before submitting."
@@ -759,7 +765,7 @@ class AssessmentReassignForm(forms.Form):
         self.fields["person"].queryset = candidates.filter(
             pk__in=[user.pk for user in candidates if user.pk not in conflicts and eligible(user, program)]
         )
-        self.fields["person"].label_from_instance = person_label
+        self.fields["person"].label_from_instance = picker_label
         self.fields["person"].widget.attrs["class"] = "ui-select"
         self.fields["reason"].widget.attrs["class"] = "ui-input"
 
@@ -811,7 +817,7 @@ class AssessmentReviewForm(ReviewForm):
             self.fields["action_owner"].queryset = _active_users_for_program(
                 program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
             )
-            self.fields["action_owner"].label_from_instance = person_label
+            self.fields["action_owner"].label_from_instance = picker_label
             self.initial.setdefault("action_owner", owner)
         else:
             for name in list(self.fields):
@@ -1117,6 +1123,7 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
     class Meta:
         model = FindingDeadlineExtension
         fields = ["kind", "requested_due_date", "justification"]
+        labels = {"kind": gettext_lazy("Deadline type")}
         widgets = {"requested_due_date": forms.DateInput(attrs={"type": "date"})}
 
     def __init__(self, *args, finding=None, **kwargs):
@@ -1216,11 +1223,12 @@ class RiskLinkForm(forms.Form):
         label=gettext_lazy("Existing risks"),
         queryset=GovernanceRisk.objects.none(),
         help_text=gettext_lazy(
-            "Link the risks exposed by the finding. Evaluation and treatment are done in Risk Management."
+            "Link the risks the finding exposes; assessing and treating them is done in risk management. "
+            "Closed risks are not listed: reopen the risk in the register first."
         ),
     )
 
-    def __init__(self, *args, program=None, finding=None, user=None, **kwargs):
+    def __init__(self, *args, program=None, finding=None, user=None, linked=None, **kwargs):
         super().__init__(*args, **kwargs)
 
         queryset = (
@@ -1230,7 +1238,16 @@ class RiskLinkForm(forms.Form):
 
         if program and program.unit_id and not (user and central_manager(user)):
             queryset = queryset.filter(unit_id=program.unit_id)
-        self.fields["risks"].queryset = queryset
+        # A closed risk takes no new link; the links already made stay, marked closed.
+        if linked is None and finding is not None:
+            linked = finding.risks.all()
+        offered = ~Q(status=RiskStatus.CLOSED)
+        if linked is not None:
+            offered |= Q(pk__in=linked.values("pk"))
+        self.fields["risks"].queryset = queryset.filter(offered)
+        self.fields["risks"].label_from_instance = lambda risk: (
+            f"{risk} · {risk.get_status_display()}" if risk.status == RiskStatus.CLOSED else str(risk)
+        )
         self.fields["risks"].widget.attrs["class"] = "ui-select"
         if finding and not self.is_bound:
             self.fields["risks"].initial = finding.risks.all()

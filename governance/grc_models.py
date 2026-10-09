@@ -329,6 +329,11 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
             )
         ] + semver_constraints("grcreport", ["version_series"])
 
+    def __str__(self):
+        from core.localization import format_date
+
+        return f"{self.get_kind_display()} {format_date(self.period_start)}–{format_date(self.period_end)}"
+
     def save(self, *args, **kwargs):
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)

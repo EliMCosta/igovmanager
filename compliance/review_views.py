@@ -121,14 +121,14 @@ class DispositionForm(forms.Form):
     def __init__(self, *args, actor, finding, **kwargs):
         super().__init__(*args, **kwargs)
         from compliance.forms import _active_users_for_program
-        from core.forms import person_label
+        from core.forms import picker_label
         from core.models import CapabilityCode
 
         # The action is created by create_finding_action, whose owner needs findings create.
         self.fields["owner"].queryset = _active_users_for_program(
             finding.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
         )
-        self.fields["owner"].label_from_instance = person_label
+        self.fields["owner"].label_from_instance = picker_label
         if not can_manage_program(actor, finding.program):
             self.fields["decision"].choices = [
                 choice for choice in self.fields["decision"].choices if choice[0] != "REPLAN"

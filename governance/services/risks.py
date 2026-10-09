@@ -619,14 +619,16 @@ def set_risk_controls(risk: GovernanceRisk, actor, controls) -> GovernanceRisk:
         if control.pk not in current_ids:
             GovernanceRiskControl.objects.create(risk=risk, program_control=control, linked_by=actor)
     GovernanceRiskControl.objects.filter(risk=risk).exclude(program_control_id__in=requested_ids).delete()
-    AuditEvent.append(
-        action="RISK_CONTROLS_LINKED",
-        object_type="governance.governancerisk",
-        object_id=str(risk.pk),
-        actor=actor,
-        source="WEB/API",
-        metadata={"program_control_ids": sorted(str(value) for value in requested_ids)},
-    )
+    # Every risk save passes its controls; only a changed set is worth a line in the trail.
+    if requested_ids != current_ids:
+        AuditEvent.append(
+            action="RISK_CONTROLS_LINKED",
+            object_type="governance.governancerisk",
+            object_id=str(risk.pk),
+            actor=actor,
+            source="WEB/API",
+            metadata={"program_control_ids": sorted(str(value) for value in requested_ids)},
+        )
     return risk
 
 
@@ -822,7 +824,10 @@ def risk_next_action(
                 Issue(
                     gettext("Link the risk to an authorized planning action before starting treatment."),
                     url=url,
-                ),
+                )
+                if can_act
+                # Who cannot act is told what the treatment waits for, not what to do.
+                else Issue(gettext("The treatment waits for an authorized planning action.")),
             )
         if pending:
             return {

@@ -452,7 +452,7 @@ def test_unlinked_project_names_the_planning_managers_to_whoever_cannot_link_it(
 
     [issue] = planning_issues(project, actor)
     assert issue.url is None
-    assert f"Ask: Paula Prado ({planner.username})." in issue
+    assert "Ask: Paula Prado." in issue
     [issue] = planning_issues(project, planner)
     assert issue.url == reverse("management:planning-list")
 

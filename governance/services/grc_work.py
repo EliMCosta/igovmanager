@@ -108,16 +108,35 @@ def close_stale() -> int:
     return closed
 
 
+def decision_count(sources, route, **params) -> tuple[int, str]:
+    """Items waiting in ``sources`` ((queryset, unit field) pairs) and the list showing all of them.
+
+    Every unit, as counted, whatever unit the session narrows to; on the tab that shows them.
+    """
+    from urllib.parse import urlencode
+
+    from django.db.models import Count, Q
+    from django.urls import reverse
+
+    local = institutional = 0
+    for queryset, field in sources:
+        counts = queryset.aggregate(
+            local=Count("pk", filter=Q(**{f"{field}__isnull": False})),
+            institutional=Count("pk", filter=Q(**{f"{field}__isnull": True})),
+        )
+        local, institutional = local + counts["local"], institutional + counts["institutional"]
+    params["scope_unit"] = "all"
+    if not local and institutional:
+        params["scope_content"] = "institutional"
+    return local + institutional, f"{reverse(route)}?{urlencode(params)}"
+
+
 def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     """The GRC decisions waiting for this user, one entry per list showing them: domain, label, count, url.
 
     Counted from the source records with the deciding services' own rules, so a closed task pool
     never hides them. ``risk_policy`` saves reading the policy again when the caller has it.
     """
-    from urllib.parse import urlencode
-
-    from django.db.models import Count, Q
-    from django.urls import reverse
     from django.utils.translation import gettext_lazy
 
     from compliance.services.dashboard import decision_sources
@@ -131,20 +150,9 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     entries = []
 
     def add(domain, label, sources, route, **params):
-        local = institutional = 0
-        for queryset, field in sources:
-            counts = queryset.aggregate(
-                local=Count("pk", filter=Q(**{f"{field}__isnull": False})),
-                institutional=Count("pk", filter=Q(**{f"{field}__isnull": True})),
-            )
-            local, institutional = local + counts["local"], institutional + counts["institutional"]
-        # Every unit, as counted, whatever unit the session narrows to; on the tab that shows them.
-        params["scope_unit"] = "all"
-        if not local and institutional:
-            params["scope_content"] = "institutional"
-        if local or institutional:
-            url = f"{reverse(route)}?{urlencode(params)}"
-            entries.append({"domain": domain, "label": label, "count": local + institutional, "url": url})
+        count, url = decision_count(sources, route, **params)
+        if count:
+            entries.append({"domain": domain, "label": label, "count": count, "url": url})
 
     if sources := decision_sources(user):
         add(

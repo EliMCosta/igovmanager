@@ -883,6 +883,13 @@ class Task(TimeStampedUUIDModel):
         return render_text(self.source_snapshot.get("title_i18n"), self.title)
 
     @property
+    def title_text(self):
+        """The title as lazy text, for notifications re-rendered in each reader's language."""
+        from core.localization import thaw_text
+
+        return thaw_text(self.source_snapshot.get("title_i18n"), self.title)
+
+    @property
     def unassigned_label(self):
         return (
             gettext("Task pool")

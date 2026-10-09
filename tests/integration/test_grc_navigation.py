@@ -94,6 +94,12 @@ def test_palette_lists_compliance_and_risk_tabs_the_reader_may_open(client, user
     # Policies need the governance management capability the compliance manager lacks.
     assert reverse("management:risk-policy-list") not in sections
 
+    # The dashboard and the lists people look for by name are found under their own names.
+    labels = {entry["label"]: entry["url"].split("?")[0] for entry in entries}
+    assert labels["Dashboard"] == reverse("compliance:dashboard")
+    assert labels["Compliance pending items"] == reverse("compliance:tracking-list")
+    assert labels["Awaiting my decision"] == reverse("compliance:decision-list")
+
     client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
     entries = client.get(reverse("management:task-list")).context["command_palette_entries"]
     assert not any("/compliance/" in entry["url"] for entry in entries)

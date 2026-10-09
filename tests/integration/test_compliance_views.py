@@ -259,7 +259,10 @@ def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, us
     assert response.status_code == 200
     body = without_analysis_html(response.content.decode())
     assert body.index("Compliance") < body.index("Risks")
-    assert body.count('class="ui-table-scroll dashboard-summary-table"') == 2
+    # Both summary tables render, as labelled cards on phones.
+    assert 'aria-labelledby="dashboard-rcm-dsr-heading"' in body
+    assert 'aria-labelledby="dashboard-coverage-source-heading"' in body
+    assert body.count('class="ui-table-scroll operational-table"') >= 2
     api_response = client.get("/api/v1/management/compliance/catalogs/")
     assert api_response.status_code == 200
 
@@ -428,8 +431,8 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert task_response.status_code == 200
     assert {item.title.split(" · ", 1)[0] for item in task_response.context["page"].object_list} == {
         "Action",
+        "Assessment",
         "Diligence",
-        "Evaluation",
         "Finding",
     }
 

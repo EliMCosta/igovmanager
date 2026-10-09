@@ -803,3 +803,20 @@ def test_status_only_change_asks_to_justify_the_status_and_reads_as_such(client,
     )
     assert saved.status_code == 302, saved.context["form"].errors
     assert risk.assessments.first().decision == RiskAssessmentDecision.REASSESSMENT
+
+
+@pytest.mark.django_db
+def test_risk_list_lists_closed_risks_last_and_names_its_focus_apart_from_the_status(
+    client, unit, user_factory
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    closed = create_risk(unit, owner, code="R-A", status=RiskStatus.CLOSED)
+    open_risk = create_risk(unit, owner, code="R-B")
+    client.force_login(owner)
+
+    response = client.get(reverse("management:risk-list"))
+
+    assert list(response.context["page"].object_list) == [open_risk, closed]
+    focus = next(control for control in response.context["filter_controls"] if control["name"] == "focus")
+    labels = dict((str(value), str(label)) for value, label in focus["choices"])
+    assert labels["open"] == "Not closed" and labels["critical"] == "Critical, not closed"

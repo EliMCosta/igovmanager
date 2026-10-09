@@ -271,6 +271,7 @@ def page_policy(request, match) -> str:
         "planning-list",
         "organization",
         "release-workspace",
+        "dashboard",
     }:
         return "collection"
     return "object"

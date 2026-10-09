@@ -9,6 +9,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import pgettext_lazy
 
@@ -30,6 +31,8 @@ ACTION_LABELS = {
     "WORKFLOW_EXTENSION_APPROVE": pgettext_lazy("audit action", "Extension approved"),
     "WORKFLOW_EXTENSION_REJECT": pgettext_lazy("audit action", "Extension rejected"),
     "WORKFLOW_RISK_ACCEPTANCE_RETURNED": pgettext_lazy("audit action", "Acceptance returned"),
+    "WORKFLOW_TREATMENT_SENT": pgettext_lazy("audit action", "Treatment sent for decision"),
+    "WORKFLOW_TREATMENT_RETURNED": pgettext_lazy("audit action", "External decision recorded"),
 }
 
 # The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;
@@ -165,6 +168,44 @@ RECORD_ROUTES = {
     "work.project": "management:project-detail",
     "work.task": "management:task-detail",
 }
+
+
+# GRC records the trail search finds by code or title, besides the event's own columns.
+NAMED_RECORDS = {
+    "governance.governancerisk": ("code", "title"),
+    "governance.guidingdocument": ("code",),
+    "compliance.complianceprogram": ("code", "name"),
+    "compliance.assessmentcampaign": ("name",),
+    "compliance.compliancefinding": ("reference", "title"),
+    "compliance.externalauditengagement": ("reference", "title"),
+    "compliance.externalauditdiligence": ("reference", "title"),
+    "compliance.externalauditreport": ("reference", "title"),
+}
+NAMED_RECORD_LIMIT = 50
+
+
+def named_records(query: str) -> Q:
+    """Events of the GRC records whose code or title contains ``query``.
+
+    Bounded: at most NAMED_RECORD_LIMIT records, each found by an indexed key lookup afterwards.
+    """
+    condition, left = Q(pk__in=[]), NAMED_RECORD_LIMIT
+    for label, fields in NAMED_RECORDS.items():
+        if left <= 0:
+            break
+        matches = Q()
+        for field in fields:
+            matches |= Q(**{f"{field}__icontains": query})
+        ids = [
+            str(pk)
+            for pk in apps.get_model(label)
+            ._default_manager.filter(matches)
+            .values_list("pk", flat=True)[:left]
+        ]
+        if ids:
+            condition |= Q(object_type=label, object_id__in=ids)
+            left -= len(ids)
+    return condition
 
 
 def record_url(event) -> str:

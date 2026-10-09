@@ -129,6 +129,7 @@ from compliance.services.dashboard import (
     diligence_next_action,
     external_audit_followups,
     pending_finding_followups,
+    program_next_action,
     program_summary,
 )
 from compliance.services.diligences import (
@@ -728,20 +729,25 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
 
 @compliance_access
 def dashboard(request: HttpRequest) -> HttpResponse:
-    # Only who takes some of these decisions gets the card (see decision_sources).
+    from core.unit_scope import institutional_summary
+    from governance.services.grc_work import decision_count
+
+    # Only who takes some of these decisions gets the card (see decision_sources); like the Tasks
+    # page, it counts them in every unit and opens the list showing all of them.
     sources = decision_sources(request.user)
+    count, url = decision_count(
+        [(queryset, field) for queryset, field, _row in sources], "compliance:decision-list"
+    )
+    # The same analysis scope as the overview: same posture, institutional programs counted apart.
+    compliance_dashboard = build_compliance_dashboard(request.user)
     return render(
         request,
         "compliance/dashboard.html",
         {
-            "compliance_dashboard": build_compliance_dashboard(request.user),
-            "decision_count": sum(
-                apply_active_unit_scope(queryset, request.user, field).count()
-                for queryset, field, _row in sources
-            )
-            if sources
-            else None,
-            "decision_url": reverse("compliance:decision-list"),
+            "compliance_dashboard": compliance_dashboard,
+            "institutional_context": institutional_summary(request),
+            "decision_count": count if sources else None,
+            "decision_url": url,
         },
     )
 
@@ -963,6 +969,9 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "program_control__control", "requested_by"
         )
     )
+    draft = baselines.filter(state=BaselineState.DRAFT).first()
+    active_campaign_count = program.campaigns.filter(status=CampaignStatus.ACTIVE).count()
+    can_create = can_manage_program(request.user, program, action="create")
     return render(
         request,
         "compliance/program_detail.html",
@@ -970,7 +979,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "program": program,
             "baselines": baselines,
             "can_manage": can_manage_program(request.user, program),
-            "can_create": can_manage_program(request.user, program, action="create"),
+            "can_create": can_create,
             "can_export": can_export_program(request.user, program),
             "can_register_external_report": can_register_external_report(
                 request.user,
@@ -984,9 +993,16 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
                 unit_id="",
             ),
             "exceptions": exceptions,
-            "draft": baselines.filter(state=BaselineState.DRAFT).first(),
-            "active_campaign_count": program.campaigns.filter(status=CampaignStatus.ACTIVE).count(),
+            "draft": draft,
+            "active_campaign_count": active_campaign_count,
             "summary": program_summary(program),
+            "next_action": program_next_action(
+                program,
+                draft=draft,
+                active_campaigns=active_campaign_count,
+                can_act=can_create,
+            ),
+            "workflow_steps": [gettext("Baseline revision"), gettext("Assessment campaigns")],
         },
     )
 
@@ -2172,6 +2188,11 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
     can_manage = can_manage_program(request.user, assessment.campaign.program)
     can_execute = can_execute_assessment(request.user, assessment)
     next_action = assessment_next_action(assessment, can_execute=can_execute)
+    # Readers are told whom the assessment waits for, not what to do.
+    next_action["can_act"] = can_execute or (
+        assessment.state == AssessmentState.SUBMITTED
+        and can_review_program(request.user, assessment.campaign.program)
+    )
     return render(
         request,
         "compliance/assessment_detail.html",
@@ -2407,7 +2428,12 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Review registered."))
+            messages.success(
+                request,
+                gettext("Assessment approved.")
+                if decision == "approve"
+                else gettext("Assessment returned to its executor."),
+            )
             if decision == "approve" and request.POST.get("next"):
                 next_assessment = review_queue_assessments(request.user).exclude(pk=assessment.pk).first()
                 if next_assessment:
@@ -2760,7 +2786,14 @@ def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=N
             "response_form": response_form if response_form is not None else FindingResponseForm(),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
-            "next_action": diligence_next_action(diligence),
+            "next_action": {
+                **diligence_next_action(diligence),
+                # Readers are told whom the diligence waits for, not what to do.
+                "can_act": can_manage
+                or can_handle_diligence(request.user, diligence)
+                or can_prepare_diligence_response(request.user, diligence)
+                or can_review_program(request.user, diligence.engagement.program),
+            },
             "workflow_steps": [
                 gettext("Receive"),
                 gettext("Prepare response"),
@@ -2880,7 +2913,12 @@ def external_audit_diligence_response_review(request: HttpRequest, pk, decision:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Response review recorded."))
+            messages.success(
+                request,
+                gettext("Response approved.")
+                if decision == "approve"
+                else gettext("Response returned to its preparer."),
+            )
     else:
         messages.error(request, gettext("Provide a reason for returning this item."))
     return redirect("compliance:external-audit-diligence-detail", pk=response.diligence_id)
@@ -3749,7 +3787,12 @@ def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Response review recorded."))
+            messages.success(
+                request,
+                gettext("Response approved.")
+                if decision == "approve"
+                else gettext("Response returned to its preparer."),
+            )
     else:
         messages.error(request, gettext("Provide a reason for returning this item."))
     return redirect("compliance:finding-detail", pk=response.finding_id)

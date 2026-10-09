@@ -208,6 +208,56 @@ def test_campaign_names_who_acts_now_and_flags_the_overdue_deadline(
     assert badge in client.get(reverse("compliance:campaign-list")).content
 
 
+def test_assessment_and_program_tell_readers_whom_they_wait_for(client, catalog_factory, user_factory, unit):
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    client.force_login(user_factory(role=Role.AUDITOR))
+    page = client.get(reverse("compliance:assessment-detail", args=[assessment.pk]))
+    assert page.context["next_action"]["can_act"] is False
+    assert f"Waiting for {person_label(assessment.executor)}" in page.content.decode()
+    # The submission checklist is the executor's.
+    assert not page.context["next_action"]["pending"]
+
+    url = reverse("compliance:program-detail", args=[campaign.program_id])
+    reader = client.get(url)
+    assert reader.context["next_action"]["action"] == "Follow the running campaigns"
+    assert "Waiting for Program managers" in reader.content.decode()
+    client.force_login(manager)
+    assert client.get(url).context["next_action"]["can_act"] is True
+
+
+def test_closed_diligence_names_nobody_next(grc_case, client):
+    from compliance.models import ExternalAuditDiligence, ExternalAuditEngagement
+
+    owner, reviewer, baseline = grc_case[:3]
+    today = timezone.localdate()
+    engagement = ExternalAuditEngagement.objects.create(
+        program=baseline.program,
+        reference="EXT",
+        title="External audit",
+        audit_firm="Audit firm",
+        scope="Controls",
+        starts_on=today,
+        registered_by=owner,
+    )
+    diligence = ExternalAuditDiligence.objects.create(
+        engagement=engagement,
+        reference="DIL-1",
+        title="Present evidence",
+        request_text="Present evidence.",
+        received_on=today,
+        response_due_date=today + timedelta(days=3),
+        owner=owner,
+        status="CLOSED",
+        closed_by=reviewer,
+        closed_at=timezone.now(),
+    )
+    client.force_login(reviewer)
+    page = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]))
+    assert page.context["next_action"]["action"] == f"Diligence closed on {format_date(today)}"
+    assert page.context["next_action"]["responsible"] == ""
+    assert "Next in charge:" not in page.content.decode()
+
+
 def test_program_summary_links_its_figures_to_the_lists(client, catalog_factory, user_factory, unit):
     manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
     client.force_login(manager)

@@ -22,6 +22,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 <section class="panel mb-4" aria-labelledby="program-summary-title">
   <h2 class="text-base" id="program-summary-title">{% translate "Summary" %}</h2>
   <dl class="detail-grid">{% for item in summary %}
@@ -59,7 +60,7 @@
   <div class="col-span-12 lg:col-span-7">
     <div class="panel">
       <h2 class="text-base">{% translate "Revisions" %}</h2>
-      <div data-scroll-region class="ui-table-scroll">
+      <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table">
           <thead>
             <tr>
@@ -74,14 +75,14 @@
             {% for item in baselines|semver_order %}
             <tr>
               <td>
-                {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">{% translate "Baseline" %} {{ item.revision }}</a>{% endmodule_link %}
+                {% module_link "compliance:baseline-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:baseline-detail' item.pk %}{% endscope_link %}">{% translate "Baseline" %} {{ item.revision }}</a>{% endmodule_link %}
               </td>
-              <td>{{ item.release.version }}</td>
-              <td>
+              <td data-label="SCF">{{ item.release.version }}</td>
+              <td data-label="{% translate "Parent revision" %}">
                 {% if item.parent_revision %}r{{ item.parent_revision.revision }}{% else %}—{% endif %}
               </td>
-              <td>{{ item.controls.count }}</td>
-              <td>{{ item.get_state_display }}</td>
+              <td data-label="{% translate "Controls" %}">{{ item.controls.count }}</td>
+              <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
             </tr>
             {% empty %}
             <tr>

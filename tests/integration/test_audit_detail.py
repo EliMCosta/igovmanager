@@ -16,6 +16,9 @@ def test_action_labels_are_readable():
     assert action_label("settings.user.created") == "Created"
     assert action_label("AUTH_LOGIN_FAILED") == "Sign-in failed"
     assert action_label("ACQUISITION_SUPPLY_TERMS") == "Acquisition supply terms"
+    # Risk treatment referrals read as words, not codes.
+    assert action_label("WORKFLOW_TREATMENT_SENT") == "Treatment sent for decision"
+    assert action_label("WORKFLOW_TREATMENT_RETURNED") == "External decision recorded"
 
 
 def test_audit_detail_names_the_event_and_shows_initial_values_on_creation(client, user_factory):
@@ -168,7 +171,7 @@ def test_audit_values_read_like_the_record_and_the_list_names_the_record(client,
         row["field"]: row["after"]
         for row in client.get(reverse("management:audit-detail", args=[event.pk])).context["changes"]
     }
-    assert rows["Assignee"] == f"Ana Lima ({owner.username})"
+    assert rows["Assignee"] == "Ana Lima"
     assert rows["Status"] == "Completed"
     assert "2026" in rows["Closing date"] and ".123456" not in rows["Closing date"]
     page = client.get(reverse("management:audit-list"), {"object": str(contract.pk)}).content.decode()
@@ -196,3 +199,23 @@ def test_audit_history_of_several_records_ignores_the_type(client, user_factory)
     html = response.content.decode()
     assert '<input type="hidden" name="object" value="8">' in html
     assert '<input type="hidden" name="type"' not in html
+
+
+def test_audit_trail_finds_grc_records_by_code_or_title_and_reads_as_cards(client, unit, user_factory):
+    from tests.support.risk_governance import create_risk
+
+    auditor = user_factory(role=Role.AUDITOR)
+    risk = create_risk(unit, user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit), code="GRC9-R01")
+    other = create_risk(unit, risk.owner, code="R-OTHER", title="Unrelated")
+    for record in (risk, other):
+        AuditEvent.append(
+            action="UPDATE", object_type="governance.governancerisk", object_id=str(record.pk), actor=None
+        )
+    client.force_login(auditor)
+
+    for query in ("grc9-r01", "unavailability"):
+        response = client.get(reverse("management:audit-list"), {"q": query})
+        assert {event.object_id for event in response.context["page"]} == {str(risk.pk)}
+    html = response.content.decode()
+    assert "operational-table operational-table--wide" in html
+    assert 'data-label="Actor"' in html and 'data-label="Action"' in html

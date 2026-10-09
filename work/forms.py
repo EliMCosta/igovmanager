@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
-from core.forms import person_label
+from core.forms import picker_label
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
 from core.permissions import (
     action_capability_candidates,
@@ -230,7 +230,7 @@ class ProjectForm(StyledModelForm):
             capability=CapabilityCode.PROJECTS_MANAGE,
             include=[self.instance.manager_id],
         )
-        self.fields["manager"].label_from_instance = person_label
+        self.fields["manager"].label_from_instance = picker_label
         self.fields["manager"].widget.attrs["data-searchable"] = "true"
         if (
             not editing
@@ -342,7 +342,7 @@ class ProjectMemberForm(StyledModelForm):
         self.fields["user"].queryset = eligible_users(
             capability=CapabilityCode.TASKS_MANAGE, action="execute"
         )
-        self.fields["user"].label_from_instance = person_label
+        self.fields["user"].label_from_instance = picker_label
         self.fields["user"].widget.attrs["data-searchable"] = "true"
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
         self.fields["allocation_percent"].required = False
@@ -526,7 +526,7 @@ class TaskForm(StyledModelForm):
                 self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
                     pk__in=permitted_unit_ids(actor, action_capabilities)
                 )
-        self.fields["assignee"].label_from_instance = person_label
+        self.fields["assignee"].label_from_instance = picker_label
         self.fields["assignee"].widget.attrs["data-searchable"] = "true"
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
         self.fields["required_capability"].queryset = Capability.objects.all()
@@ -764,7 +764,7 @@ class TaskAssignmentForm(StyledFormMixin, forms.Form):
 
         super().__init__(*args, **kwargs)
         self.fields["assignee"].queryset = task_assignee_queryset(task)
-        self.fields["assignee"].label_from_instance = person_label
+        self.fields["assignee"].label_from_instance = picker_label
         self.fields["assignee"].widget.attrs["data-searchable"] = "true"
         self._style_fields()
 

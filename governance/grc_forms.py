@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
 
-from core.forms import person_label
+from core.forms import picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from governance.forms import StyledModelForm
 from governance.models import (
@@ -27,6 +27,8 @@ class ReferralForm(StyledModelForm):
     class Meta:
         model = RiskTreatmentReferral
         fields = ["authority", "reference", "sent_on", "expected_on", "sent_document"]
+        # The model's labels read "Addressee body" and "Date of shipment"; renaming them needs a migration.
+        labels = {"authority": gettext_lazy("Deciding body"), "sent_on": gettext_lazy("Sent on")}
         widgets = {f: forms.DateInput(attrs={"type": "date"}) for f in ["sent_on", "expected_on"]}
 
 
@@ -212,7 +214,7 @@ class TreatmentTaskForm(forms.Form):
         self.fields["assignee"].queryset = eligible_users(
             {risk.unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="execute"
         )
-        self.fields["assignee"].label_from_instance = person_label
+        self.fields["assignee"].label_from_instance = picker_label
 
 
 class GRCReportProfileForm(GRCReportForm):

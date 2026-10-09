@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from compliance.models import ComplianceProgram, ControlTest
 from compliance.services.procedures import draft_revision, review_revision, submit_revision
 from compliance.services.workflow import start_campaign
-from core.models import Notification, Role, RoleAssignment, UserIdentity
+from core.models import Notification, NotificationSeverity, Role, RoleAssignment, UserIdentity
 from governance.models import GRCReport, ReferenceValue, RiskManagementProgram
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
@@ -572,6 +572,31 @@ def _mitigation_for_outsider(grc_case, unit, user_factory, **risk_changes):
         due_date=timezone.localdate() + timedelta(days=5),
     )
     return owner, assignee, risk, task
+
+
+def test_external_rejection_is_named_and_asks_for_attention(grc_case, second_manager):
+    owner, *_, risk = grc_case
+    today = timezone.localdate()
+    referral = risks.send_treatment(risk, owner, authority="Committee", reference="P-1", expected_on=today)
+    risks.return_treatment(referral, second_manager, outcome="REJECTED", decided_on=today, notes="Not now")
+
+    notice = Notification.objects.get(recipient=owner, dedup_key=f"risk-return:{referral.pk}")
+    assert notice.display_title == f"External return on {risk.code}: rejected"
+    assert notice.severity == NotificationSeverity.WARNING
+
+
+def test_mitigation_outcome_quotes_the_action_in_the_reader_language(grc_case, unit, user_factory):
+    from django.utils import translation
+
+    from work.services import transition_task
+
+    owner, assignee, risk, task = _mitigation_for_outsider(grc_case, unit, user_factory)
+    transition_task(task=task, actor=assignee, action="start")
+    transition_task(task=task, actor=assignee, action="done")
+
+    notice = Notification.objects.get(recipient=owner, dedup_key__endswith=":DONE")
+    with translation.override("pt-br"):
+        assert notice.display_message == f"Mitigação do risco {risk.code}: Replicate the database"
 
 
 def test_mitigation_assignee_is_told_and_reads_the_treatment_without_its_documents(
@@ -1669,3 +1694,11 @@ def test_mitigation_assignee_meets_no_dead_links_or_refused_buttons(grc_case, un
         f"The treatment of risk {risk.code} is awaiting the external decision (risk owner: {person_label(owner)})."
         in page
     )
+
+
+def test_grc_report_reads_as_its_kind_and_period(grc_case):
+    from core.localization import format_date
+
+    report = report_for(grc_case)
+    assert str(report).startswith(str(report.get_kind_display()))
+    assert str(report).endswith(f"{format_date(report.period_start)}–{format_date(report.period_end)}")

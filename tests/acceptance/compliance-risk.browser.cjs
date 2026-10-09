@@ -463,14 +463,14 @@ async function externalDecision(reference, rejectMissing=false) {
   form=page.locator('form').filter({has:page.locator('[name=action][value=return]')}).first();
   await fields({outcome:'APPROVED',decided_on:setup.today,notes:'Fictitious decision on the current treatment.'},form);
   if(rejectMissing) {
-    await submitAndWait(form.getByRole('button',{name:'Registration decision received',exact:true}));
+    await submitAndWait(form.getByRole('button',{name:'Record the decision received',exact:true}));
     await expect(page.locator('main')).toContainText('PDF'); await shot('Exception: approved external decision without PDF rejected');
     await page.getByText('Register return',{exact:true}).first().click();
     form=page.locator('form').filter({has:page.locator('[name=action][value=return]')}).first();
     await fields({outcome:'APPROVED',decided_on:setup.today,notes:'Fictitious decision with PDF.'},form);
   }
   await form.locator('[name=document]').setInputFiles(`${out}/downloads/decision.pdf`);
-  await submitAndWait(form.getByRole('button',{name:'Registration decision received',exact:true}));
+  await submitAndWait(form.getByRole('button',{name:'Record the decision received',exact:true}));
   await expect(link('Download decision').first()).toBeVisible();
   await shot('External decision recorded with PDF, without sending to third parties');
 }
@@ -568,7 +568,7 @@ async function grcReport(corrected) {
   if(!corrected) {
     await page.locator('[name=notes]').fill('Detail the SSDP sample and treatment status.'); await button('Return for adjustments').click();
     await shot('Report returned by the independent reviewer');
-    await as('bruno'); await page.goto(reportURL); await link('Edit Info').click();
+    await as('bruno'); await page.goto(reportURL); await link('Edit details').click();
     await fields({recipients:`Simulated committee ${setup.run} — after review`}); await button('Save and preview').click();
     await page.locator('[name=reviewer]').selectOption(setup.diego); await button('Submit for review').click();
     await as('diego'); await page.goto(reportURL);

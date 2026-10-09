@@ -21,6 +21,7 @@ from compliance.services.diligences import (
     submit_diligence_response,
 )
 from compliance.services.findings import create_external_audit_report, create_external_finding
+from core.forms import picker_label
 from core.models import Role
 from governance.models import ExportFormat, PlanningRisk, RiskStatus
 from governance.services.exports import generate_export, request_export
@@ -192,13 +193,17 @@ def test_finding_and_planning_risk_have_readable_names(audit):
 
 def test_person_label_filter_handles_none_and_full_names(audit):
     assert person_label(None) == ""
-    assert person_label(audit["owner"]) == f"Ana Souza ({audit['owner'].username})"
+    # Text and lists name the person; only pickers add the login, to tell namesakes apart.
+    assert person_label(audit["owner"]) == "Ana Souza"
+    assert picker_label(audit["owner"]) == f"Ana Souza ({audit['owner'].username})"
+    audit["owner"].first_name = audit["owner"].last_name = ""
+    assert person_label(audit["owner"]) == picker_label(audit["owner"]) == audit["owner"].username
 
 
 def test_finding_detail_shows_owner_full_name(client, audit):
     client.force_login(audit["second_line"])
     page = client.get(reverse("compliance:finding-detail", args=[audit["finding"].pk]))
-    assert f"Ana Souza ({audit['owner'].username})" in page.content.decode()
+    assert "Ana Souza" in page.content.decode()
 
 
 def test_baseline_defaults_checkbox_is_not_drawn_as_select():
@@ -263,3 +268,18 @@ def test_external_finding_without_owner_is_not_announced_as_assigned(client, aud
     )
     assert response.status_code == 302, response.context["form"].errors
     assert _messages(response) == ["External finding recorded without a responsible: assign one next."]
+
+
+def test_finding_risk_picker_leaves_closed_risks_out_and_marks_linked_ones(audit, unit):
+    from compliance.forms import RiskLinkForm
+
+    owner, finding = audit["owner"], audit["finding"]
+    open_risk = create_risk(unit, owner, code="R-OPEN")
+    closed = create_risk(unit, owner, code="R-CLOSED", status=RiskStatus.CLOSED)
+
+    field = RiskLinkForm(program=finding.program, finding=finding, user=owner).fields["risks"]
+    assert open_risk in field.queryset and closed not in field.queryset
+    finding.risks.add(closed)
+    field = RiskLinkForm(program=finding.program, finding=finding, user=owner).fields["risks"]
+    assert closed in field.queryset
+    assert field.label_from_instance(closed) == f"{closed} · Closed"

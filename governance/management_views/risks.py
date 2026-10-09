@@ -7,8 +7,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
+    Case,
     Prefetch,
     Q,
+    When,
 )
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -109,10 +111,17 @@ def risk_list(request: HttpRequest) -> HttpResponse:
     management_scope, query, focus, status, probability, impact = (
         applied[name] for name in ("management_scope", "q", "focus", "status", "probability", "impact")
     )
-    queryset = apply_sort(queryset, request, RISK_SORT_FIELDS)
+    # Closed risks last; otherwise the model order (status, impact, probability, code).
+    closed_last = Case(When(status=RiskStatus.CLOSED, then=1), default=0)
+    queryset = apply_sort(
+        queryset,
+        request,
+        RISK_SORT_FIELDS,
+        default=(closed_last, "status", "-impact", "-probability", "code"),
+    )
     page = _page(request, queryset)
     labels = {
-        "open": gettext("Open risks"),
+        "open": gettext("risks not closed"),
         "high": gettext("high or critical open risks"),
         "critical": gettext("critical open risks"),
         "overdue": gettext("Open risk with expired review"),
@@ -150,16 +159,17 @@ def risk_list(request: HttpRequest) -> HttpResponse:
                 "focus",
                 gettext("Focus"),
                 focus,
+                # Every focus leaves closed risks out; "Open" would read as the status of that name.
                 [
-                    ("open", gettext("Open")),
-                    ("high", gettext("High or critical open")),
-                    ("critical", gettext("Critical Opens")),
-                    ("overdue", gettext("Open with expired revision")),
+                    ("open", gettext("Not closed")),
+                    ("high", gettext("High or critical, not closed")),
+                    ("critical", gettext("Critical, not closed")),
+                    ("overdue", gettext("Review overdue")),
                     ("treatment_overdue", gettext("Overdue treatment")),
                     ("acceptance_pending", labels["acceptance_pending"]),
                     ("return_pending", labels["return_pending"]),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("All risks"),
             ),
             choice_filter(
                 "status",

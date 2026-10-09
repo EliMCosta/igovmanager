@@ -19,6 +19,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
+from core.forms import person_label
 from core.localization import freeze_text, localized_choice_label, localized_date, organization_settings
 from core.models import (
     CapabilityCode,
@@ -1068,7 +1069,7 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
         "ASSIGNED" if assignee else "UNASSIGNED",
         format_lazy(
             gettext_lazy("Responsible person changed to {value0}."),
-            value0=str(assignee) if assignee else gettext_lazy("task pool"),
+            value0=person_label(assignee) if assignee else gettext_lazy("task pool"),
         ),
         metadata={
             "from": getattr(previous, "pk", None),
@@ -2029,7 +2030,7 @@ def _emit_field_deadline_alerts(*, field: str, today) -> int:
                 recipient,
                 key=dedup_key,
                 title=titles[moment],
-                message=task.title,
+                message=task.title_text,
                 link=_task_link(task),
                 severity=(NotificationSeverity.WARNING if moment != "D+1" else NotificationSeverity.CRITICAL),
             )

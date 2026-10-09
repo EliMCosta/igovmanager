@@ -45,6 +45,7 @@ from compliance.permissions import (
     scoped_programs,
 )
 from core.forms import person_label
+from core.localization import localized_date
 from core.models import CapabilityCode, RoleAssignment
 from core.permissions import has_action_capability
 
@@ -298,6 +299,26 @@ def program_summary(program) -> list[dict]:
     ]
 
 
+def program_next_action(program, *, draft, active_campaigns: int, can_act: bool) -> dict | None:
+    """The program's next step: its baseline revision, then campaigns that assess it."""
+    from core.issues import Issue
+
+    if program.status == ProgramStatus.ARCHIVED:
+        return None
+    result = {"responsible": gettext("Program managers"), "can_act": can_act, "step": 1, "pending": []}
+    if draft:
+        result["action"] = gettext("Complete and activate the draft revision")
+        url = reverse("compliance:baseline-detail", args=[draft.pk])
+        result["pending"] = [Issue(gettext("Open the draft revision"), url=url)] if can_act else []
+    elif not program.current_baseline_id:
+        result["action"] = gettext("Create the first revision of the baseline")
+    elif active_campaigns:
+        result.update(action=gettext("Follow the running campaigns"), step=2)
+    else:
+        result.update(action=gettext("Open a campaign to assess the controls"), step=2)
+    return result
+
+
 def compliance_chart(posture, *, state=None) -> dict:
     results = Counter()
     for row in posture["classification_rows"]:
@@ -454,7 +475,17 @@ def _person(user) -> str:
 
 
 def diligence_next_action(diligence) -> dict:
-    reviewer = gettext("2nd row compliance manager")
+    if diligence.status == ExternalAuditDiligenceStatus.CLOSED:
+        # Nothing is left to do and nobody is next.
+        closed = (
+            gettext("Diligence closed on {value0}").format(
+                value0=localized_date(timezone.localtime(diligence.closed_at).date())
+            )
+            if diligence.closed_at
+            else gettext("Diligence closed")
+        )
+        return {"action": closed, "responsible": "", "step": 6, "pending": []}
+    reviewer = gettext("Second-line compliance reviewers")
     owner = person_label(diligence.owner)
     guidance = {
         ExternalAuditDiligenceStatus.RECEIVED: (
@@ -473,7 +504,6 @@ def diligence_next_action(diligence) -> dict:
             reviewer,
             5,
         ),
-        ExternalAuditDiligenceStatus.CLOSED: (gettext("Consult History"), gettext("History terminated"), 5),
     }
     action, responsible, step = guidance[diligence.status]
     pending = []
@@ -493,7 +523,7 @@ def diligence_next_action(diligence) -> dict:
 def external_audit_followups(engagement) -> list[dict]:
     """Use only the scoped relations loaded by the engagement view."""
     rows = []
-    reviewer = gettext("2nd row compliance manager")
+    reviewer = gettext("Second-line compliance reviewers")
     for diligence in engagement.diligences.all():
         url = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
         if diligence.status != ExternalAuditDiligenceStatus.CLOSED:
@@ -513,7 +543,7 @@ def external_audit_followups(engagement) -> list[dict]:
                         "title": diligence.title,
                         "kind": gettext("Extension"),
                         "url": url + "#diligence-extensions",
-                        "action": gettext("Deciding the pending extension"),
+                        "action": gettext("Decide the pending extension"),
                         "responsible": reviewer,
                         "due_date": diligence.response_due_date,
                     }
@@ -526,7 +556,8 @@ def external_audit_followups(engagement) -> list[dict]:
             if FindingResponseStatus.SENT not in statuses:
                 action, responsible = gettext("Prepare and submit formal response"), _person(finding.owner)
                 if FindingResponseStatus.APPROVED in statuses:
-                    action, responsible = gettext("Register sent approved reply"), reviewer
+                    action = gettext("Register the external submission of the approved response")
+                    responsible = reviewer
                 elif FindingResponseStatus.SUBMITTED in statuses:
                     action, responsible = gettext("Review formal response"), reviewer
                 rows.append(
@@ -554,9 +585,9 @@ def external_audit_followups(engagement) -> list[dict]:
                 rows.append(
                     {
                         "title": finding.title,
-                        "kind": gettext("Correction"),
+                        "kind": gettext("Finding actions"),
                         "url": url + "#finding-actions",
-                        "action": gettext("Define Arrangements"),
+                        "action": gettext("Define the finding actions"),
                         "responsible": _person(finding.owner),
                         "due_date": finding.remediation_due_date,
                     }
@@ -566,9 +597,9 @@ def external_audit_followups(engagement) -> list[dict]:
                     rows.append(
                         {
                             "title": action.title,
-                            "kind": gettext("Action"),
+                            "kind": gettext("Finding action"),
                             "url": url + "#finding-actions",
-                            "action": gettext("Run and check correction"),
+                            "action": gettext("Carry out and verify the finding action"),
                             "responsible": _person(action.owner),
                             "due_date": action.due_date,
                         }
@@ -580,7 +611,7 @@ def external_audit_followups(engagement) -> list[dict]:
                             "title": finding.title,
                             "kind": gettext("Extension"),
                             "url": url + "#finding-extensions",
-                            "action": gettext("Deciding the pending extension"),
+                            "action": gettext("Decide the pending extension"),
                             "responsible": reviewer,
                             "due_date": extension.previous_due_date,
                         }

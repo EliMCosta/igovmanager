@@ -229,6 +229,44 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
 
 
 @pytest.mark.django_db
+def test_overview_and_compliance_dashboard_report_the_same_posture(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    release = SCFCatalogRelease.objects.create(
+        version="same-posture", source_hash="3" * 64, source_name="scf.csv", imported_by=manager, summary={}
+    )
+    domain = SCFDomain.objects.create(release=release, code="GOV", name="Governance", sort_order=1)
+    control = SCFControl.objects.create(
+        release=release,
+        domain=domain,
+        code="GOV-01",
+        source_domain_name="Governance",
+        title="Governance",
+        description="Define controls.",
+        weight=5,
+        content_hash="4" * 64,
+    )
+    for program_unit, code in ((unit, "TIC"), (None, "INSTITUTIONAL")):
+        program = ComplianceProgram.objects.create(code=code, name=code, unit=program_unit)
+        baseline = BaselineRevision.objects.create(
+            program=program, release=release, revision=1, created_by=manager
+        )
+        ProgramControl.objects.create(baseline=baseline, control=control, classification=RequirementClass.MCR)
+        BaselineRevision.objects.filter(pk=baseline.pk).update(state=BaselineState.ACTIVE)
+        ComplianceProgram.objects.filter(pk=program.pk).update(current_baseline=baseline)
+    client.force_login(manager)
+
+    keys = ("program_count", "control_count", "approved_count", "coverage")
+    overview = client.get(reverse("management:management-overview")).context
+    dashboard = client.get(reverse("compliance:dashboard")).context
+
+    assert [overview["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
+    assert [dashboard["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
+    # Both pages count the institutional program apart, the same way.
+    assert [row["count"] for row in dashboard["institutional_context"]] == [1]
+    assert [row["count"] for row in overview["institutional_context"]] == [1]
+
+
+@pytest.mark.django_db
 def test_dashboard_leaves_out_compliance_for_unrelated_role(client, unit, user_factory):
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     client.force_login(architect)

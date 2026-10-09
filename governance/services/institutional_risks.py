@@ -463,9 +463,15 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
     notify(
         referral.risk.owner,
         key=f"risk-return:{referral.pk}",
-        title=format_lazy(gettext_lazy("External return: {value0}"), value0=f"{referral.risk.code}"),
+        # The outcome in the title, and anything but an approval asks for attention.
+        title=format_lazy(
+            gettext_lazy("External return on {value0}: {value1}"),
+            value0=f"{referral.risk.code}",
+            value1=localized_choice_label(referral, "outcome", lower=True),
+        ),
         message=notes,
         link=reverse("management:risk-detail", kwargs={"pk": referral.risk_id}),
+        severity=NotificationSeverity.INFO if outcome == "APPROVED" else NotificationSeverity.WARNING,
     )
     return referral
 
@@ -527,7 +533,7 @@ def announce_action_outcome(task):
             value0=localized_choice_label(task, "status", lower=True),
             value1=item.risk.code,
         ),
-        message=task.title,
+        message=task.title_text,
         link=reverse("management:risk-treatment", kwargs={"pk": item.risk_id}),
         actor=task.updated_by,
     )

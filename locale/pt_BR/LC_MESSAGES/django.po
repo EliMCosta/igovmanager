@@ -871,7 +871,7 @@ msgid "Snapshot hash"
 msgstr "Hash da versão publicada"
 
 msgid "Baseline revision"
-msgstr "Revisão inicial"
+msgstr "Revisão da linha de base"
 
 msgid "Baseline revisions"
 msgstr "Revisões de base"
@@ -1418,10 +1418,10 @@ msgid "Registered by"
 msgstr "Registrada por"
 
 msgid "External audit engagement"
-msgstr "Compromisso em matéria de auditoria externa"
+msgstr "Auditoria externa"
 
 msgid "External audit engagements"
-msgstr "Compromissos de auditoria externa"
+msgstr "Auditorias externas"
 
 msgid "The report's forecast cannot precede the start."
 msgstr "A previsão do relatório não pode anteceder o início."
@@ -1457,10 +1457,10 @@ msgid "Closing date"
 msgstr "Data de encerramento"
 
 msgid "External audit diligence"
-msgstr "Diligência externa em matéria de auditoria"
+msgstr "Diligência de auditoria externa"
 
 msgid "External audit diligences"
-msgstr "Diligenciamentos de auditoria externa"
+msgstr "Diligências de auditoria externa"
 
 msgid "The diligence shall not precede the beginning of the audit."
 msgstr "A diligência não pode anteceder o início da auditoria."
@@ -1546,10 +1546,10 @@ msgid "Requested due date"
 msgstr "Data de vencimento solicitada"
 
 msgid "External audit diligence extension"
-msgstr "Extensão da diligência de auditoria externa"
+msgstr "Prorrogação de prazo da diligência"
 
 msgid "External audit diligence extensions"
-msgstr "Extensões da auditoria externa"
+msgstr "Prorrogações de prazo da diligência"
 
 msgid "The original extension request is unchangeable."
 msgstr "A solicitação original de prorrogação é imutável."
@@ -1567,10 +1567,10 @@ msgid "Issued on"
 msgstr "Emitido em"
 
 msgid "External audit report"
-msgstr "Relatório de auditoria externo"
+msgstr "Relatório de auditoria externa"
 
 msgid "External audit reports"
-msgstr "Relatórios de auditoria externos"
+msgstr "Relatórios de auditoria externa"
 
 msgid "The external audit shall belong to the same program."
 msgstr "A auditoria externa deve pertencer ao mesmo programa."
@@ -7103,7 +7103,7 @@ msgid "Parent architecture element"
 msgstr "Elemento arquitetural pai"
 
 msgid "Guiding document revision"
-msgstr "Revisão dos documentos orientadores"
+msgstr "Revisão de documento direcionador"
 
 msgid "Beneficiaries"
 msgstr "Beneficiários"
@@ -13869,7 +13869,7 @@ msgid "Revoke reason"
 msgstr "Revogar a razão"
 
 msgid "Guiding document revisions"
-msgstr "Revisão dos documentos orientadores"
+msgstr "Revisões de documentos direcionadores"
 
 msgid "A file revision cannot have a link."
 msgstr "Uma revisão em arquivo não pode possuir link."
@@ -53263,3 +53263,154 @@ msgstr "A revisão {value0} foi aprovada e ainda não tem publicação; prepare-
 
 msgid "The correction of this finding is verified: its risk links and action deadline no longer change; the audit reply stays open."
 msgstr "A correção deste achado está verificada: seus vínculos de risco e o prazo das providências não mudam mais; a resposta à auditoria continua aberta."
+
+#, python-brace-format
+msgid "Diligence closed on {value0}"
+msgstr "Diligência encerrada em {value0}"
+
+msgid "Diligence closed"
+msgstr "Diligência encerrada"
+
+msgid "Program managers"
+msgstr "Gestores do programa"
+
+msgid "Complete and activate the draft revision"
+msgstr "Concluir e ativar a revisão em rascunho"
+
+msgid "Create the first revision of the baseline"
+msgstr "Criar a primeira revisão da linha de base"
+
+msgid "Follow the running campaigns"
+msgstr "Acompanhar as campanhas em execução"
+
+msgid "Open a campaign to assess the controls"
+msgstr "Abrir uma campanha para avaliar os controles"
+
+msgid "The treatment waits for an authorized planning action."
+msgstr "O tratamento aguarda uma ação de planejamento autorizada."
+
+msgid "Define the finding actions"
+msgstr "Definir as providências"
+
+msgid "Carry out and verify the finding action"
+msgstr "Executar e comprovar a providência"
+
+msgid "Decide the pending extension"
+msgstr "Decidir a prorrogação pendente"
+
+msgid "Not closed"
+msgstr "Não encerrados"
+
+msgid "High or critical, not closed"
+msgstr "Altos ou críticos não encerrados"
+
+msgid "Critical, not closed"
+msgstr "Críticos não encerrados"
+
+msgid "risks not closed"
+msgstr "riscos não encerrados"
+
+msgid "All risks"
+msgstr "Todos os riscos"
+
+msgid "Readiness checklist"
+msgstr "Checklist de prontidão"
+
+msgid "The finding records what an assessment found and stays linked to its source. It has no completion, closing or reopening stages."
+msgstr "O achado registra uma constatação da avaliação e permanece ligado à sua origem. Não possui etapas de conclusão, encerramento ou reabertura."
+
+msgid "Create or link the risks the finding exposes; assessing and treating them belongs to risk management."
+msgstr "Crie ou vincule os riscos expostos pelo achado; a avaliação e o tratamento cabem à gestão de riscos."
+
+msgid "A new assessment of the control, in another cycle or campaign, shows the later situation and keeps the previous result."
+msgstr "Uma nova avaliação do controle, em outro ciclo ou campanha, demonstra a situação posterior e preserva o resultado anterior."
+
+msgid "Assessment approved."
+msgstr "Avaliação aprovada."
+
+msgid "Assessment returned to its executor."
+msgstr "Avaliação devolvida ao executor."
+
+msgid "Response approved."
+msgstr "Resposta aprovada."
+
+msgid "Response returned to its preparer."
+msgstr "Resposta devolvida a quem a preparou."
+
+msgid "Only a global second-line reviewer other than the requester can revoke the exception."
+msgstr "Somente um revisor global da 2ª linha, diferente do solicitante, pode revogar a exceção."
+
+msgid "Deadline type"
+msgstr "Tipo de prazo"
+
+msgctxt "audit action"
+msgid "Treatment sent for decision"
+msgstr "Tratamento enviado para decisão"
+
+msgctxt "audit action"
+msgid "External decision recorded"
+msgstr "Decisão externa registrada"
+
+#, python-brace-format
+msgid "External return on {value0}: {value1}"
+msgstr "Retorno externo de {value0}: {value1}"
+
+#, python-brace-format
+msgid "Report validated: {value0}"
+msgstr "Relatório validado: {value0}"
+
+#, python-brace-format
+msgid "Risk policy {value0} — {value1}"
+msgstr "Política de risco {value0} — {value1}"
+
+msgid "Link the risks the finding exposes; assessing and treating them is done in risk management. Closed risks are not listed: reopen the risk in the register first."
+msgstr "Vincule os riscos expostos pelo achado; a avaliação e o tratamento são feitos na gestão de riscos. Riscos encerrados não são listados: reabra o risco no registro antes."
+
+#, python-brace-format
+msgid "{value0} pending authorization"
+msgid_plural "{value0} pending authorizations"
+msgstr[0] "{value0} autorização pendente"
+msgstr[1] "{value0} autorizações pendentes"
+
+#, python-brace-format
+msgid "{value0} overdue regularization"
+msgid_plural "{value0} overdue regularizations"
+msgstr[0] "{value0} regularização vencida"
+msgstr[1] "{value0} regularizações vencidas"
+
+#, python-brace-format
+msgid "{value0} open improvement"
+msgid_plural "{value0} open improvements"
+msgstr[0] "{value0} melhoria aberta"
+msgstr[1] "{value0} melhorias abertas"
+
+msgid "Deciding body"
+msgstr "Instância decisória"
+
+msgid "Sent on"
+msgstr "Enviado em"
+
+msgid "Referrals and decisions"
+msgstr "Encaminhamentos e decisões"
+
+msgid "· sent on"
+msgstr "· enviado em"
+
+msgid "Record the decision received"
+msgstr "Registrar decisão recebida"
+
+msgid "Edit details"
+msgstr "Editar informações"
+
+msgid "Priorities in scope"
+msgstr "Prioridades do escopo"
+
+#, python-brace-format
+msgid "Assessment · {value0}"
+msgstr "Avaliação · {value0}"
+
+msgid "No sources mapped."
+msgstr "Nenhuma fonte mapeada."
+
+msgid "My open assessments"
+msgstr "Minhas avaliações abertas"

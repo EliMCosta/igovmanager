@@ -53,7 +53,7 @@ const { chromium, expect } = require('@playwright/test');
       await ret.locator('[name=decided_on]').fill(s.today);
       await ret.locator('[name=notes]').fill('Treatment authorized externally.');
       await ret.locator('[name=document]').setInputFiles({name:'decision.pdf',mimeType:'application/pdf',buffer:Buffer.from(s.pdf,'base64')});
-      await ret.getByRole('button',{name:'Registration decision received',exact:true}).click();
+      await ret.getByRole('button',{name:'Record the decision received',exact:true}).click();
       await expect(page.getByRole('link',{name:'Download decision',exact:true})).toBeVisible();
       await login(s.ownerSession);
       await page.goto('/manage/management/grc-reports/create/');

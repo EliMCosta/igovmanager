@@ -522,7 +522,7 @@ def _personal_task_candidates(
                     identity=identity,
                     domain="conformidade",
                     title=format_lazy(
-                        gettext_lazy("Evaluation · {value0}"), value0=f"{item.program_control.control.code}"
+                        gettext_lazy("Assessment · {value0}"), value0=f"{item.program_control.control.code}"
                     ),
                     unit=item.campaign.program.unit,
                     state=gettext("Time limit expired") if item.overdue else item.get_state_display(),

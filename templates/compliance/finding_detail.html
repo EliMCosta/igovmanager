@@ -29,8 +29,9 @@
 
 <section class="panel mb-4">
   <h2 class="text-base">{% translate "Assessment log" %}</h2>
-  <p>{% translate "The finding records a finding of the evaluation and remains linked to its origin. There are no stages of completion, closure or reopening." %}</p>
-  <p class="detail-prose">{% translate "Create or link the risks exposed by the finding." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Risk management" %}</a>{% endmodule_link %}{% translate ". A new evaluation of control, in another cycle or campaign, demonstrates the later situation and preserves the previous result." %}</p>
+  <p>{% translate "The finding records what an assessment found and stays linked to its source. It has no completion, closing or reopening stages." %}</p>
+  <p class="detail-prose">{% translate "Create or link the risks the finding exposes; assessing and treating them belongs to risk management." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Risk register" %}</a>{% endmodule_link %}</p>
+  <p class="detail-prose">{% translate "A new assessment of the control, in another cycle or campaign, shows the later situation and keeps the previous result." %}</p>
   {% if finding.assessment %}{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' finding.assessment.pk %}{% endscope_link %}">{% translate "See source assessment ·" %} {{ finding.assessment.campaign.name }}</a>{% endmodule_link %}{% endif %}
 </section>
 

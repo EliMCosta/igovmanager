@@ -629,8 +629,6 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
             else gettext("Second-line compliance reviewers")
         )
         return {"action": gettext("Review the evaluation"), "responsible": reviewer, "step": 2}
-    # Only the executor can fix the gaps, so only they get links to the execution page.
-    url = reverse("compliance:assessment-execute", kwargs={"pk": assessment.pk}) if can_execute else None
     action = (
         gettext("Address the return and submit the evaluation again")
         if assessment.state == AssessmentState.RETURNED
@@ -638,11 +636,16 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
             value0=localized_date(assessment.due_date)
         )
     )
+    # Only the executor can fix the gaps: the checklist, with links to the execution page, is theirs;
+    # everyone else is told whom the assessment waits for.
+    url = reverse("compliance:assessment-execute", kwargs={"pk": assessment.pk})
     return {
         "action": action,
         "responsible": person_label(assessment.executor),
         "step": 1,
-        "pending": [Issue(issue, url=url) for issue in assessment_submission_issues(assessment)],
+        "pending": [Issue(issue, url=url) for issue in assessment_submission_issues(assessment)]
+        if can_execute
+        else [],
     }
 
 
@@ -1128,7 +1131,11 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
         withdrawal = True
     elif exception.status == ExceptionStatus.APPROVED:
         if not has_action_capability(actor, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""):
-            raise ValidationError(gettext("Only another Global Governance Manager can revoke the exception."))
+            raise ValidationError(
+                gettext(
+                    "Only a global second-line reviewer other than the requester can revoke the exception."
+                )
+            )
         if actor.pk == exception.requested_by_id:
             raise ValidationError(gettext("The applicant may not decide his own exception."))
         withdrawal = False

@@ -12,12 +12,11 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll operational-table">
+<div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-exception-list-heading">
     <thead>
       <tr>
         <th>{% translate "Control" %}</th>
-        <th>{% translate "Program" %}</th>
         <th>{% translate "Status" %}</th>
         <th class="ui-cell-numeric">{% translate "Valid until" %}</th>
         <th>{% translate "Requester" %}</th>
@@ -31,8 +30,9 @@
         <tr>
           <td>
             {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#program-exceptions">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+            {# The program under the control keeps the list inside small laptop screens. #}
+            <small class="block text-muted">{% translate "Program" %} {{ item.program_control.baseline.program.code }}</small>
           </td>
-          <td data-label="{% translate "Program" %}">{{ item.program_control.baseline.program.code }}</td>
           <td data-label="{% translate "Status" %}">{{ item.get_status_display }}{% include "compliance/_exception_renewal.html" %}</td>
           {# A rejected or revoked request never had or no longer has a validity. #}
           <td data-label="{% translate "Valid until" %}" class="ui-cell-numeric">{% if item.status == 'REJECTED' or item.status == 'REVOKED' %}—{% else %}{{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
@@ -45,7 +45,7 @@
         </tr>
       {% empty %}
       <tr>
-        <td colspan="7">
+        <td colspan="6">
           {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No exceptions.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No exceptions.") variant="compact" %}{% endif %}
         </td>
       </tr>

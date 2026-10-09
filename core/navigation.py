@@ -705,11 +705,15 @@ def command_palette_destinations(
             # The menu entry is only listed with compliance access, so its tabs may assume it.
             tabs = [_local_link(key, active=False) for key in PALETTE_TABS.get(item["key"], ())]
             for tab in _visible_links(tabs, allows=allows, availability=availability, compliance_access=True):
-                if tab["url"] == item["url"]:
-                    continue  # The menu entry already opens it (the compliance dashboard).
+                # Under its own name too when the menu entry opens it (the compliance dashboard).
                 destinations.append(
                     {"label": str(tab["label"]), "url": tab["url"], "section": str(item["label"])}
                 )
+                for route in PALETTE_PAGES.get(tab["key"], ()):
+                    url = reverse(route)
+                    if availability is None or availability.url_enabled(url):
+                        label = ROUTES[tuple(route.split(":"))].current_label
+                        destinations.append({"label": str(label), "url": url, "section": str(item["label"])})
     if show_settings:
         destinations.append(
             {
@@ -770,6 +774,11 @@ RISK_TABS = ("risk-program", "risk-reports", "risk-policies")
 PALETTE_TABS = {
     "compliance": tuple(key for key, entry in ITEMS.items() if entry.area == "compliance" and not entry.icon),
     "risks": RISK_TABS,
+}
+# Lists reached from a tab that people look for by their own name, listed after it.
+PALETTE_PAGES = {
+    "compliance-dashboard": ("compliance:decision-list",),
+    "compliance-findings": ("compliance:tracking-list",),
 }
 
 
