@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.issues import Issue
+from core.permissions import scope_queryset
 from governance import models as m
 from governance.services import pdca, planning_access, planning_workspace
 
@@ -108,18 +109,27 @@ def _period_paths(user, risk, cycles):
                 "code": planned.code,
                 "plan": period.plan_revision.plan.code,
             }
-            text = (
-                gettext(
+            if not replaced:
+                text = (
+                    gettext(
+                        "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
+                    )
+                    % names
+                )
+            # The risk form only lists risks in the user's scope, so only those are named.
+            elif scope_queryset(m.GovernanceRisk.objects.filter(pk=replaced.pk), user).exists():
+                text = gettext(
                     "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s) "
                     "from the closed risk %(closed)s to this risk."
+                ) % {**names, "closed": replaced.code}
+            else:
+                text = (
+                    gettext(
+                        "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s) "
+                        "from a closed risk to this risk."
+                    )
+                    % names
                 )
-                % {**names, "closed": replaced.code}
-                if replaced
-                else gettext(
-                    "Record this risk in the %(period)s monitoring update of plan risk %(code)s (%(plan)s)."
-                )
-                % names
-            )
             paths.append(Issue(text, url=url + "?" + urlencode(query)))
             if len(paths) > PATH_LIMIT:
                 return paths  # Enough to show the limit and the "more" link.
@@ -131,8 +141,9 @@ def planning_paths(user, *, risk=None, baseline=None):
 
     Entries with a url are paths the user may follow, offered only when they can authorize
     coverage today (``pdca.action_authorized``'s conditions); an editable revision that cannot
-    says why. With no path, cycle managers are offered a revision of the approved plan in effect,
-    and an entry names who can act. Only cycles covering the subject's unit count.
+    says why and links to the fix. With no such path, cycle managers are offered a revision of
+    the approved plan in effect, and, with no link at all, an entry names who can act. Only
+    cycles covering the subject's unit count, and only actions the user may see.
     """
     from core.forms import person_label
 
@@ -165,17 +176,35 @@ def planning_paths(user, *, risk=None, baseline=None):
         if manages[cycle.pk]:
             editable.append(revision)
     paths = _period_paths(user, risk, scoped) if risk else []
-    more = len(paths) > PATH_LIMIT or len(editable) > PATH_LIMIT
+    more = len(paths) > PATH_LIMIT
     paths = paths[:PATH_LIMIT]
+    runnable = bool(paths)
     today = timezone.localdate()
-    for revision in editable[:PATH_LIMIT]:
-        names = {"plan": revision.plan.code, "revision": revision.revision}
+    restricted, offered, notes = {}, 0, 0
+    for revision in editable:
+        cycle = revision.plan.cycle
+        if cycle.pk not in restricted:
+            restricted[cycle.pk] = planning_access.can_view_cycle(user, cycle, restricted=True)
+        actions = revision.planningactions.select_related("plan_revision__plan", "solution").order_by("code")
+        if not restricted[cycle.pk]:
+            # As in the planning workspace, restricted actions and annexes stay hidden.
+            actions = actions.exclude(visibility=m.PlanningVisibility.RESTRICTED).exclude(
+                annex__visibility=m.PlanningVisibility.RESTRICTED
+            )
+        actions = list(actions)
         # Only a revision with an action able to run today can be authorized for today.
-        actions = list(
-            revision.planningactions.select_related("plan_revision__plan", "solution").order_by("code")
-        )
         runs = any(pdca.action_executable(action, today) for action in actions)
-        if risk and revision.start_date <= today <= revision.end_date:
+        adds = bool(risk) and revision.start_date <= today <= revision.end_date
+        if runs or adds:
+            offered += 1
+            if offered > PATH_LIMIT:
+                more = True  # Only paths that can authorize today count towards the limit.
+                break
+            runnable = True
+        elif not actions or notes >= PATH_LIMIT:
+            continue
+        names = {"plan": revision.plan.code, "revision": revision.revision}
+        if adds:
             paths.append(
                 Issue(
                     gettext("Add an action for this risk to %(plan)s, revision %(revision)s.") % names,
@@ -203,17 +232,21 @@ def planning_paths(user, *, risk=None, baseline=None):
                 )
             )
         elif actions:
+            # The manager edits this draft, so the note links to where its cause is fixed.
+            notes += 1
+            reason = pdca.authorization_reason(actions[0])
             paths.append(
                 Issue(
                     gettext(
                         "No action of %(plan)s, revision %(revision)s, can authorize coverage today. %(reason)s"
                     )
-                    % {**names, "reason": pdca.authorization_reason(actions[0])}
+                    % {**names, "reason": reason},
+                    url=reason.url,
                 )
             )
     if more:
         paths.append(Issue(gettext("See more options in planning."), url=reverse("management:planning-list")))
-    if not any(path.url for path in paths):
+    if not runnable:
         # Nothing can authorize today: an approved plan in effect can still be revised to cover it.
         for plan in (
             m.ICTPlan.objects.filter(

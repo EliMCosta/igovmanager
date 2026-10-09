@@ -53105,3 +53105,7 @@ msgstr "Nenhuma outra revisão de plano pode autorizá-lo hoje: crie uma revisã
 #, python-format
 msgid "%(action)s (outside its execution window today: %(start)s–%(end)s)"
 msgstr "%(action)s (fora da janela de execução hoje: %(start)s–%(end)s)"
+
+#, python-format
+msgid "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s) from a closed risk to this risk."
+msgstr "Transfira para este risco a atualização de acompanhamento %(period)s do risco do plano %(code)s (%(plan)s), hoje ligada a um risco encerrado."

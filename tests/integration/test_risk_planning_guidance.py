@@ -364,14 +364,13 @@ def test_draft_revision_whose_actions_cannot_run_today_is_explained_not_offered(
 
     manager, *_, need, revision, action = planning_case
     risk = create_risk(need.unit, manager)
-    m.PlanningAction.objects.filter(pk=action.pk).update(
-        planned_start=timezone.localdate() + timedelta(days=2)
-    )
-    paths = planning_paths(manager, risk=risk)
-    tie = reverse("management:planning-content-create", args=["risk", revision.pk])
-    assert not any(url.startswith(tie) for url in _urls(paths))
-    (note,) = [path for path in paths if action.code in path]
-    assert not note.url and "outside" in note
+    today = timezone.localdate()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(start_date=today + timedelta(days=1))
+    m.PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=2))
+    # The manager who can edit the draft gets the cause and where to fix it, not whom to ask.
+    (note,) = planning_paths(manager, risk=risk)
+    assert action.code in note and "outside" in note
+    assert note.url == reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
 
 
 def test_monitoring_update_of_a_closed_risk_is_offered_for_re_pointing(planning_case, client):
@@ -505,3 +504,51 @@ def test_plan_risk_form_flags_actions_outside_their_window_today(planning_case, 
     assert "outside" not in field.label_from_instance(action)
     action.planned_start = timezone.localdate() + timedelta(days=2)
     assert "outside" in field.label_from_instance(action)
+
+
+def test_re_pointing_names_the_closed_risk_only_to_who_can_see_it(planning_case, user_factory, other_unit):
+    from governance.services.risk_planning import planning_paths
+
+    manager, approver, _, _, need, revision, action = planning_case
+    role = AccessRole.objects.create(code="PLAN_CONTRIBUTOR_GUIDANCE", name="Plan contributor")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_CONTRIBUTE))
+    )
+    contributor = user_factory(role=role, unit=need.unit)
+    approve(revision, manager, approver)
+    planned = action.plan_risks.get()
+    m.PlanningRisk.objects.filter(pk=planned.pk).update(owner=contributor)
+    closed = create_risk(other_unit, manager, code="R-ELSEWHERE", status=m.RiskStatus.CLOSED)
+    m.PlanningRiskUpdate.objects.create(
+        risk=planned,
+        linked_risk=closed,
+        updated_by=manager,
+        period=revision.monitoring_periods.order_by("period_start").first(),
+        status="OPEN",
+        probability=2,
+        impact=2,
+        narrative="Reported the risk before it closed.",
+    )
+    risk = create_risk(need.unit, manager)
+    (path,) = [path for path in planning_paths(contributor, risk=risk) if path.url]
+    assert closed.code not in path and "a closed risk" in path
+    assert any(closed.code in path for path in planning_paths(manager, risk=risk))
+
+
+def test_draft_paths_ignore_actions_the_manager_cannot_see(planning_case, user_factory):
+    from governance.services.risk_planning import planning_paths
+
+    manager, _, cycle, _, need, revision, action = planning_case
+    role = AccessRole.objects.create(code="PLAN_MANAGER_GUIDANCE", name="Plan manager")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE))
+    )
+    # The cycle owner manages it, but outside the team and bodies does not read restricted content.
+    owner = user_factory(role=role, unit=None)
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(owner=owner)
+    m.PlanningAction.objects.filter(pk=action.pk).update(visibility="RESTRICTED")
+    risk = create_risk(need.unit, manager)
+    paths = planning_paths(owner, risk=risk)
+    tie = reverse("management:planning-content-create", args=["risk", revision.pk])
+    assert _urls(paths) and not any(url.startswith(tie) for url in _urls(paths))
+    assert not any(action.code in path for path in paths)
