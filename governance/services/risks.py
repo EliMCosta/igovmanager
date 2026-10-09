@@ -345,6 +345,21 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
             )
 
 
+def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
+    """Daily: an accepted risk keeps its second-line task exactly while acceptance_awaits_decision.
+
+    Covers acceptances recorded before the rule, which no snapshot opened a task for, and tasks
+    stranded once the appetite was raised or the external decision took over.
+    """
+    from governance.services.grc_work import finish_task
+
+    if acceptance_awaits_decision(risk):
+        # The latest assessment keys the notice: the deciders hear once, not daily.
+        _sync_acceptance_decision(risk, None, previous=None, reopened_by=risk.assessments.first())
+    else:
+        finish_task(risk, cancelled=True)
+
+
 def _accepted_by(risk: GovernanceRisk) -> set:
     """Who stands behind the acceptance: its owner and whoever recorded it, even after a hand-over."""
     recorder = (
@@ -738,6 +753,8 @@ def schedule_risk_reviews() -> dict:
     today = timezone.localdate()
     attention = 0
     for risk in GovernanceRisk.objects.exclude(status="CLOSED").select_related("owner"):
+        if risk.response == RiskResponse.ACCEPT:
+            reconcile_acceptance_task(risk)
         posture = risk_exposure_posture(risk)
         invalid_acceptance = risk.response == RiskResponse.ACCEPT and not posture["acceptance_valid"]
         if risk.next_review > today and not invalid_acceptance and not posture["escalation_required"]:

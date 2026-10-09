@@ -306,13 +306,14 @@ BUILTIN_REFERENCE_LABELS = {
 }
 
 
-def reference_label(reference):
+def reference_label(reference, *, translatable=False):
+    """The label in the current language; ``translatable`` keeps a built-in one lazy, for freeze_text."""
     definition = BUILTIN_REFERENCE_LABELS.get((reference.kind, reference.code))
     if definition is None or reference.label != definition[0]:
         return reference.label
     if (reference.kind, reference.code) == ("INDICATOR_UNIT", "CURRENCY"):
         return organization_settings().currency
-    return str(definition[1])
+    return definition[1] if translatable else str(definition[1])
 
 
 def _choice_label(instance, field_name, lower=False):

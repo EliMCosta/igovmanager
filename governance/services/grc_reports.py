@@ -22,6 +22,7 @@ from core.localization import (
     localized_choice_label,
     localized_date,
     localized_number,
+    reference_label,
     render_text,
 )
 from core.models import BackgroundJob, CapabilityCode
@@ -250,7 +251,7 @@ def risk_rows(report):
                 "factors": historical_value("risk_factors", risk.risk_factors),
                 "owner": historical_value("owner", risk.owner.get_full_name() or risk.owner.username),
                 "unit": historical_value("unit", risk.unit.name),
-                "category": historical_value("category", str(risk.category)),
+                "category": historical_value("category", reference_label(risk.category, translatable=True)),
                 "observations": historical_value("observations", risk.observations),
                 "history": gettext_lazy("Incomplete history")
                 if historical and not old
@@ -671,7 +672,8 @@ def rendered(snapshot):
     return {
         **snapshot,
         "title": text(snapshot["title"]),
-        "headers": [str(labels[column]) for column in snapshot["columns"]],
+        # A column removed from the code after validation keeps its key as the header.
+        "headers": [str(labels.get(column, column)) for column in snapshot["columns"]],
         "rows": [[text(value) for value in row] for row in snapshot["rows"]],
     }
 

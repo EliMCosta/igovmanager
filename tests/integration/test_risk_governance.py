@@ -589,3 +589,32 @@ def test_an_api_residual_change_clears_the_approval(client, unit, user_factory):
     assert response.status_code == 200, response.content
     risk.refresh_from_db()
     assert risk.acceptance_approved_at is None
+
+
+@pytest.mark.django_db
+def test_daily_review_opens_the_acceptance_task_of_legacy_risks_and_closes_cleared_ones(unit, user_factory):
+    from core.models import Notification
+    from governance.services.risks import schedule_risk_reviews
+    from work.models import Task
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    policy = RiskPolicy.objects.filter(pk=RiskPolicy.current().pk)
+    # Accepted within the appetite of its day (residual 9): as before the rule, no task, no notice.
+    policy.update(appetite_limit=9)
+    risk = _accepted_above_appetite(unit, owner)
+    key = f"governance.governancerisk:{risk.pk}:grc-pending"
+    assert not Task.objects.filter(source_key=key).exists()
+    policy.update(appetite_limit=6)
+    notices = Notification.objects.filter(recipient=manager, dedup_key__startswith="risk-acceptance:")
+
+    schedule_risk_reviews()
+    schedule_risk_reviews()
+    task = Task.objects.get(source_key=key)
+    assert not task.is_terminal and notices.count() == 1
+
+    # Raising the appetite to the residual clears the decision: the task no longer strands.
+    policy.update(appetite_limit=9)
+    schedule_risk_reviews()
+    task.refresh_from_db()
+    assert task.status == "CANCELLED"

@@ -182,7 +182,7 @@ def test_recurrence_and_exception_request_do_not_deadlock(catalog_factory, user_
             pid = requester_pid.result(timeout=5)
             deadline = monotonic() + 3
             # Wait for a real database lock wait. With the old order the requester holds
-            # audit and waits on the control; with the fixed order it waits on audit.
+            # audit and waits on the control; now it waits on the graph the scheduler took first.
             while monotonic() < deadline:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", [pid])

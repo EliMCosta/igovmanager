@@ -120,6 +120,10 @@ def institutionalize(risk, actor, *, finding=None):
         raise PermissionDenied(gettext("Only organizational management can include risks manually."))
     if finding is not None and not is_confirmed_mcr(finding) and not risk.program_id:
         return risk
+    from work.project_services import lock_graph
+
+    # Graph before the risk row, as transition_task does: saving the risk syncs its tasks.
+    lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     program = RiskManagementProgram.objects.get(code="RISCOS-TI")
     admitted = risk.program_id is None

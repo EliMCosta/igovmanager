@@ -479,6 +479,10 @@ def transition_finding_action(
 def submit_finding_response(
     finding: ComplianceFinding, actor, *, response_text: str, semver: str | None = None
 ) -> FindingResponse:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",))
         .select_related("program", "owner", "external_report")
@@ -538,6 +542,10 @@ def review_finding_response(
     approve: bool,
     notes: str = "",
 ) -> FindingResponse:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     response = (
         FindingResponse.objects.select_for_update(of=("self", "finding"))
         .select_related("finding__program", "finding__owner", "finding__external_report", "prepared_by")
@@ -639,6 +647,10 @@ def request_deadline_extension(
     requested_due_date,
     justification: str,
 ) -> FindingDeadlineExtension:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",))
         .select_related("program", "owner", "external_report", "assessment__program_control__control")
@@ -712,6 +724,10 @@ def decide_deadline_extension(
     approve: bool,
     notes: str = "",
 ) -> FindingDeadlineExtension:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     extension = (
         FindingDeadlineExtension.objects.select_for_update(of=("self", "finding"))
         .select_related(
@@ -734,15 +750,15 @@ def decide_deadline_extension(
         raise ValidationError(gettext("The applicant shall not decide on the extension itself."))
     if not approve and not notes.strip():
         raise ValidationError(gettext("Inform the reason for the rejection."))
+    field = "response_due_date" if extension.kind == FindingDeadlineKind.RESPONSE else "remediation_due_date"
+    # A request overtaken by a dispatch or a new deadline can no longer be granted, only rejected:
+    # rejecting it clears the queue, its review task and the slot for a new request.
     if approve:
         _validate_deadline_extension_allowed(extension.finding, extension.kind)
-    field = "response_due_date" if extension.kind == FindingDeadlineKind.RESPONSE else "remediation_due_date"
-    current_due_date = getattr(extension.finding, field)
-    if current_due_date != extension.previous_due_date:
-        raise ValidationError(
-            gettext("The current deadline changed after the request; register a new extension.")
-        )
-    if approve:
+        if getattr(extension.finding, field) != extension.previous_due_date:
+            raise ValidationError(
+                gettext("The current deadline changed after the request; register a new extension.")
+            )
         setattr(extension.finding, field, extension.requested_due_date)
         extension.finding.save(update_fields=[field, "updated_at"])
         if extension.kind == FindingDeadlineKind.REMEDIATION:

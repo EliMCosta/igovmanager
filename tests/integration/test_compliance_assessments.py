@@ -331,6 +331,26 @@ def test_revoking_an_exception_revokes_its_renewal(catalog_factory, user_factory
     assert task.status in TERMINAL_TASK_STATUSES
 
 
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_exception_decisions_lock_the_task_graph_before_the_audit_trail(catalog_factory, user_factory, unit):
+    from compliance.services.workflow import EXCEPTION_RENEWAL_WINDOW_DAYS as WINDOW
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider, revoker = (user_factory(role=Role.COMPLIANCE_MANAGER) for _ in range(2))
+    today = timezone.localdate()
+    fields = {"justification": "Supplier delay", "compensating_controls": "Manual review"}
+    # Revoking cascades to the pending renewal: its row is locked after the graph, before any save.
+    with graph_before_audit(), advisory_lock_before_rows("compliance_controlexception", GRAPH_LOCK):
+        current = request_exception(item, unit_manager, valid_until=today + timedelta(days=WINDOW), **fields)
+        decide_exception(current, decider, approve=True)
+        renewal = request_exception(item, unit_manager, valid_until=today + timedelta(days=90), **fields)
+        revoke_exception(current, revoker, reason="Risk changed level.")
+    renewal.refresh_from_db()
+    assert renewal.status == ExceptionStatus.REVOKED
+
+
 @pytest.mark.django_db
 def test_decider_can_revoke_an_approved_exception_and_notifies_the_requester(
     catalog_factory, user_factory, unit

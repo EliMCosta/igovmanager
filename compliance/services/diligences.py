@@ -222,6 +222,10 @@ def create_diligence_artifact(
     upload=None,
     url: str = "",
 ) -> ExternalAuditDiligenceArtifact:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     diligence = (
         ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program", "owner")
@@ -301,6 +305,10 @@ def submit_diligence_response(
     response_text: str,
     semver: str | None = None,
 ) -> ExternalAuditDiligenceResponse:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     diligence = (
         ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program", "owner")
@@ -365,6 +373,10 @@ def review_diligence_response(
     approve: bool,
     notes: str = "",
 ) -> ExternalAuditDiligenceResponse:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     response = (
         ExternalAuditDiligenceResponse.objects.select_for_update(of=("self", "diligence"))
         .select_related("diligence__engagement__program", "prepared_by")
@@ -421,6 +433,10 @@ def send_diligence_response(
     *,
     delivery_reference: str,
 ) -> ExternalAuditDiligenceResponse:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     response = (
         ExternalAuditDiligenceResponse.objects.select_for_update(of=("self", "diligence"))
         .select_related("diligence__engagement__program")
@@ -495,6 +511,10 @@ def request_diligence_extension(
     requested_due_date,
     justification: str,
 ) -> ExternalAuditDiligenceExtension:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     diligence = (
         ExternalAuditDiligence.objects.select_for_update(of=("self",))
         .select_related("engagement__program", "owner")
@@ -557,6 +577,10 @@ def decide_diligence_extension(
     approve: bool,
     notes: str = "",
 ) -> ExternalAuditDiligenceExtension:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     extension = (
         ExternalAuditDiligenceExtension.objects.select_for_update(of=("self", "diligence"))
         .select_related("diligence__engagement__program", "requested_by")
@@ -564,12 +588,6 @@ def decide_diligence_extension(
     )
     if extension.status != DiligenceExtensionStatus.REQUESTED:
         raise ValidationError(gettext("The request for extension has already been decided."))
-    if extension.diligence.status not in {
-        ExternalAuditDiligenceStatus.RECEIVED,
-        ExternalAuditDiligenceStatus.IN_PROGRESS,
-        ExternalAuditDiligenceStatus.UNDER_REVIEW,
-    }:
-        raise ValidationError(gettext("The diligence has already been answered or closed."))
     if not can_review_program(
         actor,
         extension.diligence.engagement.program,
@@ -580,9 +598,17 @@ def decide_diligence_extension(
         raise ValidationError(gettext("The applicant shall not decide on the extension itself."))
     if not approve and not notes.strip():
         raise ValidationError(gettext("Inform the reason for the rejection."))
-    if extension.diligence.response_due_date != extension.previous_due_date:
-        raise ValidationError(gettext("The current deadline has changed; register a new extension."))
+    # A request overtaken by the answer or a new deadline can no longer be granted, only rejected:
+    # rejecting it clears the queue, its review task and the slot for a new request.
     if approve:
+        if extension.diligence.status not in {
+            ExternalAuditDiligenceStatus.RECEIVED,
+            ExternalAuditDiligenceStatus.IN_PROGRESS,
+            ExternalAuditDiligenceStatus.UNDER_REVIEW,
+        }:
+            raise ValidationError(gettext("The diligence has already been answered or closed."))
+        if extension.diligence.response_due_date != extension.previous_due_date:
+            raise ValidationError(gettext("The current deadline has changed; register a new extension."))
         extension.diligence.response_due_date = extension.requested_due_date
         extension.diligence.save(update_fields=["response_due_date", "updated_at"])
     extension.status = DiligenceExtensionStatus.APPROVED if approve else DiligenceExtensionStatus.REJECTED

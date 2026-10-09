@@ -300,7 +300,7 @@ def test_report_snapshot_keeps_raw_values_and_renders_in_the_reader_language(grc
 
     from governance.models import RiskStatus
 
-    columns = ["event", "id", "status", "overdue", "next_review"]
+    columns = ["event", "id", "status", "overdue", "next_review", "category"]
     report = report_for(grc_case, columns=columns, layout="TABLE")
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
     with translation.override("en"):
@@ -311,12 +311,17 @@ def test_report_snapshot_keeps_raw_values_and_renders_in_the_reader_language(grc
     assert report.content_hash == reports.digest(report.snapshot)
 
     # Prepared by an English reader; reviewed by one who reads Portuguese.
+    with translation.override("en"):
+        english_category = str(risk.category)
     UserIdentity.objects.filter(user=reviewer).update(preferred_language="pt-br")
     client.force_login(reviewer)
     page = client.get(reverse("management:grc-report-detail", args=[report.pk])).content.decode()
     with translation.override("pt-br"):
         expected = [str(reports.RISK_COLUMNS[column]) for column in columns]
         expected += [str(RiskStatus(risk.status).label), translation.gettext("No")]
+        # A built-in category is read in the reader's language too, not the preparer's.
+        category = reports.rendered(report.snapshot)["rows"][0][-1]
+        assert category == str(risk.category) != english_category
     for text in expected:
         assert f">{text}<" in page
     assert risk.next_review.strftime("%d/%m/%Y") in page
@@ -352,6 +357,12 @@ def test_report_snapshot_without_schema_renders_as_stored(grc_case, client):
         page.extract_text() for page in PdfReader(BytesIO(reports.render_pdf(report.snapshot))).pages
     )
     assert "RTI-0001" in text and "Status: Open" in text
+
+
+def test_report_snapshot_with_a_column_removed_since_still_renders(grc_case):
+    snapshot = reports.build_snapshot(report_for(grc_case, columns=["id", "status"], layout="TABLE"))
+    snapshot["columns"] = ["id", "retired-column"]
+    assert reports.rendered(snapshot)["headers"][1] == "retired-column"
 
 
 def test_report_requires_distinct_reviewer_and_known_columns(grc_case):
@@ -770,6 +781,11 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
             accepted_until=today + timedelta(days=30),
         )
         approve_risk_acceptance(risk, second_manager)
+    # Including risks by hand ("Include selected" loops over several) takes the graph first too.
+    from django.db import transaction
+
+    with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK), transaction.atomic():
+        risks.institutionalize(risk, owner)
 
 
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(
@@ -1509,6 +1525,33 @@ def test_report_include_takes_only_suggested_risks_of_a_draft_from_central_manag
     page = client.post(include, {"risks": [str(named.pk)]}, follow=True)
     assert "Only a risk report being prepared takes new risks." in page.text
     assert not GovernanceRisk.objects.filter(pk__in=[named.pk, plain.pk], program__isnull=False).exists()
+
+
+def test_report_include_refuses_a_preparer_who_is_no_central_manager(grc_case, client, unit, user_factory):
+    owner, _, baseline, _, _ = grc_case
+    named = create_risk(unit, owner, code="R-EXT")
+    _external_finding(baseline.program, owner).risks.add(named)
+    preparer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    today = timezone.localdate()
+    report = GRCReport.objects.create(
+        kind="PERFORMANCE",
+        unit=unit,
+        period_start=today,
+        period_end=today,
+        due_date=today,
+        created_by=preparer,
+        columns=list(reports.PERFORMANCE_COLUMNS),
+    )
+    # The unit's preparer passes the report check; including risks stays with central managers.
+    assert reports.can_report(preparer, kind=report.kind, unit_id=unit.pk)
+
+    client.force_login(preparer)
+    response = client.post(
+        reverse("management:grc-report-action", args=[report.pk, "include"]), {"risks": [str(named.pk)]}
+    )
+    assert response.status_code == 403
+    named.refresh_from_db()
+    assert named.program_id is None
 
 
 def test_report_suggestions_show_the_highest_residuals_first_and_say_when_cut(grc_case, client, unit):

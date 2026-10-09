@@ -77,6 +77,10 @@ def _reconcile_review_pool(assessment) -> None:
     """Open or close the shared review task now: saving reconciles only the people on the record."""
     if assessment.reviewer_id:
         return
+    # ponytail: rebuilds every program reviewer's whole responsibility set on each submit, return,
+    # withdraw and approval, so the cost grows with reviewers x their open items (bench_reconcile:
+    # ~0.4 s for one 2,000-item user on PostgreSQL). Upsert only this assessment's pool task if
+    # that shows up in latency.
     from work.reconciliation import reconcile_responsibilities
 
     reconcile_responsibilities(
@@ -140,6 +144,10 @@ def start_campaign(
     controls=None,
     reviewer=None,
 ) -> AssessmentCampaign:
+    from work.project_services import lock_graph
+
+    # Graph before the program row, as the recurrence takes them: both create assessment tasks.
+    lock_graph()
     program = (
         ComplianceProgram.objects.select_for_update(of=("self",))
         .select_related("current_baseline")
@@ -1002,7 +1010,10 @@ def request_exception(
     compensating_controls: str,
     valid_until: date,
 ) -> ControlException:
-    # Audit before the control row, as ProgramControl.save does.
+    from work.project_services import lock_graph
+
+    # Graph, then audit before the control row, as ProgramControl.save and the recurrence do.
+    lock_graph()
     AuditEvent.lock_trail()
     program_control = (
         ProgramControl.objects.select_for_update(of=("self",))
@@ -1063,6 +1074,10 @@ def request_exception(
 
 @transaction.atomic
 def revoke_exception(exception: ControlException, actor, *, reason: str) -> ControlException:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     exception = (
         ControlException.objects.select_for_update(of=("self",))
         .select_related("requested_by", "program_control__baseline__program", "program_control__control")
@@ -1083,6 +1098,21 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
         withdrawal = False
     else:
         raise ValidationError(gettext("Only requested or approved exceptions can be revoked."))
+    # A renewal only extends the revoked exception: it falls with it. Lock it before the first
+    # save takes the audit trail, as decide_exception locks it before its own save.
+    renewals = (
+        []
+        if withdrawal
+        else list(
+            ControlException.objects.select_for_update(of=("self",))
+            .select_related("requested_by")
+            .filter(
+                program_control_id=exception.program_control_id,
+                status__in=[ExceptionStatus.APPROVED, ExceptionStatus.REQUESTED],
+                valid_until__gt=exception.valid_until,
+            )
+        )
+    )
     exception.status = ExceptionStatus.REVOKED
     exception.decided_by = actor
     exception.decided_at = timezone.now()
@@ -1096,13 +1126,7 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
     title = format_lazy(
         gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
     )
-    # A renewal only extends the revoked exception: it falls with it.
-    renewals = ControlException.objects.select_for_update(of=("self",)).filter(
-        program_control_id=exception.program_control_id,
-        status__in=[ExceptionStatus.APPROVED, ExceptionStatus.REQUESTED],
-        valid_until__gt=exception.valid_until,
-    )
-    for renewal in [] if withdrawal else renewals.select_related("requested_by"):
+    for renewal in renewals:
         renewal.status = ExceptionStatus.REVOKED
         renewal.decided_by = actor
         renewal.decided_at = exception.decided_at
@@ -1176,6 +1200,10 @@ def suspend_excepted_assessments(exception: ControlException, actor) -> None:
 def decide_exception(
     exception: ControlException, actor, *, approve: bool, notes: str = ""
 ) -> ControlException:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail and rows, as task writes take them: this syncs a task below.
+    lock_graph()
     exception = (
         ControlException.objects.select_for_update(of=("self",))
         .select_related("requested_by", "program_control__baseline__program", "program_control__control")
@@ -1236,6 +1264,11 @@ def decide_exception(
 
 @transaction.atomic
 def schedule_compliance_work() -> dict:
+    from work.project_services import lock_graph
+
+    # Graph before the audit trail (taken by the expirations below) and the program rows: the
+    # recurrence creates assessment tasks while decisions on exceptions take the graph first.
+    lock_graph()
     today = timezone.localdate()
     assessment_list_url = reverse("compliance:assessment-list")
     planning_list_url = reverse("management:planning-list")

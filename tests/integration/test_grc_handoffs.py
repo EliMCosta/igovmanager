@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -173,6 +174,53 @@ def test_second_line_decision_opens_a_review_pool_task_closed_by_the_decision(
 
     decide(item, second_line, approve=False, notes="Not enough.")
     assert not _open(task)
+
+
+@pytest.mark.parametrize(
+    ("request_extension", "decide", "record"),
+    [
+        (_request_finding_extension, decide_deadline_extension, "finding"),
+        (_request_diligence_extension, decide_diligence_extension, "diligence"),
+    ],
+)
+def test_an_extension_request_overtaken_by_a_new_deadline_can_still_be_rejected(
+    audit, request_extension, decide, record
+):
+    second_line, source = audit["second_line"], audit[record]
+    extension, due_date, _ = request_extension(audit)
+    task = Task.objects.get(source_key=f"{extension._meta.label_lower}:{extension.pk}:grc-pending")
+    # The coordination moves the deadline while the request waits for the second line.
+    type(source).objects.filter(pk=source.pk).update(response_due_date=due_date + timedelta(days=2))
+
+    with pytest.raises(ValidationError):
+        decide(extension, second_line, approve=True)
+    decide(extension, second_line, approve=False, notes="Overtaken by the new deadline.")
+    # The rejection clears the decision queue and frees the slot for a new request.
+    assert not _open(task)
+    source.refresh_from_db()
+    assert request_extension(audit)[0].status == "REQUESTED"
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_finding_and_diligence_decisions_lock_the_task_graph_before_the_audit_trail(audit):
+    from tests.support.lock_order import graph_before_audit
+
+    second_line, owner, diligence = audit["second_line"], audit["owner"], audit["diligence"]
+    # Each of these writes audited rows and syncs a task: transition_task takes graph, then audit.
+    with graph_before_audit():
+        response = submit_finding_response(audit["finding"], owner, response_text="Answer")
+        review_finding_response(response, second_line, approve=False, notes="Not enough.")
+        extension = _request_finding_extension(audit)[0]
+        decide_deadline_extension(extension, second_line, approve=False, notes="Not now.")
+        create_diligence_artifact(
+            diligence=diligence, actor=owner, direction="RESPONSE", title="Log", url="https://example.org/log"
+        )
+        extension = _request_diligence_extension(audit)[0]
+        decide_diligence_extension(extension, second_line, approve=False, notes="Not now.")
+        response = submit_diligence_response(diligence, owner, response_text="Answer")
+        review_diligence_response(response, second_line, approve=True)
+        send_diligence_response(response, second_line, delivery_reference="P-1")
 
 
 def test_diligence_owner_task_waits_while_the_second_line_reviews(audit):
