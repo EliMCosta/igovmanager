@@ -472,3 +472,26 @@ def test_disabled_tactical_planning_becomes_the_demand_register_switch():
     migration.backwards(apps, None)
     configuration.refresh_from_db()
     assert configuration.disabled_keys == ["risks", "tactical-planning"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("stored", "migrated"),
+    [
+        (["exports"], ["compliance-reports", "exports"]),
+        (["risks", "section-operation"], ["compliance-reports", "risks", "section-operation"]),
+        (["compliance-programs"], ["compliance-programs"]),
+    ],
+)
+def test_compliance_reports_stay_off_where_exports_were_off(stored, migrated):
+    # Compliance reports left Exports for the compliance area: switching Exports off kept them off.
+    from importlib import import_module
+
+    from django.apps import apps
+
+    migration = import_module("core.migrations.0018_compliance_reports_follow_disabled_exports")
+    configuration = ModuleConfiguration.objects.create(disabled_keys=stored)
+    migration.forwards(apps, None)
+    configuration.refresh_from_db()
+    assert configuration.disabled_keys == migrated
+    assert ModuleAvailability(migrated).route_enabled("compliance:report-list") is (migrated == stored)

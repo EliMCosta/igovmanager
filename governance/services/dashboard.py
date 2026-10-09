@@ -54,7 +54,12 @@ from core.navigation import (
     route_read_key,
     user_allows,
 )
-from core.permissions import GOVERNANCE_READ_CAPABILITIES, UnitTree, has_action_capability
+from core.permissions import (
+    GOVERNANCE_READ_CAPABILITIES,
+    CapabilityGrants,
+    UnitTree,
+    has_action_capability,
+)
 from core.unit_scope import (
     apply_analysis_scope,
     available_management_units,
@@ -1385,7 +1390,12 @@ def _grc_decision_priorities(user, *, selected_scope, today) -> list[dict]:
                 )
             )
     if has_action_capability(user, CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update"):
+        # Only the audits of units where the user manages external audits, not every one they read.
+        managed = CapabilityGrants(user).scope_q(
+            CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update", "program__unit_id"
+        )
         engagements = scoped_external_audit_engagements(user).filter(
+            managed,
             diligences__status__in=(
                 ExternalAuditDiligenceStatus.RECEIVED,
                 ExternalAuditDiligenceStatus.IN_PROGRESS,

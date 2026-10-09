@@ -109,3 +109,44 @@ def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, u
     response = client.get(reverse("management:management-overview"))
     assert '<details class="panel mb-4">' in response.content.decode()
     assert not any("#program-exceptions" in item["url"] for item in response.context["priorities"])
+
+
+def test_overview_lists_overdue_audits_only_where_the_user_manages_audits(
+    client, user_factory, unit, other_unit
+):
+    from compliance.models import ComplianceProgram, ExternalAuditDiligence, ExternalAuditEngagement
+    from core.models import RoleAssignment
+
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=manager, role=Role.VIEWER, unit=other_unit)
+    today = timezone.localdate()
+    engagements = {}
+    for code, program_unit in (("MANAGED", unit), ("READ-ONLY", other_unit)):
+        program = ComplianceProgram.objects.create(code=code, name=code, unit=program_unit)
+        engagements[code] = ExternalAuditEngagement.objects.create(
+            program=program,
+            reference=f"AUD-{code}",
+            title="Audit",
+            audit_firm="Auditors Ltd.",
+            scope="Controls",
+            starts_on=today - timedelta(days=20),
+            registered_by=manager,
+        )
+        ExternalAuditDiligence.objects.create(
+            engagement=engagements[code],
+            reference=f"DIL-{code}",
+            title="Request",
+            request_text="Present evidence.",
+            received_on=today - timedelta(days=10),
+            response_due_date=today - timedelta(days=1),
+            owner=manager,
+        )
+    client.force_login(manager)
+
+    urls = {
+        item["url"] for item in client.get(reverse("management:management-overview")).context["priorities"]
+    }
+
+    detail = "compliance:external-audit-engagement-detail"
+    assert reverse(detail, args=[engagements["MANAGED"].pk]) in urls
+    assert reverse(detail, args=[engagements["READ-ONLY"].pk]) not in urls

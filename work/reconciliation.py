@@ -6,7 +6,6 @@ from collections import defaultdict
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.urls import reverse
-from django.utils import translation
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
@@ -89,8 +88,9 @@ def _sync_automatic_followers(task: Task, follower_ids: set[int], previous_ids: 
 
 @unit_tree_scope()
 def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, int]:
-    # Load the organization profile once: each source task stores its title in that language.
-    with organization_locale(language=translation.get_language()):
+    # Load the organization profile once, and build every row in its language: the stored title,
+    # source status and labels then stay the same whichever reader's request runs the sync.
+    with organization_locale():
         return _reconcile_responsibilities(user_ids)
 
 

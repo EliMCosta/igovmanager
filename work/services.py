@@ -1891,11 +1891,11 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         task.required_capability_id,
         task.kind,
     )
-    changed = set()
+    changed = False
     for field, value in defaults.items():
         if not _same_source_value(field, getattr(task, field), value):
             setattr(task, field, value)
-            changed.add(field)
+            changed = True
     current_responsibility = (
         task.assignee_id,
         task.required_role_id,
@@ -1912,7 +1912,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         task.closed_at = None
         task.status_note = ""
         task.claimed_at = None
-        changed.add("status")
+        changed = True
     if not changed:
         return task, "unchanged"
     task.updated_by = actor
@@ -1932,10 +1932,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
             gettext_lazy("Next responsibility synchronized by the source module."),
         )
         return task, "updated"
-    # The snapshot keeps the source status in the syncing reader's language: a reader of another
-    # language rewrites it without anything changing for the task, so the history stays quiet.
-    if changed != {"source_snapshot"}:
-        _task_activity(task, actor, "SOURCE_UPDATED", gettext_lazy("Task synchronized with source module."))
+    _task_activity(task, actor, "SOURCE_UPDATED", gettext_lazy("Task synchronized with source module."))
     return task, "updated"
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import islice
 from urllib.parse import urlencode
 
 from django.db.models import Q
@@ -185,16 +186,24 @@ def _grc_reports(user, query):
     from governance.services.grc_reports import can_read_report
 
     reports = GRCReport.objects.select_related("unit", "program").filter(
-        Q(recipients__icontains=query) | Q(unit__code__icontains=query) | Q(program__name__icontains=query)
-    )[:RESULTS_PER_TYPE]
-    # ponytail: readability is checked after the bound, so an unreadable match can hide a later one.
+        Q(recipients__icontains=query)
+        | Q(unit__code__icontains=query)
+        | Q(unit__name__icontains=query)
+        | Q(program__name__icontains=query)
+    )
+    # Readability is checked per report, as the list does. ponytail: only the 50 latest matches
+    # are checked; a readable report behind them needs a SQL form of can_read_report.
+    readable = (
+        report
+        for report in reports.order_by("-period_end", "-created_at")[:50]
+        if can_read_report(user, report)
+    )
     return [
         (
             f"{report.get_kind_display()} · {report.recipients}",
             reverse("management:grc-report-detail", args=[report.pk]),
         )
-        for report in reports
-        if can_read_report(user, report)
+        for report in islice(readable, RESULTS_PER_TYPE)
     ]
 
 

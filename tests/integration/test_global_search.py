@@ -117,3 +117,37 @@ def test_palette_knows_the_search_endpoint(client, user_factory):
     client.force_login(user_factory(role=Role.VIEWER))
     page = client.get(reverse("management:task-list")).content.decode()
     assert f'data-search-url="{reverse("management:global-search")}"' in page
+
+
+def test_search_reaches_a_readable_grc_report_behind_unreadable_matches(client, unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.models import GRCReport
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    today = timezone.localdate()
+
+    def report(days_ago, state):
+        end = today - timedelta(days=days_ago)
+        return GRCReport.objects.create(
+            kind="PERFORMANCE",
+            unit=unit,
+            period_start=end - timedelta(days=30),
+            period_end=end,
+            due_date=end,
+            recipients="Board",
+            state=state,
+            created_by=owner,
+        )
+
+    drafts = [report(days, "DRAFT") for days in range(6)]
+    validated = report(60, "VALIDATED")
+    client.force_login(user_factory(role=Role.AUDITOR))
+
+    results = client.get(reverse("management:global-search"), {"q": unit.name}).json()["results"]
+
+    urls = {row["url"] for row in results}
+    assert reverse("management:grc-report-detail", args=[validated.pk]) in urls
+    assert not urls & {reverse("management:grc-report-detail", args=[item.pk]) for item in drafts}

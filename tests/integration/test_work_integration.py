@@ -1028,6 +1028,31 @@ def test_source_completed_task_hides_time_checklist_and_attachments(client, unit
 
 
 @pytest.mark.django_db
+def test_a_real_source_status_change_is_recorded_once(unit, user_factory):
+    from work.models import TaskActivity
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+
+    def spec(state):
+        return SourceTaskSpec(
+            source_type="compliance",
+            source_object_id="status-source",
+            responsibility_key="execute",
+            title="Assessment to perform",
+            unit_id=str(unit.pk),
+            assignee_id=owner.pk,
+            domain="conformidade",
+            snapshot={"domain_key": "conformidade", "state": state},
+        )
+
+    task, _ = upsert_source_task(spec("Draft"))
+    assert upsert_source_task(spec("Submitted"))[1] == "updated"
+    assert upsert_source_task(spec("Submitted"))[1] == "unchanged"
+
+    assert TaskActivity.objects.filter(task=task, event_type="SOURCE_UPDATED").count() == 1
+
+
+@pytest.mark.django_db
 def test_resynchronizing_in_another_language_adds_no_activity(unit, user_factory):
     from django.utils import translation
 

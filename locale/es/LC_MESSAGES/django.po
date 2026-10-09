@@ -53372,3 +53372,9 @@ msgstr "Solicitudes de excepción y excepciones concedidas de los programas de s
 #, python-brace-format
 msgid "Exception · {value0}"
 msgstr "Excepción · {value0}"
+
+msgid ". To export compliance results, open"
+msgstr ". Para exportar los resultados de cumplimiento, abra"
+
+msgid "Compliance → Reports"
+msgstr "Cumplimiento → Informes"
