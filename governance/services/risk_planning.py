@@ -137,6 +137,74 @@ def _period_paths(user, risk, cycles):
     return paths
 
 
+def planning_managers(user, unit_id):
+    """Same contacts as the project planning gate: who holds planning management in the unit."""
+    from core.models import CapabilityCode
+    from work.permissions import eligible_users
+
+    return eligible_users(
+        {str(unit_id)} if unit_id else set(), capability=CapabilityCode.PLANNING_MANAGE, action="update"
+    ).exclude(pk=user.pk)
+
+
+def _coverage_subject(actor, risk, baseline):
+    """The record's unit, and whether ``actor`` may ask for coverage of it."""
+    if risk:
+        from governance.services.risks import can_manage_risk
+
+        return risk.unit_id, actor.pk == risk.owner_id or can_manage_risk(actor, risk)
+    from compliance.permissions import can_manage_program
+
+    return baseline.program.unit_id, can_manage_program(actor, baseline.program, action="update")
+
+
+def can_request_coverage(actor, paths, *, risk=None, baseline=None):
+    """Only where the "Ask a planning manager" entry is shown (no path offers a link) and someone can be asked."""
+    if not paths or any(path.url for path in paths):
+        return False
+    unit_id, allowed = _coverage_subject(actor, risk, baseline)
+    return allowed and planning_managers(actor, unit_id).exists()
+
+
+def request_planning_coverage(actor, *, risk=None, baseline=None):
+    """The record's owner or manager asks the unit's planning managers to provide planning coverage."""
+    from django.core.exceptions import PermissionDenied
+    from django.utils.text import format_lazy
+    from django.utils.translation import gettext_lazy
+
+    from core.forms import person_label
+    from core.review import notify
+
+    unit_id, allowed = _coverage_subject(actor, risk, baseline)
+    if not allowed:
+        raise PermissionDenied
+    managers = list(planning_managers(actor, unit_id))
+    if not managers:
+        raise ValidationError(gettext("No planning manager of this unit can be asked."))
+    subject = risk or baseline
+    code = risk.code if risk else str(baseline)
+    link = (
+        reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
+        if risk
+        else reverse("compliance:baseline-detail", args=[baseline.pk])
+    )
+    for manager in managers:
+        notify(
+            manager,
+            # One re-ask per planner and day.
+            key=f"planning-coverage-request:{subject.pk}:{manager.pk}:{timezone.localdate()}",
+            title=format_lazy(gettext_lazy("Planning coverage requested: {value0}"), value0=code),
+            message=format_lazy(
+                gettext_lazy("{value0} asks for planning coverage of {value1}."),
+                value0=person_label(actor),
+                value1=code,
+            ),
+            link=link,
+            actor=actor,
+        )
+    return managers
+
+
 def planning_paths(user, *, risk=None, baseline=None):
     """Where ``user`` can obtain planning coverage for a risk or a baseline, or whom to ask.
 
@@ -286,14 +354,7 @@ def planning_paths(user, *, risk=None, baseline=None):
                     )
                 )
     if not any(path.url for path in paths):
-        from core.models import CapabilityCode
-        from work.permissions import eligible_users
-
-        # Same contacts as the project planning gate: who holds planning management in the unit.
-        managers = eligible_users(
-            {str(unit_id)} if unit_id else set(), capability=CapabilityCode.PLANNING_MANAGE, action="update"
-        ).exclude(pk=user.pk)[:PATH_LIMIT]
-        names = ", ".join(person_label(manager) for manager in managers)
+        names = ", ".join(person_label(manager) for manager in planning_managers(user, unit_id)[:PATH_LIMIT])
         paths.append(
             Issue(
                 gettext("Ask a planning manager to do it: %(names)s.") % {"names": names}
@@ -375,16 +436,20 @@ def coverage(risk, actor):
     accepted = not new and risk.response == m.RiskResponse.ACCEPT
     # A closed risk keeps its links as history, with nothing left to do.
     closed = not new and risk.status == m.RiskStatus.CLOSED
+    paths = (
+        planning_paths(actor, risk=risk) if state != "AUTHORIZED" and not (new or accepted or closed) else []
+    )
     return {
         "state": state,
         "label": labels[state],
+        "request_url": reverse("management:risk-planning-request", args=[risk.pk])
+        if can_request_coverage(actor, paths, risk=risk)
+        else "",
         "new": new,
         "accepted": accepted,
         "closed": closed,
         "risk": risk,
         "rows": rows,
-        "paths": planning_paths(actor, risk=risk)
-        if state != "AUTHORIZED" and not (new or accepted or closed)
-        else [],
+        "paths": paths,
         "can_refer": bool(not new and can_refer(actor, risk, "source_risk")),
     }

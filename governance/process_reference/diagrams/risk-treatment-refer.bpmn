@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Refer to institutional authority" processRef="Process_risk-treatment-refer" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-refer" isExecutable="false">
-    <bpmn:documentation>Institutionalize eligible risks and send the treatment to the external authority with protocol, expected response date and current treatment evidence.</bpmn:documentation>
+    <bpmn:documentation>Institutionalize eligible risks and send the treatment to the external authority with protocol and expected response date; the unit's other risk managers are notified.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_treatment_refer_1" name="Refer to institutional authority">
-      <bpmn:documentation>Institutionalize eligible risks and send the treatment to the external authority with protocol, expected response date and current treatment evidence.</bpmn:documentation>
+      <bpmn:documentation>Institutionalize eligible risks and send the treatment to the external authority with protocol and expected response date; the unit's other risk managers are notified.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

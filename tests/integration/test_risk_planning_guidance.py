@@ -636,3 +636,64 @@ def test_risk_next_action_links_the_row_reason(planning_case):
     result = risk_next_action(risk, coverage(risk, manager), can_act=True)
     urls = [issue.url for issue in result["pending"] if getattr(issue, "url", None)]
     assert reverse("management:planning-value-detail", args=["solutions", action.solution_id]) in urls
+
+
+def test_risk_owner_asks_each_planning_manager_once_a_day(planning_case, client, user_factory):
+    from core.forms import person_label
+    from core.models import Notification
+
+    manager, *_, need, _, _ = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    client.force_login(reader)
+    detail = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    url = reverse("management:risk-planning-request", args=[risk.pk])
+    assert detail.context["risk_planning"]["request_url"] == url
+    assert url in detail.content.decode()
+    response = client.post(url, follow=True)
+    client.post(url)
+    notice = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-coverage-request:")
+    assert notice.link == reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
+    assert person_label(manager) in [str(item) for item in response.context["messages"]][-1]
+    # A planner who has a path to follow does not see the button.
+    client.force_login(manager)
+    assert not client.get(reverse("management:risk-detail", args=[risk.pk])).context["risk_planning"][
+        "request_url"
+    ]
+
+
+def test_coverage_request_is_refused_to_who_cannot_act_on_the_record(planning_case, client, user_factory):
+    manager, *_, need, _, _ = planning_case
+    risk = create_risk(need.unit, manager)
+    outsider = user_factory()
+    client.force_login(outsider)
+    assert client.post(reverse("management:risk-planning-request", args=[risk.pk])).status_code in (403, 404)
+
+
+def test_baseline_manager_asks_planning_for_coverage(planning_case, catalog_factory, client, user_factory):
+    from compliance.models import ComplianceProgram
+    from core.models import Notification
+    from tests.support.compliance import configured_baseline
+
+    manager, *_, need, _, _ = planning_case
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="ASKS", name="Asks", unit=need.unit)
+    baseline, _ = configured_baseline(program, release, control, manager)
+    role = AccessRole.objects.create(code="BASELINE_ASKER", name="Baseline asker")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_VIEW),
+            ]
+        )
+    )
+    asker = user_factory(role=role, unit=need.unit)
+    client.force_login(asker)
+    url = reverse("compliance:baseline-planning-request", args=[baseline.pk])
+    detail = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+    assert detail.context["planning_request_url"] == url
+    client.post(url)
+    assert Notification.objects.filter(
+        recipient=manager, dedup_key__startswith=f"planning-coverage-request:{baseline.pk}:"
+    ).exists()

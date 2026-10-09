@@ -33,6 +33,7 @@
     {% for path in planning_paths %}<li>{% if path.url %}{% module_link path.url %}<a href="{% scope_link %}{{ path.url }}{% endscope_link %}">{{ path }}</a>{% endmodule_link %}{% else %}{{ path }}{% endif %}</li>{% endfor %}
   </ul>
   {% endif %}
+  {% if planning_request_url %}<form method="post" action="{{ planning_request_url }}" class="mt-2">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% translate "Request coverage" %}</button></form>{% endif %}
   {% if baseline.state == 'DRAFT' %}<p class="text-sm text-muted mb-0">{% translate "An urgent authorization covers the baseline as it was when authorized: editing it afterwards requires a new authorization." %}</p>{% endif %}
 </section>
 

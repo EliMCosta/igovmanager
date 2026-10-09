@@ -268,6 +268,12 @@ urlpatterns = [
         item="compliance-programs",
     ),
     compliance_path(
+        "baselines/<uuid:pk>/planning-request/",
+        views.baseline_planning_request,
+        name="baseline-planning-request",
+        item="compliance-programs",
+    ),
+    compliance_path(
         "baselines/<uuid:pk>/schedule/",
         views.baseline_schedule,
         name="baseline-schedule",

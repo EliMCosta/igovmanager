@@ -1716,3 +1716,37 @@ def test_report_reviewer_picker_shows_name_and_login(grc_case, client):
     reviewer.first_name, reviewer.last_name = "Rita", "Souza"
     reviewer.save()
     assert f">Rita Souza ({reviewer.username})</option>" in client.get(url).content.decode()
+
+
+def test_sending_a_treatment_tells_the_other_risk_managers_without_the_protocol(grc_case, second_manager):
+    owner, *_, risk = grc_case
+    referral = risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-SECRET", expected_on=timezone.localdate()
+    )
+    notices = Notification.objects.filter(dedup_key__startswith=f"risk-return-sent:{referral.pk}:")
+    assert {item.recipient for item in notices} >= {second_manager} and owner not in {
+        item.recipient for item in notices
+    }
+    notice = notices.get(recipient=second_manager)
+    assert "P-SECRET" not in f"{notice.title} {notice.message}"
+    assert notice.link == reverse("management:risk-treatment", args=[risk.pk])
+
+
+def test_who_records_the_return_names_managers_with_update_but_no_review_grant(grc_case, user_factory):
+    from core.access_control import granular_codes_for_capability
+    from core.forms import person_label
+    from core.models import AccessRole, Capability, CapabilityCode
+
+    owner, *_, risk = grc_case
+    role = AccessRole.objects.create(code="UPDATE_ONLY_RISKS", name="Update only")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                c
+                for c in granular_codes_for_capability(CapabilityCode.GOVERNANCE_MANAGE)
+                if c.endswith((".read", ".update"))
+            ]
+        )
+    )
+    updater = user_factory(role=role, unit=risk.unit)
+    assert person_label(updater) in str(risks.who_records_return(risk, owner.pk))

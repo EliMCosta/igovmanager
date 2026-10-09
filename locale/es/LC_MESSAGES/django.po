@@ -53883,3 +53883,32 @@ msgstr "Descartar la revisión del plan en borrador hace expirar sus solicitudes
 
 msgid "Discarded revisions cannot be changed."
 msgstr "Las revisiones descartadas no pueden modificarse."
+
+msgid "Request coverage"
+msgstr "Solicitar cobertura"
+
+msgid "Request planning coverage"
+msgstr "Solicitar cobertura de planificación"
+
+#, python-brace-format
+msgid "Planning coverage requested: {value0}"
+msgstr "Cobertura de planificación solicitada: {value0}"
+
+#, python-brace-format
+msgid "{value0} asks for planning coverage of {value1}."
+msgstr "{value0} solicita cobertura de planificación para {value1}."
+
+#, python-brace-format
+msgid "Coverage requested from: {value0}."
+msgstr "Cobertura solicitada a: {value0}."
+
+msgid "No planning manager of this unit can be asked."
+msgstr "Ningún gestor de planificación de esta unidad puede ser consultado."
+
+#, python-brace-format
+msgid "External return to record: {value0}"
+msgstr "Respuesta externa por registrar: {value0}"
+
+#, python-brace-format
+msgid "Sent on {value0}; return expected by {value1}."
+msgstr "Enviado el {value0}; respuesta esperada hasta el {value1}."

@@ -2531,6 +2531,13 @@ urlpatterns = [
         label_source="risk.title",
     ),
     nav_path(
+        "management/risks/<uuid:pk>/planning-request/",
+        risks.risk_planning_request,
+        name="risk-planning-request",
+        item="risks",
+        label=gettext_lazy("Request planning coverage"),
+    ),
+    nav_path(
         "management/risks/<uuid:pk>/edit/",
         risks.risk_edit,
         name="risk-edit",

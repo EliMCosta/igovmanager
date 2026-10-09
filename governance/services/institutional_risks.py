@@ -403,6 +403,22 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
         treatment_snapshot=json.loads(json.dumps(treatment_payload(risk), default=str)),
     )
     record_transition(risk, actor, "TREATMENT_SENT", metadata={"referral": str(referral.pk)})
+    from governance.services.risks import risk_managers
+
+    # The protocol is for the unit's risk managers only, so it stays out of the text.
+    for user in risk_managers(risk, exclude=[actor.pk]):
+        notify(
+            user,
+            key=f"risk-return-sent:{referral.pk}:{user.pk}",
+            title=format_lazy(gettext_lazy("External return to record: {value0}"), value0=risk.code),
+            message=format_lazy(
+                gettext_lazy("Sent on {value0}; return expected by {value1}."),
+                value0=localized_date(sent_on),
+                value1=localized_date(expected_on),
+            ),
+            link=reverse("management:risk-treatment", kwargs={"pk": risk.pk}),
+            actor=actor,
+        )
     return referral
 
 

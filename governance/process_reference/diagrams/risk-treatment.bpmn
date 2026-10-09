@@ -37,7 +37,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_refer" name="Refer to institutional authority" calledElement="Process_risk-treatment-refer">
-      <bpmn:documentation>Institutionalize eligible risks and send the treatment to the external authority with protocol, expected response date and current treatment evidence.</bpmn:documentation>
+      <bpmn:documentation>Institutionalize eligible risks and send the treatment to the external authority with protocol and expected response date; the unit's other risk managers are notified.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>

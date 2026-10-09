@@ -1081,6 +1081,13 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         from governance.services.risk_planning import planning_paths
 
         paths = planning_paths(request.user, baseline=baseline)
+    from governance.services.risk_planning import can_request_coverage
+
+    planning_request_url = (
+        reverse("compliance:baseline-planning-request", args=[baseline.pk])
+        if can_request_coverage(request.user, paths, baseline=baseline)
+        else ""
+    )
     if planning_item and not planning_item["ready"]:
         # Why each commitment this user may see cannot authorize the activation today.
         for item in references:
@@ -1098,6 +1105,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "baseline": baseline,
             "planning_references": references,
             "planning_paths": paths,
+            "planning_request_url": planning_request_url,
             "page": page,
             "downloadable_evidence": downloadable_evidence(
                 request.user, (evidence for item in page.object_list for evidence in item.shared_evidence)
@@ -1301,6 +1309,28 @@ def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, gettext("Baseline activated. The review has become immutable."))
+    return redirect("compliance:baseline-detail", pk=baseline.pk)
+
+
+@login_required
+@require_POST
+def baseline_planning_request(request: HttpRequest, pk) -> HttpResponse:
+    from core.forms import person_label
+    from governance.services.risk_planning import request_planning_coverage
+
+    baseline = get_object_or_404(BaselineRevision.objects.select_related("program"), pk=pk)
+    ensure_program_access(request.user, baseline.program)
+    try:
+        managers = request_planning_coverage(request.user, baseline=baseline)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(
+            request,
+            gettext("Coverage requested from: {value0}.").format(
+                value0=", ".join(person_label(user) for user in managers)
+            ),
+        )
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 

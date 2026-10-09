@@ -382,11 +382,15 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
 
 def risk_managers(risk: GovernanceRisk, *, exclude=()) -> list:
     """Active risk managers who may act on the risk in its unit, without the given people."""
-    return [
-        user
-        for user in reviewer_queryset(roles=RISK_WRITE_ROLES, unit_id=risk.unit_id, exclude_user_ids=exclude)
-        if can_manage_risk(user, risk)
-    ]
+    from work.permissions import eligible_users
+
+    # The same people who may record the external return (returns_to_record): update, not review.
+    candidates = eligible_users(
+        {str(risk.unit_id)} if risk.unit_id else set(),
+        capability=CapabilityCode.GOVERNANCE_MANAGE,
+        action="update",
+    )
+    return [user for user in candidates.exclude(pk__in=exclude) if can_manage_risk(user, risk)]
 
 
 def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
