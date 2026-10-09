@@ -64,6 +64,8 @@ from governance.models import (
 from governance.services.export_registry import can_export
 from governance.services.risks import (
     RISK_STEPS,
+    acceptance_awaits_decision,
+    approve_risk_acceptance,
     approve_risk_policy,
     can_manage_risk,
     ensure_risk_treatment_owner,
@@ -527,6 +529,8 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
 
     planning = coverage(risk, request.user)
     can_manage = can_manage_risk(request.user, risk)
+    # The second line: another risk manager approves an acceptance above appetite.
+    can_decide = can_manage and request.user.pk != risk.owner_id and acceptance_awaits_decision(risk)
     return render(
         request,
         "management/risk_detail.html",
@@ -553,7 +557,24 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
                 planning,
                 can_act=can_manage and request.user.pk == risk.owner_id,
                 show_reference=can_manage,
+                can_decide=can_decide,
             ),
+            "can_decide_acceptance": can_decide,
             "workflow_steps": RISK_STEPS,
         },
     )
+
+
+@login_required
+@require_POST
+def risk_acceptance_approve(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.institutional_risks import visible_risks
+
+    risk = get_object_or_404(visible_risks(request.user), pk=pk)
+    try:
+        approve_risk_acceptance(risk, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Risk acceptance approved."))
+    return redirect("management:risk-detail", pk=pk)

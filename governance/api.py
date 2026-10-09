@@ -2621,6 +2621,10 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         self._check_write_scope(serializer)
         self._check_relations(serializer)
         with transaction.atomic():
+            from work.project_services import lock_graph
+
+            # Graph before risk, as risk_edit does: the snapshot may open or close the risk's tasks.
+            lock_graph()
             # Locked: concurrent edits must not label snapshots against state never persisted.
             serializer.instance = GovernanceRisk.objects.select_for_update().get(pk=serializer.instance.pk)
             acceptance_changed = hasattr(serializer, "_accepted_until") or hasattr(serializer, "_rationale")

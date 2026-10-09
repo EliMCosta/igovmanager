@@ -18,7 +18,7 @@ from compliance.models import (
 from compliance.services.dashboard import effective_control_rows
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity, Role, RoleAssignment
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset, unit_tree
-from core.review import notify, reviewer_queryset
+from core.review import notify, record_transition, reviewer_queryset
 from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
@@ -89,6 +89,8 @@ def approve_risk_policy(policy: RiskPolicy, actor) -> RiskPolicy:
     policy = RiskPolicy.objects.select_for_update().get(pk=policy.pk)
     if policy.state != RiskPolicyState.DRAFT:
         raise ValidationError(gettext("Only a draft policy can be approved."))
+    if policy.created_by_id == actor.pk:
+        raise ValidationError(gettext("The risk policy must be approved by someone other than its author."))
     policy.state = RiskPolicyState.APPROVED
     policy.approved_by = actor
     policy.approved_at = timezone.now()
@@ -213,9 +215,18 @@ def record_risk_snapshot(
     from governance.services.institutional_risks import validate_risk_progress
 
     previous = risk.assessments.first()
+    decision = _derive_risk_decision(risk, previous, accepted_until=accepted_until)
+    # A new acceptance or residual is not what the second line approved.
+    reopened = decision == RiskAssessmentDecision.ACCEPTANCE or (
+        previous is not None
+        and (previous.residual_probability, previous.residual_impact)
+        != (risk.residual_probability, risk.residual_impact)
+    )
+    if reopened and risk.acceptance_approved_at:
+        risk.acceptance_approved_by = risk.acceptance_approved_at = None
+        risk.save(update_fields=["acceptance_approved_by", "acceptance_approved_at", "updated_at"])
     validate_risk_progress(risk, previous=previous, rationale=rationale)
     policy = _current_policy()
-    decision = _derive_risk_decision(risk, previous, accepted_until=accepted_until)
     if decision == RiskAssessmentDecision.ACCEPTANCE:
         # Only granting or changing an acceptance is the owner's; other edits carry it forward.
         if actor.pk != risk.owner_id:
@@ -272,7 +283,100 @@ def record_risk_snapshot(
         # Nobody chases a closed risk's current referral; its return can still be recorded.
         for referral in risk.referrals.filter(outcome="PENDING"):
             finish_task(referral, cancelled=True, actor=actor)
+    _sync_acceptance_decision(risk, actor, previous=previous, reopened_by=history if reopened else None)
     return history
+
+
+def acceptance_awaits_decision(risk: GovernanceRisk) -> bool:
+    """An acceptance above appetite waits for a risk manager other than the owner (second line).
+
+    When the external decision is required (flagged, or at the escalation threshold) it decides
+    instead, so the second line is not asked as well.
+    """
+    policy = RiskPolicy.current()
+    return bool(
+        risk.response == RiskResponse.ACCEPT
+        and risk.status != RiskStatus.CLOSED
+        and policy
+        and policy.appetite_limit < risk.residual_score < policy.escalation_threshold
+        and not risk.external_decision_required
+        and not risk.acceptance_approved_at
+    )
+
+
+def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened_by) -> None:
+    """Keep the second-line decision task open while the acceptance awaits it.
+
+    ``reopened_by`` is the assessment that asked for a new decision: the deciders hear of it.
+    """
+    from governance.services.grc_work import finish_task, pending_task
+
+    if not acceptance_awaits_decision(risk):
+        # Only an earlier acceptance can have left the task open.
+        if previous is not None and previous.response == RiskResponse.ACCEPT:
+            finish_task(risk, cancelled=True, actor=actor)
+        return
+    url = reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-acceptance-decision"
+    title = format_lazy(gettext_lazy("Approve risk acceptance above appetite: {value0}"), value0=risk.code)
+    pending_task(
+        risk,
+        required_capability=action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "update")[0],
+        unit_id=risk.unit_id,
+        kind="REVIEW",
+        title=title,
+        url=url,
+    )
+    if reopened_by is None:
+        return
+    for user in reviewer_queryset(
+        roles=RISK_WRITE_ROLES, unit_id=risk.unit_id, exclude_user_ids=[risk.owner_id]
+    ):
+        if can_manage_risk(user, risk):
+            notify(
+                user,
+                key=f"risk-acceptance:{risk.pk}:{reopened_by.pk}:{user.pk}",
+                title=title,
+                message=gettext_lazy(
+                    "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
+                ),
+                link=url,
+                severity=NotificationSeverity.WARNING,
+                actor=actor,
+            )
+
+
+@transaction.atomic
+def approve_risk_acceptance(risk: GovernanceRisk, actor) -> GovernanceRisk:
+    from governance.services.grc_work import finish_task
+    from work.project_services import lock_graph
+
+    # Graph before risk, as transition_task does: the approval closes the decision task.
+    lock_graph()
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+    _ensure_risk_manager(actor, risk)
+    if actor.pk == risk.owner_id:
+        raise ValidationError(
+            gettext("The acceptance must be approved by a risk manager other than the owner.")
+        )
+    if not acceptance_awaits_decision(risk):
+        raise ValidationError(gettext("This risk acceptance does not await approval."))
+    risk.acceptance_approved_by, risk.acceptance_approved_at = actor, timezone.now()
+    risk.save(update_fields=["acceptance_approved_by", "acceptance_approved_at", "updated_at"])
+    finish_task(risk, actor=actor)
+    record_transition(
+        risk, actor, "RISK_ACCEPTANCE_APPROVED", metadata={"residual_score": risk.residual_score}
+    )
+    notify(
+        risk.owner,
+        key=f"risk-acceptance-approved:{risk.pk}:{risk.acceptance_approved_at.isoformat()}",
+        title=format_lazy(gettext_lazy("Risk acceptance approved: {value0}"), value0=risk.code),
+        message=gettext_lazy(
+            "The acceptance above the risk appetite was approved. The risk can move to monitoring."
+        ),
+        link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
+        actor=actor,
+    )
+    return risk
 
 
 @transaction.atomic
@@ -481,6 +585,7 @@ def risk_next_action(
     *,
     can_act: bool = False,
     show_reference: bool = False,
+    can_decide: bool = False,
 ) -> dict:
     """What the risk owner does next, for the workflow block on the risk page.
 
@@ -489,6 +594,7 @@ def risk_next_action(
     ``can_act`` is for the owner, the only one who may move the treatment on.
     ``show_reference`` follows treatment_issues: risk managers read the gates with their
     protocol; everyone else is told what the treatment waits for.
+    ``can_decide`` is for the other risk managers, who approve an acceptance above appetite.
     """
     from core.forms import person_label
     from core.issues import Issue
@@ -502,6 +608,22 @@ def risk_next_action(
     if pending and not show_reference:
         pending = [awaiting_decision(risk)]
     review = format_date(risk.next_review)
+    if risk.response == RiskResponse.ACCEPT and acceptance_awaits_decision(risk):
+        return {
+            "responsible": gettext("a risk manager other than the owner"),
+            "can_act": can_decide,
+            "action": gettext("Approve the acceptance above the risk appetite"),
+            "step": 3,
+            "pending": [
+                Issue(
+                    gettext(
+                        "The residual risk {value0} is above the appetite: it moves to monitoring once approved."
+                    ).format(value0=risk.residual_score),
+                    url=reverse("management:risk-detail", kwargs={"pk": risk.pk})
+                    + "#risk-acceptance-decision",
+                )
+            ],
+        }
     if risk.response == RiskResponse.ACCEPT:
         latest = risk.assessments.first()
         until = latest.accepted_until if latest and latest.response == RiskResponse.ACCEPT else None

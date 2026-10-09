@@ -43,6 +43,10 @@ const { chromium, expect } = require('@playwright/test');
       await send.locator('[name=sent_on]').fill(s.today);
       await send.locator('[name=expected_on]').fill(s.today);
       await send.getByRole('button',{name:'Register submission',exact:true}).click();
+      // Another risk manager records the return of a treatment the owner sent.
+      await expect(page.getByText('You sent this treatment: another risk manager records its return.',{exact:true})).toBeVisible();
+      await login(s.reportReviewerSession);
+      await page.reload();
       await page.getByText('Register return',{exact:true}).click();
       const ret = page.locator('form').filter({has:page.locator('[name=action][value=return]')});
       await ret.locator('[name=outcome]').selectOption('APPROVED');
@@ -51,6 +55,7 @@ const { chromium, expect } = require('@playwright/test');
       await ret.locator('[name=document]').setInputFiles({name:'decision.pdf',mimeType:'application/pdf',buffer:Buffer.from(s.pdf,'base64')});
       await ret.getByRole('button',{name:'Registration decision received',exact:true}).click();
       await expect(page.getByRole('link',{name:'Download decision',exact:true})).toBeVisible();
+      await login(s.ownerSession);
       await page.goto('/manage/management/grc-reports/create/');
       await expect(page.getByRole('checkbox',{name:'Risk Event',exact:true})).toBeChecked();
       await page.getByRole('button',{name:'Move Up: Risk ID',exact:true}).focus();

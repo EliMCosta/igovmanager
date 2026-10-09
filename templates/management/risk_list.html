@@ -47,7 +47,7 @@
           {% if item.review_overdue %}<span class="text-danger">{{ item.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}
         </td>
         <td data-label="{% translate "Status" %}">
-          <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>{% if item.treatment_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}
+          <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>{% if item.treatment_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if item.response == 'ACCEPT' and risk_policy and item.residual_score > risk_policy.appetite_limit %} <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}
         </td>
       </tr>
       {% empty %}

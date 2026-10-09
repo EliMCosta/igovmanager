@@ -42,7 +42,7 @@
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_decide" name="Record authority response" calledElement="Process_risk-treatment-decide">
-      <bpmn:documentation>Record the returned decision, date and supporting document without discarding the referral history.</bpmn:documentation>
+      <bpmn:documentation>A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>

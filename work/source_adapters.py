@@ -230,6 +230,7 @@ def _grc_source_visible(source_type: str, user, pk) -> bool:
         },
         "governance.risktreatmentreferral": lambda: {"risk__in": visible_risks(user).values("pk")},
         "governance.risktreatmentaction": lambda: {"risk__in": visible_risks(user).values("pk")},
+        "governance.governancerisk": lambda: {"pk__in": visible_risks(user).values("pk")},
     }[source_type]()
     return rows.filter(**scope).exists()
 

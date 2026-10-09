@@ -434,7 +434,8 @@
     "compliance.findingdeadlineextension": "finding-response-review-1",
     "compliance.externalauditdiligenceresponse": "audit-diligence-review-decide",
     "compliance.externalauditdiligenceextension": "audit-diligence-review-decide",
-    "compliance.compliancefinding": "finding-response-correct-1"
+    "compliance.compliancefinding": "finding-response-correct-1",
+    "governance.governancerisk": "risk-assessment-acceptance-1"
   },
   "task_adapters": {
     "governance": "task-execution-prepare-reconcile",
@@ -455,6 +456,7 @@
     "compliance.externalauditdiligenceresponse": "audit-diligence-review-decide",
     "compliance.externalauditdiligenceextension": "audit-diligence-review-decide",
     "compliance.compliancefinding": "finding-response-correct-1",
+    "governance.governancerisk": "risk-assessment-acceptance-1",
     "release": "release-delivery-execute-request"
   },
   "workflow_handlers": {

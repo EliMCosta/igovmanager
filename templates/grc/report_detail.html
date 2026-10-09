@@ -92,6 +92,19 @@
   <p>{% if report.kind == 'RISKS' %}{% translate "No risk included in organizational management by the base date." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}?management_scope=departmental{% endscope_link %}">{% translate "Risks pending inclusion" %}</a>{% endmodule_link %}{% else %}{% translate "No information for the period and filters." %}{% endif %}</p>
   {% endfor %}{% endif %}
 </section>
+{% if suggested_risks %}
+<section class="panel mb-4" id="report-suggested-risks">
+  <h2>{% translate "Suggested for inclusion" %}</h2>
+  <p>{% translate "Departmental risks linked to external audit findings. Include them in the organizational program so this report covers them." %}</p>
+  <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'include' %}{% endscope_link %}">{% csrf_token %}
+    <fieldset>
+      <legend class="sr-only">{% translate "Suggested for inclusion" %}</legend>
+      {% for risk in suggested_risks %}<label class="person-row"><input class="ui-choice" type="checkbox" name="risks" value="{{ risk.pk }}"><span>{{ risk.code }} — {{ risk.title }}</span></label>{% endfor %}
+    </fieldset>
+    <button class="ui-button ui-button-primary mt-2">{% translate "Include selected" %}</button>
+  </form>
+</section>
+{% endif %}
 {% if report.state == 'VALIDATED' and can_prepare %}
 <details class="panel">
   <summary>{% translate "External shipments and returns" %}</summary>

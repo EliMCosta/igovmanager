@@ -14654,7 +14654,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Record acceptance validity and a review before expiration when within tolerance and escalation limits.",
+      "description": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.",
       "purpose": "Record time-bounded acceptance",
       "inputs": "Exposure within acceptance limits",
       "outputs": "Time-bounded risk acceptance",
@@ -14703,7 +14703,7 @@
       "level_label": "Task",
       "parent": "risk-assessment-acceptance",
       "operational_category": "GOVERNANCE",
-      "description": "Record acceptance validity and a review before expiration when within tolerance and escalation limits.",
+      "description": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.",
       "purpose": "Record time-bounded acceptance",
       "inputs": "Exposure within acceptance limits",
       "outputs": "Time-bounded risk acceptance",
@@ -14712,7 +14712,7 @@
       "sources": [
         "governance/services/risks.py#assess_risk"
       ],
-      "instructions": "Record acceptance validity and a review before expiration when within tolerance and escalation limits.",
+      "instructions": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record time-bounded acceptance: Exposure within acceptance limits.",
@@ -15020,7 +15020,8 @@
       "rules": [
         "Treatment, institutional referral and response preserve source evidence and authorized scope.",
         "An external authority decision is recorded in GovTIC; the platform does not make that external decision.",
-        "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. Reminders skip replaced referrals and closed risks."
+        "Sending a new referral or closing the risk marks pending referrals of an earlier treatment as replaced and cancels their follow-up; closing also stops chasing the current referral, whose return can still be recorded. Reminders skip replaced referrals and closed risks.",
+        "A risk report preview suggests departmental risks linked to external audit findings; an organizational risk manager includes the selected ones in the program."
       ],
       "measures": [
         {
@@ -15226,7 +15227,7 @@
       "level_label": "Activity",
       "parent": "risk-treatment",
       "operational_category": "GOVERNANCE",
-      "description": "Record the returned decision, date and supporting document without discarding the referral history.",
+      "description": "A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history.",
       "purpose": "Record authority response",
       "inputs": "External decision and supporting document",
       "outputs": "Recorded authority response",
@@ -15275,7 +15276,7 @@
       "level_label": "Task",
       "parent": "risk-treatment-decide",
       "operational_category": "GOVERNANCE",
-      "description": "Record the returned decision, date and supporting document without discarding the referral history.",
+      "description": "A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history.",
       "purpose": "Record authority response",
       "inputs": "External decision and supporting document",
       "outputs": "Recorded authority response",
@@ -15284,7 +15285,7 @@
       "sources": [
         "governance/services/institutional_risks.py#return_treatment"
       ],
-      "instructions": "Record the returned decision, date and supporting document without discarding the referral history.",
+      "instructions": "A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record authority response: External decision and supporting document.",
@@ -33151,7 +33152,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached.",
+      "description": "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective.",
       "purpose": "Prepare and approve risk policy",
       "actor": "Global governance policy author",
       "trigger": "Risk policy revision requested",
@@ -33244,10 +33245,10 @@
       "level_label": "Task",
       "parent": "risk-assessment-policy",
       "operational_category": "GOVERNANCE",
-      "description": "Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached.",
+      "description": "Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective.",
       "purpose": "Approve a risk-policy version",
       "actor": "Global governance approver",
-      "instructions": "Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached.",
+      "instructions": "Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Risk policy revision requested",

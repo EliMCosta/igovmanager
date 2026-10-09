@@ -50,11 +50,12 @@
     <h3 class="text-base">{{ referral.authority }}{% if can_record %} · {{ referral.reference }}{% endif %}</h3>
     <p>{{ referral.get_outcome_display }} {% translate "· sent in" %} {{ referral.sent_on|date:"SHORT_DATE_FORMAT" }} {% translate "· expected return" %} {{ referral.expected_on|date:"SHORT_DATE_FORMAT" }}{% if referral.decided_on %} {% translate "· decided on" %} {{ referral.decided_on|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
     {% if can_record %}<p class="detail-prose">{{ referral.notes }}</p>
-    {% if referral.sent_document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}?direction=SENT{% endscope_link %}">{% translate "Document sent" %}</a>{% endmodule_link %} {% endif %}{% if referral.document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}{% endscope_link %}">{% translate "Download decision" %}</a>{% endmodule_link %}{% endif %}{% if referral.outcome == 'PENDING' and can_record %}
+    {% if referral.sent_document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}?direction=SENT{% endscope_link %}">{% translate "Document sent" %}</a>{% endmodule_link %} {% endif %}{% if referral.document %}{% module_link "management:risk-referral-download" %}<a href="{% scope_link %}{% url 'management:risk-referral-download' referral.pk %}{% endscope_link %}">{% translate "Download decision" %}</a>{% endmodule_link %}{% endif %}{% if referral.outcome == 'PENDING' and can_record %}{% if referral.recorded_by_id == request.user.pk %}
+    <p class="ui-hint">{% translate "You sent this treatment: another risk manager records its return." %}</p>{% else %}
     <details id="referral-return-{{ referral.pk }}"{% if return_open == referral.pk|stringformat:"s" %} open{% endif %}>
       <summary>{% translate "Register return" %}</summary>
       <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="referral" value="{{ referral.pk }}">{% include "management/_form_fields.html" with form=return_form %}<button class="ui-button ui-button-primary">{% translate "Registration decision received" %}</button></form>
-    </details>
+    </details>{% endif %}
     {% endif %}{% endif %}
   </article>
   {% empty %}{% include "management/_empty_state.html" with title=_("No registered referrals.") variant="compact" %}{% endfor %}

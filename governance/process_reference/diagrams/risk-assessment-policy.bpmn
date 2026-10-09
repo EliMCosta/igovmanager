@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare and approve risk policy" processRef="Process_risk-assessment-policy" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-policy" isExecutable="false">
-    <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached.</bpmn:documentation>
+    <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Global governance policy author">
         <bpmn:flowNodeRef>Activity_risk_assessment_policy_prepare</bpmn:flowNodeRef>
@@ -21,7 +21,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_risk_assessment_policy_approve" name="Approve a risk-policy version">
-      <bpmn:documentation>Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached.</bpmn:documentation>
+      <bpmn:documentation>Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

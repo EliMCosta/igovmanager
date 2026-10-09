@@ -415,3 +415,95 @@ def test_risk_detail_hides_refer_button_without_planning_access(client, unit, us
     assert b'class="workflow-stepper"' in response.content
     # A next action without pending items must not render the dict's own items().
     assert b"(&#x27;action&#x27;" not in response.content
+
+
+@pytest.mark.django_db
+def test_policy_author_cannot_approve_it(client, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
+    draft = RiskPolicy.objects.create(version=2, created_by=author)
+
+    with pytest.raises(ValidationError, match="other than its author"):
+        approve_risk_policy(draft, author)
+    client.force_login(author)
+    page = client.get(reverse("management:risk-policy-list")).text
+    assert reverse("management:risk-policy-approve", args=[draft.pk]) not in page
+    assert "Another governance manager approves the policy you drafted." in page
+    approve_risk_policy(draft, user_factory(role=Role.GOVERNANCE_MANAGER, unit=None))
+
+
+def _accepted_above_appetite(unit, owner):
+    # Residual 9: above the appetite (6), within tolerance and below the escalation threshold (12).
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=3, residual_impact=3)
+    record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Treating costs more.",
+        accepted_until=timezone.localdate() + timedelta(days=90),
+    )
+    return risk
+
+
+@pytest.mark.django_db
+def test_acceptance_above_appetite_waits_for_another_risk_manager(client, unit, user_factory):
+    from core.models import Notification
+    from governance.services.risks import risk_next_action
+    from work.models import Task
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+
+    action = risk_next_action(risk, can_act=True)
+    assert action["action"] == "Approve the acceptance above the risk appetite"
+    assert action["can_act"] is False
+    task = Task.objects.get(source_key=f"governance.governancerisk:{risk.pk}:grc-pending")
+    assert task.assignee_id is None and task.required_capability_id == "governance.strategy.update"
+    assert Notification.objects.filter(recipient=manager, dedup_key__startswith="risk-acceptance:").exists()
+    assert not Notification.objects.filter(recipient=owner, dedup_key__startswith="risk-acceptance:").exists()
+    risk.status = RiskStatus.MONITORING
+    risk.save()
+    with pytest.raises(ValidationError, match="Another risk manager must approve"):
+        record_risk_snapshot(risk, owner, rationale="Monitor it.")
+
+    client.force_login(manager)
+    detail = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert detail.context["next_action"]["can_act"] is True
+    assert "Above appetite" in detail.text and "Approve acceptance" in detail.text
+    assert "Above appetite" in client.get(reverse("management:risk-list")).text
+    response = client.post(reverse("management:risk-acceptance-approve", args=[risk.pk]))
+    assert response.status_code == 302
+    risk.refresh_from_db()
+    task.refresh_from_db()
+    assert risk.acceptance_approved_by == manager and task.status == "DONE"
+    assert record_risk_snapshot(risk, owner, rationale="Monitor it.").status == RiskStatus.MONITORING
+
+
+@pytest.mark.django_db
+def test_risk_owner_cannot_approve_their_own_acceptance_above_appetite(client, unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+
+    with pytest.raises(ValidationError, match="other than the owner"):
+        approve_risk_acceptance(risk, owner)
+    client.force_login(owner)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert "Waiting for a risk manager other than the owner" in page
+    assert reverse("management:risk-acceptance-approve", args=[risk.pk]) not in page
+
+
+@pytest.mark.django_db
+def test_changing_the_accepted_residual_reopens_the_second_line_decision(unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance, assess_risk
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    approve_risk_acceptance(risk, manager)
+
+    assess_risk(risk, owner, rationale="New threat data.", residual_probability=4, residual_impact=2)
+    risk.refresh_from_db()
+    assert risk.acceptance_approved_by is None
+    with pytest.raises(ValidationError, match="Another risk manager must approve"):
+        assess_risk(risk, owner, rationale="Monitor it.", status=RiskStatus.MONITORING)

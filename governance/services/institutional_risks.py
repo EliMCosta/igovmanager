@@ -161,6 +161,17 @@ def institutionalize(risk, actor, *, finding=None):
     return risk
 
 
+def inclusion_suggestions(user):
+    """Departmental risks an external audit finding points at: candidates for the organizational program."""
+    return (
+        visible_risks(user)
+        .filter(program__isnull=True, compliance_findings__external_report__isnull=False)
+        .exclude(status="CLOSED")
+        .distinct()
+        .order_by("code")
+    )
+
+
 def treatment_payload(risk):
     return {
         "response": risk.response,
@@ -327,6 +338,10 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
     _ensure_risk_manager(actor, referral.risk)
     if referral.outcome != "PENDING" or outcome not in {"APPROVED", "RETURNED", "REJECTED"}:
         raise ValidationError(gettext("Unavailable return or invalid result."))
+    if referral.recorded_by_id == actor.pk:
+        raise ValidationError(
+            gettext("The return must be recorded by someone other than the person who sent the treatment.")
+        )
     if not notes.strip() or decided_on is None or not referral.sent_on <= decided_on <= timezone.localdate():
         raise ValidationError(gettext("Inform guidance and valid date of decision."))
     if outcome == "APPROVED" and not document:
@@ -445,6 +460,15 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
     changed_state = previous is None or previous.status != risk.status
     if changed_state and risk.status in {"TREATING", "MONITORING", "CLOSED"}:
         require_treatment(risk)
+    if changed_state and risk.status == "MONITORING":
+        from governance.services.risks import acceptance_awaits_decision
+
+        if acceptance_awaits_decision(risk):
+            raise ValidationError(
+                gettext(
+                    "Another risk manager must approve this acceptance above the risk appetite before the risk moves to monitoring."
+                )
+            )
     if risk.status == "CLOSED" and changed_state:
         if risk.treatment_actions.exclude(task__status__in=["DONE", "CANCELLED"]).exists():
             raise ValidationError(gettext("Complete all mitigation actions before closing the risk."))

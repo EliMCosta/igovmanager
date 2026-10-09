@@ -44819,8 +44819,8 @@ msgid "Likelihood, impact and response assessment. Verify the resulting source r
 msgstr "Avaliação de probabilidade, impacto e resposta. Verifique o registro de origem resultante e sua evidência registrada."
 
 msgctxt "process reference"
-msgid "Record acceptance validity and a review before expiration when within tolerance and escalation limits."
-msgstr "Registre a vigência da aceitação e uma revisão antes do vencimento quando dentro da tolerância e dos limites de escalonamento."
+msgid "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring."
+msgstr "Registre a vigência da aceitação e uma revisão antes do vencimento dentro da tolerância e dos limites de escalonamento; acima do apetite, outro gestor de riscos a aprova antes do monitoramento."
 
 msgctxt "process reference"
 msgid "Exposure within acceptance limits"
@@ -45011,8 +45011,8 @@ msgid "Referral protocol and response deadline. Verify the resulting source reco
 msgstr "Protocolo do encaminhamento e prazo de resposta. Verifique o registro de origem resultante e sua evidência registrada."
 
 msgctxt "process reference"
-msgid "Record the returned decision, date and supporting document without discarding the referral history."
-msgstr "Registre a decisão recebida, a data e o documento de apoio sem descartar o histórico do encaminhamento."
+msgid "A risk manager other than the sender records the returned decision, date and supporting document without discarding the referral history."
+msgstr "Um gestor de riscos que não seja quem enviou registra a decisão recebida, a data e o documento de apoio sem descartar o histórico do encaminhamento."
 
 msgctxt "process reference"
 msgid "External decision and supporting document"
@@ -51715,8 +51715,8 @@ msgid "REVOKED status, decision actor, notes, timestamp and REVOKE transition."
 msgstr "Estado REVOKED, ator da decisão, notas, data e hora e transição REVOKE."
 
 msgctxt "process reference"
-msgid "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached."
-msgstr "Criar ou revisar uma política em rascunho com limites de classificação, apetite, tolerância, limites de escalonamento, data de vigência e data de revisão. Políticas aprovadas e substituídas são imutáveis; preparar um novo rascunho para regras alteradas. Aprovar o rascunho completo sob autoridade de governança global. O serviço marca as políticas aprovadas anteriores como substituídas e preserva o evento de auditoria da aprovação. As avaliações de risco usam a política aprovada assim que sua data de vigência é atingida."
+msgid "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective."
+msgstr "Criar ou revisar uma política em rascunho com limites de classificação, apetite, tolerância, limites de escalonamento, data de vigência e data de revisão. Políticas aprovadas e substituídas são imutáveis; preparar um novo rascunho para regras alteradas. Alguém que não seja o autor aprova o rascunho completo sob autoridade de governança global; as políticas aprovadas anteriores passam a substituídas e as avaliações a usam a partir da vigência."
 
 msgctxt "process reference"
 msgid "Risk thresholds, appetite, tolerance and validity"
@@ -51755,8 +51755,8 @@ msgid "Approve a risk-policy version"
 msgstr "Aprovar uma versão de política de risco"
 
 msgctxt "process reference"
-msgid "Approve the complete draft under global governance authority. The service marks earlier approved policies superseded and preserves the approval audit event. Risk assessments use the approved policy once its effective date is reached."
-msgstr "Aprovar o rascunho completo sob autoridade de governança global. O serviço marca as políticas aprovadas anteriores como substituídas e preserva o evento de auditoria da aprovação. As avaliações de risco usam a política aprovada assim que sua data de vigência é atingida."
+msgid "Someone other than its author approves the complete draft under global governance authority; earlier approved policies become superseded and assessments use it once effective."
+msgstr "Alguém que não seja o autor aprova o rascunho completo sob autoridade de governança global; as políticas aprovadas anteriores passam a substituídas e as avaliações a usam a partir da vigência."
 
 msgctxt "process reference"
 msgid "Complete draft risk-policy version"
@@ -52971,3 +52971,94 @@ msgstr "Conformidade → Relatórios"
 
 msgid "RTA requested. The file will be available in Compliance reports."
 msgstr "RTA solicitado. O arquivo estará disponível em Relatórios de conformidade."
+
+msgctxt "process reference"
+msgid "A risk report preview suggests departmental risks linked to external audit findings; an organizational risk manager includes the selected ones in the program."
+msgstr "A prévia do relatório de riscos sugere riscos departamentais vinculados a achados de auditoria externa; um gestor de riscos organizacional inclui os selecionados no programa."
+
+msgid "The risk policy must be approved by someone other than its author."
+msgstr "A política de riscos deve ser aprovada por alguém que não seja o autor."
+
+#, python-brace-format
+msgid "Approve risk acceptance above appetite: {value0}"
+msgstr "Aprovar aceitação de risco acima do apetite: {value0}"
+
+msgid "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
+msgstr "O responsável aceitou o risco acima do apetite a risco. Um gestor de riscos que não seja o responsável aprova a aceitação antes de o risco passar para monitoramento."
+
+msgid "The acceptance must be approved by a risk manager other than the owner."
+msgstr "A aceitação deve ser aprovada por um gestor de riscos que não seja o responsável."
+
+msgid "This risk acceptance does not await approval."
+msgstr "Esta aceitação de risco não aguarda aprovação."
+
+#, python-brace-format
+msgid "Risk acceptance approved: {value0}"
+msgstr "Aceitação de risco aprovada: {value0}"
+
+msgid "The acceptance above the risk appetite was approved. The risk can move to monitoring."
+msgstr "A aceitação acima do apetite a risco foi aprovada. O risco pode passar para monitoramento."
+
+msgid "a risk manager other than the owner"
+msgstr "um gestor de riscos que não seja o responsável"
+
+msgid "Approve the acceptance above the risk appetite"
+msgstr "Aprovar a aceitação acima do apetite a risco"
+
+#, python-brace-format
+msgid "The residual risk {value0} is above the appetite: it moves to monitoring once approved."
+msgstr "O risco residual {value0} está acima do apetite: passa para monitoramento depois de aprovado."
+
+msgid "Another risk manager must approve this acceptance above the risk appetite before the risk moves to monitoring."
+msgstr "Outro gestor de riscos deve aprovar esta aceitação acima do apetite a risco antes de o risco passar para monitoramento."
+
+msgid "The return must be recorded by someone other than the person who sent the treatment."
+msgstr "O retorno deve ser registrado por alguém que não seja quem enviou o tratamento."
+
+msgid "Risk acceptance approved."
+msgstr "Aceitação de risco aprovada."
+
+msgid "Approve risk acceptance"
+msgstr "Aprovar aceitação de risco"
+
+msgid "Acceptance approved by"
+msgstr "Aceitação aprovada por"
+
+msgid "Acceptance approved at"
+msgstr "Aceitação aprovada em"
+
+msgid "Above appetite"
+msgstr "Acima do apetite"
+
+msgid "Acceptance above appetite"
+msgstr "Aceitação acima do apetite"
+
+msgid "The owner accepted this risk above the risk appetite. Approve the acceptance, or ask the owner to treat the risk instead."
+msgstr "O responsável aceitou este risco acima do apetite a risco. Aprove a aceitação ou peça ao responsável que trate o risco."
+
+msgid "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring."
+msgstr "Aprovar esta aceitação acima do apetite a risco? O responsável poderá então passar o risco para monitoramento."
+
+msgid "Approve acceptance"
+msgstr "Aprovar aceitação"
+
+msgid "Another governance manager approves the policy you drafted."
+msgstr "Outro gestor de governança aprova a política que você redigiu."
+
+msgid "You sent this treatment: another risk manager records its return."
+msgstr "Você enviou este tratamento: outro gestor de riscos registra o retorno."
+
+msgid "Suggested for inclusion"
+msgstr "Sugeridos para inclusão"
+
+msgid "Departmental risks linked to external audit findings. Include them in the organizational program so this report covers them."
+msgstr "Riscos departamentais vinculados a achados de auditoria externa. Inclua-os no programa organizacional para que este relatório os abranja."
+
+msgid "Include selected"
+msgstr "Incluir selecionados"
+
+#, python-brace-format
+msgid "{value0} risk included in the organizational program."
+msgid_plural "{value0} risks included in the organizational program."
+msgstr[0] "{value0} risco incluído no programa organizacional."
+msgstr[1] "{value0} riscos incluídos no programa organizacional."

@@ -31,6 +31,12 @@ catalog_factory = compliance_cases.catalog_factory
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture
+def second_manager(user_factory):
+    """Records external returns: whoever sent a treatment does not record its return."""
+    return user_factory(role=Role.GOVERNANCE_MANAGER)
+
+
 def test_mcr_admission_is_atomic_and_idempotent(grc_case):
     a = failed_assessment(grc_case)
     owner, reviewer, baseline, test, risk = grc_case
@@ -95,14 +101,16 @@ def test_partial_procedure_edits_preserve_draft_content(grc_case, client, return
 
 
 @pytest.mark.parametrize("channel", ["web", "api"])
-def test_external_return_requires_date(grc_case, client, channel):
+def test_external_return_requires_date(grc_case, client, channel, second_manager):
     owner, _, _, _, risk = grc_case
     referral = risks.send_treatment(
         risk, owner, authority="Governance committee", reference="SEI-DATA", expected_on=timezone.localdate()
     )
     with pytest.raises(ValidationError, match="valid date"):
-        risks.return_treatment(referral, owner, outcome="RETURNED", decided_on=None, notes="Review treatment")
-    client.force_login(owner)
+        risks.return_treatment(
+            referral, second_manager, outcome="RETURNED", decided_on=None, notes="Review treatment"
+        )
+    client.force_login(second_manager)
     payload = {"outcome": "RETURNED", "notes": "Review treatment"}
     if channel == "web":
         response = client.post(
@@ -179,7 +187,7 @@ def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, de
         assert item.action.owner == owner
 
 
-def test_external_decision_is_required_for_current_treatment(grc_case):
+def test_external_decision_is_required_for_current_treatment(grc_case, second_manager):
     owner, reviewer, baseline, test, risk = grc_case
     risk.external_decision_required = True
     risk.save()
@@ -194,9 +202,9 @@ def test_external_decision_is_required_for_current_treatment(grc_case):
         expected_on=today + timedelta(days=15),
     )
     with pytest.raises(ValidationError):
-        risks.return_treatment(ref, owner, outcome="APPROVED", decided_on=today, notes="Authorized")
+        risks.return_treatment(ref, second_manager, outcome="APPROVED", decided_on=today, notes="Authorized")
     risks.return_treatment(
-        ref, owner, outcome="APPROVED", decided_on=today, notes="Authorized", document=pdf_upload()
+        ref, second_manager, outcome="APPROVED", decided_on=today, notes="Authorized", document=pdf_upload()
     )
     risks.require_treatment(risk)
     risk.treatment_plan = "Changed scope"
@@ -355,7 +363,7 @@ def test_performance_report_without_planning(grc_case, unit):
     assert reports.build_snapshot(report)["rows"] == []
 
 
-def test_task_gates_follow_the_submitted_treatment(grc_case):
+def test_task_gates_follow_the_submitted_treatment(grc_case, second_manager):
     from work.services import transition_task
 
     owner, _, _, _, risk = grc_case
@@ -377,7 +385,7 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
     )
     risks.return_treatment(
         ref,
-        owner,
+        second_manager,
         outcome="APPROVED",
         decided_on=timezone.localdate(),
         notes="Authorized",
@@ -394,7 +402,9 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
         transition_task(task=task, actor=owner, action="done")
 
 
-def test_treatment_gate_names_the_missing_step_on_the_risk_and_treatment_pages(grc_case, client):
+def test_treatment_gate_names_the_missing_step_on_the_risk_and_treatment_pages(
+    grc_case, client, second_manager
+):
     from governance.services.risks import risk_next_action
 
     owner, _, _, _, risk = grc_case
@@ -418,7 +428,12 @@ def test_treatment_gate_names_the_missing_step_on_the_risk_and_treatment_pages(g
     )
     assert gate()[0] == "treatment-referrals" and "protocol P-77" in gate()[1]
     risks.return_treatment(
-        ref, owner, outcome="APPROVED", decided_on=timezone.localdate(), notes="Ok", document=pdf_upload()
+        ref,
+        second_manager,
+        outcome="APPROVED",
+        decided_on=timezone.localdate(),
+        notes="Ok",
+        document=pdf_upload(),
     )
     assert risks.treatment_issues(risk) == []
     risks.add_treatment_task(
@@ -648,8 +663,8 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
 
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
-def test_mitigation_actions_lock_the_task_graph_first(grc_case):
-    from governance.services.risks import assess_risk
+def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
+    from governance.services.risks import approve_risk_acceptance, assess_risk
     from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
 
     # transition_task locks the graph, then the task, then its risk: any other order deadlocks.
@@ -674,13 +689,25 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case):
     risk.save()
     with advisory_lock_before_rows("governance_risktreatmentreferral", GRAPH_LOCK):
         second = risks.send_treatment(risk, owner, authority="Committee", reference="P-2", expected_on=today)
-        risks.return_treatment(second, owner, outcome="RETURNED", decided_on=today, notes="Adjust")
+        risks.return_treatment(second, second_manager, outcome="RETURNED", decided_on=today, notes="Adjust")
     with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
         assess_risk(risk, owner, rationale="Lower impact after the actions.", residual_impact=2)
+    # Accepting above appetite opens the second-line task; its approval closes it, graph first.
+    with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
+        assess_risk(
+            risk,
+            owner,
+            rationale="Treating costs more.",
+            response="ACCEPT",
+            residual_probability=3,
+            residual_impact=3,
+            accepted_until=today + timedelta(days=30),
+        )
+        approve_risk_acceptance(risk, second_manager)
 
 
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(
-    grc_case, other_unit, user_factory, client
+    grc_case, other_unit, user_factory, client, second_manager
 ):
     from compliance.models import ComplianceFinding
     from compliance.services.findings import set_finding_risks
@@ -748,7 +775,7 @@ def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     assert "protocol RESTRITO" in client.get(reverse("management:risk-treatment", args=[risk.pk])).text
     risks.return_treatment(
         ref,
-        owner,
+        second_manager,
         outcome="APPROVED",
         decided_on=timezone.localdate(),
         notes="Restricted guidance",
@@ -1140,7 +1167,7 @@ def test_validated_report_reaches_the_third_line_but_its_draft_does_not(
 
 
 def test_restricted_referrals_are_listed_without_protocol_or_documents(
-    grc_case, user_factory, client, tmp_path, settings
+    grc_case, user_factory, client, tmp_path, settings, second_manager
 ):
     settings.MEDIA_ROOT = tmp_path
     owner, *_, risk = grc_case
@@ -1155,7 +1182,7 @@ def test_restricted_referrals_are_listed_without_protocol_or_documents(
     )
     risks.return_treatment(
         referral,
-        owner,
+        second_manager,
         outcome="APPROVED",
         decided_on=timezone.localdate(),
         notes="Restricted guidance",
@@ -1198,12 +1225,14 @@ def test_validated_report_with_decision_references_stays_with_who_prepares_it(gr
     assert client.get(reverse("management:grc-report-detail", args=[restricted.pk])).status_code == 200
 
 
-def test_approval_without_its_pdf_is_flagged_on_the_document_of_the_reopened_referral(grc_case, client):
+def test_approval_without_its_pdf_is_flagged_on_the_document_of_the_reopened_referral(
+    grc_case, client, second_manager
+):
     owner, *_, risk = grc_case
     referral = risks.send_treatment(
         risk, owner, authority="Governance committee", reference="P-14", expected_on=timezone.localdate()
     )
-    client.force_login(owner)
+    client.force_login(second_manager)
     response = client.post(
         reverse("management:risk-treatment", args=[risk.pk]),
         {
@@ -1248,7 +1277,7 @@ def test_resending_or_closing_replaces_pending_referrals_of_an_earlier_treatment
     assert second.outcome == "SUPERSEDED"
 
 
-def test_closing_a_risk_stops_chasing_its_pending_referral(grc_case, client):
+def test_closing_a_risk_stops_chasing_its_pending_referral(grc_case, client, second_manager):
     from governance.models import GovernanceRisk
     from governance.services.risks import record_risk_snapshot
     from work.models import Task, TaskStatus
@@ -1265,7 +1294,7 @@ def test_closing_a_risk_stops_chasing_its_pending_referral(grc_case, client):
     followup.refresh_from_db()
     referral.refresh_from_db()
     assert followup.status == TaskStatus.CANCELLED and referral.outcome == "PENDING"
-    client.force_login(owner)
+    client.force_login(second_manager)
     assert "Register return" in client.get(reverse("management:risk-treatment", args=[risk.pk])).text
 
 
@@ -1310,3 +1339,81 @@ def test_closed_risk_offers_no_mitigation_or_demand_but_can_be_reopened(grc_case
     # Editing reopens a risk that re-emerges.
     assert edit in page and "Register as a demand" not in page
     assert "Add mitigation action" not in client.get(treatment).text
+
+
+def test_external_return_is_recorded_by_someone_other_than_the_sender(grc_case, user_factory, client):
+    owner, *_, risk = grc_case
+    today = timezone.localdate()
+    referral = risks.send_treatment(risk, owner, authority="Committee", reference="P-SOD", expected_on=today)
+
+    with pytest.raises(ValidationError, match="other than the person who sent"):
+        risks.return_treatment(referral, owner, outcome="RETURNED", decided_on=today, notes="Adjust")
+    treatment = reverse("management:risk-treatment", args=[risk.pk])
+    client.force_login(owner)
+    page = client.get(treatment).text
+    assert f'id="referral-return-{referral.pk}"' not in page
+    assert "You sent this treatment: another risk manager records its return." in page
+    other = user_factory(role=Role.GOVERNANCE_MANAGER)
+    client.force_login(other)
+    assert f'id="referral-return-{referral.pk}"' in client.get(treatment).text
+    assert (
+        risks.return_treatment(
+            referral, other, outcome="RETURNED", decided_on=today, notes="Adjust"
+        ).returned_by
+        == other
+    )
+
+
+def _external_finding(program, actor):
+    from compliance.models import ComplianceFinding, ExternalAuditEngagement, ExternalAuditReport
+
+    today = timezone.localdate()
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="EXT",
+        title="External audit",
+        audit_firm="Audit firm",
+        scope="Controls",
+        starts_on=today,
+        registered_by=actor,
+    )
+    report = ExternalAuditReport.objects.create(
+        engagement=engagement,
+        program=program,
+        reference="REL-EXT",
+        title="Audit report",
+        issuer="Audit firm",
+        issued_on=today,
+        received_on=today,
+        response_due_date=today,
+        file="external.pdf",
+        original_name="external.pdf",
+        mime_type="application/pdf",
+        size=1,
+        sha256="a" * 64,
+        registered_by=actor,
+    )
+    return ComplianceFinding.objects.create(
+        program=program, external_report=report, title="External finding", description="Failure"
+    )
+
+
+def test_report_preview_suggests_risks_named_by_external_audit_findings(grc_case, client, unit):
+    owner, _, baseline, _, _ = grc_case
+    report = report_for(grc_case)
+    named = create_risk(unit, owner, code="R-EXT")
+    create_risk(unit, owner, code="R-PLAIN")
+    _external_finding(baseline.program, owner).risks.add(named)
+    detail = reverse("management:grc-report-detail", args=[report.pk])
+
+    client.force_login(owner)
+    page = client.get(detail)
+    assert [risk.code for risk in page.context["suggested_risks"]] == ["R-EXT"]
+    assert "Suggested for inclusion" in page.text and "Include selected" in page.text
+    response = client.post(
+        reverse("management:grc-report-action", args=[report.pk, "include"]), {"risks": [str(named.pk)]}
+    )
+    assert response.status_code == 302
+    named.refresh_from_db()
+    assert named.program_id and named.institutional_id in client.get(detail).text
+    assert not client.get(detail).context["suggested_risks"]

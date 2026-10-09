@@ -713,6 +713,13 @@ urlpatterns = [
         label=gettext_lazy("Include in organizational program"),
     ),
     nav_path(
+        "management/risks/<uuid:pk>/acceptance/approve/",
+        risks.risk_acceptance_approve,
+        name="risk-acceptance-approve",
+        item="risks",
+        label=gettext_lazy("Approve risk acceptance"),
+    ),
+    nav_path(
         "management/risks/<uuid:pk>/treatment/",
         grc_views.risk_treatment,
         name="risk-treatment",

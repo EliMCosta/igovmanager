@@ -7,7 +7,8 @@
     <h1>{{ risk.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>{% if risk.treatment_overdue %}
-      <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}
+      <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if risk.response == 'ACCEPT' and risk_policy and risk.residual_score > risk_policy.appetite_limit %}
+      <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ risk.owner.get_full_name|default:risk.owner.username|initials }}</span>{{ risk.owner.get_full_name|default:risk.owner.username }}</span>
       <span class="ui-chip">{{ risk.unit }}</span>
     </div>
@@ -21,6 +22,13 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_workflow_next_action.html" with steps=workflow_steps %}
+{% if can_decide_acceptance %}
+<section class="panel mb-4" id="risk-acceptance-decision">
+  <h2>{% translate "Acceptance above appetite" %}</h2>
+  <p>{% translate "The owner accepted this risk above the risk appetite. Approve the acceptance, or ask the owner to treat the risk instead." %}</p>
+  {% module_link "management:risk-acceptance-approve" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-approve' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring." %}">{% translate "Approve acceptance" %}</button></form>{% endmodule_link %}
+</section>
+{% endif %}
 {% include "management/_risk_planning.html" %}
 
 {% if risk.response == 'ACCEPT' and not risk_posture.exposure.acceptance_valid %}
@@ -57,7 +65,8 @@
       <div class="panel-heading"><h2>{% translate "Responsibility and treatment" %}</h2></div>
       <dl class="detail-grid">
         <div><dt>{% translate "Owner" %}</dt><dd>{{ risk.owner.get_full_name|default:risk.owner.username }}</dd></div>
-        <div><dt>{% translate "Response" %}</dt><dd>{{ risk.get_response_display }}</dd></div>
+        <div><dt>{% translate "Response" %}</dt><dd>{{ risk.get_response_display }}</dd></div>{% if risk.response == 'ACCEPT' and risk.acceptance_approved_by %}
+        <div><dt>{% translate "Acceptance approved by" %}</dt><dd>{{ risk.acceptance_approved_by|person_label }} · {{ risk.acceptance_approved_at|date:"SHORT_DATE_FORMAT" }}</dd></div>{% endif %}
         <div>
           <dt>{% translate "Duration of treatment" %}</dt>
           <dd>{{ risk.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd>

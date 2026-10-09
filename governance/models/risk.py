@@ -316,6 +316,20 @@ class GovernanceRisk(TimeStampedUUIDModel):
         default=RiskStatus.OPEN,
         verbose_name=gettext_lazy("Status"),
     )
+    # A second risk manager's approval of an acceptance above appetite; a new acceptance or
+    # residual clears it (governance.services.risks.record_risk_snapshot).
+    acceptance_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="approved_risk_acceptances",
+        verbose_name=gettext_lazy("Acceptance approved by"),
+    )
+    acceptance_approved_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Acceptance approved at")
+    )
     services = models.ManyToManyField(
         Service, blank=True, related_name="risks", verbose_name=gettext_lazy("Services")
     )

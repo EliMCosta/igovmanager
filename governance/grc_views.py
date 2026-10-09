@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE
@@ -333,6 +333,12 @@ def report_detail(request, pk):
             "can_prepare": can_prepare,
             "can_reassign": reports.can_reassign_report(request.user, item),
             "correspondence_form": CorrespondenceForm(actor=request.user),
+            # Risks an external audit points at, offered to who may include them while the preview is live.
+            "suggested_risks": risks.inclusion_suggestions(request.user)
+            if item.kind == "RISKS"
+            and item.state in {"DRAFT", "RETURNED"}
+            and risks.central_manager(request.user)
+            else [],
             "next_action": reports.report_next_action(item, request.user),
             "workflow_steps": reports.REPORT_STEPS,
         },
@@ -353,6 +359,21 @@ def report_action(request, pk, action):
         elif action in {"approve", "return"}:
             reports.review_report(
                 item, request.user, approve=action == "approve", notes=request.POST.get("notes", "")
+            )
+        elif action == "include":
+            # The same check as including one risk from its page (institutionalize).
+            if not risks.central_manager(request.user):
+                raise PermissionDenied
+            selected = risks.inclusion_suggestions(request.user).filter(pk__in=request.POST.getlist("risks"))
+            with transaction.atomic():
+                included = [risks.institutionalize(risk, request.user) for risk in selected]
+            messages.success(
+                request,
+                ngettext(
+                    "{value0} risk included in the organizational program.",
+                    "{value0} risks included in the organizational program.",
+                    len(included),
+                ).format(value0=len(included)),
             )
         elif action == "revise":
             new = reports.revise_report(item, request.user)
