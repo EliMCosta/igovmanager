@@ -30,7 +30,7 @@
 <section class="panel mb-4">
   <h2 class="text-base">{% translate "Assessment log" %}</h2>
   <p>{% translate "The finding records what an assessment found and stays linked to its source. It has no completion, closing or reopening stages." %}</p>
-  <p class="detail-prose">{% translate "Create or link the risks the finding exposes; assessing and treating them belongs to risk management." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Risk register" %}</a>{% endmodule_link %}</p>
+  {% if not settled %}<p class="detail-prose">{% translate "Create or link the risks the finding exposes; assessing and treating them belongs to risk management." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Risk register" %}</a>{% endmodule_link %}</p>{% endif %}
   <p class="detail-prose">{% translate "A new assessment of the control, in another cycle or campaign, shows the later situation and keeps the previous result." %}</p>
   {% if finding.assessment %}{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' finding.assessment.pk %}{% endscope_link %}">{% translate "See source assessment ·" %} {{ finding.assessment.campaign.name }}</a>{% endmodule_link %}{% endif %}
 </section>
@@ -184,7 +184,7 @@
     <section class="panel">
       <h2 class="text-base" id="finding-risks">{% translate "Forwarding to risk management" %}</h2>
       <p>
-        {% if finding.risk_disposition == 'NOT_APPLICABLE' %}{% translate "Historical link waiver; referral to the risk register pending." %}{% else %}{{ finding.get_risk_disposition_display }}{% endif %}
+        {% if finding.risk_disposition == 'NOT_APPLICABLE' %}{% translate "Historical link waiver; referral to the risk register pending." %}{% elif settled and finding.risk_disposition == 'PENDING' %}{% translate "Triage closed by verification" %}{% else %}{{ finding.get_risk_disposition_display }}{% endif %}
       </p>
       {% for risk in finding.risks.all %}
       <p>

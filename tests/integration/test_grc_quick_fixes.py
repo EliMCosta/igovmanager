@@ -123,6 +123,19 @@ def test_diligence_return_without_notes_reports_the_error(client, audit, diligen
     assert diligence_response.status == DiligenceResponseStatus.SUBMITTED
 
 
+def test_diligence_header_badge_follows_the_approved_reply_awaiting_dispatch(
+    client, audit, diligence_response
+):
+    from django.utils.translation import gettext
+
+    page = reverse("compliance:external-audit-diligence-detail", args=[diligence_response.diligence_id])
+    badge = gettext("Reply approved, awaiting dispatch")
+    client.force_login(audit["second_line"])
+    assert badge not in client.get(page).text
+    review_diligence_response(diligence_response, audit["second_line"], approve=True)
+    assert badge in client.get(page).text
+
+
 def test_diligence_send_without_reference_reports_the_error(client, audit, diligence_response):
     review_diligence_response(diligence_response, audit["second_line"], approve=True)
     client.force_login(audit["second_line"])

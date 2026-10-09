@@ -3,6 +3,7 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from compliance.models import ComplianceFinding, ControlAssessment
 from compliance.services.findings import finding_verifications
@@ -164,6 +165,10 @@ def test_verified_external_finding_keeps_its_unsent_reply_open(client, catalog_f
         "RESPONSE"
     ]
     assert reverse("compliance:finding-link-risks", args=[finding.pk]) not in page.text
+    # Triage is closed by the verification: no invitation to link risks, no "pending" state.
+    assert gettext("Triage closed by verification") in page.text
+    assert gettext("Screening pending") not in page.text
+    assert gettext("Create or link the risks the finding exposes") not in page.text
     assert client.get(reverse("compliance:finding-edit", args=[finding.pk])).status_code == 200
     request_deadline_extension(
         finding, manager, kind="RESPONSE", requested_due_date=today + timedelta(days=15), justification="x"

@@ -1673,7 +1673,12 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Revision of the saved plan."))
+            messages.success(
+                request,
+                gettext("Plan revision %(revision)s opened as a draft.") % {"revision": item.revision}
+                if revision is None
+                else gettext("Revision of the saved plan."),
+            )
             return redirect(_planning_cycle_tab_url(request, plan.cycle_id, section, revision=item))
     return render(
         request,
@@ -1718,7 +1723,23 @@ def planning_plan_revision_discard(request: HttpRequest, plan_pk, pk) -> HttpRes
         return redirect(
             _planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision)
         )
-    messages.success(request, gettext("Draft revision discarded."))
+    from compliance.models import BaselineRevision
+
+    names = ", ".join(
+        sorted(
+            str(baseline)
+            for baseline in BaselineRevision.objects.filter(planning_commitments__plan_revision=revision)
+            .select_related("program", "release")
+            .distinct()
+        )
+    )
+    messages.success(
+        request,
+        gettext("Draft revision discarded. Baselines that relied on it for planning coverage: %(names)s.")
+        % {"names": names}
+        if names
+        else gettext("Draft revision discarded."),
+    )
     return redirect(cycle_url(revision.plan.cycle, "plan", plan=revision.plan, filters=request.GET))
 
 

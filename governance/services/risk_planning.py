@@ -198,6 +198,7 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
     from django.utils.translation import gettext_lazy
 
     from core.forms import person_label
+    from core.models import Notification
     from core.review import notify
 
     unit_id, allowed = _coverage_subject(actor, risk, baseline)
@@ -224,11 +225,15 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
         if risk
         else reverse("compliance:baseline-detail", args=[baseline.pk])
     )
+    fresh = []
     for manager in managers:
+        # One re-ask per planner and day.
+        key = f"planning-coverage-request:{subject.pk}:{manager.pk}:{timezone.localdate()}"
+        if not Notification.objects.filter(dedup_key=key).exists():
+            fresh.append(manager)
         notify(
             manager,
-            # One re-ask per planner and day.
-            key=f"planning-coverage-request:{subject.pk}:{manager.pk}:{timezone.localdate()}",
+            key=key,
             title=format_lazy(gettext_lazy("Planning coverage requested: {value0}"), value0=code),
             message=format_lazy(
                 gettext_lazy("{value0} asks for planning coverage of {value1}."),
@@ -238,7 +243,24 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
             link=link,
             actor=actor,
         )
-    return managers
+    return managers, fresh
+
+
+def _urgent_start_pending(risk, baseline):
+    """Whether an urgent start for the actions covering the record awaits deliberation."""
+    actions = (
+        pdca.risk_actions(risk)
+        if risk
+        else m.PlanningAction.objects.filter(management_commitments__baseline=baseline).exclude(
+            plan_revision__state="DISCARDED"
+        )
+    )
+    pending = m.PlanningExecutionAuthorization.objects.filter(
+        action__in=actions, decision="PENDING", regularize_by__gte=timezone.localdate()
+    ).select_related("action")
+    return any(
+        pdca.same_action_definition(item.snapshot, pdca.action_definition(item.action)) for item in pending
+    )
 
 
 def planning_paths(user, *, risk=None, baseline=None):
@@ -389,7 +411,7 @@ def planning_paths(user, *, risk=None, baseline=None):
                         url=reverse("management:planning-plan-revision-create", args=[plan.pk]),
                     )
                 )
-    if not any(path.url for path in paths):
+    if not any(path.url for path in paths) and not _urgent_start_pending(risk, baseline):
         names = ", ".join(person_label(manager) for manager in planning_managers(user, unit_id)[:PATH_LIMIT])
         paths.append(
             Issue(
@@ -516,13 +538,14 @@ def flash_coverage_request(request, *, risk=None, baseline=None):
     from core.forms import person_label
 
     try:
-        managers = request_planning_coverage(request.user, risk=risk, baseline=baseline)
+        managers, fresh = request_planning_coverage(request.user, risk=risk, baseline=baseline)
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
     else:
+        names = ", ".join(person_label(user) for user in (fresh or managers))
         messages.success(
             request,
-            gettext("Coverage requested from: {value0}.").format(
-                value0=", ".join(person_label(user) for user in managers)
-            ),
+            gettext("Coverage requested from: {value0}.").format(value0=names)
+            if fresh
+            else gettext("Coverage was already requested today from: %(names)s.") % {"names": names},
         )

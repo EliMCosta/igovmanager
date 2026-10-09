@@ -10,6 +10,7 @@
 </header>
 <div class="panel">
 <p>{% blocktranslate count count=affected %}This will change {{ count }} control.{% plural %}This will change {{ count }} controls.{% endblocktranslate %}</p>
+{% if mode_ignored %}<p class="ui-alert ui-alert-warning" role="status">{% translate "Execution mode not applied: “Only fill fields that are still unset” is checked." %}</p>{% endif %}
 {% if not affected %}
 <p class="text-sm text-muted">{% translate "No control matches the chosen options and scope; applying now would have no effect." %}</p>
 {% else %}

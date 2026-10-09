@@ -53942,8 +53942,8 @@ msgstr "Controles vinculados"
 msgid "Risks included in the organizational program: {value0}"
 msgstr "Riesgos incluidos en el programa organizacional: {value0}"
 
-msgid "Choose either an execution mode or “Only fill fields that are still unset”, not both."
-msgstr "Elija un modo de ejecución o “Rellenar solo los campos aún sin definir”, no ambos."
+msgid "Execution mode not applied: “Only fill fields that are still unset” is checked."
+msgstr "Modo de ejecución no aplicado: “Rellenar solo los campos aún sin definir” está marcado."
 
 #, python-format
 msgid "Registered by %(person)s on %(date)s"
@@ -53951,3 +53951,24 @@ msgstr "Registrado por %(person)s el %(date)s"
 
 msgid "cycles with urgent starts to deliberate"
 msgstr "ciclos con inicios urgentes por deliberar"
+
+msgid "no longer in effect: revision discarded"
+msgstr "ya no está en vigor: revisión descartada"
+
+#, python-format
+msgid "Draft revision discarded. Baselines that relied on it for planning coverage: %(names)s."
+msgstr "Revisión en borrador descartada. Líneas base que dependían de ella para la cobertura de planificación: %(names)s."
+
+#, python-format
+msgid "Plan revision %(revision)s opened as a draft."
+msgstr "Revisión %(revision)s del plan abierta como borrador."
+
+#, python-format
+msgid "Coverage was already requested today from: %(names)s."
+msgstr "La cobertura ya se solicitó hoy a: %(names)s."
+
+msgid "Triage closed by verification"
+msgstr "Triaje cerrado por la verificación"
+
+msgid "Reply approved, awaiting dispatch"
+msgstr "Respuesta aprobada, pendiente de envío"

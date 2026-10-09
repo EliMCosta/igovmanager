@@ -731,6 +731,66 @@ def test_discarding_a_draft_revision_closes_its_urgent_starts_and_frees_the_plan
     assert pdca.schedule_authorization_alerts() == 0
 
 
+def test_discarded_revision_page_says_its_urgent_starts_are_no_longer_in_effect(
+    planning_case, user_factory, client
+):
+    from django.utils.translation import gettext
+
+    from governance.services import planning
+
+    manager, approver, _, _, _, revision, action = planning_case
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=authorization,
+        approve=True,
+        reference="URG-N",
+        evidence_url="https://minutes.example.invalid/urgency-n",
+    )
+    pending = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Another",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    client.force_login(manager)
+    page = reverse("management:planning-pdca", args=[revision.pk])
+    notice = gettext("no longer in effect: revision discarded")
+    assert notice not in client.get(page).text
+
+    planning.discard_plan_revision(revision, manager)
+    text = client.get(page).text
+    assert notice in text
+    assert reverse("management:planning-authorization-decide", args=[revision.pk, pending.pk]) not in text
+
+
+def test_opening_a_revision_says_which_revision_was_opened(planning_case, client):
+    from django.utils.translation import gettext
+
+    from governance.services import planning
+
+    manager, *_, revision, _ = planning_case
+    planning.discard_plan_revision(revision, manager)
+    client.force_login(manager)
+    url = reverse("management:planning-plan-revision-create", args=[revision.plan_id])
+    initial = client.get(url).context["form"].initial
+    data = {key: value for key, value in initial.items() if value not in (None, "")}
+    data.setdefault("presentation", "Presentation")
+    data.setdefault("introduction", "Introduction")
+    response = client.post(url, data, follow=True)
+    flash = [str(item) for item in response.context["messages"]][-1]
+    assert flash == gettext("Plan revision %(revision)s opened as a draft.") % {
+        "revision": revision.revision + 1
+    }
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_urgent_start_services_lock_the_task_graph_first(planning_case):

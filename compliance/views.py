@@ -1254,7 +1254,13 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
         return render(
             request,
             "compliance/_baseline_defaults_confirm.html",
-            {"baseline": baseline, "affected": len(plan), "changes": changes, "hidden_fields": hidden_fields},
+            {
+                "baseline": baseline,
+                "affected": len(plan),
+                "changes": changes,
+                "hidden_fields": hidden_fields,
+                "mode_ignored": bool(options["execution_mode"] and options["only_unset"]),
+            },
         )
 
     with transaction.atomic():

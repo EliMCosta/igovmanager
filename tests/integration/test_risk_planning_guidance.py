@@ -4,13 +4,13 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import override
+from django.utils.translation import gettext, override
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode, Role, UserIdentity
 from governance import models as m
 from governance.services import pdca
-from governance.services.risk_planning import coverage
+from governance.services.risk_planning import coverage, planning_managers
 from governance.templatetags.govtic import planning_relations
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as cases
@@ -655,7 +655,10 @@ def test_risk_owner_asks_each_planning_manager_once_a_day(planning_case, client,
     assert detail.context["risk_planning"]["request_url"] == url
     assert url in detail.content.decode()
     response = client.post(url, follow=True)
-    client.post(url)
+    again = client.post(url, follow=True)
+    assert [str(item) for item in again.context["messages"]][-1] == gettext(
+        "Coverage was already requested today from: %(names)s."
+    ) % {"names": ", ".join(person_label(user) for user in planning_managers(reader, need.unit_id))}
     notice = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-coverage-request:")
     assert notice.link == reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
     assert person_label(manager) in [str(item) for item in response.context["messages"]][-1]
@@ -664,6 +667,101 @@ def test_risk_owner_asks_each_planning_manager_once_a_day(planning_case, client,
     assert not client.get(reverse("management:risk-detail", args=[risk.pk])).context["risk_planning"][
         "request_url"
     ]
+
+
+def _request_urgent_start(manager, action):
+    return pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Immediate need",
+        scope="Execute the defined commitment",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+
+
+def test_nobody_is_asked_for_coverage_while_an_urgent_start_awaits_deliberation(
+    planning_case, catalog_factory, client, user_factory
+):
+    from compliance.models import ComplianceProgram
+    from governance.services.risk_planning import baseline_planning, can_request_coverage
+    from tests.support.compliance import configured_baseline
+
+    manager, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    action.governance_risks.add(risk)
+    release, control, _ = catalog_factory()
+    baseline, _ = configured_baseline(
+        ComplianceProgram.objects.create(code="URGENT-ASK", name="Urgent ask", unit=need.unit),
+        release,
+        control,
+        manager,
+    )
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        baseline=baseline,
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
+    )
+    role = AccessRole.objects.create(code="URGENT_BASELINE_ASKER", name="Baseline asker")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_VIEW),
+            ]
+        )
+    )
+    asker = user_factory(role=role, unit=need.unit)
+
+    def offered():
+        return (
+            bool(coverage(risk, reader)["request_url"]),
+            can_request_coverage(asker, baseline_planning(asker, baseline)[3], baseline=baseline),
+        )
+
+    assert offered() == (True, True)
+    _request_urgent_start(manager, action)
+    assert offered() == (False, False)
+
+
+def test_discarding_a_revision_names_the_baselines_that_lose_planning_coverage(
+    planning_case, catalog_factory, client
+):
+    from django.utils.translation import gettext
+
+    from compliance.models import ComplianceProgram
+    from tests.support.compliance import configured_baseline
+
+    manager, *_, need, revision, action = planning_case
+    release, control, _ = catalog_factory()
+    baseline, _ = configured_baseline(
+        ComplianceProgram.objects.create(code="DISCARD-BL", name="Discard", unit=need.unit),
+        release,
+        control,
+        manager,
+    )
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=revision,
+        action=action,
+        baseline=baseline,
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
+    )
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:planning-plan-revision-discard", args=[revision.plan_id, revision.pk]),
+        follow=True,
+    )
+    flash = [str(item) for item in response.context["messages"]][-1]
+    assert flash == gettext(
+        "Draft revision discarded. Baselines that relied on it for planning coverage: %(names)s."
+    ) % {"names": str(baseline)}
 
 
 def test_coverage_request_is_refused_to_who_cannot_act_on_the_record(planning_case, client, user_factory):

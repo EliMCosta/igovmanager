@@ -614,6 +614,33 @@ def test_baseline_defaults_preview_lists_each_change_before_applying(client, cat
 
 
 @pytest.mark.django_db
+def test_baseline_defaults_warns_when_a_mode_is_ignored_by_only_unset(client, catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-WARN", name="Defaults warn")
+    baseline, item = configured_baseline(program, release, control, owner)
+    client.force_login(owner)
+    url = reverse("compliance:baseline-defaults", args=[baseline.pk])
+    payload = {
+        "owner": str(owner.pk),
+        "target_maturity": "3",
+        "execution_mode": ExecutionMode.CENTRAL,
+        "only_unset": "on",
+    }
+    from django.utils.translation import gettext
+
+    warning = gettext("Execution mode not applied: “Only fill fields that are still unset” is checked.")
+
+    preview = client.post(url, payload)
+    assert preview.status_code == 200
+    assert warning in preview.text
+    assert client.post(url, {**payload, "confirm": "1"}).status_code == 302
+    item.refresh_from_db()
+    assert item.execution_mode == ExecutionMode.LOCAL
+    assert warning not in client.post(url, {**payload, "only_unset": ""}).text
+
+
+@pytest.mark.django_db
 def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_factory, user_factory, unit):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -841,13 +868,3 @@ def test_archive_and_next_baseline_take_the_task_graph_lock_first(catalog_factor
         create_next_baseline(program, release, manager)
     with advisory_lock_before_rows("compliance_complianceprogram", GRAPH_LOCK), graph_before_audit():
         archive_program(program, manager, reason="Replaced.")
-
-
-def test_baseline_defaults_form_refuses_a_mode_together_with_only_unset():
-    from compliance.forms import BaselineDefaultsForm
-
-    form = BaselineDefaultsForm(
-        {"target_maturity": "3", "execution_mode": ExecutionMode.LOCAL, "only_unset": "on"}
-    )
-    assert not form.is_valid()
-    assert "execution_mode" in form.errors
