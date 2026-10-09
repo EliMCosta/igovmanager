@@ -2278,10 +2278,6 @@ dd {
   border-top-color: var(--gov-danger-solid);
 }
 
-.dashboard-visual-panel {
-  min-height: 25rem;
-}
-
 .dashboard-visual-panel .panel-heading {
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--gov-border);
