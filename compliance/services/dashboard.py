@@ -362,9 +362,14 @@ def pending_finding_followups(queryset):
 
 def build_compliance_dashboard(user) -> dict:
     from core.unit_scope import authorization_only
+    from governance.services.grc_work import decision_count
 
     with authorization_only(user):
-        review_queue_count = review_queue_assessments(user).count()
+        review_queue_count, review_queue_url = decision_count(
+            [(review_queue_assessments(user), "campaign__program__unit_id")],
+            "compliance:assessment-list",
+            focus="review",
+        )
     programs = scoped_programs(user)
     assessments = scoped_assessments(user)
     findings = scoped_findings(user)
@@ -460,7 +465,7 @@ def build_compliance_dashboard(user) -> dict:
             "controls": reverse("compliance:effective-control-list"),
             "coverage": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
             "overdue_assessments": _filtered_url("compliance:assessment-list", focus="overdue"),
-            "review_queue": _filtered_url("compliance:assessment-list", focus="review", scope_unit="all"),
+            "review_queue": review_queue_url,
             "without_tests": _filtered_url("compliance:effective-control-list", issue="no-test"),
             "tracking": reverse("compliance:tracking-list"),
             "findings": _filtered_url("compliance:tracking-list", type="finding"),

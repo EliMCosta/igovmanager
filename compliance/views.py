@@ -554,9 +554,11 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
     with authorization_only(request.user):
         authorized_findings = pending_finding_followups(scoped_findings(request.user))
         authorized_diligences = scoped_external_audit_diligences(request.user)
-    findings = apply_active_unit_scope(
-        authorized_findings, request.user, "program__unit_id"
-    ).prefetch_related("responses", "risks")
+    findings = (
+        apply_active_unit_scope(authorized_findings, request.user, "program__unit_id")
+        .select_related("assessment__program_control")
+        .prefetch_related("responses", "risks", "related_controls", "actions")
+    )
     authorized_diligences = authorized_diligences.filter(
         status__in={
             ExternalAuditDiligenceStatus.RECEIVED,
@@ -1079,7 +1081,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
-    from governance.services.risk_planning import baseline_planning, can_request_coverage
+    from governance.services.risk_planning import baseline_planning, can_request_coverage, reachable_url
 
     readiness, references, planning_item, paths = baseline_planning(request.user, baseline)
 
@@ -1095,8 +1097,9 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
         reasons = [str(item.reason) for item in references if item.reason]
         if reasons:
             planning_item["guidance"] = " ".join(reasons)
-        planning_item["url"] = next(
-            (item.reason.url for item in references if item.reason and item.reason.url), None
+        planning_item["url"] = reachable_url(
+            request.user,
+            next((item.reason.url for item in references if item.reason and item.reason.url), None),
         ) or next((path.url for path in paths if path.url), None)
     return render(
         request,
@@ -1690,13 +1693,18 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
-            planning_url = next(
-                (
-                    error.message.url
-                    for error in getattr(exc, "error_list", ())
-                    if getattr(error.message, "url", None)
+            from governance.services.risk_planning import reachable_url
+
+            planning_url = reachable_url(
+                request.user,
+                next(
+                    (
+                        error.message.url
+                        for error in getattr(exc, "error_list", ())
+                        if getattr(error.message, "url", None)
+                    ),
+                    None,
                 ),
-                None,
             )
         else:
             messages.success(request, gettext("Campaign initiated and executors notified."))

@@ -886,15 +886,11 @@ def test_dashboard_review_line_counts_every_unit_like_the_decision_list(
 
     _manager, _campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
     ControlAssessment.objects.filter(pk=assessment.pk).update(state=AssessmentState.SUBMITTED)
+    # An organizational (unit-less) program: its assessments sit on the institutional tab.
+    ComplianceProgram.objects.filter(pk=assessment.campaign.program_id).update(unit=None)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     client.force_login(reviewer)
-    listed = client.get(
-        reverse("compliance:awaiting-decision-list"), {"scope_unit": "all", "scope_content": "local"}
-    ).context["page"]
-    in_list = [
-        row for row in listed if row["url"] == reverse("compliance:assessment-detail", args=[assessment.pk])
-    ]
     reviewer._management_unit_scope = OrganizationUnit.objects.create(name="Elsewhere", code="ELSE")
     dashboard = build_compliance_dashboard(reviewer)
-    assert dashboard["review_queue_count"] == len(in_list) == 1
-    assert "scope_unit=all" in dashboard["urls"]["review_queue"]
+    listed = client.get(dashboard["urls"]["review_queue"]).context["page"]
+    assert dashboard["review_queue_count"] == len(listed.object_list) == 1

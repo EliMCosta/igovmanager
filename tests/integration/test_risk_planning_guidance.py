@@ -723,9 +723,12 @@ def test_baseline_manager_asks_planning_for_coverage(planning_case, catalog_fact
     detail = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
     assert detail.context["planning_request_url"] == url
     client.post(url)
-    assert Notification.objects.filter(
+    notice = Notification.objects.get(
         recipient=manager, dedup_key__startswith=f"planning-coverage-request:{baseline.pk}:"
-    ).exists()
+    )
+    # The baseline's name is stored as a recipe, so a reader in another language sees it translated.
+    with override("pt-br"):
+        assert "revisão" in notice.display_title and "revision" not in notice.display_title
 
 
 def test_baseline_coverage_request_is_refused_when_planning_is_ready(
@@ -765,3 +768,53 @@ def test_baseline_coverage_request_is_refused_when_planning_is_ready(
     assert detail.context["planning_references"] and not detail.context["planning_request_url"]
     client.post(reverse("compliance:baseline-planning-request", args=[baseline.pk]))
     assert not Notification.objects.filter(dedup_key__startswith="planning-coverage-request:").exists()
+
+
+def test_planning_link_of_baseline_and_campaign_start_stays_reachable_for_non_planners(
+    planning_case, catalog_factory, client, user_factory
+):
+    from compliance.models import BaselineState
+    from tests.support.procedure_helpers import prepare_procedures
+
+    manager, baseline, revision, action = _commit_baseline(planning_case, catalog_factory, "REACH")
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        planned_start=timezone.localdate() + timedelta(days=2)
+    )
+    edit_url = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    pdca_url = reverse("management:planning-pdca", args=[revision.pk])
+    baseline.__class__.objects.filter(pk=baseline.pk).update(state=BaselineState.ACTIVE)
+    baseline.program.current_baseline = baseline
+    baseline.program.unit = planning_case[4].unit
+    baseline.program.save(update_fields=["current_baseline", "unit"])
+    prepare_procedures(baseline.program)
+    role = AccessRole.objects.create(code="PROGRAM_ONLY_REACH", name="Program manager")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_VIEW),
+            ]
+        )
+    )
+    outsider = user_factory(role=role, unit=planning_case[4].unit)
+    today = timezone.localdate()
+    data = {
+        "name": "C",
+        "starts_on": today,
+        "due_date": today + timedelta(days=5),
+        "controls": [baseline.controls.get().pk],
+    }
+
+    def start_link(user):
+        client.force_login(user)
+        response = client.post(reverse("compliance:campaign-create", args=[baseline.program_id]), data)
+        return response.context["planning_url"]
+
+    assert start_link(manager) == edit_url
+    assert start_link(outsider) == pdca_url
+    baseline.__class__.objects.filter(pk=baseline.pk).update(state=BaselineState.DRAFT)
+    for user, expected in ((manager, edit_url), (outsider, pdca_url)):
+        client.force_login(user)
+        response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+        (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
+        assert planning["url"] == expected

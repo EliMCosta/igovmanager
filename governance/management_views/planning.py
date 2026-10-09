@@ -336,6 +336,7 @@ def planning_list(request: HttpRequest) -> HttpResponse:
     focus_labels = {
         "approved-plans": gettext("cycles with an approved plan"),
         "attention-cycles": gettext("cycles needing attention"),
+        "urgent-decisions": gettext("cycles with urgent starts to deliberate"),
     }
     state_choices = [
         *(c for c in ICTPlanRevisionState.choices if c[0] != ICTPlanRevisionState.DISCARDED),

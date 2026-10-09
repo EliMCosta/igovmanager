@@ -645,3 +645,22 @@ def test_changing_the_due_date_of_an_unowned_finding_updates_its_task(audit):
     announce_finding_owner(finding, audit["second_line"], None, reason="Deadlines updated.")
     task = Task.objects.get(source_key=f"compliance.compliancefinding:{finding.pk}:grc-pending")
     assert task.due_date == finding.response_due_date
+
+
+def test_diligence_evidence_list_names_who_registered_it_and_when(client, audit):
+    from core.forms import person_label
+
+    owner = audit["owner"]
+    create_diligence_artifact(
+        diligence=audit["diligence"],
+        actor=owner,
+        direction="RESPONSE",
+        title="Log",
+        url="https://example.org/log",
+    )
+    client.force_login(audit["second_line"])
+    page = client.get(
+        reverse("compliance:external-audit-diligence-detail", args=[audit["diligence"].pk])
+    ).text
+    assert f"Registered by {person_label(owner)} on " in html.unescape(page)
+    assert " ed " not in html.unescape(page)

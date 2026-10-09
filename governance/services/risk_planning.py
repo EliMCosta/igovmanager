@@ -1,6 +1,6 @@
 """Read-only, actor-scoped guidance for the risk execution gate."""
 
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -209,7 +209,16 @@ def request_planning_coverage(actor, *, risk=None, baseline=None):
     if not managers:
         raise ValidationError(gettext("No planning manager of this unit can be asked."))
     subject = risk or baseline
-    code = risk.code if risk else str(baseline)
+    code = (
+        risk.code
+        if risk
+        else format_lazy(
+            gettext_lazy("{value0} · revision {value1} · SCF {value2}"),
+            value0=baseline.program.code,
+            value1=baseline.revision,
+            value2=baseline.release.version,
+        )
+    )
     link = (
         reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
         if risk
@@ -400,6 +409,24 @@ def planning_paths(user, *, risk=None, baseline=None):
                 )
             )
     return paths
+
+
+def reachable_url(actor, url):
+    """``url``, or the revision's PDCA page when it opens an action edit page ``actor`` cannot use."""
+    from django.urls import resolve
+
+    if not url:
+        return url
+    match = resolve(urlsplit(url).path)
+    if match.url_name != "planning-content-edit":
+        return url
+    revision = m.ICTPlanRevision.objects.select_related("plan__cycle").get(pk=match.kwargs["parent_pk"])
+    editable = planning_workspace.managers(actor, revision.plan.cycle)
+    try:
+        planning_access.editable(revision)
+    except ValidationError:
+        editable = False
+    return url if editable else reverse("management:planning-pdca", args=[revision.pk])
 
 
 def coverage(risk, actor):

@@ -196,7 +196,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
                 "count": len(pending),
                 "url": reverse("management:planning-pdca", args=[revisions.pop()])
                 if len(revisions) == 1
-                else reverse("management:planning-list") + "?focus=urgent-decisions",
+                else reverse("management:planning-list") + "?focus=urgent-decisions&scope_unit=all",
             }
         )
     return entries

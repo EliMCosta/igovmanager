@@ -556,8 +556,10 @@ def test_urgent_authorization_requires_new_decision_for_added_risk(planning_case
 
 
 def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_deliberates(
-    planning_case, user_factory, client
+    planning_case, user_factory, client, monkeypatch
 ):
+    from types import SimpleNamespace
+
     from core.forms import person_label
     from governance.services.grc_work import waiting_decisions
 
@@ -589,6 +591,18 @@ def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_d
     assert "Decisions waiting for you" in tasks and "Urgent starts to deliberate (1)" in tasks
     focused = client.get(reverse("management:planning-list"), {"focus": "urgent-decisions"})
     assert planning_case[2].code in focused.text
+    assert "cycles with urgent starts to deliberate" in focused.text
+
+    # Several revisions: one link to the list, on every unit, as the count is.
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            pdca,
+            "authorizations_to_deliberate",
+            lambda user: [SimpleNamespace(action=SimpleNamespace(plan_revision_id=pk)) for pk in (1, 2)],
+        )
+        (many,) = planning_entries(approver)
+    assert many["count"] == 2
+    assert many["url"] == reverse("management:planning-list") + "?focus=urgent-decisions&scope_unit=all"
 
     pdca.decide_authorization(
         actor=approver,
@@ -636,7 +650,7 @@ def test_changed_urgent_start_request_can_be_rejected_but_not_approved_and_is_no
 
     client.force_login(user_factory())
     focused = client.get(reverse("management:planning-list"), {"focus": "urgent-decisions"})
-    assert cycle.code not in focused.text
+    assert focused.status_code == 200 and cycle.code not in focused.text
 
 
 def test_discarding_a_draft_revision_closes_its_urgent_starts_and_frees_the_plan(

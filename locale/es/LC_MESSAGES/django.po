@@ -53944,3 +53944,10 @@ msgstr "Riesgos incluidos en el programa organizacional: {value0}"
 
 msgid "Choose either an execution mode or “Only fill fields that are still unset”, not both."
 msgstr "Elija un modo de ejecución o “Rellenar solo los campos aún sin definir”, no ambos."
+
+#, python-format
+msgid "Registered by %(person)s on %(date)s"
+msgstr "Registrado por %(person)s el %(date)s"
+
+msgid "cycles with urgent starts to deliberate"
+msgstr "ciclos con inicios urgentes por deliberar"
