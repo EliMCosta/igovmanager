@@ -21,6 +21,7 @@ from core.permissions import (
     scope_queryset,
 )
 from core.review import reviewer_queryset
+from core.unit_scope import scope_url
 from governance.forms import (
     SupplierActionCompletionForm,
     SupplierEvaluationForm,
@@ -293,7 +294,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     contract_field = "[data-field-name=contract]"
     supplier_field.widget.attrs.update(
         {
-            "hx-get": request.path,
+            "hx-get": scope_url(request, request.path),
             "hx-trigger": "change",
             "hx-include": f"#{form['contract'].auto_id}",
             "hx-target": contract_field,

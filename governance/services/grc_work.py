@@ -24,7 +24,7 @@ PENDING = {
     "compliance.findingdeadlineextension": ("REQUESTED",),
     "compliance.externalauditdiligenceextension": ("REQUESTED",),
     # Having no owner is not a state: the task to assign one stays open while it is empty.
-    "compliance.compliancefinding": {"owner__isnull": True},
+    "compliance.compliancefinding": {"owner__isnull": True, "program__archived_at__isnull": True},
     # An acceptance awaiting the second line (risks.acceptance_awaits_decision); the residual and
     # policy limits are not lookups, so record_risk_snapshot closes the task when they clear it.
     "governance.governancerisk": {

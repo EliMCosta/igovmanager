@@ -363,3 +363,22 @@ def test_mitigation_assignee_is_in_charge_and_may_act_while_the_owner_waits(unit
     assert action["responsible"] == person_label(assignee) and action["can_act"] is True
     assert risk_next_action(risk, can_act=True, viewer=owner)["can_act"] is True
     assert risk_next_action(risk, can_act=False, viewer=_manager(user_factory, unit))["can_act"] is False
+
+
+def test_recompleted_mitigation_action_notifies_the_owner_again(unit, user_factory):
+    from core.models import Notification
+    from governance.services.institutional_risks import announce_action_outcome
+
+    owner = _manager(user_factory, unit)
+    grant_work_management(owner)
+    risk = _treating(unit, owner, due_date=timezone.localdate() + timedelta(days=30))
+    task = risks.add_treatment_task(
+        risk, owner, title="Encrypt", description="", assignee=owner, due_date=timezone.localdate()
+    )
+    prefix = f"governance:risk:{risk.pk}:action:"
+    for _ in range(2):
+        type(task).objects.filter(pk=task.pk).update(status="DONE", updated_at=timezone.now())
+        task.refresh_from_db()
+        announce_action_outcome(task)
+    keys = Notification.objects.filter(dedup_key__startswith=prefix).values_list("dedup_key", flat=True)
+    assert len([key for key in keys if not key.endswith(":assigned")]) == 2

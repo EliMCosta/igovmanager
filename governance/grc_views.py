@@ -397,9 +397,17 @@ def report_action(request, pk, action):
             # Each risk enters on its own: one that cannot is named with its fix, the rest go in.
             checked = {}
             blockers = {risk.pk: risks.inclusion_blocker(risk, checked) for risk in selected}
-            included = [
-                risks.institutionalize(risk, request.user) for risk in selected if not blockers[risk.pk]
-            ]
+            # No transaction spans the loop: institutionalize commits per risk, so a failure keeps the rest.
+            included, failures = [], []
+            for risk in selected:
+                if blockers[risk.pk]:
+                    continue
+                try:
+                    included.append(risks.institutionalize(risk, request.user, notify_managers=False))
+                except ValidationError as exc:
+                    failures.append(" ".join(exc.messages))
+            if included:
+                risks.announce_inclusions(request.user, included)
             if included:
                 messages.success(
                     request,
@@ -409,7 +417,7 @@ def report_action(request, pk, action):
                         len(included),
                     ).format(value0=len(included)),
                 )
-            for reason in filter(None, blockers.values()):
+            for reason in [*filter(None, blockers.values()), *failures]:
                 messages.error(request, reason)
         elif action == "revise":
             new = reports.revise_report(item, request.user)

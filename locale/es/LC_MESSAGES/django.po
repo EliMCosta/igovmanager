@@ -53937,3 +53937,10 @@ msgstr "Enviar respuesta"
 msgctxt "audit action"
 msgid "Controls linked"
 msgstr "Controles vinculados"
+
+#, python-brace-format
+msgid "Risks included in the organizational program: {value0}"
+msgstr "Riesgos incluidos en el programa organizacional: {value0}"
+
+msgid "Choose either an execution mode or “Only fill fields that are still unset”, not both."
+msgstr "Elija un modo de ejecución o “Rellenar solo los campos aún sin definir”, no ambos."

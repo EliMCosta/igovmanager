@@ -45,7 +45,7 @@ from tests.support import compliance as compliance_cases
 from tests.support.compliance import _passive_pdf_bytes
 from tests.support.compliance_campaigns import running_campaign
 from tests.support.grc_integration import local_baseline as _fixture_local_baseline
-from work.models import TERMINAL_TASK_STATUSES, Task, TaskPoolPolicy, TaskStatus
+from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
 
 catalog_factory = compliance_cases.catalog_factory
 local_baseline = _fixture_local_baseline
@@ -359,24 +359,18 @@ def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit
     # The audit program is institutional: the link opens the tab that shows the decision.
     assert f'href="{queue}?scope_unit=all&amp;scope_content=institutional' in mine
     assert "Decisions waiting for you" in mine
-    pools = client.get(reverse("management:task-list"), {"tab": "pools"}).text
-    assert "Decisions you can take are in the lists above" in pools
+    pools = client.get(reverse("management:task-list"), {"tab": "pools"})
+    assert pools.context["closed_pool_count"] == 0
     client.force_login(audit["owner"])
     assert "Decisions waiting for you" not in client.get(reverse("management:task-list")).text
 
 
-def test_task_pools_tab_counts_waiting_tasks_of_closed_pools(client, audit):
+def test_task_pools_tab_does_not_count_decisions_pending_in_grc_pools(client, audit):
     _submit_finding_response(audit)
-    second_line = audit["second_line"]
-    url = reverse("management:task-list") + "?tab=pools"
-    client.force_login(second_line)
+    client.force_login(audit["second_line"])
 
-    assert client.get(url).context["closed_pool_count"] == 1
-    task = Task.objects.get(source_key__endswith=":grc-pending", source_type="compliance.findingresponse")
-    TaskPoolPolicy.objects.create(
-        required_capability_id=task.required_capability_id, self_claim_enabled=True, configured_by=second_line
-    )
-    assert client.get(url).context["closed_pool_count"] == 0
+    assert Task.objects.filter(source_key__endswith=":grc-pending").exclude(status__in=TERMINAL_TASK_STATUSES)
+    assert client.get(reverse("management:task-list") + "?tab=pools").context["closed_pool_count"] == 0
 
 
 def test_finding_without_owner_gives_the_coordination_a_task_until_one_is_set(audit):
@@ -624,3 +618,30 @@ def test_deleting_finding_action_evidence_locks_the_task_graph_first(audit):
         graph_before_audit(),
     ):
         delete_evidence(actor=owner, evidence=evidence)
+
+
+def test_archiving_the_program_closes_the_assign_an_owner_task(audit):
+    finding = create_external_finding(
+        report=audit["report"], actor=audit["second_line"], reference="ACH-ARCH", title="T", description="D"
+    )
+    task = Task.objects.get(source_key=f"compliance.compliancefinding:{finding.pk}:grc-pending")
+    close_stale()
+    assert _open(task)
+
+    ComplianceProgram.objects.filter(pk=finding.program_id).update(archived_at=timezone.now())
+    close_stale()
+    task.refresh_from_db()
+    assert not _open(task)
+
+
+def test_changing_the_due_date_of_an_unowned_finding_updates_its_task(audit):
+    from compliance.services.findings import announce_finding_owner
+
+    finding = create_external_finding(
+        report=audit["report"], actor=audit["second_line"], reference="ACH-DUE", title="T", description="D"
+    )
+    finding.response_due_date = timezone.localdate() + timedelta(days=30)
+    finding.save(update_fields=["response_due_date", "updated_at"])
+    announce_finding_owner(finding, audit["second_line"], None, reason="Deadlines updated.")
+    task = Task.objects.get(source_key=f"compliance.compliancefinding:{finding.pk}:grc-pending")
+    assert task.due_date == finding.response_due_date

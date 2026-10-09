@@ -810,6 +810,7 @@ def _closed_pool_count(user) -> int:
         .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
         .exclude(status__in=TERMINAL_TASK_STATUSES)
         .exclude(origin=TaskOrigin.OPERATION)
+        .exclude(source_key__endswith=":grc-pending")  # decided from the decision lists
         .values("unit_id", "required_role_id", "required_capability_id", "project_id")
         .annotate(total=Count("pk"))
         .order_by()

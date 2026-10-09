@@ -337,7 +337,7 @@ def _unit_breakdown(kpis, rows) -> dict | None:
                 values[owner[unit_id]][column] += count
     labels = [label for label, _, _ in columns]
     body = [
-        {**row, "values": counts, "cells": list(zip(labels, counts, strict=True))}
+        {**row, "cells": list(zip(labels, counts, strict=True))}
         for row, counts in zip(rows, values, strict=True)
         if any(counts)
     ]

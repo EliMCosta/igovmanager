@@ -427,6 +427,17 @@ class BaselineDefaultsForm(forms.Form):
             self.fields["owner"].label_from_instance = picker_label
             self.fields["domains"].queryset = baseline.release.domains.all()
 
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("execution_mode") and cleaned.get("only_unset"):
+            self.add_error(
+                "execution_mode",
+                gettext_lazy(
+                    "Choose either an execution mode or “Only fill fields that are still unset”, not both."
+                ),
+            )
+        return cleaned
+
 
 class BaselineScheduleForm(forms.Form):
     first_due = forms.DateField(

@@ -348,9 +348,9 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
 def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, reason: str) -> None:
     """Tell the new owner and record the reassignment; edits that change the owner call it too."""
     owner = finding.owner
+    sync_owner_task(finding, actor)
     if finding.owner_id == previous_id:
         return
-    sync_owner_task(finding, actor)
     if owner is None:
         return
     title = (

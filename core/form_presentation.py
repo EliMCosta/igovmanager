@@ -38,6 +38,8 @@ def field_describedby(field):
     references = field.field.widget.attrs.get("aria-describedby", field.aria_describedby or "").split()
     if field_presentation(field)["description"]:
         references.append(f"{field.auto_id}_description")
+    if getattr(field.field.widget, "input_type", "") == "file" and field.data and field.form.errors:
+        references.append(f"{field.auto_id}_reattach")
     return " ".join(dict.fromkeys(references))
 
 

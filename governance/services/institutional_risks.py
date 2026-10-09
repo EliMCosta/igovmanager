@@ -174,7 +174,7 @@ def is_confirmed_mcr(finding):
 
 
 @transaction.atomic
-def institutionalize(risk, actor, *, finding=None):
+def institutionalize(risk, actor, *, finding=None, notify_managers=True):
     if finding is None and not central_manager(actor):
         raise PermissionDenied(gettext("Only organizational management can include risks manually."))
     if finding is not None and not is_confirmed_mcr(finding) and not risk.program_id:
@@ -210,7 +210,8 @@ def institutionalize(risk, actor, *, finding=None):
         )
     if admitted:
         recipients = {risk.owner_id: risk.owner}
-        recipients.update({u.pk: u for u in reviewer_queryset(roles=[CapabilityCode.GOVERNANCE_MANAGE])})
+        if notify_managers:
+            recipients.update({u.pk: u for u in reviewer_queryset(roles=[CapabilityCode.GOVERNANCE_MANAGE])})
         for user in recipients.values():
             notify(
                 user,
@@ -222,6 +223,23 @@ def institutionalize(risk, actor, *, finding=None):
                 link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
             )
     return risk
+
+
+def announce_inclusions(actor, included) -> None:
+    """One notice per risk manager for a bulk inclusion, instead of one per risk."""
+    ids = sorted(str(risk.pk) for risk in included)
+    digest = hashlib.sha256(f"{timezone.now().isoformat()}{ids}".encode()).hexdigest()[:16]
+    for user in reviewer_queryset(roles=[CapabilityCode.GOVERNANCE_MANAGE]):
+        notify(
+            user,
+            key=f"risk-institutional-batch:{digest}:{user.pk}",
+            title=format_lazy(
+                gettext_lazy("Risks included in the organizational program: {value0}"), value0=len(ids)
+            ),
+            message=gettext_lazy("Follow the treatment and the next mitigation."),
+            link=reverse("management:risk-list"),
+            actor=actor,
+        )
 
 
 def inclusion_suggestions(user):
@@ -543,7 +561,7 @@ def announce_action_outcome(task):
         return
     notify(
         item.risk.owner,
-        key=f"governance:risk:{item.risk_id}:action:{item.pk}:{task.status}",
+        key=f"governance:risk:{item.risk_id}:action:{item.pk}:{task.status}:{task.updated_at.isoformat()}",
         title=format_lazy(
             gettext_lazy("Mitigation action {value0}: {value1}"),
             value0=localized_choice_label(task, "status", lower=True),

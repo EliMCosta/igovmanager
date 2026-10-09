@@ -756,3 +756,13 @@ def test_program_and_portfolio_crumbs_name_the_subject_under_projects():
     assert '<li aria-current="page"><span>PORT-1</span>' in compact_html(breadcrumbs)
     fallback = _breadcrumbs(_render_management_base("management:ppm-detail", kwargs=kwargs))
     assert "<span>Programs and portfolios</span>" in fallback
+
+
+def test_area_breadcrumb_is_not_linked_when_its_module_is_disabled():
+    from core.module_access import ModuleAvailability
+
+    request = _request_for("compliance:report-list")
+    request.module_availability = ModuleAvailability(["compliance"])
+    crumbs = management_navigation_state(request, compliance_access=True)["breadcrumbs"]
+    area = next(crumb for crumb in crumbs if crumb["label"] == "Compliance")
+    assert "url" not in area

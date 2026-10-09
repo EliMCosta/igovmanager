@@ -357,7 +357,7 @@ def test_report_snapshot_without_schema_renders_as_stored(grc_case, client):
     page = client.get(reverse("management:grc-report-detail", args=[report.pk])).content.decode()
     assert ">Risk ID<" in page and ">Status: Open<" in page and ">RTI-0001<" in page
     text = "".join(
-        page.extract_text() for page in PdfReader(BytesIO(reports.render_pdf(report.snapshot))).pages
+        pdf_page.extract_text() for pdf_page in PdfReader(BytesIO(reports.render_pdf(report.snapshot))).pages
     )
     assert "RTI-0001" in text and "Status: Open" in text
 
@@ -597,7 +597,7 @@ def test_mitigation_outcome_quotes_the_action_in_the_reader_language(grc_case, u
     transition_task(task=task, actor=assignee, action="start")
     transition_task(task=task, actor=assignee, action="done")
 
-    notice = Notification.objects.get(recipient=owner, dedup_key__endswith=":DONE")
+    notice = Notification.objects.get(recipient=owner, dedup_key__contains=":DONE:")
     with translation.override("pt-br"):
         assert notice.display_message == f"Mitigação do risco {risk.code}: Replicate the database"
 
@@ -643,7 +643,7 @@ def test_risk_owner_hears_when_a_mitigation_action_is_completed(grc_case, unit, 
     transition_task(task=task, actor=assignee, action="done")
     assert Notification.objects.filter(
         recipient=owner,
-        dedup_key=f"governance:risk:{risk.pk}:action:{task.risk_treatment_action.pk}:DONE",
+        dedup_key__startswith=f"governance:risk:{risk.pk}:action:{task.risk_treatment_action.pk}:DONE:",
         link=reverse("management:risk-treatment", args=[risk.pk]),
     ).exists()
 
@@ -1772,3 +1772,34 @@ def test_schedule_reports_takes_the_task_graph_lock_first(grc_case, monkeypatch)
     )
     with advisory_lock_before_rows("governance_grcreportprofile", GRAPH_LOCK), graph_before_audit():
         assert reports.schedule_reports()["created"] == 1
+
+
+def test_bulk_include_sends_one_summary_notice_per_manager_and_keeps_the_success_message(
+    grc_case, client, unit, user_factory
+):
+    owner, _, baseline, _, _ = grc_case
+    report = report_for(grc_case)
+    gone = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    ready = [create_risk(unit, owner, code=f"R-OK{n}") for n in range(2)]
+    blocked = create_risk(unit, gone, code="R-BLOCK")
+    _external_finding(baseline.program, owner).risks.add(blocked, *ready)
+    gone.is_active = False
+    gone.save()
+
+    client.force_login(owner)
+    page = client.post(
+        reverse("management:grc-report-action", args=[report.pk, "include"]),
+        {"risks": [str(r.pk) for r in (*ready, blocked)]},
+        follow=True,
+    ).text
+    assert "2 risks included in the organizational program." in page and "R-BLOCK" in page
+    batch = Notification.objects.filter(dedup_key__startswith="risk-institutional-batch:")
+    managers = {n.recipient_id for n in batch}
+    assert managers and batch.count() == len(managers)
+    assert not Notification.objects.filter(
+        dedup_key__in=[f"risk-institutional:{r.pk}:{m}" for r in ready for m in managers]
+    ).exists()
+    # The owner is the actor here; a risk's owner who is not still hears of it on its own.
+    for r in ready:
+        r.refresh_from_db()
+        assert r.program_id

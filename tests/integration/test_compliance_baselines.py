@@ -841,3 +841,13 @@ def test_archive_and_next_baseline_take_the_task_graph_lock_first(catalog_factor
         create_next_baseline(program, release, manager)
     with advisory_lock_before_rows("compliance_complianceprogram", GRAPH_LOCK), graph_before_audit():
         archive_program(program, manager, reason="Replaced.")
+
+
+def test_baseline_defaults_form_refuses_a_mode_together_with_only_unset():
+    from compliance.forms import BaselineDefaultsForm
+
+    form = BaselineDefaultsForm(
+        {"target_maturity": "3", "execution_mode": ExecutionMode.LOCAL, "only_unset": "on"}
+    )
+    assert not form.is_valid()
+    assert "execution_mode" in form.errors

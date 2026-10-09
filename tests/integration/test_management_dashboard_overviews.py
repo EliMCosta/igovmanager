@@ -673,7 +673,7 @@ def test_unit_breakdown_rows_follow_the_tree_and_need_a_child_with_counts():
     ]
     breakdown = _unit_breakdown(kpis, _breakdown_rows(units))
     assert breakdown["columns"] == ["K1", "K2"]
-    assert [(row["label"], row["values"]) for row in breakdown["rows"]] == [
+    assert [(row["label"], [count for _, count in row["cells"]]) for row in breakdown["rows"]] == [
         ("Organizational", [1, 0]),
         ("DIR-A — A", [2, 1]),
         ("DIR-B — B", [1, 0]),
@@ -721,10 +721,7 @@ def _critical_services(tree, counts):
 
 def _breakdown(response):
     breakdown = response.context["unit_breakdown"]
-    return [
-        (row["label"], dict(zip(breakdown["columns"], row["values"], strict=True)))
-        for row in breakdown["rows"]
-    ]
+    return [(row["label"], dict(row["cells"])) for row in breakdown["rows"]]
 
 
 @pytest.mark.django_db

@@ -1069,7 +1069,14 @@ def management_navigation_state(
 
     if item.area:
         area_label, area_url_name = AREAS[item.area]
-        breadcrumbs.append({"label": area_label, "url": reverse(area_url_name)})
+        # The same entry the sidebar links; a disabled module is named without a link.
+        availability = getattr(request, "module_availability", None)
+        area_url = (
+            availability.destination(item.area, compliance_access=compliance_access)
+            if availability is not None
+            else reverse(area_url_name)
+        )
+        breadcrumbs.append({"label": area_label, **({"url": area_url} if area_url else {})})
 
     if item.branch:
         breadcrumbs.append({"label": BRANCHES[item.branch]})
