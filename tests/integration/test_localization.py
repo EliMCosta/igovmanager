@@ -597,34 +597,36 @@ def test_notification_choice_labels_follow_recipient_language(user_factory):
 def test_freeze_text_round_trip_and_fallback():
     import json
     from datetime import date
+    from decimal import Decimal
 
     from django.utils import text
     from django.utils.translation import gettext_lazy, ngettext_lazy
 
     from core import localization
-    from core.localization import freeze_text, localized_date, render_text
+    from core.localization import freeze_text, localized_date, localized_number, render_text
 
     # Pins the private Django helper behind format_lazy (see the ponytail comment in core.localization).
     assert localization._format_lazy is text._format_lazy
     value = text.format_lazy(
-        "{}: {} · {}",
+        "{}: {} · {} · {}",
         gettext_lazy("Delayed diligence"),
         text.format_lazy(
             ngettext_lazy("Need collection closes in {days} day", "Need collection closes in {days} days", 2),
             days=2,
         ),
         localized_date(date(2026, 3, 4)),
+        localized_number(Decimal("1234.5000")),
     )
     node = json.loads(json.dumps(freeze_text(value)))
     with translation.override("en"):
         assert (
             render_text(node, "stored")
             == str(value)
-            == ("Delayed diligence: Need collection closes in 2 days · 03/04/2026")
+            == ("Delayed diligence: Need collection closes in 2 days · 03/04/2026 · 1,234.5")
         )
     with translation.override("pt-br"):
         assert render_text(node, "stored") == str(value)
-        assert "04/03/2026" in str(value) and "Diligência atrasada" in str(value)
+        assert "04/03/2026 · 1.234,5" in str(value) and "Diligência atrasada" in str(value)
     assert freeze_text("User text") == "User text"
     assert render_text({"fn": "format", "args": ["{missing}"]}, "stored") == "stored"
     assert render_text({"fn": "unknown"}, "stored") == "stored"

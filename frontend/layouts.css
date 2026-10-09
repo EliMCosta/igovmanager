@@ -3114,7 +3114,8 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .workflow-stepper .is-complete span {
   border-color: var(--gov-success);
   background: var(--gov-success);
-  color: var(--gov-on-solid);
+  /* Surface-coloured digits: dark on the light dark-theme green, white on the light-theme green. */
+  color: var(--gov-surface);
 }
 
 .workflow-stepper .is-current {
@@ -3728,6 +3729,89 @@ a.panel:focus-visible {
   .topbar {
     padding-right: 1.25rem;
     padding-left: 1.25rem;
+  }
+
+  /* Lists with many columns keep the phone card layout on tablets too (same rules as
+     .operational-table below 768px; keep both in step). */
+  .operational-table--wide {
+    overflow: visible;
+  }
+
+  .operational-table--wide table,
+  .operational-table--wide tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .operational-table--wide thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .operational-table--wide tbody tr {
+    display: block;
+    margin: .65rem 0;
+    padding: .4rem .75rem;
+    border: 1px solid var(--gov-border);
+    border-radius: var(--gov-radius);
+    background: var(--gov-surface);
+    box-shadow: var(--gov-shadow-sm);
+  }
+
+  .panel.operational-table--wide tbody tr {
+    margin-inline: .75rem;
+  }
+
+  .operational-table--wide tbody td {
+    display: grid;
+    grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr);
+    gap: .75rem;
+    align-items: baseline;
+    width: 100%;
+    padding: .55rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--gov-border);
+    white-space: normal;
+  }
+
+  .operational-table--wide tbody td,
+  .operational-table--wide tbody td.ui-cell-numeric {
+    text-align: start;
+  }
+
+  .operational-table--wide tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .operational-table--wide tbody td::before {
+    grid-column: 1;
+    grid-row: 1;
+    color: var(--gov-muted);
+    content: attr(data-label);
+    font-size: .875rem;
+    font-weight: 650;
+  }
+
+  .operational-table--wide tbody td > * {
+    min-width: 0;
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .operational-table--wide tbody td:has(.record-link),
+  .operational-table--wide tbody td[colspan] {
+    display: block;
+  }
+
+  .operational-table--wide tbody td:has(.record-link)::before,
+  .operational-table--wide tbody td[colspan]::before {
+    display: none;
   }
 }
 

@@ -335,7 +335,7 @@ async function prepareRiskAndPlanning() {
   await shot('OBS-01: new risk rejected without planning','Specific message; values preserved; guidance to save as Open.');
   await fields({status:'OPEN'}); await button('Save').click();
   await expect(page).toHaveURL(/\/risks\/[\w-]+\/(\?.*)?$/);
-  setup.risk=page.url().split('?')[0].split('/').at(-2); state.risk=setup.risk;
+  setup.risk=page.url().split('?')[0].split('/').at(-2); state.risk=setup.risk; state.riskCode=setup.riskCode;
   await expect(page.locator('#risk-planning')).toContainText('No planning link');
   await shot('Risk saved as Open, without an implicit link');
   await a11y('risk');
@@ -582,7 +582,7 @@ async function grcReport(corrected) {
   }
   await page.goto(reportURL);
   const csv=fs.readFileSync(`${out}/downloads/risks-${corrected?'v2':'v1'}.csv`,'utf8');
-  const row=csv.split('\n').find(line=>line.includes(`RTI-${setup.risk.replaceAll('-','')}`));
+  const row=csv.split('\n').find(line=>line.includes(setup.riskCode));
   expect(row).toBeTruthy();expect(row).toContain(corrected?'Closed':'Under treatment');
   await shot(corrected?'Corrected version generated with the risk closed':'Report validated and files generated with the risk under treatment');
   if(corrected) {

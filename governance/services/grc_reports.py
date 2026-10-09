@@ -17,7 +17,13 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from weasyprint import HTML
 
-from core.localization import localized_choice_label, localized_date
+from core.localization import (
+    freeze_text,
+    localized_choice_label,
+    localized_date,
+    localized_number,
+    render_text,
+)
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.review import notify, record_transition
@@ -219,7 +225,7 @@ def risk_rows(report):
             if value:
                 risks = risks.filter(**{key: value})
     historical = report.as_of < timezone.localdate()
-    for risk in risks.order_by("institutional_id"):
+    for risk in risks.order_by("code", "institutional_id"):
         history = risk.assessments.filter(created_at__date__lte=report.as_of).first()
         old = history.reporting_snapshot if history else {}
         if historical and any(
@@ -230,7 +236,8 @@ def risk_rows(report):
         ):
             continue
         source = history if historical else risk
-        missing = gettext("Not enough history")
+        # Lazy texts, choices and dates freeze as recipes: the snapshot renders in each reader's language.
+        missing = gettext_lazy("Not enough history")
 
         def historical_value(field, current, old=old, missing=missing):
             return old.get(field, missing) if historical else current
@@ -238,51 +245,51 @@ def risk_rows(report):
         row = {key: missing for key in RISK_COLUMNS}
         row.update(
             {
-                "id": risk.institutional_id,
+                "id": risk.code,
                 "event": historical_value("title", risk.title),
                 "factors": historical_value("risk_factors", risk.risk_factors),
                 "owner": historical_value("owner", risk.owner.get_full_name() or risk.owner.username),
                 "unit": historical_value("unit", risk.unit.name),
                 "category": historical_value("category", str(risk.category)),
                 "observations": historical_value("observations", risk.observations),
-                "history": gettext("Incomplete history")
+                "history": gettext_lazy("Incomplete history")
                 if historical and not old
-                else gettext("Baseline position"),
+                else gettext_lazy("Baseline position"),
             }
         )
         if source:
             row.update(
                 {
-                    "due_date": str(source.due_date or gettext("Not informed")),
+                    "due_date": localized_date(source.due_date)
+                    if source.due_date
+                    else gettext_lazy("Not informed"),
                     "plan": source.treatment_plan,
-                    "status": source.get_status_display(),
-                    "response": source.get_response_display(),
+                    "status": localized_choice_label(source, "status"),
+                    "response": localized_choice_label(source, "response"),
                     "probability": source.inherent_probability if historical else source.probability,
                     "impact": source.inherent_impact if historical else source.impact,
                     "residual_probability": source.residual_probability,
                     "residual_impact": source.residual_impact,
-                    "next_review": str(source.next_review),
-                    "overdue": gettext("Yes")
+                    "next_review": localized_date(source.next_review),
+                    "overdue": gettext_lazy("Yes")
                     if source.due_date and source.due_date < report.as_of and source.status != "CLOSED"
-                    else gettext("No"),
-                    "updated_at": source.created_at.isoformat()
-                    if historical
-                    else source.updated_at.isoformat(),
+                    else gettext_lazy("No"),
+                    "updated_at": localized_date(source.created_at if historical else source.updated_at),
                 }
             )
             row["inherent"] = row["probability"] * row["impact"]
             row["residual"] = source.residual_probability * source.residual_impact
-        row["accepted_until"] = str(history.accepted_until or "—") if history else "—"
+        row["accepted_until"] = localized_date(history.accepted_until) if history else "—"
         origins = risk.institutional_origins.filter(created_at__date__lte=report.as_of).select_related(
             "finding__program__unit", "finding__assessment__program_control__control"
         )
-        row["origins"] = "; ".join(
-            sorted(
-                {
-                    o.finding.program.unit.name if o.finding.program.unit else gettext("Organizational")
-                    for o in origins
-                }
+        units = sorted({o.finding.program.unit.name if o.finding.program.unit else "" for o in origins})
+        row["origins"] = (
+            format_lazy(
+                "; ".join(["{}"] * len(units)), *(name or gettext_lazy("Organizational") for name in units)
             )
+            if units
+            else ""
         )
         row["findings"] = "; ".join(o.finding.title for o in origins)
         if historical and any(o.finding.updated_at.date() > report.as_of for o in origins):
@@ -305,20 +312,24 @@ def risk_rows(report):
         )
         if not historical:
             tasks = risk.treatment_actions.all()
-            row["progress"] = gettext("{completed}/{total} completed").format(
-                completed=tasks.filter(task__status="DONE").count(), total=tasks.count()
+            row["progress"] = format_lazy(
+                gettext_lazy("{completed}/{total} completed"),
+                completed=tasks.filter(task__status="DONE").count(),
+                total=tasks.count(),
             )
         referral = risk.referrals.filter(created_at__date__lte=report.as_of).first()
         if referral and (not historical or referral.updated_at.date() <= report.as_of):
-            row["external_status"] = referral.get_outcome_display()
+            row["external_status"] = localized_choice_label(referral, "outcome")
             row["decision"] = referral.reference
             if not historical and referral.outcome == "APPROVED":
                 from governance.services.institutional_risks import treatment_hash
 
                 if referral.treatment_hash != treatment_hash(risk):
-                    row["external_status"] = gettext("Approval of previous treatment; new referral required")
+                    row["external_status"] = gettext_lazy(
+                        "Approval of previous treatment; new referral required"
+                    )
         else:
-            row["external_status"] = gettext("No return recorded on the base date")
+            row["external_status"] = gettext_lazy("No return recorded on the base date")
             row["decision"] = "—"
         yield row
 
@@ -333,12 +344,12 @@ def performance_rows(report):
     ).select_related("program_control__control", "executor")
     for a in assessments:
         yield {
-            "type": gettext("Evaluation"),
+            "type": gettext_lazy("Evaluation"),
             "id": a.program_control.control.code,
             "event": a.snapshot.get("control_title", ""),
             "owner": a.executor.get_username(),
-            "status": a.get_result_display(),
-            "due_date": str(a.due_date),
+            "status": localized_choice_label(a, "result"),
+            "due_date": localized_date(a.due_date),
             "observations": a.justification,
         }
     findings = (
@@ -352,28 +363,34 @@ def performance_rows(report):
     for finding in findings:
         historical_missing = finding.updated_at.date() > report.as_of
         yield {
-            "type": gettext("Finding"),
+            "type": gettext_lazy("Finding"),
             "id": str(finding.pk),
-            "event": finding.title if not historical_missing else gettext("Not enough history"),
-            "owner": str(finding.owner) if not historical_missing else gettext("Not enough history"),
-            "status": gettext("Historical finding"),
-            "due_date": str(finding.remediation_due_date or "—")
+            "event": finding.title if not historical_missing else gettext_lazy("Not enough history"),
+            "owner": str(finding.owner) if not historical_missing else gettext_lazy("Not enough history"),
+            "status": gettext_lazy("Historical finding"),
+            "due_date": localized_date(finding.remediation_due_date)
             if not historical_missing
-            else gettext("Not enough history"),
-            "observations": finding.description if not historical_missing else gettext("Not enough history"),
+            else gettext_lazy("Not enough history"),
+            "observations": finding.description
+            if not historical_missing
+            else gettext_lazy("Not enough history"),
         }
         for action in finding.actions.filter(created_at__date__lte=report.as_of).select_related("owner"):
             missing = action.updated_at.date() > report.as_of
             yield {
-                "type": gettext("Action"),
+                "type": gettext_lazy("Action"),
                 "id": str(action.pk),
-                "event": action.title if not missing else gettext("Not enough history"),
-                "owner": action.owner.get_username() if not missing else gettext("Not enough history"),
-                "status": action.get_status_display() if not missing else gettext("Not enough history"),
-                "due_date": str(action.due_date) if not missing else gettext("Not enough history"),
-                "observations": gettext("Position available at base date")
+                "event": action.title if not missing else gettext_lazy("Not enough history"),
+                "owner": action.owner.get_username() if not missing else gettext_lazy("Not enough history"),
+                "status": localized_choice_label(action, "status")
                 if not missing
-                else gettext("Not enough history"),
+                else gettext_lazy("Not enough history"),
+                "due_date": localized_date(action.due_date)
+                if not missing
+                else gettext_lazy("Not enough history"),
+                "observations": gettext_lazy("Position available at base date")
+                if not missing
+                else gettext_lazy("Not enough history"),
             }
     for m in IndicatorMeasurement.objects.filter(
         indicator__unit_id=report.unit_id,
@@ -383,13 +400,13 @@ def performance_rows(report):
         approved_at__date__lte=report.as_of,
     ).select_related("indicator"):
         yield {
-            "type": gettext("Indicator"),
+            "type": gettext_lazy("Indicator"),
             "id": m.indicator.code,
             "event": m.indicator.name,
             "owner": "—",
-            "status": gettext("Approved"),
-            "due_date": str(m.period_end),
-            "observations": str(m.actual_value),
+            "status": gettext_lazy("Approved"),
+            "due_date": localized_date(m.period_end),
+            "observations": localized_number(m.actual_value),
         }
     for p in PlanningMonitoringPeriod.objects.filter(
         plan_revision__plan__cycle__covered_units=report.unit,
@@ -399,13 +416,13 @@ def performance_rows(report):
         period_end__gte=report.period_start,
     ).distinct():
         yield {
-            "type": gettext("Planning"),
+            "type": gettext_lazy("Planning"),
             "id": str(p.pk),
             "event": p.plan_revision.plan.code,
             "owner": "—",
-            "status": gettext("Approved"),
-            "due_date": str(p.period_end),
-            "observations": gettext("Periodic monitoring available"),
+            "status": gettext_lazy("Approved"),
+            "due_date": localized_date(p.period_end),
+            "observations": gettext_lazy("Periodic monitoring available"),
         }
     risks = (
         GovernanceRisk.objects.filter(program__isnull=False, institutionalized_at__date__lte=report.as_of)
@@ -414,32 +431,39 @@ def performance_rows(report):
     )
     for risk in risks:
         yield {
-            "type": gettext("Organizational risk"),
-            "id": risk.institutional_id,
-            "event": risk.title if risk.updated_at.date() <= report.as_of else gettext("Not enough history"),
+            "type": gettext_lazy("Organizational risk"),
+            "id": risk.code,
+            "event": risk.title
+            if risk.updated_at.date() <= report.as_of
+            else gettext_lazy("Not enough history"),
             "owner": risk.owner.get_username()
             if risk.updated_at.date() <= report.as_of
-            else gettext("Not enough history"),
-            "status": risk.get_status_display()
+            else gettext_lazy("Not enough history"),
+            "status": localized_choice_label(risk, "status")
             if risk.updated_at.date() <= report.as_of
-            else gettext("Not enough history"),
-            "due_date": str(risk.due_date or "—")
+            else gettext_lazy("Not enough history"),
+            "due_date": localized_date(risk.due_date)
             if risk.updated_at.date() <= report.as_of
-            else gettext("Not enough history"),
-            "observations": gettext("Reference to the organizational register"),
+            else gettext_lazy("Not enough history"),
+            "observations": gettext_lazy("Reference to the organizational register"),
         }
 
 
 def build_snapshot(report):
+    """Schema 2: column keys and raw values (recipes for texts, ISO dates); `rendered` translates them."""
     validate_parameters(report)
-    labels = columns_for(report.kind)
     rows = list(risk_rows(report) if report.kind == "RISKS" else performance_rows(report))
     return json.loads(
         json.dumps(
             {
+                "schema": 2,
                 "title": str(report.program)
                 if report.kind == "RISKS"
-                else gettext("Conformity and performance — {value0}").format(value0=f"{report.unit}"),
+                else freeze_text(
+                    format_lazy(
+                        gettext_lazy("Conformity and performance — {value0}"), value0=f"{report.unit}"
+                    )
+                ),
                 "kind": report.kind,
                 "program_id": report.program_id,
                 "unit_id": report.unit_id,
@@ -453,9 +477,11 @@ def build_snapshot(report):
                 "semver": report.semver,
                 "consolidated_at": timezone.now(),
                 "columns": report.columns,
-                "headers": [labels[c] for c in report.columns],
                 "rows": [
-                    [r[c] if r.get(c) is not None else gettext("No information") for c in report.columns]
+                    [
+                        freeze_text(r[c] if r.get(c) is not None else gettext_lazy("No information"))
+                        for c in report.columns
+                    ]
                     for r in rows
                 ],
                 "layout": (
@@ -633,6 +659,23 @@ def review_report(report, actor, *, approve, notes=""):
     return report
 
 
+def rendered(snapshot):
+    """The snapshot in the current language; one without a schema froze its preparer's and shows as stored."""
+    if snapshot.get("schema") != 2:
+        return snapshot
+
+    def text(value):
+        return render_text(value, "—") if isinstance(value, dict) else value
+
+    labels = columns_for(snapshot["kind"])
+    return {
+        **snapshot,
+        "title": text(snapshot["title"]),
+        "headers": [str(labels[column]) for column in snapshot["columns"]],
+        "rows": [[text(value) for value in row] for row in snapshot["rows"]],
+    }
+
+
 def presentation_rows(snapshot):
     # Bound wrapped lines as well as characters: short paragraphs must also fit a page.
     width = max(4, 120 // len(snapshot["headers"]))
@@ -653,9 +696,12 @@ def presentation_rows(snapshot):
 
 
 def render_pdf(snapshot):
-    data = dict(snapshot)
-    data["table_rows"] = presentation_rows(snapshot)
-    data["cards"] = [list(zip(snapshot["headers"], row, strict=True)) for row in snapshot["rows"]]
+    data = rendered(snapshot)
+    data = {
+        **data,
+        "table_rows": presentation_rows(data),
+        "cards": [list(zip(data["headers"], row, strict=True)) for row in data["rows"]],
+    }
     return HTML(string=render_to_string("exports/grc_report_pdf.html", data)).write_pdf()
 
 
@@ -669,13 +715,22 @@ def generate_report(report):
         report.generation_state = "PROCESSING"
         report.save(update_fields=["generation_state"])
     try:
+        from core.forms import person_label
+
+        # The job runs in the language recorded when it was queued (see BackgroundJob.enqueue).
+        view = rendered(report.snapshot)
         output = io.StringIO()
         writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
-        writer.writerow(report.snapshot["headers"])
-        writer.writerows(report.snapshot["rows"])
+        writer.writerow(view["headers"])
+        writer.writerows(view["rows"])
         csv = b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
         pdf = render_pdf(
-            {**report.snapshot, "emitted_on": timezone.localdate(report.validated_at).isoformat()}
+            {
+                **view,
+                "emitted_on": timezone.localdate(report.validated_at).isoformat(),
+                "prepared_by": person_label(report.created_by),
+                "validated_by": person_label(report.reviewer),
+            }
         )
         with transaction.atomic():
             report = GRCReport.objects.select_for_update().get(pk=report.pk)

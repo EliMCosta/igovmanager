@@ -329,11 +329,16 @@ def _unit_breakdown(kpis, rows) -> dict | None:
         for unit_id, count in (by_unit() if callable(by_unit) else by_unit).items():
             if unit_id in owner:
                 values[owner[unit_id]][column] += count
-    body = [{**row, "values": counts} for row, counts in zip(rows, values, strict=True) if any(counts)]
+    labels = [label for label, _, _ in columns]
+    body = [
+        {**row, "values": counts, "cells": list(zip(labels, counts, strict=True))}
+        for row, counts in zip(rows, values, strict=True)
+        if any(counts)
+    ]
     if len(body) < 2 or not any(row["unit"] for row in body):
         return None
     return {
-        "columns": [label for label, _, _ in columns],
+        "columns": labels,
         "rows": body,
         "notes": [note for _, _, note in columns if note],
     }

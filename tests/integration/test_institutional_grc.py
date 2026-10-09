@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from compliance.models import ComplianceProgram, ControlTest
 from compliance.services.procedures import draft_revision, review_revision, submit_revision
 from compliance.services.workflow import start_campaign
-from core.models import Notification, Role, RoleAssignment
+from core.models import Notification, Role, RoleAssignment, UserIdentity
 from governance.models import GRCReport, ReferenceValue, RiskManagementProgram
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
@@ -280,12 +280,78 @@ def test_report_csv_pdf_same_frozen_columns(grc_case, user_factory, tmp_path, se
     report = reports.review_report(report, reviewer, approve=True)
     report = reports.generate_report(report)
     assert report.snapshot == frozen
-    assert report.csv_file.read().startswith(b"\xef\xbb\xbfMitigation plan")
+    csv = report.csv_file.read().decode("utf-8-sig")
+    assert csv.startswith("Mitigation plan;Risk ID;Risk owner")
+    assert risk.code in csv and "RTI-" not in csv
     pdf = PdfReader(report.pdf_file.open("rb"))
     text = "".join(page.extract_text() for page in pdf.pages)
     assert "Later change" not in text
     assert "Mitigation plan" in text
-    assert report.snapshot["headers"] == ["Mitigation plan", "Risk ID", "Risk owner"]
+    assert report.snapshot["columns"] == ["plan", "id", "owner"] and "headers" not in report.snapshot
+    from core.forms import person_label
+
+    compact = "".join(text.split())
+    for label in ("Prepared by", person_label(grc_case[0]), "Validated by", person_label(reviewer)):
+        assert "".join(label.split()) in compact
+
+
+def test_report_snapshot_keeps_raw_values_and_renders_in_the_reader_language(grc_case, client, user_factory):
+    from django.utils import translation
+
+    from governance.models import RiskStatus
+
+    columns = ["event", "id", "status", "overdue", "next_review"]
+    report = report_for(grc_case, columns=columns, layout="TABLE")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    with translation.override("en"):
+        report = reports.submit_report(report, grc_case[0], reviewer)
+    risk = grc_case[-1]
+    risk.refresh_from_db()
+    assert report.snapshot["schema"] == 2 and "headers" not in report.snapshot
+    assert report.content_hash == reports.digest(report.snapshot)
+
+    # Prepared by an English reader; reviewed by one who reads Portuguese.
+    UserIdentity.objects.filter(user=reviewer).update(preferred_language="pt-br")
+    client.force_login(reviewer)
+    page = client.get(reverse("management:grc-report-detail", args=[report.pk])).content.decode()
+    with translation.override("pt-br"):
+        expected = [str(reports.RISK_COLUMNS[column]) for column in columns]
+        expected += [str(RiskStatus(risk.status).label), translation.gettext("No")]
+    for text in expected:
+        assert f">{text}<" in page
+    assert risk.next_review.strftime("%d/%m/%Y") in page
+    assert risk.code in page and risk.institutional_id not in page
+
+
+def test_report_snapshot_without_schema_renders_as_stored(grc_case, client):
+    report = report_for(grc_case, columns=["id", "status"], layout="TABLE")
+    report.snapshot = {
+        "title": "Organizational program",
+        "kind": "RISKS",
+        "period_start": "2026-01-01",
+        "period_end": "2026-01-31",
+        "as_of": "2026-01-31",
+        "recipients": "Committee",
+        "version": 1,
+        "consolidated_at": "2026-01-31T10:00:00+00:00",
+        "columns": ["id", "status"],
+        "headers": ["Risk ID", "Status"],
+        "rows": [["RTI-0001", "Status: Open"]],
+        "layout": "TABLE",
+    }
+    report.state = "REVIEW"
+    report.content_hash = reports.digest(report.snapshot)
+    report.reviewer = grc_case[1]
+    report.save()
+
+    UserIdentity.objects.filter(user=grc_case[0]).update(preferred_language="pt-br")
+    client.force_login(grc_case[0])
+    page = client.get(reverse("management:grc-report-detail", args=[report.pk])).content.decode()
+    assert ">Risk ID<" in page and ">Status: Open<" in page and ">RTI-0001<" in page
+    text = "".join(
+        page.extract_text() for page in PdfReader(BytesIO(reports.render_pdf(report.snapshot))).pages
+    )
+    assert "RTI-0001" in text and "Status: Open" in text
 
 
 def test_report_requires_distinct_reviewer_and_known_columns(grc_case):
@@ -306,7 +372,7 @@ def test_historical_report_does_not_invent_fields(grc_case):
         institutionalized_at=timezone.now() - timedelta(days=5)
     )
     report.as_of = yesterday
-    snapshot = reports.build_snapshot(report)
+    snapshot = reports.rendered(reports.build_snapshot(report))
     assert snapshot["rows"][0][0] == "Not enough history"
 
 
@@ -1012,9 +1078,9 @@ def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(
         created_by=owner,
         columns=list(reports.PERFORMANCE_COLUMNS),
     )
-    snapshot = reports.build_snapshot(report)
+    snapshot = reports.rendered(reports.build_snapshot(report))
     assert snapshot["rows"][0][0] == "Indicator"
-    assert snapshot["rows"][0][-1] == "98.0000"
+    assert snapshot["rows"][0][-1] == "98"
     report = reports.submit_report(report, owner, reviewer)
     assert reports.review_report(report, reviewer, approve=True).state == "VALIDATED"
 
@@ -1415,7 +1481,7 @@ def test_report_preview_suggests_risks_named_by_external_audit_findings(grc_case
     )
     assert response.status_code == 302
     named.refresh_from_db()
-    assert named.program_id and named.institutional_id in client.get(detail).text
+    assert named.program_id and any("R-EXT" in row for row in client.get(detail).context["preview"]["rows"])
     assert not client.get(detail).context["suggested_risks"]
 
 

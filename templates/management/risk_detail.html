@@ -73,7 +73,7 @@
         </div>
       </dl>
       {% if risk.program_id %}
-      <p class="mb-0">{% translate "Treatment in the organizational program ·" %} {{ risk.institutional_id }}</p>
+      <p class="mb-0">{% translate "Treatment in the organizational program ·" %} {{ risk.code }}</p>
       {% elif central_manager %}{% module_link "management:risk-admit" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-admit' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet" aria-describedby="risk-admit-help">{% translate "Include in organizational management" %}</button><p class="ui-hint mb-0" id="risk-admit-help">{% translate "Only risks included in organizational management enter the organizational program and its periodic reports." %}</p></form>{% endmodule_link %}{% endif %}
     </section>
     <section class="panel">
@@ -224,7 +224,7 @@
     </section>
     <details class="panel">
       <summary class="text-base mb-0">{% blocktranslate with total=risk_history|length %}History of evaluations ({{ total }}){% endblocktranslate %}</summary>
-      <div data-scroll-region class="ui-table-scroll mt-4">
+      <div data-scroll-region class="ui-table-scroll operational-table mt-4">
         <table class="ui-table align-middle">
           <thead>
             <tr>
@@ -239,12 +239,12 @@
           <tbody>
             {% for item in risk_history %}
             <tr>
-              <td>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
-              <td>{{ item.get_decision_display }}</td>
-              <td>v{{ item.policy.version }}</td>
-              <td>{{ item.residual_probability }} {% translate "×" %} {{ item.residual_impact }}</td>
-              <td>{{ item.assessed_by.get_full_name|default:item.assessed_by.username }}</td>
-              <td>{{ item.rationale|default:"—" }}</td>
+              <td data-label="{% translate "Date" %}">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+              <td data-label="{% translate "Decision" %}">{{ item.get_decision_display }}</td>
+              <td data-label="{% translate "Policy" %}">v{{ item.policy.version }}</td>
+              <td data-label="{% translate "Residual" %}">{{ item.residual_probability }} {% translate "×" %} {{ item.residual_impact }}</td>
+              <td data-label="{% translate "Assessed by" %}">{{ item.assessed_by.get_full_name|default:item.assessed_by.username }}</td>
+              <td data-label="{% translate "Reason" %}">{{ item.rationale|default:"—" }}</td>
             </tr>
             {% empty %}
             <tr>

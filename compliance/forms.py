@@ -644,11 +644,8 @@ class AssessmentForm(ComplianceStyledForm):
         self.fields["risks"].help_text = gettext(
             "If any test fails, link one or more risks before submitting."
         )
-        criteria = self.instance.snapshot.get("maturity_criteria") or {}
-        self.fields["actual_maturity"].widget.choices = [
-            (level, f"{level} — {criteria[str(level)]}" if criteria.get(str(level)) else str(level))
-            for level in range(6)
-        ]
+        # Levels only: the long criteria texts sit behind "View criteria" on the execution page.
+        self.fields["actual_maturity"].widget.choices = [(level, str(level)) for level in range(6)]
         if self.instance.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}:
             self.fields["justification"].label = gettext("Deficiency observed")
         elif self.instance.result == ConformityResult.NOT_APPLICABLE:
@@ -669,13 +666,15 @@ TestExecutionFormSet = forms.modelformset_factory(
 
 class EvidenceForm(forms.Form):
     layout_sections = (
-        {"title": gettext_lazy("Evidence"), "fields": ("title", "description", "file", "url")},
+        {"title": gettext_lazy("Evidence"), "fields": ("title", "description", "file", "valid_until", "url")},
         {
             "title": gettext_lazy("Related information"),
-            "fields": ("valid_until", "erl_code", "supersedes", "shared_with_descendants"),
+            "fields": ("erl_code", "supersedes", "shared_with_descendants"),
             "secondary": True,
         },
     )
+    # The validity decides whether the evidence counts: it shares the file's row.
+    field_presentation = {"file": {"size": "wide"}}
 
     title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
     valid_until = forms.DateField(

@@ -21,7 +21,7 @@
   {% translate "create the program, configure and activate a revision of the baseline and then start a campaign." %}
   {% translate "Activation requires planning coverage (a management commitment in an approved plan) or an urgent authorization." %}
 </div>
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-program-list-heading">
     <thead>
       <tr>
@@ -35,16 +35,16 @@
     <tbody>
       {% for item in programs %}
         <tr>
-          <td>{{ item.code }}</td>
+          <td data-label="{% translate "Code" %}">{{ item.code }}</td>
           <td>
-            {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}
+            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}
           </td>
-          <td>{{ item.unit|default:_("Organizational") }}</td>
-          <td>
+          <td data-label="{% translate "Scope" %}">{{ item.unit|default:_("Organizational") }}</td>
+          <td data-label="{% translate "Baseline" %}">
             {% if item.current_baseline %}{% translate "Baseline" %} {{ item.current_baseline.revision }} {% translate "· SCF" %} {{ item.current_baseline.release.version }}{% else %}—{% endif %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
           </td>
-          <td>{{ item.get_status_display }}</td>
-          <td class="ui-cell-actions">
+          <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
+          <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
             {% if item.user_can_manage %}
               <div class="table-actions">
                 {% module_link "compliance:baseline-create" %}<a href="{% scope_link %}{% url 'compliance:baseline-create' item.pk %}{% endscope_link %}">{% if item.current_baseline %}{% translate "New revision" %}{% else %}{% translate "Create Baseline" %}{% endif %}</a>{% endmodule_link %}

@@ -397,9 +397,17 @@ def test_execute_page_renders_maturity_radio_buttons_with_criteria_text_and_targ
     response = client.get(reverse("compliance:assessment-execute", args=[assessment.pk]))
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Level 3" in content
+    # Radios carry the level only; the long criteria texts wait behind one disclosure.
+    criteria = content.split('<details class="field-guidance" data-maturity-criteria>', 1)[1].split(
+        "</details>"
+    )[0]
+    assert "View criteria" in criteria and "Level 3" in criteria
+    assert "Level 3" not in content.replace(criteria, "")
     assert str(assessment.snapshot["target_maturity"]) in content
     assert 'type="radio"' in content
+    # The validity sits beside the file, outside the collapsed "Related information".
+    evidence = content.split('data-field-name="file"', 1)[1]
+    assert evidence.index('data-field-name="valid_until"') < evidence.index("Related information")
 
 
 def test_only_binary_test_results_are_accepted(client, assessment_setup):

@@ -36,7 +36,7 @@
         <span class="dashboard-count">{{ priorities|length }}</span>
       </div>
       {% if priorities %}
-        <div data-scroll-region class="ui-table-scroll" aria-label="{% translate 'Priority records' %}">
+        <div data-scroll-region class="ui-table-scroll operational-table" aria-label="{% translate 'Priority records' %}">
           <table class="ui-table dashboard-priority-table align-middle" aria-labelledby="scope-priorities-title">
             <thead>
               <tr>
@@ -49,10 +49,10 @@
               {% for item in priorities %}
                 <tr>
                   <td>
-                    <span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% endif %}>{{ item.state }}</small>
+                    <span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a class="record-link" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% endif %}>{{ item.state }}</small>
                   </td>
-                  <td>{{ item.unit }}</td>
-                  <td>
+                  <td data-label="{% translate "Unit" %}">{{ item.unit }}</td>
+                  <td data-label="{% translate "Time limit" %}">
                     {% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}
                   </td>
                 </tr>
@@ -115,7 +115,7 @@
   <form method="post" action="{% scope_link %}{% url 'management:unit-scope-select' %}{% endscope_link %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.path }}#unit-breakdown-title">
-    <div data-scroll-region class="ui-table-scroll" aria-label="{% translate "By unit" %}">
+    <div data-scroll-region class="ui-table-scroll operational-table" aria-label="{% translate "By unit" %}">
       <table class="ui-table align-middle">
         <caption class="caption-top text-muted">{% translate "Rows include subordinate units; units without counts are hidden. Select a unit to analyze it." %}</caption>
         <thead>
@@ -132,8 +132,8 @@
               <th scope="row">
                 {% if row.unit %}<button class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}
               </th>
-              {% for value in row.values %}
-              <td class="ui-cell-numeric">
+              {% for label, value in row.cells %}
+              <td data-label="{{ label }}" class="ui-cell-numeric">
                 {% if value %}<strong>{{ value|localized_number }}</strong>{% else %}0{% endif %}
               </td>
               {% endfor %}

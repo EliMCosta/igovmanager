@@ -76,7 +76,9 @@ def institutional_program(request):
         "grc/program.html",
         {
             "program": program,
-            "page": Paginator(rows.order_by("institutional_id"), PAGE_SIZE).get_page(request.GET.get("page")),
+            "page": Paginator(rows.order_by("code", "institutional_id"), PAGE_SIZE).get_page(
+                request.GET.get("page")
+            ),
             "query": query,
             "central": risks.central_manager(request.user),
             "triage": triage,
@@ -329,6 +331,7 @@ def report_detail(request, pk):
         else []
     )
     if preview:
+        preview = reports.rendered(preview)
         preview = {
             **preview,
             "table_rows": reports.presentation_rows(preview),

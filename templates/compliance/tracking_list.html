@@ -49,7 +49,7 @@
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 </form>
 
-<div data-scroll-region class="panel ui-table-scroll operational-table">
+<div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="compliance-tracking-list-heading">
     <thead>
       <tr>

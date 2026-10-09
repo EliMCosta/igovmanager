@@ -82,7 +82,7 @@
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% module_link "compliance:effective-control-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}
 </form>
 
-<div data-scroll-region class="panel ui-table-scroll operational-table">
+<div data-scroll-region class="panel ui-table-scroll operational-table operational-table--wide">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="compliance-effective-control-list-heading">
     <thead>
       <tr>

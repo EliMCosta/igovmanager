@@ -335,14 +335,13 @@ def main():
                 pdf.with_suffix(".txt").write_text(text)
                 if pdf.name.startswith("risks-v"):
                     state = json.loads((folder / "state.json").read_text())
-                    risk_id = "RTI-" + state["risk"].replace("-", "")
+                    risk_id = state["riskCode"]
                     compact = "".join(text.split())
                     assert risk_id in compact, f"Risk ID missing from PDF: {pdf}"
                     import csv
-                    import re
 
                     expected_state = "Under treatment" if pdf.stem == "risks-v1" else "Closed"
-                    pdf_row = re.split(r"RTI-[0-9a-f]{32}", compact.split(risk_id, 1)[1])[0]
+                    pdf_row = compact.split(risk_id, 1)[1]
                     assert "".join(expected_state.split()) in pdf_row, f"Wrong risk state in PDF: {pdf}"
                     with pdf.with_suffix(".csv").open(encoding="utf-8-sig") as csv_file:
                         row = next(

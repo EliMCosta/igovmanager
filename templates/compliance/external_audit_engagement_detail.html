@@ -40,7 +40,7 @@
 <section class="panel mb-4">
   <h2 class="text-base">{% translate "Pending and responsible" %}</h2>
   <p>{% translate "Open the pending item to consult evidence and record the next decision." %}</p>
-<div data-scroll-region class="ui-table-scroll">
+<div data-scroll-region class="ui-table-scroll operational-table">
   <table class="ui-table">
     <thead>
       <tr>
@@ -53,12 +53,12 @@
     <tbody>
 {% for item in followups %}
 <tr>
-  <td>{{ item.kind }} · {{ item.title }}</td>
-  <td>
+  <td data-label="{% translate "Registration" context "record" %}">{{ item.kind }} · {{ item.title }}</td>
+  <td data-label="{% translate "Next action" %}">
     {% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.action }}</a>{% endmodule_link %}
   </td>
-  <td>{{ item.responsible|default:_("Not allocated") }}</td>
-  <td>{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}</td>
+  <td data-label="{% translate "Owner" %}">{{ item.responsible|default:_("Not allocated") }}</td>
+  <td data-label="{% translate "Time limit" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}</td>
 </tr>
 {% empty %}
 <tr>
@@ -113,7 +113,7 @@
     <h2 class="text-base">{% translate "Pre-issue diligences" %}</h2>
     {% if can_manage and engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" %}<a href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "New diligence" %}</a>{% endmodule_link %}{% endif %}
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -127,15 +127,15 @@
       <tbody>
     {% for item in engagement.diligences.all %}
     <tr>
-      <td>{{ item.reference }}</td>
+      <td data-label="{% translate "Reference" %}">{{ item.reference }}</td>
       <td>
-        {% module_link "compliance:external-audit-diligence-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-diligence-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
+        {% module_link "compliance:external-audit-diligence-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-audit-diligence-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
       </td>
-      <td>{{ item.owner|person_label }}</td>
-      <td>
+      <td data-label="{% translate "Owner" %}">{{ item.owner|person_label }}</td>
+      <td data-label="{% translate "Time limit" %}">
         {% if item.overdue %}<span class="text-danger">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}
       </td>
-      <td>{{ item.get_status_display }}</td>
+      <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
     </tr>
     {% empty %}
     <tr>
@@ -149,7 +149,7 @@
     <h2 class="text-base">{% translate "Reports received" %}</h2>
     {% if can_manage and engagement.status != 'CLOSED' %}{% module_link "compliance:external-report-create" %}<a href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
@@ -162,12 +162,12 @@
       <tbody>
     {% for item in engagement.reports.all %}
     <tr>
-      <td>{{ item.reference }}</td>
+      <td data-label="{% translate "Reference" %}">{{ item.reference }}</td>
       <td>
-        {% module_link "compliance:external-report-detail" %}<a href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
+        {% module_link "compliance:external-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-report-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
       </td>
-      <td>{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td>
-      <td>{{ item.findings.count }}</td>
+      <td data-label="{% translate "Receipt" %}">{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td>
+      <td data-label="{% translate "Finding" %}">{{ item.findings.count }}</td>
     </tr>
     {% empty %}
     <tr>

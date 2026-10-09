@@ -20,7 +20,7 @@
   {% if not creation_options %}{% module_link "compliance:assessment-list" %}<a href="{% scope_link %}{% url 'compliance:assessment-list' %}{% endscope_link %}">{% translate "See reviews." %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-evidence-list-heading">
     <thead>
       <tr>
@@ -34,21 +34,21 @@
     <tbody>
       {% for item in evidence %}
       <tr>
-        <td>
-          <strong>{{ item.title }}</strong><br><small>{{ item.original_name|default:item.url }}</small>
+        <td data-label="{% translate "Evidence" %}">
+          <span><strong>{{ item.title }}</strong><br><small>{{ item.original_name|default:item.url }}</small></span>
         </td>
-        <td>{{ item.program.code }}{% if item.assessment %}<br>{{ item.assessment.program_control.control.code }}{% endif %}
+        <td data-label="{% translate "Program/control" %}"><span>{{ item.program.code }}{% if item.assessment %}<br>{{ item.assessment.program_control.control.code }}{% endif %}</span>
         </td>
-        <td>{{ item.get_kind_display }}{% if item.size %} · {{ item.size|filesizeformat }}{% endif %}
+        <td data-label="{% translate "Type" %}">{{ item.get_kind_display }}{% if item.size %} · {{ item.size|filesizeformat }}{% endif %}
         </td>
-        <td>{{ item.erl_code|default:"—" }}</td>
-        <td>
+        <td data-label="{% translate "ERL" %}">{{ item.erl_code|default:"—" }}</td>
+        <td data-label="{% translate "Integrity" %}">
           <code>{{ item.sha256|slice:":16" }}…</code>
         </td>
-        <td>
+        <td data-label="{% translate "Visibility" %}">
           {% if item.shared_with_descendants %}{% translate "Shareable" %}{% else %}{% translate "Restricted" %}{% endif %}
         </td>
-        <td class="ui-cell-actions">
+        <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
           {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}" title="{% translate "Download evidence" %}" aria-label="{% blocktranslate with value0=item.title %}Download evidence: {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% endif %}{% else %}{% module_link item.access_url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external" title="{% translate "Open external evidence" %}" aria-label="{% blocktranslate with value0=item.title %}Open external evidence: {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="external" label=_("Open external evidence") %}</a>{% endmodule_link %}{% endif %}
         </td>
       </tr>

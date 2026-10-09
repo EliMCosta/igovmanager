@@ -29,6 +29,15 @@
 <h2 class="text-base">{% translate "Conclusion and risks" %}</h2>
 <p>{% translate "Target maturity:" %} <strong>{{ assessment.snapshot.target_maturity }}</strong>
 </p>
+{% if assessment.snapshot.maturity_criteria %}
+<details class="field-guidance" data-maturity-criteria>
+  <summary>{% translate "View criteria" %}</summary>
+  <dl>
+    {% for level, text in assessment.snapshot.maturity_criteria.items %}{% if text %}<dt>{% translate "Level" %} {{ level }}</dt>
+    <dd class="detail-prose">{{ text|linebreaksbr }}</dd>{% endif %}{% endfor %}
+  </dl>
+</details>
+{% endif %}
 {% include "management/_form_fields.html" with form=form %}
 {% if "governance.strategy.create" in capabilities %}
 <p>

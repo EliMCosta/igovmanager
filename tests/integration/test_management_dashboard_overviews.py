@@ -714,6 +714,7 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
             assert sum(values[kpi["label"]] for _, values in rows) == kpi["value"]
     content = without_analysis_html(response.content.decode())
     assert 'id="unit-breakdown-title"' in content
+    assert 'class="ui-table-scroll operational-table"' in content and f'data-label="{suppliers}"' in content
     assert f'name="unit" value="{tree["dir-a"].pk}"' in content
     assert "without a contract, it counts in the Organizational row" in content
 

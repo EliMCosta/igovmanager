@@ -101,6 +101,9 @@ def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, u
     client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
     response = client.get(reverse("management:management-overview"))
     assert '<details class="panel mb-4" open>' in response.content.decode()
+    # Scope priorities read as labelled cards on phones.
+    assert 'class="ui-table-scroll operational-table"' in response.content.decode()
+    assert 'data-label="Unit"' in response.content.decode()
     urls = [item["url"] for item in response.context["priorities"]]
     program = requested[1].program_control.baseline.program
     assert reverse("compliance:program-detail", args=[program.pk]) + "#program-exceptions" in urls

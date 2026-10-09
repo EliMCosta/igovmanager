@@ -53079,3 +53079,10 @@ msgstr "Selecione ao menos um risco sugerido."
 #, python-format
 msgid "Showing the %(count)s suggestions with the highest residual risk."
 msgstr "Exibindo as %(count)s sugestões com maior risco residual."
+
+msgid "View criteria"
+msgstr "Ver critérios"
+
+#, python-format
+msgid "Prepared by %(prepared_by)s · Validated by %(validated_by)s on %(validated_on)s"
+msgstr "Elaborado por %(prepared_by)s · Validado por %(validated_by)s em %(validated_on)s"

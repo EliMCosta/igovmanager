@@ -233,7 +233,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
             data = item.snapshot if item.state in {"REVIEW", "VALIDATED"} else reports.build_snapshot(item)
         except DjangoValidationError as exc:
             raise ValidationError(exc.messages) from exc
-        return response.Response(data)
+        return response.Response(reports.rendered(data))
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):

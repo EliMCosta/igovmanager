@@ -32,7 +32,7 @@
       {% for risk in page %}
       <tr>
         <td>
-          {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} · {{ risk.title }}</a>{% endmodule_link %}<small class="block text-muted">{{ risk.institutional_id }}</small>{% if not risk.risk_factors or not risk.observations %}<span class="ui-badge ui-tone-warning">{% translate "Complete factors / observation" %}</span>{% endif %}
+          {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code }} · {{ risk.title }}</a>{% endmodule_link %}{% if not risk.risk_factors or not risk.observations %}<span class="ui-badge ui-tone-warning">{% translate "Complete factors / observation" %}</span>{% endif %}
         </td>
         <td>{{ risk.unit }}</td>
         <td>{{ risk.owner|person_label }}</td>

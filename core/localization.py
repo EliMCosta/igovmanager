@@ -206,6 +206,9 @@ def format_number(value):
     return number_format(number, use_l10n=True, force_grouping=True)
 
 
+localized_number = lazy(format_number, str)
+
+
 def display_value(field, value):
     """A model field value as readers see it: choice label, localized money, date and number, Yes/No."""
     from django.contrib.auth import get_user_model
@@ -328,7 +331,7 @@ def _choice_node(instance, field_name, lower=False):
 
 
 _FROZEN = {gettext: "gettext", ngettext: "ngettext", pgettext: "pgettext", npgettext: "npgettext"}
-_FROZEN |= {_format_lazy: "format", format_date: "date"}
+_FROZEN |= {_format_lazy: "format", format_date: "date", format_number: "number"}
 _RENDER = {name: func for func, name in _FROZEN.items()} | {"lower": lambda text: str(text).lower()}
 
 
