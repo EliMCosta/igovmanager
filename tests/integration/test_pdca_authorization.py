@@ -715,3 +715,39 @@ def test_discarding_a_draft_revision_closes_its_urgent_starts_and_frees_the_plan
     later = timezone.localdate() + timedelta(days=6)
     monkeypatch.setattr(pdca.timezone, "localdate", lambda: later)
     assert pdca.schedule_authorization_alerts() == 0
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_urgent_start_services_lock_the_task_graph_first(planning_case):
+    from governance.services.planning import discard_plan_revision
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+
+    # Request, decision and discard all close or open tasks: graph lock, then rows, then audit.
+    manager, approver, _, _, _, revision, action = planning_case
+
+    def request():
+        return pdca.request_authorization(
+            actor=manager,
+            action=action,
+            justification="Immediate need",
+            scope="Execute the defined commitment",
+            regularize_by=timezone.localdate() + timedelta(days=5),
+        )
+
+    with advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK), graph_before_audit():
+        item = request()
+    with (
+        advisory_lock_before_rows("governance_planningexecutionauthorization", GRAPH_LOCK),
+        graph_before_audit(),
+    ):
+        pdca.decide_authorization(
+            actor=approver,
+            authorization=item,
+            approve=True,
+            reference="URG-L",
+            evidence_url="https://minutes.example.invalid/urgency-l",
+        )
+    request()
+    with advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK), graph_before_audit():
+        discard_plan_revision(revision, manager)

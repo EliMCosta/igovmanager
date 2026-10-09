@@ -646,7 +646,9 @@ def decide_authorization(
     from core.review import record_transition
     from governance.services.grc_work import finish_task
     from governance.services.planning import _validate_decision_recorder, apply_deliberation_evidence
+    from work.project_services import lock_graph
 
+    lock_graph()
     item = (
         m.PlanningExecutionAuthorization.objects.select_for_update(
             of=(

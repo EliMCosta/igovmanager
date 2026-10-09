@@ -129,7 +129,7 @@
     "compliance/services/procedures.py#test_snapshot": "089623d5c5c163f01ab82a13fdb26b273b1a6c79519b8f8ccdf33dc5855d33cb"
   },
   "demand-solutions": {
-    "governance/services/pdca.py#decide_authorization": "a964a7d8631736e2973ae4eec0dbdb06b376f759e159f5aeaf2f302c9d3583e6",
+    "governance/services/pdca.py#decide_authorization": "3c62a36b4187cc11d676be5dc8fba2e1dd129f8c70af471ec2bde2ea6dc5a05b",
     "governance/services/planning.py#decide_plan_revision": "0bdda5f1713e5492ee3b0ff2387689d68d6bd79d744008da6b11603e1c6c34f0",
     "governance/services/planning_assurance.py#triage": "41ca4681a310873c3e4129d25fb8e217661c6fcd235e15f43ecae10142d30ef9",
     "governance/services/planning_solutions.py": "74d87625eba5a91831f4c959da54fa737fa2e368be5226ca27f00f116f909a2d",
@@ -138,9 +138,9 @@
     "governance/services/planning_value.py#review_result": "e6f3b1c1d84d597505748fcd853cf0d96f4f9f7c04171aacdca1ab930676b154"
   },
   "execution-authorization": {
-    "governance/services/pdca.py": "924c8d1af6aeb2f4c4ffa942a85aa2b40150d12e08de04ba2a3a51a9922de6cf",
+    "governance/services/pdca.py": "a2a04abc51f65fae9016903ddc4584d3c232c2dc5066fe892aa96a25eb026691",
     "governance/services/pdca.py#action_authorized": "80403be6b3d05e826dcf61e7c9840d968bf79f335cb404f0d6378b1e3833d134",
-    "governance/services/pdca.py#decide_authorization": "a964a7d8631736e2973ae4eec0dbdb06b376f759e159f5aeaf2f302c9d3583e6",
+    "governance/services/pdca.py#decide_authorization": "3c62a36b4187cc11d676be5dc8fba2e1dd129f8c70af471ec2bde2ea6dc5a05b",
     "governance/services/pdca.py#request_authorization": "3df8ed962738d4e04968a04b988597ab1a321a936b00a5067365007351bdb342"
   },
   "execution-monitoring-maintenance": {
