@@ -53880,3 +53880,6 @@ msgstr "Un gestor de planificación con permiso de eliminación puede descartar 
 msgctxt "process reference"
 msgid "Discarding the draft plan revision expires its pending requests; its approved authorizations stop authorizing work and no longer raise regularization alerts."
 msgstr "Descartar la revisión del plan en borrador hace expirar sus solicitudes pendientes; sus autorizaciones aprobadas dejan de autorizar trabajo y ya no generan alertas de regularización."
+
+msgid "Discarded revisions cannot be changed."
+msgstr "Las revisiones descartadas no pueden modificarse."

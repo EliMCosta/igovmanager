@@ -86,6 +86,40 @@ def test_in_cycle_plan_revision_carries_project_links(planning_case):
     assert PlanningActionProjectLink.objects.filter(action=next_action, project=project).exists()
 
 
+@pytest.mark.django_db
+def test_opening_or_discarding_a_plan_revision_keeps_linked_projects_startable(planning_case):
+    from governance.models import PlanningAction
+    from governance.services import pdca
+    from governance.services.planning import create_plan_revision, discard_plan_revision
+
+    manager, approver, _, _, _, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-OPEN"))
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="OPENED",
+        title=action.title,
+        description=action.description,
+        manager=manager,
+        planned_start=action.planned_start,
+        planned_end=action.planned_end,
+    )
+    link_project(actor=manager, action=action, project=project)
+    assert pdca.require_project(project).pk == action.pk
+
+    # The copied links carry the scope confirmed on the approved action.
+    draft = create_plan_revision(revision.plan, manager)
+    assert pdca.require_project(project).pk == action.pk
+
+    # A scope changed in the draft and then dropped with it must not block the project.
+    draft_action = PlanningAction.objects.get(plan_revision=draft, predecessor_action=action)
+    draft_action.execution_scope = "A scope that was never approved"
+    draft_action.save()
+    discard_plan_revision(draft, manager)
+    assert pdca.require_project(project).pk == action.pk
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_project_link_concurrency_is_idempotent(planning_case):

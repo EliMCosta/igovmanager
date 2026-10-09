@@ -3954,10 +3954,11 @@ def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
         raise ValidationError(gettext("Withdraw it from deliberation first."))
     authorizations = PlanningExecutionAuthorization.objects.filter(action__plan_revision=revision)
-    pending = list(authorizations.filter(decision="PENDING"))
+    pending = authorizations.filter(decision="PENDING")
+    expired = list(pending.select_for_update())
     now = timezone.now()
-    authorizations.filter(pk__in=[item.pk for item in pending]).update(decision="EXPIRED", updated_at=now)
-    for item in pending:
+    pending.update(decision="EXPIRED", updated_at=now)
+    for item in expired:
         finish_task(item, cancelled=True, actor=actor)
     previous_state = revision.state
     # A stale draft may no longer pass full_clean(); the state change alone must not depend on it.
@@ -3973,7 +3974,7 @@ def discard_plan_revision(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
         "PLANNING_PLAN_DISCARD",
         metadata={
             "previous_state": previous_state,
-            "expired_authorizations": [str(item.pk) for item in pending],
+            "expired_authorizations": [str(item.pk) for item in expired],
             "approved_authorizations": [
                 str(pk) for pk in authorizations.filter(decision="APPROVED").values_list("pk", flat=True)
             ],
@@ -5338,8 +5339,13 @@ def create_plan_revision(plan, actor, **values):
 
         for action in PlanningAction.objects.filter(plan_revision=revision):
             for link in PlanningActionProjectLink.objects.filter(action_id=action.predecessor_action_id):
+                # The confirmed scope carries over; only the solution is this revision's copy.
+                snapshot = link.scope_snapshot and {
+                    **link.scope_snapshot,
+                    "solution": str(action.solution_id),
+                }
                 PlanningActionProjectLink.objects.create(
-                    action=action, project_id=link.project_id, created_by=actor
+                    action=action, project_id=link.project_id, created_by=actor, scope_snapshot=snapshot
                 )
     record_transition(revision, actor, "PLANNING_PLAN_REVISE")
     return revision

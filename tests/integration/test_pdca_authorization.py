@@ -640,7 +640,7 @@ def test_changed_urgent_start_request_can_be_rejected_but_not_approved_and_is_no
 
 
 def test_discarding_a_draft_revision_closes_its_urgent_starts_and_frees_the_plan(
-    planning_case, user_factory, client
+    planning_case, user_factory, client, monkeypatch
 ):
     from core.models import AuditEvent
     from governance.models import ExecutionState, ProcessExecution
@@ -702,7 +702,16 @@ def test_discarding_a_draft_revision_closes_its_urgent_starts_and_frees_the_plan
     )
     assert execution.state == ExecutionState.CANCELLED
 
-    create_url = reverse("management:planning-plan-revision-create", args=[plan.pk])
-    assert "While it is open no other revision of the plan can be started" in client.get(create_url).text
+    with pytest.raises(ValidationError, match="Discarded revisions cannot be changed"):
+        revision.save()
+
+    create_page = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).text
+    assert "While it is open no other revision of the plan can be started" in create_page
+    assert f'data-confirm="Open a new revision of {plan.code}?"' in create_page
     texts = {"presentation": "Presentation", "introduction": "Introduction"}
     assert planning.create_plan_revision(plan, manager, **texts).revision == revision.revision + 1
+
+    # Its approved urgent start can no longer be regularized: no daily regularization alerts.
+    later = timezone.localdate() + timedelta(days=6)
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: later)
+    assert pdca.schedule_authorization_alerts() == 0

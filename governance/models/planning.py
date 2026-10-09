@@ -1929,10 +1929,11 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
+            if previous and previous.state == ICTPlanRevisionState.DISCARDED:
+                raise ValidationError(gettext("Discarded revisions cannot be changed."))
             if previous and previous.state in {
                 ICTPlanRevisionState.APPROVED,
                 ICTPlanRevisionState.SUPERSEDED,
-                ICTPlanRevisionState.DISCARDED,
             }:
                 raise ValidationError(gettext("Approved reviews are immutable."))
             if (

@@ -53470,3 +53470,6 @@ msgstr "Um gestor de planejamento com permissão de exclusão pode descartar uma
 msgctxt "process reference"
 msgid "Discarding the draft plan revision expires its pending requests; its approved authorizations stop authorizing work and no longer raise regularization alerts."
 msgstr "Descartar a revisão do plano em rascunho expira seus pedidos pendentes; suas autorizações aprovadas deixam de autorizar trabalho e não geram mais alertas de regularização."
+
+msgid "Discarded revisions cannot be changed."
+msgstr "Revisões descartadas não podem ser alteradas."

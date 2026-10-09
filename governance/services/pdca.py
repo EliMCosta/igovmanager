@@ -453,12 +453,14 @@ def require_baseline(baseline, *, on_date=None):
 
 
 def require_project(project):
+    # Links on a discarded draft can no longer be confirmed or removed; they are history.
+    links = project.planning_action_links.exclude(action__plan_revision__state="DISCARDED")
     if planning_enforced():
         from governance.services.planning_solutions import check_execution_scope
 
-        for link in project.planning_action_links.select_related("action__plan_revision__plan"):
+        for link in links.select_related("action__plan_revision__plan"):
             check_execution_scope(link, project)
-    return require_actions(m.PlanningAction.objects.filter(project_links__project=project))
+    return require_actions(m.PlanningAction.objects.filter(project_links__in=links))
 
 
 def require_continuity(plan, *, on_date=None):
@@ -585,14 +587,22 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
     from governance.services.grc_work import pending_task
     from governance.services.planning_access import ensure_cycle_manager
     from governance.services.planning_workspace import recorders
+    from work.project_services import lock_graph
 
+    lock_graph()
+    # The revision row first, as discard_plan_revision locks it: no request lands on a discarded draft.
+    state = (
+        m.ICTPlanRevision.objects.select_for_update()
+        .values_list("state", flat=True)
+        .get(pk=action.plan_revision_id)
+    )
     action = (
         m.PlanningAction.objects.select_for_update()
         .select_related("plan_revision__plan__cycle__final_body")
         .get(pk=action.pk)
     )
     ensure_cycle_manager(actor, action.plan_revision.plan.cycle)
-    if action.plan_revision.state not in {"DRAFT", "RETURNED"}:
+    if state not in {"DRAFT", "RETURNED"}:
         raise ValidationError(gettext("Urgent authorization requires commitment in draft."))
     item = m.PlanningExecutionAuthorization.objects.create(
         action=action,
