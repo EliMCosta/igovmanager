@@ -49,7 +49,7 @@ def test_compliance_dashboard_is_the_first_tab_and_counts_my_decisions(client, u
     assert (first["url"], first["active"]) == (reverse("compliance:dashboard"), True)
     assert [str(crumb["label"]) for crumb in navigation["breadcrumbs"]][-2:] == ["Compliance", "Dashboard"]
     # Links keep the analysis scope, which adds its own parameters.
-    assert f'href="{reverse("compliance:tracking-list")}?focus=decision' in response.content.decode()
+    assert f'href="{reverse("compliance:decision-list")}' in response.content.decode()
 
 
 def test_exception_list_focuses_and_links_the_decision(client, user_factory, requested):
@@ -104,14 +104,16 @@ def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, u
     # Scope priorities read as labelled cards on phones.
     assert 'class="ui-table-scroll operational-table"' in response.content.decode()
     assert 'data-label="Unit"' in response.content.decode()
-    urls = [item["url"] for item in response.context["priorities"]]
-    program = requested[1].program_control.baseline.program
-    assert reverse("compliance:program-detail", args=[program.pk]) + "#program-exceptions" in urls
+    # The exception request is counted with the other decisions, first among the priorities.
+    first = response.context["priorities"][0]
+    assert (first["url"], first["state"]) == (reverse("compliance:decision-list"), "1 waiting")
 
     client.force_login(user_factory(role=Role.VIEWER))
     response = client.get(reverse("management:management-overview"))
     assert '<details class="panel mb-4">' in response.content.decode()
-    assert not any("#program-exceptions" in item["url"] for item in response.context["priorities"])
+    assert not any(
+        item["url"] == reverse("compliance:decision-list") for item in response.context["priorities"]
+    )
 
 
 def test_overview_lists_overdue_audits_only_where_the_user_manages_audits(

@@ -29,6 +29,7 @@ ACTION_LABELS = {
     "WORKFLOW_EXTENSION_REQUEST": pgettext_lazy("audit action", "Extension requested"),
     "WORKFLOW_EXTENSION_APPROVE": pgettext_lazy("audit action", "Extension approved"),
     "WORKFLOW_EXTENSION_REJECT": pgettext_lazy("audit action", "Extension rejected"),
+    "WORKFLOW_RISK_ACCEPTANCE_RETURNED": pgettext_lazy("audit action", "Acceptance returned"),
 }
 
 # The last word of a code (PLANNING_NEEDS_CLOSE, settings.user.created...) names what happened;

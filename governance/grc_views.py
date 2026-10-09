@@ -175,6 +175,10 @@ def risk_treatment(request, pk):
             "task_form": task_form,
             "can_edit": can_edit,
             "can_record": can_read_documents,
+            # The sender of a pending referral reads who records its return instead of the form.
+            "return_recorders": risks.who_records_return(risk, request.user.pk)
+            if any(item.outcome == "PENDING" and item.recorded_by_id == request.user.pk for item in referrals)
+            else "",
             "assignee_view": assignee_view,
         },
     )

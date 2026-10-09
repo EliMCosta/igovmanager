@@ -44,7 +44,7 @@ const { chromium, expect } = require('@playwright/test');
       await send.locator('[name=expected_on]').fill(s.today);
       await send.getByRole('button',{name:'Register submission',exact:true}).click();
       // Another risk manager records the return of a treatment the owner sent.
-      await expect(page.getByText('You sent this treatment: another risk manager records its return.',{exact:true})).toBeVisible();
+      await expect(page.getByText(/^You sent this treatment\. Who records the return when it arrives: /)).toBeVisible();
       await login(s.reportReviewerSession);
       await page.reload();
       await page.getByText('Register return',{exact:true}).click();

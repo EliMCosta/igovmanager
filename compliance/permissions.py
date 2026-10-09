@@ -271,6 +271,7 @@ def review_queue_assessments(user) -> QuerySet:
             campaign__program_id__in=reviewable_program_ids,
         )
         .exclude(executor=user)
+        .exclude(submitted_by=user)
         .filter(Q(reviewer=user) | Q(reviewer__isnull=True))
         .order_by("submitted_at", "pk")
     )

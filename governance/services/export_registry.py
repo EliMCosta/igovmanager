@@ -111,7 +111,7 @@ def _risk_records(user, parameters=None) -> QuerySet:
             for candidate in action_capability_candidates(capability, "export")
         ],
     )
-    queryset, _applied = filter_risks(queryset, _filters(parameters))
+    queryset, _applied = filter_risks(queryset, _filters(parameters), user)
     return queryset.select_related("unit", "owner", "category").order_by("code", "pk")
 
 

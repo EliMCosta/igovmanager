@@ -15,7 +15,12 @@ from compliance.models import AssessmentState, ConformityResult
 from core.issues import Issue
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    has_action_capability,
+    scope_queryset,
+)
 from core.review import notify, record_transition, reviewer_queryset
 from governance.models import (
     GovernanceRisk,
@@ -39,8 +44,22 @@ def visible_risks(user):
     return GovernanceRisk.objects.filter(Q(pk__in=base.values("pk")) | Q(pk__in=related)).distinct()
 
 
-def filter_risks(queryset, params):
-    """Apply the risk list filters (shared by the list and its export); returns (queryset, cleaned filters)."""
+RISK_FOCUSES = {
+    "open",
+    "high",
+    "critical",
+    "overdue",
+    "treatment_overdue",
+    "acceptance_pending",
+    "return_pending",
+}
+
+
+def filter_risks(queryset, params, user):
+    """Apply the risk list filters (shared by the list and its export); returns (queryset, cleaned filters).
+
+    The decision focuses keep the risks ``user`` may decide on.
+    """
     from governance.models import RiskPolicy, RiskStatus
 
     def clean(name, allowed):
@@ -50,7 +69,7 @@ def filter_risks(queryset, params):
     found = {
         "management_scope": clean("management_scope", {"departmental", "institutional"}),
         "q": str(params.get("q") or "").strip(),
-        "focus": clean("focus", {"open", "high", "critical", "overdue", "treatment_overdue"}),
+        "focus": clean("focus", RISK_FOCUSES),
         "status": clean("status", set(RiskStatus.values)),
         "probability": clean("probability", set("12345")),
         "impact": clean("impact", set("12345")),
@@ -89,7 +108,47 @@ def filter_risks(queryset, params):
         queryset = queryset.filter(next_review__lt=timezone.localdate())
     elif focus == "treatment_overdue":
         queryset = queryset.filter(status=RiskStatus.TREATING, due_date__lt=timezone.localdate())
+    elif focus == "acceptance_pending":
+        from governance.services.risks import acceptances_awaiting_approval
+
+        queryset = queryset.filter(
+            pk__in=acceptances_awaiting_approval(user, RiskPolicy.current()).values("pk")
+        )
+    elif focus == "return_pending":
+        queryset = queryset.filter(pk__in=returns_to_record(user).values("risk_id"))
     return queryset, found
+
+
+def returns_to_record(user):
+    """Due external returns this user may record (return_treatment): a risk manager other than the sender.
+
+    Like the daily chase (schedule_referral_followups), closed risks are left out.
+    """
+    from governance.services.risks import can_manage_risk
+
+    if not can_manage_risk(user):
+        return RiskTreatmentReferral.objects.none()
+    return (
+        RiskTreatmentReferral.objects.filter(
+            CapabilityGrants(user).scope_q(CapabilityCode.GOVERNANCE_MANAGE, "update", "risk__unit_id"),
+            outcome="PENDING",
+            expected_on__lte=timezone.localdate(),
+        )
+        .exclude(risk__status="CLOSED")
+        .exclude(recorded_by=user)
+    )
+
+
+def who_records_return(risk, sender_id):
+    """A sentence naming who may record the return of a referral the given person sent (return_treatment)."""
+    from core.forms import person_label
+    from governance.services.risks import risk_managers
+
+    return format_lazy(
+        gettext_lazy("Who records the return when it arrives: {value0}."),
+        value0=", ".join(person_label(user) for user in risk_managers(risk, exclude=[sender_id]))
+        or gettext_lazy("no other risk manager of the unit"),
+    )
 
 
 def editable_risk(actor, risk):
@@ -234,15 +293,12 @@ def treatment_issues(risk, *, show_reference=False):
         )
         anchor = "#treatment-send"
     elif latest.outcome == "PENDING":
-        message = (
-            gettext(
-                "Waiting for the external decision on protocol {value0}. A risk manager other than the sender registers the return when it arrives."
-            ).format(value0=latest.reference)
+        waiting = (
+            gettext("Waiting for the external decision on protocol {value0}.").format(value0=latest.reference)
             if show_reference
-            else gettext(
-                "Waiting for the external decision. A risk manager other than the sender registers the return when it arrives."
-            )
+            else gettext("Waiting for the external decision.")
         )
+        message = f"{waiting} {who_records_return(risk, latest.recorded_by_id)}"
         anchor = "#treatment-referrals"
     elif latest.outcome != "APPROVED":
         message = gettext(
@@ -487,23 +543,47 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
 
 
 def schedule_referral_followups():
+    """Daily: a due external return becomes a decision for the risk managers who may record it.
+
+    Its task waits in their (closed) pool and they hear of it once; whoever sent the treatment
+    cannot record the return (return_treatment), so is neither told nor named.
+    """
     from governance.services.grc_work import pending_task
+    from governance.services.risks import risk_managers
 
     count = 0
     for referral in (
         RiskTreatmentReferral.objects.filter(outcome="PENDING", expected_on__lte=timezone.localdate())
         .exclude(risk__status="CLOSED")
-        .select_related("risk__owner")
+        .select_related("risk")
     ):
+        risk = referral.risk
+        title = format_lazy(gettext_lazy("Charge external return: {value0}"), value0=f"{referral.reference}")
+        url = reverse("management:risk-treatment", kwargs={"pk": referral.risk_id})
         pending_task(
             referral,
-            assignee=referral.risk.owner,
-            title=format_lazy(
-                gettext_lazy("Charge external return: {value0}"), value0=f"{referral.reference}"
-            ),
-            url=reverse("management:risk-treatment", kwargs={"pk": referral.risk_id}),
-            unit_id=referral.risk.unit_id,
+            required_capability=action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "update")[0],
+            kind="REVIEW",
+            title=title,
+            description=who_records_return(risk, referral.recorded_by_id),
+            url=url,
+            unit_id=risk.unit_id,
             due_date=referral.expected_on,
         )
+        for user in risk_managers(risk, exclude=[referral.recorded_by_id]):
+            notify(
+                user,
+                key=f"risk-return-due:{referral.pk}:{user.pk}",
+                title=title,
+                message=format_lazy(
+                    gettext_lazy(
+                        "The external return for risk {value0} was due on {value1}. Record it when it arrives."
+                    ),
+                    value0=risk.code,
+                    value1=localized_date(referral.expected_on),
+                ),
+                link=url + "#treatment-referrals",
+                severity=NotificationSeverity.WARNING,
+            )
         count += 1
     return count

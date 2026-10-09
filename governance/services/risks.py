@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -17,7 +17,13 @@ from compliance.models import (
 )
 from compliance.services.dashboard import effective_control_rows
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity, Role, RoleAssignment
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset, unit_tree
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    has_action_capability,
+    scope_queryset,
+    unit_tree,
+)
 from core.review import notify, record_transition, reviewer_queryset
 from governance.models import (
     GovernanceRisk,
@@ -328,21 +334,27 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
     )
     if reopened_by is None:
         return
-    for user in reviewer_queryset(
-        roles=RISK_WRITE_ROLES, unit_id=risk.unit_id, exclude_user_ids=[risk.owner_id]
-    ):
-        if can_manage_risk(user, risk):
-            notify(
-                user,
-                key=f"risk-acceptance:{risk.pk}:{reopened_by.pk}:{user.pk}",
-                title=title,
-                message=gettext_lazy(
-                    "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
-                ),
-                link=url,
-                severity=NotificationSeverity.WARNING,
-                actor=actor,
-            )
+    for user in risk_managers(risk, exclude=[risk.owner_id]):
+        notify(
+            user,
+            key=f"risk-acceptance:{risk.pk}:{reopened_by.pk}:{user.pk}",
+            title=title,
+            message=gettext_lazy(
+                "The owner accepted the risk above the risk appetite. A risk manager other than the owner approves the acceptance before the risk moves to monitoring."
+            ),
+            link=url,
+            severity=NotificationSeverity.WARNING,
+            actor=actor,
+        )
+
+
+def risk_managers(risk: GovernanceRisk, *, exclude=()) -> list:
+    """Active risk managers who may act on the risk in its unit, without the given people."""
+    return [
+        user
+        for user in reviewer_queryset(roles=RISK_WRITE_ROLES, unit_id=risk.unit_id, exclude_user_ids=exclude)
+        if can_manage_risk(user, risk)
+    ]
 
 
 def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
@@ -383,6 +395,82 @@ def can_approve_acceptance(user, risk: GovernanceRisk) -> bool:
     return (
         can_manage_risk(user, risk) and user.pk not in _accepted_by(risk) and acceptance_awaits_decision(risk)
     )
+
+
+def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
+    """The risks whose acceptance this user may approve, as can_approve_acceptance decides, in one query.
+
+    ``policy`` is the policy in effect (RiskPolicy.current()), passed in by callers that already read it.
+    """
+    if policy is None or not can_manage_risk(user):
+        return GovernanceRisk.objects.none()
+    recorder = (
+        GovernanceRiskAssessment.objects.filter(
+            risk=OuterRef("pk"), decision=RiskAssessmentDecision.ACCEPTANCE
+        )
+        .order_by("-created_at")
+        .values("assessed_by_id")[:1]
+    )
+    return (
+        GovernanceRisk.objects.filter(
+            CapabilityGrants(user).scope_q(CapabilityCode.GOVERNANCE_MANAGE, "update"),
+            response=RiskResponse.ACCEPT,
+            external_decision_required=False,
+            acceptance_approved_at__isnull=True,
+        )
+        .exclude(status=RiskStatus.CLOSED)
+        .exclude(owner=user)
+        .annotate(_residual=F("residual_probability") * F("residual_impact"), _recorder=Subquery(recorder))
+        .filter(_residual__gt=policy.appetite_limit, _residual__lt=policy.escalation_threshold)
+        .exclude(_recorder=user.pk)
+    )
+
+
+def acceptance_return(risk: GovernanceRisk):
+    """The second line's latest return of the pending acceptance, until the owner records a new assessment."""
+    if not acceptance_awaits_decision(risk):
+        return None
+    events = AuditEvent.objects.filter(
+        object_type=risk._meta.label_lower,
+        object_id=str(risk.pk),
+        action="WORKFLOW_RISK_ACCEPTANCE_RETURNED",
+    )
+    if latest := risk.assessments.first():
+        events = events.filter(occurred_at__gt=latest.created_at)
+    return events.select_related("actor").order_by("-occurred_at").first()
+
+
+@transaction.atomic
+def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> GovernanceRisk:
+    """The second line sends the acceptance back to the owner, with its reason; it stays pending."""
+    from work.project_services import lock_graph
+
+    # Graph before risk, as approve_risk_acceptance does on the same row.
+    lock_graph()
+    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+    _ensure_risk_manager(actor, risk)
+    if actor.pk in _accepted_by(risk):
+        raise ValidationError(
+            gettext(
+                "The acceptance must be approved by a risk manager other than the owner and whoever recorded it."
+            )
+        )
+    if not acceptance_awaits_decision(risk):
+        raise ValidationError(gettext("This risk acceptance does not await approval."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Provide a reason for returning this item."))
+    record_transition(risk, actor, "RISK_ACCEPTANCE_RETURNED", metadata={"reason": reason})
+    notify(
+        risk.owner,
+        key=f"risk-acceptance-returned:{risk.pk}:{timezone.now().isoformat()}",
+        title=format_lazy(gettext_lazy("Risk acceptance returned: {value0}"), value0=risk.code),
+        message=reason,
+        link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
+        severity=NotificationSeverity.WARNING,
+        actor=actor,
+    )
+    return risk
 
 
 @transaction.atomic
@@ -651,20 +739,33 @@ def risk_next_action(
         pending = [awaiting_decision(risk)]
     review = format_date(risk.next_review)
     if risk.response == RiskResponse.ACCEPT and acceptance_awaits_decision(risk):
+        pending = [
+            Issue(
+                gettext(
+                    "The residual risk {value0} is above the appetite: it moves to monitoring once approved."
+                ).format(value0=risk.residual_score),
+                url=reverse("management:risk-detail", kwargs={"pk": risk.pk}) + "#risk-acceptance-decision",
+            )
+        ]
+        if returned := acceptance_return(risk):
+            # The owner answers by changing the response or the acceptance terms.
+            pending.append(
+                Issue(
+                    gettext("Returned by {value0} on {value1}: {value2}").format(
+                        value0=person_label(returned.actor)
+                        if returned.actor_id
+                        else returned.actor_identifier,
+                        value1=format_date(timezone.localtime(returned.occurred_at).date()),
+                        value2=returned.metadata.get("reason", ""),
+                    )
+                )
+            )
         return {
             "responsible": gettext("a risk manager other than the owner"),
             "can_act": can_decide,
             "action": gettext("Approve the acceptance above the risk appetite"),
             "step": 3,
-            "pending": [
-                Issue(
-                    gettext(
-                        "The residual risk {value0} is above the appetite: it moves to monitoring once approved."
-                    ).format(value0=risk.residual_score),
-                    url=reverse("management:risk-detail", kwargs={"pk": risk.pk})
-                    + "#risk-acceptance-decision",
-                )
-            ],
+            "pending": pending,
         }
     if risk.response == RiskResponse.ACCEPT:
         latest = risk.assessments.first()

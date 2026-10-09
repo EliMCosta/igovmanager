@@ -20,7 +20,7 @@ from core.models import (
     NotificationSeverity,
     RoleAssignment,
 )
-from core.permissions import action_capability_candidates, has_action_capability
+from core.permissions import CapabilityGrants, action_capability_candidates, has_action_capability
 from core.review import (
     notify,
     record_transition,
@@ -393,6 +393,17 @@ def guiding_document_next_action(document, revisions, *, can_revise: bool) -> di
         "step": 1,
         "can_act": workflow["can_submit"],
     }
+
+
+def revisions_awaiting_review(user):
+    """Revisions in review designated to this user where they may decide them (return_revision)."""
+    return GuidingDocumentRevision.objects.filter(
+        CapabilityGrants(user).scope_q(
+            CapabilityCode.GUIDING_DOCUMENTS_REVIEW, "review", "document__unit_id"
+        ),
+        state=GuidingDocumentRevisionState.REVIEW,
+        reviewer=user,
+    )
 
 
 def revision_authors(revision: GuidingDocumentRevision) -> set:

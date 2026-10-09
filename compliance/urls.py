@@ -115,6 +115,15 @@ urlpatterns = [
         list_destination=True,
     ),
     compliance_path(
+        "decisions/",
+        views.tracking_list,
+        {"decisions": True},
+        name="decision-list",
+        item="compliance-dashboard",
+        label=gettext_lazy("Awaiting my decision"),
+        list_destination=True,
+    ),
+    compliance_path(
         "catalog/",
         compliance_catalog_views.catalog_list,
         name="catalog-list",

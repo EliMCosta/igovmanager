@@ -70,6 +70,7 @@ from governance.services.risks import (
     can_manage_risk,
     ensure_risk_treatment_owner,
     record_risk_snapshot,
+    return_risk_acceptance,
     risk_control_posture,
     risk_next_action,
     set_risk_controls,
@@ -103,7 +104,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
     from governance.services.institutional_risks import filter_risks, visible_risks
 
     queryset = visible_risks(request.user).select_related("unit", "owner", "category")
-    queryset, applied = filter_risks(queryset, request.GET)
+    queryset, applied = filter_risks(queryset, request.GET, request.user)
     management_scope, query, focus, status, probability, impact = (
         applied[name] for name in ("management_scope", "q", "focus", "status", "probability", "impact")
     )
@@ -115,6 +116,8 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         "critical": gettext("critical open risks"),
         "overdue": gettext("Open risk with expired review"),
         "treatment_overdue": gettext("Overdue treatment"),
+        "acceptance_pending": gettext("Risk acceptances to approve"),
+        "return_pending": gettext("External returns to record"),
     }
     dimensions = []
     if probability:
@@ -152,6 +155,8 @@ def risk_list(request: HttpRequest) -> HttpResponse:
                     ("critical", gettext("Critical Opens")),
                     ("overdue", gettext("Open with expired revision")),
                     ("treatment_overdue", gettext("Overdue treatment")),
+                    ("acceptance_pending", labels["acceptance_pending"]),
+                    ("return_pending", labels["return_pending"]),
                 ],
                 empty_label=gettext("Full History"),
             ),
@@ -576,4 +581,19 @@ def risk_acceptance_approve(request: HttpRequest, pk) -> HttpResponse:
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, gettext("Risk acceptance approved."))
+    return redirect("management:risk-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def risk_acceptance_return(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.institutional_risks import visible_risks
+
+    risk = get_object_or_404(visible_risks(request.user), pk=pk)
+    try:
+        return_risk_acceptance(risk, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Risk acceptance returned to the owner."))
     return redirect("management:risk-detail", pk=pk)

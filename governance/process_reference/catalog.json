@@ -14654,7 +14654,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.",
+      "description": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves or returns it before monitoring.",
       "purpose": "Record time-bounded acceptance",
       "inputs": "Exposure within acceptance limits",
       "outputs": "Time-bounded risk acceptance",
@@ -14703,7 +14703,7 @@
       "level_label": "Task",
       "parent": "risk-assessment-acceptance",
       "operational_category": "GOVERNANCE",
-      "description": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.",
+      "description": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves or returns it before monitoring.",
       "purpose": "Record time-bounded acceptance",
       "inputs": "Exposure within acceptance limits",
       "outputs": "Time-bounded risk acceptance",
@@ -14712,7 +14712,7 @@
       "sources": [
         "governance/services/risks.py#assess_risk"
       ],
-      "instructions": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.",
+      "instructions": "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves or returns it before monitoring.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record time-bounded acceptance: Exposure within acceptance limits.",

@@ -25,8 +25,16 @@
 {% if can_decide_acceptance %}
 <section class="panel mb-4" id="risk-acceptance-decision">
   <h2>{% translate "Acceptance above appetite" %}</h2>
-  <p>{% translate "The owner accepted this risk above the risk appetite. Approve the acceptance, or ask the owner to treat the risk instead." %}</p>
+  <p>{% translate "The owner accepted this risk above the risk appetite. Approve the acceptance, or return it so the owner treats the risk instead." %}</p>
   {% module_link "management:risk-acceptance-approve" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-approve' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring." %}">{% translate "Approve acceptance" %}</button></form>{% endmodule_link %}
+  {% module_link "management:risk-acceptance-return" hide %}<details class="mt-3">
+    <summary>{% translate "Return to the owner" %}</summary>
+    <form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-return' risk.pk %}{% endscope_link %}">{% csrf_token %}
+      <label class="ui-label" for="acceptance-return-reason">{% translate "Reason for returning" %}</label>
+      <textarea class="ui-input" id="acceptance-return-reason" name="reason" rows="3" required></textarea>
+      <button class="ui-button ui-button-secondary mt-2">{% translate "Return acceptance" %}</button>
+    </form>
+  </details>{% endmodule_link %}
 </section>
 {% endif %}
 {% include "management/_risk_planning.html" %}

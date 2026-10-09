@@ -592,6 +592,67 @@ def test_an_api_residual_change_clears_the_approval(client, unit, user_factory):
 
 
 @pytest.mark.django_db
+def test_acceptances_awaiting_approval_are_listed_for_who_may_approve_them(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    waiting = _accepted_above_appetite(unit, owner)
+    # Below the appetite an acceptance needs no second line.
+    create_risk(
+        unit, owner, code="R-LOW", response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=2
+    )
+    focus = reverse("management:risk-list") + "?focus=acceptance_pending"
+
+    def listed():
+        return {risk.pk for risk in client.get(focus).context["page"]}
+
+    client.force_login(manager)
+    assert listed() == {waiting.pk}
+    # The Tasks page and the overview lead there, whatever the closed task pool.
+    assert f'href="{focus}' in client.get(reverse("management:task-list")).text
+    priorities = client.get(reverse("management:management-overview")).context["priorities"]
+    assert priorities[0]["url"] == focus
+    client.force_login(owner)
+    assert listed() == set()
+
+
+@pytest.mark.django_db
+def test_second_line_returns_an_acceptance_above_appetite_with_a_reason(client, unit, user_factory):
+    from core.models import Notification
+    from governance.services.risks import acceptance_awaits_decision, return_risk_acceptance
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = _accepted_above_appetite(unit, owner)
+    url = reverse("management:risk-acceptance-return", args=[risk.pk])
+    client.force_login(manager)
+
+    client.post(url, {"reason": " "})
+    assert not AuditEvent.objects.filter(action="WORKFLOW_RISK_ACCEPTANCE_RETURNED").exists()
+    assert client.post(url, {"reason": "Treat it: the control is cheap."}).status_code == 302
+    event = AuditEvent.objects.get(action="WORKFLOW_RISK_ACCEPTANCE_RETURNED", object_id=str(risk.pk))
+    assert (event.actor, event.metadata["reason"]) == (manager, "Treat it: the control is cheap.")
+    assert Notification.objects.filter(
+        recipient=owner, dedup_key__startswith="risk-acceptance-returned:"
+    ).exists()
+    risk.refresh_from_db()
+    assert acceptance_awaits_decision(risk)
+    with pytest.raises(ValidationError, match="other than the owner"):
+        return_risk_acceptance(risk, owner, reason="Self-return.")
+
+    client.force_login(owner)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert "Treat it: the control is cheap." in page
+    # A new acceptance answers the return: its reason no longer shows.
+    record_risk_snapshot(
+        risk, owner, rationale="Kept.", accepted_until=timezone.localdate() + timedelta(days=60)
+    )
+    assert (
+        "Treat it: the control is cheap."
+        not in client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    )
+
+
+@pytest.mark.django_db
 def test_daily_review_opens_the_acceptance_task_of_legacy_risks_and_closes_cleared_ones(unit, user_factory):
     from core.models import Notification
     from governance.services.risks import schedule_risk_reviews

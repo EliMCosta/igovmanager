@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from datetime import timedelta
 
 import pytest
@@ -9,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from compliance.models import ComplianceProgram
+from compliance.models import AssessmentState, ComplianceProgram, ControlAssessment
 from compliance.services.diligences import (
     close_diligence,
     create_diligence_artifact,
@@ -41,6 +42,7 @@ from governance.services.audit_presentation import object_names, record_url
 from governance.services.grc_work import close_stale
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import _passive_pdf_bytes
+from tests.support.compliance_campaigns import running_campaign
 from tests.support.grc_integration import local_baseline as _fixture_local_baseline
 from work.models import TERMINAL_TASK_STATUSES, Task, TaskPoolPolicy, TaskStatus
 
@@ -51,7 +53,7 @@ pytestmark = pytest.mark.django_db
 
 
 def _decision_link():
-    return reverse("compliance:tracking-list") + "?focus=decision"
+    return reverse("compliance:decision-list") + "?scope_content=local"
 
 
 @pytest.fixture
@@ -244,13 +246,17 @@ def test_finding_and_diligence_decisions_lock_the_task_graph_before_the_audit_tr
         close_diligence(diligence, second_line, notes="Delivery confirmed.")
 
 
-def test_diligence_owner_task_waits_while_the_second_line_reviews(audit):
+def test_diligence_owner_task_waits_while_the_second_line_reviews(client, audit):
     diligence, owner = audit["diligence"], audit["owner"]
     task = Task.objects.get(source_type="compliance", source_object_id=str(diligence.pk), assignee=owner)
     assert _open(task)
 
     response = submit_diligence_response(diligence, owner, response_text="Answer")
     assert not _open(task)
+    # The diligence page says why the owner's task shows as done while the response is reviewed.
+    client.force_login(owner)
+    page = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]))
+    assert "the owner's task is closed and reopens if the response is returned" in html.unescape(page.text)
 
     review_diligence_response(response, audit["second_line"], approve=False, notes="Add evidence.")
     assert _open(task)
@@ -293,6 +299,68 @@ def test_awaiting_my_decision_lists_what_the_user_may_decide(client, audit, loca
     )
     client.force_login(second_line)
     assert program_control.control.code in client.get(notification.link).content.decode()
+
+
+def test_awaiting_my_decision_gathers_reviews_owner_assignments_and_responses_to_send(
+    client, audit, catalog_factory, user_factory, unit
+):
+    second_line, owner = audit["second_line"], audit["owner"]
+    _, _, assessment = running_campaign(catalog_factory, user_factory, unit)
+    ControlAssessment.objects.filter(pk=assessment.pk).update(state=AssessmentState.SUBMITTED)
+    unowned = create_external_finding(
+        report=audit["report"],
+        actor=second_line,
+        reference="ACH-NOBODY",
+        title="Nobody owns this",
+        description="Not triaged.",
+    )
+    finding_response = submit_finding_response(audit["finding"], owner, response_text="Answer")
+    review_finding_response(finding_response, second_line, approve=True)
+    diligence_response = submit_diligence_response(audit["diligence"], owner, response_text="Answer")
+    review_diligence_response(diligence_response, second_line, approve=True)
+    client.force_login(second_line)
+
+    def listed(content):
+        page = client.get(reverse("compliance:decision-list"), {"scope_content": content})
+        return {row["url"] for row in page.context["page"]}
+
+    assert reverse("compliance:assessment-detail", args=[assessment.pk]) in listed("local")
+    to_send = {
+        reverse("compliance:finding-detail", args=[audit["finding"].pk]),
+        reverse("compliance:external-audit-diligence-detail", args=[audit["diligence"].pk]),
+    }
+    assert listed("institutional") == {reverse("compliance:finding-detail", args=[unowned.pk]), *to_send}
+    send_finding_response(finding_response, second_line, delivery_reference="P-1")
+    send_diligence_response(diligence_response, second_line, delivery_reference="P-2")
+    assert not listed("institutional") & to_send
+
+
+def test_decision_list_sits_under_the_compliance_dashboard(client, audit):
+    _submit_finding_response(audit)
+    client.force_login(audit["second_line"])
+
+    # Links stored before the list had its own page land on it, filters kept.
+    old = client.get(reverse("compliance:tracking-list"), {"focus": "decision", "q": "HO"})
+    assert old.status_code == 302
+    page = client.get(old.url)
+    assert page.request["PATH_INFO"] == reverse("compliance:decision-list")
+    assert page.context["query"] == "HO"
+    crumbs = [str(crumb["label"]) for crumb in page.context["management_navigation"]["breadcrumbs"]]
+    assert crumbs[-3:] == ["Compliance", "Dashboard", "Awaiting my decision"]
+
+
+def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit):
+    _submit_finding_response(audit)
+    queue = reverse("compliance:decision-list")
+    client.force_login(audit["second_line"])
+
+    mine = client.get(reverse("management:task-list")).text
+    # The audit program is institutional: the link opens the tab that shows the decision.
+    assert f'href="{queue}?scope_content=institutional' in mine and "Decisions waiting for you" in mine
+    pools = client.get(reverse("management:task-list"), {"tab": "pools"}).text
+    assert "Decisions you can take are in the lists above" in pools
+    client.force_login(audit["owner"])
+    assert "Decisions waiting for you" not in client.get(reverse("management:task-list")).text
 
 
 def test_task_pools_tab_counts_waiting_tasks_of_closed_pools(client, audit):

@@ -78,6 +78,7 @@ from governance.services.guiding_documents import (
     reassign_revision,
     return_revision,
     revision_authors,
+    revisions_awaiting_review,
     revoke_revision,
     submit_revision,
     update_revision,
@@ -127,7 +128,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         kind = ""
     if status_filter not in {"", *GuidingDocumentRevisionState.values}:
         status_filter = ""
-    if focus not in {"", "attention"}:
+    if focus not in {"", "attention", "review"}:
         focus = ""
     revision_filters = Q()
     if query:
@@ -141,7 +142,9 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     if status_filter:
         revision_filters &= Q(revisions__state=status_filter)
     queryset = queryset.filter(revision_filters).distinct()
-    if focus == "attention":
+    if focus == "review":
+        queryset = queryset.filter(pk__in=revisions_awaiting_review(request.user).values("document_id"))
+    elif focus == "attention":
         today = timezone.localdate()
         queryset = queryset.filter(
             Q(
@@ -189,7 +192,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
                 "focus",
                 gettext("Focus"),
                 focus,
-                [("attention", gettext("In Attention"))],
+                [("attention", gettext("In Attention")), ("review", gettext("Awaiting my review"))],
                 empty_label=gettext("All documents"),
             ),
             choice_filter(
@@ -209,7 +212,10 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            gettext("guiding documents in attention") if focus else None,
+            {
+                "attention": gettext("guiding documents in attention"),
+                "review": gettext("awaiting my review"),
+            }.get(focus),
             dict(GuidingDocument._meta.get_field("kind").choices).get(kind),
             dict(GuidingDocumentRevisionState.choices).get(status_filter),
         ],

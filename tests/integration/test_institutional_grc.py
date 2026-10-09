@@ -741,8 +741,8 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
-    from governance.services.risks import approve_risk_acceptance, assess_risk
-    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows
+    from governance.services.risks import approve_risk_acceptance, assess_risk, return_risk_acceptance
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
 
     # transition_task locks the graph, then the task, then its risk: any other order deadlocks.
     owner, _, _, _, risk = grc_case
@@ -769,7 +769,8 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
         risks.return_treatment(second, second_manager, outcome="RETURNED", decided_on=today, notes="Adjust")
     with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
         assess_risk(risk, owner, rationale="Lower impact after the actions.", residual_impact=2)
-    # Accepting above appetite opens the second-line task; its approval closes it, graph first.
+    # Accepting above appetite opens the second-line task; returning or approving it locks the graph
+    # first, as the decision on the same row does.
     with advisory_lock_before_rows("governance_governancerisk", GRAPH_LOCK):
         assess_risk(
             risk,
@@ -780,6 +781,8 @@ def test_mitigation_actions_lock_the_task_graph_first(grc_case, second_manager):
             residual_impact=3,
             accepted_until=today + timedelta(days=30),
         )
+        with graph_before_audit():
+            return_risk_acceptance(risk, second_manager, reason="Treat it instead.")
         approve_risk_acceptance(risk, second_manager)
     # Including risks by hand ("Include selected" loops over several) takes the graph first too.
     from django.db import transaction
@@ -1391,6 +1394,39 @@ def test_referral_followups_skip_closed_risks(grc_case):
     assert risks.schedule_referral_followups() == 0
 
 
+def test_overdue_external_return_goes_to_the_risk_managers_who_can_record_it(
+    grc_case, client, second_manager
+):
+    from core.forms import person_label
+    from work.models import Task
+
+    owner, *_, risk = grc_case
+    referral = risks.send_treatment(
+        risk, owner, authority="Committee", reference="P-7", expected_on=timezone.localdate()
+    )
+    risks.schedule_referral_followups()
+    task = Task.objects.get(source_key=f"governance.risktreatmentreferral:{referral.pk}:grc-pending")
+    assert (task.assignee_id, task.kind, task.required_capability_id) == (
+        None,
+        "REVIEW",
+        "governance.strategy.update",
+    )
+    recorder = person_label(second_manager)
+    assert recorder in str(task.description) and person_label(owner) not in str(task.description)
+    notified = Notification.objects.filter(dedup_key__startswith=f"risk-return-due:{referral.pk}:")
+    recipients = [item.recipient for item in notified]
+    assert second_manager in recipients and owner not in recipients
+    risks.schedule_referral_followups()
+    assert notified.count() == len(recipients)
+    # The sender reads who records the return; the recorders find it on the risk list.
+    client.force_login(owner)
+    assert recorder in client.get(reverse("management:risk-treatment", args=[risk.pk])).text
+    focus = reverse("management:risk-list") + "?focus=return_pending"
+    assert not client.get(focus).context["page"]
+    client.force_login(second_manager)
+    assert {item.pk for item in client.get(focus).context["page"]} == {risk.pk}
+
+
 def test_treatment_page_warns_that_new_actions_need_a_new_referral_and_shows_replaced_ones(grc_case, client):
     owner, *_, risk = grc_case
     today = timezone.localdate()
@@ -1434,7 +1470,7 @@ def test_external_return_is_recorded_by_someone_other_than_the_sender(grc_case, 
     client.force_login(owner)
     page = client.get(treatment).text
     assert f'id="referral-return-{referral.pk}"' not in page
-    assert "You sent this treatment: another risk manager records its return." in page
+    assert "You sent this treatment. Who records the return when it arrives:" in page
     other = user_factory(role=Role.GOVERNANCE_MANAGER)
     client.force_login(other)
     assert f'id="referral-return-{referral.pk}"' in client.get(treatment).text

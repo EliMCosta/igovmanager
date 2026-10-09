@@ -103,8 +103,9 @@ PERSONAL_TASK_ACTION_LABELS = {
 }
 
 
-def _risk_policy_thresholds() -> tuple[int, int, int]:
-    policy = RiskPolicy.current()
+def _risk_policy_thresholds(policy: RiskPolicy | None = None) -> tuple[int, int, int]:
+    """``policy`` is the policy in effect, when the caller already read it."""
+    policy = policy or RiskPolicy.current()
     if policy is None:
         return 6, 12, 20
     return policy.medium_threshold, policy.high_threshold, policy.critical_threshold

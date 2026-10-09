@@ -50,6 +50,7 @@ PARTITION_ROUTES = {
     "campaign-list": "compliance.assessmentcampaign",
     "effective-control-list": "compliance.programcontrol",
     "tracking-list": None,
+    "decision-list": None,
     "guiding-document-list": "governance.guidingdocument",
     "indicator-list": "governance.performanceindicator",
     "organization": "governance.governancebody",

@@ -69,9 +69,6 @@ from compliance.models import (
     ControlCadence,
     ControlException,
     ControlResponsibility,
-    DeadlineExtensionStatus,
-    DiligenceExtensionStatus,
-    DiligenceResponseStatus,
     EvidenceArtifact,
     EvidenceKind,
     ExceptionStatus,
@@ -128,6 +125,7 @@ from compliance.permissions import (
 from compliance.services.dashboard import (
     build_compliance_dashboard,
     compliance_posture,
+    decision_sources,
     diligence_next_action,
     external_audit_followups,
     pending_finding_followups,
@@ -521,135 +519,19 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _decision_sources(user) -> list[tuple]:
-    """Second-line decisions the user may take, as (queryset, unit field, row builder).
-
-    Mirrors the decide services: program review in the record's unit, global approval for
-    exceptions, and never the person who prepared or requested the item.
-    """
-    today = timezone.localdate()
-    reviewable = [
-        program.pk
-        for program in authorized_programs(user, capability=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW)
-        if can_review_program(user, program)
-    ]
-
-    def row(item, *, reference, title, program, owner, due_date, url):
-        return {
-            "type": str(item._meta.verbose_name),
-            "title": title,
-            "reference": reference,
-            "program": program,
-            "owner": owner,
-            "response_due_date": due_date,
-            "remediation_due_date": None,
-            "response_overdue": bool(due_date and due_date < today),
-            "remediation_overdue": False,
-            "status": item.get_status_display(),
-            "url": url,
-            "sort_date": due_date,
-        }
-
-    def finding_row(item, owner, due_date):
-        finding = item.finding
-        return row(
-            item,
-            reference=finding.source_label,
-            title=finding.title,
-            program=finding.program,
-            owner=owner,
-            due_date=due_date,
-            url=reverse("compliance:finding-detail", args=[finding.pk]),
-        )
-
-    def diligence_row(item, owner, due_date):
-        diligence = item.diligence
-        return row(
-            item,
-            reference=f"{diligence.engagement.reference} · {diligence.reference}",
-            title=diligence.title,
-            program=diligence.engagement.program,
-            owner=owner,
-            due_date=due_date,
-            url=reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
-        )
-
-    finding_related = (
-        "finding__program",
-        "finding__external_report",
-        "finding__assessment__program_control__control",
-    )
-    diligence_related = ("diligence__engagement__program",)
-    sources = [
-        (
-            FindingResponse.objects.filter(
-                status=FindingResponseStatus.SUBMITTED, finding__program_id__in=reviewable
-            )
-            .exclude(prepared_by=user)
-            .select_related(*finding_related, "prepared_by"),
-            "finding__program__unit_id",
-            lambda item: finding_row(item, item.prepared_by, item.finding.response_due_date),
-        ),
-        (
-            FindingDeadlineExtension.objects.filter(
-                status=DeadlineExtensionStatus.REQUESTED, finding__program_id__in=reviewable
-            )
-            .exclude(requested_by=user)
-            .select_related(*finding_related, "requested_by"),
-            "finding__program__unit_id",
-            # Decided before the current deadline runs out.
-            lambda item: finding_row(item, item.requested_by, item.previous_due_date),
-        ),
-        (
-            ExternalAuditDiligenceResponse.objects.filter(
-                status=DiligenceResponseStatus.SUBMITTED, diligence__engagement__program_id__in=reviewable
-            )
-            .exclude(prepared_by=user)
-            .select_related(*diligence_related, "prepared_by"),
-            "diligence__engagement__program__unit_id",
-            lambda item: diligence_row(item, item.prepared_by, item.diligence.response_due_date),
-        ),
-        (
-            ExternalAuditDiligenceExtension.objects.filter(
-                status=DiligenceExtensionStatus.REQUESTED, diligence__engagement__program_id__in=reviewable
-            )
-            .exclude(requested_by=user)
-            .select_related(*diligence_related, "requested_by"),
-            "diligence__engagement__program__unit_id",
-            lambda item: diligence_row(item, item.requested_by, item.previous_due_date),
-        ),
-    ]
-    # Exceptions are decided globally, as exception_decide checks.
-    if has_action_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""):
-        sources.append(
-            (
-                ControlException.objects.filter(status=ExceptionStatus.REQUESTED)
-                .exclude(requested_by=user)
-                .select_related(
-                    "program_control__control", "program_control__baseline__program", "requested_by"
-                ),
-                "program_control__baseline__program__unit_id",
-                lambda item: row(
-                    item,
-                    reference=item.program_control.control.code,
-                    title=item.program_control.control.title,
-                    program=item.program_control.baseline.program,
-                    owner=item.requested_by,
-                    due_date=None,
-                    url=reverse("compliance:program-detail", args=[item.program_control.baseline.program_id]),
-                ),
-            )
-        )
-    return sources
-
-
 @compliance_access
-def tracking_list(request: HttpRequest) -> HttpResponse:
+def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse:
+    """Open findings and diligences; with ``decisions``, the decisions waiting for the user instead."""
     today = timezone.localdate()
     tracking_type = request.GET.get("type", "").strip()
     deadline = request.GET.get("deadline", "").strip()
     query = request.GET.get("q", "").strip()
-    focus = request.GET.get("focus", "").strip()
+    focus = "decision" if decisions else request.GET.get("focus", "").strip()
+    if focus == "decision" and not decisions:
+        # The decisions have their own page under the dashboard; older links keep working.
+        params = request.GET.copy()
+        params.pop("focus")
+        return redirect(reverse("compliance:decision-list") + (f"?{params.urlencode()}" if params else ""))
     allowed_types = {"", "finding", "internal-finding", "external-finding", "external-diligence"}
     allowed_deadlines = {"", "response-overdue", "remediation-overdue", "diligence-overdue"}
     if tracking_type not in allowed_types:
@@ -774,7 +656,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
             }
         )
     if focus:
-        sources = _decision_sources(request.user)
+        sources = decision_sources(request.user)
         request.analysis_count_sources = [(queryset, field) for queryset, field, _ in sources]
         rows = [
             row
@@ -843,20 +725,20 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
 
 @compliance_access
 def dashboard(request: HttpRequest) -> HttpResponse:
-    decision_count = None
-    # Only second-line reviewers take these decisions (see _decision_sources).
-    if has_action_capability(request.user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"):
-        decision_count = sum(
-            apply_active_unit_scope(queryset, request.user, field).count()
-            for queryset, field, _row in _decision_sources(request.user)
-        )
+    # Only who takes some of these decisions gets the card (see decision_sources).
+    sources = decision_sources(request.user)
     return render(
         request,
         "compliance/dashboard.html",
         {
             "compliance_dashboard": build_compliance_dashboard(request.user),
-            "decision_count": decision_count,
-            "decision_url": _filtered_url("compliance:tracking-list", focus="decision"),
+            "decision_count": sum(
+                apply_active_unit_scope(queryset, request.user, field).count()
+                for queryset, field, _row in sources
+            )
+            if sources
+            else None,
+            "decision_url": reverse("compliance:decision-list"),
         },
     )
 

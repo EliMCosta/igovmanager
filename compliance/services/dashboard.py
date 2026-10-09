@@ -18,16 +18,26 @@ from compliance.models import (
     ConformityResult,
     ControlAssessment,
     ControlException,
+    DeadlineExtensionStatus,
+    DiligenceExtensionStatus,
     DiligenceResponseStatus,
     ExceptionStatus,
     ExecutionMode,
+    ExternalAuditDiligenceExtension,
+    ExternalAuditDiligenceResponse,
     ExternalAuditDiligenceStatus,
     FindingActionStatus,
+    FindingDeadlineExtension,
+    FindingResponse,
     FindingResponseStatus,
     ProgramControl,
+    ProgramStatus,
     ResponsibilityKind,
 )
 from compliance.permissions import (
+    authorized_programs,
+    can_coordinate_findings,
+    can_review_program,
     review_queue_assessments,
     scoped_assessments,
     scoped_external_audit_diligences,
@@ -35,7 +45,8 @@ from compliance.permissions import (
     scoped_programs,
 )
 from core.forms import person_label
-from core.models import RoleAssignment
+from core.models import CapabilityCode, RoleAssignment
+from core.permissions import has_action_capability
 
 
 def latest_approved_assessments(controls, queryset=None) -> dict:
@@ -465,11 +476,18 @@ def diligence_next_action(diligence) -> dict:
         ExternalAuditDiligenceStatus.CLOSED: (gettext("Consult History"), gettext("History terminated"), 5),
     }
     action, responsible, step = guidance[diligence.status]
-    if diligence.status == ExternalAuditDiligenceStatus.UNDER_REVIEW and any(
-        response.status == DiligenceResponseStatus.APPROVED for response in diligence.responses.all()
-    ):
-        action, step = gettext("Register the external submission of the approved response"), 4
-    return {"action": action, "responsible": responsible, "step": step}
+    pending = []
+    if diligence.status == ExternalAuditDiligenceStatus.UNDER_REVIEW:
+        if any(response.status == DiligenceResponseStatus.APPROVED for response in diligence.responses.all()):
+            action, step = gettext("Register the external submission of the approved response"), 4
+        else:
+            # The owner's task shows as done meanwhile (responsibilities): say why on the page.
+            pending.append(
+                gettext(
+                    "While the second line reviews the response, the owner's task is closed and reopens if the response is returned."
+                )
+            )
+    return {"action": action, "responsible": responsible, "step": step, "pending": pending}
 
 
 def external_audit_followups(engagement) -> list[dict]:
@@ -568,3 +586,204 @@ def external_audit_followups(engagement) -> list[dict]:
                         }
                     )
     return rows
+
+
+def decision_sources(user) -> list[tuple]:
+    """Second-line and coordination decisions the user may take, as (queryset, unit field, row builder).
+
+    Mirrors the deciding services: program review, publication and owner assignment in the
+    record's unit, global approval for exceptions, and never who prepared or requested the item.
+    Empty when the user takes none of them. The querysets are authorized only: callers narrow them
+    to the analysis scope.
+    """
+    from core.unit_scope import authorization_only
+
+    today = timezone.localdate()
+
+    review, findings = CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE
+    # Readers who take none of these decisions load no program.
+    review_programs = (
+        list(authorized_programs(user, capability=review))
+        if any(has_action_capability(user, review, action) for action in ("review", "publish"))
+        else []
+    )
+    reviewable = [program.pk for program in review_programs if can_review_program(user, program)]
+    publishable = [
+        program.pk for program in review_programs if can_review_program(user, program, action="publish")
+    ]
+    coordinated = (
+        [
+            program.pk
+            for program in authorized_programs(user, capability=findings)
+            if can_coordinate_findings(user, program, action="reassign")
+        ]
+        if has_action_capability(user, findings, "reassign")
+        else []
+    )
+
+    def row(item, *, reference, title, program, owner, due_date, url, status=None):
+        return {
+            "type": str(item._meta.verbose_name),
+            "title": title,
+            "reference": reference,
+            "program": program,
+            "owner": owner,
+            "response_due_date": due_date,
+            "remediation_due_date": None,
+            "response_overdue": bool(due_date and due_date < today),
+            "remediation_overdue": False,
+            "status": status or item.get_status_display(),
+            "url": url,
+            "sort_date": due_date,
+        }
+
+    def finding_row(item, owner, due_date, finding=None, status=None):
+        finding = finding or item.finding
+        return row(
+            item,
+            reference=finding.source_label,
+            title=finding.title,
+            program=finding.program,
+            owner=owner,
+            due_date=due_date,
+            url=reverse("compliance:finding-detail", args=[finding.pk]),
+            status=status,
+        )
+
+    def diligence_row(item, owner, due_date, status=None):
+        diligence = item.diligence
+        return row(
+            item,
+            reference=f"{diligence.engagement.reference} · {diligence.reference}",
+            title=diligence.title,
+            program=diligence.engagement.program,
+            owner=owner,
+            due_date=due_date,
+            url=reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
+            status=status,
+        )
+
+    def assessment_row(item):
+        control = item.program_control.control
+        return row(
+            item,
+            reference=control.code,
+            title=control.title,
+            program=item.campaign.program,
+            owner=item.executor,
+            due_date=item.due_date,
+            url=reverse("compliance:assessment-detail", args=[item.pk]),
+            status=item.get_state_display(),
+        )
+
+    finding_related = (
+        "finding__program",
+        "finding__external_report",
+        "finding__assessment__program_control__control",
+    )
+    diligence_related = ("diligence__engagement__program",)
+    to_send = gettext("Register the external submission of the approved response")
+    sources = []
+    if reviewable:
+        with authorization_only(user):
+            assessments = review_queue_assessments(user).select_related("program_control__control")
+        sources += [
+            (assessments, "campaign__program__unit_id", assessment_row),
+            (
+                FindingResponse.objects.filter(
+                    status=FindingResponseStatus.SUBMITTED, finding__program_id__in=reviewable
+                )
+                .exclude(prepared_by=user)
+                .select_related(*finding_related, "prepared_by"),
+                "finding__program__unit_id",
+                lambda item: finding_row(item, item.prepared_by, item.finding.response_due_date),
+            ),
+            (
+                FindingDeadlineExtension.objects.filter(
+                    status=DeadlineExtensionStatus.REQUESTED, finding__program_id__in=reviewable
+                )
+                .exclude(requested_by=user)
+                .select_related(*finding_related, "requested_by"),
+                "finding__program__unit_id",
+                # Decided before the current deadline runs out.
+                lambda item: finding_row(item, item.requested_by, item.previous_due_date),
+            ),
+            (
+                ExternalAuditDiligenceResponse.objects.filter(
+                    status=DiligenceResponseStatus.SUBMITTED,
+                    diligence__engagement__program_id__in=reviewable,
+                )
+                .exclude(prepared_by=user)
+                .select_related(*diligence_related, "prepared_by"),
+                "diligence__engagement__program__unit_id",
+                lambda item: diligence_row(item, item.prepared_by, item.diligence.response_due_date),
+            ),
+            (
+                ExternalAuditDiligenceExtension.objects.filter(
+                    status=DiligenceExtensionStatus.REQUESTED,
+                    diligence__engagement__program_id__in=reviewable,
+                )
+                .exclude(requested_by=user)
+                .select_related(*diligence_related, "requested_by"),
+                "diligence__engagement__program__unit_id",
+                lambda item: diligence_row(item, item.requested_by, item.previous_due_date),
+            ),
+        ]
+    if publishable:
+        # Approved responses wait for the second line to record their external submission.
+        sources += [
+            (
+                FindingResponse.objects.filter(
+                    status=FindingResponseStatus.APPROVED, finding__program_id__in=publishable
+                ).select_related(*finding_related, "prepared_by"),
+                "finding__program__unit_id",
+                lambda item: finding_row(
+                    item, item.prepared_by, item.finding.response_due_date, status=to_send
+                ),
+            ),
+            (
+                ExternalAuditDiligenceResponse.objects.filter(
+                    status=DiligenceResponseStatus.APPROVED,
+                    diligence__engagement__program_id__in=publishable,
+                ).select_related(*diligence_related, "prepared_by"),
+                "diligence__engagement__program__unit_id",
+                lambda item: diligence_row(
+                    item, item.prepared_by, item.diligence.response_due_date, status=to_send
+                ),
+            ),
+        ]
+    if coordinated:
+        # Without an owner nobody answers the finding: the coordination assigns one (reassign_finding).
+        sources.append(
+            (
+                ComplianceFinding.objects.filter(owner__isnull=True, program_id__in=coordinated)
+                .exclude(program__status=ProgramStatus.ARCHIVED)
+                .select_related("program", "external_report", "assessment__program_control__control"),
+                "program__unit_id",
+                lambda item: finding_row(
+                    item, None, item.response_due_date, finding=item, status=gettext("Assign an owner")
+                ),
+            )
+        )
+    # Exceptions are decided globally, as exception_decide checks.
+    if has_action_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""):
+        sources.append(
+            (
+                ControlException.objects.filter(status=ExceptionStatus.REQUESTED)
+                .exclude(requested_by=user)
+                .select_related(
+                    "program_control__control", "program_control__baseline__program", "requested_by"
+                ),
+                "program_control__baseline__program__unit_id",
+                lambda item: row(
+                    item,
+                    reference=item.program_control.control.code,
+                    title=item.program_control.control.title,
+                    program=item.program_control.baseline.program,
+                    owner=item.requested_by,
+                    due_date=None,
+                    url=reverse("compliance:program-detail", args=[item.program_control.baseline.program_id]),
+                ),
+            )
+        )
+    return sources

@@ -778,6 +778,10 @@ def task_list(request: HttpRequest) -> HttpResponse:
         },
     }
     context["board_view"] = board_view
+    from governance.services.grc_work import waiting_decisions
+
+    # GRC decisions wait in closed pools: every tab points to the lists that gather them.
+    context["waiting_decisions"] = waiting_decisions(request.user)
     if tab == "pools":
         context["closed_pool_count"] = _closed_pool_count(request.user)
     if board_view:

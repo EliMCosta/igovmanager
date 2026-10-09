@@ -457,6 +457,27 @@ def test_priority_balancing_visits_each_domain_before_selecting_second_items():
     assert {item["domain"] for item in selected} == set("ABCDEFGH")
 
 
+def test_priority_balancing_keeps_the_viewers_decisions_first():
+    def item(key, urgency, due_date):
+        return {
+            "_key": key,
+            "domain": key,
+            "title": key,
+            "url": f"/{key}",
+            "urgency": urgency,
+            "due_date": due_date,
+        }
+
+    # Twelve overdue items of other domains would fill every slot before a decision without a date.
+    items = [item(domain, 0, timezone.localdate()) for domain in "ABCDEFGHIJKL"]
+    items.append({**item("mine", 1, None), "group": "review"})
+
+    selected = _balanced_priorities(items, limit=SCOPE_PRIORITY_LIMIT)
+
+    assert len(selected) == SCOPE_PRIORITY_LIMIT
+    assert selected[0]["_key"] == "mine"
+
+
 @pytest.mark.django_db
 def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, user_factory):
     manager = user_factory(role=Role.CONTRACT_MANAGER)

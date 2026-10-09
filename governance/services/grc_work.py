@@ -106,3 +106,74 @@ def close_stale() -> int:
             if close_source_task(source_key=task.source_key):
                 closed += 1
     return closed
+
+
+def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
+    """The GRC decisions waiting for this user, one entry per list showing them: domain, label, count, url.
+
+    Counted from the source records with the deciding services' own rules, so a closed task pool
+    never hides them. ``risk_policy`` saves reading the policy again when the caller has it.
+    """
+    from urllib.parse import urlencode
+
+    from django.db.models import Count, Q
+    from django.urls import reverse
+    from django.utils.translation import gettext_lazy
+
+    from compliance.services.dashboard import decision_sources
+    from core.models import CapabilityCode
+    from core.permissions import has_action_capability
+    from governance.models import RiskPolicy
+    from governance.services.guiding_documents import revisions_awaiting_review
+    from governance.services.institutional_risks import returns_to_record
+    from governance.services.risks import acceptances_awaiting_approval, can_manage_risk
+
+    entries = []
+
+    def add(domain, label, sources, route, **params):
+        local = institutional = 0
+        for queryset, field in sources:
+            counts = queryset.aggregate(
+                local=Count("pk", filter=Q(**{f"{field}__isnull": False})),
+                institutional=Count("pk", filter=Q(**{f"{field}__isnull": True})),
+            )
+            local, institutional = local + counts["local"], institutional + counts["institutional"]
+        if not local and institutional:
+            # Open the list on the tab that shows them, as decision_queue_url does.
+            params["scope_content"] = "institutional"
+        if local or institutional:
+            url = reverse(route) + (f"?{urlencode(params)}" if params else "")
+            entries.append({"domain": domain, "label": label, "count": local + institutional, "url": url})
+
+    if sources := decision_sources(user):
+        add(
+            "conformidade",
+            gettext_lazy("Awaiting my decision"),
+            [(queryset, field) for queryset, field, _row in sources],
+            "compliance:decision-list",
+        )
+    if can_manage_risk(user):
+        policy = risk_policy or RiskPolicy.current()
+        add(
+            "riscos",
+            gettext_lazy("Risk acceptances to approve"),
+            [(acceptances_awaiting_approval(user, policy), "unit_id")],
+            "management:risk-list",
+            focus="acceptance_pending",
+        )
+        add(
+            "riscos",
+            gettext_lazy("External returns to record"),
+            [(returns_to_record(user), "risk__unit_id")],
+            "management:risk-list",
+            focus="return_pending",
+        )
+    if has_action_capability(user, CapabilityCode.GUIDING_DOCUMENTS_REVIEW, "review"):
+        add(
+            "documentos-direcionadores",
+            gettext_lazy("Guiding documents to review"),
+            [(revisions_awaiting_review(user), "document__unit_id")],
+            "management:guiding-document-list",
+            focus="review",
+        )
+    return entries

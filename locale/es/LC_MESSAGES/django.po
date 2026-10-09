@@ -45229,8 +45229,8 @@ msgid "Likelihood, impact and response assessment. Verify the resulting source r
 msgstr "Evaluación de probabilidad, impacto y respuesta. Verifique el registro de origen resultante y su evidencia registrada."
 
 msgctxt "process reference"
-msgid "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring."
-msgstr "Registre la vigencia de la aceptación y una revisión antes del vencimiento dentro de la tolerancia y de los límites de escalamiento; por encima del apetito, otro gestor de riesgos la aprueba antes de pasar a seguimiento."
+msgid "Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves or returns it before monitoring."
+msgstr "Registre la vigencia de la aceptación y una revisión antes del vencimiento dentro de la tolerancia y de los límites de escalamiento; por encima del apetito, otro gestor de riesgos la aprueba o la devuelve antes de pasar a seguimiento."
 
 msgctxt "process reference"
 msgid "Exposure within acceptance limits"
@@ -53443,8 +53443,8 @@ msgstr "Por encima del apetito"
 msgid "Acceptance above appetite"
 msgstr "Aceptación por encima del apetito"
 
-msgid "The owner accepted this risk above the risk appetite. Approve the acceptance, or ask the owner to treat the risk instead."
-msgstr "El responsable aceptó este riesgo por encima del apetito de riesgo. Apruebe la aceptación o pida al responsable que trate el riesgo."
+msgid "The owner accepted this risk above the risk appetite. Approve the acceptance, or return it so the owner treats the risk instead."
+msgstr "El responsable aceptó este riesgo por encima del apetito de riesgo. Apruebe la aceptación o devuélvala para que el responsable trate el riesgo."
 
 msgid "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring."
 msgstr "¿Aprobar esta aceptación por encima del apetito de riesgo? El responsable podrá entonces pasar el riesgo a seguimiento."
@@ -53455,8 +53455,8 @@ msgstr "Aprobar la aceptación"
 msgid "Another governance manager approves the policy you drafted."
 msgstr "Otro gestor de gobernanza aprueba la política que usted redactó."
 
-msgid "You sent this treatment: another risk manager records its return."
-msgstr "Usted envió este tratamiento: otro gestor de riesgos registra su retorno."
+msgid "You sent this treatment."
+msgstr "Usted envió este tratamiento."
 
 msgid "Suggested for inclusion"
 msgstr "Sugeridos para inclusión"
@@ -53474,11 +53474,11 @@ msgstr[0] "{value0} riesgo incluido en el programa organizacional."
 msgstr[1] "{value0} riesgos incluidos en el programa organizacional."
 
 #, python-brace-format
-msgid "Waiting for the external decision on protocol {value0}. A risk manager other than the sender registers the return when it arrives."
-msgstr "Esperando la decisión externa del protocolo {value0}. Un gestor de riesgos distinto de quien envió registra la respuesta cuando llegue."
+msgid "Waiting for the external decision on protocol {value0}."
+msgstr "Esperando la decisión externa del protocolo {value0}."
 
-msgid "Waiting for the external decision. A risk manager other than the sender registers the return when it arrives."
-msgstr "Esperando la decisión externa. Un gestor de riesgos distinto de quien envió registra la respuesta cuando llegue."
+msgid "Waiting for the external decision."
+msgstr "Esperando la decisión externa."
 
 msgid "Only a risk report being prepared takes new risks."
 msgstr "Solo un informe de riesgos en elaboración admite nuevos riesgos."
@@ -53519,3 +53519,71 @@ msgstr "%(action)s (fuera de su ventana de ejecución hoy: %(start)s–%(end)s)"
 #, python-format
 msgid "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s) from a closed risk to this risk."
 msgstr "Traslade a este riesgo la actualización de seguimiento %(period)s del riesgo del plan %(code)s (%(plan)s), hoy vinculada a un riesgo cerrado."
+
+msgid "While the second line reviews the response, the owner's task is closed and reopens if the response is returned."
+msgstr "Mientras la segunda línea revisa la respuesta, la tarea del responsable queda cerrada y se reabre si la respuesta se devuelve."
+
+msgid "Reviews, extensions, exceptions, owner assignments and approved responses to send that you can decide."
+msgstr "Revisiones, prórrogas, excepciones, asignaciones de responsable y respuestas aprobadas por enviar que usted puede decidir."
+
+#, python-brace-format
+msgid "Returned by {value0} on {value1}: {value2}"
+msgstr "Devuelta por {value0} el {value1}: {value2}"
+
+#, python-brace-format
+msgid "Risk acceptance returned: {value0}"
+msgstr "Aceptación de riesgo devuelta: {value0}"
+
+msgid "Return risk acceptance"
+msgstr "Devolver aceptación de riesgo"
+
+msgid "Risk acceptance returned to the owner."
+msgstr "Aceptación de riesgo devuelta al responsable."
+
+msgid "Return to the owner"
+msgstr "Devolver al responsable"
+
+msgid "Reason for returning"
+msgstr "Motivo de la devolución"
+
+msgid "Return acceptance"
+msgstr "Devolver aceptación"
+
+#, python-brace-format
+msgid "Who records the return when it arrives: {value0}."
+msgstr "Quién registra la respuesta cuando llegue: {value0}."
+
+msgid "no other risk manager of the unit"
+msgstr "ningún otro gestor de riesgos de la unidad"
+
+#, python-brace-format
+msgid "The external return for risk {value0} was due on {value1}. Record it when it arrives."
+msgstr "La respuesta externa del riesgo {value0} se esperaba el {value1}. Regístrela cuando llegue."
+
+msgid "Risk acceptances to approve"
+msgstr "Aceptaciones de riesgo por aprobar"
+
+msgid "External returns to record"
+msgstr "Respuestas externas por registrar"
+
+msgid "Guiding documents to review"
+msgstr "Documentos rectores por revisar"
+
+#, python-brace-format
+msgid "{count} waiting"
+msgid_plural "{count} waiting"
+msgstr[0] "{count} pendiente"
+msgstr[1] "{count} pendientes"
+
+msgid "Decisions waiting for you:"
+msgstr "Decisiones pendientes para usted:"
+
+#, python-format
+msgid "%(count)s task is waiting in a pool without a self-claim policy. Decisions you can take are in the lists above; for other tasks, ask an administrator to enable the pool."
+msgid_plural "%(count)s tasks are waiting in pools without a self-claim policy. Decisions you can take are in the lists above; for other tasks, ask an administrator to enable the pool."
+msgstr[0] "%(count)s tarea espera en una bolsa sin política de autoasignación. Las decisiones que usted puede tomar están en las listas de arriba; para las demás tareas, pida a un administrador que habilite la bolsa."
+msgstr[1] "%(count)s tareas esperan en bolsas sin política de autoasignación. Las decisiones que usted puede tomar están en las listas de arriba; para las demás tareas, pida a un administrador que habilite la bolsa."
+
+msgctxt "audit action"
+msgid "Acceptance returned"
+msgstr "Aceptación devuelta"

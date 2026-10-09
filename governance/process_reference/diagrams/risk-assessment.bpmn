@@ -47,7 +47,7 @@
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_acceptance" name="Record time-bounded acceptance" calledElement="Process_risk-assessment-acceptance">
-      <bpmn:documentation>Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves it before monitoring.</bpmn:documentation>
+      <bpmn:documentation>Record acceptance validity and a review before expiration within tolerance and escalation limits; above appetite, another risk manager approves or returns it before monitoring.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:callActivity>

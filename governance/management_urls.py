@@ -720,6 +720,13 @@ urlpatterns = [
         label=gettext_lazy("Approve risk acceptance"),
     ),
     nav_path(
+        "management/risks/<uuid:pk>/acceptance/return/",
+        risks.risk_acceptance_return,
+        name="risk-acceptance-return",
+        item="risks",
+        label=gettext_lazy("Return risk acceptance"),
+    ),
+    nav_path(
         "management/risks/<uuid:pk>/treatment/",
         grc_views.risk_treatment,
         name="risk-treatment",

@@ -1,12 +1,18 @@
 {% extends "management/base.html" %}
 {% load i18n govtic %}
-{% block title %}{% translate "Compliance pending items" %}{% endblock %}
+{% block title %}{% if focus %}{% translate "Awaiting my decision" %}{% else %}{% translate "Compliance pending items" %}{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    {% if focus %}
+    <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
+    <h1 id="compliance-tracking-list-heading">{% translate "Awaiting my decision" %}</h1>
+    <p class="page-header-description">{% translate "Reviews, extensions, exceptions, owner assignments and approved responses to send that you can decide." %}</p>
+    {% else %}
     <span class="page-header-eyebrow">{% translate "Compliance · Monitoring" %}</span>
     <h1 id="compliance-tracking-list-heading">{% translate "Compliance pending items" %}</h1>
     <p class="page-header-description">{% translate "Operating records that make up the total monitoring of the panel." %}</p>
+    {% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -25,7 +31,7 @@
   {% endif %}
 </section>
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and diligence" %}">{% scope_fields %}
+<form method="get" action="{% url 'compliance:tracking-list' %}" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and diligence" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="tracking-q">{% translate "Search" %}</label><input class="ui-input" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Reference, title or program" %}">
   </div>

@@ -34,8 +34,6 @@ from compliance.models import (
     ComplianceFinding,
     ComplianceProgram,
     ControlAssessment,
-    ControlException,
-    ExceptionStatus,
     ExternalAuditDiligenceStatus,
     FindingSeverity,
 )
@@ -95,6 +93,7 @@ from governance.models import (
     PlanningScope,
     PublicationState,
     RenewalState,
+    RiskPolicy,
     RiskStatus,
     Service,
     Supplier,
@@ -205,7 +204,12 @@ def _status_donut(counts, choices, tones: dict, *, route: str, parameter: str, *
 
 
 def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) -> list[dict]:
-    ordered = sorted(items, key=_priority_sort)
+    # The viewer's own decisions come first: balancing the domains must never drop them.
+    selected = sorted((item for item in items if item.get("group") == "review"), key=_priority_sort)[:limit]
+    selected_keys = {item["_key"] for item in selected}
+    if len(selected) == limit:
+        return selected
+    ordered = sorted((item for item in items if item["_key"] not in selected_keys), key=_priority_sort)
     seen_keys = set()
     items_by_domain = defaultdict(list)
     for item in ordered:
@@ -214,8 +218,6 @@ def _balanced_priorities(items: list[dict], *, limit: int, per_domain: int = 2) 
         seen_keys.add(item["_key"])
         items_by_domain[item["domain"]].append(item)
 
-    selected = []
-    selected_keys = set()
     for index in range(per_domain):
         round_items = [
             domain_items[index] for domain_items in items_by_domain.values() if len(domain_items) > index
@@ -1368,32 +1370,29 @@ def _attention_priorities(
     return priorities
 
 
-def _grc_decision_priorities(user, *, selected_scope, today) -> list[dict]:
-    """GRC items waiting on this user: exception requests, overdue audit requests, reports to review."""
-    priorities = []
-    # Exceptions are decided globally and never by who requested them, as exception_decide checks.
-    if has_action_capability(user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""):
-        exceptions = apply_analysis_scope(
-            ControlException.objects.filter(status=ExceptionStatus.REQUESTED).exclude(requested_by=user),
-            selected_scope,
-            "program_control__baseline__program__unit_id",
-        ).select_related("program_control__control", "program_control__baseline__program__unit")
-        for item in exceptions.order_by("requested_at")[:SCOPE_PRIORITY_LIMIT]:
-            program = item.program_control.baseline.program
-            priorities.append(
-                _priority_item(
-                    identity=item.pk,
-                    domain="conformidade",
-                    title=format_lazy(
-                        gettext_lazy("Exception · {value0}"), value0=f"{item.program_control.control.code}"
-                    ),
-                    unit=program.unit,
-                    state=gettext("Awaiting decision"),
-                    url=reverse("compliance:program-detail", args=[program.pk]) + "#program-exceptions",
-                    urgency=1,
-                    group="review",
-                )
-            )
+def _grc_decision_priorities(user, *, today, risk_policy) -> list[dict]:
+    """GRC items waiting on this user: their decision lists, overdue audit requests, reports to review."""
+    from governance.services.grc_work import waiting_decisions
+
+    # One row per list of decisions, whatever unit they are in: they are this user's to take.
+    priorities = [
+        {
+            **_priority_item(
+                identity=entry["url"],
+                domain=entry["domain"],
+                title=entry["label"],
+                unit=None,
+                state=ngettext("{count} waiting", "{count} waiting", entry["count"]).format(
+                    count=entry["count"]
+                ),
+                url=entry["url"],
+                urgency=1,
+                group="review",
+            ),
+            "unit": "—",
+        }
+        for entry in waiting_decisions(user, risk_policy=risk_policy)
+    ]
     if has_action_capability(user, CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update"):
         # Only the audits of units where the user manages external audits, not every one they read.
         managed = CapabilityGrants(user).scope_q(
@@ -1908,7 +1907,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         return _operation_overview(user, raw_unit)
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
-    medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
+    risk_policy = RiskPolicy.current()
+    medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds(risk_policy)
     access = _DashboardAccess(user)
     unit_rows = list(available_management_units(user).values_list("pk", "parent_id", "code", "name"))
     units, selected_unit = _resolve_unit(raw_unit.strip(), {pk for pk, *_ in unit_rows}, user)
@@ -2051,7 +2051,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         today=today,
     )
     if section == "management":
-        priorities += _grc_decision_priorities(user, selected_scope=selected_scope, today=today)
+        priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy)
 
     kpis = _dashboard_kpis(
         active_plan_count=active_plan_count,

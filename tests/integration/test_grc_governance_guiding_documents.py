@@ -417,6 +417,27 @@ def test_guiding_document_list_filters_by_any_revision_state(client, unit, user_
 
 
 @pytest.mark.django_db
+def test_guiding_documents_awaiting_my_review_are_one_focus_away(client, unit, user_factory):
+    author, reviewer, other_reviewer = (
+        user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(3)
+    )
+    release, control = _catalog(author, "11")
+    waiting, other = (
+        GuidingDocument.objects.create(code=code, kind="POLICY", unit=unit, owner=author)
+        for code in ("POL-WAITING", "POL-OTHER")
+    )
+    submit_revision(_draft_revision(waiting, release, control, author), author, reviewer)
+    submit_revision(_draft_revision(other, release, control, author), author, other_reviewer)
+    focus = reverse("management:guiding-document-list") + "?focus=review"
+
+    client.force_login(reviewer)
+    assert {item.pk for item in client.get(focus).context["page"]} == {waiting.pk}
+    assert f'href="{focus}' in client.get(reverse("management:task-list")).text
+    client.force_login(author)
+    assert not client.get(focus).context["page"]
+
+
+@pytest.mark.django_db
 def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     release, _ = _catalog(manager, "26")
