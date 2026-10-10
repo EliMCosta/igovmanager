@@ -1,15 +1,20 @@
 import json
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from compliance.models import ComplianceProgram, ProgramControl
-from core.models import AccessRole, Capability, Role, RoleAssignment
+from core.access_control import granular_codes_for_capability
+from core.models import AccessRole, Capability, OrganizationUnit, Role, RoleAssignment
 from governance import models as m
+from governance.bpm_views import cycle_decision_form
 from governance.services import bpm
+from governance.templatetags.govtic import person_label
 from tests.support.bpm import actors as _fixture_actors
 from tests.support.bpm import approve as approve
 from tests.support.bpm import designed as designed
@@ -17,6 +22,7 @@ from tests.support.bpm import process as _fixture_process
 from tests.support.bpm import start as start
 from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.compliance import configured_baseline
+from tests.support.planning_helpers import plan_execution
 from work import services as work
 
 actors = _fixture_actors
@@ -875,15 +881,31 @@ def test_unlink_form_carries_the_version_the_editor_refreshes(actors, process, c
     assert "data-bpm-version" in html
 
 
+def make_indicator(owner, owned, unit, code):
+    return m.PerformanceIndicator.objects.create(
+        code=f"I-{code}",
+        name=f"Indicator {code}",
+        description="Elapsed days",
+        unit=unit,
+        process=owned,
+        owner=owner,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=m.ReferenceValue.objects.get_or_create(
+            kind="INDICATOR_UNIT", code="DAYS", defaults={"label": "Days"}
+        )[0],
+        direction="AT_MOST",
+        target_value=Decimal("2"),
+        warning_value=Decimal("3"),
+        periodicity="MONTHLY",
+        calculation_method="Case register",
+    )
+
+
 def test_cycle_page_speaks_plain_language(actors, process, client):
-    from decimal import Decimal
-
-    from core.models import OrganizationUnit
-
     author, _ = actors
     cycle = start(author, process)
     other = OrganizationUnit.objects.create(code="OTH", name="Other unit")
-    units = {}
     foreign = m.ITProcess.objects.create(
         code="OTH",
         name="Other process",
@@ -896,28 +918,71 @@ def test_cycle_page_speaks_plain_language(actors, process, client):
         category=process.category,
         next_review=process.next_review,
     )
-    for unit, owned in ((process.unit, process), (other, foreign)):
-        units[unit.pk] = m.PerformanceIndicator.objects.create(
-            code=f"I-{unit.code}",
-            name=f"Indicator {unit.code}",
-            description="Elapsed days",
-            unit=unit,
-            process=owned,
-            owner=author,
-            management_level="OPERATIONAL",
-            nature="OUTPUT",
-            unit_of_measure=m.ReferenceValue.objects.get_or_create(
-                kind="INDICATOR_UNIT", code="DAYS", defaults={"label": "Days"}
-            )[0],
-            direction="AT_MOST",
-            target_value=Decimal("2"),
-            warning_value=Decimal("3"),
-            periodicity="MONTHLY",
-            calculation_method="Case register",
-        )
+    own = make_indicator(author, process, process.unit, "OWN")
+    make_indicator(author, foreign, other, "OTH")
     client.force_login(author)
     page = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).content.decode()
     assert "BPM_" not in page
+    assert gettext("Improvement started") in page
+    assert person_label(author) in page
     form = client.get(reverse("management:bpm-edit", args=[cycle.pk])).context["form"]
-    assert list(form.fields["indicator"].queryset) == [units[process.unit_id]]
-    assert str(form.fields["participants"].label) != "Participants"
+    assert list(form.fields["indicator"].queryset) == [own]
+    assert form.fields["participants"].label == gettext("Participating processes")
+
+
+def test_verify_measurements_start_at_adoption(actors, process):
+    author, _ = actors
+    indicator = make_indicator(author, process, process.unit, "VER")
+    cycle = start(author, process)
+    cycle = bpm.update_analysis(
+        author, cycle, version=cycle.version, values={"indicator": indicator, "target_value": Decimal("2")}
+    )
+    reviewer = actors[1]
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement", create=True)
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    cycle.refresh_from_db()
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle = bpm.transition(author, cycle, "adopt", evidence="Accepted", version=cycle.version)
+    plan_execution(indicator=indicator)
+    today = timezone.localdate()
+    rows = {}
+    for key, end in (("before", today - timedelta(days=10)), ("on", today)):
+        rows[key] = m.IndicatorMeasurement.objects.create(
+            indicator=indicator,
+            period_start=end - timedelta(days=5),
+            period_end=end,
+            actual_value=Decimal("1"),
+            measured_by=author,
+            approved_by=reviewer,
+            state="APPROVED",
+        )
+    form = cycle_decision_form(reviewer, cycle, "verify")
+    assert list(form.fields["measurement"].queryset) == [rows["on"]]
+
+
+def test_unreadable_delivery_is_restricted_not_blocking(actors, process, client, user_factory, unit):
+    author, reviewer = actors
+    cycle, _delivery = designed(actors, process)
+    role = AccessRole.objects.create(code="BPM_READER", name="Process reader")
+    role.capabilities.add(*Capability.objects.filter(code__in=granular_codes_for_capability(bpm.CAP)))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    client.force_login(reader)
+    response = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+    rows = [row for row in response.context["deliveries"] if row["row"].target]
+    assert rows and all(row["restricted"] for row in rows)
+    assert 'text-danger">' + gettext("Required before adoption") not in response.content.decode()
+
+
+def test_followup_prefills_problem_when_previous_has_no_verification(actors, process, client):
+    author, _ = actors
+    cycle = start(author, process)
+    cycle = bpm.transition(author, cycle, "cancel", evidence="No longer needed", version=cycle.version)
+    assert not cycle.verification
+    client.force_login(author)
+    response = client.get(reverse("management:bpm-start", args=[process.pk]) + f"?previous={cycle.pk}")
+    assert response.context["form"].initial["problem"] == cycle.problem

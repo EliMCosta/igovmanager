@@ -54330,3 +54330,7 @@ msgstr "Registro de entrega criado"
 
 msgid "AS IS is the current process; TO BE is the future process."
 msgstr "AS IS é o processo atual; TO BE é o processo futuro."
+
+msgctxt "audit action"
+msgid "Cycle cancelled"
+msgstr "Ciclo cancelado"

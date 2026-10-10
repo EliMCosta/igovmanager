@@ -49,7 +49,7 @@ ACTION_LABELS = {
     "WORKFLOW_BPM_REDESIGN": pgettext_lazy("audit action", "Returned to design"),
     "WORKFLOW_BPM_DEFER": pgettext_lazy("audit action", "Deferred"),
     "WORKFLOW_BPM_RESUME": pgettext_lazy("audit action", "Resumed"),
-    "WORKFLOW_BPM_CANCEL": pgettext_lazy("audit action", "Cancelled"),
+    "WORKFLOW_BPM_CANCEL": pgettext_lazy("audit action", "Cycle cancelled"),
     "WORKFLOW_BPM_CREATED": pgettext_lazy("audit action", "Delivery record created"),
     "WORKFLOW_TREATMENT_RETURNED": pgettext_lazy("audit action", "External decision recorded"),
 }
