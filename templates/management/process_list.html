@@ -38,8 +38,10 @@
       <tr>
         <td>{{ process.code }}</td>
         <td>
+          <div class="process-tree-item" style="--process-depth: {{ process.depth|default:0 }}">
           {% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.name }}</a>{% endmodule_link %}
           <div class="text-muted">{{ process.get_classification_level_display|default:_("Unclassified") }}{% if process.apqc_element_id %} · APQC {{ process.apqc_element_id }}{% endif %}
+          </div>
           </div>
         </td>
         <td>

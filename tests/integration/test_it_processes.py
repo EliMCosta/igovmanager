@@ -954,3 +954,33 @@ def test_process_owner_filter_shows_names_and_detail_renders_empty_rto_once(clie
     process.save()
     assert rto_rpo() == "4 h / — h"
     assert "Continuous monitoring</a>" in without_analysis_html(client.get(url).content.decode())
+
+
+@pytest.mark.django_db
+def test_process_list_shows_hierarchy_until_searched_or_sorted(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    category = make_process(unit, owner, code="CAT-1", classification_level="CATEGORY")
+    group = make_process(unit, owner, code="PG-1", parent=category, classification_level="PROCESS_GROUP")
+    process = make_process(unit, owner, code="PRC-1", parent=group, classification_level="PROCESS")
+    make_process(unit, owner, code="ATV-1", parent=process, classification_level="ACTIVITY")
+    make_process(unit, owner, code="PRC-3", classification_level="PROCESS")
+    client.force_login(owner)
+    url = reverse("management:process-list")
+    rows = client.get(url).context["page"]
+    assert [(row.code, row.depth) for row in rows] == [
+        ("CAT-1", 0),
+        ("PG-1", 1),
+        ("PRC-1", 2),
+        ("ATV-1", 3),
+        ("PRC-3", 0),
+    ]
+    for params in ({"sort": "code"}, {"q": "PRC"}):
+        flat = client.get(url, params).context["page"]
+        assert all(getattr(row, "depth", 0) == 0 for row in flat)
+    assert [row.code for row in client.get(url, {"sort": "code"}).context["page"]] == [
+        "ATV-1",
+        "CAT-1",
+        "PG-1",
+        "PRC-1",
+        "PRC-3",
+    ]

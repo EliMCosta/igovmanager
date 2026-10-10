@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from uuid import UUID
 
 from django.contrib import messages
@@ -275,6 +276,24 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
 PROCESS_SORT_FIELDS = {"code": "code", "name": "name", "review": "next_review"}
 
 
+def _tree(processes):
+    """Depth-first rows; a process whose parent is not listed starts its own branch."""
+    listed = {row.pk for row in processes}
+    children = defaultdict(list)
+    for row in processes:
+        children[row.parent_id if row.parent_id in listed else None].append(row)
+    rows = []
+
+    def visit(parent_id, depth):
+        for row in sorted(children[parent_id], key=lambda item: (item.code, item.name)):
+            row.depth = depth
+            rows.append(row)
+            visit(row.pk, depth + 1)
+
+    visit(None, 0)
+    return rows
+
+
 @navigation_read_required("processes")
 def process_list(request: HttpRequest) -> HttpResponse:
     from governance.services import bpm
@@ -375,6 +394,8 @@ def process_list(request: HttpRequest) -> HttpResponse:
             queryset = queryset.filter(**{key: "" if value == "unclassified" else value})
             extra_labels.append(f"{filter_titles[key]}: {options[value]}")
     queryset = apply_sort(queryset, request, PROCESS_SORT_FIELDS)
+    if not (query or focus or request.GET.get("sort") or any(request.GET.get(key) for key in filter_choices)):
+        queryset = _tree(list(queryset))
     page = _page(request, queryset)
     platform_groups = platform_process_groups(
         {**request.GET.dict(), "origin": origin},

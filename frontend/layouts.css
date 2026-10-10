@@ -4689,3 +4689,7 @@ a.panel:focus-visible {
 .task-bulk-bar .ui-button {
   padding-inline: .875rem;
 }
+
+.process-tree-item {
+  padding-inline-start: calc(var(--process-depth, 0) * 1.25rem);
+}
