@@ -32,7 +32,7 @@
     <tbody>
       {% for item in page %}
       <tr>
-        <td data-label="{% translate "Code" %}">{{ item.code }}</td>
+        <td data-label="{% translate "Code" %}" class="whitespace-nowrap">{{ item.code }}</td>
         <td>
           {% module_link "management:risk-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
         </td>

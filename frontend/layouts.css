@@ -3827,6 +3827,13 @@ a.panel:focus-visible {
   }
 }
 
+/* Above the card layout the record title keeps a readable width instead of wrapping word by word. */
+@container main-content (min-width: 1101px) {
+  .operational-table--wide tbody td:has(.record-link) {
+    min-width: 14rem;
+  }
+}
+
 @media (max-width: 767.98px) {
   .ui-button,
   .ui-input,
