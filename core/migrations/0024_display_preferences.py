@@ -2,6 +2,8 @@
 
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -9,6 +11,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        ensure_identity_triggers(reverse=True),
         migrations.AddField(
             model_name="useridentity",
             name="density",
@@ -29,4 +32,5 @@ class Migration(migrations.Migration):
                 verbose_name="Theme",
             ),
         ),
+        ensure_identity_triggers(),
     ]

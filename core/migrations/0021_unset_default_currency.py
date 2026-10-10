@@ -2,6 +2,8 @@
 
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -9,9 +11,11 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        ensure_identity_triggers(reverse=True),
         migrations.AlterField(
             model_name="governancesettings",
             name="currency",
             field=models.CharField(blank=True, max_length=3, verbose_name="Currency"),
         ),
+        ensure_identity_triggers(),
     ]
