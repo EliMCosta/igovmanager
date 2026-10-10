@@ -38,7 +38,7 @@
   {% endif %}
 <button class="ui-button ui-button-secondary" type="submit">{% translate "Apply filters" %}</button>
   {% if active_filter %}{% module_link status_filter_clear_url|default:clear_filter_url hide %}<a class="filter-clear" href="{% scope_link %}{{ status_filter_clear_url|default:clear_filter_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}{% endif %}
-  <span class="filter-result-count"><strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}result{% plural %}results{% endblocktranslate %}</span>
+  {% if filter_total is not None %}<span class="filter-result-count"><strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}result{% plural %}results{% endblocktranslate %}</span>{% endif %}
 </form>
 {% if active_filter %}
 <ul class="filter-chips" aria-label="{% translate "Active filters" %}">

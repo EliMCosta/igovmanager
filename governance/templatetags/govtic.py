@@ -17,6 +17,7 @@ from django.utils.translation import gettext
 from core.form_presentation import field_describedby, field_presentation, form_layout
 from core.forms import person_label as _person_label
 from core.forms import picker_label as _picker_label
+from core.unit_scope import scope_url
 
 register = template.Library()
 register.filter("field_presentation", field_presentation)
@@ -290,9 +291,19 @@ def management_breadcrumbs(context):
         if availability is not None and item.get("url") and not availability.url_enabled(item["url"]):
             item.pop("url")
         breadcrumbs.append(item)
+    request = context.get("request")
     if (ancestors := context.get("breadcrumb_ancestors")) and breadcrumbs:
-        breadcrumbs[-1:-1] = ancestors
-    return {"breadcrumbs": breadcrumbs, "request": context.get("request")}
+        availability = getattr(request, "module_availability", None)
+        injected = []
+        for source in ancestors:
+            item = dict(source)
+            if item.get("url"):
+                item["url"] = scope_url(request, item["url"])
+                if availability is not None and not availability.url_enabled(item["url"]):
+                    item.pop("url")
+            injected.append(item)
+        breadcrumbs[-1:-1] = injected
+    return {"breadcrumbs": breadcrumbs, "request": request}
 
 
 @register.filter

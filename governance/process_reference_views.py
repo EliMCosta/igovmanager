@@ -181,14 +181,18 @@ def template_links(actor, *, key=None, process=None):
     return templates.order_by("flow_type", "name")
 
 
+def catalog_reader(actor):
+    return can_read_navigation(actor, "processes") and current_availability().enabled("processes")
+
+
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def catalog(request):
     if not any(documentation_allowed(request.user, row) for row in reference.entries().values()):
         raise PermissionDenied
     query = request.GET.get("q", "").strip()
-    if can_read_navigation(request.user, "processes") and current_availability().enabled("processes"):
-        # One GovTIC workflow list: the section inside Managed processes.
+    if catalog_reader(request.user):
+        # One GovTIC workflow list: the section inside Managed processes (it has no category filter).
         params = {"origin": "platform", **({"q": query} if query else {})}
         return redirect(scope_url(request, f"{reverse('management:process-list')}?{urlencode(params)}"))
     category_key = request.GET.get("category", "")
@@ -273,12 +277,9 @@ def detail(request, key):
         legacy = None
     if legacy:
         legacy = {**legacy, "name": pgettext(reference.TRANSLATION_CONTEXT, legacy["name"])}
-    catalog_reader = can_read_navigation(request.user, "processes") and current_availability().enabled(
-        "processes"
-    )
     list_url = (
         reverse("management:process-list") + "?origin=platform"
-        if catalog_reader
+        if catalog_reader(request.user)
         else reverse("management:process-reference-list")
     )
     ancestors = [reference.localized(row) for row in reference.ancestors(key)]

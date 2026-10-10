@@ -375,9 +375,15 @@ def process_list(request: HttpRequest) -> HttpResponse:
         "overdue": gettext("processes overdue for review"),
         "priority": gettext("With high-priority improvements"),
     }
+    if not origin:
+        total = None  # Both sections show: never add their counts together.
+    elif origin == "platform":
+        total = platform_count
+    else:
+        total = page.paginator.count
     filters = list_filter_context(
         clear_url=reverse("management:process-list"),
-        total=None if not origin else platform_count if origin == "platform" else page.paginator.count,
+        total=total,
         filter_id="process-filters",
         controls=[
             choice_filter("origin", gettext("Origin"), origin, origins),
