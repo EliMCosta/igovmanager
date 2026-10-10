@@ -53542,7 +53542,6 @@ msgstr "Revisão em rascunho descartada. Linhas de base que dependiam dela para 
 msgid "Plan revision %(revision)s opened as a draft."
 msgstr "Revisão %(revision)s do plano aberta como rascunho."
 
-
 msgid "Triage closed by verification"
 msgstr "Triagem encerrada pela verificação"
 

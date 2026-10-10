@@ -297,35 +297,47 @@ def coverage_requests_to_answer(user):
             | grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update", "baseline__program__unit_id")
         )
         .exclude(requested_by=user)
-        # As on the panel: a closed or accepted risk and a replaced baseline need no coverage any more.
-        .exclude(risk__status=m.RiskStatus.CLOSED)
-        .exclude(risk__response=m.RiskResponse.ACCEPT)
-        .exclude(baseline__state="SUPERSEDED")
+        .exclude(_needs_no_coverage())
+    )
+
+
+def _needs_no_coverage():
+    """As on the panels: a closed or accepted risk, a replaced baseline or an archived program's."""
+    return (
+        Q(risk__status=m.RiskStatus.CLOSED)
+        | Q(risk__response=m.RiskResponse.ACCEPT)
+        | Q(baseline__state="SUPERSEDED")
+        | Q(baseline__program__status="ARCHIVED")
     )
 
 
 def settle_coverage_requests():
-    """Fulfil the open coverage requests whose record is now covered and tell each requester.
+    """Fulfil the open coverage requests whose record is now covered and tell each requester; close
+    silently those whose record needs no coverage any more, so they do not block a new request.
 
-    Runs inside the approvals that can cover a record, which take ``lock_graph()`` first.
+    Runs inside the approvals that can cover a record and in the daily planning job (coverage that
+    starts later or comes from a monitoring update), each taking ``lock_graph()`` first.
     """
     from django.utils.text import format_lazy
     from django.utils.translation import gettext_lazy
 
     from core.review import notify
 
-    # ponytail: checks every open request on each approval; scope them by cycle if they pile up.
-    for item in (
-        m.PlanningCoverageRequest.objects.select_for_update(of=("self",))
-        .filter(fulfilled_at__isnull=True)
-        .select_related("risk", "baseline__program", "baseline__release", "requested_by")
+    pending = m.PlanningCoverageRequest.objects.filter(fulfilled_at__isnull=True)
+    needless = set(pending.filter(_needs_no_coverage()).values_list("pk", flat=True))
+    # ponytail: checks every open request on each run; scope them by cycle if they pile up.
+    for item in pending.select_for_update(of=("self",)).select_related(
+        "risk", "baseline__program", "baseline__release", "requested_by"
     ):
-        try:
-            pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
-        except ValidationError:
-            continue
+        if item.pk not in needless:
+            try:
+                pdca.require_risk(item.risk) if item.risk_id else pdca.require_baseline(item.baseline)
+            except ValidationError:
+                continue
         item.fulfilled_at = timezone.now()
         item.save(update_fields=["fulfilled_at", "updated_at"])
+        if item.pk in needless:
+            continue
         code = _subject_code(item.risk, item.baseline)
         notify(
             item.requested_by,

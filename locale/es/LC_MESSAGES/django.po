@@ -53952,7 +53952,6 @@ msgstr "Revisión en borrador descartada. Líneas base que dependían de ella pa
 msgid "Plan revision %(revision)s opened as a draft."
 msgstr "Revisión %(revision)s del plan abierta como borrador."
 
-
 msgid "Triage closed by verification"
 msgstr "Triaje cerrado por la verificación"
 

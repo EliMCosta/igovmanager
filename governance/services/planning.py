@@ -5534,7 +5534,14 @@ def clone_annual_cycle(
 
 
 def schedule_planning_alerts() -> dict[str, int]:
+    from governance.services.risk_planning import settle_coverage_requests
+    from work.project_services import lock_graph
+
     pdca.schedule_authorization_alerts()
+    with transaction.atomic():
+        # Coverage that starts today, or came without an approval, fulfils its requests here.
+        lock_graph()
+        settle_coverage_requests()
     today = timezone.localdate()
     horizon = today + timedelta(days=15)
     counts = {"campaigns": 0, "actions": 0, "milestones": 0, "periods": 0, "reviews": 0}

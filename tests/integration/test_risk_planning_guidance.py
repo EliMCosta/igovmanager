@@ -1099,7 +1099,7 @@ def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, us
 
     manager, approver, *_, need, revision, action = planning_case
     reader = risk_only_reader(user_factory, need.unit)
-    first, second = create_risk(need.unit, reader), create_risk(need.unit, reader)
+    first, second = create_risk(need.unit, reader), create_risk(need.unit, reader, code="R-02")
     action.governance_risks.add(first)
     pending = m.PlanningCoverageRequest.objects.create(risk=first, requested_by=reader)
     # Settling writes request rows and the audit trail inside each approval: graph lock first.
@@ -1127,3 +1127,33 @@ def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, us
     ):
         decide_plan_revision(revision, approver, **_decision("LOCK-FINAL"))
     assert not m.PlanningCoverageRequest.objects.filter(pk__in=[pending.pk, later.pk], fulfilled_at=None)
+
+
+def test_daily_planning_job_settles_coverage_that_starts_after_the_approval(
+    planning_case, user_factory, monkeypatch
+):
+    from core.models import Notification
+    from governance.services.planning import schedule_planning_alerts
+
+    manager, approver, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk, accepted = create_risk(need.unit, reader), create_risk(need.unit, reader, code="R-02")
+    start = timezone.localdate() + timedelta(days=2)
+    m.PlanningAction.objects.filter(pk=action.pk).update(planned_start=start)
+    action.governance_risks.add(risk)
+    waiting = m.PlanningCoverageRequest.objects.create(risk=risk, requested_by=reader)
+    stale = m.PlanningCoverageRequest.objects.create(risk=accepted, requested_by=reader)
+    approve(revision, manager, approver)
+    # Approved, but the action only runs from its planned start: nothing is covered yet.
+    assert m.PlanningCoverageRequest.objects.filter(pk=waiting.pk, fulfilled_at=None).exists()
+    m.GovernanceRisk.objects.filter(pk=accepted.pk).update(response=m.RiskResponse.ACCEPT)
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: start)
+    schedule_planning_alerts()
+    waiting.refresh_from_db()
+    stale.refresh_from_db()
+    assert waiting.fulfilled_at and stale.fulfilled_at
+    granted = Notification.objects.filter(
+        recipient=reader, dedup_key__startswith="planning-coverage-granted:"
+    )
+    # A record that no longer needs coverage is closed without telling anyone it was granted.
+    assert list(granted.values_list("dedup_key", flat=True)) == [f"planning-coverage-granted:{waiting.pk}"]
