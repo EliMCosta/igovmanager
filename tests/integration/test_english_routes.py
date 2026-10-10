@@ -8,7 +8,7 @@ from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
 from django.urls.converters import IntConverter, UUIDConverter
 from django.utils import translation
 
-from core.models import Role
+from core.models import OrganizationUnit, Role
 from tests.support.client import without_analysis, without_analysis_html
 
 PK = UUID("12345678-1234-4234-8234-123456789abc")
@@ -186,10 +186,13 @@ def test_removed_management_urls_do_not_redirect_or_accept_writes(client, user_f
 
 @pytest.mark.django_db
 def test_unknown_manage_page_keeps_the_management_shell(client, user_factory):
+    OrganizationUnit.objects.create(code="TIC", name="Technology")
     client.force_login(user_factory())
     response = client.get("/manage/does-not-exist/", follow=True)
     assert response.status_code == 404
     assert "management/not_found.html" in [template.name for template in response.templates]
+    # The scope control still names the session scope instead of an empty label.
+    assert "<strong>All units in my scope</strong>" in response.content.decode()
 
 
 def html_routes(patterns=None, namespace=""):

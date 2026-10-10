@@ -312,7 +312,11 @@ def bind_management_unit_scope(request) -> None:
     try:
         match = getattr(request, "resolver_match", None) or resolve(request.path_info)
     except Resolver404:
-        return
+        # An unknown /manage/ address still renders in the management shell (core.views.error_404), so its
+        # scope control shows the session scope as the management index would.
+        if not request.path_info.startswith(reverse("management:index")):
+            return
+        match = resolve(reverse("management:index"))
     api = request.path.startswith("/api/")
     if not api and match.namespace not in {"management", "compliance"}:
         return
