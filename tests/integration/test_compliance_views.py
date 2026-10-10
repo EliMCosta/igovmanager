@@ -84,7 +84,7 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     assessment_page = without_analysis_html(
         client.get(institutional_url(reverse("compliance:assessment-list"))).content.decode()
     )
-    assert "Evaluations are not created individually" in assessment_page
+    assert "Assessments are not created one by one" in assessment_page
     assert reverse("compliance:campaign-create", args=[ready_program.pk]) in assessment_page
     assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in assessment_page
 
@@ -432,7 +432,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert {item.title.split(" · ", 1)[0] for item in task_response.context["page"].object_list} == {
         "Action",
         "Assessment",
-        "Diligence",
+        "Audit request",
         "Finding",
     }
 

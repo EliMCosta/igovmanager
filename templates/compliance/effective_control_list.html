@@ -95,7 +95,7 @@
         <th>{% translate "RASCI" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}
         </th>
         <th>{% translate "Exception" %}</th>
-        <th>{% translate "Last effective approved evaluation" %}</th>
+        <th>{% translate "Last approved effective assessment" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -105,7 +105,7 @@
             {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Control" %}">
-            {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' row.control.pk %}{% endscope_link %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link "compliance:campaign-create" %}<a href="{% scope_link %}{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}{% endscope_link %}">{% translate "Evaluate this control" %}</a>{% endmodule_link %}{% endif %}
+            {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' row.control.pk %}{% endscope_link %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link "compliance:campaign-create" %}<a href="{% scope_link %}{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}{% endscope_link %}">{% translate "Assess this control" %}</a>{% endmodule_link %}{% endif %}
           </td>
           <td data-label="{% translate "Class / sources" %}">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:_("Undeclared") }}</span>
           </td>
@@ -120,7 +120,7 @@
           <td data-label="{% translate "Exception" %}">
             {% if row.exception %}<span class="ui-badge ui-tone-warning">{% translate "Effective up to" %} {{ row.exception.valid_until|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}
           </td>
-          <td data-label="{% translate "Last effective approved evaluation" %}">
+          <td data-label="{% translate "Last approved effective assessment" %}">
             {% if row.assessment %}
               {% if row.inherited_assessment %}<strong>{{ row.result_label }}</strong>{% else %}{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' row.assessment.pk %}{% endscope_link %}"><strong>{{ row.result_label }}</strong></a>{% endmodule_link %}{% endif %}
               {% if row.assessed_revision %}<br><span class="ui-badge ui-tone-info">{% blocktranslate with revision=row.assessed_revision %}Assessed under baseline {{ revision }}{% endblocktranslate %}</span>{% endif %}

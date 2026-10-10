@@ -34,7 +34,7 @@ FIELD_LABELS = {
     "category": gettext_lazy("Category"),
     "visibility": gettext_lazy("Visibility"),
     "value_stream": gettext_lazy("Value stream"),
-    "institutional_objective": gettext_lazy("Institutional objective"),
+    "institutional_objective": gettext_lazy("Organizational objective"),
     "service": gettext_lazy("Service"),
     "process": gettext_lazy("Process"),
     "processes": gettext_lazy("Processes"),

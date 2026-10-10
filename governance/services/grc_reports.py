@@ -59,7 +59,7 @@ RISK_COLUMNS = {
     "residual_probability": gettext_lazy("Residual probability"),
     "residual_impact": gettext_lazy("Residual impact"),
     "residual": gettext_lazy("Residual level"),
-    "overdue": gettext_lazy("Time limit expired"),
+    "overdue": gettext_lazy("Deadline passed"),
     "next_review": gettext_lazy("Next revision"),
     "accepted_until": gettext_lazy("Validity of acceptance"),
     "progress": gettext_lazy("Mitigation actions"),
@@ -75,7 +75,7 @@ PERFORMANCE_COLUMNS = {
     "event": gettext_lazy("Description"),
     "owner": gettext_lazy("Owner"),
     "status": gettext_lazy("Status"),
-    "due_date": gettext_lazy("Time limit/period"),
+    "due_date": gettext_lazy("Deadline/period"),
     "observations": gettext_lazy("Result / observation"),
 }
 DEFAULT_COLUMNS = list(RISK_COLUMNS)[:8]

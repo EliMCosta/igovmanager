@@ -6,7 +6,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ entry.code }}</span>
     <h1 id="process-monitoring-heading">{{ entry.name }}</h1>
-    <p class="page-header-description">{% translate "Observed executions in your authorized scope. Institutional results are the approved measurements further below." %}</p>
+    <p class="page-header-description">{% translate "Observed executions in your authorized scope. Organizational results are the approved measurements below." %}</p>
   </div>
 </header>
 {% include "management/_process_catalog_tabs.html" %}
@@ -187,7 +187,7 @@
 
 <section class="panel mb-4" id="institutional" aria-labelledby="institutional-heading">
   <div class="panel-heading">
-    <h2 id="institutional-heading">{% translate "Institutional indicators" %}</h2>
+    <h2 id="institutional-heading">{% translate "Organizational indicators" %}</h2>
     <p class="text-muted">{% translate "Approved measurements follow the existing review. Preparing a measurement from observed executions only creates a draft." %}</p>
   </div>
   {% if institutional %}

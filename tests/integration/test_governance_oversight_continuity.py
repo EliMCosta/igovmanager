@@ -429,7 +429,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(c
             outcome=ExerciseOutcome.SUCCESS,
             occurred_on=timezone.localdate() + timedelta(days=1),
         )
-    with pytest.raises(ValidationError, match="shall not precede implementation"):
+    with pytest.raises(ValidationError, match="cannot precede the implementation"):
         plan_execution(continuity=completed_exercise.plan)
         complete_continuity_exercise(
             completed_exercise,

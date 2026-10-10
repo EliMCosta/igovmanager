@@ -160,7 +160,7 @@ FIELD_LABELS = {
     "governance_risks": gettext_lazy("Related corporate risks"),
     "achieved_rpo_hours": gettext_lazy("RPO achieved (hours)"),
     "achieved_rto_hours": gettext_lazy("RTO achieved (hours)"),
-    "action_due": gettext_lazy("Time limit for actions"),
+    "action_due": gettext_lazy("Action deadline"),
     "action_responsible": gettext_lazy("Responsible for the conclusion"),
     "action_completion_notes": gettext_lazy("Observation of conclusion"),
     "action_evidence_url": gettext_lazy("Evidence address"),
@@ -200,7 +200,7 @@ FIELD_LABELS = {
     "description": gettext_lazy("Description"),
     "direction": gettext_lazy("Target direction"),
     "document_url": gettext_lazy("Document address"),
-    "due_date": gettext_lazy("Time limit"),
+    "due_date": gettext_lazy("Deadline"),
     "email": gettext_lazy("E-mail"),
     "enabled": gettext_lazy("Active"),
     "end_date": gettext_lazy("End date"),
@@ -463,7 +463,7 @@ FIELD_DESCRIPTIONS = {
     "chair": gettext_lazy("Select the person who chairs the governance body."),
     "business_capability": gettext_lazy("Select the business capability the service supports."),
     "calculation_method": gettext_lazy("Explain how the indicator value should be calculated."),
-    "change_type": gettext_lazy("Select the classification of the change that will be evaluated."),
+    "change_type": gettext_lazy("Select the classification of the change to assess."),
     "client_id": gettext_lazy("Enter the OAuth client identifier configured in GLPI 11."),
     "client_secret": gettext_lazy("Enter the OAuth client secret configured in GLPI 11."),
     "closed_at": gettext_lazy(
@@ -498,7 +498,7 @@ FIELD_DESCRIPTIONS = {
     "tax_id": gettext_lazy("Enter the supplier’s tax identifier, if available."),
     "communication_plan": gettext_lazy("Describe how stakeholders will be reported during the contingency."),
     "compliance_score": gettext_lazy(
-        "Evaluate compliance with contractual standards and obligations from 1 to 5."
+        "Rate compliance with contractual standards and obligations from 1 to 5."
     ),
     "contract": gettext_lazy("Select the contract related to this record."),
     "contracts": gettext_lazy("Select the risk-related contracts."),
@@ -531,7 +531,7 @@ FIELD_DESCRIPTIONS = {
     "frequency": gettext_lazy("Select how often the obligation must be fulfilled."),
     "glpi_url": gettext_lazy("Please enter the direct address of the change in GLPI."),
     "gross_amount": gettext_lazy("Report the period total before deductions."),
-    "impact": gettext_lazy("Evaluate the severity of the inherent impact if the risk occurs, from 1 to 5."),
+    "impact": gettext_lazy("Rate the inherent impact if the risk occurs, from 1 to 5."),
     "implementation_notes": gettext_lazy(
         "Record the result of the change and the conclusions of the post-implementation review."
     ),
@@ -548,7 +548,7 @@ FIELD_DESCRIPTIONS = {
     "label": gettext_lazy("Enter the text shown in the selection options."),
     "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
     "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
-    "likelihood": gettext_lazy("Evaluate the probability of failure or impact of change from 1 to 5."),
+    "likelihood": gettext_lazy("Rate the probability of failure or the impact of the change from 1 to 5."),
     "measurements": gettext_lazy("Select the approved measurements that support the monitoring record."),
     "management_level": gettext_lazy("Rate the use of the indicator as strategic, tactical or operational."),
     "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
@@ -569,7 +569,7 @@ FIELD_DESCRIPTIONS = {
     "period_start": gettext_lazy("Enter the first day of the evaluated period."),
     "periodicity": gettext_lazy("Select how often the indicator should be measured."),
     "phase": gettext_lazy("Select the current stage of the contractual cycle."),
-    "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
+    "probability": gettext_lazy("Rate the chance of the risk occurring before controls, from 1 to 5."),
     "process_reference": gettext_lazy("Enter the administrative process number for this financial entry."),
     "processes": gettext_lazy("Select the IT processes related to this record."),
     "procurement_process": gettext_lazy(
@@ -577,7 +577,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "progress_percent": gettext_lazy("Report the percentage already reached of the goal, from 0 to 100."),
     "purpose": gettext_lazy("Explain the result and the value that the process should produce."),
-    "quality_score": gettext_lazy("Evaluate supplier's delivery quality from 1 to 5."),
+    "quality_score": gettext_lazy("Rate the supplier's delivery quality from 1 to 5."),
     "rationale": gettext_lazy("Explain the reasons, data and criteria underlying the decision."),
     "recommendation": gettext_lazy("Select the acceptance recommendation for the supervised period."),
     "recovery_procedure": gettext_lazy(
@@ -592,9 +592,9 @@ FIELD_DESCRIPTIONS = {
     ),
     "request_url": gettext_lazy("Please enter the e-mail address used to request the service."),
     "requester": gettext_lazy("Select the person or area that requested the change."),
-    "residual_impact": gettext_lazy("Evaluate impact severity after existing controls from 1 to 5."),
+    "residual_impact": gettext_lazy("Rate the impact after existing controls, from 1 to 5."),
     "residual_probability": gettext_lazy(
-        "Evaluate the chance of occurrence after existing controls, from 1 to 5."
+        "Rate the chance of occurrence after existing controls, from 1 to 5."
     ),
     "response": gettext_lazy("Select the strategy adopted to treat the risk."),
     "role": gettext_lazy("Select the role or responsibility assigned to the person."),
@@ -633,9 +633,7 @@ FIELD_DESCRIPTIONS = {
     "source_reference": gettext_lazy("Enter the source used to verify or calculate the measurement."),
     "strategy": gettext_lazy("Select the main continuity strategy adopted for the service."),
     "support_contact": gettext_lazy("Enter the internal support channel or team."),
-    "support_score": gettext_lazy(
-        "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
-    ),
+    "support_score": gettext_lazy("Rate the quality and effectiveness of the support provided, from 1 to 5."),
     "sync_interval_minutes": gettext_lazy(
         "Enter the interval, in minutes, between automatic synchronizations."
     ),
@@ -646,7 +644,7 @@ FIELD_DESCRIPTIONS = {
         "Select processes, services, configuration items or contracts affected by change."
     ),
     "target_value": gettext_lazy("Enter the value at which the target is met."),
-    "timeliness_score": gettext_lazy("Evaluate compliance with deadlines by the supplier from 1 to 5."),
+    "timeliness_score": gettext_lazy("Rate the supplier's compliance with deadlines from 1 to 5."),
     "treatment_plan": gettext_lazy(
         "Describe the actions, responsible persons and deadlines for dealing with the risk."
     ),
@@ -2113,7 +2111,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             "title": gettext_lazy("Identification"),
             "fields": ("reference", "title", "summary", "issuer", "jurisdiction"),
         },
-        {"title": gettext_lazy("Institutional direction"), "fields": ("mission", "vision", "values")},
+        {"title": gettext_lazy("Organizational direction"), "fields": ("mission", "vision", "values")},
         {
             "title": gettext_lazy("Approval and validity"),
             "fields": ("approval_body", "published_on", "effective_from", "effective_to", "next_review"),
@@ -2719,10 +2717,10 @@ class RiskPolicyForm(StyledModelForm):
 
 
 class PerformanceIndicatorForm(StyledModelForm):
-    field_labels = {"weight": gettext_lazy("Weight in IMR (%)")}
+    field_labels = {"weight": gettext_lazy("Weight in the SLA (%)")}
     field_descriptions = {
         "nature": gettext_lazy("Select what the indicator measures in the public value chain."),
-        "weight": gettext_lazy("Report the percentage share of the indicator in the IMR."),
+        "weight": gettext_lazy("Enter the indicator's percentage weight in the SLA."),
     }
 
     layout_sections = (

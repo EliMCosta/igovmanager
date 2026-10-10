@@ -102,7 +102,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "code": gettext_lazy("Code"),
         "default_executor": gettext_lazy("Default assessor"),
         "description": gettext_lazy("Description"),
-        "due_date": gettext_lazy("Time limit"),
+        "due_date": gettext_lazy("Deadline"),
         "ends_on": gettext_lazy("End of validity"),
         "erl_code": gettext_lazy("Reference ERL"),
         "execution_mode": gettext_lazy("Execution mode"),
@@ -283,7 +283,7 @@ class BaselineRequirementForm(forms.Form):
             and data.get("classification") != RequirementClass.MCR
         ):
             self.add_error(
-                "classification", gettext("External obligations included in the baseline shall be RCM.")
+                "classification", gettext("External obligations included in the baseline must be MCR.")
             )
         return data
 
@@ -906,7 +906,7 @@ class FindingForm(ComplianceStyledForm):
         if self.instance.assessment_id:
             self.fields.pop("response_due_date")
         else:
-            self.fields["response_due_date"].label = gettext("Time limit for reply")
+            self.fields["response_due_date"].label = gettext("Reply deadline")
         self.fields["remediation_due_date"].label = gettext("Deadline for action")
         frozen = set()
         if settled:
@@ -1024,10 +1024,10 @@ class ExternalAuditDiligenceForm(ComplianceStyledForm):
     def __init__(self, *args, engagement=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.engagement = engagement
-        self.fields["reference"].label = gettext("Reference of diligence")
+        self.fields["reference"].label = gettext("Audit request reference")
         self.fields["request_text"].label = gettext("Request received")
         self.fields["received_on"].label = gettext("Date of receipt")
-        self.fields["response_due_date"].label = gettext("Time limit for reply")
+        self.fields["response_due_date"].label = gettext("Reply deadline")
         self.fields["owner"].label = gettext("First-line owner")
         self.fields["owner"].queryset = _active_users_for_program(
             engagement.program,
@@ -1127,7 +1127,7 @@ class ExternalFindingForm(ComplianceStyledForm):
             _change(self.instance),
             include=[self.instance.owner_id],
         )
-        self.fields["response_due_date"].label = gettext("Time limit for reply")
+        self.fields["response_due_date"].label = gettext("Reply deadline")
         self.fields["response_due_date"].initial = report.response_due_date
         self.fields["remediation_due_date"].label = gettext("Initial period of action")
         from compliance.services.findings import finding_control_choices
@@ -1183,7 +1183,7 @@ class FindingDeadlineExtensionForm(ComplianceStyledForm):
             and finding.external_report_id
             and not finding.responses.filter(status=FindingResponseStatus.SENT).exists()
         ):
-            choices.insert(0, (FindingDeadlineKind.RESPONSE, gettext("Time limit for reply")))
+            choices.insert(0, (FindingDeadlineKind.RESPONSE, gettext("Reply deadline")))
         self.fields["kind"].choices = choices
         self.fields["requested_due_date"].label = gettext("New deadline requested")
         self.fields["justification"].label = gettext("Justification of the extension")

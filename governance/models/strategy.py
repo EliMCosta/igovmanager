@@ -300,7 +300,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
         related_name="owned_governance_decisions",
         verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
     status = models.CharField(
         max_length=16,
         choices=DecisionStatus.choices,

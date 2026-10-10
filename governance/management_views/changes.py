@@ -230,7 +230,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 elif stage:
                     stage.change = item
                     stage.save()
-            messages.success(request, gettext("Change saved. Execute evaluation to freeze impact."))
+            messages.success(request, gettext("Change saved. Assess it to freeze the impact."))
             if stage:
                 return redirect("management:release-record", "releases", stage.release_id)
             return redirect("management:change-detail", pk=item.pk)
@@ -341,7 +341,7 @@ def change_return(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         return_change(change, request.user, reason=_posted_reason(request))
-        messages.success(request, gettext("Change returned for evaluation correction."))
+        messages.success(request, gettext("Change returned to correct its assessment."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:change-detail", pk=pk)

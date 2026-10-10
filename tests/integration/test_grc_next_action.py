@@ -253,7 +253,7 @@ def test_closed_diligence_names_nobody_next(grc_case, client):
     )
     client.force_login(reviewer)
     page = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]))
-    assert page.context["next_action"]["action"] == f"Diligence closed on {format_date(today)}"
+    assert page.context["next_action"]["action"] == f"Audit request closed on {format_date(today)}"
     assert page.context["next_action"]["responsible"] == ""
     assert "Next in charge:" not in page.content.decode()
 
@@ -263,7 +263,7 @@ def test_program_summary_links_its_figures_to_the_lists(client, catalog_factory,
     client.force_login(manager)
     page = client.get(reverse("compliance:program-detail", args=[campaign.program_id]))
     figures = {str(item["label"]): item["value"] for item in page.context["summary"]}
-    assert figures["Running campaigns"] == 1 and figures["Overdue evaluations"] == 0
+    assert figures["Running campaigns"] == 1 and figures["Overdue assessments"] == 0
     assert figures["Exceptions awaiting decision"] == 0
     assert f"{reverse('compliance:campaign-list')}?status=ACTIVE&amp;q=CAMP".encode() in page.content
 

@@ -258,7 +258,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
         null=True,
         blank=True,
         editable=False,
-        verbose_name=gettext_lazy("Institutional id"),
+        verbose_name=gettext_lazy("Organizational ID"),
     )
     institutionalized_at = models.DateTimeField(
         null=True, blank=True, editable=False, verbose_name=gettext_lazy("Institutionalized at")
@@ -308,7 +308,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
         max_length=12, choices=RiskResponse.choices, verbose_name=gettext_lazy("Risk response")
     )
     treatment_plan = models.TextField(verbose_name=gettext_lazy("Treatment plan"))
-    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
     next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
     status = models.CharField(
         max_length=12,
@@ -535,7 +535,7 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
         max_length=12, choices=RiskResponse.choices, verbose_name=gettext_lazy("Risk response")
     )
     treatment_plan = models.TextField(verbose_name=gettext_lazy("Treatment plan"))
-    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
     next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
     status = models.CharField(max_length=12, choices=RiskStatus.choices, verbose_name=gettext_lazy("Status"))
     rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))

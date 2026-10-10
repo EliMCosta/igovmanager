@@ -61,7 +61,7 @@
           <dd>{{ decision.owner.get_full_name|default:decision.owner.username }}</dd>
         </div>
         <div>
-          <dt>{% translate "Time limit" %}</dt>
+          <dt>{% translate "Deadline" %}</dt>
           <dd>
             {% if decision.is_overdue %}<span class="text-danger">{{ decision.due_date|date:"SHORT_DATE_FORMAT" }} {% translate "· expired" %}</span>{% else %}{{ decision.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% endif %}
           </dd>

@@ -454,7 +454,7 @@ urlpatterns = [
         views.assessment_execute,
         name="assessment-execute",
         item="compliance-assessments",
-        label=gettext_lazy("Execute evaluation"),
+        label=gettext_lazy("Perform assessment"),
         label_source="assessment.program_control.control.code",
         label_prefix=gettext_lazy("Run"),
         context_parents=(
@@ -588,7 +588,7 @@ urlpatterns = [
         views.external_audit_diligence_create,
         name="external-audit-diligence-create",
         item="compliance-external-audits",
-        label=gettext_lazy("New diligence"),
+        label=gettext_lazy("New audit request"),
         label_source="title",
         context_parents=(
             BreadcrumbSpec(
@@ -610,7 +610,7 @@ urlpatterns = [
         views.external_audit_diligence_detail,
         name="external-audit-diligence-detail",
         item="compliance-external-audits",
-        label=gettext_lazy("Diligence"),
+        label=gettext_lazy("Audit request"),
         label_source="diligence.reference",
         context_parents=(
             BreadcrumbSpec(
@@ -678,7 +678,7 @@ urlpatterns = [
                 url_arg_sources=("diligence.engagement_id",),
             ),
             BreadcrumbSpec(
-                gettext_lazy("Diligence"),
+                gettext_lazy("Audit request"),
                 url_name="compliance:external-audit-diligence-detail",
                 label_source="diligence.reference",
                 url_arg_sources=("diligence.pk",),

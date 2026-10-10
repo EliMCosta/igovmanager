@@ -182,7 +182,7 @@ def test_cannot_add_after_submission(assessment_setup, state):
     assessment, manager, _ = assessment_setup
     test = create_test(assessment)
     type(assessment).objects.filter(pk=assessment.pk).update(state=state)
-    with pytest.raises(ValidationError, match="not available"):
+    with pytest.raises(ValidationError, match="no longer be added"):
         add_assessment_test(assessment, manager, test.pk)
 
 
@@ -192,7 +192,7 @@ def test_cannot_add_to_closed_campaign(assessment_setup, status):
     test = create_test(assessment)
     assessment.campaign.status = status
     assessment.campaign.save()
-    with pytest.raises(ValidationError, match="not available"):
+    with pytest.raises(ValidationError, match="no longer be added"):
         add_assessment_test(assessment, manager, test.pk)
 
 
@@ -468,9 +468,9 @@ def test_assessment_risks_respect_scope_and_submission_lock(client, assessment_s
     run.save()
     submit_assessment(assessment, manager)
     assert client.patch(url, {"risks": []}, content_type="application/json").status_code == 403
-    with pytest.raises(ValidationError, match="immutable"), transaction.atomic():
+    with pytest.raises(ValidationError, match="closed campaign cannot change"), transaction.atomic():
         assessment.risks.clear()
-    with pytest.raises(ValidationError, match="immutable"), transaction.atomic():
+    with pytest.raises(ValidationError, match="closed campaign cannot change"), transaction.atomic():
         risk.control_assessments.remove(assessment)
 
 
@@ -616,7 +616,7 @@ def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewe
 
     with pytest.raises(ValidationError) as exc_info:
         withdraw_assessment(assessment, manager, reason="No longer submitted")
-    assert gettext("Only submitted evaluations can be withdrawn.") in exc_info.value.messages
+    assert gettext("Only submitted assessments can be withdrawn.") in exc_info.value.messages
 
 
 def test_start_campaign_assigns_the_test_default_executor_when_eligible(catalog_factory, user_factory):

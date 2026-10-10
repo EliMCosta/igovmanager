@@ -140,7 +140,7 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   await page.goto(url);
   await page.getByRole("button", { name: "Submit evaluation", exact: true }).click();
   await expect(page.locator(".ui-alert-danger")).toContainText("overall result");
-  await page.getByRole("link", { name: "Execute evaluation", exact: true }).click();
+  await page.getByRole("link", { name: "Perform assessment", exact: true }).click();
   await page.locator('#id_result').selectOption("CONFORME");
   await page.locator('[name="actual_maturity"][value="3"]').check();
   await page.locator('#id_justification').fill("Sample verified in the browser.");
@@ -197,7 +197,7 @@ test("cancellation freezes assessments and requires justification", async ({ pag
   await expect(page.locator(".content-heading")).toContainText("Cancelled");
   await session(page, "diego.arquiteto");
   await page.goto(WEB + `assessments/${assessment.id}/`);
-  await expect(page.getByRole("link", { name: "Execute evaluation", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Perform assessment", exact: true })).toHaveCount(0);
   await mutate(page, "patch", `assessments/${assessment.id}/`, { actual_maturity: 0 }, 400);
   await mutate(page, "post", `assessments/${assessment.id}/submit/`, {}, 400);
   await mutate(page, "post", "evidence/", { assessment: assessment.id, title: "Late", url: "https://example.org/evidence" }, 400, true);
@@ -250,7 +250,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
   await page.locator(`form[action*="/diligence-responses/"]${endsWith("action", "/return/")}`).getByRole("button", { name: "Approve reply", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/send/")}`, { delivery_reference: "FILING-ACCEPTANCE" }, "Register external upload");
   await expect(page.locator(".content-heading")).toContainText("Answered");
-  await submitForm(page, `form${endsWith("action", "/close/")}`, { notes: "Receipt confirmed by the auditors" }, "Close diligence");
+  await submitForm(page, `form${endsWith("action", "/close/")}`, { notes: "Receipt confirmed by the auditors" }, "Close audit request");
   await expect(page.locator(".content-heading")).toContainText("Closed");
   await mutate(page, "post", "audit-diligence-documents/", { diligence: id, direction: "RESPONSE", title: "Late document", url: "https://example.org/late" }, 400, true);
 });

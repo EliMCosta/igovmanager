@@ -1123,9 +1123,9 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
         reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
         approve_assessment(assessment, reviewer)
         evidence.title = "Attempt"
-        with pytest.raises(ValidationError, match="unchangeable"):
+        with pytest.raises(ValidationError, match="cannot be changed"):
             evidence.save()
-        with pytest.raises(ValidationError, match="may not be deleted"):
+        with pytest.raises(ValidationError, match="cannot be deleted"):
             evidence.delete()
 
 

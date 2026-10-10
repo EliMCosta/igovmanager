@@ -256,7 +256,7 @@ RESOURCES = {
                 gettext_lazy("Residual score"),
                 gettext_lazy("Response"),
                 gettext_lazy("Status"),
-                gettext_lazy("Time limit"),
+                gettext_lazy("Deadline"),
                 gettext_lazy("Next revision"),
             ),
             can_export=_can_export_risks,

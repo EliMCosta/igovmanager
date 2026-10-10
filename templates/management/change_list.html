@@ -48,7 +48,7 @@
       {% empty %}
       <tr>
         <td colspan="9">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No changes evaluated.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No changes evaluated.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No changes assessed.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No changes assessed.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

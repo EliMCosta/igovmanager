@@ -177,7 +177,7 @@ def protect_assessed_change_scope(sender, instance: ChangeAssessment, action: st
         ChangeStatus.DRAFT,
         ChangeStatus.RETURNED,
     }:
-        raise ValidationError(gettext("The scope of an evaluated change is unchangeable."))
+        raise ValidationError(gettext("The scope of an assessed change cannot change."))
 
 
 @receiver(m2m_changed, sender=ContractPerformanceReview.measurements.through)

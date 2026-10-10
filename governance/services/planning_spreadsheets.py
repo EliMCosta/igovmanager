@@ -53,7 +53,7 @@ INVENTORY_HEADERS = (
     gettext_lazy("Score"),
     gettext_lazy("Decision"),
     gettext_lazy("Covered by the plan"),
-    gettext_lazy("Aligned institutional objectives"),
+    gettext_lazy("Aligned organizational objectives"),
     gettext_lazy("Reason for postponing"),
 )
 # Goals and actions plan: one row per need met by an action.
@@ -81,7 +81,7 @@ PERSONNEL_HEADERS = (
     gettext_lazy("Need for training or personnel"),
     gettext_lazy("Planned response"),
     gettext_lazy("Estimated number of people"),
-    gettext_lazy("Time limit"),
+    gettext_lazy("Deadline"),
     gettext_lazy("Owner"),
     gettext_lazy("Needs met"),
 )
@@ -107,7 +107,7 @@ RISK_HEADERS = (
     gettext_lazy("Risk treatment"),
     gettext_lazy("Contingency action"),
     gettext_lazy("Owner"),
-    gettext_lazy("Time limit"),
+    gettext_lazy("Deadline"),
     gettext_lazy("Related corporate risk"),
 )
 

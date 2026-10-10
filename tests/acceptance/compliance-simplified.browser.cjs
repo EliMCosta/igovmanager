@@ -29,7 +29,7 @@ const { chromium, expect } = require('@playwright/test');
     await page.screenshot({ path: '/screenshots/assessment-mobile.png', fullPage: true });
     await page.getByRole('button', { name: 'Save and submit', exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === setup.detailURL);
-    await expect(page.getByRole('link', { name: 'Execute evaluation', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Perform assessment', exact: true })).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 1080 });
     await useSession(setup.reviewerSession);
     await page.reload();

@@ -273,9 +273,6 @@ msgstr "Classe"
 msgid "Reason"
 msgstr "Justificativa"
 
-msgid "External obligations included in the baseline shall be RCM."
-msgstr "Obrigações externas incluídas na linha de base devem ser MCR."
-
 msgid "Search the SCF catalog of the baseline and choose a control."
 msgstr "Pesquise no catálogo SCF da linha de base e escolha um controle."
 
@@ -495,9 +492,6 @@ msgstr "Requisito"
 
 msgid "Responsibility and deadline"
 msgstr "Responsabilidade e prazo"
-
-msgid "Reference of diligence"
-msgstr "Referência da diligência"
 
 msgid "Request received"
 msgstr "Solicitação recebida"
@@ -1086,13 +1080,6 @@ msgstr "Exceções de controle"
 msgid "Only inherited organizational control accepts exception."
 msgstr "Somente controle organizacional herdado aceita exceção."
 
-msgid ""
-"An exception cannot suspend the evaluation of RCM. Register and test the "
-"alternative implementation of the control."
-msgstr ""
-"Uma exceção não pode suspender a avaliação de MCR. Registre e teste a "
-"implementação alternativa do controle."
-
 msgid "The validity must be a future date."
 msgstr "A validade deve ser uma data futura."
 
@@ -1303,13 +1290,6 @@ msgstr "Informe o endereço da evidência."
 msgid "Link evidence cannot contain a file."
 msgstr "Evidência em link não pode conter um arquivo."
 
-msgid "The evaluation must belong to the same program."
-msgstr "A avaliação deve pertencer ao mesmo programa."
-
-msgid "The evidence must belong to an evaluation or action, not to both."
-msgstr ""
-"A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas."
-
 msgid "Action must belong to the same program."
 msgstr "A providência deve pertencer ao mesmo programa."
 
@@ -1322,18 +1302,11 @@ msgstr "O ERL deve estar relacionado ao controle SCF avaliado."
 msgid "The successful evidence must belong to the same program."
 msgstr "A evidência sucedida deve pertencer ao mesmo programa."
 
-msgid "Evidence of evaluation and action cannot succeed each other."
-msgstr ""
-"Evidências de avaliação e de providência não podem suceder umas às outras."
-
 msgid "Successful evidence should be related to the same SCF control."
 msgstr "A evidência sucedida deve estar relacionada ao mesmo controle SCF."
 
 msgid "Successful evidence must belong to the same action."
 msgstr "A evidência sucedida deve pertencer à mesma providência."
-
-msgid "Evidence of evaluation submitted or approved may not be deleted."
-msgstr "Evidências de avaliação submetida ou aprovada não podem ser excluídas."
 
 msgid "End of campaign evidence cannot be deleted."
 msgstr "Evidências de campanha encerrada não podem ser excluídas."
@@ -1341,17 +1314,11 @@ msgstr "Evidências de campanha encerrada não podem ser excluídas."
 msgid "Evidence of completed action cannot be deleted."
 msgstr "Evidências de providência concluída não podem ser excluídas."
 
-msgid "Evidence may not be attached to the evaluation submitted or approved."
-msgstr "Evidências não podem ser anexadas à avaliação submetida ou aprovada."
-
 msgid "Evidence cannot be attached to the closed campaign."
 msgstr "Evidências não podem ser anexadas a campanha encerrada."
 
 msgid "Evidence cannot be attached to the completed action."
 msgstr "Evidências não podem ser anexadas a providência concluída."
-
-msgid "Evidence of evaluation submitted or approved is unchangeable."
-msgstr "Evidências de avaliação submetida ou aprovada são imutáveis."
 
 msgid "Ended campaign evidence is immutable."
 msgstr "Evidências de campanha encerrada são imutáveis."
@@ -1446,16 +1413,8 @@ msgstr "Diligência de auditoria externa"
 msgid "External audit diligences"
 msgstr "Diligências de auditoria externa"
 
-msgid "The diligence shall not precede the beginning of the audit."
-msgstr "A diligência não pode anteceder o início da auditoria."
-
 msgid "The deadline for reply cannot precede receipt."
 msgstr "O prazo de resposta não pode anteceder o recebimento."
-
-msgid ""
-"The person responsible for the diligence does not act within the scope of "
-"the program."
-msgstr "O responsável pela diligência não atua no escopo do programa."
 
 msgid "Received with the request"
 msgstr "Recebido com o pedido"
@@ -1480,9 +1439,6 @@ msgstr "Artefatos de diligência de auditoria externa"
 
 msgid "Industrious documents are immutable."
 msgstr "Documentos de diligência são imutáveis."
-
-msgid "Diligence documents cannot be deleted."
-msgstr "Documentos de diligência não podem ser excluídos."
 
 msgid "Sent"
 msgstr "Enviada"
@@ -1960,9 +1916,6 @@ msgstr "Complementar e submeter a resposta"
 msgid "Review the answer"
 msgstr "Revisar a resposta"
 
-msgid "Confirm receipt and terminate diligence"
-msgstr "Confirmar recebimento e encerrar a diligência"
-
 msgid "Consult History"
 msgstr "Consultar histórico"
 
@@ -2026,9 +1979,6 @@ msgstr "Somente a 2ª linha pode encerrar auditorias externas."
 msgid "Justify closing the audit without a report."
 msgstr "Justifique o encerramento da auditoria sem relatório."
 
-msgid "Only the second line can record external diligence."
-msgstr "Somente a 2ª linha pode registrar diligências externas."
-
 msgid "The external audit is closed."
 msgstr "A auditoria externa está encerrada."
 
@@ -2042,9 +1992,6 @@ msgstr "A resposta deve ser enviada até {value0}."
 
 msgid "You cannot reassign this responsibility."
 msgstr "Você não pode reatribuir esta responsabilidade."
-
-msgid "The user cannot attach documents to this diligence."
-msgstr "O usuário não pode anexar documentos a esta diligência."
 
 msgid "Only the 2nd line can register documents received or proof of shipment."
 msgstr ""
@@ -2115,17 +2062,8 @@ msgstr "Envio registrado sob a referência {value0}."
 msgid "Only the second line can close the stage."
 msgstr "Somente a 2ª linha pode encerrar a diligência."
 
-msgid "Only answered diligences can be closed."
-msgstr "Somente diligências respondidas podem ser encerradas."
-
 msgid "Record confirmation or reason for closure."
 msgstr "Registre a confirmação ou motivo do encerramento."
-
-msgid "The user may not request extension of this diligence."
-msgstr "O usuário não pode solicitar prorrogação desta diligência."
-
-msgid "Only unanswered diligence can be extended."
-msgstr "Somente diligências ainda não respondidas podem ser prorrogadas."
 
 #, python-brace-format
 msgid "Extension requested: {value0}"
@@ -2427,13 +2365,6 @@ msgstr "Procedimento aprovado"
 
 msgid "Procedure returned"
 msgstr "Procedimento devolvido"
-
-msgid ""
-"The test needs an approved procedure before it is used for further "
-"evaluation."
-msgstr ""
-"O teste precisa de procedimento aprovado antes de ser usado em nova "
-"avaliação."
 
 msgid "Verify that the control is implemented as described."
 msgstr "Verifique se o controle está implementado conforme descrito."
@@ -2816,22 +2747,6 @@ msgid "No assessment was approved; cancel the campaign instead of closing it."
 msgstr ""
 "Nenhuma avaliação foi aprovada; cancele a campanha em vez de encerrá-la."
 
-msgid "The evaluation is not available to add tests."
-msgstr "A avaliação não está disponível para adicionar testes."
-
-msgid "Select an active test of the control of this evaluation."
-msgstr "Selecione um teste ativo do controle desta avaliação."
-
-msgid "This test has already been added to the evaluation."
-msgstr "Este teste já foi adicionado à avaliação."
-
-msgid ""
-"Add at least one test and register your result before submitting the "
-"evaluation."
-msgstr ""
-"Adicione pelo menos um teste e registre seu resultado antes de submeter a "
-"avaliação."
-
 msgid "Report the overall result and current maturity."
 msgstr "Informe o resultado geral e a maturidade atual."
 
@@ -2864,9 +2779,6 @@ msgstr ""
 "Há teste com falha. Vincule um ou mais riscos existentes ou novos antes de "
 "submeter."
 
-msgid "The evaluation is not available for submission."
-msgstr "A avaliação não está disponível para submissão."
-
 #, python-brace-format
 msgid "Assessment submitted: {value0}"
 msgstr "Avaliação submetida: {value0}"
@@ -2875,34 +2787,13 @@ msgstr "Avaliação submetida: {value0}"
 msgid "{value0} submitted the evaluation for review."
 msgstr "{value0} submeteu a avaliação para revisão."
 
-msgid "Only submitted evaluation can be returned."
-msgstr "Somente avaliação submetida pode ser devolvida."
-
-msgid "The user cannot review evaluations in this scope."
-msgstr "O usuário não pode revisar avaliações neste escopo."
-
-msgid "The evaluation is attributed to another reviewer."
-msgstr "A avaliação está atribuída a outro revisor."
-
-msgid "The user is not allowed to review evaluations in this scope."
-msgstr "O usuário não possui permissão para revisar avaliações neste escopo."
-
 #, python-brace-format
 msgid "Returned assessment: {value0}"
 msgstr "Avaliação devolvida: {value0}"
 
-msgid "Only submitted evaluations can be withdrawn."
-msgstr "Somente avaliações submetidas podem ser retiradas."
-
 #, python-brace-format
 msgid "Evaluation withdrawn: {value0}"
 msgstr "Avaliação retirada: {value0}"
-
-msgid "Only submitted evaluation can be approved."
-msgstr "Somente avaliação submetida pode ser aprovada."
-
-msgid "The user is not allowed to approve evaluations in this scope."
-msgstr "O usuário não possui permissão para aprovar avaliações neste escopo."
 
 msgid "Invalid fields to forward the finding."
 msgstr "Campos inválidos para encaminhar o achado."
@@ -2951,9 +2842,6 @@ msgstr "Somente outro Gestor de governança global pode decidir a exceção."
 
 msgid "The exception has already been decided."
 msgstr "A exceção já foi decidida."
-
-msgid "An exception cannot suspend the RCM assessment."
-msgstr "Uma exceção não pode suspender a avaliação de MCR."
 
 msgid ""
 "The validity of the exception has already ended; register a new request."
@@ -3062,12 +2950,6 @@ msgstr "Os relacionamentos de uma linha de base ativa são imutáveis."
 msgid "The relationships of the imported SCF catalog are unchangeable."
 msgstr "Os relacionamentos do catálogo SCF importado são imutáveis."
 
-msgid ""
-"Risks of evaluation submitted or approved and closed campaign are immutable."
-msgstr ""
-"Riscos de avaliação submetida ou aprovada e de campanha encerrada são "
-"imutáveis."
-
 #, python-brace-format
 msgid "baseline r{value0}"
 msgstr "linha de base r{value0}"
@@ -3157,26 +3039,17 @@ msgstr "Achado interno"
 msgid "External finding"
 msgstr "Achado externo"
 
-msgid "External Diligence"
-msgstr "Diligência externa"
-
 msgid "internal findings"
 msgstr "achados internos"
 
 msgid "external findings"
 msgstr "achados externos"
 
-msgid "external diligence"
-msgstr "diligências externas"
-
 msgid "responses to overdue findings"
 msgstr "respostas de achados vencidas"
 
 msgid "Actions for overdue findings"
 msgstr "providências de achados vencidas"
-
-msgid "expired diligences"
-msgstr "diligências vencidas"
 
 msgid "open"
 msgstr "em aberto"
@@ -3320,9 +3193,6 @@ msgstr ""
 msgid "Reevaluate control"
 msgstr "Reavaliar controle"
 
-msgid "New evaluation campaign"
-msgstr "Nova campanha de avaliação"
-
 msgid "Campaign cancelled with preserved history."
 msgstr "Campanha cancelada com histórico preservado."
 
@@ -3337,23 +3207,8 @@ msgstr ""
 msgid "Assessment removed from the campaign."
 msgstr "Avaliação removida da campanha."
 
-msgid "open evaluations of ongoing campaigns"
-msgstr "avaliações abertas de campanhas em execução"
-
-msgid "Overdue evaluations in running campaigns"
-msgstr "Avaliações vencidas de campanhas em execução"
-
-msgid "last evaluation approved by control"
-msgstr "última avaliação aprovada por controle"
-
-msgid "my open evaluations"
-msgstr "minhas avaliações abertas"
-
 msgid "awaiting my review"
 msgstr "aguardando minha revisão"
-
-msgid "My open evaluations"
-msgstr "Minhas avaliações abertas"
 
 msgid "Awaiting my review"
 msgstr "Aguardando minha revisão"
@@ -3391,9 +3246,6 @@ msgstr "evidências compartilháveis"
 msgid "restricted evidence"
 msgstr "evidências restritas"
 
-msgid "Test added to the evaluation. Register the result before submitting."
-msgstr "Teste adicionado à avaliação. Registre o resultado antes de submeter."
-
 msgid "Draft and evidence saved. Submission is pending:"
 msgstr "Rascunho e evidências salvos. A submissão está pendente: "
 
@@ -3411,12 +3263,6 @@ msgstr "Revisão aprovada e encaminhamento da correção registrado."
 
 msgid "Review registered."
 msgstr "Revisão registrada."
-
-msgid "No more evaluations awaiting your review."
-msgstr "Não há mais avaliações aguardando sua revisão."
-
-msgid "Evaluation withdrawn back to draft for adjustments."
-msgstr "Avaliação retirada de volta para rascunho para ajustes."
 
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidência registrada com hash SHA-256."
@@ -3458,9 +3304,6 @@ msgstr "Enviar"
 msgid "Close"
 msgstr "Fechar"
 
-msgid "Document of the registered diligence."
-msgstr "Documento da diligência registrado."
-
 msgid "Please provide exactly a valid file or link."
 msgstr "Informe exatamente um arquivo ou link válido."
 
@@ -3475,9 +3318,6 @@ msgstr "Solicitar prorrogação da diligência"
 
 msgid "Decision on the extension recorded."
 msgstr "Decisão sobre a prorrogação registrada."
-
-msgid "Diligence terminated."
-msgstr "Diligência encerrada."
 
 msgid "deadline of response expired"
 msgstr "prazo de resposta vencido"
@@ -5105,10 +4945,6 @@ msgstr "Prazo da decisão de renovação (dias antes do fim)"
 msgid "Alert days"
 msgstr "Dias de alerta"
 
-msgid ""
-"The urgent time limit shall be less than or equal to the recommended start."
-msgstr "O prazo urgente deve ser menor ou igual ao início recomendado."
-
 msgid "Please provide a list of whole positive days."
 msgstr "Informe uma lista de dias inteiros positivos."
 
@@ -5193,9 +5029,6 @@ msgstr "Campanhas"
 
 msgid "Evaluations"
 msgstr "Avaliações"
-
-msgid "Audits and diligence"
-msgstr "Auditorias e diligências"
 
 msgid "Reports received"
 msgstr "Relatórios recebidos"
@@ -6589,9 +6422,6 @@ msgstr "O revisor é definido pelo período de planejamento."
 
 msgid "A target of change is beyond your scope."
 msgstr "Um alvo da mudança está fora do seu escopo."
-
-msgid "The change evaluated cannot have its scope altered."
-msgstr "A mudança avaliada não pode ter seu escopo alterado."
 
 msgid "Only draft changes can be deleted."
 msgstr "Somente mudanças em rascunho podem ser excluídas."
@@ -8525,10 +8355,6 @@ msgstr ""
 "Descreva como as partes interessadas serão comunicadas durante a "
 "contingência."
 
-msgid ""
-"Evaluate compliance with contractual standards and obligations from 1 to 5."
-msgstr "Avalie o cumprimento de normas e obrigações contratuais, de 1 a 5."
-
 msgid "Select the contract related to this record."
 msgstr "Selecione o contrato relacionado a este registro."
 
@@ -8782,9 +8608,6 @@ msgstr "Selecione a pessoa ou área que solicitou a mudança."
 msgid "Evaluate impact severity after existing controls from 1 to 5."
 msgstr "Avalie a gravidade do impacto após os controles existentes, de 1 a 5."
 
-msgid "Evaluate the chance of occurrence after existing controls, from 1 to 5."
-msgstr "Avalie a chance de ocorrência após os controles existentes, de 1 a 5."
-
 msgid "Select the strategy adopted to treat the risk."
 msgstr "Selecione a estratégia adotada para tratar o risco."
 
@@ -8876,10 +8699,6 @@ msgstr ""
 
 msgid "Inform the channel or internal support team."
 msgstr "Informe o canal ou a equipe interna responsável pelo suporte."
-
-msgid ""
-"Evaluate the quality and effectiveness of the support provided, from 1 to 5."
-msgstr "Avalie a qualidade e a efetividade do suporte prestado, de 1 a 5."
 
 msgid ""
 "Describe the measurable result that will prove the achievement of the "
@@ -10255,9 +10074,6 @@ msgstr "Aguardando decisão"
 msgid "Replan the change before changing the scope or window."
 msgstr "Replaneje a mudança antes de alterar o escopo ou a janela."
 
-msgid "Change saved. Execute evaluation to freeze impact."
-msgstr "Mudança salva. Execute a avaliação para congelar o impacto."
-
 msgid "Change assessment"
 msgstr "Avaliação de mudança"
 
@@ -10266,9 +10082,6 @@ msgstr "Avaliação da política registrada."
 
 msgid "Impact captured in snapshot and calculated risk."
 msgstr "Impacto capturado em snapshot e risco calculado."
-
-msgid "Change returned for evaluation correction."
-msgstr "Mudança devolvida para correção da avaliação."
 
 msgid "Responsible for the amended decision."
 msgstr "Responsável pela decisão alterado."
@@ -11340,9 +11153,6 @@ msgstr ""
 msgid "Saved risk and recorded assessment."
 msgstr "Risco salvo e avaliação registrada."
 
-msgid "Risk linked to the evaluation."
-msgstr "Risco vinculado à avaliação."
-
 #, python-brace-format
 msgid ""
 "Risk originated from the finding: {value0}. When saving, the link will be "
@@ -11352,13 +11162,6 @@ msgstr ""
 "Risco originado do achado: {value0}. Ao salvar, o vínculo será registrado. "
 "Descreva o cenário de risco e avalie probabilidade, impacto e resposta neste "
 "processo."
-
-msgid ""
-"Risk originated from a failed test. When saving, it will be linked to the "
-"evaluation and you will return to it automatically."
-msgstr ""
-"Risco originado de um teste reprovado. Ao salvar, ele será vinculado à "
-"avaliação e você retornará a ela automaticamente."
 
 msgid "Record the risk assessment and treatment."
 msgstr "Registre a avaliação e o tratamento do risco."
@@ -14202,9 +14005,6 @@ msgstr "A execução não pode anteceder a data planejada."
 
 msgid "Execution cannot be on a future date."
 msgstr "A execução não pode estar em uma data futura."
-
-msgid "The time limit for corrective actions shall not precede implementation."
-msgstr "O prazo das ações corretivas não pode anteceder a execução."
 
 msgid "Report the date the exercise was carried out."
 msgstr "Informe a data de realização do exercício."
@@ -17896,12 +17696,6 @@ msgid ""
 msgstr ""
 "Medições originadas no planejamento são geridas pelo período de origem."
 
-msgid "Only an editable change can be evaluated."
-msgstr "Somente uma mudança editável pode ser avaliada."
-
-msgid "The user cannot evaluate changes in this scope."
-msgstr "O usuário não pode avaliar mudanças neste escopo."
-
 msgid "Select at least one affected process, component, service or contract."
 msgstr ""
 "Selecione ao menos um processo, componente, serviço ou contrato afetado."
@@ -17917,9 +17711,6 @@ msgstr "Mudança aguardando decisão: {value0}"
 #, python-brace-format
 msgid "{value0} concluded the impact assessment."
 msgstr "{value0} concluiu a avaliação de impacto."
-
-msgid "Only a evaluated change can be made."
-msgstr "Somente uma mudança avaliada pode receber decisão."
 
 msgid "Record the justification for the decision."
 msgstr "Registre a justificativa da decisão."
@@ -17947,9 +17738,6 @@ msgid "Complete all mandatory release stages before closing the change."
 msgstr ""
 "Conclua todas as etapas obrigatórias do lançamento antes de encerrar a "
 "mudança."
-
-msgid "Only an evaluated change can be returned."
-msgstr "Somente uma mudança avaliada pode ser devolvida."
 
 #, python-brace-format
 msgid "Change returned: {value0}"
@@ -20455,9 +20243,6 @@ msgstr "Conclua a entrega e registre a evidência do aceite."
 msgid "Window expired; replan the step."
 msgstr "Janela vencida; replaneje a etapa."
 
-msgid "The executor did not confirm the result within the time limit."
-msgstr "O executor não confirmou o resultado no prazo."
-
 msgid "Replace the version in the destinations before removing it."
 msgstr "Substitua a versão nos destinos antes de retirá-la."
 
@@ -20525,9 +20310,6 @@ msgstr "Registro de acompanhamento · {value0} · {value1}"
 
 msgid "Decide Change"
 msgstr "Decidir mudança"
-
-msgid "Evaluate impact and send"
-msgstr "Avaliar impacto e enviar"
 
 msgid "Review Plan"
 msgstr "Revisar plano"
@@ -20801,9 +20583,6 @@ msgstr "A relação criaria um ciclo na topologia."
 msgid "All selected services must have a topology node."
 msgstr "Todos os serviços selecionados devem possuir um nó de topologia."
 
-msgid "The scope of an evaluated change is unchangeable."
-msgstr "O escopo de uma mudança avaliada é imutável."
-
 msgid ""
 "Measurements of a submitted or approved monitoring record are immutable."
 msgstr ""
@@ -20875,10 +20654,6 @@ msgstr "Alternativa"
 
 msgid "Choose the solution"
 msgstr "Escolher solução"
-
-# | msgid "Institutional id"
-msgid "Institutional"
-msgstr "Institucional"
 
 msgid "No unit"
 msgstr "Sem unidade"
@@ -21719,9 +21494,6 @@ msgstr "Aguardando verificação"
 msgid "Export RTA"
 msgstr "Exportar RTA"
 
-msgid "· time limit"
-msgstr "· prazo"
-
 msgid "Inherited central result:"
 msgstr "Resultado central herdado:"
 
@@ -21752,13 +21524,6 @@ msgstr "Maturidade atual / alvo"
 msgid "Review by the 2nd line"
 msgstr "Revisão pela 2ª linha"
 
-msgid ""
-"No linked risk. If any test fails, link at least one risk when performing "
-"the evaluation."
-msgstr ""
-"Nenhum risco vinculado. Se algum teste falhar, vincule ao menos um risco ao "
-"executar a avaliação."
-
 msgid "Control owner:"
 msgstr "Responsável pelo controle:"
 
@@ -21767,16 +21532,6 @@ msgstr ". Responsável pela ciência e solução dos achados internos."
 
 msgid "Tests"
 msgstr "Testes"
-
-msgid "Adjust testing of this evaluation"
-msgstr "Ajustar testes desta avaliação"
-
-msgid ""
-"Tests are prepared before the campaign. Use this setting only to fix an "
-"already created evaluation."
-msgstr ""
-"Os testes são preparados antes da campanha. Use este ajuste apenas para "
-"corrigir uma avaliação já criada."
 
 msgid "Add Test"
 msgstr "Adicionar teste"
@@ -21834,30 +21589,14 @@ msgstr "Adicionar evidência"
 msgid "Commit"
 msgstr "Submeter"
 
-msgid ""
-"After submitting, the evaluation will proceed for conformity review of the "
-"2nd line."
-msgstr ""
-"Após submeter, a avaliação seguirá para revisão de conformidade da 2ª linha."
-
 msgid "Submit evaluation"
 msgstr "Submeter avaliação"
 
 msgid "Withdraw from review"
 msgstr "Retirar da revisão"
 
-msgid ""
-"Pull this evaluation back to make adjustments instead of waiting for the "
-"reviewer."
-msgstr ""
-"Traga esta avaliação de volta para fazer ajustes em vez de aguardar o "
-"revisor."
-
 msgid "Reason for withdrawal"
 msgstr "Motivo da retirada"
-
-msgid "Confirm withdrawing this evaluation from review?"
-msgstr "Confirma a retirada desta avaliação da revisão?"
 
 msgid "2nd Line Compliance Review"
 msgstr "Revisão de conformidade da 2ª linha"
@@ -21994,9 +21733,6 @@ msgstr "Autoavaliação da 1ª linha e revisão de conformidade da 2ª linha."
 msgid "Ratings will be created automatically. Choose the campaign program."
 msgstr ""
 "As avaliações serão criadas automaticamente. Escolha o programa da campanha."
-
-msgid "Evaluations are not created individually."
-msgstr "As avaliações não são criadas individualmente."
 
 #, python-format
 msgid "Run test for %(value0)s"
@@ -22397,12 +22133,6 @@ msgstr "Remover da campanha"
 msgid "No reviews in this campaign."
 msgstr "Nenhuma avaliação nesta campanha."
 
-msgid "Full baseline or subset evaluations."
-msgstr "Avaliações da linha de base completo ou de subconjuntos."
-
-msgid "Choose the program that will be evaluated."
-msgstr "Escolha o programa que será avaliado."
-
 msgid "How it works:"
 msgstr "Como funciona:"
 
@@ -22544,12 +22274,6 @@ msgstr "Lacuna"
 msgid "Clear"
 msgstr "Limpar"
 
-msgid "Last effective approved evaluation"
-msgstr "Última avaliação aprovada efetiva"
-
-msgid "Evaluate this control"
-msgstr "Avaliar este controle"
-
 msgid "Undeclared"
 msgstr "Sem origem declarada"
 
@@ -22594,18 +22318,8 @@ msgstr "Nenhum controle corresponde aos filtros aplicados."
 msgid "Private files and links, with hash, ERL and selective sharing."
 msgstr "Arquivos privados e links, com hash, ERL e compartilhamento seletivo."
 
-msgid "Choose an evaluation under your responsibility."
-msgstr "Escolha uma avaliação sob sua responsabilidade."
-
 msgid "This is the evidence inventory."
 msgstr "Este é o inventário de evidências."
-
-msgid ""
-"New files and links are attached within a draft evaluation; evidence of "
-"actions is attached within the respective finding."
-msgstr ""
-"Novos arquivos e links são anexados dentro de uma avaliação em rascunho; "
-"evidências de providências são anexadas dentro do respectivo achado."
 
 msgid "See reviews."
 msgstr "Ver avaliações."
@@ -22633,9 +22347,6 @@ msgstr "Abrir evidência externa: %(value0)s"
 msgid "No visible evidence."
 msgstr "Nenhuma evidência visível."
 
-msgid "· External diligence"
-msgstr "· diligência externa"
-
 msgid "Received in"
 msgstr "Recebida em"
 
@@ -22648,20 +22359,11 @@ msgstr "Próxima ação"
 msgid "Next in charge:"
 msgstr "Próximo responsável:"
 
-msgid "Diligence stages"
-msgstr "Etapas da diligência"
-
-msgid "Time limit expired."
-msgstr "Prazo vencido."
-
 msgid "The answer should have been sent to"
 msgstr "A resposta deveria ter sido enviada até"
 
 msgid "1. Original request"
 msgstr "1. Solicitação original"
-
-msgid "Existing time limit"
-msgstr "Prazo vigente"
 
 msgid "Audit/campaign"
 msgstr "Auditoria/campanha"
@@ -22723,17 +22425,8 @@ msgstr "Nenhuma resposta preparada."
 msgid "Confirmation or reason for closure"
 msgstr "Confirmação ou motivo do encerramento"
 
-msgid "Do you confirm the closure of this diligence?"
-msgstr "Confirma o encerramento desta diligência?"
-
-msgid "Close diligence"
-msgstr "Encerrar diligência"
-
 msgid "· independent audit"
 msgstr "· auditoria independente"
-
-msgid "Register diligence"
-msgstr "Registrar diligência"
 
 msgid "Register report"
 msgstr "Registrar relatório"
@@ -22770,24 +22463,11 @@ msgstr "Recebimento"
 msgid "The future report has not yet been received."
 msgstr "O relatório futuro ainda não foi recebido."
 
-msgid ""
-"Independent audit campaigns, their prior diligence and the reports "
-"subsequently received."
-msgstr ""
-"Campanhas de auditoria independente, suas diligências prévias e os "
-"relatórios posteriormente recebidos."
-
 msgid "Choose the audited program."
 msgstr "Escolha o programa auditado."
 
 msgid "Next steps:"
 msgstr "Próximos passos:"
-
-msgid ""
-"open the audit set up to record diligence and then the reports received."
-msgstr ""
-"abra a auditoria criada para registrar diligências e, posteriormente, os "
-"relatórios recebidos."
 
 msgid "Company"
 msgstr "Empresa"
@@ -22859,9 +22539,6 @@ msgstr "Reavaliar este controle"
 
 msgid "View source report"
 msgstr "Ver relatório de origem"
-
-msgid "Responsible and time limits"
-msgstr "Responsável e prazos"
 
 msgid "Assessment log"
 msgstr "Registro da avaliação"
@@ -23071,9 +22748,6 @@ msgstr "Nenhum achado externo."
 msgid "Fields marked with asterisk are mandatory."
 msgstr "Campos marcados com asterisco são obrigatórios."
 
-msgid "New evaluation to check the correction of"
-msgstr "Nova avaliação para verificar a correção de"
-
 msgid ""
 ". Check the control of the current baseline, reviewer and deadline. Tests "
 "will start without results; register evidence of the new verification."
@@ -23222,9 +22896,6 @@ msgstr "Nenhuma exceção."
 msgid "Organizational and unit scope, fixed to immutable revisions."
 msgstr "Escopo organizacional e de unidade, fixado a revisões imutáveis."
 
-msgid "To start evaluations:"
-msgstr "Para iniciar avaliações:"
-
 msgid ""
 "create the program, configure and activate a revision of the baseline and "
 "then start a campaign."
@@ -23288,14 +22959,8 @@ msgid_plural "records found"
 msgstr[0] "registro encontrado"
 msgstr[1] "registros encontrados"
 
-msgid "Filter findings and diligence"
-msgstr "Filtrar achados e diligências"
-
 msgid "Reference, title or program"
 msgstr "Referência, título ou programa"
-
-msgid "Time limits"
-msgstr "Prazo de providências"
 
 msgid "No record matches the applied filters."
 msgstr "Nenhum registro corresponde aos filtros aplicados."
@@ -23438,13 +23103,6 @@ msgstr "Uma ou mais participações foram omitidas por classificação de acesso
 
 msgid "No public members in this section."
 msgstr "Nenhum integrante público nesta seção."
-
-msgid ""
-"Guiding documents and Institutional Strategic Goals (organizational "
-"objectives)"
-msgstr ""
-"Documentos direcionadores e Objetivos Estratégicos Institucionais (objetivos "
-"organizacionais)"
 
 msgid "· reference"
 msgstr "· referência"
@@ -24128,9 +23786,6 @@ msgstr "Ver os %(value0)s controles avaliados"
 msgid "View all %(value0)s controls"
 msgstr "Ver o total de %(value0)s controles"
 
-msgid "Overdue evaluations"
-msgstr "Avaliações vencidas"
-
 #, python-format
 msgid "View the %(value0)s overdue assessments in active campaigns"
 msgstr "Ver as %(value0)s avaliações vencidas de campanhas em execução"
@@ -24174,9 +23829,6 @@ msgid_plural "overdue audit requests"
 msgstr[0] "pedido de auditoria em atraso"
 msgstr[1] "Pedidos de auditoria atrasados"
 
-msgid "Results by RCM/DSR"
-msgstr "Resultados por MCR/DSR"
-
 msgid "N/A"
 msgstr "N/A"
 
@@ -24194,9 +23846,6 @@ msgstr "Cobertura por fonte"
 msgid "View %(value0)s of %(value1)s assessed controls from source %(value2)s"
 msgstr "Ver %(value0)s de %(value1)s controles avaliados da fonte %(value2)s"
 
-msgid "My Open Evaluations"
-msgstr "Minhas avaliações abertas"
-
 msgid "View all"
 msgstr "Ver todas"
 
@@ -24205,9 +23854,6 @@ msgid "%(count)s evaluation awaiting my review"
 msgid_plural "%(count)s evaluations awaiting my review"
 msgstr[0] "%(count)s avaliação aguardando minha revisão"
 msgstr[1] "%(count)s avaliações aguardando minha revisão"
-
-msgid "No evaluation assigned."
-msgstr "Nenhuma avaliação atribuída."
 
 msgid "Current average maturity:"
 msgstr "Maturidade média atual:"
@@ -25170,13 +24816,6 @@ msgstr "Nenhum item de aquisição vinculado às ações do plano."
 msgid "Acquisition estimate against planned budget per action"
 msgstr "Estimativa de aquisição versus orçamento previsto por ação"
 
-msgid ""
-"Amounts are grouped by currency. The budget difference is available only "
-"when all estimates use the institutional currency."
-msgstr ""
-"Os valores são agrupados por moeda. A diferença para o orçamento está "
-"disponível apenas quando todas as estimativas usam a moeda institucional."
-
 msgid "Acquisition estimate"
 msgstr "Estimativa de aquisição"
 
@@ -25442,9 +25081,6 @@ msgstr "Período de análise"
 msgid "Apply period"
 msgstr "Aplicar período"
 
-msgid "Update delayed"
-msgstr "Atualização atrasada"
-
 #, python-format
 msgid ""
 "Recovery and reconciliation last ran at %(when)s. Operations are still "
@@ -25486,12 +25122,6 @@ msgstr "Documentação do fluxo de trabalho"
 msgid "GovTIC reference"
 msgstr "Referência do GovTIC"
 
-msgid ""
-"Describes platform behavior; institutional approval is recorded separately."
-msgstr ""
-"Descreve o funcionamento da plataforma; a aprovação institucional possui "
-"registro próprio."
-
 msgid "View current platform reference"
 msgstr "Ver a referência atual da plataforma"
 
@@ -25523,13 +25153,6 @@ msgstr "Evidência de conclusão"
 
 msgid "Task instructions"
 msgstr "Instruções da tarefa"
-
-msgid ""
-"The documented performer describes this task's responsibility. The managed "
-"process owner remains accountable for the institutional process."
-msgstr ""
-"O responsável documentado indica quem executa esta tarefa. O proprietário do "
-"processo gerenciado continua responsável pelo processo institucional."
 
 msgid "Responsibilities and controls"
 msgstr "Responsabilidades e controles"
@@ -27053,9 +26676,6 @@ msgstr "Nenhuma versão ainda."
 msgid "Open in GLPI"
 msgstr "Abrir no GLPI ↗"
 
-msgid "Evaluate impact"
-msgstr "Avaliar impacto"
-
 msgid "Responsible for the decision"
 msgstr "Responsável pela decisão"
 
@@ -27101,9 +26721,6 @@ msgstr "Nenhum contrato alcançado."
 msgid "Competing changes"
 msgstr "Mudanças concorrentes"
 
-msgid "No window conflict detected at the time of evaluation."
-msgstr "Nenhum conflito de janela detectado no momento da avaliação."
-
 msgid "Explain the reasons and criteria for approving or rejecting the change."
 msgstr "Explique os motivos e critérios para aprovar ou rejeitar a mudança."
 
@@ -27141,13 +26758,6 @@ msgstr "Confirma o cancelamento desta mudança?"
 msgid "Cancel Change"
 msgstr "Cancelar mudança"
 
-msgid ""
-"The change will return to editing and will require further evaluation and "
-"approval. Continue?"
-msgstr ""
-"A mudança voltará para edição e exigirá nova avaliação e aprovação. "
-"Continuar?"
-
 msgid "Assessment of changes"
 msgstr "Avaliação de mudanças"
 
@@ -27160,9 +26770,6 @@ msgstr ""
 
 msgid "Window"
 msgstr "Janela"
-
-msgid "No changes evaluated."
-msgstr "Nenhuma mudança avaliada."
 
 msgid "Confirmation required"
 msgstr "Confirmação necessária"
@@ -27385,9 +26992,6 @@ msgstr "Valor aceito"
 
 msgid "Recommendation"
 msgstr "Recomendação"
-
-msgid "IMR attainment"
-msgstr "Atingimento do IMR"
 
 msgid "Delete this monitoring record?"
 msgstr "Excluir este registro de acompanhamento?"
@@ -28100,9 +27704,6 @@ msgstr "Projetos e tarefas"
 msgid "Decisions and risks"
 msgstr "Decisões e riscos"
 
-msgid "Indicators, IMR and execution monitoring"
-msgstr "Indicadores, IMR e acompanhamento da execução"
-
 msgid "Changes and impact"
 msgstr "Mudanças e impacto"
 
@@ -28111,9 +27712,6 @@ msgstr "Continuidade e exercícios"
 
 msgid "Compliance programs and baselines"
 msgstr "Programas de conformidade e linhas de base"
-
-msgid "Campaigns, evaluations and evidence"
-msgstr "Campanhas, avaliações e evidências"
 
 msgid "External findings and audits"
 msgstr "Achados e auditorias externas"
@@ -28455,15 +28053,6 @@ msgstr ""
 "aceito pelo formulário."
 
 msgid ""
-"For an organizational plan, register mission, vision, values, themes and "
-"Institutional Strategic Goals (organizational objectives). Link the "
-"indicators and their annual goals when applicable."
-msgstr ""
-"Para um plano organizacional, registre missão, visão, valores, temas e "
-"Objetivos Estratégicos Institucionais (objetivos organizacionais). Vincule "
-"os indicadores e suas metas anuais quando aplicável."
-
-msgid ""
 "For a normative document, select the version of the SCF catalog and map the "
 "relevant controls. The organizational plan uses organizational objectives "
 "and not this mapping."
@@ -28612,9 +28201,6 @@ msgstr ""
 
 msgid "Check if the execution is authorized. When necessary, use"
 msgstr "Confira se a execução está autorizada. Quando necessário, use"
-
-msgid "and wait for deliberation with a time limit of regularization."
-msgstr "e aguarde a deliberação com prazo de regularização."
 
 msgid ""
 ", open the period and update actions, indicators, budget and risks. Execute "
@@ -28809,9 +28395,6 @@ msgstr ""
 msgid "Indicators, contract reviewers and independent reviewers prepare the definition of the indicator, the period and the evidence of the measurement."
 msgstr "Responsáveis por indicadores, fiscais de contrato e revisores independentes preparam a definição do indicador, o período e a evidência da medição."
 
-msgid "Management → Indicators and IMR"
-msgstr "Gestão → Indicadores e IMR"
-
 msgid ""
 ", register the indicator with unit of measurement, meta, periodicity and "
 "applicable links."
@@ -28873,13 +28456,6 @@ msgstr "Gestão → Mudanças"
 msgid ", register the request with justification, window and GLPI reference."
 msgstr ""
 ", registre a solicitação com justificativa, janela e referência do GLPI."
-
-msgid ""
-"Register the evaluation and check the captured impact of the topology and "
-"the window conflicts presented."
-msgstr ""
-"Registre a avaliação e confira o impacto capturado da topologia e os "
-"conflitos de janela apresentados."
 
 msgid ""
 "Send the eligible reviewer. The decision maker records the justification and "
@@ -29012,10 +28588,6 @@ msgstr ""
 "Quando um controle herdado exigir tratamento excepcional, registre a exceção "
 "e encaminhe a decisão pelo fluxo próprio."
 
-msgid "versioned set of controls and responsibilities ready for evaluation."
-msgstr ""
-"conjunto versionado de controles e responsabilidades pronto para avaliação."
-
 msgid "If you are not ready to activate:"
 msgstr "Se não estiver pronto para ativar:"
 
@@ -29049,9 +28621,6 @@ msgstr ""
 ", crie a campanha sobre a linha de base aplicável e confira os controles e "
 "responsáveis."
 
-msgid "Executor opens evaluation and uses"
-msgstr "O executor abre a avaliação e usa"
-
 msgid ""
 ". Records the tests, the result, maturity and justification, adding the "
 "relevant evidence."
@@ -29070,16 +28639,6 @@ msgstr "A segunda linha confere testes e evidências e usa"
 
 msgid ". In returns, the executor corrects and submits again."
 msgstr ". Em devoluções, o executor corrige e submete novamente."
-
-msgid ""
-"Follow the findings generated for partial or non-compliant results. Solve "
-"the evaluation pendings before closing the campaign."
-msgstr ""
-"Acompanhe os achados gerados para resultados parciais ou não conformes. "
-"Resolva as pendências de avaliação antes de encerrar a campanha."
-
-msgid "controls evaluated with private evidence and independent review."
-msgstr "controles avaliados com evidências privadas e revisão independente."
 
 msgid "If you cannot submit or download:"
 msgstr "Se não conseguir submeter ou baixar:"
@@ -29101,22 +28660,6 @@ msgstr ""
 "acesso de consulta. Tenha o expediente, os prazos e os responsáveis."
 
 msgid ""
-", register the external audit and its diligence or reports. Receiving an "
-"external audit is independent of prior planning."
-msgstr ""
-", registre a auditoria externa e suas diligências ou relatórios. O "
-"recebimento de uma auditoria externa independe de planejamento prévio."
-
-msgid ""
-"Open the finding or diligence, check the deadline and owner, and register "
-"documents and compliance actions. Create or link the risks exposed by the "
-"finding in the central risk register."
-msgstr ""
-"Abra o achado ou a diligência, confira prazo e responsável e registre "
-"documentos e providências de conformidade. Crie ou vincule os riscos "
-"expostos pelo achado no registro central de riscos."
-
-msgid ""
 "Prepare the answer and submit to the second line review. If returned, adjust "
 "the content; after approval, the responsible records the external shipment "
 "and its proof."
@@ -29134,9 +28677,6 @@ msgid ""
 msgstr ""
 ", com justificativa e nova data, e acompanhe a decisão. A solicitação "
 "pendente não altera o prazo vigente."
-
-msgid "Evaluate and treat risks linked to"
-msgstr "Avalie e trate os riscos vinculados em"
 
 msgid ""
 ". Complete the evaluation of control in the campaign. The finding remains as "
@@ -29556,9 +29096,6 @@ msgstr ""
 "Matriz de responsabilidades: responsável pela execução (R), responsável "
 "final (A), apoio (S), consultado (C) e informado (I)."
 
-msgid "IMR"
-msgstr "IMR"
-
 msgid ""
 "Result Measurement Instrument, used in contractual assessment and review."
 msgstr ""
@@ -29688,9 +29225,6 @@ msgstr "Valores aceitos"
 
 msgid "Same as the goal"
 msgstr "Igual à meta"
-
-msgid "Weight in IMR"
-msgstr "Peso no IMR"
 
 msgid "Measurements"
 msgstr "Medições"
@@ -30182,10 +29716,6 @@ msgid ""
 msgstr ""
 "Os dados dos projetos são referências para o acompanhamento. O progresso "
 "oficial depende da confirmação da equipe e da aprovação do período."
-
-#, python-format
-msgid "%% · time limit"
-msgstr "%% · prazo"
 
 msgid "Remove the operational link? The project will be preserved."
 msgstr "Remover o vínculo operacional? O projeto será preservado."
@@ -30785,9 +30315,6 @@ msgstr "Resultados provisórios"
 msgid "Indicators, risks and closure"
 msgstr "Indicadores, riscos e fechamento"
 
-msgid "· evaluation and evidence"
-msgstr "· avaliação e evidências"
-
 msgid "Assessment pending"
 msgstr "Avaliação pendente"
 
@@ -31005,13 +30532,6 @@ msgstr "Demandas e resultados"
 msgid "No visible demands linked to this value stream."
 msgstr "Nenhuma demanda visível vinculada a este fluxo de valor."
 
-msgid ""
-"Connect institutional outcomes, demands, delivery and verified results "
-"across planning periods."
-msgstr ""
-"Conecte resultados institucionais, demandas, entregas e resultados "
-"verificados entre períodos de planejamento."
-
 msgid "Planning and value"
 msgstr "Planejamento e valor"
 
@@ -31161,9 +30681,6 @@ msgstr "Filtros rápidos"
 
 msgid "My projects"
 msgstr "Meus projetos"
-
-msgid "Delayed projects"
-msgstr "Projetos atrasados"
 
 msgid "No grouping"
 msgstr "Sem agrupamento"
@@ -31560,13 +31077,6 @@ msgid "Create a process or process group to begin organizing the catalog."
 msgstr ""
 "Crie um processo ou grupo de processos para começar a organizar o catálogo."
 
-msgid ""
-"Observed executions in your authorized scope. Institutional results are the "
-"approved measurements further below."
-msgstr ""
-"Execuções observadas no seu escopo autorizado. Os resultados institucionais "
-"são as medições aprovadas mais abaixo."
-
 msgid "Partial collection"
 msgstr "Coleta parcial"
 
@@ -31718,9 +31228,6 @@ msgid ""
 msgstr ""
 "Sem meta: vincule um indicador de um processo adotado ao tempo de ciclo "
 "mediano para comparar."
-
-msgid "Institutional indicators"
-msgstr "Indicadores institucionais"
 
 msgid ""
 "Approved measurements follow the existing review. Preparing a measurement "
@@ -31875,16 +31382,6 @@ msgstr "Parcialmente coberto"
 
 msgid "Responsibility and review"
 msgstr "Responsabilidade e revisão"
-
-msgid ""
-"Create a managed copy of this process and its activities and tasks. Existing "
-"reference ancestors in the unit are reused. Institutional approval and "
-"measurement targets are recorded in the managed process."
-msgstr ""
-"Crie uma cópia gerenciada deste processo com suas atividades e tarefas. Os "
-"itens superiores da referência já adotados na unidade serão reutilizados. A "
-"aprovação institucional e as metas dos indicadores são registradas no "
-"processo gerenciado."
 
 msgid "Adopt process"
 msgstr "Adotar processo"
@@ -32387,9 +31884,6 @@ msgstr "Filtros do trabalho"
 msgid "Search project item..."
 msgstr "Buscar item do projeto…"
 
-msgid "Time limit up to"
-msgstr "Prazo até"
-
 msgid "Group"
 msgstr "Agrupador"
 
@@ -32672,13 +32166,6 @@ msgstr "Próxima revisão:"
 msgid "Follow treatment"
 msgstr "Acompanhar tratamento"
 
-msgid ""
-"Acceptance of this risk has expired or does not meet the current policy. "
-"Register a new evaluation."
-msgstr ""
-"A aceitação deste risco está vencida ou não atende à política vigente. "
-"Registre uma nova avaliação."
-
 #, python-format
 msgid "%(count)s related control is no longer in the current baseline."
 msgid_plural ""
@@ -32709,9 +32196,6 @@ msgid ""
 msgstr ""
 "Nível do risco que permanece após considerar os controles, calculado pela "
 "probabilidade × impacto residual."
-
-msgid "Controls evaluated"
-msgstr "Controles avaliados"
 
 #, python-format
 msgid "%(count)s untested control"
@@ -32839,10 +32323,6 @@ msgstr "Nenhum risco encontrado para os filtros ativos."
 
 msgid "No registered risk."
 msgstr "Nenhum risco cadastrado."
-
-msgid ""
-"Thresholds, appetite, tolerance and escalation applicable to evaluations."
-msgstr "Limiares, apetite, tolerância e escalada aplicáveis às avaliações."
 
 msgid "Existing policy"
 msgstr "Política vigente"
@@ -35147,9 +34627,6 @@ msgstr "O responsável deve estar ativo."
 msgid ""
 "The person responsible does not have the function required in this scope."
 msgstr "O responsável não possui a função requerida neste escopo."
-
-msgid "The time limit shall not precede the initial date."
-msgstr "O prazo não pode anteceder a data inicial."
 
 msgid "The execution unit must be represented on the project team."
 msgstr "A unidade executora deve estar representada na equipe do projeto."
@@ -38280,9 +37757,6 @@ msgstr "Gestão → Planejamento de TI"
 
 msgid "Management → IT planning → Demands and value"
 msgstr "Gestão → Planejamento de TI → Demandas e valor"
-
-msgid ", create the cycle. Each cycle holds the IT strategic plan and its tactical plans; organization-wide cycles carry the Institutional badge and stay listed beside your units' own."
-msgstr ", crie o ciclo. Cada ciclo reúne o plano estratégico de TI e seus planos táticos; ciclos de toda a organização trazem o selo Institucional e continuam listados ao lado dos ciclos das suas unidades."
 
 msgid "Strategy defaults to five years with annual reviews. From the cycle's actions menu, add the annual tactical plan of each unit, linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period."
 msgstr "A estratégia tem cinco anos por padrão, com revisões anuais. No menu de ações do ciclo, adicione o plano tático anual de cada unidade, vinculado à estratégia aprovada. Revise qualquer plano quando necessário; use Criar próximo plano tático para um novo período."
@@ -51861,24 +51335,6 @@ msgstr "Exportação na fila. <a href=\"{}\">Abrir exportação</a>."
 msgid "Provide the delivery reference."
 msgstr "Informe a referência de envio."
 
-msgid "The diligence has already been answered or closed."
-msgstr "A diligência já foi respondida ou encerrada."
-
-msgid "The diligence has already been answered."
-msgstr "A diligência já foi respondida."
-
-msgid "A closed diligence cannot be changed."
-msgstr "Uma diligência encerrada não pode ser alterada."
-
-msgid "The diligence owner must be active."
-msgstr "O responsável pela diligência deve estar ativo."
-
-msgid "The original diligence request cannot be changed."
-msgstr "A solicitação original da diligência não pode ser alterada."
-
-msgid "No registered diligences."
-msgstr "Nenhuma diligência registrada."
-
 msgid "Response sent to the auditor."
 msgstr "Resposta enviada ao auditor."
 
@@ -51887,9 +51343,6 @@ msgstr "Resposta enviada."
 
 msgid "Response review recorded."
 msgstr "Revisão da resposta registrada."
-
-msgid "Pre-issue diligences"
-msgstr "Diligências pré-emissão"
 
 msgid "Thresholds"
 msgstr "Limiares"
@@ -52627,13 +52080,6 @@ msgstr "A revisão {value0} foi aprovada e ainda não tem publicação; prepare-
 msgid "The correction of this finding is verified: its risk links and action deadline no longer change; the audit reply stays open."
 msgstr "A correção deste achado está verificada: seus vínculos de risco e o prazo das providências não mudam mais; a resposta à auditoria continua aberta."
 
-#, python-brace-format
-msgid "Diligence closed on {value0}"
-msgstr "Diligência encerrada em {value0}"
-
-msgid "Diligence closed"
-msgstr "Diligência encerrada"
-
 msgid "Program managers"
 msgstr "Gestores do programa"
 
@@ -52957,9 +52403,6 @@ msgstr "Voltar ao risco e conferir pendências"
 msgid "Pending item:"
 msgstr "Pendência:"
 
-msgid "Directly linked controls evaluated"
-msgstr "Controles com vínculo direto avaliados"
-
 msgid "No directly linked controls."
 msgstr "Nenhum controle com vínculo direto."
 
@@ -53161,9 +52604,6 @@ msgstr "Classe / fontes"
 
 msgid "Contextual target"
 msgstr "Meta contextual"
-
-msgid "They are generated by a campaign, one for each selected control. Use “Perform test” in the evaluations under your responsibility. Tests are prepared before the campaign. Click the control to consult the criteria and results of the evaluation."
-msgstr "Elas são geradas por uma campanha, uma para cada controle selecionado. Use “Realizar teste” nas avaliações sob sua responsabilidade. Os testes são preparados antes da campanha. Clique no controle para consultar os critérios e resultados da avaliação."
 
 msgid "Check the"
 msgstr "Confira a"
@@ -53774,3 +53214,582 @@ msgstr "Avaliador"
 
 msgid "First-line assessor"
 msgstr "Avaliador da primeira linha"
+
+msgid "Indicators and SLAs"
+msgstr "Indicadores e IMR"
+
+msgid "Weight in the SLA (%)"
+msgstr "Peso no IMR (%)"
+
+msgid "Enter the indicator's percentage weight in the SLA."
+msgstr "Informe a participação percentual do indicador no IMR."
+
+msgid "SLA attainment"
+msgstr "Atingimento do IMR"
+
+msgid "Indicators, SLAs and execution monitoring"
+msgstr "Indicadores, IMR e acompanhamento da execução"
+
+msgid "Management → Indicators and SLAs"
+msgstr "Gestão → Indicadores e IMR"
+
+msgid "SLA"
+msgstr "IMR"
+
+msgid "Weight in the SLA"
+msgstr "Peso no IMR"
+
+msgid "External obligations included in the baseline must be MCR."
+msgstr "Obrigações externas incluídas na linha de base devem ser MCR."
+
+msgid "An exception cannot suspend the assessment of an MCR. Record and test the alternative implementation of the control."
+msgstr "Uma exceção não pode suspender a avaliação de MCR. Registre e teste a implementação alternativa do controle."
+
+msgid "An exception cannot suspend the MCR assessment."
+msgstr "Uma exceção não pode suspender a avaliação de MCR."
+
+msgid "Results by MCR/DSR"
+msgstr "Resultados por MCR/DSR"
+
+msgid "Reply deadline"
+msgstr "Prazo de resposta"
+
+msgid "Next action deadline"
+msgstr "Prazo da próxima providência"
+
+msgid "The urgent deadline must be on or before the recommended start."
+msgstr "O prazo urgente deve ser menor ou igual ao início recomendado."
+
+msgid "Action deadline"
+msgstr "Prazo das ações"
+
+msgid "The corrective action deadline cannot precede the implementation."
+msgstr "O prazo das ações corretivas não pode anteceder a execução."
+
+msgid "Deadline passed"
+msgstr "Prazo vencido"
+
+msgid "Deadline/period"
+msgstr "Prazo / período"
+
+msgid "The executor did not confirm the result by the deadline."
+msgstr "O executor não confirmou o resultado no prazo."
+
+msgid "· deadline"
+msgstr "· prazo"
+
+msgid "Deadline passed."
+msgstr "Prazo vencido."
+
+msgid "Current deadline"
+msgstr "Prazo vigente"
+
+msgid "People responsible and deadlines"
+msgstr "Responsável e prazos"
+
+msgid "Deadlines"
+msgstr "Prazo de providências"
+
+msgid "and wait for the decision with a regularization deadline."
+msgstr "e aguarde a deliberação com prazo de regularização."
+
+msgid "Deadline up to"
+msgstr "Prazo até"
+
+#, python-brace-format
+msgid "Overdue audit request escalation: {value0}"
+msgstr "Escalonamento de diligência atrasada: {value0}"
+
+msgid "Overdue response"
+msgstr "Resposta atrasada"
+
+#, python-brace-format
+msgid "Overdue response escalation: {value0}"
+msgstr "Escalonamento de resposta atrasada: {value0}"
+
+msgid "Overdue action"
+msgstr "Providência atrasada"
+
+msgid "Update overdue"
+msgstr "Atualização atrasada"
+
+msgid "Overdue projects"
+msgstr "Projetos atrasados"
+
+msgid "Needing attention or overdue"
+msgstr "Em atenção ou atrasado"
+
+msgid "Overdue task"
+msgstr "Tarefa em atraso"
+
+msgid "Audit request reference"
+msgstr "Referência da diligência"
+
+msgid "External audit request"
+msgstr "Diligência de auditoria externa"
+
+msgid "External audit requests"
+msgstr "Diligências de auditoria externa"
+
+msgid "The audit request cannot precede the start of the audit."
+msgstr "A diligência não pode anteceder o início da auditoria."
+
+msgid "The person responsible for the audit request does not act within the program's scope."
+msgstr "O responsável pela diligência não atua no escopo do programa."
+
+msgid "Audit request"
+msgstr "Diligência"
+
+msgid "External audit request artifact"
+msgstr "Artefato de diligência de auditoria externa"
+
+msgid "External audit request artifacts"
+msgstr "Artefatos de diligência de auditoria externa"
+
+msgid "Audit request documents cannot be deleted."
+msgstr "Documentos de diligência não podem ser excluídos."
+
+msgid "External audit request response"
+msgstr "Resposta à diligência de auditoria externa"
+
+msgid "External audit request responses"
+msgstr "Respostas à diligência de auditoria externa"
+
+msgid "Audit request deadline extension"
+msgstr "Prorrogação de prazo da diligência"
+
+msgid "Audit request deadline extensions"
+msgstr "Prorrogações de prazo da diligência"
+
+msgid "Confirm receipt and close the audit request"
+msgstr "Confirmar recebimento e encerrar a diligência"
+
+msgid "Only the second line can record external audit requests."
+msgstr "Somente a 2ª linha pode registrar diligências externas."
+
+#, python-brace-format
+msgid "Audit request assigned: {value0}"
+msgstr "Diligência atribuída: {value0}"
+
+msgid "You cannot attach documents to this audit request."
+msgstr "O usuário não pode anexar documentos a esta diligência."
+
+msgid "Only answered audit requests can be closed."
+msgstr "Somente diligências respondidas podem ser encerradas."
+
+msgid "You may not request an extension for this audit request."
+msgstr "O usuário não pode solicitar prorrogação desta diligência."
+
+msgid "Only unanswered audit requests can be extended."
+msgstr "Somente diligências ainda não respondidas podem ser prorrogadas."
+
+msgid "Overdue audit request"
+msgstr "Diligência atrasada"
+
+msgid "Audit request due soon"
+msgstr "Prazo de diligência próximo"
+
+msgid "external audit requests"
+msgstr "diligências externas"
+
+msgid "overdue audit requests"
+msgstr "diligências vencidas"
+
+#, python-brace-format
+msgid "New audit request · {value0}"
+msgstr "Nova diligência · {value0}"
+
+msgid "Document of the recorded audit request."
+msgstr "Documento da diligência registrado."
+
+msgid "Request a deadline extension"
+msgstr "Solicitar prorrogação da diligência"
+
+msgid "Audit request closed."
+msgstr "Diligência encerrada."
+
+msgid "Record external audits, audit requests and reports."
+msgstr "Registrar auditorias, diligências e relatórios externos."
+
+msgid "New audit request"
+msgstr "Nova diligência"
+
+#, python-brace-format
+msgid "Audit request · {value0} — {value1}"
+msgstr "Diligência · {value0} — {value1}"
+
+msgid "· External audit request"
+msgstr "· diligência externa"
+
+msgid "Audit request stages"
+msgstr "Etapas da diligência"
+
+msgid "Close this audit request?"
+msgstr "Confirma o encerramento desta diligência?"
+
+msgid "Close audit request"
+msgstr "Encerrar diligência"
+
+msgid "Record audit request"
+msgstr "Registrar diligência"
+
+msgid "Independent audits, their earlier audit requests and the reports received afterwards."
+msgstr "Campanhas de auditoria independente, suas diligências prévias e os relatórios posteriormente recebidos."
+
+msgid "open the audit created to record audit requests and, later, the reports received."
+msgstr "abra a auditoria criada para registrar diligências e, posteriormente, os relatórios recebidos."
+
+msgid "Audit requests"
+msgstr "Diligências"
+
+msgid "Filter findings and audit requests"
+msgstr "Filtrar achados e diligências"
+
+msgid ", record the external audit and its audit requests or reports. Receiving an external audit does not depend on prior planning."
+msgstr ", registre a auditoria externa e suas diligências ou relatórios. O recebimento de uma auditoria externa independe de planejamento prévio."
+
+msgid "Open the finding or audit request, check the deadline and owner, and record documents and compliance actions. Create or link the risks the finding exposes in the central risk register."
+msgstr "Abra o achado ou a diligência, confira prazo e responsável e registre documentos e providências de conformidade. Crie ou vincule os riscos expostos pelo achado no registro central de riscos."
+
+msgid "The audit request has already been answered or closed."
+msgstr "A diligência já foi respondida ou encerrada."
+
+msgid "The audit request has already been answered."
+msgstr "A diligência já foi respondida."
+
+msgid "A closed audit request cannot be changed."
+msgstr "Uma diligência encerrada não pode ser alterada."
+
+msgid "The audit request owner must be active."
+msgstr "O responsável pela diligência deve estar ativo."
+
+msgid "The original audit request cannot be changed."
+msgstr "A solicitação original da diligência não pode ser alterada."
+
+msgid "No audit requests recorded."
+msgstr "Nenhuma diligência registrada."
+
+msgid "Pre-issue audit requests"
+msgstr "Diligências pré-emissão"
+
+#, python-brace-format
+msgid "Audit request closed on {value0}"
+msgstr "Diligência encerrada em {value0}"
+
+msgid "Audit request closed"
+msgstr "Diligência encerrada"
+
+msgid "The assessment must belong to the same program."
+msgstr "A avaliação deve pertencer ao mesmo programa."
+
+msgid "The evidence must belong to an assessment or an action, not both."
+msgstr "A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas."
+
+msgid "Assessment and action evidence cannot supersede each other."
+msgstr "Evidências de avaliação e de providência não podem suceder umas às outras."
+
+msgid "Evidence of a submitted or approved assessment cannot be deleted."
+msgstr "Evidências de avaliação submetida ou aprovada não podem ser excluídas."
+
+msgid "Evidence cannot be attached to a submitted or approved assessment."
+msgstr "Evidências não podem ser anexadas à avaliação submetida ou aprovada."
+
+msgid "Evidence of a submitted or approved assessment cannot be changed."
+msgstr "Evidências de avaliação submetida ou aprovada são imutáveis."
+
+msgid "The test needs an approved procedure before it is used in a new assessment."
+msgstr "O teste precisa de procedimento aprovado antes de ser usado em nova avaliação."
+
+msgid "Tests can no longer be added to this assessment."
+msgstr "A avaliação não está disponível para adicionar testes."
+
+msgid "Select an active test of this assessment's control."
+msgstr "Selecione um teste ativo do controle desta avaliação."
+
+msgid "This test has already been added to the assessment."
+msgstr "Este teste já foi adicionado à avaliação."
+
+msgid "Add at least one test and record its result before submitting the assessment."
+msgstr "Adicione pelo menos um teste e registre seu resultado antes de submeter a avaliação."
+
+msgid "The assessment cannot be submitted."
+msgstr "A avaliação não está disponível para submissão."
+
+#, python-brace-format
+msgid "{value0} submitted the assessment for review."
+msgstr "{value0} submeteu a avaliação para revisão."
+
+msgid "Only submitted assessments can be returned."
+msgstr "Somente avaliação submetida pode ser devolvida."
+
+msgid "You cannot review assessments in this scope."
+msgstr "O usuário não pode revisar avaliações neste escopo."
+
+msgid "The assessment is assigned to another reviewer."
+msgstr "A avaliação está atribuída a outro revisor."
+
+msgid "You may not review assessments in this scope."
+msgstr "O usuário não possui permissão para revisar avaliações neste escopo."
+
+msgid "Only submitted assessments can be withdrawn."
+msgstr "Somente avaliações submetidas podem ser retiradas."
+
+#, python-brace-format
+msgid "Assessment withdrawn: {value0}"
+msgstr "Avaliação retirada: {value0}"
+
+msgid "Only submitted assessments can be approved."
+msgstr "Somente avaliação submetida pode ser aprovada."
+
+msgid "You may not approve assessments in this scope."
+msgstr "O usuário não possui permissão para aprovar avaliações neste escopo."
+
+msgid "The control needs an assessment again."
+msgstr "O controle voltou a exigir avaliação."
+
+#, python-brace-format
+msgid "Overdue assessment: {value0}"
+msgstr "Avaliação atrasada: {value0}"
+
+msgid "Risks of a submitted or approved assessment in a closed campaign cannot change."
+msgstr "Riscos de avaliação submetida ou aprovada e de campanha encerrada são imutáveis."
+
+msgid "New assessment campaign"
+msgstr "Nova campanha de avaliação"
+
+msgid "open assessments in running campaigns"
+msgstr "avaliações abertas de campanhas em execução"
+
+msgid "Overdue assessments in running campaigns"
+msgstr "Avaliações vencidas de campanhas em execução"
+
+msgid "last approved assessment per control"
+msgstr "última avaliação aprovada por controle"
+
+msgid "my open assessments"
+msgstr "minhas avaliações abertas"
+
+msgid "Test added to the assessment. Record the result before submitting."
+msgstr "Teste adicionado à avaliação. Registre o resultado antes de submeter."
+
+msgid "No more assessments awaiting your review."
+msgstr "Não há mais avaliações aguardando sua revisão."
+
+msgid "Assessment withdrawn to draft for adjustments."
+msgstr "Avaliação retirada de volta para rascunho para ajustes."
+
+msgid "Review programs and assessments"
+msgstr "Revisar programas e avaliações"
+
+msgid "Perform assessment"
+msgstr "Executar avaliação"
+
+msgid "Risk linked to the assessment."
+msgstr "Risco vinculado à avaliação."
+
+msgid "Risk from a failed test. Saving links it to the assessment and takes you back to it."
+msgstr "Risco originado de um teste reprovado. Ao salvar, ele será vinculado à avaliação e você retornará a ela automaticamente."
+
+msgid "No linked risk. If a test fails, link at least one risk when performing the assessment."
+msgstr "Nenhum risco vinculado. Se algum teste falhar, vincule ao menos um risco ao executar a avaliação."
+
+msgid "Adjust this assessment's tests"
+msgstr "Ajustar testes desta avaliação"
+
+msgid "Tests are prepared before the campaign. Use this only to fix an assessment that already exists."
+msgstr "Os testes são preparados antes da campanha. Use este ajuste apenas para corrigir uma avaliação já criada."
+
+msgid "After you submit it, the assessment goes to the second line's conformity review."
+msgstr "Após submeter, a avaliação seguirá para revisão de conformidade da 2ª linha."
+
+msgid "Pull this assessment back to adjust it instead of waiting for the reviewer."
+msgstr "Traga esta avaliação de volta para fazer ajustes em vez de aguardar o revisor."
+
+msgid "Withdraw this assessment from review?"
+msgstr "Confirma a retirada desta avaliação da revisão?"
+
+msgid "Assessments are not created one by one."
+msgstr "As avaliações não são criadas individualmente."
+
+msgid "Assessments of the full baseline or a subset."
+msgstr "Avaliações da linha de base completo ou de subconjuntos."
+
+msgid "Choose the program to assess."
+msgstr "Escolha o programa que será avaliado."
+
+msgid "Last approved effective assessment"
+msgstr "Última avaliação aprovada efetiva"
+
+msgid "Assess this control"
+msgstr "Avaliar este controle"
+
+msgid "Choose an assessment you are responsible for."
+msgstr "Escolha uma avaliação sob sua responsabilidade."
+
+msgid "New files and links are attached to a draft assessment; action evidence is attached to its finding."
+msgstr "Novos arquivos e links são anexados dentro de uma avaliação em rascunho; evidências de providências são anexadas dentro do respectivo achado."
+
+msgid "New assessment to verify the correction of"
+msgstr "Nova avaliação para verificar a correção de"
+
+msgid "To start assessments:"
+msgstr "Para iniciar avaliações:"
+
+msgid "Overdue assessments"
+msgstr "Avaliações vencidas"
+
+msgid "No assessment assigned."
+msgstr "Nenhuma avaliação atribuída."
+
+msgid "Campaigns, assessments and evidence"
+msgstr "Campanhas, avaliações e evidências"
+
+msgid "versioned set of controls and responsibilities ready for assessment."
+msgstr "conjunto versionado de controles e responsabilidades pronto para avaliação."
+
+msgid "The assessor opens the assessment and uses"
+msgstr "O avaliador abre a avaliação e usa"
+
+msgid "Follow the findings created for partial or non-compliant results. Resolve pending assessment items before closing the campaign."
+msgstr "Acompanhe os achados gerados para resultados parciais ou não conformes. Resolva as pendências de avaliação antes de encerrar a campanha."
+
+msgid "controls assessed with private evidence and independent review."
+msgstr "controles avaliados com evidências privadas e revisão independente."
+
+msgid "· assessment and evidence"
+msgstr "· avaliação e evidências"
+
+msgid "Directly linked controls assessed"
+msgstr "Controles com vínculo direto avaliados"
+
+msgid "Thresholds, appetite, tolerance and escalation that apply to risk assessments."
+msgstr "Limiares, apetite, tolerância e escalada aplicáveis às avaliações."
+
+msgid "Acceptance of this risk has expired or no longer meets the current policy. Record a new assessment."
+msgstr "A aceitação deste risco está vencida ou não atende à política vigente. Registre uma nova avaliação."
+
+msgid "Assess and treat risks linked to"
+msgstr "Avalie e trate os riscos vinculados em"
+
+msgid "They are generated by a campaign, one for each selected control. Use “Perform test” in the assessments you are responsible for. Tests are prepared before the campaign. Select the control to see its criteria and the assessment results."
+msgstr "Elas são geradas por uma campanha, uma para cada controle selecionado. Use “Realizar teste” nas avaliações sob sua responsabilidade. Os testes são preparados antes da campanha. Clique no controle para consultar os critérios e resultados da avaliação."
+
+msgid "Only an editable change can be assessed."
+msgstr "Somente uma mudança editável pode ser avaliada."
+
+msgid "You cannot assess changes in this scope."
+msgstr "O usuário não pode avaliar mudanças neste escopo."
+
+msgid "Only an assessed change can be implemented."
+msgstr "Somente uma mudança avaliada pode receber decisão."
+
+msgid "Only an assessed change can be returned."
+msgstr "Somente uma mudança avaliada pode ser devolvida."
+
+msgid "The scope of an assessed change cannot change."
+msgstr "O escopo de uma mudança avaliada é imutável."
+
+msgid "Record and assess changes."
+msgstr "Registrar e avaliar mudanças."
+
+msgid "Select the classification of the change to assess."
+msgstr "Selecione a classificação da mudança que será avaliada."
+
+msgid "Change saved. Assess it to freeze the impact."
+msgstr "Mudança salva. Execute a avaliação para congelar o impacto."
+
+msgid "Change returned to correct its assessment."
+msgstr "Mudança devolvida para correção da avaliação."
+
+msgid "Assess impact and submit"
+msgstr "Avaliar impacto e enviar"
+
+msgid "Assess impact"
+msgstr "Avaliar impacto"
+
+msgid "No changes assessed."
+msgstr "Nenhuma mudança avaliada."
+
+msgid "No window conflict was detected at assessment time."
+msgstr "Nenhum conflito de janela detectado no momento da avaliação."
+
+msgid "The change returns to editing and will need a new assessment and approval. Continue?"
+msgstr "A mudança voltará para edição e exigirá nova avaliação e aprovação. Continuar?"
+
+msgid "Record the assessment and check the impact captured from the topology and any window conflicts."
+msgstr "Registre a avaliação e confira o impacto capturado da topologia e os conflitos de janela apresentados."
+
+msgid "Rate compliance with contractual standards and obligations from 1 to 5."
+msgstr "Avalie o cumprimento de normas e obrigações contratuais, de 1 a 5."
+
+msgid "Rate the inherent impact if the risk occurs, from 1 to 5."
+msgstr "Avalie a gravidade do impacto inerente caso o risco ocorra, de 1 a 5."
+
+msgid "Rate the probability of failure or the impact of the change from 1 to 5."
+msgstr "Avalie a probabilidade de falha ou impacto da mudança, de 1 a 5."
+
+msgid "Rate the chance of the risk occurring before controls, from 1 to 5."
+msgstr "Avalie a chance de o risco ocorrer antes dos controles, de 1 a 5."
+
+msgid "Rate the supplier's delivery quality from 1 to 5."
+msgstr "Avalie a qualidade das entregas do fornecedor, de 1 a 5."
+
+msgid "Rate the impact after existing controls, from 1 to 5."
+msgstr "Avalie a gravidade do impacto após os controles existentes, de 1 a 5."
+
+msgid "Rate the chance of occurrence after existing controls, from 1 to 5."
+msgstr "Avalie a chance de ocorrência após os controles existentes, de 1 a 5."
+
+msgid "Rate the quality and effectiveness of the support provided, from 1 to 5."
+msgstr "Avalie a qualidade e a efetividade do suporte prestado, de 1 a 5."
+
+msgid "Rate the supplier's compliance with deadlines from 1 to 5."
+msgstr "Avalie o cumprimento dos prazos pelo fornecedor, de 1 a 5."
+
+msgid "Organizational capability"
+msgstr "Capacidade institucional"
+
+msgid "Select an organizational capability reference."
+msgstr "Selecione uma referência de capacidade institucional."
+
+msgid "Organizational direction"
+msgstr "Direcionamento institucional"
+
+msgid "Organizational ID"
+msgstr "ID institucional"
+
+msgid "Aligned organizational objectives"
+msgstr "Objetivos institucionais alinhados"
+
+msgid "Organization-wide"
+msgstr "Toda a organização"
+
+msgid "Guiding documents and organizational strategic goals"
+msgstr "Documentos direcionadores e objetivos estratégicos organizacionais"
+
+msgid "Amounts are grouped by currency. The budget difference is available only when all estimates use the organization's currency."
+msgstr "Os valores são agrupados por moeda. A diferença para o orçamento está disponível apenas quando todas as estimativas usam a moeda institucional."
+
+msgid "Describes platform behavior; the organization's approval is recorded separately."
+msgstr "Descreve o funcionamento da plataforma; a aprovação institucional possui registro próprio."
+
+msgid "The documented performer describes this task's responsibility. The managed process owner remains accountable for the organization's process."
+msgstr "O responsável documentado indica quem executa esta tarefa. O proprietário do processo gerenciado continua responsável pelo processo institucional."
+
+msgid "For an organizational plan, record the mission, vision, values, themes and organizational strategic goals. Link the indicators and their annual goals when applicable."
+msgstr "Para um plano organizacional, registre missão, visão, valores, temas e Objetivos Estratégicos Institucionais (objetivos organizacionais). Vincule os indicadores e suas metas anuais quando aplicável."
+
+msgid "Connect organizational outcomes, demands, deliveries and verified results across planning periods."
+msgstr "Conecte resultados institucionais, demandas, entregas e resultados verificados entre períodos de planejamento."
+
+msgid "Observed executions in your authorized scope. Organizational results are the approved measurements below."
+msgstr "Execuções observadas no seu escopo autorizado. Os resultados institucionais são as medições aprovadas mais abaixo."
+
+msgid "Organizational indicators"
+msgstr "Indicadores institucionais"
+
+msgid "Create a managed copy of this process and its activities and tasks. Existing reference ancestors in the unit are reused. The organization's approval and measurement targets are recorded in the managed process."
+msgstr "Crie uma cópia gerenciada deste processo com suas atividades e tarefas. Os itens superiores da referência já adotados na unidade serão reutilizados. A aprovação institucional e as metas dos indicadores são registradas no processo gerenciado."
+
+msgid ", create the cycle. Each cycle holds the IT strategic plan and its tactical plans; organization-wide cycles carry the Organization-wide badge and stay listed beside your units' own."
+msgstr ", crie o ciclo. Cada ciclo reúne o plano estratégico de TI e seus planos táticos; ciclos de toda a organização trazem o selo Institucional e continuam listados ao lado dos ciclos das suas unidades."

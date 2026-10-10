@@ -55,7 +55,7 @@ def test_change_workflow_appears_once_in_personal_tasks(unit, user_factory):
     tasks = collect_open_responsibilities(owner, raw_domain="mudancas")["tasks"]
 
     assert [item["url"] for item in tasks] == [reverse("management:change-detail", args=[change.pk])]
-    assert tasks[0]["state"] == "Evaluate impact and send"
+    assert tasks[0]["state"] == "Assess impact and submit"
 
 
 @pytest.mark.django_db

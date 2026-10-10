@@ -1115,7 +1115,7 @@ def schedule_releases():
                 continue
             operation.state, operation.error = (
                 "VERIFYING",
-                gettext("The executor did not confirm the result within the time limit."),
+                gettext("The executor did not confirm the result by the deadline."),
             )
             operation.save()
             operation.stage.state = "VERIFYING"

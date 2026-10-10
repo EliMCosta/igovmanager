@@ -41,7 +41,7 @@
 {% include "management/_risk_planning.html" %}
 
 {% if risk.response == 'ACCEPT' and not risk_posture.exposure.acceptance_valid %}
-<div class="ui-alert ui-alert-warning">{% translate "Acceptance of this risk has expired or does not meet the current policy. Register a new evaluation." %}</div>
+<div class="ui-alert ui-alert-warning">{% translate "Acceptance of this risk has expired or no longer meets the current policy. Record a new assessment." %}</div>
 {% endif %}
 {% if risk_posture.retired_count %}
 <div class="ui-alert ui-alert-warning">{% blocktranslate count count=risk_posture.retired_count %}{{ count }} related control is no longer in the current baseline.{% plural %}{{ count }} related controls are no longer in the current baseline.{% endblocktranslate %}</div>
@@ -59,7 +59,7 @@
   </div>
   <div>
     <article class="metric-card compact">
-      <span>{% translate "Directly linked controls evaluated" %}</span><strong>{{ risk_posture.evaluated_count }}/{{ risk_posture.control_count }}</strong><small>{% if not risk_posture.control_count %}{% translate "No directly linked controls." %}{% else %}{% blocktranslate count count=risk_posture.untested_count %}{{ count }} untested control{% plural %}{{ count }} untested controls{% endblocktranslate %}{% endif %} {% if source_findings %}<a href="#risk-findings">{% translate "See linked findings and remediation below." %}</a>{% endif %}</small>
+      <span>{% translate "Directly linked controls assessed" %}</span><strong>{{ risk_posture.evaluated_count }}/{{ risk_posture.control_count }}</strong><small>{% if not risk_posture.control_count %}{% translate "No directly linked controls." %}{% else %}{% blocktranslate count count=risk_posture.untested_count %}{{ count }} untested control{% plural %}{{ count }} untested controls{% endblocktranslate %}{% endif %} {% if source_findings %}<a href="#risk-findings">{% translate "See linked findings and remediation below." %}</a>{% endif %}</small>
     </article>
   </div>
   <div>

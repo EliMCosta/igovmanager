@@ -31,7 +31,7 @@
           {% if not cycle.active %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
         </td>
         <td>
-          {% if cycle.scope == "INSTITUTIONAL" %}<span class="ui-badge ui-tone-info">{% translate "Institutional" %}</span>{% else %}{% for unit in cycle.covered_units.all %}{{ unit.code }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+          {% if cycle.scope == "INSTITUTIONAL" %}<span class="ui-badge ui-tone-info">{% translate "Organization-wide" %}</span>{% else %}{% for unit in cycle.covered_units.all %}{{ unit.code }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
         </td>
         <td>
           <div class="detail-header-meta">

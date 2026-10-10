@@ -47,7 +47,7 @@
         <th>{% translate "Period" %}</th>
         <th>{% translate "Reference date" %}</th>
         <th>{% translate "Status" %}</th>
-        <th>{% translate "Time limit" %}</th>
+        <th>{% translate "Deadline" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -59,7 +59,7 @@
         <td data-label="{% translate "Period" %}">{{ report.period_start|date:"SHORT_DATE_FORMAT" }} — {{ report.period_end|date:"SHORT_DATE_FORMAT" }}</td>
         <td data-label="{% translate "Reference date" %}">{{ report.as_of|date:"SHORT_DATE_FORMAT" }}</td>
         <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ report.state|status_class }}">{{ report.get_state_display }}</span></td>
-        <td data-label="{% translate "Time limit" %}">{{ report.due_date|date:"SHORT_DATE_FORMAT" }}</td>
+        <td data-label="{% translate "Deadline" %}">{{ report.due_date|date:"SHORT_DATE_FORMAT" }}</td>
       </tr>
       {% empty %}
       <tr>

@@ -21,7 +21,7 @@
         <th>{% translate "Scope" %}</th>
         <th>{% translate "Owner" %}</th>
         <th>{% translate "Progress" %}</th>
-        {% sort_header "target" _("Time limit") "ui-cell-numeric" %}
+        {% sort_header "target" _("Deadline") "ui-cell-numeric" %}
         <th>{% translate "Validity" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
@@ -34,7 +34,7 @@
           {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' item.pk %}{% endscope_link %}">{{ item.display_definition.title }}</a>{% endmodule_link %}
         </td>
         <td>
-          {% if item.unit_id %}{{ item.unit.code }}{% else %}<span class="ui-badge ui-tone-info">{% translate "Institutional" %}</span>{% endif %}
+          {% if item.unit_id %}{{ item.unit.code }}{% else %}<span class="ui-badge ui-tone-info">{% translate "Organization-wide" %}</span>{% endif %}
         </td>
         <td>{{ item.display_definition.owner.get_full_name|default:item.display_definition.owner.username }}</td>
         <td>{{ item.progress_percent }}%</td>

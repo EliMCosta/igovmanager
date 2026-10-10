@@ -19,7 +19,7 @@
         {% sort_header "reference" _("Reference") %}
         <th>{% translate "Decision" %}</th>
         <th>{% translate "Decision-making body" %}</th>
-        {% sort_header "date" _("Date") "ui-cell-numeric" %}{% sort_header "owner" _("Owner") %}{% sort_header "due" _("Time limit") "ui-cell-numeric" %}{% sort_header "status" _("Status") %}
+        {% sort_header "date" _("Date") "ui-cell-numeric" %}{% sort_header "owner" _("Owner") %}{% sort_header "due" _("Deadline") "ui-cell-numeric" %}{% sort_header "status" _("Status") %}
         <th class="ui-cell-actions">
           <span class="sr-only">{% translate "Actions" %}</span>
         </th>
@@ -38,7 +38,7 @@
         <td data-label="{% translate "Decision-making body" %}">{{ item.decision_body.display_name }}</td>
         <td data-label="{% translate "Date" %}" class="ui-cell-numeric">{{ item.decided_on|date:"SHORT_DATE_FORMAT" }}</td>
         <td data-label="{% translate "Owner" %}">{{ item.owner.get_full_name|default:item.owner.username }}</td>
-        <td data-label="{% translate "Time limit" %}" class="ui-cell-numeric">
+        <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">
           {% if item.is_overdue %}<span class="text-danger">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% endif %}
         </td>
         <td data-label="{% translate "Status" %}">

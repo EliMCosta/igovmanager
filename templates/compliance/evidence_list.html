@@ -9,14 +9,14 @@
     <p class="page-header-description">{% translate "Private files and links, with hash, ERL and selective sharing." %}</p>
   </div>
   <div class="page-header-actions">
-    {% include "compliance/_creation_menu.html" with label=_("Add Evidence") prompt=_("Choose an evaluation under your responsibility.") options=creation_options only %}
+    {% include "compliance/_creation_menu.html" with label=_("Add Evidence") prompt=_("Choose an assessment you are responsible for.") options=creation_options only %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="workflow-hint" role="note">
   <strong>{% translate "This is the evidence inventory." %}</strong>
-  {% translate "New files and links are attached within a draft evaluation; evidence of actions is attached within the respective finding." %}
+  {% translate "New files and links are attached to a draft assessment; action evidence is attached to its finding." %}
   {% if not creation_options %}{% module_link "compliance:assessment-list" %}<a href="{% scope_link %}{% url 'compliance:assessment-list' %}{% endscope_link %}">{% translate "See reviews." %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}

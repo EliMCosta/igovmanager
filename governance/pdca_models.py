@@ -270,7 +270,7 @@ class PlanningImprovement(TimeStampedUUIDModel):
         related_name="planning_improvements",
         verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField(gettext_lazy("Time limit"))
+    due_date = models.DateField(gettext_lazy("Deadline"))
     task = models.ForeignKey(
         "work.Task",
         on_delete=models.PROTECT,

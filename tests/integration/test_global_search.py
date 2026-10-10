@@ -101,7 +101,7 @@ def test_search_finds_grc_records_by_code(client, catalog_factory, user_factory,
     assert results[0] == {
         "label": "CAMP-AUD · GRC8-DIL-01 — Access review evidence",
         "url": reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
-        "section": "Diligences",
+        "section": "Audit requests",
     }
 
     client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))

@@ -60,7 +60,7 @@ def protect_assessment_risks(sender, instance, action, reverse, pk_set, **kwargs
         for state, campaign_status in assessments.values_list("state", "campaign__status")
     ):
         raise ValidationError(
-            gettext("Risks of evaluation submitted or approved and closed campaign are immutable.")
+            gettext("Risks of a submitted or approved assessment in a closed campaign cannot change.")
         )
 
 

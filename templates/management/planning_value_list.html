@@ -6,7 +6,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "IT planning" %}</span>
     <h1 id="management-planning-value-list-heading">{{ title }}</h1>
-    <p class="page-header-description">{% translate "Connect institutional outcomes, demands, delivery and verified results across planning periods." %}</p>
+    <p class="page-header-description">{% translate "Connect organizational outcomes, demands, deliveries and verified results across planning periods." %}</p>
   </div>
   <div class="page-header-actions">
     {% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% if kind == 'needs' %}{% translate "New demand" %}{% elif kind == 'solutions' %}{% translate "New solution" %}{% else %}{% translate "New value stream" %}{% endif %}</a>{% endif %}

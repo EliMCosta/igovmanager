@@ -5,7 +5,7 @@
 
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}{% endscope_link %}">{{ diligence.engagement.reference }}</a>{% endmodule_link %} {% translate "· External diligence" %}</span>
+    <span class="page-header-eyebrow">{% module_link "compliance:external-audit-engagement-detail" %}<a href="{% scope_link %}{% url 'compliance:external-audit-engagement-detail' diligence.engagement_id %}{% endscope_link %}">{{ diligence.engagement.reference }}</a>{% endmodule_link %} {% translate "· External audit request" %}</span>
     <h1>{{ diligence.reference }} — {{ diligence.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ diligence.status|status_class }}">{% if next_action.step == 4 %}{% translate "Reply approved, awaiting dispatch" %}{% else %}{{ diligence.get_status_display }}{% endif %}</span>
@@ -19,10 +19,10 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-{% include "management/_workflow_next_action.html" with steps=workflow_steps steps_label=_("Diligence stages") %}
+{% include "management/_workflow_next_action.html" with steps=workflow_steps steps_label=_("Audit request stages") %}
 {% if diligence.overdue %}
 <div data-error-message class="ui-alert ui-alert-danger">
-  <strong>{% translate "Time limit expired." %}</strong> {% translate "The answer should have been sent to" %} {{ diligence.response_due_date|date:"SHORT_DATE_FORMAT" }}.</div>
+  <strong>{% translate "Deadline passed." %}</strong> {% translate "The answer should have been sent to" %} {{ diligence.response_due_date|date:"SHORT_DATE_FORMAT" }}.</div>
 {% endif %}
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 lg:col-span-7">
@@ -35,7 +35,7 @@
     <section class="panel h-full">
       <dl class="detail-grid">
         <div>
-          <dt>{% translate "Existing time limit" %}</dt>
+          <dt>{% translate "Current deadline" %}</dt>
           <dd>{{ diligence.response_due_date|date:"SHORT_DATE_FORMAT" }}</dd>
         </div>
         <div>
@@ -119,7 +119,7 @@
     {% module_link "compliance:external-audit-diligence-response-submit" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-response-submit' diligence.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=response_form %}<button class="ui-button ui-button-primary">{% translate "Submit for second-line review" %}</button></form>{% endmodule_link %}{% endif %}
   {% if can_review and diligence.status == 'RESPONDED' %}
   <hr>
-    {% module_link "compliance:external-audit-diligence-close" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-close' diligence.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="closure-notes">{% translate "Confirmation or reason for closure" %}</label><textarea class="ui-input mb-2" id="closure-notes" name="notes" required></textarea><button class="ui-button ui-button-secondary" data-confirm="{% translate "Do you confirm the closure of this diligence?" %}">{% translate "Close diligence" %}</button></form>{% endmodule_link %}{% endif %}
+    {% module_link "compliance:external-audit-diligence-close" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:external-audit-diligence-close' diligence.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="closure-notes">{% translate "Confirmation or reason for closure" %}</label><textarea class="ui-input mb-2" id="closure-notes" name="notes" required></textarea><button class="ui-button ui-button-secondary" data-confirm="{% translate "Close this audit request?" %}">{% translate "Close audit request" %}</button></form>{% endmodule_link %}{% endif %}
 </section>
 {% endblock %}
 

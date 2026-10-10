@@ -148,7 +148,7 @@ def create_external_audit_diligence(
         .get(pk=engagement.pk)
     )
     if not can_manage_external_audit(actor, engagement.program, action="create"):
-        raise ValidationError(gettext("Only the second line can record external diligence."))
+        raise ValidationError(gettext("Only the second line can record external audit requests."))
     if engagement.status == ExternalAuditEngagementStatus.CLOSED:
         raise ValidationError(gettext("The external audit is closed."))
     diligence = ExternalAuditDiligence(
@@ -165,7 +165,7 @@ def create_external_audit_diligence(
     notify(
         recipient=owner,
         key=f"external-audit-diligence-assigned:{diligence.pk}:{owner.pk}",
-        title=format_lazy(gettext_lazy("Diligence allocated: {value0}"), value0=f"{diligence.reference}"),
+        title=format_lazy(gettext_lazy("Audit request assigned: {value0}"), value0=f"{diligence.reference}"),
         message=format_lazy(
             gettext_lazy("The answer shall be sent by {value0}."),
             value0=localized_date(diligence.response_due_date),
@@ -196,7 +196,7 @@ def reassign_diligence(
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
-        raise ValidationError(gettext("The diligence has already been answered or closed."))
+        raise ValidationError(gettext("The audit request has already been answered or closed."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
@@ -207,7 +207,7 @@ def reassign_diligence(
     notify(
         recipient=owner,
         key=f"external-audit-diligence-reassigned:{diligence.pk}:{diligence.updated_at.isoformat()}:{owner.pk}",
-        title=format_lazy(gettext_lazy("Diligence allocated: {value0}"), value0=f"{diligence.reference}"),
+        title=format_lazy(gettext_lazy("Audit request assigned: {value0}"), value0=f"{diligence.reference}"),
         message=reason,
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
         severity=NotificationSeverity.WARNING,
@@ -239,7 +239,7 @@ def create_diligence_artifact(
         .get(pk=diligence.pk)
     )
     if not can_handle_diligence(actor, diligence, action="create"):
-        raise ValidationError(gettext("The user cannot attach documents to this diligence."))
+        raise ValidationError(gettext("You cannot attach documents to this audit request."))
     if direction in {
         DiligenceArtifactDirection.RECEIVED,
         DiligenceArtifactDirection.DELIVERY,
@@ -252,7 +252,7 @@ def create_diligence_artifact(
             gettext("Only the 2nd line can register documents received or proof of shipment.")
         )
     if diligence.status == ExternalAuditDiligenceStatus.CLOSED:
-        raise ValidationError(gettext("A closed diligence cannot be changed."))
+        raise ValidationError(gettext("A closed audit request cannot be changed."))
     if direction == DiligenceArtifactDirection.RESPONSE and diligence.status in {
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
         ExternalAuditDiligenceStatus.RESPONDED,
@@ -329,7 +329,7 @@ def submit_diligence_response(
         ExternalAuditDiligenceStatus.RESPONDED,
         ExternalAuditDiligenceStatus.CLOSED,
     }:
-        raise ValidationError(gettext("The diligence has already been answered."))
+        raise ValidationError(gettext("The audit request has already been answered."))
     if not response_text.strip():
         raise ValidationError(gettext("Tell the administration response."))
     if diligence.responses.filter(
@@ -504,7 +504,7 @@ def close_diligence(
     if not can_review_program(actor, diligence.engagement.program, action="execute"):
         raise ValidationError(gettext("Only the second line can close the stage."))
     if diligence.status != ExternalAuditDiligenceStatus.RESPONDED:
-        raise ValidationError(gettext("Only answered diligences can be closed."))
+        raise ValidationError(gettext("Only answered audit requests can be closed."))
     if not notes.strip():
         raise ValidationError(gettext("Record confirmation or reason for closure."))
     diligence.status = ExternalAuditDiligenceStatus.CLOSED
@@ -534,13 +534,13 @@ def request_diligence_extension(
         .get(pk=diligence.pk)
     )
     if not can_handle_diligence(actor, diligence, action="create"):
-        raise ValidationError(gettext("The user may not request extension of this diligence."))
+        raise ValidationError(gettext("You may not request an extension for this audit request."))
     if diligence.status not in {
         ExternalAuditDiligenceStatus.RECEIVED,
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }:
-        raise ValidationError(gettext("Only unanswered diligence can be extended."))
+        raise ValidationError(gettext("Only unanswered audit requests can be extended."))
     extension = ExternalAuditDiligenceExtension(
         diligence=diligence,
         previous_due_date=diligence.response_due_date,
@@ -620,7 +620,7 @@ def decide_diligence_extension(
             ExternalAuditDiligenceStatus.IN_PROGRESS,
             ExternalAuditDiligenceStatus.UNDER_REVIEW,
         }:
-            raise ValidationError(gettext("The diligence has already been answered or closed."))
+            raise ValidationError(gettext("The audit request has already been answered or closed."))
         if extension.diligence.response_due_date != extension.previous_due_date:
             raise ValidationError(gettext("The current deadline has changed; register a new extension."))
         extension.diligence.response_due_date = extension.requested_due_date

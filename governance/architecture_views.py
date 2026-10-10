@@ -76,7 +76,7 @@ def field_label(field):
         "inputs": _("Inputs"),
         "outputs": _("Outputs"),
         "next_review": _("Next review"),
-        "capability": _("Institutional capability"),
+        "capability": _("Organizational capability"),
         "resource": _("Catalog resource"),
         "value_stream": _("Value stream"),
         "decision": _("Decision"),

@@ -281,7 +281,7 @@ def program_summary(program) -> list[dict]:
             "url": _filtered_url("compliance:effective-control-list", evaluation="evaluated", **search),
         },
         {
-            "label": gettext("Overdue evaluations"),
+            "label": gettext("Overdue assessments"),
             "value": overdue,
             "url": _filtered_url("compliance:assessment-list", focus="overdue", **search),
         },
@@ -511,11 +511,11 @@ def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dic
     if diligence.status == ExternalAuditDiligenceStatus.CLOSED:
         # Nothing is left to do and nobody is next.
         closed = (
-            gettext("Diligence closed on {value0}").format(
+            gettext("Audit request closed on {value0}").format(
                 value0=localized_date(timezone.localtime(diligence.closed_at).date())
             )
             if diligence.closed_at
-            else gettext("Diligence closed")
+            else gettext("Audit request closed")
         )
         return {"action": closed, "responsible": "", "step": 6, "pending": []}
     reviewer = gettext("Second-line compliance reviewers")
@@ -533,7 +533,7 @@ def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dic
         ),
         ExternalAuditDiligenceStatus.UNDER_REVIEW: (gettext("Review the answer"), reviewer, 3),
         ExternalAuditDiligenceStatus.RESPONDED: (
-            gettext("Confirm receipt and terminate diligence"),
+            gettext("Confirm receipt and close the audit request"),
             reviewer,
             5,
         ),
@@ -583,7 +583,7 @@ def external_audit_followups(engagement) -> list[dict]:
             rows.append(
                 {
                     "title": diligence.title,
-                    "kind": gettext("Diligence"),
+                    "kind": gettext("Audit request"),
                     "url": url + "#diligence-response",
                     "due_date": diligence.response_due_date,
                     **diligence_next_action(diligence),

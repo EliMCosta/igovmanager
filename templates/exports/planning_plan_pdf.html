@@ -110,7 +110,7 @@
     </tr>
     {% endfor %}
   </tbody></table>
-  <h3>{% translate "Guiding documents and Institutional Strategic Goals (organizational objectives)" %}</h3>
+  <h3>{% translate "Guiding documents and organizational strategic goals" %}</h3>
   {% for document in snapshot.foundation.preparation.guiding_documents %}
     {% if document.redacted %}<p class="omitted">{{ document.marker }}</p>{% else %}
       <p>
@@ -397,7 +397,7 @@
         <th>{% translate "Target" %}</th>
         <th>{% translate "Objective" %}</th>
         <th>{% translate "Result" %}</th>
-        <th>{% translate "Time limit" %}</th>
+        <th>{% translate "Deadline" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -447,7 +447,7 @@
       <tr>
         <th>{% translate "Action" %}</th>
         <th>{% translate "Milestone" %}</th>
-        <th>{% translate "Time limit" %}</th>
+        <th>{% translate "Deadline" %}</th>
         <th>{% translate "Take it." %}</th>
       </tr>
     </thead>
@@ -563,7 +563,7 @@
         <th>{% translate "Gap" %}</th>
         <th>{% translate "Response" %}</th>
         <th>{% translate "Owner" %}</th>
-        <th>{% translate "Time limit" %}</th>
+        <th>{% translate "Deadline" %}</th>
         <th>{% translate "People" %}</th>
       </tr>
     </thead>

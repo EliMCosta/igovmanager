@@ -30,7 +30,7 @@
           <label class="ui-label" for="filter-priority">{% translate "Priority" %}</label><select id="filter-priority" name="priority" class="ui-select"><option value="">{% translate "All" %}</option>{% for value,label in priorities %}<option value="{{ value }}"{% if request.GET.priority == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="filter-due">{% translate "Time limit up to" %}</label><input id="filter-due" name="due" type="date" class="ui-input" value="{{ request.GET.due }}">
+          <label class="ui-label" for="filter-due">{% translate "Deadline up to" %}</label><input id="filter-due" name="due" type="date" class="ui-input" value="{{ request.GET.due }}">
         </div>
         <div class="filter-field">
           <label class="ui-label" for="filter-delivery">{% translate "Group" %}</label><select id="filter-delivery" name="delivery" class="ui-select"><option value="">{% translate "All" %}</option>{% for row in deliveries %}<option value="{{ row.id }}"{% if request.GET.delivery == row.id %} selected{% endif %}>{{ row.title }}</option>{% endfor %}</select>

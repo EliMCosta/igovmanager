@@ -8,7 +8,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
     <h1 id="compliance-external-audit-engagement-list-heading">{% translate "External audits" %}</h1>
-    <p class="page-header-description">{% translate "Independent audit campaigns, their prior diligence and the reports subsequently received." %}</p>
+    <p class="page-header-description">{% translate "Independent audits, their earlier audit requests and the reports received afterwards." %}</p>
   </div>
   <div class="page-header-actions">
     {% include "compliance/_creation_menu.html" with label=_("New external audit") prompt=_("Choose the audited program.") options=creation_options only %}
@@ -17,7 +17,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="workflow-hint" role="note">
-  <strong>{% translate "Next steps:" %}</strong> {% translate "open the audit set up to record diligence and then the reports received." %}</div>
+  <strong>{% translate "Next steps:" %}</strong> {% translate "open the audit created to record audit requests and, later, the reports received." %}</div>
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-external-audit-engagement-list-heading">
@@ -26,7 +26,7 @@
         {% sort_header "reference" _("Reference") %}{% sort_header "company" _("Company") %}
         <th>{% translate "Program" %}</th>
         {% sort_header "start" _("Start") "ui-cell-numeric" %}
-        <th class="ui-cell-numeric">{% translate "Diligences" %}</th>
+        <th class="ui-cell-numeric">{% translate "Audit requests" %}</th>
         <th class="ui-cell-numeric">{% translate "Reports" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
@@ -40,7 +40,7 @@
           <td data-label="{% translate "Company" %}">{{ item.audit_firm }}</td>
           <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
           <td data-label="{% translate "Start" %}" class="ui-cell-numeric">{{ item.starts_on|date:"SHORT_DATE_FORMAT" }}</td>
-          <td data-label="{% translate "Diligences" %}" class="ui-cell-numeric">{{ item.diligences.count }}</td>
+          <td data-label="{% translate "Audit requests" %}" class="ui-cell-numeric">{{ item.diligences.count }}</td>
           <td data-label="{% translate "Reports" %}" class="ui-cell-numeric">{{ item.reports.count }}</td>
           <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>
         </tr>

@@ -1318,7 +1318,7 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
         "InstitutionalObjectiveVersion",
         on_delete=models.PROTECT,
         related_name="need_alignments",
-        verbose_name=gettext_lazy("Institutional objective version"),
+        verbose_name=gettext_lazy("Organizational objective version"),
     )
     rationale = models.TextField(verbose_name=gettext_lazy("Reason"))
     visibility = models.CharField(
@@ -2331,7 +2331,7 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         "InstitutionalObjectiveVersion",
         on_delete=models.PROTECT,
         related_name="ict_alignments",
-        verbose_name=gettext_lazy("Institutional objective version"),
+        verbose_name=gettext_lazy("Organizational objective version"),
     )
     contribution = models.TextField(verbose_name=gettext_lazy("Contribution"))
     visibility = models.CharField(
@@ -3141,7 +3141,7 @@ class PlanningMilestone(ICTPlanRevisionContent):
         verbose_name=gettext_lazy("Plan action"),
     )
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     acceptance_criteria = models.TextField(verbose_name=gettext_lazy("Acceptance criteria"))
 
     def clean(self) -> None:
@@ -3191,7 +3191,7 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
         related_name="owned_planning_personnel_actions",
         verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     estimated_people = models.PositiveIntegerField(
         default=1, verbose_name=gettext_lazy("Estimated number of people")
     )
@@ -3463,7 +3463,7 @@ class PlanningRisk(ICTPlanRevisionContent):
         related_name="owned_planning_risks",
         verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     baseline_status = models.CharField(
         max_length=12,
         choices=PlanningRiskStatus.choices,
@@ -3808,7 +3808,7 @@ class PlanningMonitoringPeriod(TimeStampedUUIDModel):
     )
     period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
     period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     state = models.CharField(
         max_length=12,
         choices=PlanningMonitoringState.choices,

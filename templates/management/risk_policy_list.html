@@ -6,7 +6,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Risks" %}</span>
     <h1 id="management-risk-policy-list-heading">{% translate "Risk policies" %}</h1>
-    <p class="page-header-description">{% translate "Thresholds, appetite, tolerance and escalation applicable to evaluations." %}</p>
+    <p class="page-header-description">{% translate "Thresholds, appetite, tolerance and escalation that apply to risk assessments." %}</p>
   </div>
   <div class="page-header-actions">
     {% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:risk-policy-create' %}{% endscope_link %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}

@@ -1991,7 +1991,7 @@ def _deadline_alert_titles():
     return {
         "D-3": gettext_lazy("Task time in three days"),
         "DUE": gettext_lazy("Task deadline expires today"),
-        "D+1": gettext_lazy("Delayed task"),
+        "D+1": gettext_lazy("Overdue task"),
     }
 
 

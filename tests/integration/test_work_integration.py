@@ -592,8 +592,8 @@ def test_deadline_field_alerts_and_overdue_escalates_to_managers(unit, user_fact
     )
 
     assert emit_deadline_alerts(today=today) == {"sent": 2}
-    assert Notification.objects.filter(recipient=worker, title="Delayed task").exists()
-    assert Notification.objects.filter(recipient=manager, title="Delayed task").exists()
+    assert Notification.objects.filter(recipient=worker, title="Overdue task").exists()
+    assert Notification.objects.filter(recipient=manager, title="Overdue task").exists()
     assert emit_deadline_alerts(today=today) == {"sent": 0}
 
 
@@ -978,7 +978,7 @@ def test_responsibility_task_describes_the_source_and_keeps_its_status_apart(cli
 
     client.force_login(owner)
     content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
-    assert "Status at source" in content and "Evaluate impact and send" in content
+    assert "Status at source" in content and "Assess impact and submit" in content
     assert "Deadline" not in content
     # Once the task closes, the snapshot no longer tells the source's status.
     Task.objects.filter(pk=task.pk).update(status=TaskStatus.DONE)

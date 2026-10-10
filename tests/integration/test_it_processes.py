@@ -433,7 +433,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         '<span class="sidebar-label">Management</span>',
         ">Service management<",
         ">Releases<",
-        ">Indicators and IMR<",
+        ">Indicators and SLAs<",
         ">Changes<",
         ">Continuity<",
         ">Topology and impact<",

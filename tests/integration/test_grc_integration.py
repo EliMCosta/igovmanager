@@ -80,10 +80,10 @@ def test_exception_cannot_suspend_mcr_including_legacy_approval(local_baseline, 
         valid_until=timezone.localdate() + timedelta(days=30),
     )
     if classification == "MCR":
-        with pytest.raises(ValidationError, match="RCM"):
+        with pytest.raises(ValidationError, match="MCR"):
             exception.full_clean()
         exception.save()  # Reconstruct a request made before the new validation.
-        with pytest.raises(ValidationError, match="RCM"):
+        with pytest.raises(ValidationError, match="MCR"):
             decide_exception(exception, reviewer, approve=True)
         ControlException.objects.filter(pk=exception.pk).update(status="APPROVED")
         exception.refresh_from_db()
@@ -126,7 +126,7 @@ def test_external_requirement_cannot_be_discretionary(local_baseline, user_facto
     submit_revision(revision, manager, reviewer)
     approve_revision(revision, reviewer)
     revision.refresh_from_db()
-    with pytest.raises(ValidationError, match="RCM"):
+    with pytest.raises(ValidationError, match="MCR"):
         add_normative_requirement(baseline, revision, classification="DSR")
     assert not baseline.requirements.exists()
     add_normative_requirement(baseline, revision, classification="MCR")

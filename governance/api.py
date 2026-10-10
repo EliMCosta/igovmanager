@@ -2907,7 +2907,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
     def perform_update(self, serializer):
         if serializer.instance.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
-            raise PermissionDenied(gettext("The change evaluated cannot have its scope altered."))
+            raise PermissionDenied(gettext("The scope of an assessed change cannot change."))
         self._check_targets(serializer)
         super().perform_update(serializer)
 

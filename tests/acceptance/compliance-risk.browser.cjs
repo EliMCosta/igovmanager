@@ -124,7 +124,7 @@ async function a11y(screen) {
   await page.setViewportSize({width:1440,height:1000});
 }
 async function evaluate(passed) {
-  await link('Execute evaluation').click();
+  await link('Perform assessment').click();
   await fields({result:passed?'CONFORME':'PARCIAL',actual_maturity:passed?'3':'2',justification:passed?'New sample: ten releases approved after the correction.':'V09/V10 lack a checklist and security approval.', 'tests-0-result':passed?'PASS':'FAIL','tests-0-notes':passed?'10/10 releases with checklist and approval.':'8/10 releases compliant; V09/V10 need correction.'});
   if(!passed) await fields({risks:setup.risk});
   await page.getByText('Add Evidence',{exact:true}).click();
@@ -179,7 +179,7 @@ async function ssdp() {
       await returnForm.locator('[name=notes]').fill('Detail V09 and V10 and the selection criterion for the ten releases.');
       await shot('Return for adjustments by the second line','Carla returns the assessment with a reason; Diego must correct and resubmit.');
       await submitAndWait(returnForm.getByRole('button',{name:'Return',exact:true}));await shot('Assessment returned with the second line\'s justification');
-      await as('diego');await page.reload();await link('Execute evaluation').click();
+      await as('diego');await page.reload();await link('Perform assessment').click();
       await fields({justification:'V01 to V10 sample, selected from releases published in the period: V09 and V10 lack security approval; risk and correction plan recorded.'});
       await button('Save and submit').click();
       await expect(page).toHaveURL(/\/assessments\/[\w-]+\/(\?.*)?$/);
@@ -222,7 +222,7 @@ async function ssdp() {
       await page.reload();
       await shot("Review the new situation and preserve history", "Carla checks the new sample and approves the later assessment. The earlier partial assessment and correction are preserved.");
       await button('Approve').click();
-      await expect(link('Execute evaluation')).toHaveCount(0);await shot('New compliant assessment approved; earlier result preserved');
+      await expect(link('Perform assessment')).toHaveCount(0);await shot('New compliant assessment approved; earlier result preserved');
       state.assessments.push(page.url().split('?')[0].split('/').at(-2));
       await page.goto(campaignURL);
       await link('Export Results').click();
@@ -243,7 +243,7 @@ async function externalAudit() {
       await button('Save').click();
       await expect(page).toHaveURL(/\/external-audits\/[\w-]+\/(\?.*)?$/);
       const auditURL = page.url();
-      await link('Register diligence').click();
+      await link('Record audit request').click();
       await fields({ reference: `DIL-${setup.run}`, title: 'Access sample request', request_text: 'Provide the list of accounts and current authorizations.', received_on: setup.today, response_due_date: setup.due, owner: setup.diego });
       await shot("Assign the diligence to the first line", "Carla records the received request, the deadline and Diego as owner.");
       await button('Save').click();
@@ -270,8 +270,8 @@ async function externalAudit() {
       await fields({ notes: 'Receipt confirmed on the demo filing; diligence fulfilled.' });
       await shot("Confirm receipt and close the diligence", "Carla documents the simulated receipt and closes the diligence, preserving documents, review and filing reference.");
 
-      await button('Close diligence').click();
-      await expect(button('Close diligence')).toHaveCount(0);
+      await button('Close audit request').click();
+      await expect(button('Close audit request')).toHaveCount(0);
       await page.goto(auditURL);
       await link('Register report').first().click();
       await fields({ reference: `RPT-${setup.run}`, title: 'Final report — periodic access review', issued_on: setup.today, received_on: setup.today, response_due_date: setup.due });

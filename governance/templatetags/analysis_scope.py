@@ -128,4 +128,4 @@ def record_coverage(record):
     if unit is not None:
         return unit.code
     label = getattr(getattr(record, "_meta", None), "label_lower", "")
-    return gettext("Institutional") if label in INSTITUTIONAL_MODELS else gettext("No unit")
+    return gettext("Organization-wide") if label in INSTITUTIONAL_MODELS else gettext("No unit")

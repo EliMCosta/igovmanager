@@ -302,7 +302,7 @@
         <tr>
           <th>{% translate "Obligation" %}</th>
           <th>{% translate "Frequency" %}</th>
-          <th>{% translate "Time limit" %}</th>
+          <th>{% translate "Deadline" %}</th>
           <th>{% translate "Status" %}</th>
           <th>{% translate "Penalty" %}</th>
         </tr>
@@ -333,7 +333,7 @@
 </section>
 <section class="panel mt-4">
   <div class="panel-heading">
-    <h2>{% translate "Indicators and IMR" %}</h2>
+    <h2>{% translate "Indicators and SLAs" %}</h2>
   </div>
   {% with weight_total=contract.active_indicator_weight_total %}{% if weight_total is not None and weight_total != 100 %}
   <div class="ui-alert ui-alert-warning">{% blocktranslate with value0=weight_total %}Active indicator weights add up to {{ value0 }}%, not 100%.{% endblocktranslate %}</div>
@@ -364,7 +364,7 @@
           <th>{% translate "Deduction" %}</th>
           <th>{% translate "Accepted value" %}</th>
           <th>{% translate "Recommendation" %}</th>
-          <th>{% translate "IMR attainment" %}</th>
+          <th>{% translate "SLA attainment" %}</th>
           <th>{% translate "Status" %}</th>
           <th>{% translate "Actions" %}</th>
         </tr>
@@ -378,7 +378,7 @@
             <td data-label="{% translate "Deduction" %}">{{ item.calculated_deduction_amount|money }}</td>
             <td data-label="{% translate "Accepted value" %}">{{ item.accepted_amount|money }}</td>
             <td data-label="{% translate "Recommendation" %}">{{ item.get_recommendation_display }}</td>
-            <td data-label="{% translate "IMR attainment" %}">
+            <td data-label="{% translate "SLA attainment" %}">
               {% if item.weighted_attainment is not None %}{{ item.weighted_attainment }}%{% else %}—{% endif %}
             </td>
             <td data-label="{% translate "Status" %}">

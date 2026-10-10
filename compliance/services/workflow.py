@@ -531,7 +531,7 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         AssessmentState.IN_PROGRESS,
         AssessmentState.RETURNED,
     }:
-        raise ValidationError(gettext("The evaluation is not available to add tests."))
+        raise ValidationError(gettext("Tests can no longer be added to this assessment."))
     if assessment.executor_id == actor.pk and not can_execute_assessment(actor, assessment):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     test = ControlTest.objects.filter(
@@ -540,9 +540,9 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         active=True,
     ).first()
     if test is None:
-        raise ValidationError(gettext("Select an active test of the control of this evaluation."))
+        raise ValidationError(gettext("Select an active test of this assessment's control."))
     if assessment.test_runs.filter(test=test).exists():
-        raise ValidationError(gettext("This test has already been added to the evaluation."))
+        raise ValidationError(gettext("This test has already been added to the assessment."))
     return TestExecution.objects.create(
         assessment=assessment,
         test=test,
@@ -555,7 +555,7 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
     issues = []
     if not assessment.test_runs.exists():
         issues.append(
-            gettext("Add at least one test and register your result before submitting the evaluation.")
+            gettext("Add at least one test and record its result before submitting the assessment.")
         )
     if assessment.result not in ConformityResult.values or assessment.actual_maturity is None:
         issues.append(gettext("Report the overall result and current maturity."))
@@ -702,7 +702,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     if not can_execute_assessment(actor, assessment):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
-        raise ValidationError(gettext("The evaluation is not available for submission."))
+        raise ValidationError(gettext("The assessment cannot be submitted."))
     validate_assessment_result(assessment)
     assessment.state = AssessmentState.SUBMITTED
     assessment.submitted_by = actor
@@ -722,7 +722,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
                 value0=f"{assessment.program_control.control.code}",
             ),
             message=format_lazy(
-                gettext_lazy("{value0} submitted the evaluation for review."),
+                gettext_lazy("{value0} submitted the assessment for review."),
                 value0=actor.get_full_name() or actor.get_username(),
             ),
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
@@ -741,7 +741,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
-        raise ValidationError(gettext("Only submitted evaluation can be returned."))
+        raise ValidationError(gettext("Only submitted assessments can be returned."))
     if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
         raise ValidationError(gettext("The assessor may not review their own assessment."))
     if not can_review_program(
@@ -749,16 +749,16 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
         assessment.campaign.program,
         action="review",
     ):
-        raise ValidationError(gettext("The user cannot review evaluations in this scope."))
+        raise ValidationError(gettext("You cannot review assessments in this scope."))
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
-        raise ValidationError(gettext("The evaluation is attributed to another reviewer."))
+        raise ValidationError(gettext("The assessment is assigned to another reviewer."))
     if not has_action_capability(
         actor,
         CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
         "review",
         unit_id=str(assessment.campaign.program.unit_id or ""),
     ):
-        raise ValidationError(gettext("The user is not allowed to review evaluations in this scope."))
+        raise ValidationError(gettext("You may not review assessments in this scope."))
     if not notes.strip():
         raise ValidationError(gettext("Provide a reason for returning this item."))
     assessment.state = AssessmentState.RETURNED
@@ -798,7 +798,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     if not can_execute_program(actor, assessment.campaign.program):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if assessment.state != AssessmentState.SUBMITTED:
-        raise ValidationError(gettext("Only submitted evaluations can be withdrawn."))
+        raise ValidationError(gettext("Only submitted assessments can be withdrawn."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the withdrawal."))
@@ -811,7 +811,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
             assessment.reviewer,
             key=f"compliance-withdrawn:{assessment.pk}:{assessment.updated_at.isoformat()}",
             title=format_lazy(
-                gettext_lazy("Evaluation withdrawn: {value0}"),
+                gettext_lazy("Assessment withdrawn: {value0}"),
                 value0=f"{assessment.program_control.control.code}",
             ),
             message=reason,
@@ -841,7 +841,7 @@ def approve_assessment(
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
-        raise ValidationError(gettext("Only submitted evaluation can be approved."))
+        raise ValidationError(gettext("Only submitted assessments can be approved."))
     if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
         raise ValidationError(gettext("The assessor may not approve their own assessment."))
     if not can_review_program(
@@ -849,16 +849,16 @@ def approve_assessment(
         assessment.campaign.program,
         action="approve",
     ):
-        raise ValidationError(gettext("The user cannot review evaluations in this scope."))
+        raise ValidationError(gettext("You cannot review assessments in this scope."))
     if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
-        raise ValidationError(gettext("The evaluation is attributed to another reviewer."))
+        raise ValidationError(gettext("The assessment is assigned to another reviewer."))
     if not has_action_capability(
         actor,
         CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
         "approve",
         unit_id=str(assessment.campaign.program.unit_id or ""),
     ):
-        raise ValidationError(gettext("The user is not allowed to approve evaluations in this scope."))
+        raise ValidationError(gettext("You may not approve assessments in this scope."))
     has_finding = (
         assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
         or assessment.test_runs.filter(result=TestResult.FAIL).exists()
@@ -1284,7 +1284,7 @@ def decide_exception(
     if actor.pk == exception.requested_by_id:
         raise ValidationError(gettext("The applicant may not decide his own exception."))
     if approve and exception.program_control.classification == RequirementClass.MCR:
-        raise ValidationError(gettext("An exception cannot suspend the RCM assessment."))
+        raise ValidationError(gettext("An exception cannot suspend the MCR assessment."))
     if approve and exception.valid_until < timezone.localdate():
         raise ValidationError(
             gettext("The validity of the exception has already ended; register a new request.")
@@ -1359,7 +1359,7 @@ def schedule_compliance_work() -> dict:
                 gettext_lazy("Expired exception: {value0}"),
                 value0=f"{exception.program_control.control.code}",
             ),
-            message=gettext_lazy("Control's back to demanding an evaluation."),
+            message=gettext_lazy("The control needs an assessment again."),
             link=assessment_list_url,
             severity=NotificationSeverity.WARNING,
         )
@@ -1431,7 +1431,7 @@ def schedule_compliance_work() -> dict:
             key=f"external-audit-diligence-due:{diligence.pk}:{occurrence}:{diligence.owner_id}",
             title=format_lazy(
                 "{}: {}",
-                gettext_lazy("Delayed diligence") if overdue else gettext_lazy("Diligence due soon"),
+                gettext_lazy("Overdue audit request") if overdue else gettext_lazy("Audit request due soon"),
                 diligence.reference,
             ),
             message=format_lazy(
@@ -1449,7 +1449,8 @@ def schedule_compliance_work() -> dict:
                     reviewer,
                     key=(f"external-audit-diligence-escalation:{diligence.pk}:{occurrence}:{reviewer.pk}"),
                     title=format_lazy(
-                        gettext_lazy("Delayed stage planning: {value0}"), value0=f"{diligence.reference}"
+                        gettext_lazy("Overdue audit request escalation: {value0}"),
+                        value0=f"{diligence.reference}",
                     ),
                     message=format_lazy(
                         gettext_lazy("The deadline has expired at {value0}."),
@@ -1518,7 +1519,7 @@ def schedule_compliance_work() -> dict:
                 key=f"compliance-finding-response:{finding.pk}:{occurrence}:{recipient.pk}",
                 title=format_lazy(
                     "{}: {}",
-                    gettext_lazy("Delayed response") if overdue else gettext_lazy("Next response deadline"),
+                    gettext_lazy("Overdue response") if overdue else gettext_lazy("Next response deadline"),
                     finding.source_label,
                 ),
                 message=format_lazy(
@@ -1536,7 +1537,8 @@ def schedule_compliance_work() -> dict:
                     reviewer,
                     key=f"compliance-finding-response-escalation:{finding.pk}:{occurrence}:{reviewer.pk}",
                     title=format_lazy(
-                        gettext_lazy("Delayed response schedule: {value0}"), value0=f"{finding.source_label}"
+                        gettext_lazy("Overdue response escalation: {value0}"),
+                        value0=f"{finding.source_label}",
                     ),
                     message=format_lazy(
                         gettext_lazy("The response deadline expired at {value0}."),
@@ -1568,7 +1570,7 @@ def schedule_compliance_work() -> dict:
             key=f"compliance-finding-action:{action.pk}:{occurrence}:{action.owner_id}",
             title=format_lazy(
                 "{}: {}",
-                gettext_lazy("Delayed Action") if overdue else gettext_lazy("Time limit for next action"),
+                gettext_lazy("Overdue action") if overdue else gettext_lazy("Next action deadline"),
                 action.finding.source_label,
             ),
             message=format_lazy(
@@ -1595,7 +1597,7 @@ def schedule_compliance_work() -> dict:
             assessment.executor,
             key=f"compliance-overdue:{assessment.pk}:{assessment.due_date}:{milestone}:{assessment.executor_id}",
             title=format_lazy(
-                gettext_lazy("Late evaluation: {value0}"),
+                gettext_lazy("Overdue assessment: {value0}"),
                 value0=f"{assessment.program_control.control.code}",
             ),
             message=format_lazy(

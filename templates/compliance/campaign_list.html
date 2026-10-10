@@ -6,10 +6,10 @@
 <header class="page-header">
   <div class="page-header-main">
     <h1 id="compliance-campaign-list-heading">{% translate "Campaigns" %}</h1>
-    <p class="page-header-description">{% translate "Full baseline or subset evaluations." %}</p>
+    <p class="page-header-description">{% translate "Assessments of the full baseline or a subset." %}</p>
   </div>
   <div class="page-header-actions">
-    {% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Choose the program that will be evaluated.") options=creation_options only %}
+    {% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Choose the program to assess.") options=creation_options only %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -30,7 +30,7 @@
       <tr>
         {% sort_header "name" _("Campaign") %}{% sort_header "program" _("Program") %}
         <th>{% translate "Baseline" %}</th>
-        {% sort_header "due" _("Time limit") "ui-cell-numeric" %}
+        {% sort_header "due" _("Deadline") "ui-cell-numeric" %}
         <th class="ui-cell-numeric">{% translate "Evaluations" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
@@ -43,7 +43,7 @@
         </td>
         <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
         <td data-label="{% translate "Baseline" %}">{% translate "Baseline" %} {{ item.baseline.revision }}</td>
-        <td data-label="{% translate "Time limit" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
+        <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
         <td data-label="{% translate "Evaluations" %}" class="ui-cell-numeric">{{ item.assessments.count }}</td>
         <td data-label="{% translate "Status" %}">{{ item.get_status_display }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" context "campaign" %}</span>{% endif %}</td>
       </tr>

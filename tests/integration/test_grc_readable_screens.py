@@ -56,7 +56,7 @@ def test_compliance_lists_label_their_cells(grc_case, client, tmp_path, settings
         ]
     )
     pages = {
-        "compliance:campaign-list": ("Program", "Time limit", "Evaluations", "Status"),
+        "compliance:campaign-list": ("Program", "Deadline", "Evaluations", "Status"),
         "compliance:program-list": ("Code", "Scope", "Baseline", "Actions"),
         "compliance:evidence-list": ("Program/control", "Integrity", "Visibility"),
     }
@@ -104,7 +104,7 @@ def test_external_audit_detail_tables_label_their_cells(grc_case, client):
     )
     html = _page(client, reader, reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]))
     assert html.count('class="ui-table-scroll operational-table"') == 3
-    assert _labelled(html, "Reference", "Owner", "Time limit", "Status", "Receipt", "Finding")
+    assert _labelled(html, "Reference", "Owner", "Deadline", "Status", "Receipt", "Finding")
 
 
 def test_risk_pages_label_cells_and_show_the_risk_code(grc_case, client):

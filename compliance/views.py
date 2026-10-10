@@ -660,7 +660,7 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         next_step = diligence_next_action(item)
         rows.append(
             {
-                "type": gettext("External Diligence"),
+                "type": gettext("External audit request"),
                 "title": item.title,
                 "reference": f"{item.engagement.reference} · {item.reference}",
                 "program": item.engagement.program,
@@ -689,12 +689,12 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
         "finding": gettext("findings"),
         "internal-finding": gettext("internal findings"),
         "external-finding": gettext("external findings"),
-        "external-diligence": gettext("external diligence"),
+        "external-diligence": gettext("external audit requests"),
     }
     deadline_labels = {
         "response-overdue": gettext("responses to overdue findings"),
         "remediation-overdue": gettext("Actions for overdue findings"),
-        "diligence-overdue": gettext("expired diligences"),
+        "diligence-overdue": gettext("overdue audit requests"),
     }
     applied_filters = [
         gettext("open"),
@@ -724,7 +724,7 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                 ("finding", gettext("All findings")),
                 ("internal-finding", gettext("Internal finding")),
                 ("external-finding", gettext("External finding")),
-                ("external-diligence", gettext("External Diligence")),
+                ("external-diligence", gettext("External audit request")),
             ],
             "deadline_choices": [
                 ("response-overdue", gettext("Overdue finding responses")),
@@ -1640,7 +1640,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
             ),
             choice_filter(
                 "deadline",
-                gettext("Time limit"),
+                gettext("Deadline"),
                 deadline,
                 [("overdue", gettext("Overdue")), ("next-30", gettext("Next 30 days"))],
                 empty_label=gettext("All deadlines"),
@@ -1756,7 +1756,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
         "compliance/form.html",
         {
             "form": form,
-            "title": gettext("Reevaluate control") if finding else gettext("New evaluation campaign"),
+            "title": gettext("Reevaluate control") if finding else gettext("New assessment campaign"),
             "finding": finding,
             "campaign_preparation": True,
             "planning_url": planning_url,
@@ -2064,10 +2064,10 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     queryset = apply_sort(queryset, request, ASSESSMENT_SORT_FIELDS)
     page = _page(request, queryset)
     focus_labels = {
-        "open": gettext("open evaluations of ongoing campaigns"),
-        "overdue": gettext("Overdue evaluations in running campaigns"),
-        "latest-approved": gettext("last evaluation approved by control"),
-        "mine": gettext("my open evaluations"),
+        "open": gettext("open assessments in running campaigns"),
+        "overdue": gettext("Overdue assessments in running campaigns"),
+        "latest-approved": gettext("last approved assessment per control"),
+        "mine": gettext("my open assessments"),
         "review": gettext("awaiting my review"),
     }
     for assessment in page:
@@ -2088,7 +2088,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
-                    ("mine", gettext("My open evaluations")),
+                    ("mine", gettext("My open assessments")),
                     ("review", gettext("Awaiting my review")),
                     ("open", gettext("Open in running campaigns")),
                     ("overdue", gettext("Overdue in running campaigns")),
@@ -2326,7 +2326,7 @@ def assessment_add_test(request: HttpRequest, pk) -> HttpResponse:
             messages.error(request, _error_message(exc))
         else:
             messages.success(
-                request, gettext("Test added to the evaluation. Register the result before submitting.")
+                request, gettext("Test added to the assessment. Record the result before submitting.")
             )
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
@@ -2510,7 +2510,7 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
                 next_assessment = review_queue_assessments(request.user).exclude(pk=assessment.pk).first()
                 if next_assessment:
                     return redirect("compliance:assessment-detail", pk=next_assessment.pk)
-                messages.info(request, gettext("No more evaluations awaiting your review."))
+                messages.info(request, gettext("No more assessments awaiting your review."))
                 return redirect(f"{reverse('compliance:assessment-list')}?focus=review")
             return redirect("compliance:assessment-detail", pk=assessment.pk)
     return assessment_detail(request, pk, review_form=form)
@@ -2550,7 +2550,7 @@ def assessment_withdraw(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, gettext("Evaluation withdrawn back to draft for adjustments."))
+        messages.success(request, gettext("Assessment withdrawn to draft for adjustments."))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
 
 
@@ -2843,7 +2843,9 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
         "compliance/form.html",
         {
             "form": form,
-            "title": format_lazy(gettext_lazy("New diligence · {value0}"), value0=f"{engagement.reference}"),
+            "title": format_lazy(
+                gettext_lazy("New audit request · {value0}"), value0=f"{engagement.reference}"
+            ),
             "cancel_url": reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]),
             "engagement": engagement,
         },
@@ -2932,7 +2934,7 @@ def external_audit_diligence_artifact_upload(request: HttpRequest, pk) -> HttpRe
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Document of the registered diligence."))
+            messages.success(request, gettext("Document of the recorded audit request."))
     else:
         messages.error(request, gettext("Please provide exactly a valid file or link."))
     return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
@@ -3073,7 +3075,7 @@ def external_audit_diligence_extension_request(request: HttpRequest, pk) -> Http
         "compliance/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Request extension of diligence"),
+            "title": gettext_lazy("Request a deadline extension"),
             "cancel_url": reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]),
             "diligence": diligence,
         },
@@ -3111,7 +3113,7 @@ def external_audit_diligence_close(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, gettext("Diligence terminated."))
+        messages.success(request, gettext("Audit request closed."))
     return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
 
 
@@ -3192,7 +3194,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
             ),
             choice_filter(
                 "deadline",
-                gettext("Time limit for reply"),
+                gettext("Reply deadline"),
                 deadline,
                 [("overdue", gettext("Overdue")), ("next-30", gettext("Next 30 days"))],
                 empty_label=gettext("All deadlines"),

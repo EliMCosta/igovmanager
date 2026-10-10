@@ -181,7 +181,7 @@ def _personal_task_candidates(
                 domain="estrategia",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state=gettext("Time limit expired") if item.is_overdue else item.get_status_display(),
+                state=gettext("Deadline passed") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:objective-detail", args=[item.pk]),
                 urgency=0 if item.is_overdue else 1,
                 due_date=item.target_date,
@@ -202,7 +202,7 @@ def _personal_task_candidates(
                 domain="decisoes",
                 title=f"{item.reference} · {item.title}",
                 unit=item.unit,
-                state=gettext("Time limit expired") if item.is_overdue else item.get_status_display(),
+                state=gettext("Deadline passed") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:decision-detail", args=[item.pk]),
                 urgency=0 if item.is_overdue else 2,
                 due_date=item.due_date,
@@ -316,7 +316,7 @@ def _personal_task_candidates(
                 domain="obrigacoes",
                 title=item.title,
                 unit=item.contract.unit,
-                state=gettext("Time limit expired") if item.is_overdue else item.get_status_display(),
+                state=gettext("Deadline passed") if item.is_overdue else item.get_status_display(),
                 url=reverse("management:contract-detail", args=[item.contract_id]),
                 urgency=0 if item.is_overdue else 2,
                 due_date=item.due_date,
@@ -444,7 +444,7 @@ def _personal_task_candidates(
                     gettext_lazy("Action plan · {value0}"), value0=f"{item.supplier.legal_name}"
                 ),
                 unit=item.unit,
-                state=gettext("Time limit expired") if item.action_due < today else gettext("Next deadline"),
+                state=gettext("Deadline passed") if item.action_due < today else gettext("Next deadline"),
                 url=reverse("management:supplier-evaluation-detail", args=[item.pk]),
                 urgency=0 if item.action_due < today else 2,
                 due_date=item.action_due,
@@ -466,18 +466,18 @@ def _personal_task_candidates(
                     identity=item.pk,
                     domain="conformidade",
                     title=format_lazy(
-                        gettext_lazy("Diligence · {value0} — {value1}"),
+                        gettext_lazy("Audit request · {value0} — {value1}"),
                         value0=f"{item.reference}",
                         value1=f"{item.title}",
                     ),
                     unit=item.engagement.program.unit,
-                    state=gettext("Time limit expired") if item.overdue else item.get_status_display(),
+                    state=gettext("Deadline passed") if item.overdue else item.get_status_display(),
                     url=reverse("compliance:external-audit-diligence-detail", args=[item.pk]),
                     urgency=0 if item.overdue else 1 if item.response_due_date <= horizon else 2,
                     due_date=item.response_due_date,
                     assignees=[user.pk],
                     kind="followup",
-                    type_label=gettext("External Diligence"),
+                    type_label=gettext("External audit request"),
                 )
             )
         for item in records.get("actions", []):
@@ -491,7 +491,7 @@ def _personal_task_candidates(
                     domain="conformidade",
                     title=format_lazy(gettext_lazy("Action · {value0}"), value0=f"{item.title}"),
                     unit=item.finding.program.unit,
-                    state=gettext("Time limit expired") if item.overdue else item.get_status_display(),
+                    state=gettext("Deadline passed") if item.overdue else item.get_status_display(),
                     url=reverse("compliance:finding-detail", args=[item.finding_id]),
                     urgency=0 if item.overdue else 1 if item.due_date <= horizon else 2,
                     due_date=item.due_date,
@@ -525,7 +525,7 @@ def _personal_task_candidates(
                         gettext_lazy("Assessment · {value0}"), value0=f"{item.program_control.control.code}"
                     ),
                     unit=item.campaign.program.unit,
-                    state=gettext("Time limit expired") if item.overdue else item.get_state_display(),
+                    state=gettext("Deadline passed") if item.overdue else item.get_state_display(),
                     url=reverse("compliance:assessment-detail", args=[item.pk]),
                     urgency=0 if item.overdue else 2,
                     due_date=item.due_date,
@@ -771,7 +771,7 @@ def _workflow_task_candidates(
             state = (
                 gettext("Fix and resend")
                 if item.status == ChangeStatus.RETURNED
-                else gettext("Evaluate impact and send")
+                else gettext("Assess impact and submit")
             )
             urgency = 0 if item.status == ChangeStatus.RETURNED else 2
         append(

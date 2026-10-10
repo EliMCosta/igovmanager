@@ -27,7 +27,7 @@
         <th>{% translate "Company" %}</th>
         <th>{% translate "Program" %}</th>
         <th class="ui-cell-numeric">{% translate "Received" %}</th>
-        <th class="ui-cell-numeric">{% translate "Time limit for reply" %}</th>
+        <th class="ui-cell-numeric">{% translate "Reply deadline" %}</th>
         <th class="ui-cell-numeric">{% translate "Finding" %}</th>
       </tr>
     </thead>
@@ -43,7 +43,7 @@
   <td data-label="{% translate "Company" %}">{{ item.issuer }}</td>
   <td data-label="{% translate "Program" %}">{{ item.program.code }}</td>
   <td data-label="{% translate "Received" %}" class="ui-cell-numeric">{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td>
-  <td data-label="{% translate "Time limit for reply" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
+  <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>
   <td data-label="{% translate "Finding" %}" class="ui-cell-numeric">{{ item.findings.count }}</td>
 </tr>
 {% empty %}

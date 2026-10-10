@@ -117,7 +117,7 @@ test("three personas correct, return, and approve compliance assessments", async
   const url = `/manage/management/compliance/assessments/${assessment.id}/`;
 
   async function execute(notes) {
-    await page.getByRole("link", { name: "Execute evaluation", exact: true }).click();
+    await page.getByRole("link", { name: "Perform assessment", exact: true }).click();
     await page.locator('#id_result').selectOption("NAO_CONFORME");
     await page.locator('[name="actual_maturity"][value="1"]').check();
     await page.locator('#id_justification').fill(notes);

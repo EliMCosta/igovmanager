@@ -359,7 +359,7 @@ class ContractObligation(TimeStampedUUIDModel):
         limit_choices_to={"kind": ReferenceValueKind.OBLIGATION_FREQUENCY},
         verbose_name=gettext_lazy("Frequency"),
     )
-    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
     status = models.CharField(
         max_length=16,
         choices=ObligationStatus.choices,
@@ -997,7 +997,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
     )
     findings = models.TextField(blank=True, verbose_name=gettext_lazy("Findings"))
     corrective_actions = models.TextField(blank=True, verbose_name=gettext_lazy("Remedial actions"))
-    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for actions"))
+    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Action deadline"))
     closed_at = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1037,11 +1037,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
             raise ValidationError({"occurred_on": gettext("Execution cannot be on a future date.")})
         if self.action_due and self.occurred_on and self.action_due < self.occurred_on:
             raise ValidationError(
-                {
-                    "action_due": gettext(
-                        "The time limit for corrective actions shall not precede implementation."
-                    )
-                }
+                {"action_due": gettext("The corrective action deadline cannot precede the implementation.")}
             )
         if self.outcome not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED} and not self.occurred_on:
             raise ValidationError({"occurred_on": gettext("Report the date the exercise was carried out.")})
@@ -1114,7 +1110,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
     )
     findings = models.TextField(verbose_name=gettext_lazy("Findings"))
     action_plan = models.TextField(blank=True, verbose_name=gettext_lazy("Improvement plan"))
-    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for actions"))
+    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Action deadline"))
     state = models.CharField(
         max_length=12,
         choices=EvaluationState.choices,

@@ -706,7 +706,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         InstitutionalObjectiveVersion,
         on_delete=models.CASCADE,
         related_name="indicator_targets",
-        verbose_name=gettext_lazy("Institutional objective version"),
+        verbose_name=gettext_lazy("Organizational objective version"),
     )
     indicator = models.ForeignKey(
         "PerformanceIndicator",

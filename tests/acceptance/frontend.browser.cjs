@@ -245,7 +245,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await expect(page.getByRole('link', { name: 'New Project Item', exact: true })).toBeVisible();
       await page.locator('.filter-toggle').click();
       await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
-      await page.getByLabel('Time limit up to').fill('2026-10-01');
+      await page.getByLabel('Deadline up to').fill('2026-10-01');
       await page.getByLabel('Show cancelled').check();
       await expect(page.locator('[data-filter-count]')).toHaveText('3');
       await page.locator('.filter-toggle').click();

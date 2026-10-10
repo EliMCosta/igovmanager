@@ -11,7 +11,7 @@
 </header>
 <section class="panel mb-4">
   <h2>{% translate "Responsibility and review" %}</h2>
-  <p>{% translate "Create a managed copy of this process and its activities and tasks. Existing reference ancestors in the unit are reused. Institutional approval and measurement targets are recorded in the managed process." %}</p>
+  <p>{% translate "Create a managed copy of this process and its activities and tasks. Existing reference ancestors in the unit are reused. The organization's approval and measurement targets are recorded in the managed process." %}</p>
 <form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" %}
 <div class="flex gap-4 mt-4">
   <button class="ui-button ui-button-primary">{% translate "Adopt process" %}</button><a href="{% scope_link %}{% url 'management:process-reference-detail' entry.key %}{% endscope_link %}">{% translate "Cancel" %}</a>

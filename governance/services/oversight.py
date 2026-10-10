@@ -170,9 +170,9 @@ def _overlapping_changes(
 def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment:
     change = ChangeAssessment.objects.select_for_update(of=("self",)).get(pk=change.pk)
     if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
-        raise ValidationError(gettext("Only an editable change can be evaluated."))
+        raise ValidationError(gettext("Only an editable change can be assessed."))
     if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
-        raise ValidationError(gettext("The user cannot evaluate changes in this scope."))
+        raise ValidationError(gettext("You cannot assess changes in this scope."))
     validate_reviewer(
         reviewer,
         roles=CHANGE_REVIEW_ROLES,
@@ -318,7 +318,7 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
         .get(pk=change.pk)
     )
     if change.status != ChangeStatus.ASSESSED:
-        raise ValidationError(gettext("Only a evaluated change can be made."))
+        raise ValidationError(gettext("Only an assessed change can be implemented."))
     _require_action(actor, CHANGE_REVIEW_ROLES, "approve", change.unit_id)
     require_assigned_reviewer(
         change.decision_reviewer,
@@ -426,7 +426,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
         .get(pk=change.pk)
     )
     if change.status != ChangeStatus.ASSESSED:
-        raise ValidationError(gettext("Only an evaluated change can be returned."))
+        raise ValidationError(gettext("Only an assessed change can be returned."))
     _require_action(actor, CHANGE_REVIEW_ROLES, "review", change.unit_id)
     require_assigned_reviewer(
         change.decision_reviewer,

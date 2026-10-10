@@ -197,7 +197,7 @@ ITEMS = {
     "risks": NavigationItem("risks", gettext_lazy("Risks"), "management:risk-list", "grc", icon="risk"),
     "indicators": NavigationItem(
         "indicators",
-        gettext_lazy("Indicators and IMR"),
+        gettext_lazy("Indicators and SLAs"),
         "management:indicator-list",
         "management",
         icon="indicator",

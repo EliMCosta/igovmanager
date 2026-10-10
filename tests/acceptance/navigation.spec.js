@@ -343,7 +343,7 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
     await expectNoDocumentOverflow(page);
     if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
     await expect(page.getByLabel("Type", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Time limit")).toBeVisible();
+    await expect(page.getByLabel("Deadline", { exact: true })).toBeVisible();
   }
 
   const inventory = await page.goto(

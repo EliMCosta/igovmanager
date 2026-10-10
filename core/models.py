@@ -213,7 +213,7 @@ class CapabilityCode(models.TextChoices):
     COMPLIANCE_VIEW = "compliance.access", gettext_lazy("Access compliance")
     COMPLIANCE_ASSURANCE_READ = "compliance.assurance.read", gettext_lazy("Consult evidence of compliance")
     COMPLIANCE_PROGRAMS_MANAGE = "compliance.programs.manage", gettext_lazy("Manage programs and baselines")
-    COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", gettext_lazy("Review programs and evaluations")
+    COMPLIANCE_PROGRAMS_REVIEW = "compliance.programs.review", gettext_lazy("Review programs and assessments")
     COMPLIANCE_EXTERNAL_AUDIT_MANAGE = (
         "compliance.external-audits.manage",
         gettext_lazy("Manage external audits"),
@@ -378,7 +378,7 @@ CAPABILITY_METADATA = {
     CapabilityCode.INDICATORS_REVIEW: (CapabilityCategory.GOVERNANCE, gettext_lazy("Review measurements.")),
     CapabilityCode.CHANGES_MANAGE: (
         CapabilityCategory.GOVERNANCE,
-        gettext_lazy("Register and evaluate changes."),
+        gettext_lazy("Record and assess changes."),
     ),
     CapabilityCode.CHANGES_REVIEW: (
         CapabilityCategory.GOVERNANCE,
@@ -434,7 +434,7 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE: (
         CapabilityCategory.COMPLIANCE,
-        gettext_lazy("Register external audits, diligence and reports."),
+        gettext_lazy("Record external audits, audit requests and reports."),
     ),
     CapabilityCode.COMPLIANCE_FINDINGS_MANAGE: (
         CapabilityCategory.COMPLIANCE,
@@ -1684,7 +1684,7 @@ class GovernanceSettings(ImmutableIdentityModel):
         max_length=255, default=gettext_lazy("Organization"), verbose_name=gettext_lazy("Organization name")
     )
     institutional_description = models.TextField(
-        blank=True, verbose_name=gettext_lazy("Institutional description")
+        blank=True, verbose_name=gettext_lazy("Organizational description")
     )
     access_to_information_url = models.URLField(
         blank=True,
@@ -1737,9 +1737,7 @@ class GovernanceSettings(ImmutableIdentityModel):
 
         validate_organization_settings(self)
         if self.urgent_renewal_days > self.start_renewal_days:
-            raise ValidationError(
-                gettext("The urgent time limit shall be less than or equal to the recommended start.")
-            )
+            raise ValidationError(gettext("The urgent deadline must be on or before the recommended start."))
         if not isinstance(self.alert_days, list) or not all(
             isinstance(value, int) and value > 0 for value in self.alert_days
         ):

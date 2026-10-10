@@ -26,7 +26,7 @@
   <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
     <article class="metric-card compact{% if compliance_dashboard.overdue_count %} metric-attention{% endif %} h-full">
       <div class="metric-card-top">
-        <span>{% translate "Overdue evaluations" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span>
+        <span>{% translate "Overdue assessments" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span>
       </div>
       {% module_link compliance_dashboard.urls.overdue_assessments %}<a class="metric-value-link" href="{% scope_link %}{{ compliance_dashboard.urls.overdue_assessments }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.overdue_count %}View the {{ value0 }} overdue assessments in active campaigns{% endblocktranslate %}">{{ compliance_dashboard.overdue_count }}</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.without_tests %}<a href="{% scope_link %}{{ compliance_dashboard.urls.without_tests }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.controls_without_tests %}View the {{ value0 }} controls without a registered test{% endblocktranslate %}">{{ compliance_dashboard.controls_without_tests }} {% translate "controls without registered test" %}</a>{% endmodule_link %}</small>
     </article>
@@ -52,7 +52,7 @@
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 2xl:col-span-6">
     <section class="panel h-full">
-      <h2 class="text-base" id="dashboard-rcm-dsr-heading">{% translate "Results by RCM/DSR" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
+      <h2 class="text-base" id="dashboard-rcm-dsr-heading">{% translate "Results by MCR/DSR" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
       </h2>
       <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table" aria-labelledby="dashboard-rcm-dsr-heading">
@@ -164,7 +164,7 @@
             <tr>
               <th>{% translate "Control" %}</th>
               <th>{% translate "Program" %}</th>
-              <th>{% translate "Time limit" %}</th>
+              <th>{% translate "Deadline" %}</th>
               <th>{% translate "Status" %}</th>
             </tr>
           </thead>
@@ -175,12 +175,12 @@
                 {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Program" %}">{{ item.campaign.program.code }}</td>
-              <td data-label="{% translate "Time limit" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
+              <td data-label="{% translate "Deadline" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
               <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
             </tr>
             {% empty %}
             <tr>
-              <td class="py-6 text-center text-muted" colspan="4">{% translate "No evaluation assigned." %}</td>
+              <td class="py-6 text-center text-muted" colspan="4">{% translate "No assessment assigned." %}</td>
             </tr>
             {% endfor %}
           </tbody>

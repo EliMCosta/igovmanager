@@ -662,7 +662,7 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
                 and self.classification != RequirementClass.MCR
             ):
                 raise ValidationError(
-                    {"classification": gettext("External obligations included in the baseline shall be RCM.")}
+                    {"classification": gettext("External obligations included in the baseline must be MCR.")}
                 )
             if self.source_revision.state != "APPROVED":
                 raise ValidationError({"source_revision": gettext("Select a approved normative review.")})
@@ -1069,7 +1069,7 @@ class ControlException(TimeStampedUUIDModel):
             raise ValidationError(
                 {
                     "program_control": gettext(
-                        "An exception cannot suspend the evaluation of RCM. Register and test the alternative implementation of the control."
+                        "An exception cannot suspend the assessment of an MCR. Record and test the alternative implementation of the control."
                     )
                 }
             )
@@ -1143,7 +1143,7 @@ class AssessmentCampaign(TimeStampedUUIDModel):
     )
     name = models.CharField(max_length=240, verbose_name=gettext_lazy("Name"))
     starts_on = models.DateField(verbose_name=gettext_lazy("Start of campaign"))
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     status = models.CharField(
         max_length=12,
         choices=CampaignStatus.choices,
@@ -1246,7 +1246,7 @@ class ControlAssessment(TimeStampedUUIDModel):
         related_name="review_control_assessments",
         verbose_name=gettext_lazy("Reviewer"),
     )
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     state = models.CharField(
         max_length=16,
         choices=AssessmentState.choices,
@@ -1560,14 +1560,14 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         if self.kind == EvidenceKind.LINK and self.file:
             raise ValidationError({"file": gettext("Link evidence cannot contain a file.")})
         if self.assessment_id and self.assessment.campaign.program_id != self.program_id:
-            raise ValidationError({"assessment": gettext("The evaluation must belong to the same program.")})
+            raise ValidationError({"assessment": gettext("The assessment must belong to the same program.")})
         if self.test_execution_id and self.test_execution.assessment_id != self.assessment_id:
             raise ValidationError(
                 {"test_execution": gettext("The test must belong to the selected assessment.")}
             )
         if self.assessment_id and self.finding_action_id:
             raise ValidationError(
-                gettext("The evidence must belong to an evaluation or action, not to both.")
+                gettext("The evidence must belong to an assessment or an action, not both.")
             )
         if self.finding_action_id and self.finding_action.finding.program_id != self.program_id:
             raise ValidationError({"finding_action": gettext("Action must belong to the same program.")})
@@ -1589,7 +1589,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
             )
         if self.supersedes_id and bool(self.assessment_id) != bool(self.supersedes.assessment_id):
             raise ValidationError(
-                {"supersedes": (gettext("Evidence of evaluation and action cannot succeed each other."))}
+                {"supersedes": (gettext("Assessment and action evidence cannot supersede each other."))}
             )
         if (
             self.supersedes_id
@@ -1620,7 +1620,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError(
-                    gettext("Evidence of evaluation submitted or approved may not be deleted.")
+                    gettext("Evidence of a submitted or approved assessment cannot be deleted.")
                 )
             if campaign_status != CampaignStatus.ACTIVE:
                 raise ValidationError(gettext("End of campaign evidence cannot be deleted."))
@@ -1641,7 +1641,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError(
-                    gettext("Evidence may not be attached to the evaluation submitted or approved.")
+                    gettext("Evidence cannot be attached to a submitted or approved assessment.")
                 )
             if campaign_status != CampaignStatus.ACTIVE:
                 raise ValidationError(gettext("Evidence cannot be attached to the closed campaign."))
@@ -1664,7 +1664,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 }
             ):
                 raise ValidationError(
-                    gettext("Evidence of evaluation submitted or approved is unchangeable.")
+                    gettext("Evidence of a submitted or approved assessment cannot be changed.")
                 )
             if previous and previous.assessment_id:
                 campaign_status = AssessmentCampaign.objects.values_list("status", flat=True).get(
@@ -1791,8 +1791,8 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
 
     class Meta:
-        verbose_name = gettext_lazy("External audit diligence")
-        verbose_name_plural = gettext_lazy("External audit diligences")
+        verbose_name = gettext_lazy("External audit request")
+        verbose_name_plural = gettext_lazy("External audit requests")
         ordering = ["status", "response_due_date", "reference"]
         constraints = [
             models.UniqueConstraint(
@@ -1814,7 +1814,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         if self.received_on and self.engagement_id:
             if self.received_on < self.engagement.starts_on:
                 raise ValidationError(
-                    {"received_on": gettext("The diligence shall not precede the beginning of the audit.")}
+                    {"received_on": gettext("The audit request cannot precede the start of the audit.")}
                 )
         if self.response_due_date and self.received_on:
             if self.response_due_date < self.received_on:
@@ -1823,7 +1823,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                 )
         if self.owner_id:
             if not self.owner.is_active:
-                raise ValidationError({"owner": gettext("The diligence owner must be active.")})
+                raise ValidationError({"owner": gettext("The audit request owner must be active.")})
             if not has_action_capability(
                 self.owner,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
@@ -1833,7 +1833,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                 raise ValidationError(
                     {
                         "owner": gettext(
-                            "The person responsible for the diligence does not act within the scope of the program."
+                            "The person responsible for the audit request does not act within the program's scope."
                         )
                     }
                 )
@@ -1851,7 +1851,7 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
             if previous and any(
                 getattr(previous, field) != getattr(self, field) for field in immutable_fields
             ):
-                raise ValidationError(gettext("The original diligence request cannot be changed."))
+                raise ValidationError(gettext("The original audit request cannot be changed."))
         super().save(*args, **kwargs)
 
     @property
@@ -1886,7 +1886,7 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
         related_name="artifacts",
-        verbose_name=gettext_lazy("Diligence"),
+        verbose_name=gettext_lazy("Audit request"),
     )
     direction = models.CharField(
         max_length=12,
@@ -1918,8 +1918,8 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
     )
 
     class Meta:
-        verbose_name = gettext_lazy("External audit diligence artifact")
-        verbose_name_plural = gettext_lazy("External audit diligence artifacts")
+        verbose_name = gettext_lazy("External audit request artifact")
+        verbose_name_plural = gettext_lazy("External audit request artifacts")
         ordering = ["direction", "created_at"]
 
     def clean(self) -> None:
@@ -1935,7 +1935,7 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Diligence documents cannot be deleted."))
+        raise ValidationError(gettext("Audit request documents cannot be deleted."))
 
 
 class DiligenceResponseStatus(models.TextChoices):
@@ -1953,7 +1953,7 @@ class ExternalAuditDiligenceResponse(BusinessVersionMixin, TimeStampedUUIDModel)
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
         related_name="responses",
-        verbose_name=gettext_lazy("Diligence"),
+        verbose_name=gettext_lazy("Audit request"),
     )
     revision = models.PositiveIntegerField(verbose_name=gettext_lazy("Revision"))
     response_text = models.TextField(verbose_name=gettext_lazy("Response text"))
@@ -1990,8 +1990,8 @@ class ExternalAuditDiligenceResponse(BusinessVersionMixin, TimeStampedUUIDModel)
     )
 
     class Meta:
-        verbose_name = gettext_lazy("External audit diligence response")
-        verbose_name_plural = gettext_lazy("External audit diligence responses")
+        verbose_name = gettext_lazy("External audit request response")
+        verbose_name_plural = gettext_lazy("External audit request responses")
         ordering = ["-revision"]
         constraints = [
             models.UniqueConstraint(
@@ -2030,7 +2030,7 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
         related_name="deadline_extensions",
-        verbose_name=gettext_lazy("Diligence"),
+        verbose_name=gettext_lazy("Audit request"),
     )
     previous_due_date = models.DateField(verbose_name=gettext_lazy("Previous due date"))
     requested_due_date = models.DateField(verbose_name=gettext_lazy("Requested due date"))
@@ -2059,8 +2059,8 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
     decision_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Decision notes"))
 
     class Meta:
-        verbose_name = gettext_lazy("External audit diligence extension")
-        verbose_name_plural = gettext_lazy("External audit diligence extensions")
+        verbose_name = gettext_lazy("Audit request deadline extension")
+        verbose_name_plural = gettext_lazy("Audit request deadline extensions")
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -2312,7 +2312,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
         if self.assessment_id:
             if self.assessment.campaign.program_id != self.program_id:
                 raise ValidationError(
-                    {"assessment": gettext("The evaluation must belong to the same program.")}
+                    {"assessment": gettext("The assessment must belong to the same program.")}
                 )
             if self.response_due_date:
                 raise ValidationError(
@@ -2473,7 +2473,7 @@ class FindingAction(TimeStampedUUIDModel):
         related_name="assigned_finding_actions",
         verbose_name=gettext_lazy("Owner"),
     )
-    due_date = models.DateField(verbose_name=gettext_lazy("Time limit"))
+    due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     status = models.CharField(
         max_length=16,
         choices=FindingActionStatus.choices,
@@ -2623,7 +2623,7 @@ class FindingResponse(BusinessVersionMixin, TimeStampedUUIDModel):
 
 
 class FindingDeadlineKind(models.TextChoices):
-    RESPONSE = "RESPONSE", gettext_lazy("Time limit for reply")
+    RESPONSE = "RESPONSE", gettext_lazy("Reply deadline")
     REMEDIATION = "REMEDIATION", gettext_lazy("Deadline for action")
 
 

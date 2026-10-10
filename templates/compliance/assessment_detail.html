@@ -7,11 +7,11 @@
     <h1>{{ assessment.program_control.control.code }} — {{ assessment.program_control.control.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment.get_state_display }}</span>
-      <span class="ui-chip">{% translate "Time limit" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
+      <span class="ui-chip">{% translate "Deadline" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>
     </div>
   </div>
   <div class="page-header-actions">{% audit_history_link assessment %}
-    {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% translate "Execute evaluation" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' assessment.pk %}{% endscope_link %}">{% translate "Perform assessment" %}</a>{% endmodule_link %}{% endif %}
     {% if assessment.state == 'APROVADA' and can_export %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -64,14 +64,14 @@
       {% for risk in assessment.risks.all %}
       <p>{{ risk.code }} — {{ risk.title }}</p>
       {% empty %}
-      <p>{% translate "No linked risk. If any test fails, link at least one risk when performing the evaluation." %}</p>
+      <p>{% translate "No linked risk. If a test fails, link at least one risk when performing the assessment." %}</p>
       {% endfor %}
       <p>{% translate "Control owner:" %} {{ assessment.program_control.owner|person_label }}{% translate ". Responsible for acknowledging and resolving internal findings." %}</p>
       <h2 class="text-base" id="assessment-tests">{% translate "Tests" %}</h2>
 {% if can_add_test %}
 <details class="mb-4">
-  <summary>{% translate "Adjust testing of this evaluation" %}</summary>
-  <p class="text-sm text-muted">{% translate "Tests are prepared before the campaign. Use this setting only to fix an already created evaluation." %}</p>
+  <summary>{% translate "Adjust this assessment's tests" %}</summary>
+  <p class="text-sm text-muted">{% translate "Tests are prepared before the campaign. Use this only to fix an assessment that already exists." %}</p>
 {% if test_form.fields.test.queryset.exists %}{% module_link "compliance:assessment-add-test" hide %}<form class="mb-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-add-test' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=test_form %}<button class="ui-button ui-button-secondary">{% translate "Add Test" %}</button></form>{% endmodule_link %}{% else %}
 <p>{% translate "There are no new active tests available. The program manager can register tests for this control." %}</p>
 {% endif %}
@@ -114,14 +114,14 @@
     </div>
 {% if can_execute and assessment.state != 'SUBMETIDA' %}{% module_link "compliance:assessment-submit" hide %}<form class="panel mt-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-submit' assessment.pk %}{% endscope_link %}">{% csrf_token %}
 <h2 class="text-base">{% translate "Commit" %}</h2>
-<p>{% translate "After submitting, the evaluation will proceed for conformity review of the 2nd line." %}</p>
+<p>{% translate "After you submit it, the assessment goes to the second line's conformity review." %}</p>
 {% if submission_blocked %}
 <p id="submission-blocked" role="status">{% translate "Resolve the items listed under Next action before submitting." %}</p>
 {% endif %}<button class="ui-button ui-button-primary" {% if submission_blocked %}disabled aria-describedby="submission-blocked"{% endif %}>{% translate "Submit evaluation" %}</button></form>{% endmodule_link %}{% endif %}
 {% if can_withdraw %}{% module_link "compliance:assessment-withdraw" hide %}<form class="panel mt-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-withdraw' assessment.pk %}{% endscope_link %}">{% csrf_token %}
 <h2 class="text-base">{% translate "Withdraw from review" %}</h2>
-<p>{% translate "Pull this evaluation back to make adjustments instead of waiting for the reviewer." %}</p>
-<textarea class="ui-input mb-2" name="reason" required placeholder="{% translate "Reason for withdrawal" %}" aria-label="{% translate "Reason for withdrawal" %}"></textarea><button class="ui-button ui-button-secondary" data-confirm="{% translate "Confirm withdrawing this evaluation from review?" %}">{% translate "Withdraw" %}</button></form>{% endmodule_link %}{% endif %}
+<p>{% translate "Pull this assessment back to adjust it instead of waiting for the reviewer." %}</p>
+<textarea class="ui-input mb-2" name="reason" required placeholder="{% translate "Reason for withdrawal" %}" aria-label="{% translate "Reason for withdrawal" %}"></textarea><button class="ui-button ui-button-secondary" data-confirm="{% translate "Withdraw this assessment from review?" %}">{% translate "Withdraw" %}</button></form>{% endmodule_link %}{% endif %}
 {% if can_review and assessment.state == 'SUBMETIDA' %}
 <div class="panel mt-4">
   <h2 class="text-base">{% translate "2nd Line Compliance Review" %}</h2>

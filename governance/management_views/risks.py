@@ -479,7 +479,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 else gettext("Risk saved."),
             )
             if assessment:
-                messages.success(request, gettext("Risk linked to the evaluation."))
+                messages.success(request, gettext("Risk linked to the assessment."))
                 return redirect("compliance:assessment-execute", pk=assessment.pk)
             return redirect("management:risk-detail", pk=item.pk)
     risk_planning = planning or coverage(planning_risk, request.user)
@@ -497,8 +497,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 ).format(value0=f"{finding.display_title}")
                 if finding
                 else gettext(
-                    "Risk originated from a failed test. When saving, it will be linked to the "
-                    "evaluation and you will return to it automatically."
+                    "Risk from a failed test. Saving links it to the assessment and takes you back to it."
                 )
                 if assessment
                 else gettext("Record the risk assessment and treatment.")

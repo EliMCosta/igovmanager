@@ -39,7 +39,7 @@ class ArchitectureRecord(ValidatedRecord):
 
 class ArchitectureElement(ArchitectureRecord):
     class Kind(models.TextChoices):
-        CAPABILITY = "CAPABILITY", _("Institutional capability")
+        CAPABILITY = "CAPABILITY", _("Organizational capability")
         PROCESS = "PROCESS", _("Business process")
         PUBLIC_SERVICE = "PUBLIC_SERVICE", _("Public service (Service Charter)")
         DATA = "DATA", _("Data entity or dataset")
@@ -117,7 +117,7 @@ class ArchitectureElement(ArchitectureRecord):
                     {field: _("Select exactly the canonical identity required by this element type.")}
                 )
         if self.capability_id and self.capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY:
-            raise ValidationError(_("Select an institutional capability reference."))
+            raise ValidationError(_("Select an organizational capability reference."))
         if self.resource_id and self.resource.unit_id and self.resource.unit_id != self.unit_id:
             raise ValidationError(_("The catalog resource belongs to another unit."))
         if self.value_stream_id and self.value_stream.unit_id != self.unit_id:

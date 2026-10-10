@@ -281,7 +281,7 @@ PROVIDERS = (
     ),
     SearchProvider(
         "diligences",
-        gettext_lazy("Diligences"),
+        gettext_lazy("Audit requests"),
         "compliance-external-audits",
         ("compliance", "external-audit-engagement-list"),
         _diligences,

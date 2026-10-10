@@ -241,7 +241,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         decimal_places=2,
         default=Decimal("100.00"),
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
-        verbose_name=gettext_lazy("Weight in IMR (%)"),
+        verbose_name=gettext_lazy("Weight in the SLA (%)"),
     )
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     definition_hash = models.CharField(

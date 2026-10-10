@@ -552,7 +552,7 @@ def test_audit_followups_distinguish_review_send_and_close(client, user_factory)
     assert detail.context["next_action"]["step"] == 4
     send_diligence_response(response, reviewer, delivery_reference="PROTO-001")
     page = client.get(url)
-    assert "Confirm receipt and terminate diligence" in without_analysis_html(page.content.decode())
+    assert "Confirm receipt and close the audit request" in without_analysis_html(page.content.decode())
     assert page.context["closure_issues"]
 
 

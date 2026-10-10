@@ -16,7 +16,7 @@
   <div class="page-header-actions">{% audit_history_link engagement %}
   {% if can_manage %}
     {% if engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" hide %}<a class="ui-button ui-button-primary"
-        href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "Register diligence" %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"
+        href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "Record audit request" %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'REPORT_RECEIVED' or engagement.status == 'IN_PROGRESS' %}{% module_link "compliance:external-audit-engagement-close" hide %}<details class="workflow-action" data-secondary-action>
         <summary class="ui-button ui-button-secondary">{% translate "Close audit" %}</summary>
         <form method="post"
@@ -44,7 +44,7 @@
         <th>{% translate "Registration" context "record" %}</th>
         <th>{% translate "Next action" %}</th>
         <th>{% translate "Owner" %}</th>
-        <th>{% translate "Time limit" %}</th>
+        <th>{% translate "Deadline" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -55,7 +55,7 @@
     {% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.action }}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Owner" %}">{{ item.responsible|default:_("Not allocated") }}</td>
-  <td data-label="{% translate "Time limit" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}</td>
+  <td data-label="{% translate "Deadline" %}">{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}</td>
 </tr>
 {% empty %}
 <tr>
@@ -113,8 +113,8 @@
 </div>
 <section class="panel mb-4">
   <div class="panel-heading">
-    <h2 class="text-base">{% translate "Pre-issue diligences" %}</h2>
-    {% if can_manage and engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" %}<a href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "New diligence" %}</a>{% endmodule_link %}{% endif %}
+    <h2 class="text-base">{% translate "Pre-issue audit requests" %}</h2>
+    {% if can_manage and engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" %}<a href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "New audit request" %}</a>{% endmodule_link %}{% endif %}
   </div>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
@@ -123,7 +123,7 @@
           <th>{% translate "Reference" %}</th>
           <th>{% translate "Request" %}</th>
           <th>{% translate "Owner" %}</th>
-          <th>{% translate "Time limit" %}</th>
+          <th>{% translate "Deadline" %}</th>
           <th>{% translate "Status" %}</th>
         </tr>
       </thead>
@@ -135,14 +135,14 @@
         {% module_link "compliance:external-audit-diligence-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:external-audit-diligence-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
       </td>
       <td data-label="{% translate "Owner" %}">{{ item.owner|person_label }}</td>
-      <td data-label="{% translate "Time limit" %}">
+      <td data-label="{% translate "Deadline" %}">
         {% if item.overdue %}<span class="text-danger">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}
       </td>
       <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
     </tr>
     {% empty %}
     <tr>
-      <td colspan="5">{% translate "No registered diligences." %}</td>
+      <td colspan="5">{% translate "No audit requests recorded." %}</td>
     </tr>
     {% endfor %}
   </tbody></table></div>

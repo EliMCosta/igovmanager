@@ -648,7 +648,7 @@ def test_cycle_list_keeps_organization_cycles_and_follows_the_selected_unit(
     [row] = response.context["cycles"]
     assert {own.pk, other.pk} <= {plan.pk for plan in row.plan_rows}
     body = without_analysis_html(response.content.decode())
-    assert "Institutional" in body
+    assert "Organization-wide" in body
     assert "Institutional context" not in body
     scoped = client.get(
         reverse("management:planning-list"), {"scope_unit": str(unit.pk), "scope_mode": "own"}

@@ -7,7 +7,7 @@
         <th>{{ origin_heading }}</th>
         {% sort_header "severity" _("Finding") %}
         <th>{% translate "Owner" %}</th>
-        {% if show_response_due %}{% sort_header "response_due" _("Time limit for reply") "ui-cell-numeric" %}{% endif %}
+        {% if show_response_due %}{% sort_header "response_due" _("Reply deadline") "ui-cell-numeric" %}{% endif %}
         <th class="ui-cell-numeric">{% translate "Deadline for action" %}</th>
         <th>{% translate "Actions" %}</th>
         <th>{% translate "Risk recording" %}</th>
@@ -22,7 +22,7 @@
           </td>
           <td data-label="{% translate "Owner" %}">{{ item.owner|person_label|default:_("Not allocated") }}</td>
           {% if show_response_due %}
-          <td data-label="{% translate "Time limit for reply" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
+          <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}
           </td>
           {% endif %}
           <td data-label="{% translate "Deadline for action" %}" class="ui-cell-numeric">{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}

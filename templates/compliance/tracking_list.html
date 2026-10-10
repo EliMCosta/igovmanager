@@ -31,7 +31,7 @@
   {% endif %}
 </section>
 
-<form method="get" action="{% url 'compliance:tracking-list' %}" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and diligence" %}">{% scope_fields %}
+<form method="get" action="{% url 'compliance:tracking-list' %}" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and audit requests" %}">{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="tracking-q">{% translate "Search" %}</label><input class="ui-input" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Reference, title or program" %}">
   </div>
@@ -46,7 +46,7 @@
           <label class="ui-label" for="tracking-type">{% translate "Type" %}</label><select class="ui-select" id="tracking-type" name="type"><option value="">{% translate "All" %}</option>{% for value, label in type_choices %}<option value="{{ value }}"{% if tracking_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="tracking-deadline">{% translate "Time limit" %}</label><select class="ui-select" id="tracking-deadline" name="deadline"><option value="">{% translate "All" %}</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="tracking-deadline">{% translate "Deadline" %}</label><select class="ui-select" id="tracking-deadline" name="deadline"><option value="">{% translate "All" %}</option>{% for value, label in deadline_choices %}<option value="{{ value }}"{% if deadline == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
       </div>
     </div>
@@ -63,8 +63,8 @@
         <th>{% translate "Registration" context "record" %}</th>
         <th>{% translate "Program" %}</th>
         <th>{% translate "Owner" %}</th>
-        <th class="ui-cell-numeric">{% translate "Time limit for reply" %}</th>
-        <th class="ui-cell-numeric">{% translate "Time limits" %}</th>
+        <th class="ui-cell-numeric">{% translate "Reply deadline" %}</th>
+        <th class="ui-cell-numeric">{% translate "Deadlines" %}</th>
         <th>{% translate "Status" %}</th>
       </tr>
     </thead>
@@ -79,10 +79,10 @@
             {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Owner" %}">{{ row.owner|person_label|default:"—" }}</td>
-          <td data-label="{% translate "Time limit for reply" %}" class="ui-cell-numeric">
+          <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">
             {% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}
           </td>
-          <td data-label="{% translate "Time limits" %}" class="ui-cell-numeric">
+          <td data-label="{% translate "Deadlines" %}" class="ui-cell-numeric">
             {% if row.remediation_due_date %}<span{% if row.remediation_overdue %} class="text-danger"{% endif %}>{{ row.remediation_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}
           </td>
           <td data-label="{% translate "Status" %}">{{ row.status }}</td>

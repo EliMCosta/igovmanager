@@ -139,7 +139,7 @@ def test_snapshot(test):
     revision = test.approved_revision
     if not test.active or not revision or revision.state != "APPROVED":
         raise ValidationError(
-            gettext("The test needs an approved procedure before it is used for further evaluation.")
+            gettext("The test needs an approved procedure before it is used in a new assessment.")
         )
     return {
         **{f: getattr(revision, f) for f in CONTENT},
