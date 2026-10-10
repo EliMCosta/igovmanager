@@ -3035,6 +3035,12 @@ class SupplierEvaluationForm(StyledModelForm):
             "findings": forms.Textarea(attrs={"rows": 4}),
             "action_plan": forms.Textarea(attrs={"rows": 3}),
         }
+        help_texts = {
+            "period_end": gettext_lazy(
+                "The measured evidence for the period appears on the evaluation page once it is saved. "
+                "You can revise the scores until you submit the evaluation."
+            )
+        }
 
 
 class SupplierActionCompletionForm(forms.Form):

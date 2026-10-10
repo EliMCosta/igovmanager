@@ -7,7 +7,8 @@ from decimal import Decimal
 
 from django.db.models import Case, OuterRef, Subquery, When
 
-from core.permissions import scope_queryset
+from core.models import CapabilityCode
+from core.permissions import has_action_capability, scope_queryset
 from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
@@ -37,27 +38,31 @@ def supplier_period_evidence(evaluation, user) -> dict:
     """Approved monitoring records and obligations of the supplier's contracts in the evaluation period.
 
     Limited to the contracts (and review measurements) the user may see, and to the evaluated
-    contract when one is set.
+    contract when one is set. The evaluator, and whoever manages evaluations in the unit, still
+    get the aggregates without contract read access, but no contract detail.
     """
     contracts = scope_queryset(evaluation.supplier.contracts.all(), user)
     if evaluation.contract_id:
         contracts = contracts.filter(pk=evaluation.contract_id)
     visible_units = {str(unit_id) for unit_id in contracts.values_list("unit_id", flat=True)}
-    start, end = evaluation.period_start, evaluation.period_end
-    reviews = list(
-        visible_contract_reviews(
-            ContractPerformanceReview.objects.filter(
-                contract__in=contracts,
-                state=MeasurementState.APPROVED,
-                period_start__lte=end,
-                period_end__gte=start,
-            ),
-            user,
-            visible_units,
+    aggregates_only = not visible_units and (
+        evaluation.evaluator_id == user.pk
+        or has_action_capability(
+            user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "update", unit_id=str(evaluation.unit_id)
         )
-        .select_related("contract")
-        .prefetch_related("measurements__indicator")
-        .order_by("period_end")
+    )
+    if aggregates_only:
+        contracts = evaluation.supplier.contracts.all()
+        if evaluation.contract_id:
+            contracts = contracts.filter(pk=evaluation.contract_id)
+    start, end = evaluation.period_start, evaluation.period_end
+    reviews = ContractPerformanceReview.objects.filter(
+        contract__in=contracts, state=MeasurementState.APPROVED, period_start__lte=end, period_end__gte=start
+    )
+    if not aggregates_only:
+        reviews = visible_contract_reviews(reviews, user, visible_units)
+    reviews = list(
+        reviews.select_related("contract").prefetch_related("measurements__indicator").order_by("period_end")
     )
     results = Counter()
     deductions = Decimal("0")
@@ -72,7 +77,8 @@ def supplier_period_evidence(evaluation, user) -> dict:
     labels = dict(MeasurementResult.choices)
     return {
         "contracts_visible": bool(visible_units),
-        "reviews": reviews,
+        "aggregates_only": aggregates_only,
+        "reviews": [] if aggregates_only else reviews,
         "results": [(labels[key], results[key]) for key in MeasurementResult.values if results[key]],
         "measured": sum(results.values()),
         "met": results[MeasurementResult.MET],

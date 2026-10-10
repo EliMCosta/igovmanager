@@ -1,11 +1,19 @@
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
-from core.models import Role, RoleAssignment
-from governance.models import Contract, ContractObligation, Supplier, SupplierEvaluation
+from core.models import AccessRole, Capability, Role, RoleAssignment
+from governance.models import (
+    Contract,
+    ContractObligation,
+    ContractPerformanceReview,
+    MeasurementState,
+    Supplier,
+    SupplierEvaluation,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -153,3 +161,71 @@ def test_evaluation_form_explains_contracts_the_evaluator_cannot_read(client, un
     assert "so none can be linked here." in page.text
     # The supplier picker refreshes the whole contract field, so the explanation follows the choice.
     assert 'hx-select="[data-field-name=contract]"' in page.text
+
+
+def _evidence_setup(unit, evaluator):
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="77", year=2026, object="Obj", supplier=supplier, unit=unit)
+    ContractPerformanceReview.objects.create(
+        contract=contract,
+        period_start=date(2026, 2, 1),
+        period_end=date(2026, 2, 28),
+        prepared_by=evaluator,
+        summary="Below target",
+        gross_amount=Decimal("1000.00"),
+        deduction_amount=Decimal("500.00"),
+        state=MeasurementState.APPROVED,
+    )
+    for title, status in (("Guarantee", "NONCOMPLIANT"), ("Report", "COMPLIANT")):
+        ContractObligation.objects.create(
+            contract=contract, title=title, description="D", due_date=date(2026, 3, 1), status=status
+        )
+    return _evaluation(unit, evaluator, supplier)
+
+
+def test_evaluator_without_contract_access_sees_the_period_evidence_but_no_contract(
+    client, unit, user_factory
+):
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _evidence_setup(unit, evaluator)
+    client.force_login(evaluator)
+
+    page = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk]))
+
+    evidence = page.context["evidence"]
+    assert evidence["contracts_visible"] is False
+    assert evidence["deductions"] == Decimal("500.00")
+    assert (evidence["obligations_compliant"], evidence["obligations_total"]) == (1, 2)
+    assert evidence["reviews"] == []
+    assert "Guarantee" in page.text
+    assert "Deductions applied" in page.text
+    assert "77/2026" not in page.text
+    assert str(evaluation.supplier.contracts.get().pk) not in page.text
+
+
+def test_unrelated_reader_of_an_evaluation_sees_no_period_evidence(client, unit, user_factory):
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    evaluation = _evidence_setup(unit, evaluator)
+    role = AccessRole.objects.create(code="EVALUATION_READER", name="Evaluation reader")
+    role.capabilities.add(*Capability.objects.filter(code="governance.supplier-evaluations.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    client.force_login(reader)
+
+    page = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk]))
+
+    assert page.status_code == 200
+    evidence = page.context["evidence"]
+    assert evidence["contracts_visible"] is False
+    assert (evidence["deductions"], evidence["obligations_total"], evidence["noncompliant_obligations"]) == (
+        Decimal("0"),
+        0,
+        [],
+    )
+    assert "Guarantee" not in page.text
+
+
+def test_evaluation_form_says_where_the_period_evidence_shows(client, unit, user_factory):
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit))
+    page = client.get(reverse("management:supplier-evaluation-create"))
+    assert "The measured evidence for the period appears on the evaluation page" in page.text

@@ -54140,3 +54140,9 @@ msgstr "Decidir solicitud de excepción: %(code)s"
 
 msgid "Compliance decisions due first"
 msgstr "Decisiones de cumplimiento con plazo más próximo"
+
+msgid "Approved monitoring records and obligations due in the period, summed over the supplier's contracts. You have no access to those contracts, so their details stay restricted."
+msgstr "Registros de seguimiento aprobados y obligaciones con vencimiento en el período, sumados en los contratos del proveedor. No tiene acceso a esos contratos, por eso sus detalles permanecen restringidos."
+
+msgid "The measured evidence for the period appears on the evaluation page once it is saved. You can revise the scores until you submit the evaluation."
+msgstr "La evidencia medida en el período aparece en la página de la evaluación una vez guardada. Puede revisar las calificaciones hasta enviar la evaluación."

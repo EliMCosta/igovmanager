@@ -78,11 +78,11 @@
 </section>
 <section class="panel mb-4" aria-labelledby="evaluation-evidence-title">
   <h2 id="evaluation-evidence-title">{% translate "Measured evidence for the period" %}</h2>
-  {% if not evidence.contracts_visible %}
+  {% if not evidence.contracts_visible and not evidence.aggregates_only %}
   <p class="text-sm text-muted">{% translate "You have no access to this supplier's contracts, so their measured evidence isn't shown." %}</p>
   {% else %}
   <p class="text-sm text-muted">
-    {% if evaluation.contract %}{% blocktranslate with contract=evaluation.contract.display_number %}Contract {{ contract }}: approved monitoring records and obligations due in the period.{% endblocktranslate %}{% else %}{% translate "The supplier's contracts you can see: approved monitoring records and obligations due in the period." %}{% endif %}
+    {% if evidence.aggregates_only %}{% translate "Approved monitoring records and obligations due in the period, summed over the supplier's contracts. You have no access to those contracts, so their details stay restricted." %}{% elif evaluation.contract %}{% blocktranslate with contract=evaluation.contract.display_number %}Contract {{ contract }}: approved monitoring records and obligations due in the period.{% endblocktranslate %}{% else %}{% translate "The supplier's contracts you can see: approved monitoring records and obligations due in the period." %}{% endif %}
   </p>
   <dl class="detail-grid">
     <div>
@@ -105,7 +105,7 @@
   {% if evidence.noncompliant_obligations %}
   <h3 class="text-sm mt-4">{% translate "Noncompliant obligations" %}</h3>
   <ul class="text-sm">
-    {% for item in evidence.noncompliant_obligations %}<li>{{ item.contract.display_number }} · {{ item.title }} · {{ item.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}
+    {% for item in evidence.noncompliant_obligations %}<li>{% if not evidence.aggregates_only %}{{ item.contract.display_number }} · {% endif %}{{ item.title }} · {{ item.due_date|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}
   </ul>
   {% endif %}{% if evidence.reviews %}
   <h3 class="text-sm mt-4">{% translate "Contract execution monitoring" %}</h3>
