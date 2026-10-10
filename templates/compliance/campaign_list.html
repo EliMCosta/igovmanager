@@ -16,7 +16,7 @@
 
 <div class="workflow-hint" role="note">
   <strong>{% translate "How it works:" %}</strong>
-  {% translate "each campaign automatically generates an evaluation for each selected control and notify the executables." %}
+  {% translate "each campaign creates an assessment for each selected control and notifies the assessors." %}
   {% if not creation_options and has_manageable_programs %}
     {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Activate the baseline of a program to continue." %}</a>{% endmodule_link %}
   {% elif not creation_options and can_create_program %}

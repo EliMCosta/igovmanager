@@ -22,9 +22,6 @@ msgstr ""
 msgid "All"
 msgstr "Todas"
 
-msgid "Inform the SCF version."
-msgstr "Informe a versão SCF."
-
 msgid "The active baseline is unchangeable."
 msgstr "A linha de base ativa é imutável."
 
@@ -92,19 +89,12 @@ msgstr "A importação ainda não está validada."
 msgid "Version"
 msgstr "Versão"
 
-msgid "Origin or responsible"
-msgstr "Origem ou responsável"
-
 msgid "Source or user file"
 msgstr "Arquivo de origem ou usuário"
 
 #, python-brace-format
 msgid "version contains “{value0}”"
 msgstr "versão contém “{value0}”"
-
-#, python-brace-format
-msgid "origin or responsible contains “{value0}”"
-msgstr "origem ou responsável contém “{value0}”"
 
 msgid "CSV received. Validation has been sent to queue."
 msgstr "CSV recebido. A validação foi enviada para a fila."
@@ -454,9 +444,6 @@ msgstr ""
 
 msgid "Check this option to save the filled action."
 msgstr "Marque esta opção para salvar a providência preenchida."
-
-msgid "Inform this field to register action."
-msgstr "Informe este campo para cadastrar a providência."
 
 msgid "The period of action may not exceed the deadline of the finding."
 msgstr "O prazo da providência não pode ultrapassar o prazo do achado."
@@ -1319,9 +1306,6 @@ msgstr "Evidência em link não pode conter um arquivo."
 msgid "The evaluation must belong to the same program."
 msgstr "A avaliação deve pertencer ao mesmo programa."
 
-msgid "The test must be part of the informed evaluation."
-msgstr "O teste deve pertencer à avaliação informada."
-
 msgid "The evidence must belong to an evaluation or action, not to both."
 msgstr ""
 "A evidência deve pertencer a uma avaliação ou a uma providência, não a ambas."
@@ -2059,9 +2043,6 @@ msgstr "A resposta deve ser enviada até {value0}."
 msgid "You cannot reassign this responsibility."
 msgstr "Você não pode reatribuir esta responsabilidade."
 
-msgid "Inform the reason for the reassignment."
-msgstr "Informe o motivo da reatribuição."
-
 msgid "The user cannot attach documents to this diligence."
 msgstr "O usuário não pode anexar documentos a esta diligência."
 
@@ -2123,9 +2104,6 @@ msgstr "Somente respostas aprovadas podem ser enviadas."
 msgid "Decide the pending extension before sending the reply."
 msgstr "Decida a prorrogação pendente antes de enviar a resposta."
 
-msgid "Inform the protocol, message or sending reference."
-msgstr "Informe o protocolo, mensagem ou referência de envio."
-
 #, python-brace-format
 msgid "Reply sent: {value0}"
 msgstr "Resposta enviada: {value0}"
@@ -2166,9 +2144,6 @@ msgstr "Somente a 2ª linha pode decidir a prorrogação."
 msgid "The applicant shall not decide on the extension itself."
 msgstr "O solicitante não pode decidir a própria prorrogação."
 
-msgid "Inform the reason for the rejection."
-msgstr "Informe o motivo da rejeição."
-
 msgid "The current deadline has changed; register a new extension."
 msgstr "O prazo vigente mudou; registre uma nova prorrogação."
 
@@ -2191,9 +2166,6 @@ msgstr "Selecione uma destinação e justifique a decisão pendente."
 
 msgid "The action must belong to the finding."
 msgstr "A providência deve pertencer ao achado."
-
-msgid "Inform action, responsible and deadline."
-msgstr "Informe providência, responsável e prazo."
 
 msgid "The program has no baseline to review."
 msgstr "O programa não possui linha de base para revisar."
@@ -2286,18 +2258,8 @@ msgstr "Arquivos TXT e CSV devem usar codificação UTF-8."
 msgid "Executable Scripts are not accepted as text evidence."
 msgstr "Scripts executáveis não são aceitos como evidência de texto."
 
-msgid "Only the designated executor can add evidence."
-msgstr "Somente o executor designado pode adicionar evidências."
-
 msgid "Report a file or link to the evidence."
 msgstr "Informe um arquivo ou link para a evidência."
-
-msgid "The executable is not allowed to perform the evaluation in this scope."
-msgstr ""
-"O executor não possui permissão para executar a avaliação neste escopo."
-
-msgid "The evaluation shall be part of the informed program."
-msgstr "A avaliação deve pertencer ao programa informado."
 
 msgid "Only evidence of this program's approved assessments can be reused."
 msgstr ""
@@ -2318,9 +2280,6 @@ msgstr "O usuário não pode adicionar evidências a esta providência."
 
 msgid "It is not possible to alter evidence of completed action."
 msgstr "Não é possível alterar evidências de providência concluída."
-
-msgid "Only the designated executor can delete the evidence."
-msgstr "Somente o executor designado pode excluir a evidência."
 
 msgid "The user cannot delete this evidence."
 msgstr "O usuário não pode excluir esta evidência."
@@ -2386,17 +2345,11 @@ msgstr "A providência deve ser concluída até {value0}."
 msgid "Finding Control {value0}"
 msgstr "Achado do controle {value0}"
 
-msgid "Only the responsible or the coordination can update the action."
-msgstr "Somente o responsável ou a coordenação pode atualizar a providência."
-
 msgid "Action edited"
 msgstr "Providência editada"
 
 msgid "The user cannot cancel this action."
 msgstr "O usuário não pode cancelar esta providência."
-
-msgid "Inform the reason for the cancellation."
-msgstr "Informe o motivo do cancelamento."
 
 msgid "Invalid action transition."
 msgstr "Transição de providência inválida."
@@ -2574,9 +2527,6 @@ msgstr "Defina um responsável ativo em cada controle."
 
 msgid "Valid RASCI matrix"
 msgstr "Matriz RASCI válida"
-
-msgid "Each control requires its responsible as R and exactly an A."
-msgstr "Cada controle exige seu responsável como R e exatamente um A."
 
 msgid "Links in the scope"
 msgstr "Vínculos no escopo"
@@ -2779,10 +2729,6 @@ msgstr "Conclusão"
 msgid "Maturity {value0}; target {value1}"
 msgstr "Maturidade {value0}; alvo {value1}"
 
-#, python-brace-format
-msgid "Executor: {value0}; Reviewer: {value1}"
-msgstr "Executor: {value0}; Revisor: {value1}"
-
 msgid "Test / record"
 msgstr "Teste / registro"
 
@@ -2860,9 +2806,6 @@ msgstr "Você não pode remover avaliações desta campanha."
 msgid "Only open assessments can be removed."
 msgstr "Somente avaliações em aberto podem ser removidas."
 
-msgid "Inform the reason for the removal."
-msgstr "Informe o motivo da remoção."
-
 msgid "You cannot close this campaign."
 msgstr "Você não pode encerrar esta campanha."
 
@@ -2872,9 +2815,6 @@ msgstr "Explique por que a campanha é encerrada com avaliações em aberto."
 msgid "No assessment was approved; cancel the campaign instead of closing it."
 msgstr ""
 "Nenhuma avaliação foi aprovada; cancele a campanha em vez de encerrá-la."
-
-msgid "Only the program executable or manager can add tests."
-msgstr "Somente o executor ou gestor do programa pode adicionar testes."
 
 msgid "The evaluation is not available to add tests."
 msgstr "A avaliação não está disponível para adicionar testes."
@@ -2924,9 +2864,6 @@ msgstr ""
 "Há teste com falha. Vincule um ou mais riscos existentes ou novos antes de "
 "submeter."
 
-msgid "Only the designated executor may submit the evaluation."
-msgstr "Somente o executor designado pode submeter a avaliação."
-
 msgid "The evaluation is not available for submission."
 msgstr "A avaliação não está disponível para submissão."
 
@@ -2941,9 +2878,6 @@ msgstr "{value0} submeteu a avaliação para revisão."
 msgid "Only submitted evaluation can be returned."
 msgstr "Somente avaliação submetida pode ser devolvida."
 
-msgid "The executor may not review the evaluation itself."
-msgstr "O executor não pode revisar a própria avaliação."
-
 msgid "The user cannot review evaluations in this scope."
 msgstr "O usuário não pode revisar avaliações neste escopo."
 
@@ -2957,14 +2891,8 @@ msgstr "O usuário não possui permissão para revisar avaliações neste escopo
 msgid "Returned assessment: {value0}"
 msgstr "Avaliação devolvida: {value0}"
 
-msgid "Only the designated executor may withdraw the evaluation."
-msgstr "Somente o executor designado pode retirar a avaliação."
-
 msgid "Only submitted evaluations can be withdrawn."
 msgstr "Somente avaliações submetidas podem ser retiradas."
-
-msgid "Inform the reason for the withdrawal."
-msgstr "Informe o motivo da retirada."
 
 #, python-brace-format
 msgid "Evaluation withdrawn: {value0}"
@@ -2972,9 +2900,6 @@ msgstr "Avaliação retirada: {value0}"
 
 msgid "Only submitted evaluation can be approved."
 msgstr "Somente avaliação submetida pode ser aprovada."
-
-msgid "The executor shall not approve the evaluation itself."
-msgstr "O executor não pode aprovar a própria avaliação."
 
 msgid "The user is not allowed to approve evaluations in this scope."
 msgstr "O usuário não possui permissão para aprovar avaliações neste escopo."
@@ -3004,9 +2929,6 @@ msgstr "Exceção solicitada: {value0}"
 
 msgid "Decide exception request"
 msgstr "Decidir solicitação de exceção"
-
-msgid "Inform the reason for the revocation."
-msgstr "Informe o motivo da revogação."
 
 msgid "Only the requester can withdraw this request."
 msgstr "Somente o solicitante pode retirar esta solicitação."
@@ -3295,9 +3217,6 @@ msgstr "Não arquivados"
 msgid "Full History"
 msgstr "Histórico completo"
 
-msgid "All situations"
-msgstr "Todas as situações"
-
 msgid "Program saved."
 msgstr "Programa salvo."
 
@@ -3393,9 +3312,6 @@ msgstr "Todos os prazos"
 msgid "Reassessment — {value0}"
 msgstr "Reavaliação — {value0}"
 
-msgid "Campaign initiated and executors notified."
-msgstr "Campanha iniciada e executores notificados."
-
 #, python-brace-format
 msgid "Left out because already open in another active campaign: {value0}."
 msgstr ""
@@ -3435,9 +3351,6 @@ msgstr "minhas avaliações abertas"
 
 msgid "awaiting my review"
 msgstr "aguardando minha revisão"
-
-msgid "Control, campaign, program or executable"
-msgstr "Controle, campanha, programa ou executor"
 
 msgid "My open evaluations"
 msgstr "Minhas avaliações abertas"
@@ -3526,9 +3439,6 @@ msgstr "Registrar auditoria ou campanha externa"
 msgid "External audit complete."
 msgstr "Auditoria externa encerrada."
 
-msgid "Diligence registered and responsible notified."
-msgstr "Diligência registrada e responsável notificado."
-
 #, python-brace-format
 msgid "New diligence · {value0}"
 msgstr "Nova diligência · {value0}"
@@ -3590,9 +3500,6 @@ msgstr "Achado externo registrado e atribuído."
 #, python-brace-format
 msgid "New finding · {value0}"
 msgstr "Novo achado · {value0}"
-
-msgid "Reference, finding, program, control or responsible"
-msgstr "Referência, achado, programa, controle ou responsável"
 
 msgid "Internal"
 msgstr "Interno"
@@ -3968,15 +3875,8 @@ msgstr "A busca dos grupos LDAP falhou ou retornou resultado incompleto."
 msgid "The LDAP search returned groups with ambiguous DNs."
 msgstr "A busca LDAP retornou grupos com DN ambíguo."
 
-#, python-brace-format
-msgid "The LDAP entry does not inform the unchangeable identifier {value0}."
-msgstr "A entrada LDAP não informa o identificador imutável {value0}."
-
 msgid "The immutable LDAP identifier exceeds 255 characters."
 msgstr "O identificador imutável LDAP excede 255 caracteres."
-
-msgid "The authenticated LDAP entry does not inform uid or sAMAccountName."
-msgstr "A entrada LDAP autenticada não informa uid nem sAMAccountName."
 
 msgid "Local contingency accounts cannot be linked to the directory."
 msgstr "Contas locais de contingência não podem ser vinculadas ao diretório."
@@ -6479,9 +6379,6 @@ msgstr "Meta principal"
 msgid "Select an objective at the chosen level."
 msgstr "Selecione um objetivo do nível escolhido."
 
-msgid "Select a responsible reviewer."
-msgstr "Selecione um revisor responsável."
-
 msgid "The reviewer is not eligible in this scope."
 msgstr "O revisor não é elegível neste escopo."
 
@@ -6490,9 +6387,6 @@ msgstr "Informe uma justificativa."
 
 msgid "Please provide exactly one piece of evidence: PDF file or URL."
 msgstr "Informe exatamente uma evidência: arquivo PDF ou URL."
-
-msgid "Inform exactly one evidence of the decision: PDF file or URL."
-msgstr "Informe exatamente uma evidência da decisão: arquivo PDF ou URL."
 
 msgid "The selected decision recorder is inactive."
 msgstr "O registrador informado não está ativo."
@@ -6635,9 +6529,6 @@ msgstr "Uma revisão em arquivo não pode possuir link oficial."
 msgid "Send the PDF file."
 msgstr "Envie o arquivo PDF."
 
-msgid "Please inform only the official link."
-msgstr "Informe somente o link oficial."
-
 msgid "Only editable revisions can be deleted."
 msgstr "Somente revisões editáveis podem ser excluídas."
 
@@ -6720,9 +6611,6 @@ msgstr "A aprovação exige o papel de gestor de governança."
 msgid "The plan is beyond your scope."
 msgstr "O plano está fora do seu escopo."
 
-msgid "Retired plans don't get exercise."
-msgstr "Planos retirados não recebem exercícios."
-
 msgid "An exercise cannot be moved to another plan."
 msgstr "Um exercício não pode ser movido para outro plano."
 
@@ -6749,9 +6637,6 @@ msgstr "A reatribuição pode alterar somente o avaliador."
 
 msgid "Only editable evaluations can be deleted."
 msgstr "Somente avaliações editáveis podem ser excluídas."
-
-msgid "Only the responsible evaluator can delete the evaluation."
-msgstr "Somente o avaliador responsável pode excluir a avaliação."
 
 msgid "The person responsible is not eligible in this scope."
 msgstr "O responsável não é elegível neste escopo."
@@ -7446,9 +7331,6 @@ msgstr "Vincular existente"
 
 msgid "Create with cycle context"
 msgstr "Criar com o contexto do ciclo"
-
-msgid "Request referral from responsible manager"
-msgstr "Solicitar encaminhamento ao gestor responsável"
 
 msgid "Existing record"
 msgstr "Registro existente"
@@ -8513,12 +8395,6 @@ msgid "Report the maximum loss of data observed during exercise in hours."
 msgstr "Informe a perda máxima de dados observada no exercício, em horas."
 
 msgid ""
-"Inform the time required to restore the service in the exercise in hours."
-msgstr ""
-"Informe o tempo necessário para restabelecer o serviço no exercício, em "
-"horas."
-
-msgid ""
 "Please provide the deadline for completion of corrective or improvement "
 "actions."
 msgstr ""
@@ -8532,12 +8408,6 @@ msgstr ""
 
 msgid "Describe the result achieved and any remaining pending items."
 msgstr "Descreva o resultado alcançado e eventuais pendências remanescentes."
-
-msgid ""
-"Please inform the address of the evidence that proves the completion of the "
-"action plan."
-msgstr ""
-"Informe o endereço da evidência que comprova a conclusão do plano de ação."
 
 msgid "Describe the measures defined to improve the supplier’s performance."
 msgstr ""
@@ -8555,13 +8425,6 @@ msgstr "Informe o valor monetário do lançamento."
 
 msgid "Inform the API version used to communicate with GLPI."
 msgstr "Informe a versão da API usada na comunicação com o GLPI."
-
-msgid ""
-"Inform the token of the legacy API application. It is required in GLPI 10 "
-"and GLPI 11 for suppliers, contracts and links."
-msgstr ""
-"Informe o token da aplicação da API legada. Ele é necessário no GLPI 10 e no "
-"GLPI 11 para fornecedores, contratos e vínculos."
 
 msgid "Describe who uses or is attended by the service."
 msgstr "Descreva quem utiliza ou é atendido pelo serviço."
@@ -8720,10 +8583,6 @@ msgstr ""
 "Selecione se o lançamento é comprometimento, reconhecimento da obrigação, "
 "pagamento ou ajuste."
 
-msgid "Inform who should be triggered when the service needs to be scheduled."
-msgstr ""
-"Informe quem deve ser acionado quando o atendimento precisar ser escalonado."
-
 msgid "Select the person responsible for the supplier’s assessment."
 msgstr "Selecione a pessoa responsável pela avaliação do fornecedor."
 
@@ -8785,10 +8644,6 @@ msgstr "Indique se a pessoa pode ser selecionada nos demais cadastros."
 
 msgid "Inform the organization, authority or unit that issued the instrument."
 msgstr "Informe a organização, autoridade ou unidade que emitiu o instrumento."
-
-msgid ""
-"Please inform the territory, sector or scope in which the instrument applies."
-msgstr "Informe o território, setor ou âmbito em que o instrumento se aplica."
 
 msgid "Select the configurable list to which this value belongs."
 msgstr "Selecione a lista configurável à qual este valor pertence."
@@ -8909,13 +8764,6 @@ msgstr ""
 msgid "Select the month and year to which the monitoring record refers."
 msgstr "Selecione o mês e o ano a que o registro de acompanhamento se refere."
 
-msgid ""
-"Please inform the functional registration or other organizational identifier "
-"of the person."
-msgstr ""
-"Informe a matrícula funcional ou outro identificador organizacional da "
-"pessoa."
-
 msgid "Select how the source item relates to the destination item."
 msgstr "Selecione como o item de origem se relaciona com o item de destino."
 
@@ -8954,10 +8802,6 @@ msgid ""
 "original."
 msgstr ""
 "Informe a ordem do instrumento dentro do contrato; use zero para o original."
-
-msgid ""
-"Inform the channels and responsible for providing service to the supplier."
-msgstr "Informe os canais e responsáveis pelo atendimento do fornecedor."
 
 msgid "Please inform the days and times when the service is available."
 msgstr "Informe os dias e horários em que o serviço está disponível."
@@ -9037,9 +8881,6 @@ msgid ""
 "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
 msgstr "Avalie a qualidade e a efetividade do suporte prestado, de 1 a 5."
 
-msgid "Inform the interval between automatic synchronizations in minutes."
-msgstr "Informe, em minutos, o intervalo entre as sincronizações automáticas."
-
 msgid ""
 "Describe the measurable result that will prove the achievement of the "
 "objective."
@@ -9076,26 +8917,12 @@ msgstr ""
 msgid "Select the person to whom the link or role will be assigned."
 msgstr "Selecione a pessoa à qual o vínculo ou papel será atribuído."
 
-msgid ""
-"Inform the token of a legacy API technical user. It is required in GLPI 10 "
-"and GLPI 11 for suppliers, contracts and links."
-msgstr ""
-"Informe o token de um usuário técnico da API legada. Ele é necessário no "
-"GLPI 10 e no GLPI 11 para fornecedores, contratos e vínculos."
-
 msgid "Specify whether the GLPI HTTPS certificate should be validated."
 msgstr "Indique se o certificado HTTPS do GLPI deve ser validado."
 
 msgid ""
 "Set whether the content is internal or eligible for editorial publication."
 msgstr "Defina se o conteúdo é interno ou elegível à publicação editorial."
-
-msgid ""
-"Inform the value that signals the range of attention before non-compliance "
-"with the goal."
-msgstr ""
-"Informe o valor que sinaliza a faixa de atenção antes do descumprimento da "
-"meta."
 
 msgid "Inform the shared secret used to validate webhook calls."
 msgstr ""
@@ -9476,9 +9303,6 @@ msgstr ""
 "Obrigatório para uma pessoa sem usuário no sistema. Preenchido "
 "automaticamente quando um usuário é selecionado."
 
-msgid "Inform the name of the person without a system user."
-msgstr "Informe o nome da pessoa sem usuário no sistema."
-
 msgid "Financial entry"
 msgstr "Lançamento financeiro"
 
@@ -9533,13 +9357,6 @@ msgid ""
 msgstr ""
 "Selecione medições que terminem dentro do período e não tenham sido usadas "
 "em outro registro de acompanhamento submetido ou aprovado."
-
-msgid ""
-"Periodic records cover each stretch of the term once; one-off and on-demand "
-"deliveries may share dates."
-msgstr ""
-"Registros periódicos cobrem cada trecho da vigência uma única vez; entregas "
-"pontuais e sob demanda podem compartilhar datas."
 
 msgid ""
 "Required when a measurement's deduction differs from the amount its "
@@ -9658,13 +9475,6 @@ msgid ""
 msgstr ""
 "Selecione a identidade estável de um objetivo organizacional já usado em "
 "outra revisão deste plano organizacional."
-
-msgid ""
-"Inform a unique code to create a new organizational target identity in this "
-"organizational plan."
-msgstr ""
-"Informe um código único para criar uma nova identidade de objetivo "
-"organizacional neste plano organizacional."
 
 msgid "existing organizational objective"
 msgstr "objetivo organizacional existente"
@@ -10180,9 +9990,6 @@ msgstr "Remessas de tratamento de risco"
 msgid "The registered return is immutable. Register new referral."
 msgstr "O retorno registrado é imutável. Registre novo encaminhamento."
 
-msgid "The forwarding sent is immutable."
-msgstr "O encaminhamento enviado é imutável."
-
 msgid "Preserve referral history."
 msgstr "Preserve o histórico de encaminhamentos."
 
@@ -10524,9 +10331,6 @@ msgstr "Exercício cancelado com histórico preservado."
 msgid "Plan withdrawn; its history remains available."
 msgstr "Plano retirado; seu histórico permanece disponível."
 
-msgid "Plan sent to the reviewer responsible."
-msgstr "Plano enviado ao revisor responsável."
-
 msgid "Plan returned for correction."
 msgstr "Plano devolvido para correção."
 
@@ -10649,9 +10453,6 @@ msgstr "Selecione um período de acompanhamento válido."
 
 msgid "Monitoring record saved as draft."
 msgstr "Registro de acompanhamento salvo como rascunho."
-
-msgid "Monitoring record sent to the responsible reviewer."
-msgstr "Registro de acompanhamento enviado ao revisor responsável."
 
 msgid "Monitoring record deleted."
 msgstr "Registro de acompanhamento excluído."
@@ -10886,9 +10687,6 @@ msgstr "Editar medição"
 msgid "Measurement {value0}–{value1}"
 msgstr "Medição {value0}–{value1}"
 
-msgid "Measurement sent to the responsible reviewer."
-msgstr "Medição enviada ao revisor responsável."
-
 msgid "Measurement returned for correction."
 msgstr "Medição devolvida para correção."
 
@@ -11001,13 +10799,6 @@ msgstr ""
 
 msgid "Progress of IT strategy and tactical plans, objectives and indicators in attention."
 msgstr "Andamento da estratégia de TI e dos planos táticos, objetivos e indicadores em atenção."
-
-msgid ""
-"Contracts by status and renewal situation, critical services and projects, "
-"processes and suppliers that need action."
-msgstr ""
-"Contratos por status e situação de renovação, serviços e projetos críticos, "
-"processos e fornecedores que exigem ação."
 
 msgid ""
 "Publications by state and processing queue health in your authorized scope."
@@ -11404,9 +11195,6 @@ msgstr "Quando realmente ocorreu"
 msgid "Correction recorded; the original event is kept as evidence."
 msgstr "Correção registrada; o evento original é mantido como evidência."
 
-msgid "Inform the instant and the reason for the correction."
-msgstr "Informe o instante e o motivo da correção."
-
 msgid "The indicator is no longer prepared from observed executions."
 msgstr "O indicador não é mais preparado a partir das execuções observadas."
 
@@ -11754,9 +11542,6 @@ msgstr "decisões abertas"
 msgid "Overdue open decisions"
 msgstr "Decisões abertas vencidas"
 
-msgid "Reference, decision, body or responsible"
-msgstr "Referência, decisão, instância ou responsável"
-
 msgid "Governance decision"
 msgstr "Decisão de governança"
 
@@ -11790,17 +11575,11 @@ msgstr "Última aprovada por fornecedor, unidade e contrato"
 msgid "Average score of the set"
 msgstr "Nota média do conjunto"
 
-msgid "Only the responsible evaluator can change the evaluation."
-msgstr "Somente o avaliador responsável pode alterar a avaliação."
-
 msgid "Supplier evaluation saved as draft."
 msgstr "Avaliação de fornecedor salva como rascunho."
 
 msgid "Supplier assessment"
 msgstr "Avaliação de fornecedor"
-
-msgid "Evaluation sent to the responsible reviewer."
-msgstr "Avaliação enviada ao revisor responsável."
 
 msgid "Evaluation returned for correction."
 msgstr "Avaliação devolvida para correção."
@@ -11853,9 +11632,6 @@ msgstr "Relação adicionada à topologia."
 
 msgid "Do you confirm the change in this dependency relationship?"
 msgstr "Confirma a alteração desta relação de dependência?"
-
-msgid "Inform the justification for removing the relationship."
-msgstr "Informe a justificativa para remover a relação."
 
 msgid "Recalculated relationship and range matrix."
 msgstr "Relação removida e matriz de alcance recalculada."
@@ -12498,9 +12274,6 @@ msgstr ""
 msgid "The presidency shall be assigned to an active person."
 msgstr "A presidência deve ser atribuída a uma pessoa ativa."
 
-msgid "The presidency must act within the scope of the instance."
-msgstr "A presidência deve atuar no escopo da instância."
-
 #, python-brace-format
 msgid "Select a value of type {value0}."
 msgstr "Selecione um valor do tipo {value0}."
@@ -12540,9 +12313,6 @@ msgstr "Nota da situação"
 
 msgid "Governance decisions"
 msgstr "Decisões de governança"
-
-msgid "Select an active decision instance."
-msgstr "Selecione uma instância decisória ativa."
 
 msgid "The decision-making body shall be organizational or of the same unit."
 msgstr "A instância decisória deve ser organizacional ou da mesma unidade."
@@ -13616,9 +13386,6 @@ msgstr "Artefatos retirados são imutáveis."
 msgid "The contents of an artifact are immutable."
 msgstr "O conteúdo de um artefato é imutável."
 
-msgid "Withdrawal requires responsible, date and justification."
-msgstr "A retirada exige responsável, data e justificativa."
-
 msgid "Planning artifacts cannot be deleted."
 msgstr "Artefatos de planejamento não podem ser excluídos."
 
@@ -13858,17 +13625,8 @@ msgstr "O término da vigência não pode anteceder o início."
 msgid "The review shall not precede the beginning of the period."
 msgstr "A revisão não pode anteceder o início da vigência."
 
-msgid "Select an active approving instance."
-msgstr "Selecione uma instância aprovadora ativa."
-
 msgid "Organizational plans do not use SCF catalog."
 msgstr "Planos organizacionais não utilizam catálogo SCF."
-
-msgid "Please inform the full duration of the organizational plan."
-msgstr "Informe o período completo de vigência do plano organizacional."
-
-msgid "Inform the approval body of the organizational plan."
-msgstr "Informe a instância aprovadora do plano organizacional."
 
 msgid "Select the SCF catalog applicable to the document."
 msgstr "Selecione o catálogo SCF aplicável ao documento."
@@ -13988,9 +13746,6 @@ msgstr "Limite de tolerância"
 
 msgid "Escalation threshold"
 msgstr "Limiar de escalada"
-
-msgid "Inform the policy version."
-msgstr "Informe a versão da política."
 
 msgid "The thresholds should follow the mean order < high < critical."
 msgstr "Os limiares devem seguir a ordem médio < alto < crítico."
@@ -16928,9 +16683,6 @@ msgid_plural "{count} contracts without a value are not included."
 msgstr[0] "{count} contrato sem valor não está incluído."
 msgstr[1] "{count} contratos sem valor não estão incluídos."
 
-msgid "Term and renewal situation"
-msgstr "Situação de prazo e renovação"
-
 msgid "Expiry horizon (open contracts)"
 msgstr "Horizonte de vencimento (contratos não encerrados)"
 
@@ -17369,9 +17121,6 @@ msgstr "Alertas de orçamento e finanças"
 msgid "{value0} and subordinated units"
 msgstr "{value0} e unidades subordinadas"
 
-msgid "Situation of renewals"
-msgstr "Situação das renovações"
-
 msgid "contracts"
 msgstr "contratos"
 
@@ -17738,9 +17487,6 @@ msgid "Risk filters do not apply to the compliance and performance report."
 msgstr ""
 "Filtros de risco não se aplicam ao relatório de conformidade e desempenho."
 
-msgid "Invalid risk situation."
-msgstr "Situação de risco inválida."
-
 msgid "Invalid period or base date."
 msgstr "Período ou data-base inválidos."
 
@@ -17855,9 +17601,6 @@ msgstr "documento direcionador"
 
 msgid "Only drafts accept change of source."
 msgstr "Somente rascunhos aceitam alteração da fonte."
-
-msgid "Inform a PDF file or official link."
-msgstr "Informe um arquivo PDF ou link oficial."
 
 msgid "Indicator targets must fall within the plan's validity period."
 msgstr ""
@@ -18118,18 +17861,11 @@ msgstr ""
 "O tratamento vigente exige decisão externa aprovada e anexada. Registre o "
 "envio e o retorno no risco."
 
-msgid "Report instance, protocol and valid shipping dates and expected return."
-msgstr ""
-"Informe instância, protocolo e datas válidas de envio e retorno esperado."
-
 msgid "This treatment is already awaiting external return."
 msgstr "Este tratamento já aguarda retorno externo."
 
 msgid "Unavailable return or invalid result."
 msgstr "Retorno indisponível ou resultado inválido."
-
-msgid "Inform guidance and valid date of decision."
-msgstr "Informe orientação e data válida da decisão."
 
 msgid "Approval requires PDF document."
 msgstr "A aprovação exige documento PDF."
@@ -18388,9 +18124,6 @@ msgstr "Plano atribuído para revisão: {value0}"
 msgid "Only an editable evaluation can be submitted."
 msgstr "Somente uma avaliação editável pode ser submetida."
 
-msgid "Only the responsible evaluator can undergo the evaluation."
-msgstr "Somente o avaliador responsável pode submeter a avaliação."
-
 #, python-brace-format
 msgid "Review pending review: {value0}"
 msgstr "Avaliação aguardando revisão: {value0}"
@@ -18460,17 +18193,11 @@ msgstr "A avaliação não possui plano de ação."
 msgid "The action plan has already been completed."
 msgstr "O plano de ação já foi concluído."
 
-msgid "Inform the observation and evidence of the conclusion."
-msgstr "Informe a observação e a evidência da conclusão."
-
 msgid "The user cannot manage decisions in this scope."
 msgstr "O usuário não pode gerir decisões neste escopo."
 
 msgid "Only open decisions can be marked as implemented."
 msgstr "Somente decisões abertas podem ser marcadas como implementadas."
-
-msgid "Inform the evidence address."
-msgstr "Informe o endereço da evidência."
 
 msgid "Only open decisions can be cancelled."
 msgstr "Somente decisões abertas podem ser canceladas."
@@ -18549,9 +18276,6 @@ msgstr ""
 "Vincule a linha de base a um compromisso desta revisão antes de copiar "
 "controles."
 
-msgid "Inform the justification for the adoption of the controls."
-msgstr "Informe a justificativa de adoção dos controles."
-
 msgid "Select controls from the same SCF version of the baseline."
 msgstr "Selecione controles da mesma versão SCF da linha de base."
 
@@ -18573,9 +18297,6 @@ msgid ""
 "The request has expired or the commitment has changed. Register new request."
 msgstr ""
 "A solicitação venceu ou o compromisso mudou. Registre nova solicitação."
-
-msgid "Inform the decision reference."
-msgstr "Informe a referência da decisão."
 
 msgid "Register PDCA analysis of all control commitments and continuity."
 msgstr ""
@@ -18736,9 +18457,6 @@ msgstr "Informe exatamente uma ata em PDF ou uma URL de evidência."
 
 msgid "Invalid deliberation result."
 msgstr "Resultado de deliberação inválido."
-
-msgid "Inform reference and opinion of deliberation."
-msgstr "Informe referência e parecer da deliberação."
 
 msgid "External deliberation requires attached PDF document."
 msgstr "A deliberação externa exige documento PDF anexado."
@@ -18960,9 +18678,6 @@ msgstr "Somente necessidades aceitas podem ter a ordem ajustada."
 msgid "Report a positive position and justification for the adjustment."
 msgstr "Informe uma posição positiva e a justificativa do ajuste."
 
-msgid "The informed position is already occupied."
-msgstr "A posição informada já está ocupada."
-
 msgid "The campaign must be closed before consolidation."
 msgstr "A campanha deve estar encerrada antes da consolidação."
 
@@ -19134,10 +18849,6 @@ msgstr ""
 msgid "Remove the declaration of absence of {value0} or conflicting items."
 msgstr "Remova a declaração de ausência de {value0} ou os itens conflitantes."
 
-#, python-brace-format
-msgid "Inform the expense nature of the budget items: {value0}."
-msgstr "Informe a natureza de despesa dos itens de orçamento: {value0}."
-
 msgid "critical success factors"
 msgstr "fatores críticos de sucesso"
 
@@ -19305,19 +19016,6 @@ msgstr "O período não está aberto para consolidação."
 msgid "Record the lessons learned before closing the final period of the plan."
 msgstr ""
 "Registre as lições aprendidas antes de encerrar o período final do plano."
-
-#, python-brace-format
-msgid ""
-"Record the situation of all objectives before closing the period: {value0}."
-msgstr ""
-"Registre a situação de todos os objetivos antes de fechar o período: "
-"{value0}."
-
-#, python-brace-format
-msgid ""
-"Record the situation of all actions before closing the period: {value0}."
-msgstr ""
-"Registre a situação de todas as ações antes de fechar o período: {value0}."
 
 #, python-brace-format
 msgid ""
@@ -19696,9 +19394,6 @@ msgstr "Selecione o serviço existente responsável por esta necessidade."
 
 msgid "Identify the existing initiative."
 msgstr "Identifique a iniciativa existente."
-
-msgid "Select a service in the need's responsible unit."
-msgstr "Selecione um serviço da unidade responsável pela necessidade."
 
 msgid ""
 "Preserve the existing referral; record another need for a different "
@@ -20554,9 +20249,6 @@ msgstr "Você não possui esta permissão no escopo do registro."
 msgid "The version item is not available in its scope."
 msgstr "O item da versão não está disponível no seu escopo."
 
-msgid "Inform the content fields of this category:"
-msgstr "Informe os campos do conteúdo desta categoria: "
-
 msgid "Documentary content must be textual."
 msgstr "O conteúdo documental deve ser textual."
 
@@ -20605,9 +20297,6 @@ msgstr "A versão não está em desenvolvimento."
 msgid "The guiding review must be approved and correspond to the content."
 msgstr ""
 "A revisão direcionadora deve estar aprovada e corresponder ao conteúdo."
-
-msgid "Attach the technical document or inform your link."
-msgstr "Anexe o documento técnico ou informe seu link."
 
 msgid "Replan the release before changing its contents."
 msgstr "Replaneje o release antes de alterar seu conteúdo."
@@ -21123,9 +20812,6 @@ msgstr ""
 
 msgid "The SCF mapping of a submitted review is unchangeable."
 msgstr "O mapeamento SCF de uma revisão submetida é imutável."
-
-msgid "All members must be active and act within the scope of the instance."
-msgstr "Todos os membros devem estar ativos e atuar no escopo da instância."
 
 msgid "Edit these links from the draft of the plan."
 msgstr "Edite esses vínculos a partir da minuta do plano."
@@ -21696,9 +21382,6 @@ msgstr "Resultados por item são enviados na confirmação final."
 msgid "Result confirmed by the executor."
 msgstr "Resultado confirmado pelo executor."
 
-msgid "Inform the confirmed result and its evidence."
-msgstr "Informe o resultado confirmado e sua evidência."
-
 msgid "There is no execution awaiting confirmation for this step."
 msgstr "Não há execução aguardando confirmação para esta etapa."
 
@@ -22066,9 +21749,6 @@ msgstr "Não definida."
 msgid "Current maturity / target"
 msgstr "Maturidade atual / alvo"
 
-msgid "First-line executor"
-msgstr "Executor da 1ª linha"
-
 msgid "Review by the 2nd line"
 msgstr "Revisão pela 2ª linha"
 
@@ -22428,13 +22108,6 @@ msgstr "Adicionar controle"
 msgid "Default RASCI and Configuration"
 msgstr "Configuração e RASCI padrão"
 
-msgid ""
-"The default responsible will be registered as R and A; the matrix can be "
-"refined in each control."
-msgstr ""
-"O responsável padrão será registrado como R e A; a matriz poderá ser "
-"refinada em cada controle."
-
 msgid "Apply to all"
 msgstr "Aplicar a todos"
 
@@ -22733,13 +22406,6 @@ msgstr "Escolha o programa que será avaliado."
 msgid "How it works:"
 msgstr "Como funciona:"
 
-msgid ""
-"each campaign automatically generates an evaluation for each selected "
-"control and notify the executables."
-msgstr ""
-"cada campanha gera automaticamente uma avaliação para cada controle "
-"selecionado e notifica os executores."
-
 msgid "Activate the baseline of a program to continue."
 msgstr "Ative a linha de base de um programa para continuar."
 
@@ -22772,12 +22438,6 @@ msgstr "Descontinuado"
 
 msgid "No controls found."
 msgstr "Nenhum controle encontrado."
-
-msgid ""
-"Use an imported font to fill in a new normative review and its SCF controls."
-msgstr ""
-"Use uma fonte importada para preencher uma nova revisão normativa e seus "
-"controles SCF."
 
 msgid "Mapping"
 msgstr "Mapeamentos"
@@ -22868,9 +22528,6 @@ msgstr "Cobertura aprovada no escopo"
 
 msgid "of"
 msgstr "de"
-
-msgid "Average Maturity Current / Meta"
-msgstr "Maturidade média atual / meta"
 
 msgid "Filter applied:"
 msgstr "Filtro aplicado:"
@@ -23084,9 +22741,6 @@ msgstr "Registrar relatório"
 msgid "Close audit"
 msgstr "Encerrar auditoria"
 
-msgid "Pending and responsible"
-msgstr "Pendências e responsáveis"
-
 msgid "Open the pending item to consult evidence and record the next decision."
 msgstr ""
 "Abra a pendência para consultar evidências e registrar a próxima decisão."
@@ -23233,9 +22887,6 @@ msgstr ""
 
 msgid "See source assessment ·"
 msgstr "Ver avaliação de origem ·"
-
-msgid "1. Context and forwarding of the finding"
-msgstr "1. Contexto e encaminhamento do achado"
 
 msgid "2. Corrections of compliance and evidence"
 msgstr "2. Correções de conformidade e evidências"
@@ -23451,13 +23102,6 @@ msgstr "(abre em nova aba)"
 
 msgid "2. Create the campaign"
 msgstr "2. Crie a campanha"
-
-msgid ""
-"Select the prepared controls and set the period and the reviewer. Then, the "
-"executables will register the results in “Realize test”."
-msgstr ""
-"Selecione os controles preparados e defina o período e o revisor. Depois, os "
-"executores registrarão os resultados em “Realizar teste”."
 
 msgid "Create Campaign"
 msgstr "Criar campanha"
@@ -23980,13 +23624,6 @@ msgstr "Providência:"
 msgid "Review of the planning"
 msgstr "Revisão do planejamento"
 
-msgid ""
-"Correction and review require action with responsible and deadline. "
-"Maintaining the planning requires justification."
-msgstr ""
-"Correção e revisão exigem providência com responsável e prazo. Manter o "
-"planejamento exige justificativa."
-
 msgid "Registration destination"
 msgstr "Registrar destinação"
 
@@ -24504,9 +24141,6 @@ msgstr "Ver os %(value0)s controles sem teste cadastrado"
 
 msgid "controls without registered test"
 msgstr "controles sem teste cadastrado"
-
-msgid "Pending forwardings and diligence"
-msgstr "Encaminhamentos e diligências pendentes"
 
 #, python-format
 msgid "View the %(value0)s pending referrals and audit requests"
@@ -26003,9 +25637,6 @@ msgstr "Expandir Gantt"
 msgid "Schedule Items"
 msgstr "Itens do cronograma"
 
-msgid "Schedule item / responsible"
-msgstr "Item do cronograma / responsável"
-
 msgid "Late ·"
 msgstr "Atrasada ·"
 
@@ -26154,11 +25785,6 @@ msgstr "Mover para o fim da coluna"
 
 msgid "Select an action"
 msgstr "Selecione uma ação"
-
-msgid ""
-"Move the card to the end of the current column without changing the "
-"situation."
-msgstr "Move o cartão para o final da coluna atual, sem alterar a situação."
 
 msgid "Tell the reason, if required by the action"
 msgstr "Informe o motivo, se exigido pela ação"
@@ -26764,13 +26390,6 @@ msgstr "Classificação selecionada"
 
 msgid "Consolidated planned items"
 msgstr "Itens planejados consolidados"
-
-msgid ""
-"Inform the quantity each approved planned item contributes to this lot item. "
-"The maximum quantity is their sum."
-msgstr ""
-"Informe a quantidade com que cada item planejado aprovado contribui para "
-"este item de lote. A quantidade máxima é a soma delas."
 
 msgid "Planned maximum"
 msgstr "Máximo planejado"
@@ -27587,9 +27206,6 @@ msgstr "Planejado:"
 msgid "Registration prior to integrated planning; plan the next exercises."
 msgstr ""
 "Registro anterior ao planejamento integrado; planeje os próximos exercícios."
-
-msgid "management:continuity-exercise-edit"
-msgstr "gestão:continuidade-exercício-edição"
 
 msgid "Finish"
 msgstr "Concluir"
@@ -28435,9 +28051,6 @@ msgstr ""
 msgid "New document"
 msgstr "Novo documento"
 
-msgid "Effective situation"
-msgstr "Situação efetiva"
-
 msgid "No imported version"
 msgstr "Sem versão importada"
 
@@ -29173,13 +28786,6 @@ msgstr ""
 "e impacto inerentes e residuais."
 
 msgid ""
-"Define the answer, the treatment plan and the next review. To accept the "
-"risk, inform justification and validity of acceptance."
-msgstr ""
-"Defina a resposta, o plano de tratamento e a próxima revisão. Para aceitar o "
-"risco, informe justificativa e validade da aceitação."
-
-msgid ""
 "Check the registered evaluation and policy used. Update the treatment and "
 "follow the items carefully on the panels."
 msgstr ""
@@ -29789,14 +29395,6 @@ msgstr ""
 ", usuários autorizados consultam a situação, as tentativas e o erro de "
 "importações, exportações e demais trabalhos."
 
-msgid ""
-"Correct the informed cause before requesting a reference. If the work does "
-"not start, ask the operator to check the processing in the background."
-msgstr ""
-"Corrija a causa informada antes de solicitar um reenvio permitido. Se o "
-"trabalho não iniciar, peça ao operador que verifique o processamento em "
-"segundo plano."
-
 msgid "Operation → Audit trail"
 msgstr "Operação → Trilha de auditoria"
 
@@ -29887,17 +29485,6 @@ msgstr ""
 
 msgid "Delivery, work package and milestone"
 msgstr "Entrega, pacote de trabalho e marco"
-
-msgid ""
-"Deliveries decompose the scope. The work package is the lowest level of the "
-"Project Analytical Structure (EAP). Tasks perform the work; milestones "
-"represent events of zero duration. Lists that gather these types use "
-"“Timetable Item”."
-msgstr ""
-"Entregas decompõem o escopo. O pacote de trabalho é o nível mais baixo da "
-"Estrutura Analítica do Projeto (EAP). Tarefas executam o trabalho; marcos "
-"representam eventos de duração zero. Listas que reúnem esses tipos usam "
-"“Item do cronograma”."
 
 msgid "Schedule base line"
 msgstr "Linha de base do cronograma"
@@ -30537,12 +30124,6 @@ msgstr ""
 msgid "Edit Profile"
 msgstr "Editar perfil"
 
-msgid "New instance"
-msgstr "Nova instância"
-
-msgid "Organizational description not yet informed."
-msgstr "Descrição organizacional ainda não informada."
-
 msgid "Organizational structure"
 msgstr "Estrutura organizacional"
 
@@ -30562,9 +30143,6 @@ msgid "member"
 msgid_plural "members"
 msgstr[0] "membro"
 msgstr[1] "membros"
-
-msgid "No governance instance registered in the scope."
-msgstr "Nenhuma instância de governança cadastrada no escopo."
 
 msgid "RASCI matrix of active baselines"
 msgstr "Matriz RASCI das linhas de base ativas"
@@ -31557,9 +31135,6 @@ msgstr "· Planejado:"
 msgid "Open Project"
 msgstr "Abrir projeto"
 
-msgid "Change situation"
-msgstr "Alterar situação"
-
 msgid "Portfolios and registered programs"
 msgstr "Portfólios e programas cadastrados"
 
@@ -32451,9 +32026,6 @@ msgstr ""
 msgid "See all project costs"
 msgstr "Ver todos os custos do projeto"
 
-msgid "Situation:"
-msgstr "Situação:"
-
 msgid "Approve and apply"
 msgstr "Aprovar e aplicar"
 
@@ -32909,13 +32481,6 @@ msgstr "· Realizados:"
 
 msgid "Tasks and milestones"
 msgstr "Tarefas e marcos"
-
-msgid ""
-"Tasks perform work packages; milestones represent events of zero duration. "
-"Both are followed on schedule and do not make up the EAP."
-msgstr ""
-"Tarefas executam os pacotes de trabalho; marcos representam eventos de "
-"duração zero. Ambos são acompanhados no cronograma e não compõem a EAP."
 
 msgid "· Dependence pending:"
 msgstr "· Dependência pendente:"
@@ -33737,9 +33302,6 @@ msgstr "Avaliações de fornecedores"
 msgid "Periodic performance, compliance and improvement plans."
 msgstr "Desempenho periódico, conformidade e planos de melhoria."
 
-msgid "Next responsible"
-msgstr "Próximo responsável"
-
 msgid "No reviews registered."
 msgstr "Nenhuma avaliação cadastrada."
 
@@ -33990,13 +33552,6 @@ msgstr "Visualização de tarefas"
 
 msgid "Assignee"
 msgstr "Responsável"
-
-msgid ""
-"Drag a card to change your situation or use Task Actions. Cards sorted by "
-"priority and deadline."
-msgstr ""
-"Arraste um cartão para alterar sua situação ou use Ações da tarefa. Cartões "
-"ordenados por prioridade e prazo."
 
 msgid "Bulk actions on the selected tasks"
 msgstr "Ações em lote nas tarefas selecionadas"
@@ -35305,9 +34860,6 @@ msgstr "Remova as dependências antes de adicionar filhos."
 msgid "Dependency on another project."
 msgstr "Dependência de outro projeto."
 
-msgid "Please inform the justification for the change in dependence."
-msgstr "Informe a justificativa da alteração da dependência."
-
 msgid "Dependency not found."
 msgstr "Dependência não encontrada."
 
@@ -35338,9 +34890,6 @@ msgstr "Esta tarefa não permite editar dados."
 
 msgid "You can't assign this task."
 msgstr "Você não pode atribuir esta tarefa."
-
-msgid "This task does not allow you to change responsible."
-msgstr "Esta tarefa não permite alterar responsável."
 
 msgid "Please state the justification for returning the task to the pool."
 msgstr "Informe a justificativa da devolução à fila."
@@ -36283,12 +35832,6 @@ msgstr "Nota relativa à decisão"
 msgid "The cost item must belong to the project."
 msgstr "O item de custo deve pertencer ao projeto."
 
-msgid "Inform the item and the new cost together."
-msgstr "Informe o item e o novo custo juntos."
-
-msgid "Please inform at least one specific change."
-msgstr "Informe ao menos uma alteração concreta."
-
 msgid "Project change"
 msgstr "Mudança do projeto"
 
@@ -37162,9 +36705,6 @@ msgstr "Os responsáveis agora são definidos no portfólio."
 msgid "Select role or permission, never both."
 msgstr "Selecione papel ou permissão, nunca ambos."
 
-msgid "Report responsible or function required."
-msgstr "Informe responsável ou função requerida."
-
 msgid "Fields controlled by origin cannot be changed by PATCH."
 msgstr "Campos controlados pela origem não podem ser alterados por PATCH."
 
@@ -37449,9 +36989,6 @@ msgstr "Não é possível registrar mais de 24 horas em um dia."
 msgid "{value0} h logged on {value1}."
 msgstr "{value0} h registradas em {value1}."
 
-msgid "Inform the checklist item."
-msgstr "Informe o item do checklist."
-
 #, python-brace-format
 msgid "Item added: {value0}"
 msgstr "Item adicionado: {value0}"
@@ -37486,10 +37023,6 @@ msgstr "O item já está na borda do checklist."
 #, python-brace-format
 msgid "Item moved: {value0}"
 msgstr "Item movido: {value0}"
-
-# | msgid "Inform the title of the delivery."
-msgid "Inform why the item does not apply."
-msgstr "Informe por que o item não se aplica."
 
 # | msgid "Item reopened: {value0}"
 #, python-brace-format
@@ -37622,12 +37155,6 @@ msgid "The user is the last eligible person for an open task pool."
 msgstr "O usuário é o último elegível para uma fila de tarefas aberta."
 
 msgid ""
-"The assignment supports open project or task; replace the responsible first."
-msgstr ""
-"A atribuição sustenta projeto ou tarefa aberta; substitua o responsável "
-"primeiro."
-
-msgid ""
 "The unit performs open tasks; keep a representative in the team before "
 "removing the member."
 msgstr ""
@@ -37740,9 +37267,6 @@ msgstr "Cancelados"
 msgctxt "project status tab"
 msgid "All"
 msgstr "Todos"
-
-msgid "Define the scope, the approach, the responsible and the planned period."
-msgstr "Defina o escopo, a abordagem, os responsáveis e o período planejado."
 
 msgid "Project updated."
 msgstr "Projeto atualizado."
@@ -38508,9 +38032,6 @@ msgstr "Falha de conexão. Atualize o quadro antes de tentar novamente."
 msgid "Board updated."
 msgstr "Quadro atualizado."
 
-msgid "Movement unavailable for this situation."
-msgstr "Movimentação indisponível para esta situação."
-
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
 
@@ -39030,9 +38551,6 @@ msgstr "Corrigir"
 msgid "Verify"
 msgstr "Verificar"
 
-msgid "Assign a responsible and time limits"
-msgstr "Atribuir responsável e prazos"
-
 msgid "Program coordination"
 msgstr "Coordenação do programa"
 
@@ -39103,10 +38621,6 @@ msgstr "Contrato encerrado"
 #, python-brace-format
 msgid "Add the original instrument: {value0}"
 msgstr "Adicionar o instrumento original: {value0}"
-
-#, python-brace-format
-msgid "Designate the responsible: {value0}"
-msgstr "Designar responsáveis: {value0}"
 
 #, python-brace-format
 msgid "Complete the contract data: {value0}"
@@ -53073,9 +52587,6 @@ msgstr "A correção deste achado está verificada: seus prazos, riscos e prorro
 msgid "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it."
 msgstr "A coluna de referência da decisão restringe o relatório a quem o elabora ou revisa: auditores e leitores não poderão abri-lo."
 
-msgid "External finding recorded without a responsible: assign one next."
-msgstr "Achado externo registrado sem responsável: atribua um em seguida."
-
 #, python-brace-format
 msgid "{value0}: its owner {value1} is inactive or cannot update risks in its unit; change the risk owner first."
 msgstr "{value0}: o responsável {value1} está inativo ou não pode atualizar riscos na unidade do risco; troque o responsável pelo risco antes."
@@ -53742,3 +53253,524 @@ msgstr "Não se aplica a esta página"
 
 msgid "Record outside this scope"
 msgstr "Registro fora deste escopo"
+
+msgid "All statuses"
+msgstr "Todas as situações"
+
+msgid "Filter the risks by status."
+msgstr "Restrinja os riscos pela situação."
+
+msgid "Risk status"
+msgstr "Situação do risco"
+
+msgid "Term and renewal status"
+msgstr "Situação de prazo e renovação"
+
+msgid "Renewal status"
+msgstr "Situação das renovações"
+
+msgid "Invalid risk status."
+msgstr "Situação de risco inválida."
+
+#, python-brace-format
+msgid "Record the status of all objectives before closing the period: {value0}."
+msgstr "Registre a situação de todos os objetivos antes de fechar o período: {value0}."
+
+#, python-brace-format
+msgid "Record the status of all actions before closing the period: {value0}."
+msgstr "Registre a situação de todas as ações antes de fechar o período: {value0}."
+
+msgid "Move the card to the end of the current column without changing its status."
+msgstr "Move o cartão para o final da coluna atual, sem alterar a situação."
+
+msgid "Effective status"
+msgstr "Situação efetiva"
+
+msgid "Status:"
+msgstr "Situação:"
+
+msgid "Drag a card to change its status, or use the task actions. Cards are sorted by priority and deadline."
+msgstr "Arraste um cartão para alterar sua situação ou use Ações da tarefa. Cartões ordenados por prioridade e prazo."
+
+#, python-brace-format
+msgid "Status changed from {value0} to {value1}."
+msgstr "Situação alterada de {value0} para {value1}."
+
+msgid "This move is not available in the current status."
+msgstr "Movimentação indisponível para esta situação."
+
+msgid "Select the plan risk whose status you update in this period."
+msgstr "Selecione o risco do plano cuja situação será atualizada neste período."
+
+msgid "Contracts by status and renewal, critical services and projects, and the processes and suppliers that need action."
+msgstr "Contratos por status e situação de renovação, serviços e projetos críticos, processos e fornecedores que exigem ação."
+
+msgid "The assessor may not perform the assessment in this scope."
+msgstr "O executor não possui permissão para executar a avaliação neste escopo."
+
+msgid "Only the program's assessor or manager can add tests."
+msgstr "Somente o executor ou gestor do programa pode adicionar testes."
+
+msgid "Control, campaign, program or assessor"
+msgstr "Controle, campanha, programa ou executor"
+
+msgid "each campaign creates an assessment for each selected control and notifies the assessors."
+msgstr "cada campanha gera automaticamente uma avaliação para cada controle selecionado e notifica os executores."
+
+msgid "Select the prepared controls and set the period and the reviewer. The assessors then record the results with “Perform test”."
+msgstr "Selecione os controles preparados e defina o período e o revisor. Depois, os executores registrarão os resultados em “Realizar teste”."
+
+msgid "New governance body"
+msgstr "Nova instância de governança"
+
+msgid "Edit governance body"
+msgstr "Editar instância de governança"
+
+msgid "No governance body in this scope."
+msgstr "Nenhuma instância de governança cadastrada no escopo."
+
+msgid "Select the governance body that approves this normative review."
+msgstr "Selecione a instância de governança que aprova esta revisão normativa."
+
+msgid "Select the person who chairs the governance body."
+msgstr "Selecione a pessoa que preside a instância de governança."
+
+msgid "Select the active members of the governance body."
+msgstr "Selecione os membros ativos que compõem a instância de governança."
+
+msgid "Select the body that decides on the final draft of the plan."
+msgstr "Selecione a instância que deliberará sobre a minuta final do plano."
+
+msgid "Select the body that decides on the work plan."
+msgstr "Selecione a instância que deliberará sobre o plano de trabalho."
+
+msgid "Enter the body to which the treatment was referred."
+msgstr "Informe a instância à qual o tratamento foi encaminhado."
+
+msgid "The chair must act within the body's scope."
+msgstr "A presidência deve atuar no escopo da instância."
+
+msgid "Select an active decision body."
+msgstr "Selecione uma instância decisória ativa."
+
+msgid "Select an active approving body."
+msgstr "Selecione uma instância aprovadora ativa."
+
+msgid "Enter the body, the protocol, and valid sending and expected return dates."
+msgstr "Informe instância, protocolo e datas válidas de envio e retorno esperado."
+
+msgid "All members must be active and act within the body's scope."
+msgstr "Todos os membros devem estar ativos e atuar no escopo da instância."
+
+msgid "A sent referral can't be changed."
+msgstr "O encaminhamento enviado é imutável."
+
+msgid "External referral"
+msgstr "Encaminhamento externo"
+
+msgid "1. Context and referral of the finding"
+msgstr "1. Contexto e encaminhamento do achado"
+
+msgid "Pending referrals and audit requests"
+msgstr "Encaminhamentos e diligências pendentes"
+
+msgid "Periodic records cover each period of the term once; one-off and on-demand deliveries may share dates."
+msgstr "Registros periódicos cobrem cada trecho da vigência uma única vez; entregas pontuais e sob demanda podem compartilhar datas."
+
+msgid "Use an imported source to fill in a new normative review and its SCF controls."
+msgstr "Use uma fonte importada para preencher uma nova revisão normativa e seus controles SCF."
+
+msgid "Average maturity: current / target"
+msgstr "Maturidade média: atual / meta"
+
+msgid "Retired plans can't be exercised."
+msgstr "Planos retirados não podem ser exercitados."
+
+msgid "Enter the estimated budget value for this item and fiscal year."
+msgstr "Informe o valor orçamentário previsto para este item e exercício."
+
+msgid "Deliverables break down the scope. The work package is the lowest level of the work breakdown structure (WBS). Tasks do the work; milestones mark events of zero duration. Lists that combine these types use “Timetable Item”."
+msgstr "Entregas decompõem o escopo. O pacote de trabalho é o nível mais baixo da Estrutura Analítica do Projeto (EAP). Tarefas executam o trabalho; marcos representam eventos de duração zero. Listas que reúnem esses tipos usam “Item do cronograma”."
+
+msgid "Tasks carry out work packages; milestones mark events of zero duration. Both are tracked in the schedule and are not part of the WBS."
+msgstr "Tarefas executam os pacotes de trabalho; marcos representam eventos de duração zero. Ambos são acompanhados no cronograma e não compõem a EAP."
+
+msgid "Enter the SCF version."
+msgstr "Informe a versão SCF."
+
+msgid "Fill in this field to record the action."
+msgstr "Informe este campo para cadastrar a providência."
+
+msgid "The test must belong to the selected assessment."
+msgstr "O teste deve pertencer à avaliação selecionada."
+
+msgid "Give the reason for the reassignment."
+msgstr "Informe o motivo da reatribuição."
+
+msgid "Enter the protocol, message or dispatch reference."
+msgstr "Informe o protocolo, mensagem ou referência de envio."
+
+msgid "Give the reason for the rejection."
+msgstr "Informe o motivo da rejeição."
+
+msgid "Enter the action, the person responsible and the deadline."
+msgstr "Informe providência, responsável e prazo."
+
+msgid "The assessment must belong to the selected program."
+msgstr "A avaliação deve pertencer ao programa selecionado."
+
+msgid "Give the reason for the cancellation."
+msgstr "Informe o motivo do cancelamento."
+
+msgid "Give the reason for the removal."
+msgstr "Informe o motivo da remoção."
+
+msgid "Give the reason for the withdrawal."
+msgstr "Informe o motivo da retirada."
+
+msgid "Give the reason for the revocation."
+msgstr "Informe o motivo da revogação."
+
+#, python-brace-format
+msgid "The LDAP entry does not provide the immutable identifier {value0}."
+msgstr "A entrada LDAP não informa o identificador imutável {value0}."
+
+msgid "The authenticated LDAP entry provides neither uid nor sAMAccountName."
+msgstr "A entrada LDAP autenticada não informa uid nem sAMAccountName."
+
+msgid "Not provided"
+msgstr "Não informada"
+
+msgid "Not provided."
+msgstr "Não informado."
+
+msgid "Provide exactly one piece of evidence for the decision: a PDF file or a URL."
+msgstr "Informe exatamente uma evidência da decisão: arquivo PDF ou URL."
+
+msgid "Enter the progress known at the start of the review."
+msgstr "Informe o progresso conhecido no início da revisão."
+
+msgid "Enter the time, in hours, needed to restore the service in the exercise."
+msgstr "Informe o tempo necessário para restabelecer o serviço no exercício, em horas."
+
+msgid "Enter the address of the evidence that the action plan is complete."
+msgstr "Informe o endereço da evidência que comprova a conclusão do plano de ação."
+
+msgid "Enter the indicator's result for the period."
+msgstr "Informe o resultado apurado para o indicador no período."
+
+msgid "Enter the API version used to communicate with GLPI."
+msgstr "Informe a versão da API usada na comunicação com o GLPI."
+
+msgid "Enter the legacy API application token. GLPI 10 and GLPI 11 require it for suppliers, contracts and links."
+msgstr "Informe o token da aplicação da API legada. Ele é necessário no GLPI 10 e no GLPI 11 para fornecedores, contratos e vínculos."
+
+msgid "Enter the OAuth client identifier configured in GLPI 11."
+msgstr "Informe o identificador do cliente OAuth configurado no GLPI 11."
+
+msgid "Enter the OAuth client secret configured in GLPI 11."
+msgstr "Informe o segredo do cliente OAuth configurado no GLPI 11."
+
+msgid "Enter the date from which the revision takes effect."
+msgstr "Informe a data a partir da qual a revisão produz efeitos."
+
+msgid "Enter who to contact when support needs to be escalated."
+msgstr "Informe quem deve ser acionado quando o atendimento precisar ser escalonado."
+
+msgid "Enter the organization, authority or unit that issued the instrument."
+msgstr "Informe a organização, autoridade ou unidade que emitiu o instrumento."
+
+msgid "Enter the territory, sector or scope where the instrument applies."
+msgstr "Informe o território, setor ou âmbito em que o instrumento se aplica."
+
+msgid "Enter the text shown in the selection options."
+msgstr "Informe o texto que será apresentado nas opções de seleção."
+
+msgid "Enter the technical user for OAuth authentication."
+msgstr "Informe o usuário técnico usado na autenticação OAuth."
+
+msgid "Enter the first day of the evaluated period."
+msgstr "Informe o primeiro dia do período avaliado."
+
+msgid "Enter the person's employee number or another organizational identifier."
+msgstr "Informe a matrícula funcional ou outro identificador organizacional da pessoa."
+
+msgid "Enter when the contract renewal process started."
+msgstr "Informe quando o processo de renovação do contrato foi iniciado."
+
+msgid "Enter the maximum data loss, in hours, the service tolerates."
+msgstr "Informe a perda máxima de dados tolerada pelo serviço, em horas."
+
+msgid "Enter the maximum time, in hours, to restore the service."
+msgstr "Informe o tempo máximo tolerado para restabelecer o serviço, em horas."
+
+msgid "Enter the supplier's support channels and contacts."
+msgstr "Informe os canais e contatos de atendimento do fornecedor."
+
+msgid "Enter the days and times when the service is available."
+msgstr "Informe os dias e horários em que o serviço está disponível."
+
+msgid "Enter the short, unique text that becomes part of the page address."
+msgstr "Informe o trecho curto e único que fará parte do endereço da página."
+
+msgid "Enter the source used to verify or calculate the measurement."
+msgstr "Informe a fonte usada para comprovar ou calcular a medição."
+
+msgid "Enter the internal support channel or team."
+msgstr "Informe o canal ou a equipe interna responsável pelo suporte."
+
+msgid "Enter the interval, in minutes, between automatic synchronizations."
+msgstr "Informe, em minutos, o intervalo entre as sincronizações automáticas."
+
+msgid "Enter the value at which the target is met."
+msgstr "Informe o valor que representa o atendimento da meta."
+
+msgid "Enter the token of a legacy API technical user. GLPI 10 and GLPI 11 require it for suppliers, contracts and links."
+msgstr "Informe o token de um usuário técnico da API legada. Ele é necessário no GLPI 10 e no GLPI 11 para fornecedores, contratos e vínculos."
+
+msgid "Enter the value where the warning range starts, before the target is missed."
+msgstr "Informe o valor que sinaliza a faixa de atenção antes do descumprimento da meta."
+
+msgid "Enter the shared secret used to validate webhook calls."
+msgstr "Informe o segredo compartilhado usado para validar chamadas do webhook."
+
+msgid "Select the budget item whose execution you record in this period."
+msgstr "Selecione o item orçamentário cuja execução será informada neste período."
+
+msgid "Enter the maximum data loss, in hours, the process tolerates."
+msgstr "Informe a perda máxima de dados tolerada pelo processo, em horas."
+
+msgid "Enter the maximum time, in hours, to restore the process."
+msgstr "Informe o tempo máximo tolerado para restabelecer o processo, em horas."
+
+msgid "Enter the name of a person without a user account."
+msgstr "Informe o nome da pessoa sem usuário no sistema."
+
+msgid "Enter a unique code to create a new organizational objective in this plan."
+msgstr "Informe um código único para criar uma nova identidade de objetivo organizacional neste plano organizacional."
+
+msgid "Enter the date until which the risk acceptance remains valid."
+msgstr "Informe até quando a aceitação do risco permanece válida."
+
+msgid "Enter the date of the external formalization."
+msgstr "Informe a data da formalização externa."
+
+msgid "Enter the time and the reason for the correction."
+msgstr "Informe o instante e o motivo da correção."
+
+msgid "Give the reason for removing the relationship."
+msgstr "Informe a justificativa para remover a relação."
+
+msgid "Enter the full validity period of the organizational plan."
+msgstr "Informe o período completo de vigência do plano organizacional."
+
+msgid "Enter the body that approves the organizational plan."
+msgstr "Informe a instância aprovadora do plano organizacional."
+
+msgid "Enter the policy version."
+msgstr "Informe a versão da política."
+
+msgid "One or more of the given services do not exist."
+msgstr "Um ou mais serviços informados não existem."
+
+msgid "Provide a PDF file or an official link."
+msgstr "Informe um arquivo PDF ou link oficial."
+
+msgid "Enter the guidance and a valid decision date."
+msgstr "Informe orientação e data válida da decisão."
+
+msgid "Enter the note and the evidence of completion."
+msgstr "Informe a observação e a evidência da conclusão."
+
+msgid "Enter the evidence address."
+msgstr "Informe o endereço da evidência."
+
+msgid "Give the reason for adopting the controls."
+msgstr "Informe a justificativa de adoção dos controles."
+
+msgid "Enter the decision reference."
+msgstr "Informe a referência da decisão."
+
+msgid "Enter the reference and the opinion of the deliberation."
+msgstr "Informe referência e parecer da deliberação."
+
+msgid "That position is already taken."
+msgstr "A posição informada já está ocupada."
+
+#, python-brace-format
+msgid "Enter the expense category of the budget items: {value0}."
+msgstr "Informe a natureza de despesa dos itens de orçamento: {value0}."
+
+msgid "Fill in the content fields of this category:"
+msgstr "Informe os campos do conteúdo desta categoria: "
+
+msgid "Attach the technical document or enter its link."
+msgstr "Anexe o documento técnico ou informe seu link."
+
+msgid "Enter the confirmed result and its evidence."
+msgstr "Informe o resultado confirmado e sua evidência."
+
+msgid "Enter the quantity each approved planned item contributes to this lot item. The maximum quantity is their sum."
+msgstr "Informe a quantidade com que cada item planejado aprovado contribui para este item de lote. A quantidade máxima é a soma delas."
+
+msgid "Define the response, the treatment plan and the next review. To accept the risk, give the justification and how long the acceptance is valid."
+msgstr "Defina a resposta, o plano de tratamento e a próxima revisão. Para aceitar o risco, informe justificativa e validade da aceitação."
+
+msgid "Fix the reported cause before requesting a resend. If the job does not start, ask the operator to check background processing."
+msgstr "Corrija a causa informada antes de solicitar um reenvio permitido. Se o trabalho não iniciar, peça ao operador que verifique o processamento em segundo plano."
+
+msgid "No organizational description yet."
+msgstr "Descrição organizacional ainda não informada."
+
+msgid "Give the reason for changing the dependency."
+msgstr "Informe a justificativa da alteração da dependência."
+
+msgid "Enter the item and the new cost together."
+msgstr "Informe o item e o novo custo juntos."
+
+msgid "Enter at least one specific change."
+msgstr "Informe ao menos uma alteração concreta."
+
+msgid "Enter the title of the deliverable."
+msgstr "Informe o título da entrega."
+
+msgid "Enter the checklist item."
+msgstr "Informe o item do checklist."
+
+msgid "Explain why the item does not apply."
+msgstr "Informe por que o item não se aplica."
+
+msgid "Origin or person responsible"
+msgstr "Origem ou responsável"
+
+#, python-brace-format
+msgid "origin or person responsible contains “{value0}”"
+msgstr "origem ou responsável contém “{value0}”"
+
+msgid "Default person responsible"
+msgstr "Responsável padrão"
+
+msgid "Only the person responsible or the coordination can update the action."
+msgstr "Somente o responsável ou a coordenação pode atualizar a providência."
+
+msgid "Each control requires its person responsible as R and exactly one A."
+msgstr "Cada controle exige seu responsável como R e exatamente um A."
+
+msgid "Audit request recorded and the person responsible notified."
+msgstr "Diligência registrada e responsável notificado."
+
+msgid "Reference, finding, program, control or person responsible"
+msgstr "Referência, achado, programa, controle ou responsável"
+
+msgid "Add person responsible"
+msgstr "Adicionar responsável"
+
+msgid "Edit person responsible"
+msgstr "Editar responsável"
+
+msgid "Reference, decision, body or person responsible"
+msgstr "Referência, decisão, instância ou responsável"
+
+msgid "Withdrawal requires a person responsible, a date and a justification."
+msgstr "A retirada exige responsável, data e justificativa."
+
+msgid "The default person responsible is recorded as R and A; you can refine the matrix in each control."
+msgstr "O responsável padrão será registrado como R e A; a matriz poderá ser refinada em cada controle."
+
+msgid "Pending items and people responsible"
+msgstr "Pendências e responsáveis"
+
+msgid "Correction and review require an action with a person responsible and a deadline. Keeping the plan as is requires a justification."
+msgstr "Correção e revisão exigem providência com responsável e prazo. Manter o planejamento exige justificativa."
+
+msgid "Schedule item / person responsible"
+msgstr "Item do cronograma / responsável"
+
+msgid "This task does not allow changing the person responsible."
+msgstr "Esta tarefa não permite alterar responsável."
+
+msgid "Enter a person responsible or a required role."
+msgstr "Informe responsável ou função requerida."
+
+msgid "The assignment backs an open project or task; replace the person responsible first."
+msgstr "A atribuição sustenta projeto ou tarefa aberta; substitua o responsável primeiro."
+
+msgid "Define the scope, the approach, the person responsible and the planned period."
+msgstr "Defina o escopo, a abordagem, os responsáveis e o período planejado."
+
+msgid "Assign a person responsible and deadlines"
+msgstr "Atribuir responsável e prazos"
+
+#, python-brace-format
+msgid "Designate the people responsible: {value0}"
+msgstr "Designar responsáveis: {value0}"
+
+msgid "External finding recorded without a person responsible: assign one next."
+msgstr "Achado externo registrado sem responsável: atribua um em seguida."
+
+msgid "Use the unit responsible for the process."
+msgstr "Use a unidade responsável pelo processo."
+
+msgid "Select a service in the unit responsible for the need."
+msgstr "Selecione um serviço da unidade responsável pela necessidade."
+
+msgid "Request referral to the manager in charge"
+msgstr "Solicitar encaminhamento ao gestor responsável"
+
+msgid "Only the assigned evaluator can submit the evaluation."
+msgstr "Somente o avaliador responsável pode submeter a avaliação."
+
+msgid "Only the assigned evaluator can delete the evaluation."
+msgstr "Somente o avaliador responsável pode excluir a avaliação."
+
+msgid "Only the assigned evaluator can change the evaluation."
+msgstr "Somente o avaliador responsável pode alterar a avaliação."
+
+msgid "Select the reviewer."
+msgstr "Selecione um revisor responsável."
+
+msgid "Plan sent to the assigned reviewer."
+msgstr "Plano enviado ao revisor responsável."
+
+msgid "Monitoring record sent to the assigned reviewer."
+msgstr "Registro de acompanhamento enviado ao revisor responsável."
+
+msgid "Measurement sent to the assigned reviewer."
+msgstr "Medição enviada ao revisor responsável."
+
+msgid "Evaluation sent to the assigned reviewer."
+msgstr "Avaliação enviada ao revisor responsável."
+
+msgid "Default assessor"
+msgstr "Avaliador padrão"
+
+msgid "Only the assigned assessor can add evidence."
+msgstr "Somente o avaliador designado pode adicionar evidências."
+
+msgid "Only the assigned assessor can delete the evidence."
+msgstr "Somente o avaliador designado pode excluir a evidência."
+
+#, python-brace-format
+msgid "Assessor: {value0}; Reviewer: {value1}"
+msgstr "Avaliador: {value0}; Revisor: {value1}"
+
+msgid "Only the assigned assessor may submit the assessment."
+msgstr "Somente o avaliador designado pode submeter a avaliação."
+
+msgid "The assessor may not review their own assessment."
+msgstr "O avaliador não pode revisar a própria avaliação."
+
+msgid "Only the assigned assessor may withdraw the assessment."
+msgstr "Somente o avaliador designado pode retirar a avaliação."
+
+msgid "The assessor may not approve their own assessment."
+msgstr "O avaliador não pode aprovar a própria avaliação."
+
+msgid "Campaign started and assessors notified."
+msgstr "Campanha iniciada e avaliadores notificados."
+
+msgid "Assessor"
+msgstr "Avaliador"
+
+msgid "First-line assessor"
+msgstr "Avaliador da primeira linha"

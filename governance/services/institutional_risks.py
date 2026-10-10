@@ -399,7 +399,7 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
         or sent_on > timezone.localdate()
     ):
         raise ValidationError(
-            gettext("Report instance, protocol and valid shipping dates and expected return.")
+            gettext("Enter the body, the protocol, and valid sending and expected return dates.")
         )
     if risk.referrals.filter(outcome="PENDING", treatment_hash=treatment_hash(risk)).exists():
         raise ValidationError(gettext("This treatment is already awaiting external return."))
@@ -470,7 +470,7 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
             gettext("The return must be recorded by someone other than the person who sent the treatment.")
         )
     if not notes.strip() or decided_on is None or not referral.sent_on <= decided_on <= timezone.localdate():
-        raise ValidationError(gettext("Inform guidance and valid date of decision."))
+        raise ValidationError(gettext("Enter the guidance and a valid decision date."))
     if outcome == "APPROVED" and not document:
         raise ValidationError(gettext("Approval requires PDF document."))
     if document:
@@ -579,7 +579,7 @@ def cancel_treatment_task(risk, actor, *, action, reason):
 
     editable_risk(actor, risk)
     if not reason.strip():
-        raise ValidationError(gettext("Inform the reason for the cancellation."))
+        raise ValidationError(gettext("Give the reason for the cancellation."))
     # finish_task locks the graph and then the task, as transition_task does.
     if not finish_task(action, cancelled=True, actor=actor):
         raise ValidationError(gettext("This mitigation action is already finished."))

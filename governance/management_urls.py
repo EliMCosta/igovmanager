@@ -1498,7 +1498,7 @@ urlpatterns = [
         contracts.assignment_create,
         name="assignment-edit",
         item="contracts",
-        label=gettext_lazy("Edit responsible"),
+        label=gettext_lazy("Edit person responsible"),
         local_item="contracts",
         context_parents=(
             BreadcrumbSpec(
@@ -1514,7 +1514,7 @@ urlpatterns = [
         contracts.assignment_create,
         name="assignment-create",
         item="contracts",
-        label=gettext_lazy("Add responsible"),
+        label=gettext_lazy("Add person responsible"),
         local_item="contracts",
         context_parents=(
             BreadcrumbSpec(
@@ -2364,14 +2364,14 @@ urlpatterns = [
         strategy.governance_body_edit,
         name="governance-body-create",
         item="organization",
-        label=gettext_lazy("New governance instance"),
+        label=gettext_lazy("New governance body"),
     ),
     nav_path(
         "governance/organization/bodies/<uuid:pk>/edit/",
         strategy.governance_body_edit,
         name="governance-body-edit",
         item="organization",
-        label=gettext_lazy("Edit Governance instance"),
+        label=gettext_lazy("Edit governance body"),
     ),
     nav_path(
         "governance/guiding-documents/",

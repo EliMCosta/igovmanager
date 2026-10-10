@@ -705,7 +705,7 @@ def transition_project(
         actor,
         "STATUS_CHANGED",
         format_lazy(
-            gettext_lazy("Situation changed from {value0} to {value1}."),
+            gettext_lazy("Status changed from {value0} to {value1}."),
             value0=ProjectStatus(previous).label,
             value1=ProjectStatus(project.status).label,
         ),
@@ -1363,7 +1363,7 @@ def prepare_task_transition(
         if task.is_terminal:
             raise ValidationError(gettext("The task is already over."))
         if not justification:
-            raise ValidationError(gettext("Inform the reason for the cancellation."))
+            raise ValidationError(gettext("Give the reason for the cancellation."))
         task.status = TaskStatus.CANCELLED
         task.closed_at = timezone.now()
         task.status_note = justification
@@ -1432,7 +1432,7 @@ def transition_task(
         actor,
         "STATUS_CHANGED",
         format_lazy(
-            gettext_lazy("Situation changed from {value0} to {value1}."),
+            gettext_lazy("Status changed from {value0} to {value1}."),
             value0=TaskStatus(previous).label,
             value1=TaskStatus(task.status).label,
         ),
@@ -1532,7 +1532,7 @@ def add_checklist_item(*, actor, task: Task, title: str) -> TaskChecklistItem:
     position = (task.checklist.order_by("-position").values_list("position", flat=True).first() or 0) + 1
     item = TaskChecklistItem(task=task, title=title.strip(), position=position)
     if not item.title:
-        raise ValidationError(gettext("Inform the checklist item."))
+        raise ValidationError(gettext("Enter the checklist item."))
     item.full_clean()
     item.save()
     _task_activity(
@@ -1565,7 +1565,7 @@ def edit_checklist_item(*, actor, item: TaskChecklistItem, title: str) -> TaskCh
     _require_task_editor(actor, item.task)
     title = title.strip()
     if not title:
-        raise ValidationError(gettext("Inform the checklist item."))
+        raise ValidationError(gettext("Enter the checklist item."))
     item.title = title
     item.full_clean()
     item.save()
@@ -1625,7 +1625,7 @@ def set_checklist_item_not_applicable(
     if not_applicable:
         reason = reason.strip()
         if not reason:
-            raise ValidationError(gettext("Inform why the item does not apply."))
+            raise ValidationError(gettext("Explain why the item does not apply."))
         item.not_applicable_reason = reason
         item.completed_at = None
         item.completed_by = None

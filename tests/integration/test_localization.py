@@ -795,6 +795,16 @@ BANNED_MSGIDS = {
     "No fonts mapped.",
     "Invalid font type.",
     "2nd row compliance manager",
+    "All situations",
+    "Change situation",
+    "Situation of renewals",
+    "Invalid risk situation.",
+    "Control, campaign, program or executable",
+    "Select an active decision instance.",
+    "Average Maturity Current / Meta",
+    "Pending forwardings and diligence",
+    "Please inform only the official link.",
+    "management:continuity-exercise-edit",
 }
 # Machine back-translations of Portuguese (achado, vencido, escalada, vínculo, quadro, agrupador...).
 BANNED_PATTERNS = [

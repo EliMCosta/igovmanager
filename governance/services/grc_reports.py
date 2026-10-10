@@ -63,7 +63,7 @@ RISK_COLUMNS = {
     "next_review": gettext_lazy("Next revision"),
     "accepted_until": gettext_lazy("Validity of acceptance"),
     "progress": gettext_lazy("Mitigation actions"),
-    "external_status": gettext_lazy("External forwarding"),
+    "external_status": gettext_lazy("External referral"),
     "decision": gettext_lazy("Decision reference"),
     "updated_at": gettext_lazy("Last updated"),
     "findings": gettext_lazy("Findings of origin"),
@@ -189,7 +189,7 @@ def validate_parameters(report):
         "MONITORING",
         "CLOSED",
     }:
-        raise ValidationError(gettext("Invalid risk situation."))
+        raise ValidationError(gettext("Invalid risk status."))
     if not report.period_start or not report.period_end or not report.as_of:
         raise ValidationError(gettext("Invalid period or base date."))
     # The codes name the form field that holds the mistake.
@@ -265,7 +265,7 @@ def risk_rows(report):
                 {
                     "due_date": localized_date(source.due_date)
                     if source.due_date
-                    else gettext_lazy("Not informed"),
+                    else gettext_lazy("Not provided"),
                     "plan": source.treatment_plan,
                     "status": localized_choice_label(source, "status"),
                     "response": localized_choice_label(source, "response"),
@@ -607,7 +607,7 @@ def reassign_report(report, actor, reviewer, *, reason):
         raise PermissionDenied(gettext("Only the drafter or a scope administrator can reassign the review."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     if not reviewer or not reviewer.is_active or reviewer.pk == report.created_by_id:
         raise ValidationError(gettext("Select another active user to review."))
     if reviewer.pk == report.reviewer_id:

@@ -128,7 +128,7 @@
 {% if board_view %}
 <div class="project-board-view task-board-view" data-project-viewport="tasks:kanban">
 <div class="project-view-toolbar">
-  <p class="mb-0">{% translate "Drag a card to change your situation or use Task Actions. Cards sorted by priority and deadline." %}</p>
+  <p class="mb-0">{% translate "Drag a card to change its status, or use the task actions. Cards are sorted by priority and deadline." %}</p>
   <div class="project-timeline-controls">
     <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand board" %}" aria-label="{% translate "Expand board" %}">{% include "_action_icon.html" with name="expand" label=_("Expand board") %}</button><span class="sr-only" data-project-expand-message role="status"></span>
   </div>

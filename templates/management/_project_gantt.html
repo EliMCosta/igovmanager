@@ -54,7 +54,7 @@
     {% if gantt_data %}
     <div class="project-gantt-list" data-gantt-list role="region" aria-label="{% translate "Schedule Items" %}" tabindex="0">
       <div class="project-gantt-list-heading">
-        <span>{% translate "Schedule item / responsible" %}</span><span>{% translate "Progress" %}</span>
+        <span>{% translate "Schedule item / person responsible" %}</span><span>{% translate "Progress" %}</span>
       </div>
       {% for row in scheduled_rows %}
       <div class="project-gantt-row project-status-{{ row.status|lower }}{% if row.group %} is-group{% endif %}" data-gantt-row="{{ row.id }}" data-structure-role="{{ row.structure_role }}" data-hierarchy-row="{{ row.id }}" data-ancestors="{{ row.ancestors }}" style="--task-depth: {{ row.depth }}">

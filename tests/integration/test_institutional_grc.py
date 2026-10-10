@@ -106,7 +106,7 @@ def test_external_return_requires_date(grc_case, client, channel, second_manager
     referral = risks.send_treatment(
         risk, owner, authority="Governance committee", reference="SEI-DATA", expected_on=timezone.localdate()
     )
-    with pytest.raises(ValidationError, match="valid date"):
+    with pytest.raises(ValidationError, match="valid decision date"):
         risks.return_treatment(
             referral, second_manager, outcome="RETURNED", decided_on=None, notes="Review treatment"
         )

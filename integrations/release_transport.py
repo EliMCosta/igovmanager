@@ -348,7 +348,7 @@ def resolve_execution(*, actor, stage, status, notes):
     """An operator confirms a VERIFYING execution when the executor's callback was lost."""
     lock_releases()
     if status not in {"SUCCEEDED", "FAILED"} or not notes.strip():
-        raise ValidationError(gettext("Inform the confirmed result and its evidence."))
+        raise ValidationError(gettext("Enter the confirmed result and its evidence."))
     operation = (
         ReleaseExecution.objects.select_related("stage__release", "stage__target")
         .filter(stage=stage, state="VERIFYING")

@@ -23,8 +23,8 @@ from governance.services.grc_reports import (
 
 class ReferralForm(StyledModelForm):
     field_descriptions = {
-        "authority": gettext_lazy("Inform the instance to which the treatment was referred."),
-        "sent_on": gettext_lazy("Inform the date of external formalization."),
+        "authority": gettext_lazy("Enter the body to which the treatment was referred."),
+        "sent_on": gettext_lazy("Enter the date of the external formalization."),
         "expected_on": gettext_lazy("Set the deadline to follow the return."),
         "sent_document": gettext_lazy("Attach, if available, the PDF of the sent treatment."),
     }
@@ -119,7 +119,7 @@ class GRCReportForm(StyledModelForm):
         "recipients": gettext_lazy("Identify the bodies and areas that receive the report."),
         "layout": gettext_lazy("Choose landscape table or tokens with text continuity."),
         "columns": gettext_lazy("Select and order information from both formats."),
-        "filter_status": gettext_lazy("Restrict the risks by the situation."),
+        "filter_status": gettext_lazy("Filter the risks by status."),
         "filter_unit": gettext_lazy("Restrict the risks for the unit responsible."),
         "filter_owner": gettext_lazy("Restrict the risks for the owner."),
         "save_profile": gettext_lazy("Give a name to reuse periodicity, recipients, filters and columns."),
@@ -127,7 +127,7 @@ class GRCReportForm(StyledModelForm):
 
     columns = OrderedColumnsField(label=gettext_lazy("Selected columns"))
     filter_status = forms.ChoiceField(
-        label=gettext_lazy("Risk situation"),
+        label=gettext_lazy("Risk status"),
         required=False,
         choices=[
             ("", gettext_lazy("All")),

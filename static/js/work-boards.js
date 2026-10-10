@@ -181,7 +181,7 @@
         const option = [...select.options].find(option => option.value === action);
         if (column === card.closest("[data-work-column]")) { announce(gettext("Move cancelled.")); return; }
         if (!option || option.disabled) {
-          announce(option?.dataset.denial || gettext("Movement unavailable for this situation."), true); return;
+          announce(option?.dataset.denial || gettext("This move is not available in the current status."), true); return;
         }
         data.set(select.name, action);
         card.classList.remove("is-dragging");

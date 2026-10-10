@@ -8,7 +8,7 @@
     <p class="page-header-description">{% translate "Organizational profile, decision-making structure and RASCI responsibilities of SCF controls." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% translate "New instance" %}</a>{% endmodule_link %}{% endif %}
+    {% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% translate "New governance body" %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit_profile %}{% module_link "management:governance-profile-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}" title="{% translate "Edit Profile" %}" aria-label="{% translate "Edit Profile" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Profile") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -21,7 +21,7 @@
     <h2>{% translate "Organizational profile" %}</h2>
   </div>
   <h3 class="text-lg">{{ profile.organization_name }}</h3>
-  <p class="preline mb-0">{{ profile.institutional_description|default:_("Organizational description not yet informed.") }}</p>
+  <p class="preline mb-0">{{ profile.institutional_description|default:_("No organizational description yet.") }}</p>
 </section>
 
 <div class="grid grid-cols-12 gap-4 mb-4">
@@ -74,7 +74,7 @@
         <small>{% translate "President:" %} {% if body.chair %}{{ body.chair.get_full_name|default:body.chair.username }}{% else %}{% translate "Undefined" %}{% endif %} · {{ body.members.count }} {% blocktranslate count count=body.members.count %}member{% plural %}members{% endblocktranslate %}</small>
       </div>
       {% empty %}
-      <p>{% translate "No governance instance registered in the scope." %}</p>
+      <p>{% translate "No governance body in this scope." %}</p>
       {% endfor %}
     </section>
   </div>

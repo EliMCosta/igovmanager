@@ -478,7 +478,7 @@ def referral(request, pk, kind):
             choices=[
                 ("link", _("Link existing")),
                 ("create", _("Create with cycle context")),
-                ("pending", _("Request referral from responsible manager")),
+                ("pending", _("Request referral to the manager in charge")),
             ],
         ),
         "target": forms.ModelChoiceField(
@@ -533,7 +533,7 @@ def referral(request, pk, kind):
     if not can_create:
         fields["mode"].choices = [
             ("link", _("Link existing")),
-            ("pending", _("Request referral from responsible manager")),
+            ("pending", _("Request referral to the manager in charge")),
         ]
     initial = {"mode": "create" if can_create else "link"}
     if pending and cycle.state == "IMPLEMENT":

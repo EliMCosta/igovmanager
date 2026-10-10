@@ -34,7 +34,7 @@
   <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
     <article class="metric-card compact h-full">
       <div class="metric-card-top">
-        <span>{% translate "Pending forwardings and diligence" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#indicator"></use></svg></span>
+        <span>{% translate "Pending referrals and audit requests" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#indicator"></use></svg></span>
       </div>
       {% module_link compliance_dashboard.urls.tracking %}<a class="metric-value-link"
           href="{% scope_link %}{{ compliance_dashboard.urls.tracking }}{% endscope_link %}"

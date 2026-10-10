@@ -279,7 +279,7 @@ def objective_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 ObjectiveStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -391,7 +391,7 @@ def decision_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 gettext("Search"),
                 query,
-                placeholder=gettext("Reference, decision, body or responsible"),
+                placeholder=gettext("Reference, decision, body or person responsible"),
             ),
             choice_filter(
                 "focus",
@@ -405,7 +405,7 @@ def decision_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 DecisionStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[

@@ -145,7 +145,7 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
                 "recorded_by_id",
             ):
                 if getattr(old, field) != getattr(self, field):
-                    raise ValidationError(gettext("The forwarding sent is immutable."))
+                    raise ValidationError(gettext("A sent referral can't be changed."))
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):

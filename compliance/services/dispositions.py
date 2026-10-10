@@ -77,7 +77,7 @@ def decide_disposition(
             raise ValidationError(gettext("The action must belong to the finding."))
         if not action:
             if not owner or not due_date or not title.strip():
-                raise ValidationError(gettext("Inform action, responsible and deadline."))
+                raise ValidationError(gettext("Enter the action, the person responsible and the deadline."))
             from compliance.services.findings import create_finding_action
 
             action = create_finding_action(

@@ -176,7 +176,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 RiskStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
             choice_filter(
                 "probability",
@@ -247,7 +247,7 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 state,
                 RiskPolicyState.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[

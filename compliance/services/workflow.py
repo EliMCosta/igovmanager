@@ -292,7 +292,7 @@ def cancel_campaign(
         raise ValidationError(gettext("Only open campaigns can be cancelled."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the cancellation."))
+        raise ValidationError(gettext("Give the reason for the cancellation."))
     campaign.status = CampaignStatus.CANCELLED
     campaign.cancelled_by = actor
     campaign.cancelled_at = timezone.now()
@@ -341,12 +341,10 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         raise ValidationError(gettext("Removed assessments are kept for history only."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     if field == "executor":
         if not (user.is_active and can_execute_program(user, program)):
-            raise ValidationError(
-                gettext("The executable is not allowed to perform the evaluation in this scope.")
-            )
+            raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
         conflict = assessment.campaign.assessments.filter(reviewer=user)
     else:
         if not (user.is_active and can_review_program(user, program)):
@@ -464,7 +462,7 @@ def remove_assessment(assessment: ControlAssessment, actor, *, reason: str) -> C
         raise ValidationError(gettext("Only open assessments can be removed."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the removal."))
+        raise ValidationError(gettext("Give the reason for the removal."))
     _remove(assessment, actor, reason)
     _complete_if_done(assessment.campaign)
     return assessment
@@ -527,7 +525,7 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         assessment.campaign.program,
         action="create",
     ):
-        raise ValidationError(gettext("Only the program executable or manager can add tests."))
+        raise ValidationError(gettext("Only the program's assessor or manager can add tests."))
     if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.state not in {
         AssessmentState.DRAFT,
         AssessmentState.IN_PROGRESS,
@@ -535,9 +533,7 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
     }:
         raise ValidationError(gettext("The evaluation is not available to add tests."))
     if assessment.executor_id == actor.pk and not can_execute_assessment(actor, assessment):
-        raise ValidationError(
-            gettext("The executable is not allowed to perform the evaluation in this scope.")
-        )
+        raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     test = ControlTest.objects.filter(
         pk=test_id,
         program_control_id=assessment.program_control_id,
@@ -702,11 +698,9 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executor may submit the evaluation."))
+        raise ValidationError(gettext("Only the assigned assessor may submit the assessment."))
     if not can_execute_assessment(actor, assessment):
-        raise ValidationError(
-            gettext("The executable is not allowed to perform the evaluation in this scope.")
-        )
+        raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if assessment.state not in {AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED}:
         raise ValidationError(gettext("The evaluation is not available for submission."))
     validate_assessment_result(assessment)
@@ -749,7 +743,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted evaluation can be returned."))
     if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
-        raise ValidationError(gettext("The executor may not review the evaluation itself."))
+        raise ValidationError(gettext("The assessor may not review their own assessment."))
     if not can_review_program(
         actor,
         assessment.campaign.program,
@@ -800,16 +794,14 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executor may withdraw the evaluation."))
+        raise ValidationError(gettext("Only the assigned assessor may withdraw the assessment."))
     if not can_execute_program(actor, assessment.campaign.program):
-        raise ValidationError(
-            gettext("The executable is not allowed to perform the evaluation in this scope.")
-        )
+        raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted evaluations can be withdrawn."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the withdrawal."))
+        raise ValidationError(gettext("Give the reason for the withdrawal."))
     # The reason lives in the audit trail and the reviewer's notification; review_notes stays the reviewer's.
     assessment.state = AssessmentState.RETURNED
     assessment.save(update_fields=["state", "updated_at"])
@@ -851,7 +843,7 @@ def approve_assessment(
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted evaluation can be approved."))
     if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
-        raise ValidationError(gettext("The executor shall not approve the evaluation itself."))
+        raise ValidationError(gettext("The assessor may not approve their own assessment."))
     if not can_review_program(
         actor,
         assessment.campaign.program,
@@ -1130,7 +1122,7 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
     )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the revocation."))
+        raise ValidationError(gettext("Give the reason for the revocation."))
     if exception.status == ExceptionStatus.REQUESTED:
         if actor.pk != exception.requested_by_id:
             raise ValidationError(gettext("Only the requester can withdraw this request."))

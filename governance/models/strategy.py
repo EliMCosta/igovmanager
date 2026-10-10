@@ -95,9 +95,7 @@ class GovernanceBody(TimeStampedUUIDModel):
             "create" if self._state.adding else "update",
             unit_id=str(self.unit_id or ""),
         ):
-            raise ValidationError(
-                {"chair": gettext("The presidency must act within the scope of the instance.")}
-            )
+            raise ValidationError({"chair": gettext("The chair must act within the body's scope.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -347,7 +345,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
                     else None
                 )
                 if previous_body_id != self.decision_body_id:
-                    raise ValidationError({"decision_body": gettext("Select an active decision instance.")})
+                    raise ValidationError({"decision_body": gettext("Select an active decision body.")})
             if self.decision_body.unit_id not in {None, self.unit_id}:
                 raise ValidationError(
                     {

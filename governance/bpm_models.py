@@ -146,7 +146,7 @@ class ProcessCycle(ValidatedRecord):
             ):
                 raise ValidationError(_("Preserve the improvement's original measurement evidence."))
         if self.process_id and self.process.unit_id != self.unit_id:
-            raise ValidationError(_("Use the process responsible unit."))
+            raise ValidationError(_("Use the unit responsible for the process."))
         if self.indicator_id and self.indicator.unit_id != self.unit_id:
             raise ValidationError(_("Select an indicator in this unit."))
         if (self.indicator_id is None) != (self.target_value is None):

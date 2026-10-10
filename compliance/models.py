@@ -1563,7 +1563,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
             raise ValidationError({"assessment": gettext("The evaluation must belong to the same program.")})
         if self.test_execution_id and self.test_execution.assessment_id != self.assessment_id:
             raise ValidationError(
-                {"test_execution": gettext("The test must be part of the informed evaluation.")}
+                {"test_execution": gettext("The test must belong to the selected assessment.")}
             )
         if self.assessment_id and self.finding_action_id:
             raise ValidationError(

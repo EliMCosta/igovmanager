@@ -285,7 +285,7 @@ def test_external_finding_without_owner_is_not_announced_as_assigned(client, aud
         },
     )
     assert response.status_code == 302, response.context["form"].errors
-    assert _messages(response) == ["External finding recorded without a responsible: assign one next."]
+    assert _messages(response) == ["External finding recorded without a person responsible: assign one next."]
 
 
 def test_finding_risk_picker_leaves_closed_risks_out_and_marks_linked_ones(audit, unit):

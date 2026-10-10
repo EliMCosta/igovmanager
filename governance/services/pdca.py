@@ -614,7 +614,7 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
             gettext("Link the baseline to a commitment of this review before copying controls.")
         )
     if not rationale.strip():
-        raise ValidationError(gettext("Inform the justification for the adoption of the controls."))
+        raise ValidationError(gettext("Give the reason for adopting the controls."))
     selected = {str(pk) for pk in control_ids}
     controls = list(SCFControl.objects.filter(pk__in=selected, release_id=baseline.release_id))
     if not selected or {str(item.pk) for item in controls} != selected:
@@ -727,7 +727,7 @@ def decide_authorization(
             gettext("The request has expired or the commitment has changed. Register new request.")
         )
     if not reference.strip():
-        raise ValidationError(gettext("Inform the decision reference."))
+        raise ValidationError(gettext("Enter the decision reference."))
     item.decision = "APPROVED" if approve else "REJECTED"
     item.recorded_by = actor
     item.reference = reference

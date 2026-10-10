@@ -432,7 +432,7 @@ class RolePermission(permissions.BasePermission):
 def _request_reviewer_id(request):
     reviewer_id = request.data.get("reviewer")
     if not reviewer_id:
-        raise serializers.ValidationError({"reviewer": gettext("Select a responsible reviewer.")})
+        raise serializers.ValidationError({"reviewer": gettext("Select the reviewer.")})
     try:
         reviewer_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(reviewer_id)
     except serializers.ValidationError as exc:
@@ -539,7 +539,7 @@ class PlanningLegacyInputSerializer(serializers.Serializer):
     def validate(self, attrs):
         if bool(attrs.get("decision_evidence")) == bool(attrs.get("decision_evidence_url")):
             raise serializers.ValidationError(
-                gettext("Inform exactly one evidence of the decision: PDF file or URL.")
+                gettext("Provide exactly one piece of evidence for the decision: a PDF file or a URL.")
             )
         return attrs
 
@@ -3124,7 +3124,7 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
         ):
             raise PermissionDenied(gettext("The plan is beyond your scope."))
         if plan.status == ContinuityPlanStatus.RETIRED:
-            raise PermissionDenied(gettext("Retired plans don't get exercise."))
+            raise PermissionDenied(gettext("Retired plans can't be exercised."))
         if (
             serializer.instance is not None
             and "plan" in serializer.validated_data
@@ -3227,7 +3227,7 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         if instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
             raise PermissionDenied(gettext("Only editable evaluations can be deleted."))
         if instance.evaluator_id != self.request.user.pk:
-            raise PermissionDenied(gettext("Only the responsible evaluator can delete the evaluation."))
+            raise PermissionDenied(gettext("Only the assigned evaluator can delete the evaluation."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])

@@ -384,7 +384,7 @@ def edge_delete(request: HttpRequest, pk) -> HttpResponse:
     if request.method == "POST":
         reason = request.POST.get("reason", "").strip()
         if not reason:
-            messages.error(request, gettext("Inform the justification for removing the relationship."))
+            messages.error(request, gettext("Give the reason for removing the relationship."))
         else:
             source_id = edge.source_id
             with transaction.atomic():

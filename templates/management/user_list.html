@@ -25,7 +25,7 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="user-state">{% translate "Status" %}</label><select class="ui-select" id="user-state" name="state"><option value="">{% translate "All situations" %}</option><option value="active"{% if state_filter == 'active' %} selected{% endif %}>{% translate "Assets" %}</option><option value="inactive"{% if state_filter == 'inactive' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
+          <label class="ui-label" for="user-state">{% translate "Status" %}</label><select class="ui-select" id="user-state" name="state"><option value="">{% translate "All statuses" %}</option><option value="active"{% if state_filter == 'active' %} selected{% endif %}>{% translate "Assets" %}</option><option value="inactive"{% if state_filter == 'inactive' %} selected{% endif %}>{% translate "Inactive" %}</option></select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="user-source">{% translate "Origin" %}</label><select class="ui-select" id="user-source" name="source"><option value="">{% translate "All origins" %}</option>{% for value,label in identity_sources %}<option value="{{ value }}"{% if source_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>

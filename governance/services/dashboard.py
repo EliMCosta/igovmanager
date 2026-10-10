@@ -1707,7 +1707,9 @@ def _overview_extra_kpis(
     if selected_unit is not None:
         work_projects = work_projects.filter(unit_scope_query(selected_unit, "unit"))
     active_projects = list(work_projects)
-    attention_projects = [project for project in active_projects if project.health in {"OVERDUE", "ATTENTION"}]
+    attention_projects = [
+        project for project in active_projects if project.health in {"OVERDUE", "ATTENTION"}
+    ]
     active_projects_url = _filtered_url("management:project-list", status=WorkProjectStatus.ACTIVE)
     supplier_scores_url = _filtered_url("management:supplier-evaluation-list", focus="latest-approved")
 
@@ -2077,7 +2079,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 "renewals": _donut_chart(
                     renewal_segments,
                     url=_filtered_url("management:contract-list", focus="renewals", status=""),
-                    title=gettext("Situation of renewals"),
+                    title=gettext("Renewal status"),
                     eyebrow=gettext("Active and recently expired contracts"),
                     center=lambda total: npgettext("chart total", "contract", "contracts", total),
                     empty=gettext("No active contract in this scope."),

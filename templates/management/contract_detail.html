@@ -143,7 +143,7 @@
     <section class="panel h-full">
       <div class="panel-heading">
         <h2>{% translate "Responsible" %}</h2>
-        {% if can_create_records %}{% module_link "management:assignment-create" %}<a href="{% scope_link %}{% url 'management:assignment-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add responsible" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
+        {% if can_create_records %}{% module_link "management:assignment-create" %}<a href="{% scope_link %}{% url 'management:assignment-create' contract.pk %}{% endscope_link %}" aria-label="{% translate "Add person responsible" %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% for item in contract.assignments.all %}
       <div class="person-row">

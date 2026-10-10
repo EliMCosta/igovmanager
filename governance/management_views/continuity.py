@@ -134,7 +134,7 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 ContinuityPlanStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -452,7 +452,7 @@ def continuity_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={request.user.pk, plan.owner_id},
         )
         submit_continuity_plan(plan, request.user, reviewer)
-        messages.success(request, gettext("Plan sent to the reviewer responsible."))
+        messages.success(request, gettext("Plan sent to the assigned reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)

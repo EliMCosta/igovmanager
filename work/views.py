@@ -416,7 +416,9 @@ def project_create(request: HttpRequest) -> HttpResponse:
             "form": form,
             "title": gettext_lazy("New Project"),
             "eyebrow": gettext("Portfolio"),
-            "description": gettext("Define the scope, the approach, the responsible and the planned period."),
+            "description": gettext(
+                "Define the scope, the approach, the person responsible and the planned period."
+            ),
             "cancel_url": reverse("management:project-list"),
         },
     )
@@ -1469,7 +1471,7 @@ def task_checklist_not_applicable(request: HttpRequest, pk, item_pk) -> HttpResp
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
     else:
-        messages.error(request, gettext("Inform why the item does not apply."))
+        messages.error(request, gettext("Explain why the item does not apply."))
     return redirect("management:task-detail", pk=task.pk)
 
 

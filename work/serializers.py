@@ -577,7 +577,7 @@ class TaskSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(gettext("Select role or permission, never both."))
         project = attrs.get("project", getattr(self.instance, "project", None))
         if not assignee and not (role or capability) and not (project and project.is_agile):
-            raise serializers.ValidationError(gettext("Report responsible or function required."))
+            raise serializers.ValidationError(gettext("Enter a person responsible or a required role."))
         if self.instance:
             if self.instance.source_managed and attrs:
                 raise serializers.ValidationError(

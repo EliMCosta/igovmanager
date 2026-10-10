@@ -434,7 +434,7 @@ def event_correct(request: HttpRequest, pk, event_pk) -> HttpResponse:
         else:
             messages.success(request, gettext("Correction recorded; the original event is kept as evidence."))
     else:
-        messages.error(request, gettext("Inform the instant and the reason for the correction."))
+        messages.error(request, gettext("Enter the time and the reason for the correction."))
     return redirect("management:process-execution-detail", pk=execution.pk)
 
 

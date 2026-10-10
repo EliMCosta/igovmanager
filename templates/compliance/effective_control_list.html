@@ -21,7 +21,7 @@
       <span class="text-muted block">{% translate "Coverage approved in scope" %}</span><strong class="text-xl">{{ posture.coverage }}%</strong> <span>{{ posture.evaluated_count }} {% translate "of" %} {{ posture.control_count }}</span>
     </div>
     <div class="col-span-12 md:col-span-4">
-      <span class="text-muted block">{% translate "Average Maturity Current / Meta" %}</span><strong class="text-xl">{{ posture.maturity.current|floatformat:1|default:"—" }} / {{ posture.maturity.target|floatformat:1|default:"—" }}</strong>
+      <span class="text-muted block">{% translate "Average maturity: current / target" %}</span><strong class="text-xl">{{ posture.maturity.current|floatformat:1|default:"—" }} / {{ posture.maturity.target|floatformat:1|default:"—" }}</strong>
     </div>
   </div>
   {% if applied_filters %}

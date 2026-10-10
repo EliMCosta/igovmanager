@@ -199,7 +199,7 @@ def reassign_diligence(
         raise ValidationError(gettext("The diligence has already been answered or closed."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     previous_id = diligence.owner_id
     diligence.owner = owner
     diligence.full_clean()
@@ -462,7 +462,7 @@ def send_diligence_response(
     if response.diligence.deadline_extensions.filter(status=DiligenceExtensionStatus.REQUESTED).exists():
         raise ValidationError(gettext("Decide the pending extension before sending the reply."))
     if not delivery_reference.strip():
-        raise ValidationError(gettext("Inform the protocol, message or sending reference."))
+        raise ValidationError(gettext("Enter the protocol, message or dispatch reference."))
     response.status = DiligenceResponseStatus.SENT
     response.sent_by = actor
     response.sent_at = timezone.now()
@@ -611,7 +611,7 @@ def decide_diligence_extension(
     if actor.pk == extension.requested_by_id:
         raise ValidationError(gettext("The applicant shall not decide on the extension itself."))
     if not approve and not notes.strip():
-        raise ValidationError(gettext("Inform the reason for the rejection."))
+        raise ValidationError(gettext("Give the reason for the rejection."))
     # A request overtaken by the answer or a new deadline can no longer be granted, only rejected:
     # rejecting it clears the queue, its review task and the slot for a new request.
     if approve:

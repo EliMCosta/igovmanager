@@ -27,7 +27,7 @@
       <div>
         <dt>{% translate "Availability" %}</dt>
         <dd>
-          {% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not informed" %}{% endif %}
+          {% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not provided" %}{% endif %}
         </dd>
       </div>
       <div>
@@ -64,7 +64,7 @@
       <div>
         <dt>{% translate "Documentation" %}</dt>
         <dd>
-          {% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">{% translate "Access document" %}</a>{% else %}{% translate "Not informed" %}{% endif %}
+          {% if snapshot.payload.document_url %}<a href="{{ snapshot.payload.document_url }}" rel="noopener">{% translate "Access document" %}</a>{% else %}{% translate "Not provided" %}{% endif %}
         </dd>
       </div>
       <div class="detail-field-wide"><dt>{% translate "Purpose" %}</dt><dd>{{ snapshot.payload.purpose }}</dd></div>

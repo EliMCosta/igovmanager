@@ -23,7 +23,7 @@
         {% sort_header "period" _("Period") %}
         <th class="ui-cell-numeric">{% translate "Medium" %}</th>
         {% sort_header "status" _("Status") %}
-        <th>{% translate "Next responsible" %}</th>
+        <th>{% translate "Next in charge" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -38,7 +38,7 @@
           <strong>{{ item.overall_score }}</strong>
         </td>
         <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
-        <td data-label="{% translate "Next responsible" %}">
+        <td data-label="{% translate "Next in charge" %}">
           {% if item.state == 'REVIEW' and item.reviewer %}{{ item.reviewer.get_full_name|default:item.reviewer.username }}{% elif item.state == 'DRAFT' or item.state == 'RETURNED' %}{{ item.evaluator.get_full_name|default:item.evaluator.username }}{% else %}—{% endif %}
         </td>
       </tr>

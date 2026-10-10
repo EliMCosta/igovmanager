@@ -510,7 +510,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(c
     before = collect_open_responsibilities(owner, raw_domain="fornecedores")["tasks"]
     assert any(item["title"].startswith("Action plan") for item in before)
 
-    with pytest.raises(ValidationError, match="observation and evidence"):
+    with pytest.raises(ValidationError, match="note and the evidence"):
         complete_supplier_action(
             evaluation,
             owner,

@@ -200,7 +200,7 @@ def save_scrum(*, actor, project, kind, values, pk=None):
             obj.delivery = delivery
         else:
             if not content.get("title"):
-                raise ValidationError({"title": gettext_lazy("Inform the title of the delivery.")})
+                raise ValidationError({"title": gettext_lazy("Enter the title of the deliverable.")})
             obj.delivery = create_task(
                 actor=actor, project=project, assignee=project.manager, structure_type="PACKAGE", **content
             )

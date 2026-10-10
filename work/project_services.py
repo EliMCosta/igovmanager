@@ -588,7 +588,7 @@ def save_dependency(
         if not can_view_task(actor, instance.predecessor) or not can_view_task(actor, instance.successor):
             raise PermissionDenied(gettext("Restricted dependence."))
         if not justification.strip():
-            raise ValidationError(gettext("Please inform the justification for the change in dependence."))
+            raise ValidationError(gettext("Give the reason for changing the dependency."))
     predecessor = Task.objects.select_for_update().get(pk=predecessor.pk)
     successor = Task.objects.select_for_update().get(pk=successor.pk)
     for task in (predecessor, successor):

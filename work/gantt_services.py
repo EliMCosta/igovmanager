@@ -355,7 +355,7 @@ def _edit_dependency(draft, op, kind, ref, grouped):
     if existing and existing.successor.project_id != project.pk:
         raise PermissionDenied(gettext("Dependency on another project."))
     if existing and not op.get("justification", "").strip():
-        raise ValidationError(gettext("Please inform the justification for the change in dependence."))
+        raise ValidationError(gettext("Give the reason for changing the dependency."))
     if kind == "remove_dependency":
         if not existing:
             raise ValidationError(gettext("Dependency not found."))
@@ -466,7 +466,7 @@ def _assign_task(draft, task, op, kind, grouped):
     if not can_reassign_task(actor, task) and not (op["assignee"] is None and task.assignee_id == actor.pk):
         raise PermissionDenied(gettext("You can't assign this task."))
     if task.is_terminal or task.source_managed:
-        raise ValidationError(gettext("This task does not allow you to change responsible."))
+        raise ValidationError(gettext("This task does not allow changing the person responsible."))
     task.assignee = _related(get_user_model(), op["assignee"])
     if task.assignee is None:
         if not op.get("justification", "").strip():

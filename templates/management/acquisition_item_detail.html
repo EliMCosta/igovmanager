@@ -48,7 +48,7 @@
   {% include 'management/_acquisition_bounds.html' with bounds=term %}{% else %}
   <p>{% translate 'Supply conditions have not been formalized.' %}</p>
   {% endif %}
-  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }} {{ ceiling.maximum_amount|default_if_none:'' }} {{ ceiling.currency }}{% else %}{% translate 'Not informed' %}{% endif %}
+  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }} {{ ceiling.maximum_amount|default_if_none:'' }} {{ ceiling.currency }}{% else %}{% translate 'Not provided' %}{% endif %}
   </p>
   <p>{% translate 'Received quantity (provisional)' %}: {{ summary.quantity }} {{ summary.unit }}</p>
   <p>{% translate 'Accepted quantity' %}: {{ summary.accepted_quantity }} {{ summary.unit }} · {% translate 'Pending acceptance' %}: {{ summary.pending_acceptance }}</p>

@@ -100,7 +100,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "controls": gettext_lazy("Related SCF controls"),
         "contracts": gettext_lazy("Related contracts"),
         "code": gettext_lazy("Code"),
-        "default_executor": gettext_lazy("Default Executor"),
+        "default_executor": gettext_lazy("Default assessor"),
         "description": gettext_lazy("Description"),
         "due_date": gettext_lazy("Time limit"),
         "ends_on": gettext_lazy("End of validity"),
@@ -395,7 +395,7 @@ class ProgramControlForm(ComplianceStyledForm):
 
 class BaselineDefaultsForm(forms.Form):
     owner = forms.ModelChoiceField(
-        label=gettext_lazy("Default responsible"),
+        label=gettext_lazy("Default person responsible"),
         queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
     )
     target_maturity = forms.IntegerField(
@@ -863,7 +863,7 @@ class AssessmentReviewForm(ReviewForm):
         if data.get("create_action"):
             for name in ("action_title", "action_description", "action_owner", "action_due_date"):
                 if not data.get(name):
-                    self.add_error(name, gettext("Inform this field to register action."))
+                    self.add_error(name, gettext("Fill in this field to record the action."))
             if (
                 data.get("action_due_date")
                 and data.get("remediation_due_date")

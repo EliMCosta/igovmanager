@@ -180,7 +180,7 @@ def workspace(request, kind="releases"):
                             gettext("Status"),
                             selected_state,
                             Release.State.choices,
-                            empty_label=gettext("All situations"),
+                            empty_label=gettext("All statuses"),
                         ),
                     ],
                     active_labels=[

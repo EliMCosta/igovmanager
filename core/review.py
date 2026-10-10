@@ -68,7 +68,7 @@ def validate_reviewer(
     exclude_user_ids: Iterable[int] = (),
 ) -> None:
     if reviewer is None:
-        raise ValidationError(gettext("Select a responsible reviewer."))
+        raise ValidationError(gettext("Select the reviewer."))
     if not reviewer.is_active:
         raise ValidationError(gettext("The selected reviewer is not active."))
     if reviewer.pk in set(exclude_user_ids):

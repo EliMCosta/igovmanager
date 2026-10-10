@@ -148,7 +148,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 state,
                 EvaluationState.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -256,7 +256,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
             raise PermissionDenied(gettext("Only editable evaluations can be changed."))
         if evaluation.evaluator_id != request.user.pk:
-            raise PermissionDenied(gettext("Only the responsible evaluator can change the evaluation."))
+            raise PermissionDenied(gettext("Only the assigned evaluator can change the evaluation."))
     # "Create an assessment of this contract" arrives with the contract, supplier and unit; the
     # supplier picker re-requests the page with its choice to narrow the contracts.
     initial = {k: request.GET[k] for k in ("contract", "supplier", "unit") if k in request.GET}
@@ -348,7 +348,7 @@ def supplier_evaluation_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={evaluation.evaluator_id},
         )
         submit_supplier_evaluation(evaluation, request.user, reviewer)
-        messages.success(request, gettext("Evaluation sent to the responsible reviewer."))
+        messages.success(request, gettext("Evaluation sent to the assigned reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:supplier-evaluation-detail", pk=pk)

@@ -16,7 +16,7 @@
   <form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}{% if kind == 'lot' %}
   <fieldset class="mb-4">
     <legend>{% translate 'Consolidated planned items' %}</legend>
-    <p>{% translate 'Inform the quantity each approved planned item contributes to this lot item. The maximum quantity is their sum.' %}</p>
+    <p>{% translate 'Enter the quantity each approved planned item contributes to this lot item. The maximum quantity is their sum.' %}</p>
     {% for candidate in candidates %}
     <p>
       <label for="source-{{ candidate.pk }}">{{ candidate.original_item.code }} — {{ candidate.description|default:candidate.original_item.description }} · {{ candidate.action }} · {% translate 'Planned maximum' %}: {{ candidate.maximum_quantity|default_if_none:'—' }} {{ candidate.unit }}</label><input class="ui-input" id="source-{{ candidate.pk }}" name="source_{{ candidate.pk }}" inputmode="decimal" value="{{ candidate.consolidated|default_if_none:'' }}">

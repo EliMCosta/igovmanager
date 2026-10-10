@@ -492,7 +492,7 @@ def test_next_action_of_a_finding_without_owner_links_the_coordination_to_assign
     client.force_login(audit["second_line"])
     text = client.get(reverse("compliance:finding-detail", args=[unowned.pk])).text
     edit = reverse("compliance:finding-edit", args=[unowned.pk])
-    assert re.search(rf'You can decide: <a href="{edit}[^"]*">Assign a responsible and time limits</a>', text)
+    assert re.search(rf'You can decide: <a href="{edit}[^"]*">Assign a person responsible and deadlines</a>', text)
 
 
 def test_task_pools_tab_does_not_count_decisions_pending_in_grc_pools(client, audit):

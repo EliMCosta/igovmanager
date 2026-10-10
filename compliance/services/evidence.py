@@ -235,7 +235,7 @@ def create_evidence(
     valid_until=None,
 ):
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executor can add evidence."))
+        raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if upload:
         original_name, size, mime_type, digest = inspect_evidence_file(upload)
         kind = EvidenceKind.FILE
@@ -255,15 +255,13 @@ def create_evidence(
         .get(pk=assessment.pk)
     )
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executor can add evidence."))
+        raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if not can_execute_assessment(actor, assessment):
-        raise ValidationError(
-            gettext("The executable is not allowed to perform the evaluation in this scope.")
-        )
+        raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if assessment.campaign.program_id != program.pk:
-        raise ValidationError(gettext("The evaluation shall be part of the informed program."))
+        raise ValidationError(gettext("The assessment must belong to the selected program."))
     item = EvidenceArtifact(
         program=program,
         assessment=assessment,
@@ -333,13 +331,11 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
         .get(pk=assessment.pk)
     )
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executor can add evidence."))
+        raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if not can_execute_assessment(actor, assessment):
-        raise ValidationError(
-            gettext("The executable is not allowed to perform the evaluation in this scope.")
-        )
+        raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     source = EvidenceArtifact.objects.select_related("assessment").get(pk=source.pk)
     source = source.reused_from or source
     if (
@@ -459,13 +455,11 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
             .get(pk=evidence.assessment_id)
         )
         if assessment.executor_id != actor.pk:
-            raise ValidationError(gettext("Only the designated executor can delete the evidence."))
+            raise ValidationError(gettext("Only the assigned assessor can delete the evidence."))
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError(gettext("End of campaign evidence cannot be deleted."))
         if not can_execute_assessment(actor, assessment):
-            raise ValidationError(
-                gettext("The executable is not allowed to perform the evaluation in this scope.")
-            )
+            raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     elif evidence.finding_action_id:
         action = FindingAction.objects.select_for_update(of=("self",)).get(pk=evidence.finding_action_id)
         if action.status in CLOSED_ACTION_STATUSES:

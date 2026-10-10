@@ -277,7 +277,7 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             raise PermissionDenied
         release_id = request.data.get("release")
         if not release_id:
-            raise ValidationError({"release": gettext("Inform the SCF version.")})
+            raise ValidationError({"release": gettext("Enter the SCF version.")})
         release = get_object_or_404(SCFCatalogRelease, pk=serializers.UUIDField().run_validation(release_id))
         parent = None
         if request.data.get("parent_revision"):

@@ -81,7 +81,7 @@ def test_override_need_rank_rejections_leave_the_need_untouched(planning_case, u
     with translation.override("en"), pytest.raises(ValidationError, match="justification"):
         planning.override_need_rank(need, manager, rank=3, reason="   ")
     _accepted_need(need, "NEC-002", manual_rank=3, rank_override_reason="Committee decision.")
-    with translation.override("en"), pytest.raises(ValidationError, match="already occupied"):
+    with translation.override("en"), pytest.raises(ValidationError, match="already taken"):
         planning.override_need_rank(need, manager, rank=3, reason="Conflict")
 
     need.refresh_from_db()

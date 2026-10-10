@@ -47,7 +47,7 @@
           <dd>{{ assessment.actual_maturity|default_if_none:"—" }} / {{ assessment.snapshot.target_maturity }}</dd>
         </div>
         <div>
-          <dt>{% translate "First-line executor" %}</dt>
+          <dt>{% translate "First-line assessor" %}</dt>
           <dd>{{ assessment.executor|person_label }}</dd>
         </div>
         <div>

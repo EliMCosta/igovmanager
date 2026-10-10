@@ -21,7 +21,7 @@
     <div class="filter-options-body">
       <div class="filter-fields">
         <div class="filter-field">
-          <label class="ui-label" for="export-status">{% translate "Status" %}</label><select class="ui-select" id="export-status" name="status"><option value="">{% translate "All situations" %}</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label class="ui-label" for="export-status">{% translate "Status" %}</label><select class="ui-select" id="export-status" name="status"><option value="">{% translate "All statuses" %}</option>{% for value, label in status_choices %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
           <label class="ui-label" for="export-format">{% translate "Format" %}</label><select class="ui-select" id="export-format" name="format"><option value="">{% translate "All formats" %}</option>{% for value, label in format_choices %}<option value="{{ value }}"{% if selected_format == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>

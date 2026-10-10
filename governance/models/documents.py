@@ -368,7 +368,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             and not self.approval_body.active
             and not type(self).objects.filter(pk=self.pk, approval_body_id=self.approval_body_id).exists()
         ):
-            raise ValidationError({"approval_body": gettext("Select an active approving instance.")})
+            raise ValidationError({"approval_body": gettext("Select an active approving body.")})
         if self.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if self.catalog_release_id:
                 raise ValidationError(
@@ -376,11 +376,11 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 )
             if not self.effective_from or not self.effective_to:
                 raise ValidationError(
-                    {"effective_from": gettext("Please inform the full duration of the organizational plan.")}
+                    {"effective_from": gettext("Enter the full validity period of the organizational plan.")}
                 )
             if not self.approval_body_id:
                 raise ValidationError(
-                    {"approval_body": gettext("Inform the approval body of the organizational plan.")}
+                    {"approval_body": gettext("Enter the body that approves the organizational plan.")}
                 )
         elif not self.catalog_release_id:
             raise ValidationError(

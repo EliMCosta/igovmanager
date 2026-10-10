@@ -247,7 +247,7 @@ def test_inactive_custom_role_does_not_qualify_a_governance_body_chair(unit, use
     role.active = False
     role.save(update_fields=["active", "updated_at"])
 
-    with pytest.raises(ValidationError, match="must act within the scope"):
+    with pytest.raises(ValidationError, match="must act within the body's scope"):
         body.full_clean()
 
 

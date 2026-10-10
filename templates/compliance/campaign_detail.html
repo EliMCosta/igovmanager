@@ -68,7 +68,7 @@
     <thead>
       <tr>
         <th>{% translate "Control" %}</th>
-        <th>{% translate "First-line executor" %}</th>
+        <th>{% translate "First-line assessor" %}</th>
         <th>{% translate "Second-line reviewer" %}</th>
         <th>{% translate "Next in charge" %}</th>
         <th>{% translate "Result" %}</th>
@@ -86,7 +86,7 @@
         <td data-label="{% translate "Control" %}">
           {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
         </td>
-        <td data-label="{% translate "Executor" %}">{{ item.executor|person_label }}</td>
+        <td data-label="{% translate "First-line assessor" %}">{{ item.executor|person_label }}</td>
         <td data-label="{% translate "Reviewer" %}">{{ item.reviewer|person_label|default:_("Not allocated") }}</td>
         <td data-label="{% translate "Next in charge" %}">{% if campaign.status == 'ACTIVE' and item.in_charge %}{{ item.in_charge|person_label }}{% elif campaign.status == 'ACTIVE' and item.state == 'SUBMETIDA' %}{% translate "Second-line compliance reviewers" %}{% else %}—{% endif %}</td>
         <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>

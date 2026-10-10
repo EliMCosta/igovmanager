@@ -494,7 +494,7 @@ def measurement_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={measurement.measured_by_id},
         )
         submit_measurement(measurement, request.user, reviewer)
-        messages.success(request, gettext("Measurement sent to the responsible reviewer."))
+        messages.success(request, gettext("Measurement sent to the assigned reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:indicator-detail", pk=measurement.indicator_id)

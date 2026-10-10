@@ -136,7 +136,7 @@ def validate_version_content(version):
     if not isinstance(version.content, dict) or set(version.content) != set(CATALOG_FIELDS[name]):
         raise ValidationError(
             {
-                "content": gettext("Inform the content fields of this category:")
+                "content": gettext("Fill in the content fields of this category:")
                 + ", ".join(CATALOG_FIELDS[name])
             }
         )
@@ -280,7 +280,7 @@ def approve_version(*, actor, version):
                 gettext("The guiding review must be approved and correspond to the content.")
             )
     if version.technical_document_id and not (version.file or version.url):
-        raise ValidationError(gettext("Attach the technical document or inform your link."))
+        raise ValidationError(gettext("Attach the technical document or enter its link."))
     for dep in version.dependencies.select_related("accepted_version"):
         require_version(actor, dep.accepted_version)
     version.state = ItemVersion.State.READY
@@ -697,7 +697,7 @@ def reassign_release_owner(release, actor, assignee, *, reason):
         raise ValidationError(gettext("Reassign the owner only while the release is open."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     require(assignee, RELEASE_CAP, "read", release.unit_id)
     if release.owner_id == assignee.pk:
         raise ValidationError(gettext("Select a different owner from the current one."))

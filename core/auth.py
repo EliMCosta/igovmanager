@@ -173,7 +173,7 @@ class LDAPBackend(BaseBackend):
         subject = str(value or "").strip()
         if not subject:
             raise ImproperlyConfigured(
-                gettext("The LDAP entry does not inform the unchangeable identifier {value0}.").format(
+                gettext("The LDAP entry does not provide the immutable identifier {value0}.").format(
                     value0=f"{settings.LDAP_SUBJECT_ATTRIBUTE}"
                 )
             )
@@ -199,7 +199,7 @@ class LDAPBackend(BaseBackend):
             remember(LDAPBackend._first(attributes, attribute))
         if not create_candidates:
             raise ImproperlyConfigured(
-                gettext("The authenticated LDAP entry does not inform uid or sAMAccountName.")
+                gettext("The authenticated LDAP entry provides neither uid nor sAMAccountName.")
             )
 
         identity = (

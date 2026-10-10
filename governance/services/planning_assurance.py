@@ -918,7 +918,7 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
 
         responsible = service or process
         if responsible.unit_id != demand.unit_id:
-            raise ValidationError(_("Select a service in the need's responsible unit."))
+            raise ValidationError(_("Select a service in the unit responsible for the need."))
         if demand.triage_task_id and (
             demand.triage != disposition or demand.triage_service_id != (service.pk if service else None)
         ):

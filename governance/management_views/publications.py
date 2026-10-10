@@ -94,7 +94,7 @@ def page_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 active,
                 [("yes", gettext("Active")), ("no", gettext("Inactive"))],
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -198,7 +198,7 @@ def publication_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 state,
                 PublicationState.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[

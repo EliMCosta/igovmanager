@@ -164,7 +164,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                 gettext("Term and renewal"),
                 state,
                 RenewalState.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
             choice_filter(
                 "horizon",
@@ -922,7 +922,7 @@ def contract_review_submit(request: HttpRequest, pk) -> HttpResponse:
             exclude_user_ids={review.prepared_by_id},
         )
         submit_contract_review(review, request.user, reviewer)
-        messages.success(request, gettext("Monitoring record sent to the responsible reviewer."))
+        messages.success(request, gettext("Monitoring record sent to the assigned reviewer."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return _contract_review_redirect(request, review)

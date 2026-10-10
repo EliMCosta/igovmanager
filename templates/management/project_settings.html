@@ -51,7 +51,7 @@
   {% if can_execute_project and project.status != 'CANCELLED' %}
   <section class="panel project-transitions">
     <div class="panel-heading">
-      <h2>{% translate "Change situation" %}</h2>
+      <h2>{% translate "Change status" %}</h2>
       <span class="project-transition-status">{% translate "Current situation:" %} <strong>{{ project.get_status_display }}</strong></span>
     </div>
     <div class="project-transition-actions" data-action-menu-scope>

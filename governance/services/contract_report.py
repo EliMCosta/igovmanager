@@ -527,7 +527,7 @@ def build_contract_report(contracts, *, scope_label="", today=None) -> dict:
     breakdowns = [
         _breakdown(
             "state",
-            gettext("Term and renewal situation"),
+            gettext("Term and renewal status"),
             _grouped(rows, "state", [(state, state.label) for state in RENEWAL_COLORS], RENEWAL_COLORS),
             facet="state",
         ),

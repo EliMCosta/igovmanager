@@ -597,11 +597,11 @@ def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewe
 
     with pytest.raises(ValidationError) as exc_info:
         withdraw_assessment(assessment, reviewer, reason="I am not the executor")
-    assert gettext("Only the designated executor may withdraw the evaluation.") in exc_info.value.messages
+    assert gettext("Only the assigned assessor may withdraw the assessment.") in exc_info.value.messages
 
     with pytest.raises(ValidationError) as exc_info:
         withdraw_assessment(assessment, manager, reason="   ")
-    assert gettext("Inform the reason for the withdrawal.") in exc_info.value.messages
+    assert gettext("Give the reason for the withdrawal.") in exc_info.value.messages
 
     withdraw_assessment(assessment, manager, reason="I need to review a piece of evidence")
     assessment.refresh_from_db()

@@ -64,7 +64,7 @@
           <form method="post" action="{% scope_link %}{% url 'management:project-card-move' project.pk row.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}{% endscope_link %}" class="project-card-form">
             {% csrf_token %}<input type="hidden" name="version" value="{{ row.version }}"><input type="hidden" name="before" value="">
             <label class="ui-label" for="action-{{ row.id }}">{% translate "Action" %}</label><select class="ui-select mb-2" id="action-{{ row.id }}" name="target_status">{% if row.can_order %}<option value="">{% translate "Move to the end of the column" %}</option>{% else %}<option value="" disabled selected>{% translate "Select an action" %}</option>{% endif %}{% for option in row.transitions %}<option value="{{ option.target_status }}" data-reason-required="{{ option.reason_required|yesno:'true,false' }}" data-denial="{{ option.reason }}" data-warnings="{{ option.warnings|join:' ' }}" {% if not option.allowed %}disabled{% endif %}>{{ option.label }}{% if option.reason %} — {{ option.reason }}{% endif %}</option>{% endfor %}</select>
-            <p class="text-sm text-muted mb-2" data-action-help>{% translate "Move the card to the end of the current column without changing the situation." %}</p>
+            <p class="text-sm text-muted mb-2" data-action-help>{% translate "Move the card to the end of the current column without changing its status." %}</p>
             <div data-action-reason>
             <label class="ui-label" for="reason-{{ row.id }}">{% translate "Reason" %}</label><input class="ui-input mb-2" id="reason-{{ row.id }}" name="justification" placeholder="{% translate "Tell the reason, if required by the action" %}">
             </div>

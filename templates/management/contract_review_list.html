@@ -44,7 +44,7 @@
         </div>
         <div class="filter-field"><label class="ui-label" for="review-state">{% translate "Status" %}</label>
           <select class="ui-select" id="review-state" name="state">
-          <option value="">{% translate "All situations" %}</option>
+          <option value="">{% translate "All statuses" %}</option>
           {% for value, label in state_choices %}<option value="{{ value }}"{% if selected_state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></div>
         <div class="filter-field"><label class="ui-label" for="review-unit">{% translate "Unit" %}</label>

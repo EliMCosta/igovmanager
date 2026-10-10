@@ -800,7 +800,7 @@ def test_ppm_action_transition_endpoint_updates_group_and_rejects_projects(ppm, 
 
     detail = client.get(reverse("management:ppm-detail", args=["program", program.pk]))
     assert detail.status_code == 200
-    assert "Change situation" in detail.content.decode()
+    assert "Change status" in detail.content.decode()
 
     # The dedicated project-transition view/service owns projects; this generic action does not.
     project_url = reverse("management:ppm-action", args=["project", project.pk, "transition"])

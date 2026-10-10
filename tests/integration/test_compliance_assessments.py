@@ -586,7 +586,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
         url="https://example.org/evidence",
     )
     submit_assessment(assessment, executor)
-    with pytest.raises(ValidationError, match="shall not approve the evaluation itself"):
+    with pytest.raises(ValidationError, match="may not approve their own assessment"):
         approve_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
     assessment.refresh_from_db()
@@ -1050,7 +1050,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
     assessment = campaign.assessments.get()
     complete_control_test(assessment, executor)
     outsider = user_factory(role=Role.VIEWER)
-    with pytest.raises(ValidationError, match="designated executor"):
+    with pytest.raises(ValidationError, match="assigned assessor"):
         create_evidence(
             actor=outsider,
             program=program,

@@ -16,7 +16,7 @@
   {% if disposition.action %}
   <p>{% translate "Action:" %} {{ disposition.action.title }}</p>
   {% endif %}{% if disposition.baseline %}{% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' disposition.baseline_id %}{% endscope_link %}">{% translate "Review of the planning" %}</a>{% endmodule_link %}{% endif %}{% else %}
-  <p>{% translate "Correction and review require action with responsible and deadline. Maintaining the planning requires justification." %}</p>
+  <p>{% translate "Correction and review require an action with a person responsible and a deadline. Keeping the plan as is requires a justification." %}</p>
   <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Registration destination" %}</button></form>{% endif %}
 </section>
 {% endblock %}

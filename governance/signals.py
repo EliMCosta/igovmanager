@@ -223,7 +223,7 @@ def validate_governance_body_members(
         get_user_model().objects.filter(pk__in=pk_set).exclude(Q(is_active=True) & Q(pk__in=scoped_user_ids))
     )
     if invalid.exists():
-        raise ValidationError(gettext("All members must be active and act within the scope of the instance."))
+        raise ValidationError(gettext("All members must be active and act within the body's scope."))
 
 
 def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs) -> None:

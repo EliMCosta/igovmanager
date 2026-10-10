@@ -141,8 +141,8 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
             "Progress of IT strategy and tactical plans, objectives and indicators in attention."
         ),
         "portfolio": gettext(
-            "Contracts by status and renewal situation, critical services and projects, "
-            "processes and suppliers that need action."
+            "Contracts by status and renewal, critical services and projects, "
+            "and the processes and suppliers that need action."
         ),
         "operation": gettext("Publications by state and processing queue health in your authorized scope."),
     }[section]

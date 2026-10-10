@@ -228,7 +228,7 @@ class AcquisitionCatalogItem(CatalogContent):
 
 
 class LimitState(models.TextChoices):
-    UNKNOWN = "UNKNOWN", _("Not informed")
+    UNKNOWN = "UNKNOWN", _("Not provided")
     NONE = "NONE", _("Not stipulated")
     DEFINED = "DEFINED", _("Defined")
 

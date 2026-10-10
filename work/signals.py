@@ -350,7 +350,7 @@ def _assignment_is_required(instance: RoleAssignment) -> bool:
 def protect_assignment_removal(sender, instance: RoleAssignment, **kwargs):
     if _assignment_is_required(instance):
         raise ValidationError(
-            gettext("The assignment supports open project or task; replace the responsible first.")
+            gettext("The assignment backs an open project or task; replace the person responsible first.")
         )
 
 

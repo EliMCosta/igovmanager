@@ -213,7 +213,7 @@ def unit_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 active,
                 [("yes", gettext("Active")), ("no", gettext("Inactive"))],
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -298,7 +298,7 @@ def job_position_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 active,
                 [("yes", gettext("Active")), ("no", gettext("Inactive"))],
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -721,7 +721,7 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 active,
                 [("yes", gettext("Assets")), ("no", gettext("Inactive"))],
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -833,7 +833,7 @@ def segregation_rule_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 active,
                 [("yes", gettext("Active")), ("no", gettext("Inactive"))],
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -1171,7 +1171,7 @@ def reference_value_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 active,
                 [("yes", gettext("Assets")), ("no", gettext("Inactive"))],
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[

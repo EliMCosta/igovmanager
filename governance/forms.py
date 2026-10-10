@@ -390,7 +390,7 @@ FIELD_DESCRIPTIONS = {
     "verification": gettext_lazy("Describe the verification and evidence of improvement effectiveness."),
     "task": gettext_lazy("Link the task that will carry out action, preserving traceability."),
     "acceptance_criteria": gettext_lazy("Describe the conditions that will prove the delivery of the mark."),
-    "baseline_progress_percent": gettext_lazy("Inform the known progress at the beginning of the review."),
+    "baseline_progress_percent": gettext_lazy("Enter the progress known at the start of the review."),
     "baseline_status": gettext_lazy("Record the reference situation that will be frozen in the plan."),
     "baseline_value": gettext_lazy(
         "Please enter the initial value of the indicator to compare with the target."
@@ -410,7 +410,7 @@ FIELD_DESCRIPTIONS = {
         "For risks below the organizational limits, justify why monitoring can remain only in the plan."
     ),
     "need": gettext_lazy("Select an accepted need from the inventory of this review."),
-    "planned_amount": gettext_lazy("Please provide the estimated budget value for this item and exercise."),
+    "planned_amount": gettext_lazy("Enter the estimated budget value for this item and fiscal year."),
     "planned_response": gettext_lazy("Describe how the need for staff or training will be met."),
     "reason": gettext_lazy("Explain the reasons for the decision to guide your future review."),
     "strategic_objective": gettext_lazy("Select the IT strategic goal that guides this goal."),
@@ -424,10 +424,10 @@ FIELD_DESCRIPTIONS = {
     "indicator_commitments": gettext_lazy("Select the indicator commitments associated with this goal."),
     "needs": gettext_lazy("Select the accepted needs that will be met by this action."),
     "governance_risks": gettext_lazy("Select existing risks to maintain traceability of the action."),
-    "approval_body": gettext_lazy("Select the governance instance that approves this normative review."),
+    "approval_body": gettext_lazy("Select the governance body that approves this normative review."),
     "achieved_rpo_hours": gettext_lazy("Report the maximum loss of data observed during exercise in hours."),
     "achieved_rto_hours": gettext_lazy(
-        "Inform the time required to restore the service in the exercise in hours."
+        "Enter the time, in hours, needed to restore the service in the exercise."
     ),
     "action_due": gettext_lazy(
         "Please provide the deadline for completion of corrective or improvement actions."
@@ -437,18 +437,18 @@ FIELD_DESCRIPTIONS = {
     ),
     "action_completion_notes": gettext_lazy("Describe the result achieved and any remaining pending items."),
     "action_evidence_url": gettext_lazy(
-        "Please inform the address of the evidence that proves the completion of the action plan."
+        "Enter the address of the evidence that the action plan is complete."
     ),
     "action_plan": gettext_lazy("Describe the measures defined to improve the supplier’s performance."),
     "activation_criteria": gettext_lazy(
         "Describe the conditions that determine when the plan should be triggered."
     ),
-    "actual_value": gettext_lazy("Please inform the result found for the indicator in the period."),
+    "actual_value": gettext_lazy("Enter the indicator's result for the period."),
     "amount": gettext_lazy("Enter the amount of this financial entry."),
-    "api_version": gettext_lazy("Inform the API version used to communicate with GLPI."),
+    "api_version": gettext_lazy("Enter the API version used to communicate with GLPI."),
     "app_token": (
         gettext_lazy(
-            "Inform the token of the legacy API application. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
+            "Enter the legacy API application token. GLPI 10 and GLPI 11 require it for suppliers, contracts and links."
         )
     ),
     "audience": gettext_lazy("Describe who uses or is attended by the service."),
@@ -460,12 +460,12 @@ FIELD_DESCRIPTIONS = {
     "catalog_release": gettext_lazy(
         "Select the version of the SCF used to map the controls of this revision."
     ),
-    "chair": gettext_lazy("Select the person who presides over the governance instance."),
+    "chair": gettext_lazy("Select the person who chairs the governance body."),
     "business_capability": gettext_lazy("Select the business capability the service supports."),
     "calculation_method": gettext_lazy("Explain how the indicator value should be calculated."),
     "change_type": gettext_lazy("Select the classification of the change that will be evaluated."),
-    "client_id": gettext_lazy("Inform the OAuth client identifier set up in GLPI 11."),
-    "client_secret": gettext_lazy("Inform the OAuth client's secret set up in GLPI 11."),
+    "client_id": gettext_lazy("Enter the OAuth client identifier configured in GLPI 11."),
+    "client_secret": gettext_lazy("Enter the OAuth client secret configured in GLPI 11."),
     "closed_at": gettext_lazy(
         "Please state the date on which the exercise and its actions have been terminated."
     ),
@@ -514,15 +514,13 @@ FIELD_DESCRIPTIONS = {
     "dependencies": gettext_lazy("List the resources, suppliers or services needed for recovery."),
     "direction": gettext_lazy("Please indicate whether higher or lower values represent better performance."),
     "document_url": gettext_lazy("Enter the address of the related document."),
-    "effective_from": gettext_lazy("Please inform the date from which the review takes effect."),
+    "effective_from": gettext_lazy("Enter the date from which the revision takes effect."),
     "effective_to": gettext_lazy("Tell the end of the term when it is."),
     "enabled": gettext_lazy("Specify whether the integration should perform synchronizations."),
     "entry_type": gettext_lazy(
         "Select whether the release is commitment, recognition of obligation, payment or adjustment."
     ),
-    "escalation_contact": gettext_lazy(
-        "Inform who should be triggered when the service needs to be scheduled."
-    ),
+    "escalation_contact": gettext_lazy("Enter who to contact when support needs to be escalated."),
     "evaluator": gettext_lazy("Select the person responsible for the supplier’s assessment."),
     "exercise_type": gettext_lazy("Select the type of test performed to validate the plan."),
     "external_reference": gettext_lazy(
@@ -545,21 +543,19 @@ FIELD_DESCRIPTIONS = {
         "Describe the mission and organizational context of the organization."
     ),
     "is_active": gettext_lazy("Please indicate if the person can be selected from the other entries."),
-    "issuer": gettext_lazy("Inform the organization, authority or unit that issued the instrument."),
-    "jurisdiction": gettext_lazy(
-        "Please inform the territory, sector or scope in which the instrument applies."
-    ),
-    "label": gettext_lazy("Inform the text that will be displayed in the selection options."),
+    "issuer": gettext_lazy("Enter the organization, authority or unit that issued the instrument."),
+    "jurisdiction": gettext_lazy("Enter the territory, sector or scope where the instrument applies."),
+    "label": gettext_lazy("Enter the text shown in the selection options."),
     "led_by": gettext_lazy("Select the person who coordinated the continuity exercise."),
     "lifecycle": gettext_lazy("Select the current stage of the service life cycle."),
     "likelihood": gettext_lazy("Evaluate the probability of failure or impact of change from 1 to 5."),
     "measurements": gettext_lazy("Select the approved measurements that support the monitoring record."),
     "management_level": gettext_lazy("Rate the use of the indicator as strategic, tactical or operational."),
     "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
-    "members": gettext_lazy("Select the active members that make up the governance instance."),
+    "members": gettext_lazy("Select the active members of the governance body."),
     "navigation_order": gettext_lazy("Enter the page position in the menu; smaller numbers appear first."),
     "oauth_password": gettext_lazy("Enter the technical user password used in OAuth authentication."),
-    "oauth_username": gettext_lazy("Inform the technical user used in OAuth authentication."),
+    "oauth_username": gettext_lazy("Enter the technical user for OAuth authentication."),
     "object": gettext_lazy("Describe the object, purpose and main scope of the contract."),
     "organization_name": gettext_lazy("Please state the official name of the organization."),
     "outcome": gettext_lazy("Select the result obtained in the continuity exercise."),
@@ -570,7 +566,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "penalty_terms": gettext_lazy("Describe the penalties provided for in the event of non-compliance."),
     "period_end": gettext_lazy("Report the last day of the evaluated period."),
-    "period_start": gettext_lazy("Inform the first day of the period evaluated."),
+    "period_start": gettext_lazy("Enter the first day of the evaluated period."),
     "periodicity": gettext_lazy("Select how often the indicator should be measured."),
     "phase": gettext_lazy("Select the current stage of the contractual cycle."),
     "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
@@ -588,11 +584,9 @@ FIELD_DESCRIPTIONS = {
         "Describe, in order, the activities necessary to recover the service."
     ),
     "reference_month": gettext_lazy("Select the month and year to which the monitoring record refers."),
-    "registration": gettext_lazy(
-        "Please inform the functional registration or other organizational identifier of the person."
-    ),
+    "registration": gettext_lazy("Enter the person's employee number or another organizational identifier."),
     "relation": gettext_lazy("Select how the source item relates to the destination item."),
-    "renewal_started_at": gettext_lazy("Inform when the renewal process of the contract was initiated."),
+    "renewal_started_at": gettext_lazy("Enter when the contract renewal process started."),
     "request_instructions": gettext_lazy(
         "Explain the procedure and requirements for requesting the service."
     ),
@@ -604,15 +598,13 @@ FIELD_DESCRIPTIONS = {
     ),
     "response": gettext_lazy("Select the strategy adopted to treat the risk."),
     "role": gettext_lazy("Select the role or responsibility assigned to the person."),
-    "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the service in hours."),
-    "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the service in hours."),
+    "rpo_hours": gettext_lazy("Enter the maximum data loss, in hours, the service tolerates."),
+    "rto_hours": gettext_lazy("Enter the maximum time, in hours, to restore the service."),
     "sequence": gettext_lazy(
         "Enter the order of the instrument within the contract; use zero for the original."
     ),
-    "service_contact": gettext_lazy(
-        "Inform the channels and responsible for providing service to the supplier."
-    ),
-    "service_hours": gettext_lazy("Please inform the days and times when the service is available."),
+    "service_contact": gettext_lazy("Enter the supplier's support channels and contacts."),
+    "service_hours": gettext_lazy("Enter the days and times when the service is available."),
     "service_type": gettext_lazy("Select the service classification from the catalog."),
     "services": gettext_lazy("Select services related to this record."),
     "products": gettext_lazy("Select the digital products related to this record."),
@@ -622,7 +614,7 @@ FIELD_DESCRIPTIONS = {
     "application": gettext_lazy("Select the application to which this record refers."),
     "configuration_item": gettext_lazy("Select the configuration item to which this record refers."),
     "expected_results": gettext_lazy("Describe the results that product evolution should achieve."),
-    "slug": gettext_lazy("Inform the short and unique excerpt that will be part of the address of the page."),
+    "slug": gettext_lazy("Enter the short, unique text that becomes part of the page address."),
     "sort_order": gettext_lazy("Enter the display order; smaller numbers appear first."),
     "mission": gettext_lazy("Register the mission declared at the organizational level."),
     "vision": gettext_lazy("Register the vision of the future declared in the organizational plan."),
@@ -638,14 +630,14 @@ FIELD_DESCRIPTIONS = {
         )
     ),
     "source_kind": gettext_lazy("Choose a single official source: PDF file or email address."),
-    "source_reference": gettext_lazy("Please inform the source used to verify or calculate the measurement."),
+    "source_reference": gettext_lazy("Enter the source used to verify or calculate the measurement."),
     "strategy": gettext_lazy("Select the main continuity strategy adopted for the service."),
-    "support_contact": gettext_lazy("Inform the channel or internal support team."),
+    "support_contact": gettext_lazy("Enter the internal support channel or team."),
     "support_score": gettext_lazy(
         "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
     ),
     "sync_interval_minutes": gettext_lazy(
-        "Inform the interval between automatic synchronizations in minutes."
+        "Enter the interval, in minutes, between automatic synchronizations."
     ),
     "target_description": gettext_lazy(
         "Describe the measurable result that will prove the achievement of the objective."
@@ -653,7 +645,7 @@ FIELD_DESCRIPTIONS = {
     "target_nodes": gettext_lazy(
         "Select processes, services, configuration items or contracts affected by change."
     ),
-    "target_value": gettext_lazy("Inform the value that represents the meeting of the goal."),
+    "target_value": gettext_lazy("Enter the value at which the target is met."),
     "timeliness_score": gettext_lazy("Evaluate compliance with deadlines by the supplier from 1 to 5."),
     "treatment_plan": gettext_lazy(
         "Describe the actions, responsible persons and deadlines for dealing with the risk."
@@ -663,16 +655,16 @@ FIELD_DESCRIPTIONS = {
     "user": gettext_lazy("Select the person to whom the link or role will be assigned."),
     "user_token": (
         gettext_lazy(
-            "Inform the token of a legacy API technical user. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
+            "Enter the token of a legacy API technical user. GLPI 10 and GLPI 11 require it for suppliers, contracts and links."
         )
     ),
     "verify_tls": gettext_lazy("Specify whether the GLPI HTTPS certificate should be validated."),
     "visibility": gettext_lazy("Set whether the content is internal or eligible for editorial publication."),
     "warning_value": gettext_lazy(
-        "Inform the value that signals the range of attention before non-compliance with the goal."
+        "Enter the value where the warning range starts, before the target is missed."
     ),
-    "webhook_secret": gettext_lazy("Inform the shared secret used to validate webhook calls."),
-    "budget_item": gettext_lazy("Select the budget item whose execution will be informed in this period."),
+    "webhook_secret": gettext_lazy("Enter the shared secret used to validate webhook calls."),
+    "budget_item": gettext_lazy("Select the budget item whose execution you record in this period."),
     "committed_amount": gettext_lazy("Report the already committed value for the item in the period."),
     "covered_units": gettext_lazy("Select all units contemplated when the cycle has partial coverage."),
     "diagnosis_visibility": gettext_lazy(
@@ -683,7 +675,7 @@ FIELD_DESCRIPTIONS = {
         "Describe people, resources and limitations that condition the implementation of ICT."
     ),
     "expected_outcome": gettext_lazy("Describe the benefit or verifiable result expected with the care."),
-    "final_body": gettext_lazy("Select the instance that will deliberate on the final draft of the plan."),
+    "final_body": gettext_lazy("Select the body that decides on the final draft of the plan."),
     "ict_organization": gettext_lazy("Describe the current IT structure, governance and capabilities."),
     "indicator": gettext_lazy("Select the plan indicator whose result will be updated in this period."),
     "instructions": gettext_lazy("It orients the units on scope, criteria and how to register their needs."),
@@ -704,7 +696,7 @@ FIELD_DESCRIPTIONS = {
     "organizational_strategies": gettext_lazy(
         "Register the organizational guidelines and strategies to which the plan aligns."
     ),
-    "preparation_body": gettext_lazy("Select the instance that will deliberate on the work plan."),
+    "preparation_body": gettext_lazy("Select the body that decides on the work plan."),
     "preparation_visibility": gettext_lazy(
         "Define the classification applicable to the structuring texts of the preparation."
     ),
@@ -712,7 +704,7 @@ FIELD_DESCRIPTIONS = {
     "previous_plan_results": gettext_lazy(
         "Evaluate deliveries, goals, pending items and learning from previous planning."
     ),
-    "risk": gettext_lazy("Select the risk of the plan whose situation will be updated during this period."),
+    "risk": gettext_lazy("Select the plan risk whose status you update in this period."),
     "alignment_rationale": (
         gettext_lazy(
             "Contextualize alignment; structured links with organizational objectives are registered separately."
@@ -990,8 +982,8 @@ class ITProcessForm(StyledModelForm):
         "apqc_element_id": gettext_lazy(
             "Enter the five-digit reference ID, not the dotted hierarchy number. Verify the mapping against the selected PCF; GovTIC does not verify taxonomy membership."
         ),
-        "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the process in hours."),
-        "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the process in hours."),
+        "rpo_hours": gettext_lazy("Enter the maximum data loss, in hours, the process tolerates."),
+        "rto_hours": gettext_lazy("Enter the maximum time, in hours, to restore the process."),
         "services": gettext_lazy(
             "Select the services this process depends on. Their outages appear in its impact analysis."
         ),
@@ -1569,7 +1561,7 @@ class ContractAssignmentForm(StyledModelForm):
         if user:
             cleaned_data["name"] = user.get_full_name() or user.username
         elif not (cleaned_data.get("name") or "").strip():
-            self.add_error("name", gettext("Inform the name of the person without a system user."))
+            self.add_error("name", gettext("Enter the name of a person without a user account."))
         return cleaned_data
 
 
@@ -1805,7 +1797,7 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "Select measurements ending within the period that were not used in another submitted or approved monitoring record."
         ),
         "kind": gettext_lazy(
-            "Periodic records cover each stretch of the term once; one-off and on-demand deliveries may share dates."
+            "Periodic records cover each period of the term once; one-off and on-demand deliveries may share dates."
         ),
         "deduction_override_reason": gettext_lazy(
             "Required when a measurement's deduction differs from the amount its indicator's band computes."
@@ -2289,9 +2281,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
             )
         ),
         "new_code": (
-            gettext_lazy(
-                "Inform a unique code to create a new organizational target identity in this organizational plan."
-            )
+            gettext_lazy("Enter a unique code to create a new organizational objective in this plan.")
         ),
     }
     existing_objective = forms.ModelChoiceField(
@@ -2519,7 +2509,7 @@ class GovernanceRiskForm(StyledModelForm):
         widget=forms.SelectMultiple,
     )
     field_descriptions = {
-        "accepted_until": gettext_lazy("Inform until the acceptance of the risk remains valid."),
+        "accepted_until": gettext_lazy("Enter the date until which the risk acceptance remains valid."),
         "rationale": gettext_lazy("Record the justification for the assessment or acceptance of the risk."),
         "program_control_ids": gettext_lazy("Select the compliance controls that treat this risk."),
     }
@@ -3654,7 +3644,7 @@ class PlanningLegacyPlanForm(forms.Form):
         widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     next_review = forms.DateField(
-        label=gettext_lazy("Date of review informed"),
+        label=gettext_lazy("Review date"),
         widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
     )
     presentation = forms.CharField(

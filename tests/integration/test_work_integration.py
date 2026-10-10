@@ -214,7 +214,7 @@ def test_last_eligible_project_member_and_role_assignment_cannot_be_removed(
     with pytest.raises(ValidationError, match="last eligible"):
         remove_project_member(actor=admin, member=membership)
     assignment = worker.role_assignments.get(role=role, unit=unit)
-    with pytest.raises(ValidationError, match="supports open project or task"):
+    with pytest.raises(ValidationError, match="backs an open project or task"):
         with transaction.atomic():
             assignment.delete()
 
@@ -482,7 +482,7 @@ def test_assigned_capability_task_blocks_last_supporting_assignment_removal(
         required_capability=capability,
     )
 
-    with pytest.raises(ValidationError, match="supports open project or task"):
+    with pytest.raises(ValidationError, match="backs an open project or task"):
         with transaction.atomic():
             assignment.delete()
 

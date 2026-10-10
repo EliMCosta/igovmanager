@@ -102,7 +102,7 @@
     <details class="panel" id="baseline-defaults"{% if defaults_form.errors %} open{% endif %}>
       <summary>{% translate "Default RASCI and Configuration" %}</summary>
       <div class="mt-4">
-      <p class="text-sm text-muted">{% translate "The default responsible will be registered as R and A; the matrix can be refined in each control." %}</p>
+      <p class="text-sm text-muted">{% translate "The default person responsible is recorded as R and A; you can refine the matrix in each control." %}</p>
       {% module_link "compliance:baseline-defaults" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-defaults' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=defaults_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Apply to all" %}</button></form>{% endmodule_link %}
       </div>
     </details>

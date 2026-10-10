@@ -433,7 +433,7 @@ def contract_next_action(contract: Contract) -> dict:
                 reverse("management:instrument-create", args=[contract.pk]),
             ),
             "assignment": (
-                gettext("Designate the responsible: {value0}"),
+                gettext("Designate the people responsible: {value0}"),
                 reverse("management:assignment-create", args=[contract.pk]),
             ),
             "record": (

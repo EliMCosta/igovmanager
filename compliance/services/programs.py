@@ -511,7 +511,7 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
             "rasci",
             gettext("Valid RASCI matrix"),
             rasci_issues,
-            gettext("Each control requires its responsible as R and exactly an A."),
+            gettext("Each control requires its person responsible as R and exactly one A."),
         ),
         (
             "scope",

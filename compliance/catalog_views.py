@@ -62,14 +62,14 @@ def catalog_list(request: HttpRequest) -> HttpResponse:
             ),
             search_filter(
                 "source",
-                gettext("Origin or responsible"),
+                gettext("Origin or person responsible"),
                 source,
                 placeholder=gettext("Source or user file"),
             ),
         ],
         active_labels=[
             gettext("version contains “{value0}”").format(value0=f"{version}") if version else None,
-            gettext("origin or responsible contains “{value0}”").format(value0=f"{source}")
+            gettext("origin or person responsible contains “{value0}”").format(value0=f"{source}")
             if source
             else None,
         ],

@@ -134,7 +134,7 @@ class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if not self.version:
-            raise ValidationError({"version": gettext("Inform the policy version.")})
+            raise ValidationError({"version": gettext("Enter the policy version.")})
         if not self.medium_threshold < self.high_threshold < self.critical_threshold:
             raise ValidationError(gettext("The thresholds should follow the mean order < high < critical."))
         if self.appetite_limit > self.tolerance_limit:

@@ -110,7 +110,7 @@ def change_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 ChangeStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[

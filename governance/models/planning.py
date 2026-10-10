@@ -3782,7 +3782,9 @@ class PlanningArtifact(TimeStampedUUIDModel):
             if self.state == PlanningArtifactState.WITHDRAWN and not (
                 self.withdrawn_by_id and self.withdrawn_at and self.withdraw_reason.strip()
             ):
-                raise ValidationError(gettext("Withdrawal requires responsible, date and justification."))
+                raise ValidationError(
+                    gettext("Withdrawal requires a person responsible, a date and a justification.")
+                )
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):

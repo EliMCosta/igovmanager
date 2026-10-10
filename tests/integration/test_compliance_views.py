@@ -69,7 +69,7 @@ def test_compliance_lists_expose_creation_at_the_required_context(
         client.get(institutional_url(reverse("compliance:campaign-list"))).content.decode()
     )
     assert "New campaign" in campaign_page
-    assert "automatically generates an evaluation" in campaign_page
+    assert "creates an assessment for each selected control" in campaign_page
     assert reverse("compliance:campaign-create", args=[ready_program.pk]) in campaign_page
     assert reverse("compliance:campaign-create", args=[unready_program.pk]) not in campaign_page
     assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in campaign_page

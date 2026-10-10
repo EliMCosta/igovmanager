@@ -12,7 +12,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% for field, form in forms.items %}
 <section class="panel form-panel mb-4" aria-labelledby="reassign-{{ field }}-title">
-  <h2 class="text-base" id="reassign-{{ field }}-title">{% if field == "executor" %}{% translate "First-line executor" %}{% else %}{% translate "Second-line reviewer" %}{% endif %}</h2>
+  <h2 class="text-base" id="reassign-{{ field }}-title">{% if field == "executor" %}{% translate "First-line assessor" %}{% else %}{% translate "Second-line reviewer" %}{% endif %}</h2>
   <p class="text-sm">{% if field == "executor" %}{{ assessment.executor|person_label }}{% else %}{{ assessment.reviewer|person_label|default:_("Not allocated") }}{% endif %}</p>
   <form method="post" novalidate>{% csrf_token %}
     <input type="hidden" name="field" value="{{ field }}">

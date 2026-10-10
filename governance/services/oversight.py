@@ -471,7 +471,7 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
         raise ValidationError(gettext("You don't have the permission to reassign the decision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=CHANGE_REVIEW_ROLES,
@@ -672,7 +672,7 @@ def reassign_measurement(
         raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=INDICATOR_REVIEW_ROLES,
@@ -992,7 +992,7 @@ def reassign_contract_review(
         raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=CONTRACT_REVIEW_ROLES,
@@ -1145,7 +1145,7 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
         raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=CONTINUITY_REVIEW_ROLES,
@@ -1183,7 +1183,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
     if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
         raise ValidationError(gettext("Only an editable evaluation can be submitted."))
     if evaluation.evaluator_id != actor.pk:
-        raise ValidationError(gettext("Only the responsible evaluator can undergo the evaluation."))
+        raise ValidationError(gettext("Only the assigned evaluator can submit the evaluation."))
     _require_action(actor, (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,), "update", evaluation.unit_id)
     validate_reviewer(
         reviewer,
@@ -1305,7 +1305,7 @@ def reassign_supplier_evaluation(
         raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=SUPPLIER_REVIEW_ROLES,
@@ -1445,7 +1445,7 @@ def cancel_continuity_exercise(
         raise ValidationError(gettext("The user cannot cancel exercises in this scope."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the cancellation."))
+        raise ValidationError(gettext("Give the reason for the cancellation."))
     now = timezone.now()
     exercise.outcome = ExerciseOutcome.CANCELLED
     exercise.cancellation_reason = reason
@@ -1532,7 +1532,7 @@ def complete_supplier_action(
     notes = notes.strip()
     evidence_url = evidence_url.strip()
     if not notes or not evidence_url:
-        raise ValidationError(gettext("Inform the observation and evidence of the conclusion."))
+        raise ValidationError(gettext("Enter the note and the evidence of completion."))
     evaluation.action_responsible = responsible
     evaluation.action_completed_by = actor
     evaluation.action_completed_at = timezone.now()
@@ -1595,7 +1595,7 @@ def implement_decision(decision: GovernanceDecision, actor, *, evidence_url: str
         raise ValidationError(gettext("Only open decisions can be marked as implemented."))
     evidence_url = evidence_url.strip()
     if not evidence_url:
-        raise ValidationError(gettext("Inform the evidence address."))
+        raise ValidationError(gettext("Enter the evidence address."))
     decision.status = DecisionStatus.IMPLEMENTED
     decision.evidence_url = evidence_url
     decision.full_clean()

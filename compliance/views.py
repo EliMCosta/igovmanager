@@ -902,7 +902,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 ProgramStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -1636,7 +1636,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 CampaignStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
             choice_filter(
                 "deadline",
@@ -1742,7 +1742,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
                 ),
             )
         else:
-            messages.success(request, gettext("Campaign initiated and executors notified."))
+            messages.success(request, gettext("Campaign started and assessors notified."))
             if campaign.skipped_control_codes:
                 messages.warning(
                     request,
@@ -2081,7 +2081,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 gettext("Search"),
                 query,
-                placeholder=gettext("Control, campaign, program or executable"),
+                placeholder=gettext("Control, campaign, program or assessor"),
             ),
             choice_filter(
                 "focus",
@@ -2101,7 +2101,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 state,
                 AssessmentState.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
             choice_filter(
                 "campaign",
@@ -2702,7 +2702,7 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 ExternalAuditEngagementStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
@@ -2836,7 +2836,7 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Diligence registered and responsible notified."))
+            messages.success(request, gettext("Audit request recorded and the person responsible notified."))
             return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
     return render(
         request,
@@ -3336,7 +3336,7 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
                 request,
                 gettext("External finding recorded and assigned.")
                 if finding.owner_id
-                else gettext("External finding recorded without a responsible: assign one next."),
+                else gettext("External finding recorded without a person responsible: assign one next."),
             )
             return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
@@ -3453,7 +3453,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 gettext("Search"),
                 query,
-                placeholder=gettext("Reference, finding, program, control or responsible"),
+                placeholder=gettext("Reference, finding, program, control or person responsible"),
             ),
             choice_filter(
                 "origin",
@@ -4059,7 +4059,7 @@ def report_list(request: HttpRequest) -> HttpResponse:
                 gettext("Status"),
                 status,
                 ReportStatus.choices,
-                empty_label=gettext("All situations"),
+                empty_label=gettext("All statuses"),
             ),
             choice_filter(
                 "format",

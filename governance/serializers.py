@@ -911,7 +911,7 @@ class ConfigurationItemSerializer(ServiceSerializer):
 class ProcessServicesField(serializers.Field):
     default_error_messages = {
         "not_list": gettext_lazy("Please provide a list of service identifiers."),
-        "invalid": gettext_lazy("One or more informed services do not exist."),
+        "invalid": gettext_lazy("One or more of the given services do not exist."),
     }
 
     def get_attribute(self, instance):

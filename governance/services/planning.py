@@ -1873,7 +1873,7 @@ def _create_decision(
     if outcome not in PlanningDecisionOutcome.values:
         raise ValidationError(gettext("Invalid deliberation result."))
     if not reference.strip() or not opinion.strip():
-        raise ValidationError(gettext("Inform reference and opinion of deliberation."))
+        raise ValidationError(gettext("Enter the reference and the opinion of the deliberation."))
     if decided_on and decided_on > timezone.localdate():
         raise ValidationError({"decided_on": gettext("The decision date cannot be in the future.")})
     kwargs = {
@@ -2603,7 +2603,7 @@ def override_need_rank(
         manual_rank=rank,
     ).exclude(pk=need.pk)
     if conflict.exclude(rank_override_reason__in=automatic_rank_reasons()).exists():
-        raise ValidationError(gettext("The informed position is already occupied."))
+        raise ValidationError(gettext("That position is already taken."))
     conflict.filter(rank_override_reason__in=automatic_rank_reasons()).update(
         manual_rank=None,
         rank_override_reason="",
@@ -3243,7 +3243,7 @@ def _resource_declaration_issues(revision):
     if unclassified:
         errors.append(
             Issue(
-                gettext("Inform the expense nature of the budget items: {value0}.").format(
+                gettext("Enter the expense category of the budget items: {value0}.").format(
                     value0=", ".join(unclassified)
                 ),
                 section="resources",
@@ -4545,14 +4545,14 @@ def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder)
     ).exclude(pk__in=period.objective_updates.values("objective_version_id"))
     if missing_objectives.exists():
         raise ValidationError(
-            gettext("Record the situation of all objectives before closing the period: {value0}.").format(
+            gettext("Record the status of all objectives before closing the period: {value0}.").format(
                 value0=_visible_codes(period, actor, "objective", missing_objectives, "objective__code")
             )
         )
     missing_actions = missing_monitoring_actions(period)
     if missing_actions.exists():
         raise ValidationError(
-            gettext("Record the situation of all actions before closing the period: {value0}.").format(
+            gettext("Record the status of all actions before closing the period: {value0}.").format(
                 value0=_visible_codes(period, actor, "action", missing_actions, "code")
             )
         )
@@ -4681,7 +4681,7 @@ def reassign_decision_recorder(record, actor, recorder, *, reason: str):
         )
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     _validate_decision_recorder(recorder, record.submitted_by, cycle, bodies[record.state])
     previous_id = record.decision_recorder_id
     record.decision_recorder = recorder

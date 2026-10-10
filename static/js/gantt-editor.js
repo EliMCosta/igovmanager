@@ -198,7 +198,7 @@
     const hierarchyControls = $("[data-hierarchy-controls]");
     if (hierarchyControls) hierarchyControls.hidden = !tasks.some(isGroup);
     const heading = node("div", null, { class: "project-gantt-list-heading" });
-    heading.append(node("span", gettext("Schedule item / responsible")), node("span", gettext("Progress")));
+    heading.append(node("span", gettext("Schedule item / person responsible")), node("span", gettext("Progress")));
     list.replaceChildren(heading);
     for (const task of rows) {
       const row = node("div", null, { class: `project-gantt-row project-status-${task.status.toLowerCase()}${isGroup(task) ? " is-group" : ""}`, "data-gantt-row": task.id, "data-structure-role": task.structure_role });

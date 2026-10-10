@@ -775,7 +775,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
         raise ValidationError(gettext("Only one scope administrator can reassign the review."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     _validate_publication_reviewer(
         reviewer,
         publication,

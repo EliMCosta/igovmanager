@@ -326,7 +326,7 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
         raise ValidationError(gettext("You cannot reassign this responsibility."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     previous_id = finding.owner_id
     finding.owner = owner
     finding.full_clean()
@@ -382,7 +382,7 @@ def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str)
         raise ValidationError(gettext("Completed actions are immutable."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     previous_id = action.owner_id
     action.owner = owner
     action.full_clean()
@@ -421,7 +421,9 @@ def edit_finding_action(
         .get(pk=action.pk)
     )
     if not can_handle_finding_action(actor, action, permission_action="update"):
-        raise ValidationError(gettext("Only the responsible or the coordination can update the action."))
+        raise ValidationError(
+            gettext("Only the person responsible or the coordination can update the action.")
+        )
     if action.status in CLOSED_ACTION_STATUSES:
         raise ValidationError(gettext("Completed actions are immutable."))
     if action.owner_id != owner.pk:
@@ -452,7 +454,7 @@ def cancel_finding_action(action: FindingAction, actor, *, reason: str) -> Findi
         raise ValidationError(gettext("Completed actions are immutable."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the cancellation."))
+        raise ValidationError(gettext("Give the reason for the cancellation."))
     action.status = FindingActionStatus.CANCELLED
     action.save(update_fields=["status", "updated_at"])
     record_transition(action, actor, "CANCEL", metadata={"reason": reason})
@@ -477,7 +479,9 @@ def transition_finding_action(
         .get(pk=action.pk)
     )
     if not can_handle_finding_action(actor, action, permission_action="execute"):
-        raise ValidationError(gettext("Only the responsible or the coordination can update the action."))
+        raise ValidationError(
+            gettext("Only the person responsible or the coordination can update the action.")
+        )
     allowed = {
         FindingActionStatus.OPEN: {FindingActionStatus.IN_PROGRESS, FindingActionStatus.COMPLETED},
         FindingActionStatus.IN_PROGRESS: {FindingActionStatus.COMPLETED},
@@ -635,7 +639,7 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     ).exists():
         raise ValidationError(gettext("Decide the pending extension before sending the reply."))
     if not delivery_reference.strip():
-        raise ValidationError(gettext("Inform the protocol, message or sending reference."))
+        raise ValidationError(gettext("Enter the protocol, message or dispatch reference."))
     response.status = FindingResponseStatus.SENT
     response.sent_by = actor
     response.sent_at = timezone.now()
@@ -804,7 +808,7 @@ def decide_deadline_extension(
     if actor.pk == extension.requested_by_id:
         raise ValidationError(gettext("The applicant shall not decide on the extension itself."))
     if not approve and not notes.strip():
-        raise ValidationError(gettext("Inform the reason for the rejection."))
+        raise ValidationError(gettext("Give the reason for the rejection."))
     field = "response_due_date" if extension.kind == FindingDeadlineKind.RESPONSE else "remediation_due_date"
     # A request overtaken by a dispatch or a new deadline can no longer be granted, only rejected:
     # rejecting it clears the queue, its review task and the slot for a new request.
@@ -1051,7 +1055,7 @@ def finding_next_action(
         }
     if not finding.owner_id:
         result = {
-            "action": gettext("Assign a responsible and time limits"),
+            "action": gettext("Assign a person responsible and deadlines"),
             "responsible": gettext("Program coordination"),
             "step": 1,
             "pending": waiting,

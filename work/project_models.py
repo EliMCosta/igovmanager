@@ -310,9 +310,9 @@ class ProjectChange(TimeStampedUUIDModel):
         if self.cost_id and self.cost.project_id != self.project_id:
             raise ValidationError(gettext("The cost item must belong to the project."))
         if bool(self.cost_id) != (self.proposed_estimated is not None):
-            raise ValidationError(gettext("Inform the item and the new cost together."))
+            raise ValidationError(gettext("Enter the item and the new cost together."))
         if not (self.proposed_scope.strip() or self.planned_start or self.planned_end or self.cost_id):
-            raise ValidationError(gettext("Please inform at least one specific change."))
+            raise ValidationError(gettext("Enter at least one specific change."))
         effective_start = self.planned_start or (self.project.planned_start if self.project_id else None)
         effective_end = self.planned_end or (self.project.planned_end if self.project_id else None)
         if effective_start and effective_end and effective_end < effective_start:

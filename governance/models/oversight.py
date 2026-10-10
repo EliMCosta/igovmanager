@@ -1046,7 +1046,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
         if self.outcome not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED} and not self.occurred_on:
             raise ValidationError({"occurred_on": gettext("Report the date the exercise was carried out.")})
         if self.outcome == ExerciseOutcome.CANCELLED and not self.cancellation_reason:
-            raise ValidationError({"cancellation_reason": gettext("Inform the reason for the cancellation.")})
+            raise ValidationError({"cancellation_reason": gettext("Give the reason for the cancellation.")})
         if self.outcome == ExerciseOutcome.PLANNED and self.closed_at:
             raise ValidationError({"closed_at": gettext("A planned exercise can't be closed yet.")})
         if self.outcome == ExerciseOutcome.SUCCESS and self.plan_id:

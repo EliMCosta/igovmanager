@@ -68,7 +68,7 @@
     list.style.setProperty("--gantt-columns-width", extra ? `calc(16rem + ${columns.map(([, , width]) => width).join(" + ")})` : "100%");
     const heading = list.querySelector(".project-gantt-list-heading");
     if (heading) {
-      heading.replaceChildren(element("span", selected.has("assignee") ? gettext("Schedule item") : gettext("Schedule item / responsible")));
+      heading.replaceChildren(element("span", selected.has("assignee") ? gettext("Schedule item") : gettext("Schedule item / person responsible")));
       for (const [id, label] of columns) { const cell = element("span", label); cell.dataset.ganttColumnCell = id; heading.append(cell); }
     }
     for (const row of list.querySelectorAll("[data-gantt-row]")) {

@@ -269,7 +269,7 @@ def save_revision_source(revision: GuidingDocumentRevision, *, upload=None, url:
     for field, value in _source_fields(source_kind=kind, upload=upload, url=url).items():
         setattr(revision, field, value)
     if not revision.file and not revision.url:
-        raise ValidationError(gettext("Inform a PDF file or official link."))
+        raise ValidationError(gettext("Provide a PDF file or an official link."))
     revision.full_clean(exclude=["content_hash"])
     revision.save()
     return revision
@@ -277,7 +277,7 @@ def save_revision_source(revision: GuidingDocumentRevision, *, upload=None, url:
 
 def validate_revision_content(revision: GuidingDocumentRevision) -> None:
     if revision.approval_body_id and not revision.approval_body.active:
-        raise ValidationError(gettext("Select an active approving instance."))
+        raise ValidationError(gettext("Select an active approving body."))
     if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         if (
             revision.effective_from
@@ -631,7 +631,7 @@ def reassign_revision(
         raise ValidationError(gettext("You do not have the permission to reassign the revision."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the reassignment."))
+        raise ValidationError(gettext("Give the reason for the reassignment."))
     validate_reviewer(
         reviewer,
         roles=GUIDING_DOCUMENT_REVIEW_ROLES,
@@ -678,7 +678,7 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         raise ValidationError(gettext("Only the current approved review can be revoked."))
     reason = reason.strip()
     if not reason:
-        raise ValidationError(gettext("Inform the reason for the revocation."))
+        raise ValidationError(gettext("Give the reason for the revocation."))
     now = timezone.now()
     GuidingDocumentRevision.objects.filter(pk=revision.pk).update(
         state=GuidingDocumentRevisionState.REVOKED,

@@ -58,7 +58,7 @@
           <h2>{{ snapshot.payload.legal_name }}</h2>
           <p>{% translate "Tax identifier" %} {{ snapshot.payload.cnpj }}{% if snapshot.payload.tax_country %} ({{ snapshot.payload.tax_country }}){% endif %}
           </p>
-          <p>{% translate "Situation:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
+          <p>{% translate "Status:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
         {% elif resource_type == 'PLAN' %}
           <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind|snapshot_label:"ICTPlanKind" revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
           <h2>{{ snapshot.payload.title }}</h2>
