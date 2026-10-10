@@ -1,6 +1,8 @@
 """Versioned descriptions of the workflows implemented by GovTIC."""
 
+import html
 import json
+import re
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -89,6 +91,16 @@ def _map_text(entry, function):
             ]
     if isinstance(entry.get("outline"), list):
         result["outline"] = [_map_text(step, function) for step in entry["outline"]]
+    if isinstance(entry.get("xml"), str) and entry["xml"]:
+        # Diagram labels follow the reader's language; ids, and so overlays and links, stay unchanged.
+        result["xml"] = re.sub(
+            r'(\bname=")([^"]*)(")',
+            # A literal line break in an attribute would be read back as a space; keep it as &#10;.
+            lambda match: match[1]
+            + html.escape(text(html.unescape(match[2])), quote=True).replace("\n", "&#10;")
+            + match[3],
+            entry["xml"],
+        )
     return result
 
 
@@ -109,6 +121,7 @@ def display_strings():
 
     for entry in catalog()["entries"]:
         _map_text(entry, collect)
+        _map_text({"xml": diagram(entry["key"])}, collect)
     found.extend(legacy["name"] for legacy in catalog().get("legacy_references", {}).values())
     return list(dict.fromkeys(found))
 

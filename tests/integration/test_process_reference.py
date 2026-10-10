@@ -1,5 +1,7 @@
 import ast
+import html
 import json
+import re
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
@@ -10,6 +12,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.html import escape
+from django.utils.translation import pgettext
 
 from core.models import AuditEvent, ModuleConfiguration, Role
 from governance import process_reference as reference
@@ -454,6 +457,24 @@ def test_task_documentation_controls_are_localized(client, actors, expected):
     for field in ("name", "instructions"):
         assert translated[field] != source[field]
         assert escape(translated[field]) in content
+
+
+@pytest.mark.locale("pt-br")
+def test_reference_diagram_labels_are_translated():
+    xml = reference.localized(reference.snapshot("guiding-documents"))["xml"]
+    assert 'name="Prepare source and content"' not in xml
+    names = {
+        html.unescape(name)
+        for key, entry in reference.entries().items()
+        if entry["level"] in {"PROCESS", "ACTIVITY"}
+        for name in re.findall(r'\bname="([^"]*)"', reference.diagram(key))
+    }
+    untranslated = {name for name in names if pgettext(reference.TRANSLATION_CONTEXT, name) == name}
+    # Proper nouns and words spelled the same in pt-BR; extend only with such names.
+    assert untranslated <= {"GovTIC", "API", "Editor", "Executor"}
+    # Every diagram label reaches makemessages, and downloads keep the canonical English BPMN.
+    assert names <= set(reference.display_strings())
+    assert 'name="Prepare source and content"' in reference.diagram("guiding-documents")
 
 
 def test_process_adopted_from_a_dropped_reference_keeps_its_snapshot_without_a_dead_link(

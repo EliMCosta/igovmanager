@@ -365,3 +365,15 @@ def test_process_page_offers_monitoring_for_supporting_workflows(context, client
     client.force_login(reader)
     html = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
     assert guiding in html and strategic not in html
+
+
+@pytest.mark.locale("pt-br")
+def test_monitoring_diagram_labels_are_in_the_reader_language(context, client):
+    author, _, process, _ = context
+    process.workflow_keys = ["guiding-documents"]
+    process.save()
+    client.force_login(author)
+    page = client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"]))
+    xml = page.context["editor_config"]["xml"]
+    assert 'name="Preparar fonte e conteúdo"' in xml
+    assert 'id="Activity_prepare"' in xml  # overlays key on element ids, which stay unchanged

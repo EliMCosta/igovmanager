@@ -251,7 +251,7 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
         None,
     )
     definition = monitoring.definition_for(key)
-    snapshot = reference.snapshot(key)
+    snapshot = reference.localized(reference.snapshot(key))
     overlays = {
         activity["element_id"]: row["queue"]
         for row in stays

@@ -54381,3 +54381,355 @@ msgstr "Proporção com devoluções"
 
 msgid "Any owner"
 msgstr "Qualquer responsável"
+
+msgctxt "process reference"
+msgid "Acceptance"
+msgstr "Aceite"
+
+msgctxt "process reference"
+msgid "Activate draft"
+msgstr "Ativar rascunho"
+
+msgctxt "process reference"
+msgid "Active routine updated"
+msgstr "Rotina ativa atualizada"
+
+msgctxt "process reference"
+msgid "Adjust contract balance"
+msgstr "Ajustar saldo do contrato"
+
+msgctxt "process reference"
+msgid "All required outcomes terminal"
+msgstr "Todos os resultados obrigatórios terminais"
+
+msgctxt "process reference"
+msgid "All required stages accepted"
+msgstr "Todas as etapas obrigatórias aceitas"
+
+msgctxt "process reference"
+msgid "Approve"
+msgstr "Aprovar"
+
+msgctxt "process reference"
+msgid "Approved"
+msgstr "Aprovado"
+
+msgctxt "process reference"
+msgid "Assign another person"
+msgstr "Atribuir a outra pessoa"
+
+msgctxt "process reference"
+msgid "Award"
+msgstr "Adjudicação"
+
+msgctxt "process reference"
+msgid "Business outcome without flow"
+msgstr "Resultado de negócio sem fluxo"
+
+msgctxt "process reference"
+msgid "Cancel campaign"
+msgstr "Cancelar campanha"
+
+msgctxt "process reference"
+msgid "Cancel flow"
+msgstr "Cancelar fluxo"
+
+msgctxt "process reference"
+msgid "Claim for myself"
+msgstr "Assumir para mim"
+
+msgctxt "process reference"
+msgid "Close"
+msgstr "Encerrar"
+
+msgctxt "process reference"
+msgid "Close draft"
+msgstr "Encerrar rascunho"
+
+msgctxt "process reference"
+msgid "Close open contract"
+msgstr "Encerrar contrato aberto"
+
+msgctxt "process reference"
+msgid "Close while paused"
+msgstr "Encerrar enquanto pausada"
+
+msgctxt "process reference"
+msgid "Commitment or adjustment"
+msgstr "Empenho ou ajuste"
+
+msgctxt "process reference"
+msgid "Compliance export or approved RTA"
+msgstr "Exportação de conformidade ou RTA aprovado"
+
+msgctxt "process reference"
+msgid "Configured integration"
+msgstr "Integração configurada"
+
+msgctxt "process reference"
+msgid "Confirmed"
+msgstr "Confirmada"
+
+msgctxt "process reference"
+msgid "Confirmed failure"
+msgstr "Falha confirmada"
+
+msgctxt "process reference"
+msgid "Correction justified"
+msgstr "Correção justificada"
+
+msgctxt "process reference"
+msgid "Correction required"
+msgstr "Correção necessária"
+
+msgctxt "process reference"
+msgid "Decision recorded"
+msgstr "Decisão registrada"
+
+msgctxt "process reference"
+msgid "Defer uncovered scope"
+msgstr "Adiar escopo sem cobertura"
+
+msgctxt "process reference"
+msgid "Deployment confirmed"
+msgstr "Implantação confirmada"
+
+msgctxt "process reference"
+msgid "Existing test"
+msgstr "Teste existente"
+
+msgctxt "process reference"
+msgid "Failed, deserted or cancelled"
+msgstr "Fracassado, deserto ou cancelado"
+
+msgctxt "process reference"
+msgid "Flow complete"
+msgstr "Fluxo concluído"
+
+msgctxt "process reference"
+msgid "Follow-up linked"
+msgstr "Acompanhamento vinculado"
+
+msgctxt "process reference"
+msgid "Future schedule change"
+msgstr "Alteração futura do agendamento"
+
+msgctxt "process reference"
+msgid "Generate missing tests"
+msgstr "Gerar testes ausentes"
+
+msgctxt "process reference"
+msgid "Import file"
+msgstr "Importar arquivo"
+
+msgctxt "process reference"
+msgid "Linked project delivery"
+msgstr "Entrega de projeto vinculada"
+
+msgctxt "process reference"
+msgid "Maintenance complete"
+msgstr "Manutenção concluída"
+
+msgctxt "process reference"
+msgid "Manual observation"
+msgstr "Observação manual"
+
+msgctxt "process reference"
+msgid "Manual work"
+msgstr "Trabalho manual"
+
+msgctxt "process reference"
+msgid "More steps"
+msgstr "Mais etapas"
+
+msgctxt "process reference"
+msgid "Next eligible date"
+msgstr "Próxima data elegível"
+
+msgctxt "process reference"
+msgid "Next stage"
+msgstr "Próxima etapa"
+
+msgctxt "process reference"
+msgid "No"
+msgstr "Não"
+
+msgctxt "process reference"
+msgid "No project delivery"
+msgstr "Sem entrega de projeto"
+
+msgctxt "process reference"
+msgid "No; assessment finding"
+msgstr "Não; achado de avaliação"
+
+msgctxt "process reference"
+msgid "Not confirmed; resolve and retry"
+msgstr "Não confirmada; resolver e tentar novamente"
+
+msgctxt "process reference"
+msgid "Observation"
+msgstr "Observação"
+
+msgctxt "process reference"
+msgid "Operation"
+msgstr "Operação"
+
+msgctxt "process reference"
+msgid "Pause"
+msgstr "Pausar"
+
+msgctxt "process reference"
+msgid "Payment against recognition"
+msgstr "Pagamento sobre a liquidação"
+
+msgctxt "process reference"
+msgid "Practice only"
+msgstr "Somente prática"
+
+msgctxt "process reference"
+msgid "Prepare measurement"
+msgstr "Preparar medição"
+
+msgctxt "process reference"
+msgid "Reassign reviewer"
+msgstr "Reatribuir revisor"
+
+msgctxt "process reference"
+msgid "Receipt"
+msgstr "Recebimento"
+
+msgctxt "process reference"
+msgid "Recognition against commitment"
+msgstr "Liquidação sobre o empenho"
+
+msgctxt "process reference"
+msgid "Recorded mixed outcomes"
+msgstr "Resultados mistos registrados"
+
+msgctxt "process reference"
+msgid "Reject"
+msgstr "Rejeitar"
+
+msgctxt "process reference"
+msgid "Release execution evidence"
+msgstr "Evidência de execução do lançamento"
+
+msgctxt "process reference"
+msgid "Reopen closed contract"
+msgstr "Reabrir contrato encerrado"
+
+msgctxt "process reference"
+msgid "Replan"
+msgstr "Replanejar"
+
+msgctxt "process reference"
+msgid "Replay correction"
+msgstr "Reprocessar correção"
+
+msgctxt "process reference"
+msgid "Requested"
+msgstr "Solicitado"
+
+msgctxt "process reference"
+msgid "Resolved"
+msgstr "Resolvida"
+
+msgctxt "process reference"
+msgid "Resume"
+msgstr "Retomar"
+
+msgctxt "process reference"
+msgid "Retry"
+msgstr "Tentar novamente"
+
+msgctxt "process reference"
+msgid "Return"
+msgstr "Devolver"
+
+msgctxt "process reference"
+msgid "Return to pool"
+msgstr "Devolver à fila"
+
+msgctxt "process reference"
+msgid "Return with reason"
+msgstr "Devolver com motivo"
+
+msgctxt "process reference"
+msgid "Returned"
+msgstr "Devolvido"
+
+msgctxt "process reference"
+msgid "Returned for correction"
+msgstr "Devolvido para correção"
+
+msgctxt "process reference"
+msgid "Reverse a recorded entry"
+msgstr "Estornar um lançamento registrado"
+
+msgctxt "process reference"
+msgid "Reviewed"
+msgstr "Revisado"
+
+msgctxt "process reference"
+msgid "Revocation requested"
+msgstr "Revogação solicitada"
+
+msgctxt "process reference"
+msgid "Scheduled validity check"
+msgstr "Verificação agendada de vigência"
+
+msgctxt "process reference"
+msgid "Scheduled work"
+msgstr "Trabalho agendado"
+
+msgctxt "process reference"
+msgid "Source responsibility"
+msgstr "Responsabilidade de origem"
+
+msgctxt "process reference"
+msgid "Source-owned work"
+msgstr "Trabalho da origem"
+
+msgctxt "process reference"
+msgid "Start campaign"
+msgstr "Iniciar campanha"
+
+msgctxt "process reference"
+msgid "Start configured flow"
+msgstr "Iniciar fluxo configurado"
+
+msgctxt "process reference"
+msgid "Submit regular plan"
+msgstr "Enviar plano regular"
+
+msgctxt "process reference"
+msgid "Treat, transfer, avoid or escalate"
+msgstr "Tratar, transferir, evitar ou escalonar"
+
+msgctxt "process reference"
+msgid "Urgent request available"
+msgstr "Solicitação urgente disponível"
+
+msgctxt "process reference"
+msgid "Validate"
+msgstr "Validar"
+
+msgctxt "process reference"
+msgid "Waiting or blocked"
+msgstr "Em espera ou bloqueada"
+
+msgctxt "process reference"
+msgid "When response is received"
+msgstr "Quando a resposta for recebida"
+
+msgctxt "process reference"
+msgid "Yes"
+msgstr "Sim"
+
+msgctxt "process reference"
+msgid "Yes, valid acceptance terms"
+msgstr "Sim, termos de aceitação válidos"
+
+msgctxt "process reference"
+msgid "Yes; both decisions match"
+msgstr "Sim; as duas decisões coincidem"
