@@ -67,7 +67,8 @@ def test_task_columns_filters_and_independent_loading(project_setup, client):
     assert not columns["TODO"]["more_url"]
     response = client.get(url, {"view": "kanban", "q": "Finished", "status": "DONE"})
     assert sum(c["total"] for c in response.context["columns"]) == 1
-    response = client.get(url)
+    # The board is remembered for the session, so the list is asked for by name.
+    response = client.get(url, {"view": "list"})
     assert not response.context["board_view"]
     assert done.pk not in [t.pk for t in response.context["page"]]
 

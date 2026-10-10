@@ -32,7 +32,16 @@ from .mfa import (
     requires_totp,
     totp_provisioning_uri,
 )
-from .models import AuditEvent, GovernanceSettings, TotpCredential, TotpEnrollmentAuthorization, lock_user
+from .models import (
+    AuditEvent,
+    DensityPreference,
+    GovernanceSettings,
+    ThemePreference,
+    TotpCredential,
+    TotpEnrollmentAuthorization,
+    UserIdentity,
+    lock_user,
+)
 from .security_events import security_event
 
 
@@ -256,8 +265,6 @@ def error_500(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 def set_language(request: HttpRequest) -> HttpResponse:
-    from core.models import UserIdentity
-
     language = request.POST.get("language", "")
     if language not in {"default", *dict(settings.LANGUAGES)}:
         return HttpResponseBadRequest(gettext("Unsupported language."))
@@ -278,3 +285,15 @@ def set_language(request: HttpRequest) -> HttpResponse:
         samesite="Lax",
     )
     return response
+
+
+@require_POST
+@login_required
+def set_display_preferences(request: HttpRequest) -> HttpResponse:
+    """Save the theme and density picked in the preferences menu, so every device opens with them."""
+    choices = {"theme": ThemePreference.values, "density": DensityPreference.values}
+    changes = {name: request.POST[name] for name in choices if name in request.POST}
+    if not changes or any(value not in choices[name] for name, value in changes.items()):
+        return HttpResponseBadRequest(gettext("Unsupported preference."))
+    UserIdentity.objects.filter(user=request.user).update(**changes)
+    return HttpResponse(status=204)

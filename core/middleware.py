@@ -279,13 +279,17 @@ class OrganizationLocaleMiddleware:
             return self.get_response(request)
         profile = GovernanceSettings.load()
         preference = ""
+        request.display_preference = {}
         if request.user.is_authenticated:
-            preference = (
+            # The same row holds the display choices the management shell renders before first paint.
+            identity = (
                 UserIdentity.objects.filter(user=request.user)
-                .values_list("preferred_language", flat=True)
+                .values("preferred_language", "theme", "density")
                 .first()
-                or ""
+                or {}
             )
+            preference = identity.pop("preferred_language", "")
+            request.display_preference = identity
         request.locale_preference = preference or request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")
         candidates = [preference, request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")]
         candidates += [

@@ -10,6 +10,17 @@
     try { return window.localStorage.getItem(key); } catch { return null; }
   };
 
+  const store = (key, value, fallback) => {
+    try {
+      if (value === fallback) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+    } catch { /* storage unavailable: session-only choice */ }
+  };
+
+  // The management shell carries the choices saved on the person's profile; they replace this device's.
+  if (root.dataset.themeChoice) store("govtic-theme", root.dataset.themeChoice, "system");
+  if (root.dataset.density) store("govtic-density", root.dataset.density, "comfortable");
+
   const resolveTheme = () => {
     const choice = stored("govtic-theme") || "system";
     return choice === "system" ? (media.matches ? "dark" : "light") : choice;
@@ -33,18 +44,12 @@
   // Public API used by the preferences menu.
   window.govticTheme = {
     setTheme(choice) {
-      try {
-        if (choice === "system") window.localStorage.removeItem("govtic-theme");
-        else window.localStorage.setItem("govtic-theme", choice);
-      } catch { /* storage unavailable: session-only theme */ }
+      store("govtic-theme", choice, "system");
       apply();
       document.dispatchEvent(new Event("govtic:theme-change"));
     },
     setDensity(density) {
-      try {
-        if (density === "comfortable") window.localStorage.removeItem("govtic-density");
-        else window.localStorage.setItem("govtic-density", density);
-      } catch { /* storage unavailable */ }
+      store("govtic-density", density, "comfortable");
       apply();
       document.dispatchEvent(new Event("govtic:theme-change"));
     },

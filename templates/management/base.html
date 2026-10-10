@@ -3,7 +3,7 @@
 {% static 'img/icons.svg' as icon_sprite %}
 <!doctype html>
 {% get_current_language as current_language %}
-<html lang="{{ current_language }}">
+<html lang="{{ current_language }}" data-preferences-url="{% url 'set-display-preferences' %}"{% if display_preference.theme %} data-theme-choice="{{ display_preference.theme }}"{% endif %}{% if display_preference.density %} data-density="{{ display_preference.density }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

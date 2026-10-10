@@ -950,6 +950,17 @@ class UserIdentitySource(models.TextChoices):
     LDAP = "LDAP", gettext_lazy("LDAP directory")
 
 
+class ThemePreference(models.TextChoices):
+    SYSTEM = "system", gettext_lazy("System")
+    LIGHT = "light", gettext_lazy("Light")
+    DARK = "dark", gettext_lazy("Dark")
+
+
+class DensityPreference(models.TextChoices):
+    COMFORTABLE = "comfortable", gettext_lazy("Comfortable")
+    COMPACT = "compact", gettext_lazy("Compact")
+
+
 class UserIdentity(TimeStampedUUIDModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -973,6 +984,13 @@ class UserIdentity(TimeStampedUUIDModel):
         choices=preferred_language_choices,
         blank=True,
         verbose_name=gettext_lazy("Preferred language"),
+    )
+    # Blank until the person picks one; meanwhile each device keeps its own stored choice.
+    theme = models.CharField(
+        max_length=6, choices=ThemePreference.choices, blank=True, verbose_name=gettext_lazy("Theme")
+    )
+    density = models.CharField(
+        max_length=11, choices=DensityPreference.choices, blank=True, verbose_name=gettext_lazy("Density")
     )
     registration = models.CharField(
         max_length=32, blank=True, verbose_name=gettext_lazy("Registration number")

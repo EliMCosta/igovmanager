@@ -114,15 +114,30 @@
   syncPreferenceButtons();
   document.addEventListener('govtic:theme-change', syncPreferenceButtons);
 
+  // In the management shell a choice is also saved on the profile, so every device opens with it.
+  const savePreference = (button, name, value) => {
+    const url = document.documentElement.dataset.preferencesUrl;
+    const token = button.closest('[data-preferences]')?.querySelector('[name="csrfmiddlewaretoken"]')?.value;
+    if (!url || !token) return;
+    fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-CSRFToken': token },
+      body: new URLSearchParams({ [name]: value }),
+    }).catch(() => { /* the device keeps the choice; the profile catches up on the next pick */ });
+  };
+
   document.addEventListener('click', event => {
     const themeButton = event.target.closest('button[data-theme-choice]');
     if (themeButton && window.govticTheme) {
       window.govticTheme.setTheme(themeButton.dataset.themeChoice);
+      savePreference(themeButton, 'theme', themeButton.dataset.themeChoice);
       return;
     }
     const densityButton = event.target.closest('button[data-density-choice]');
     if (densityButton && window.govticTheme) {
       window.govticTheme.setDensity(densityButton.dataset.densityChoice);
+      savePreference(densityButton, 'density', densityButton.dataset.densityChoice);
     }
   });
 

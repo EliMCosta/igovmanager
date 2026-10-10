@@ -5854,7 +5854,7 @@ msgid "The setup session has expired."
 msgstr "La sesión de configuración caducó."
 
 msgid "Unsupported language."
-msgstr "Lenguaje sin apoyo."
+msgstr "Idioma no admitido."
 
 msgid "History (years)"
 msgstr "Historial (años)"
@@ -54456,3 +54456,6 @@ msgstr "Suba el logotipo en PNG, JPEG o WebP."
 
 msgid "The logo must not exceed 512 KiB or 2048 pixels on a side."
 msgstr "El logotipo no puede superar 512 KiB ni 2048 píxeles por lado."
+
+msgid "Unsupported preference."
+msgstr "Preferencia no admitida."

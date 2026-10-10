@@ -198,8 +198,11 @@ def project_list(request: HttpRequest) -> HttpResponse:
     )
     selected_status = status_tabs["status_filter_selected"]
     ppm_visible = can_view_ppm(request.user)
-    selected_view = request.GET.get("view", "list")
+    # The list or Gantt choice is shared with the portfolio and program dashboards for the session.
+    selected_view = request.GET.get("view", request.session.get("ppm_view", "list"))
     selected_view = selected_view if ppm_visible and selected_view in {"list", "gantt"} else "list"
+    if ppm_visible and request.GET.get("view") in {"list", "gantt"}:
+        request.session["ppm_view"] = selected_view
     params = request.GET.copy()
     params["status"] = selected_status or ""
     if "automatic_health" not in params and params.get("health"):
@@ -601,7 +604,10 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
 
 @login_required
 def task_list(request: HttpRequest) -> HttpResponse:
-    board_view = request.GET.get("view") == "kanban"
+    # ponytail: remembered per session; move it to the profile if people want it across devices.
+    if request.GET.get("view") in {"list", "kanban"}:
+        request.session["task_view"] = request.GET["view"]
+    board_view = request.GET.get("view", request.session.get("task_view")) == "kanban"
     tasks = Task.objects.filter(structure_type="ACTIVITY")
 
     tab = personal_task_tab(request.GET)

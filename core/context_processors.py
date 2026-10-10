@@ -206,6 +206,7 @@ def localization_context(request):
         },
         "available_languages": settings.LANGUAGES,
         "locale_preference": getattr(request, "locale_preference", ""),
+        "display_preference": getattr(request, "display_preference", {}),
     }
 
 

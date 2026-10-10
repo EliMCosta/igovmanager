@@ -54074,3 +54074,6 @@ msgstr "Envie o logotipo em PNG, JPEG ou WebP."
 
 msgid "The logo must not exceed 512 KiB or 2048 pixels on a side."
 msgstr "O logotipo não pode passar de 512 KiB nem de 2048 pixels de lado."
+
+msgid "Unsupported preference."
+msgstr "Preferência não suportada."
