@@ -4,7 +4,8 @@ from django.urls import reverse
 
 from core.models import CapabilityCode, Role, UserIdentity
 from core.review import reviewer_queryset
-from governance.forms import GovernanceRiskForm
+from governance.forms import GovernanceBodyForm, GovernanceRiskForm
+from governance.models import GovernanceBody
 from governance.services.risk_planning import planning_managers
 from tests.support.risk_governance import create_risk
 
@@ -42,6 +43,29 @@ def test_picker_drops_a_flagged_account_but_keeps_the_record_current_value(unit,
     assert owner in GovernanceRiskForm().fields["owner"].queryset
     risk = create_risk(unit, bot)
     assert bot in GovernanceRiskForm(instance=risk).fields["owner"].queryset
+
+
+def test_body_edit_keeps_a_flagged_member_but_does_not_offer_other_flagged_accounts(unit, user_factory):
+    person, bot, other_bot = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(3))
+    _flag(bot)
+    _flag(other_bot)
+    body = GovernanceBody.objects.create(
+        code="CGOV-BOT", name="Committee", mandate="Decide.", unit=unit, chair=person
+    )
+    body.members.add(person, bot)
+    data = {
+        "code": body.code,
+        "name": "Renamed committee",
+        "mandate": body.mandate,
+        "unit": unit.pk,
+        "chair": person.pk,
+        "members": [person.pk, bot.pk],
+    }
+    form = GovernanceBodyForm(data, instance=body)
+    assert other_bot not in form.fields["members"].queryset
+    assert form.is_valid(), form.errors
+    form.save()
+    assert set(body.members.all()) == {person, bot}
 
 
 def test_settings_form_toggles_the_technical_account_flag(client, user_factory):

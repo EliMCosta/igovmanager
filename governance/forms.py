@@ -794,9 +794,13 @@ class StyledModelForm(forms.ModelForm):
             elif model is OrganizationUnit:
                 field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
             elif model is get_user_model():
+                # The record's current people (FK value or M2M members) stay offered, or an edit drops them.
+                current = [current_id]
+                if isinstance(field, forms.ModelMultipleChoiceField):
+                    current += [getattr(user, "pk", user) for user in self.initial.get(name) or ()]
                 field.queryset = people(
-                    field.queryset.filter(Q(is_active=True, is_superuser=False) | Q(pk=current_id)),
-                    [current_id],
+                    field.queryset.filter(Q(is_active=True, is_superuser=False) | Q(pk__in=current)),
+                    current,
                 ).order_by("first_name", "last_name", "username")
                 field.label_from_instance = picker_label
             if model in (OrganizationUnit, get_user_model()) and not isinstance(
@@ -2070,16 +2074,6 @@ class GovernanceBodyForm(StyledModelForm):
         model = GovernanceBody
         fields = ["code", "name", "unit", "mandate", "chair", "members", "active"]
         widgets = {"mandate": forms.Textarea(attrs={"rows": 5})}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        users = (
-            get_user_model()
-            .objects.filter(is_active=True, is_superuser=False)
-            .order_by("first_name", "last_name", "username")
-        )
-        self.fields["chair"].queryset = users
-        self.fields["members"].queryset = users
 
     def clean(self):
         data = super().clean()

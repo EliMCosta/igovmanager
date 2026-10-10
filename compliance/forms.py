@@ -156,9 +156,13 @@ class ComplianceStyledForm(forms.ModelForm):
             if isinstance(field, (forms.ModelChoiceField, forms.ModelMultipleChoiceField)):
                 current_id = getattr(self.instance, f"{name}_id", None) if self.instance else None
                 if field.queryset.model is get_user_model():
+                    # The record's current people (FK value or M2M members) stay offered, or an edit drops them.
+                    current = [current_id]
+                    if isinstance(field, forms.ModelMultipleChoiceField):
+                        current += [getattr(user, "pk", user) for user in self.initial.get(name) or ()]
                     field.queryset = people(
-                        field.queryset.filter(Q(is_active=True, is_superuser=False) | Q(pk=current_id)),
-                        [current_id],
+                        field.queryset.filter(Q(is_active=True, is_superuser=False) | Q(pk__in=current)),
+                        current,
                     ).order_by("first_name", "last_name", "username")
                     field.label_from_instance = picker_label
                 elif field.queryset.model is OrganizationUnit:
