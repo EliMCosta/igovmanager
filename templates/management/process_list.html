@@ -62,7 +62,7 @@
 {% endif %}
 {% if platform_groups %}
 <section aria-labelledby="platform-processes-heading">
-  <h2 id="platform-processes-heading">{% translate "GovTIC processes" %} · {{ platform_count }} <span class="ui-badge ui-tone-light">{% translate "Read only" %}</span></h2>
+  <h2 id="platform-processes-heading">{% translate "GovTIC workflows" %} · {{ platform_count }} <span class="ui-badge ui-tone-light">{% translate "Read only" %}</span></h2>
   <p class="text-muted mb-4">{% translate "Available to all units. Defined by GovTIC; read only." %}</p>
   {% regroup platform_groups by category.key as platform_categories %}
   {% for category in platform_categories %}

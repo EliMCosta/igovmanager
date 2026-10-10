@@ -4,9 +4,6 @@
 {% block title %}{{ process.name }}{% endblock %}
 {% block content %}
 <div class="process-workspace">
-<nav aria-label="{% translate "Process hierarchy" %}" class="mb-4">
-  <a href="{% scope_link %}{% url 'management:process-list' %}{% endscope_link %}">{% translate "Processes" %}</a>{% for ancestor in ancestors %} / <a href="{% scope_link %}{% url 'management:process-detail' ancestor.pk %}{% endscope_link %}">{{ ancestor.name }}</a>{% endfor %}
-</nav>
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ process.code }} · {{ process.category.display_label }}</span>

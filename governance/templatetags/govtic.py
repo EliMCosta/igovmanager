@@ -288,6 +288,8 @@ def management_breadcrumbs(context):
         if availability is not None and item.get("url") and not availability.url_enabled(item["url"]):
             item.pop("url")
         breadcrumbs.append(item)
+    if (ancestors := context.get("breadcrumb_ancestors")) and breadcrumbs:
+        breadcrumbs[-1:-1] = ancestors
     return {"breadcrumbs": breadcrumbs, "request": context.get("request")}
 
 

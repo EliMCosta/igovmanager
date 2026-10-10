@@ -850,7 +850,16 @@ def test_process_context_creation_and_filters(client, unit, other_unit, user_fac
     assert client.get(reverse("management:process-create"), {"parent": task.pk}).status_code == 404
     response = client.get(reverse("management:process-detail", args=[child.pk]))
     assert response.context["ancestors"] == [group]
+    assert response.context["breadcrumb_ancestors"] == [
+        {"label": group.name, "url": reverse("management:process-detail", args=[group.pk])}
+    ]
+    assert b'aria-label="Process hierarchy"' not in response.content
     assert response.context["can_edit"]
+    # One GovTIC workflow list: the two sections never add their counts together.
+    both = client.get(reverse("management:process-list"))
+    assert both.context["filter_total"] is None
+    only = client.get(reverse("management:process-list"), {"origin": "platform"})
+    assert only.context["filter_total"] == only.context["platform_count"]
 
 
 @pytest.mark.django_db

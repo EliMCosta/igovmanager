@@ -136,7 +136,7 @@ def test_organizational_process_labels_are_translated(client, actors):
     client.force_login(actors[0])
     response = client.get(reverse("management:process-list"), HTTP_ACCEPT_LANGUAGE="pt-br")
     assert "Processos gerenciados" in response.content.decode()
-    assert "Processos do GovTIC" in response.content.decode()
+    assert "Fluxos do GovTIC" in response.content.decode()
     assert "Somente leitura" in response.content.decode()
     assert "Fluxos de trabalho da plataforma" not in response.content.decode()
     response = client.get(reverse("management:process-create"), HTTP_ACCEPT_LANGUAGE="pt-br")
@@ -152,7 +152,7 @@ def test_platform_processes_are_automatic_grouped_and_read_only(client, actors):
     assert len({group["category"]["key"] for group in groups}) == 7
     assert len(groups) == 19
     assert response.content.count(b"data-platform-category") == 7
-    assert response.context["filter_total"] == len(expected)
+    assert response.context["filter_total"] is None
     assert response.context["platform_count"] == len(expected)
     assert b"No processes found" not in response.content
     assert response.content.count(b"data-platform-process=") == len(expected)
@@ -201,7 +201,7 @@ def test_platform_process_filters(client, actors, params, count):
     response = client.get(reverse("management:process-list"), params)
     assert response.status_code == 200
     assert response.context["platform_count"] == count
-    assert response.context["filter_total"] == count
+    assert response.context["filter_total"] == (None if not params.get("origin") else count)
 
 
 def test_mixed_catalog_preserves_local_editing_and_scope(client, actors, unit, other_unit, user_factory):
@@ -210,7 +210,7 @@ def test_mixed_catalog_preserves_local_editing_and_scope(client, actors, unit, o
     client.force_login(author)
     url = reverse("management:process-list")
     response = client.get(url)
-    assert response.context["filter_total"] == response.context["platform_count"] + 1
+    assert response.context["filter_total"] is None
     assert list(response.context["page"]) == [process]
     assert client.get(reverse("management:process-detail", args=[process.pk])).context["can_edit"]
     assert client.get(reverse("management:process-edit", args=[process.pk])).status_code == 200

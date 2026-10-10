@@ -1,4 +1,5 @@
 from copy import deepcopy
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -186,6 +187,10 @@ def catalog(request):
     if not any(documentation_allowed(request.user, row) for row in reference.entries().values()):
         raise PermissionDenied
     query = request.GET.get("q", "").strip()
+    if can_read_navigation(request.user, "processes") and current_availability().enabled("processes"):
+        # One GovTIC workflow list: the section inside Managed processes.
+        params = {"origin": "platform", **({"q": query} if query else {})}
+        return redirect(scope_url(request, f"{reverse('management:process-list')}?{urlencode(params)}"))
     category_key = request.GET.get("category", "")
     groups = []
     categories = [reference.localized(row) for row in reference.children("")]
@@ -268,14 +273,33 @@ def detail(request, key):
         legacy = None
     if legacy:
         legacy = {**legacy, "name": pgettext(reference.TRANSLATION_CONTEXT, legacy["name"])}
+    catalog_reader = can_read_navigation(request.user, "processes") and current_availability().enabled(
+        "processes"
+    )
+    list_url = (
+        reverse("management:process-list") + "?origin=platform"
+        if catalog_reader
+        else reverse("management:process-reference-list")
+    )
+    ancestors = [reference.localized(row) for row in reference.ancestors(key)]
     return render(
         request,
         "management/process_reference_detail.html",
         {
+            "breadcrumb_ancestors": [
+                {"label": _("GovTIC workflows"), "url": list_url},
+                *(
+                    {
+                        "label": row["name"],
+                        "url": reverse("management:process-reference-detail", args=[row["key"]]),
+                    }
+                    for row in ancestors
+                ),
+            ],
             **document_context(entry, request),
             "entry": reference.localized(entry),
             "legacy_reference": legacy,
-            "ancestors": [reference.localized(row) for row in reference.ancestors(key)],
+            "ancestors": ancestors,
             "children": [
                 reference.localized(row)
                 for row in reference.children(key)

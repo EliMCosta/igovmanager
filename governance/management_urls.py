@@ -1234,6 +1234,7 @@ urlpatterns = [
         name="process-reference-detail",
         item="processes",
         label=gettext_lazy("GovTIC workflows"),
+        label_source="entry.name",
     ),
     nav_path(
         "portfolio/processes/reference/<slug:key>/adopt/",

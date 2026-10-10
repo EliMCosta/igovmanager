@@ -6,9 +6,6 @@
 <p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved." %} {{ legacy_reference.code }} · {{ legacy_reference.name }}</p>
 {% endif %}
 {% if execution_monitoring_key %}{% with key=execution_monitoring_key %}{% include "management/_process_monitoring_tabs.html" %}{% endwith %}{% endif %}
-<nav class="mb-4" aria-label="{% translate 'Process hierarchy' %}">
-  <a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "GovTIC workflows" %}</a>{% for ancestor in ancestors %} / <a href="{% scope_link %}{% url 'management:process-reference-detail' ancestor.key %}{% endscope_link %}">{{ ancestor.name }}</a>{% endfor %}
-</nav>
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ entry.code }} · {{ entry.level_label }}</span>
@@ -18,9 +15,9 @@
   </div>
 </header>
 <section class="panel mb-4">
-  <h2>{% translate "Purpose" %}</h2>
-  <p>{{ entry.purpose }}</p>
-  <dl class="detail-grid mt-4">
+  {% if entry.purpose and entry.purpose != entry.description %}<h2>{% translate "Purpose" %}</h2>
+  <p>{{ entry.purpose }}</p>{% endif %}
+  <dl class="detail-grid{% if entry.purpose and entry.purpose != entry.description %} mt-4{% endif %}">
     <div>
       <dt>{% translate "Inputs" %}</dt>
       <dd>{{ entry.inputs }}</dd>

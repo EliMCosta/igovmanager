@@ -179,7 +179,9 @@ def test_adoption_and_download_respect_authority(client, actors, unit, other_uni
         },
     )
     assert response.status_code == 302
-    assert ITProcess.objects.count() == len(reference.ancestors(process.reference_key) + reference.branch(process.reference_key))
+    assert ITProcess.objects.count() == len(
+        reference.ancestors(process.reference_key) + reference.branch(process.reference_key)
+    )
     assert not ITProcess.objects.filter(unit=other_unit).exists()
     ModuleConfiguration.objects.create(disabled_keys=["processes"])
     assert client.get(reverse("management:process-reference-list")).status_code == 200
@@ -206,20 +208,48 @@ def test_reference_links_respect_destination_permissions(client, unit, user_fact
     assert response.status_code == 200 and response.context["reference_document"]["xml"]
 
 
+def test_destination_only_reader_keeps_the_reference_list(client, unit, user_factory):
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    role = AccessRole.objects.create(code="CONTRACT_WATCHER", name="Contract watcher")
+    role.capabilities.add(Capability.objects.get(code="contracts.inspection.read"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    client.force_login(reader)
+    response = client.get(reverse("management:process-reference-list"), {"q": "tactical"})
+    assert response.status_code == 200 and "process_count" in response.context
+
+
+def test_reference_detail_shows_purpose_only_when_it_adds_text(client, actors):
+    client.force_login(actors[0])
+    for entry in reference.entries().values():
+        if entry["level"] != "PROCESS":
+            continue
+        response = client.get(reverse("management:process-reference-detail", args=[entry["key"]]))
+        local = response.context["entry"]
+        assert (local["purpose"] == local["description"]) == (
+            "<h2>Purpose</h2>" not in response.content.decode()
+        )
+        assert b'aria-label="Process hierarchy"' not in response.content
+        assert response.context["breadcrumb_ancestors"][0]["label"] == "GovTIC workflows"
+
+
 def test_reference_pages_search_download_and_legacy_adoption_redirect(client, actors, unit):
     client.force_login(actors[0])
     url = reverse("management:process-reference-list")
-    response = client.get(url)
-    assert response.status_code == 200 and response.context["process_count"] == sum(
-        entry["level"] == "PROCESS" for entry in reference.entries().values()
-    )
+    # Catalog readers use the one GovTIC workflow list inside the managed processes screen.
+    response = client.get(url, {"q": "tactical"})
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("management:process-list") + "?origin=platform&q=tactical")
+    response = client.get(reverse("management:process-list"), {"origin": "platform", "q": "tactical"})
+    assert response.status_code == 200 and response.context["platform_count"] >= 1
+    response = client.get(reverse("management:process-list"), {"origin": "platform", "q": "unmatched-query"})
+    assert response.context["platform_count"] == 0
     for entry in reference.entries().values():
         if entry["level"] not in {"PROCESS", "CATEGORY", "PROCESS_GROUP"}:
             continue
         response = client.get(reverse("management:process-reference-detail", args=[entry["key"]]))
         assert response.status_code == 200, entry["key"]
-    assert client.get(url, {"q": "unmatched-query"}).context["process_count"] == 0
-    assert client.get(url, {"q": "tactical"}).context["process_count"] >= 1
     assert client.get(reverse("management:process-reference-detail", args=["unknown"])).status_code == 404
     key = "measurement-approval"
     response = client.get(reverse("management:process-reference-diagram", args=[key]))

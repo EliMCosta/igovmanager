@@ -377,7 +377,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
     }
     filters = list_filter_context(
         clear_url=reverse("management:process-list"),
-        total=page.paginator.count + platform_count,
+        total=None if not origin else platform_count if origin == "platform" else page.paginator.count,
         filter_id="process-filters",
         controls=[
             choice_filter("origin", gettext("Origin"), origin, origins),
@@ -544,6 +544,10 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             "services": process_services(process, visible_services),
             "managed_services": visible_services.filter(managing_processes=process),
             "ancestors": ancestors,
+            "breadcrumb_ancestors": [
+                {"label": row.name, "url": reverse("management:process-detail", args=[row.pk])}
+                for row in ancestors
+            ],
             "cycles": cycles,
             "open_cycle": cycles.exclude(state__in=bpm.TERMINAL).first(),
             "baseline": baseline,
