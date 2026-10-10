@@ -7,7 +7,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.goto("/manage/help/");
     await expect(page).toHaveURL(/\/account\/login\/\?next=/);
     await login(page, "iris.leitora");
-    await expectManagementHome(page);
+    // A reader with no tasks starts at the first overview it can read.
+    await expectManagementHome(page, { overview: "governance" });
 
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/manage/tasks/");
