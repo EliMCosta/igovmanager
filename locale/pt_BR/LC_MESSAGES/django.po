@@ -22875,9 +22875,6 @@ msgstr "Maturidade média atual / meta"
 msgid "Filter applied:"
 msgstr "Filtro aplicado:"
 
-msgid "Clear filter"
-msgstr "Limpar filtro"
-
 msgid "Filter effective controls"
 msgstr "Filtrar controles efetivos"
 

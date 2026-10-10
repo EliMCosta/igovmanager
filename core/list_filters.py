@@ -69,8 +69,13 @@ def list_filter_context(
     filter_id: str,
     hidden: dict[str, str] | None = None,
 ) -> dict:
+    controls = list(controls)
+    # The search box sits outside the Filters popover, which the template renders for a leading search only.
+    search = next((control for control in controls if control["type"] == "search"), None)
+    if search is not None:
+        controls = [search, *(control for control in controls if control is not search)]
     return {
-        "filter_controls": list(controls),
+        "filter_controls": controls,
         "filter_hidden": [(name, value) for name, value in (hidden or {}).items() if value],
         "filter_total": total,
         "active_filter": " · ".join(str(label) for label in active_labels if label),

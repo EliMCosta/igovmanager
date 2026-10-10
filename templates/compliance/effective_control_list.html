@@ -26,7 +26,7 @@
   </div>
   {% if applied_filters %}
   <div class="filter-summary mt-4" role="status">
-    <strong>{% translate "Filter applied:" %}</strong> {{ applied_filters|join:" · " }} {% module_link "compliance:effective-control-list" %}<a href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}">{% translate "Clear filter" %}</a>{% endmodule_link %}
+    <strong>{% translate "Filter applied:" %}</strong> {{ applied_filters|join:" · " }} {% module_link "compliance:effective-control-list" %}<a href="{% scope_link %}{% url 'compliance:effective-control-list' %}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endmodule_link %}
   </div>
   {% endif %}
 </section>

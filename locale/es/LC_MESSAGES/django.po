@@ -23194,9 +23194,6 @@ msgstr "Promedio de la madurez actual / Meta"
 msgid "Filter applied:"
 msgstr "Filtro aplicado:"
 
-msgid "Clear filter"
-msgstr "Filtro despejado"
-
 msgid "Filter effective controls"
 msgstr "Controles eficaces de filtro"
 

@@ -528,8 +528,8 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     assert len(cleared.context["filter_controls"]) == 6
     assert 'aria-label="Filter list"' in cleared_body
     assert "Filter applied:" not in cleared_body
-    assert 'href="{}">Clear filter</a>'.format(reverse("management:risk-list")) in body
-    assert "Clear filter</a>" not in cleared_body
+    assert 'href="{}">Clear filters</a>'.format(reverse("management:risk-list")) in body
+    assert "Clear filters</a>" not in cleared_body
 
 
 @pytest.mark.django_db

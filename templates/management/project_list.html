@@ -44,7 +44,7 @@
     </div>{{ filter_form.non_field_errors }}</div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit">{% translate "Apply filters" %}</button>
-  {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filter" %}</a>{% endif %}
+  {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
   <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
   <nav class="ui-tabs ui-tabs-pills task-view-switch" aria-label="{% translate 'View' %}">
     <a class="ui-tab{% if selected_view == 'list' %} active{% endif %}"{% if selected_view == 'list' %} aria-current="page"{% endif %} href="{% scope_link %}?{{ list_query }}{% endscope_link %}">{% translate "Table" %}</a><a class="ui-tab{% if selected_view == 'gantt' %} active{% endif %}"{% if selected_view == 'gantt' %} aria-current="page"{% endif %} href="{% scope_link %}?{{ gantt_query }}{% endscope_link %}">{% translate "Gantt" %}</a>
