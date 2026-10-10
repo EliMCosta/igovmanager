@@ -38,7 +38,7 @@
         <td data-label="{% translate "Unit" %}">{{ risk.unit }}</td>
         <td data-label="{% translate "Risk owner" %}">{{ risk.owner|person_label }}</td>
         <td data-label="{% translate "Mitigation" %}">{{ risk.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not informed") }}</td>
-        <td data-label="{% translate "Status" %}">{{ risk.get_status_display }}</td>
+        <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ risk.status|status_class }}">{{ risk.get_status_display }}</span></td>
       </tr>
       {% empty %}
       <tr>

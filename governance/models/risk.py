@@ -393,6 +393,10 @@ class GovernanceRisk(TimeStampedUUIDModel):
         return risk_level(self.residual_score)
 
     @property
+    def inherent_level_code(self) -> Criticality:
+        return risk_level_code(self.inherent_score)
+
+    @property
     def residual_level_code(self) -> Criticality:
         return risk_level_code(self.residual_score)
 

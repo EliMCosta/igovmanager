@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n govtic %}
 {% block title %}{% translate "Risk policies" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -65,7 +65,7 @@
       {% for policy in policies %}
       <tr>
         <td><strong>{{ policy.version }}</strong></td>
-        <td>{{ policy.get_state_display }}</td>
+        <td><span class="ui-badge ui-tone-{{ policy.state|status_class }}">{{ policy.get_state_display }}</span></td>
         <td class="ui-cell-numeric">{{ policy.medium_threshold }} / {{ policy.high_threshold }} / {{ policy.critical_threshold }}</td>
         <td class="ui-cell-numeric">{{ policy.appetite_limit }} / {{ policy.tolerance_limit }}</td>
         <td class="ui-cell-numeric">{{ policy.effective_from|date:"SHORT_DATE_FORMAT" }}</td>

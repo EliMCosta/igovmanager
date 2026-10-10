@@ -31,7 +31,7 @@
         </td>
         <td data-label="{% translate "Trade name" %}">{{ supplier.trade_name|default:"—" }}</td>
         <td data-label="{% translate "Tax identifier" %}">{{ supplier.tax_id }}</td>
-        <td data-label="{% translate "Status" %}">{{ supplier.get_status_display }}</td>
+        <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span></td>
       </tr>
       {% empty %}
       <tr>

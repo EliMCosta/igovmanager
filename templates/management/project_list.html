@@ -113,7 +113,7 @@
   <td data-label="{% translate 'Lead Unit' %}">
     {% record_coverage project %}
   </td>
-  <td data-label="{% translate 'Status' %}">{{ project.get_status_display }}</td>
+  <td data-label="{% translate 'Status' %}"><span class="ui-badge ui-tone-{{ project.status|status_class }}">{{ project.get_status_display }}</span></td>
   <td data-label="{% translate 'Health' %}">
     <span class="ui-badge ui-tone-{% if project.list_health == 'OVERDUE' %}danger{% elif project.list_health == 'ATTENTION' %}warning{% else %}success{% endif %}">{% if project.list_health == 'OVERDUE' %}{% translate "Late" %}{% elif project.list_health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.list_health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</span>
   </td>

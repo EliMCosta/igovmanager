@@ -32,7 +32,7 @@
           {% for item in priorities %}
             <tr>
               <td>
-                <span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a class="record-link" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% endif %}>{{ item.state }}</small>
+                <span class="ui-badge ui-tone-secondary">{{ item.domain }}</span>{% module_link item.url %}<a class="record-link" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% elif item.urgency == 1 %} class="is-due-soon"{% endif %}>{{ item.state }}</small>
               </td>
               <td data-label="{% translate "Unit" %}">{{ item.unit }}</td>
               <td data-label="{% translate "Time limit" %}">

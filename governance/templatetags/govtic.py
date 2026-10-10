@@ -329,6 +329,7 @@ def status_class(value: str) -> str:
         for word in [
             "URGENT",
             "EXPIRED",
+            "BLOCKED",
             "DEAD",
             "INVALID",
             "ERROR",
@@ -347,6 +348,7 @@ def status_class(value: str) -> str:
         for word in [
             "START",
             "REVIEW",
+            "SUSPENDED",
             "WARNING",
             "PENDING",
             "RETRY",
@@ -366,6 +368,7 @@ def status_class(value: str) -> str:
         for word in [
             "PUBLISHED",
             "SYNCED",
+            "COMPLETED",
             "SUCCEEDED",
             "READY",
             "VALID",

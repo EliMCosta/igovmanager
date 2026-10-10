@@ -43,7 +43,7 @@
         <td data-label="{% translate "Risk" %}">
           {% with level=item.risk_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{% if level %}{{ level.label }}{% else %}{{ item.risk_level }}{% endif %}</span>{% endwith %}
         </td>
-        <td data-label="{% translate "Status" %}">{{ item.get_status_display }}</td>
+        <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>
       </tr>
       {% empty %}
       <tr>

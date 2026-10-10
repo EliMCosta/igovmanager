@@ -42,7 +42,7 @@
           <td data-label="{% translate "Executor" %}">{{ item.executor|person_label }}</td>
           <td data-label="{% translate "Time limit" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td>
           <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>
-          <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
+          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span></td>
           <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
             {% if item.can_execute %}{% module_link "compliance:assessment-execute" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'compliance:assessment-execute' item.pk %}{% endscope_link %}" aria-label="{% blocktranslate with value0=item.program_control.control.code %}Run test for {{ value0 }}{% endblocktranslate %}">{% translate "Perform test" %}</a>{% endmodule_link %}{% else %}<span class="text-muted">—</span>{% endif %}
           </td>

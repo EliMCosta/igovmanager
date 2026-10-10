@@ -4297,6 +4297,9 @@ a.panel:focus-visible {
 .dashboard-metrics > * { min-width: 0; }
 
 /* Top-aligned: an empty chart is one line, not a card stretched to its neighbour's height. */
+/* A category keeps one neutral chip; urgency colours the row's state instead. */
+.dashboard-priority-table small.is-overdue { color: var(--gov-danger); font-weight: var(--gov-font-semibold); }
+.dashboard-priority-table small.is-due-soon { color: var(--gov-warning); }
 .dashboard-overview-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; align-items: start; }
 
 .dashboard-domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2rem; }
