@@ -107,6 +107,12 @@ English source strings were machine-translated and are full of false friends (fo
 | Failed | Falhou | Fallido | `JobStatus.DEAD`/terminal job or email-delivery failure; distinct in wording from a control's non-conforming result. |
 | Domains (SCF) | Domínios | Dominios | `SCFDomain` grouping of controls, not generic form "Fields". |
 | Sources (SCF) | Fontes | Fuentes | `SCFReferenceSource` external references, not "Fonts". |
+| Assessment | Avaliação | Evaluación | A control, risk or campaign assessment (SCF tests, risk analysis). Supplier and contract performance use "Evaluation". |
+| Evaluation | Avaliação | Evaluación | Only supplier and contract performance evaluations. |
+| Organizational | Organizacional | Organizacional | Organization-wide items in the interface (organizational program, objectives, plan). "Institutional" stays only inside feature names: institutional calendar, institutional context. |
+| SLA | IMR | ANS | A contract's service levels and their measurement; pt_BR keeps its official "IMR", the English interface never shows it. |
+| MCR / DSR | MCR / DSR | MCR / DSR | SCF minimum compliance requirements and discretionary security requirements; never "RCM". |
+| Audit request | Diligência | Requerimiento de auditoría | An external auditor's formal request for information or evidence; never "diligence". |
 
 To find rename candidates, search msgids by word or regex alongside their current pt_BR translation:
 

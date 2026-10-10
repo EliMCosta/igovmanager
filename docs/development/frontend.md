@@ -38,6 +38,17 @@ This rewrites the matching `gettext`/`{% translate %}` literals in `.py`, `stati
 
 Review new and fuzzy messages rather than accepting guessed translations. Preserve historical migrations, original-value lookup tables, existing record slugs, stored enum codes, user content, and official names. Localized assertions and explicit language fixtures may contain Portuguese or Spanish. Route tests cover English URLs in all supported locales.
 
+### UI copy
+
+- **Sentence case** for labels, buttons, headings and titles ("New contract", "Edit role assignment"). Acronyms and proper names keep their form (SCF, GLPI, LDAP).
+- **Name each place once.** The page eyebrow names the menu item; the H1 and `<title>` name the active tab or page in the menu label's words.
+- **One term per concept**, as the [glossary](../architecture/glossary.md#ui-terminology-en--pt_br--es) lists. Assessment is for controls and risks; Evaluation only for supplier and contract performance. Use Organizational in the interface; Institutional only inside a feature name (institutional calendar, institutional context).
+- **No Portuguese terms or acronyms in English:** WBS, not EAP; SLA, not IMR; MCR, not RCM; audit request, not diligence. Each catalog keeps its own official terms.
+- **Counts agree with their number:** use `{% blocktranslate count %}`, `ngettext` or `npgettext`, never a fixed plural noun after a number.
+- **Selects start with "Select…"**, not Django's `---------`.
+- **Panel intros stay short:** at most two sentences. Rules and background belong in the Help Center.
+- **Name the action the user takes** with the verb its button shows; a hint quotes the button label exactly.
+
 ## Extending an interface
 
 Start from an existing page in the same domain and reuse its form, authorization, navigation, and component conventions. Django renders the primary page; HTMX can replace scoped fragments. Keep current filters, unit context, and return destinations in related actions. Do not rely on hidden controls to protect a backend operation.
