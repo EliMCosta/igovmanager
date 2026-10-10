@@ -1,8 +1,10 @@
 from decimal import Decimal
 
 import pytest
+from django.contrib.messages import ERROR, INFO
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from core.models import AccessRole, Capability, RoleAssignment
 from governance import models as m
@@ -290,11 +292,15 @@ def test_source_of_another_workflow_is_shown_and_not_silently_removed(context, c
         "institutional"
     ][0]
     assert row["other_workflow"] and row["source"] is None
-    client.post(
+    response = client.post(
         reverse("management:process-monitoring-indicator-source", args=["strategic-plan"]),
         {"indicator": indicator.pk, "measure": ""},
+        follow=True,
     )
     assert m.IndicatorOperationalSource.objects.filter(indicator=indicator, workflow_key="guiding-documents")
+    assert [(x.level, str(x)) for x in response.context["messages"]] == [
+        (INFO, gettext("This indicator is prepared from another workflow; change it there."))
+    ]
 
 
 def test_choosing_a_measure_moves_the_source_to_this_workflow(context, client):
@@ -307,8 +313,6 @@ def test_choosing_a_measure_moves_the_source_to_this_workflow(context, client):
         follow=True,
     )
     assert m.IndicatorOperationalSource.objects.get(indicator=indicator).workflow_key == "strategic-plan"
-    from django.utils.translation import gettext
-
     assert gettext("Operational source moved to this workflow.") in [
         str(x) for x in response.context["messages"]
     ]
@@ -336,20 +340,28 @@ def test_measurement_preparation_without_execution_access_ends_on_a_message(
         follow=True,
     )
     assert response.status_code == 200
-    assert list(response.context["messages"])
+    assert [(x.level, str(x)) for x in response.context["messages"]] == [
+        (ERROR, gettext("You cannot read the executions this measurement is based on."))
+    ]
+    assert not m.IndicatorMeasurement.objects.filter(indicator=indicator).exists()
 
 
-def test_process_page_offers_monitoring_for_supporting_workflows(context, client):
+def test_process_page_offers_monitoring_for_supporting_workflows(context, client, user_factory, unit):
     author, _, process, _ = context
-    process.workflow_keys = ["guiding-documents", "needs-inventory"]
+    process.workflow_keys = ["guiding-documents", "strategic-plan", "needs-inventory"]
     process.save()
+    guiding = reverse("management:process-monitoring-detail", args=["guiding-documents"])
+    strategic = reverse("management:process-monitoring-detail", args=["strategic-plan"])
     client.force_login(author)
-    html = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
-    assert reverse("management:process-monitoring-detail", args=["guiding-documents"]) in html
-    rows = {
-        r["key"]: r
-        for r in client.get(reverse("management:process-detail", args=[process.pk])).context[
-            "supporting_workflows"
-        ]
-    }
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
+    html = response.content.decode()
+    assert guiding in html and strategic in html
+    rows = {r["key"]: r for r in response.context["supporting_workflows"]}
     assert rows["guiding-documents"]["instrumented"] and not rows["needs-inventory"]["instrumented"]
+    role = AccessRole.objects.create(code="NO_PLANNING", name="No planning")
+    role.capabilities.add(*Capability.objects.exclude(code__startswith="governance.planning"))
+    reader = user_factory(role=None)
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    client.force_login(reader)
+    html = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    assert guiding in html and strategic not in html

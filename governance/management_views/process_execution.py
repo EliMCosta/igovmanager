@@ -524,12 +524,12 @@ def measurement_prepare(request: HttpRequest, key: str) -> HttpResponse:
         monitoring.prepare_measurement(
             indicator, request.user, form.cleaned_data["start"], form.cleaned_data["end"]
         )
-    except (ValidationError, PermissionDenied) as exc:
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+        return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
+    except PermissionDenied as exc:
         messages.error(
-            request,
-            "; ".join(exc.messages)
-            if isinstance(exc, ValidationError)
-            else str(exc) or gettext("You cannot read the executions this measurement is based on."),
+            request, str(exc) or gettext("You cannot read the executions this measurement is based on.")
         )
         return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
     messages.success(
