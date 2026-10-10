@@ -155,3 +155,11 @@ def test_baseline_detail_starts_with_its_title(grc_case, client):
     baseline = grc_case[2]
     html = _page(client, grc_case[1], reverse("compliance:baseline-detail", args=[baseline.pk]))
     assert html.index("<h1") < html.index("Cycle planning")
+
+
+def test_baseline_controls_table_turns_into_labelled_cards(grc_case, client):
+    html = _page(client, grc_case[1], reverse("compliance:baseline-detail", args=[grc_case[2].pk]))
+    assert 'operational-table operational-table--wide" id="baseline-controls"' in html
+    assert _labelled(
+        html, "Control", "Class/origin", "Implementation/result", "RASCI", "Maturity", "Cadence", "Actions"
+    )

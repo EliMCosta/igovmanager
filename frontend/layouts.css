@@ -3733,9 +3733,12 @@ a.panel:focus-visible {
     padding-right: 1.25rem;
     padding-left: 1.25rem;
   }
+}
 
-  /* Lists with many columns keep the phone card layout on tablets too (same rules as
-     .operational-table below 768px; keep both in step). */
+/* Lists with many columns keep the phone card layout whenever the main column is narrower than their
+   table needs, so with the sidebar open they switch earlier than the viewport alone would say.
+   Same rules as .operational-table below 768px; keep both in step. */
+@container main-content (max-width: 1100px) {
   .operational-table--wide {
     overflow: visible;
   }
@@ -4378,7 +4381,7 @@ a.panel:focus-visible {
 .sidebar nav a.active .icon { color: var(--gov-primary); }
 .sidebar-section > summary:hover, .sidebar-section.current-branch > summary { color: var(--gov-ink); background: var(--gov-bg-strong); }
 .topbar-context { display: none; flex-direction: column; line-height: 1.2; }
-.management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin: auto; }
+.management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin: auto; container: main-content / inline-size; }
 .management-content:has(> .form-panel) { max-width: 76rem; }
 .management-content:has([data-project-viewport]) { max-width: none; }
 @media (max-width: 767.98px) {  .management-content .form-panel { --panel-padding: 1rem; } }
