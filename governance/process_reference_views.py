@@ -285,7 +285,6 @@ def detail(request, key):
             "linked_processes": visible.filter(pk__in=linked_process_ids(visible, key)),
             "execution_monitoring_key": key
             if key in readable_processes(request.user)
-            and can_read_navigation(request.user, "processes")
             and current_availability().route_enabled("management:process-monitoring-detail")
             else "",
         },

@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import AuditEvent, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, Role, RoleAssignment
 from governance.models import (
     ActivityOccurrence,
     EventIngestion,
@@ -632,3 +632,23 @@ def test_database_rejects_rewriting_process_events(document_case):
         events.update(code="APPROVED")
     with pytest.raises(DatabaseError), transaction.atomic():
         events._raw_delete(events.db)
+
+
+def test_workflow_owners_reach_their_monitoring_without_catalog_access(client, unit, user_factory):
+    from django.urls import reverse
+
+    role = AccessRole.objects.create(code="DOC_MONITOR", name="Guiding document reader")
+    codes = {*monitoring.BY_PROCESS["guiding-documents"].roles, "governance.guiding_documents.read"}
+    role.capabilities.add(*Capability.objects.filter(code__in=codes))
+    owner = user_factory(role=None)
+    RoleAssignment.objects.create(user=owner, role=role, unit=unit)
+    client.force_login(owner)
+    assert client.get(reverse("management:process-list")).status_code == 403
+    overview = client.get(reverse("management:process-monitoring"))
+    assert overview.status_code == 200 and not overview.context["can_read_catalog"]
+    assert (
+        client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"])).status_code
+        == 200
+    )
+    page = client.get(reverse("management:guiding-document-list")).content.decode()
+    assert reverse("management:process-monitoring-detail", args=["guiding-documents"]) in page

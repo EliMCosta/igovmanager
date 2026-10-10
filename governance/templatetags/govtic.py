@@ -26,8 +26,10 @@ register.simple_tag(form_layout)
 
 @register.inclusion_tag("management/_feature_workflows.html", takes_context=True)
 def feature_workflows(context):
+    from core.module_access import current_availability
     from governance import process_reference as reference
     from governance.process_links import workflow_entries
+    from governance.services.process_execution import readable_processes
 
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
@@ -43,6 +45,10 @@ def feature_workflows(context):
             for destination in row.get("destinations", [])
         )
     ]
+    if workflows and current_availability().route_enabled("management:process-monitoring-detail"):
+        readable = readable_processes(request.user)
+        for workflow in workflows:
+            workflow["monitor"] = workflow["key"] in readable
     return {"feature_workflows": workflows, "request": request}
 
 

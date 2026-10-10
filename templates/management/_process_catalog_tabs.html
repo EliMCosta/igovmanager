@@ -1,5 +1,5 @@
 {% load i18n %}
 <nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Processes' %}">
-  <a class="ui-tab{% if not reference_tab %} active{% endif %}" href="{% scope_link %}{% url 'management:process-list' %}{% endscope_link %}"{% if not reference_tab %} aria-current="page"{% endif %}>{% translate "Managed processes" %}</a>
+  {% if can_read_catalog %}<a class="ui-tab{% if not reference_tab %} active{% endif %}" href="{% scope_link %}{% url 'management:process-list' %}{% endscope_link %}"{% if not reference_tab %} aria-current="page"{% endif %}>{% translate "Managed processes" %}</a>{% endif %}
   <a class="ui-tab{% if reference_tab == 'monitoring' %} active{% endif %}" href="{% scope_link %}{% url 'management:process-monitoring' %}{% endscope_link %}"{% if reference_tab == 'monitoring' %} aria-current="page"{% endif %}>{% translate "Execution monitoring" %}</a>
 </nav>

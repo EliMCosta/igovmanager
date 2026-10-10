@@ -414,6 +414,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
         "management/process_list.html",
         {
             "page": page,
+            "can_read_catalog": True,
             "platform_groups": platform_groups,
             "platform_count": platform_count,
             "query": query,

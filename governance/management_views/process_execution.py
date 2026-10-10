@@ -1,9 +1,11 @@
 """Execution monitoring pages under Portfolio › Processes."""
 
 from datetime import date, timedelta
+from functools import wraps
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse
@@ -16,7 +18,7 @@ from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
-from core.navigation import navigation_read_required
+from core.navigation import can_read_navigation
 from core.permissions import authorized_queryset, has_action_capability
 from governance import process_reference as reference
 from governance.management_views.common import _page
@@ -50,6 +52,21 @@ class PeriodForm(forms.Form):
         if data.get("start") and data.get("end") and data["start"] > data["end"]:
             raise ValidationError(gettext("The start of the period must precede its end."))
         return data
+
+
+def monitoring_read_required(view):
+    """Catalog readers, or readers of at least one instrumented workflow's records."""
+
+    @login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not (
+            can_read_navigation(request.user, "processes") or monitoring.readable_processes(request.user)
+        ):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return wrapped
 
 
 def _period(request) -> tuple[date, date, PeriodForm]:
@@ -90,7 +107,7 @@ def _catalog_matrix():
     )
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 def overview(request: HttpRequest) -> HttpResponse:
     start, end, form = _period(request)
     processes = []
@@ -109,6 +126,7 @@ def overview(request: HttpRequest) -> HttpResponse:
         "management/process_monitoring_overview.html",
         {
             "reference_tab": "monitoring",
+            "can_read_catalog": can_read_navigation(request.user, "processes"),
             "processes": processes,
             "matrix": matrix,
             "matrix_counts": {
@@ -205,7 +223,7 @@ def _institutional(request, key):
     return rows
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 def process(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
     start, end, form = _period(request)
@@ -240,6 +258,7 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
         "management/process_monitoring_detail.html",
         {
             "reference_tab": "monitoring",
+            "can_read_catalog": can_read_navigation(request.user, "processes"),
             "monitoring_tab": "overview",
             "entry": entry,
             "key": key,
@@ -266,7 +285,7 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
 FILTER_STATES = {state.value for state in ExecutionState}
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
     queryset = monitoring.executions(request.user, key).select_related("unit")
@@ -337,6 +356,7 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
         "management/process_execution_list.html",
         {
             "reference_tab": "monitoring",
+            "can_read_catalog": can_read_navigation(request.user, "processes"),
             "monitoring_tab": "executions",
             "entry": entry,
             "key": key,
@@ -403,7 +423,7 @@ class CorrectionForm(forms.Form):
     reason = forms.CharField(label=_("Reason"), max_length=500, widget=forms.Textarea(attrs={"rows": 2}))
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 def execution_detail(request: HttpRequest, pk) -> HttpResponse:
     execution = _readable_execution(request.user, pk)
     names = _activity_names(execution.process_key)
@@ -426,6 +446,7 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/process_execution_detail.html",
         {
             "reference_tab": "monitoring",
+            "can_read_catalog": can_read_navigation(request.user, "processes"),
             "monitoring_tab": "executions",
             "entry": reference.localized(reference.get(execution.process_key)),
             "key": execution.process_key,
@@ -441,7 +462,7 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 @require_POST
 def event_correct(request: HttpRequest, pk, event_pk) -> HttpResponse:
     execution = _readable_execution(request.user, pk)
@@ -479,7 +500,7 @@ def _indicator_for_action(request, key, action):
     return indicator
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 @require_POST
 def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
@@ -511,7 +532,7 @@ def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
     return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
 
 
-@navigation_read_required("processes")
+@monitoring_read_required
 @require_POST
 def measurement_prepare(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
