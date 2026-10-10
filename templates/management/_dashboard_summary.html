@@ -26,7 +26,7 @@
   {% for chart_id, chart in donuts %}{% include "management/_dashboard_donut.html" %}{% endfor %}
 </div>
 {% endif %}
-<div class="{% if overview_section == 'management' and charts.risk_matrix or donuts|length == 1 %}dashboard-decision-grid {% endif %}mb-6">
+<div class="{% if overview_section == 'grc' and charts.risk_matrix or donuts|length == 1 %}dashboard-decision-grid {% endif %}mb-6">
   <div>
     <section class="panel dashboard-priority-panel h-full" aria-labelledby="scope-priorities-title">
       <div class="panel-heading">
@@ -67,7 +67,7 @@
       {% endif %}
     </section>
   </div>
-  {% if overview_section == "management" and charts.risk_matrix %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
+  {% if overview_section == "grc" and charts.risk_matrix %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
   {% if donuts|length == 1 %}{% with chart_id=donuts.0.0 chart=donuts.0.1 %}{% include "management/_dashboard_donut.html" %}{% endwith %}{% endif %}
 </div>
 

@@ -46,6 +46,7 @@ from core.navigation import (
     ITEMS,
     OVERVIEW_SECTIONS,
     ROUTES,
+    SECTION_ICONS,
     SECTIONS,
     can_read_navigation,
     navigation_readable,
@@ -2062,8 +2063,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         risks=risks,
         today=today,
     )
-    if section == "management":
-        priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy)
+    priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy)
 
     kpis = _dashboard_kpis(
         active_plan_count=active_plan_count,
@@ -2134,10 +2134,10 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     def belongs(item):
         # A restricted card names a domain the user cannot read, which the menu hides too. The
-        # user's own decisions show here whatever section their list belongs to.
+        # user's own decisions show in the overview of the section their list belongs to.
         return (
             item.get("state") != "restricted"
-            and (item.get("group") == "review" or ITEMS[ROUTES[route(item["url"])].item].section == section)
+            and ITEMS[ROUTES[route(item["url"])].item].section == section
             and readable(item["url"])
         )
 
@@ -2147,7 +2147,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     domain_overview = [
         {
             "title": SECTIONS[section],
-            "icon": {"governance": "governance", "management": "briefcase", "portfolio": "chart"}[section],
+            "icon": SECTION_ICONS[section],
             "url": reverse(f"management:{section}-overview"),
             "items": domain_items,
         }

@@ -737,7 +737,7 @@ def test_compliance_breadcrumbs_show_the_full_nested_path():
 
     labels = (
         "Management area",
-        "Management",
+        "Risks and compliance",
         "Compliance",
         "Control assessment",
         "Evaluations",

@@ -197,10 +197,10 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     )
     client.force_login(manager)
 
-    aggregate = client.get(reverse("management:management-overview"))
+    aggregate = client.get(reverse("management:grc-overview"))
     assert _kpi(aggregate, "Compliance coverage")["value"] == 50
 
-    compliance_url = reverse("management:management-overview") + "?tab=compliance"
+    compliance_url = reverse("management:grc-overview") + "?tab=compliance"
     selection = _select_unit(client, unit, next_url=compliance_url)
     assert selection.status_code == 302
     assert without_analysis(selection.url) == compliance_url
@@ -217,7 +217,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
         child.save(update_fields=["parent"])
     current_control(None, "INSTITUTIONAL")
     assert _select_unit(client, None).status_code == 302
-    consolidated = client.get(reverse("management:management-overview"))
+    consolidated = client.get(reverse("management:grc-overview"))
     compliance = client.get(compliance_url)
     assert compliance.context["compliance_dashboard"]["control_count"] == 2
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
@@ -256,7 +256,7 @@ def test_overview_and_compliance_dashboard_report_the_same_posture(client, unit,
     client.force_login(manager)
 
     keys = ("program_count", "control_count", "approved_count", "coverage")
-    overview = client.get(reverse("management:management-overview")).context
+    overview = client.get(reverse("management:grc-overview")).context
     dashboard = client.get(reverse("compliance:dashboard")).context
 
     assert [overview["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
@@ -279,7 +279,7 @@ def test_dashboard_leaves_out_compliance_for_unrelated_role(client, unit, user_f
     client.force_login(architect)
 
     _select_unit(client, unit)
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:grc-overview"))
 
     assert response.status_code == 200
     # Like the menu, the overview leaves out the compliance domain the role cannot read.
@@ -589,9 +589,9 @@ def test_removed_global_overview_returns_not_found(client, user_factory):
     "role,allowed",
     [(Role.VIEWER, True), (Role.AUDITOR, True), (Role.SERVICE_ARCHITECT, False), (None, False)],
 )
-def test_management_overview_compliance_follows_permissions(client, unit, user_factory, role, allowed):
+def test_grc_overview_compliance_follows_permissions(client, unit, user_factory, role, allowed):
     client.force_login(user_factory(role=role, unit=unit))
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:grc-overview"))
     assert response.status_code == 200
     assert ("compliance_dashboard" in response.context) is allowed
 
@@ -606,7 +606,7 @@ def test_other_groups_do_not_build_compliance_details(client, user_factory, monk
         pytest.fail("Unrelated groups must not load compliance details")
 
     monkeypatch.setattr(overview, "build_compliance_dashboard", unexpected_load)
-    for section in ["governance", "portfolio", "operation"]:
+    for section in ["governance", "management", "portfolio", "operation"]:
         assert client.get(reverse(f"management:{section}-overview")).status_code == 200
 
 
@@ -634,7 +634,7 @@ def test_reader_lands_on_the_first_area_they_read_and_workers_on_tasks(client, u
     ModuleConfiguration.objects.create(disabled_keys=["section-governance"])
     assert client.get(reverse("management:governance-overview")).status_code == 403
     response = client.get(reverse("management:index"))
-    assert without_analysis(response.url) == reverse("management:management-overview")
+    assert without_analysis(response.url) == reverse("management:grc-overview")
     response = client.get(response.url)
     assert "governance" not in {group["key"] for group in response.context["management_sidebar"]}
     # The task list leaves out what a reader cannot use.

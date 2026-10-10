@@ -916,6 +916,13 @@ urlpatterns = [
         item="governance-overview",
     ),
     nav_path(
+        "grc/overview/",
+        overview.group_overview,
+        {"section": "grc"},
+        name="grc-overview",
+        item="grc-overview",
+    ),
+    nav_path(
         "management/overview/",
         overview.group_overview,
         {"section": "management"},

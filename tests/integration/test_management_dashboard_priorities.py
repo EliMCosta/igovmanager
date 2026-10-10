@@ -566,7 +566,7 @@ def test_risk_priorities_read_the_policy_once(client, unit, user_factory):
     client.force_login(owner)
 
     with CaptureQueriesContext(connection) as queries:
-        response = client.get(reverse("management:management-overview"))
+        response = client.get(reverse("management:grc-overview"))
 
     states = {item["title"]: item["state"] for item in response.context["priorities"]}
     assert [states[f"{risk.code} · {risk.title}"] for risk in risks] == [
@@ -646,7 +646,7 @@ def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
     client.force_login(viewer)
 
     _select_unit(client, unit)
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:grc-overview"))
 
     assert response.status_code == 200
     assert reverse("compliance:finding-detail", args=[target.pk]) in {

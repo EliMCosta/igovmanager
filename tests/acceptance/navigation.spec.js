@@ -222,7 +222,7 @@ test("independent auditors inspect traceability and compliance without operation
     await expect(page.getByRole("heading", { name: new RegExp(`^${heading}`) })).toBeVisible();
   }
 
-  const assurance = await page.goto("/manage/management/overview/");
+  const assurance = await page.goto("/manage/grc/overview/");
   expect(assurance.status()).toBe(200);
   await expect(page.getByRole("link", { name: "New program", exact: true })).toHaveCount(0);
 });

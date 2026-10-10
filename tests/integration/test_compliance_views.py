@@ -255,10 +255,10 @@ def test_finding_list_internal_origin_heading_is_translated(client, user_factory
 def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, user_factory):
     viewer = user_factory(role=Role.VIEWER)
     client.force_login(viewer)
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:grc-overview"))
     assert response.status_code == 200
     body = without_analysis_html(response.content.decode())
-    assert body.index("Compliance") < body.index("Risks")
+    assert body.index("<span>Compliance</span>") < body.index("<span>Risks</span>")
     # Both summary tables render, as labelled cards on phones.
     assert 'aria-labelledby="dashboard-rcm-dsr-heading"' in body
     assert 'aria-labelledby="dashboard-coverage-source-heading"' in body
@@ -377,7 +377,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
         Capability.objects.get(pk="management.tasks.read")
     )
     client.force_login(owner)
-    dashboard_response = client.get(institutional_url(reverse("management:management-overview")))
+    dashboard_response = client.get(institutional_url(reverse("management:grc-overview")))
     assert dashboard_response.status_code == 200
     assert dashboard_response.context["compliance_dashboard"]["overdue_count"] == 0
     assert dashboard_response.context["compliance_dashboard"]["pending_findings"] == 2

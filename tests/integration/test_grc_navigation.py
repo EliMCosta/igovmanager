@@ -125,7 +125,7 @@ def test_palette_lists_compliance_and_risk_tabs_the_reader_may_open(client, user
 
 def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, user_factory, requested):
     client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER))
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:grc-overview"))
     assert '<details class="panel mb-4" open>' in response.content.decode()
     # Scope priorities read as labelled cards on phones.
     assert 'class="ui-table-scroll operational-table"' in response.content.decode()
@@ -138,7 +138,7 @@ def test_overview_opens_compliance_and_lists_decisions_for_who_can_act(client, u
     )
 
     client.force_login(user_factory(role=Role.VIEWER))
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:grc-overview"))
     assert '<details class="panel mb-4">' in response.content.decode()
     assert not any(
         item["url"].startswith(reverse("compliance:awaiting-decision-list"))
@@ -178,9 +178,7 @@ def test_overview_lists_overdue_audits_only_where_the_user_manages_audits(
         )
     client.force_login(manager)
 
-    urls = {
-        item["url"] for item in client.get(reverse("management:management-overview")).context["priorities"]
-    }
+    urls = {item["url"] for item in client.get(reverse("management:grc-overview")).context["priorities"]}
 
     detail = "compliance:external-audit-engagement-detail"
     assert reverse(detail, args=[engagements["MANAGED"].pk]) in urls

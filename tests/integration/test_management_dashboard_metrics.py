@@ -234,7 +234,7 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     assert selected.context["filters"]["selected_unit"] == unit
     assert selected.context["charts"]["compliance"]["state"] == "empty"
     _select_unit(client, unit)
-    management = client.get(reverse("management:management-overview"))
+    management = client.get(reverse("management:grc-overview"))
     selected_priority_urls = {item["url"] for item in management.context["priorities"]}
     assert reverse("compliance:finding-detail", args=[unit_finding.pk]) in selected_priority_urls
     assert reverse("compliance:finding-detail", args=[other_unit_finding.pk]) not in selected_priority_urls
@@ -332,8 +332,9 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     client.force_login(owner)
 
     response = client.get(reverse("management:management-overview"))
+    grc = client.get(reverse("management:grc-overview"))
 
-    assert response.context["charts"]["risk_matrix"]["total"] == 1
+    assert grc.context["charts"]["risk_matrix"]["total"] == 1
     # The closed contract stays on the renewal chart while its expiry is recent.
     assert response.context["charts"]["renewals"]["total"] == 1
     portfolio = client.get(reverse("management:portfolio-overview"))
@@ -347,12 +348,12 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     assert indicator_segments[MeasurementResult.MISSED] == 1
     assert indicator_segments[MeasurementResult.MET] == 0
 
-    high_risks = client.get(_kpi(response, "High or critical risks")["value_url"])
+    high_risks = client.get(_kpi(grc, "High or critical risks")["value_url"])
     assert high_risks.status_code == 200
     assert high_risks.context["filter_total"] == 1
     critical_cell = next(
         cell
-        for row in response.context["charts"]["risk_matrix"]["rows"]
+        for row in grc.context["charts"]["risk_matrix"]["rows"]
         for cell in row["cells"]
         if cell["probability"] == 5 and cell["impact"] == 5
     )

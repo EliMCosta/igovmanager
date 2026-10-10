@@ -140,7 +140,7 @@ def test_database_enforces_single_global_row():
     [
         ("services", "management:service-list", "/api/v1/portfolio/services/"),
         ("projects", "management:project-list", "/api/v1/portfolio/projects/"),
-        ("section-management", "management:risk-list", "/api/v1/management/risks/"),
+        ("section-grc", "management:risk-list", "/api/v1/management/risks/"),
         (
             "contract-reviews",
             "management:contract-review-list",
@@ -495,3 +495,25 @@ def test_compliance_reports_stay_off_where_exports_were_off(stored, migrated):
     configuration.refresh_from_db()
     assert configuration.disabled_keys == migrated
     assert ModuleAvailability(migrated).route_enabled("compliance:report-list") is (migrated == stored)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("stored", "migrated"),
+    [
+        (["section-management"], ["section-grc", "section-management"]),
+        (["risks"], ["risks"]),
+    ],
+)
+def test_risks_and_compliance_stay_off_where_management_was_off(stored, migrated):
+    # Risks and Compliance left Management for their own section: switching Management off kept them off.
+    from importlib import import_module
+
+    from django.apps import apps
+
+    migration = import_module("core.migrations.0020_grc_menu_section")
+    configuration = ModuleConfiguration.objects.create(disabled_keys=stored)
+    migration.forwards(apps, None)
+    configuration.refresh_from_db()
+    assert configuration.disabled_keys == migrated
+    assert ModuleAvailability(migrated).route_enabled("compliance:dashboard") is (migrated == stored)

@@ -148,11 +148,11 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
     program = ComplianceProgram.objects.create(code="API-EXT", name="External findings via API")
 
     client.force_login(audit_user)
-    management_response = client.get(institutional_url(reverse("management:management-overview")))
+    management_response = client.get(institutional_url(reverse("management:grc-overview")))
     assert management_response.status_code == 200
     # Independent auditors hold the assurance-read capability: read-only access.
     assert "compliance_dashboard" in management_response.context
-    assert client.get(institutional_url(reverse("management:management-overview"))).status_code == 200
+    assert client.get(institutional_url(reverse("management:grc-overview"))).status_code == 200
     assert client.get("/api/v1/management/compliance/audit-reports/").status_code == 200
     engagement_attempt = client.post(
         "/api/v1/management/compliance/external-audits/",

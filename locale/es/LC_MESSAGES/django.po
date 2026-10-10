@@ -11169,12 +11169,8 @@ msgstr ""
 "Avance de las decisiones de gobernanza, documentos orientadores que "
 "requieren revisión y qué atender primero."
 
-msgid ""
-"Progress of IT strategy and tactical plans, residual risk exposure, "
-"objectives and indicators in attention."
-msgstr ""
-"Avance de la estrategia de TI y de los planes tácticos, exposición al riesgo "
-"residual, objetivos e indicadores en atención."
+msgid "Progress of IT strategy and tactical plans, objectives and indicators in attention."
+msgstr "Avance de la estrategia de TI y de los planes tácticos, objetivos e indicadores en atención."
 
 msgid ""
 "Contracts by status and renewal situation, critical services and projects, "
@@ -54161,6 +54157,12 @@ msgstr "En el umbral de escalamiento o por encima: se exige una decisión extern
 
 msgid "Within appetite"
 msgstr "Dentro del apetito"
+
+msgid "Risks and compliance"
+msgstr "Riesgos y cumplimiento"
+
+msgid "Residual risk exposure, compliance posture and the risk and compliance decisions waiting for you."
+msgstr "Exposición al riesgo residual, postura de cumplimiento y las decisiones de riesgos y cumplimiento que le esperan."
 
 msgid "The sender does not record the return, so a second person checks the decision received."
 msgstr "Quien envía no registra la respuesta, para que una segunda persona verifique la decisión recibida."

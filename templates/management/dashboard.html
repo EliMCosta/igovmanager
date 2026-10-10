@@ -22,6 +22,8 @@
 {% include "management/_dashboard_summary.html" %}
 {% if overview_section == 'management' %}
   {% include "management/_dashboard_planning.html" %}
+{% endif %}
+{% if overview_section == 'grc' %}
   {% if compliance_dashboard %}
   <details class="panel mb-4"{% if compliance_open %} open{% endif %}>
     <summary>{% translate "Compliance" %}</summary>

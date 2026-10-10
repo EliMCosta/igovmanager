@@ -249,7 +249,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     activate_baseline(baseline, manager)
     client.force_login(viewer)
 
-    dashboard_url = institutional_url(reverse("management:management-overview"))
+    dashboard_url = institutional_url(reverse("management:grc-overview"))
     assert (
         next(
             item["value"]

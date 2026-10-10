@@ -134,9 +134,11 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
             "How governance decisions are progressing, which guiding documents need review "
             "and what to address first."
         ),
+        "grc": gettext(
+            "Residual risk exposure, compliance posture and the risk and compliance decisions waiting for you."
+        ),
         "management": gettext(
-            "Progress of IT strategy and tactical plans, residual risk exposure, "
-            "objectives and indicators in attention."
+            "Progress of IT strategy and tactical plans, objectives and indicators in attention."
         ),
         "portfolio": gettext(
             "Contracts by status and renewal situation, critical services and projects, "
@@ -155,7 +157,7 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
         if key in context["charts"]
     ]
     if (
-        section == "management"
+        section == "grc"
         and can_access_compliance(request.user)
         and current_availability().route_enabled("compliance:program-list")
     ):

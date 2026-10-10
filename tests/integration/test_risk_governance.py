@@ -614,7 +614,7 @@ def test_acceptances_awaiting_approval_are_listed_for_who_may_approve_them(clien
     assert listed() == {waiting.pk}
     # The Tasks page and the overview lead there, whatever the closed task pool.
     assert f'href="{focus}' in client.get(reverse("management:task-list")).text
-    priorities = client.get(reverse("management:management-overview")).context["priorities"]
+    priorities = client.get(reverse("management:grc-overview")).context["priorities"]
     assert priorities[0]["url"].startswith(focus)
     client.force_login(owner)
     assert listed() == set()

@@ -85,6 +85,7 @@ class RouteOwner:
 
 SECTIONS = {
     "governance": gettext_lazy("Governance"),
+    "grc": gettext_lazy("Risks and compliance"),
     "management": gettext_lazy("Management"),
     "portfolio": gettext_lazy("Portfolio"),
     "operation": gettext_lazy("Operation"),
@@ -93,6 +94,7 @@ SECTIONS = {
 
 SECTION_ICONS = {
     "governance": "governance",
+    "grc": "audit",
     "management": "briefcase",
     "portfolio": "chart",
     "operation": "queue",
@@ -109,7 +111,7 @@ BRANCHES = {
     "compliance-results": gettext_lazy("Findings"),
 }
 
-OVERVIEW_SECTIONS = ("governance", "management", "portfolio", "operation")
+OVERVIEW_SECTIONS = ("governance", "grc", "management", "portfolio", "operation")
 
 
 ITEMS = {
@@ -188,13 +190,11 @@ ITEMS = {
         "compliance",
         gettext_lazy("Compliance"),
         "compliance:dashboard",
-        "management",
+        "grc",
         "compliance",
         icon="check-circle",
     ),
-    "risks": NavigationItem(
-        "risks", gettext_lazy("Risks"), "management:risk-list", "management", icon="risk"
-    ),
+    "risks": NavigationItem("risks", gettext_lazy("Risks"), "management:risk-list", "grc", icon="risk"),
     "indicators": NavigationItem(
         "indicators",
         gettext_lazy("Indicators and IMR"),
@@ -319,28 +319,28 @@ ITEMS = {
         "compliance-dashboard",
         gettext_lazy("Dashboard"),
         "compliance:dashboard",
-        "management",
+        "grc",
         "compliance",
     ),
     "compliance-programs": NavigationItem(
         "compliance-programs",
         gettext_lazy("Programs and baselines"),
         "compliance:program-list",
-        "management",
+        "grc",
         "compliance",
     ),
     "compliance-exceptions": NavigationItem(
         "compliance-exceptions",
         gettext_lazy("Exceptions"),
         "compliance:exception-list",
-        "management",
+        "grc",
         "compliance",
     ),
     "compliance-campaigns": NavigationItem(
         "compliance-campaigns",
         gettext_lazy("Campaigns"),
         "compliance:campaign-list",
-        "management",
+        "grc",
         "compliance",
         "compliance-assessment",
     ),
@@ -348,7 +348,7 @@ ITEMS = {
         "compliance-assessments",
         gettext_lazy("Evaluations"),
         "compliance:assessment-list",
-        "management",
+        "grc",
         "compliance",
         "compliance-assessment",
     ),
@@ -356,7 +356,7 @@ ITEMS = {
         "compliance-evidence",
         gettext_lazy("Evidence"),
         "compliance:evidence-list",
-        "management",
+        "grc",
         "compliance",
         "compliance-assessment",
     ),
@@ -364,7 +364,7 @@ ITEMS = {
         "compliance-external-audits",
         gettext_lazy("Audits and diligence"),
         "compliance:external-audit-engagement-list",
-        "management",
+        "grc",
         "compliance",
         "compliance-external-audit",
     ),
@@ -372,7 +372,7 @@ ITEMS = {
         "compliance-external-reports",
         gettext_lazy("Reports received"),
         "compliance:external-report-list",
-        "management",
+        "grc",
         "compliance",
         "compliance-external-audit",
     ),
@@ -380,7 +380,7 @@ ITEMS = {
         "compliance-findings",
         gettext_lazy("Findings and actions"),
         "compliance:finding-list",
-        "management",
+        "grc",
         "compliance",
         "compliance-results",
     ),
@@ -389,7 +389,7 @@ ITEMS = {
         "compliance-reports",
         gettext_lazy("Compliance reports"),
         "compliance:report-list",
-        "management",
+        "grc",
         "compliance",
     ),
     "settings-overview": NavigationItem(
