@@ -211,7 +211,7 @@ def inspect_evidence_file(upload) -> tuple[str, int, str, str]:
         except UnicodeDecodeError as exc:
             raise ValidationError(gettext("TXT and CSV files should use UTF-8 encoding.")) from exc
         if content.lstrip().startswith(b"#!"):
-            raise ValidationError(gettext("Executable Scripts are not accepted as text evidence."))
+            raise ValidationError(gettext("Executable scripts are not accepted as text evidence."))
     if extension in {".xlsx", ".docx"}:
         _validate_passive_office(content, extension)
     mime = MIME_BY_EXTENSION.get(extension) or mimetypes.guess_type(name)[0] or "application/octet-stream"

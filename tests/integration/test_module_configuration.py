@@ -162,7 +162,7 @@ def test_disabled_modules_block_html_and_api_reads_and_writes(admin_client, disa
         assert "This module has been disabled" in response.content.decode()
         response = method(api)
         assert response.status_code == 403
-        assert response.json() == {"detail": "This module has been disabled by the Administrator."}
+        assert response.json() == {"detail": "This module has been disabled by the administrator."}
 
 
 @pytest.mark.django_db

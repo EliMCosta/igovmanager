@@ -102,8 +102,8 @@ test('CSV import commits through staging and worker confirmation', async ({page}
     'number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value',
     `${number};2026;Security supplier;11222333000181;BR;Security browser import;SEC;2026-01-01;2027-12-31;1000`,
   ].join('\n');
-  await page.getByLabel('CSV File').setInputFiles({name:'security.csv', mimeType:'text/csv', buffer:Buffer.from(csv)});
-  await page.getByRole('button', {name:'Send to Validation'}).click();
+  await page.getByLabel('CSV file').setInputFiles({name:'security.csv', mimeType:'text/csv', buffer:Buffer.from(csv)});
+  await page.getByRole('button', {name:'Send to validation'}).click();
   await expect(page.getByRole('button', {name:'Confirm import'})).toBeVisible({timeout:60000});
   await expect(page.getByRole('row').filter({hasText:number})).toBeVisible();
   await page.getByRole('button', {name:'Confirm import'}).click();

@@ -5,7 +5,7 @@
           <span class="eyebrow text-primary">{% translate "Residual exposure" %}</span>
           <h2 id="risk-matrix-title">{% translate "Risk matrix" %}</h2>
         </div>
-        {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "View Risks" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
+        {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "View risks" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
       </div>
       {% if charts.risk_matrix.total %}
         <div data-scroll-region class="ui-table-scroll dashboard-risk-wrap">

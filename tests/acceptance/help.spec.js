@@ -40,8 +40,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       await page.keyboard.press("Enter");
       await expect(page.locator("#index")).toBeFocused();
     }
-    await expect(page.locator(".help-center").getByRole("link", { name: "Open Integrations", exact: true })).toHaveCount(0);
-    await expect(page.locator(".help-center").getByRole("link", { name: "Open Compliance", exact: true })).toBeVisible();
+    await expect(page.locator(".help-center").getByRole("link", { name: "Open integrations", exact: true })).toHaveCount(0);
+    await expect(page.locator(".help-center").getByRole("link", { name: "Open compliance", exact: true })).toBeVisible();
   });
 }
 
@@ -49,8 +49,8 @@ test("administrators can use authorized help center shortcuts", async ({ page })
   await login(page, "admin.local");
   await page.getByRole("link", { name: "Help", exact: true }).click();
   const guide = page.locator(".help-center");
-  await expect(guide.getByRole("link", { name: "Open Compliance", exact: true })).toHaveCount(0);
-  for (const name of ["Open Settings", "Open Integrations", "Open Tasks", "Open Notifications"]) {
+  await expect(guide.getByRole("link", { name: "Open compliance", exact: true })).toHaveCount(0);
+  for (const name of ["Open settings", "Open integrations", "Open tasks", "Open notifications"]) {
     const response = await page.request.get(await guide.getByRole("link", { name, exact: true }).getAttribute("href"));
     expect(response.status()).toBe(200);
   }

@@ -329,7 +329,7 @@ BUILTIN_RECORD_NAMES = {
     ),
     ("risk_program", "RISCOS-TI"): (
         "Programa Institucional de Gestão de Riscos de TI",
-        _("Organizational IT Risk Management Program"),
+        _("Organizational IT risk management program"),
     ),
 }
 

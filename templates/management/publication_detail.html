@@ -54,7 +54,7 @@
       {% if workflow.can_edit %}
         <form data-track-unsaved method="post" class="mt-4">{% csrf_token %}{% for field in form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}
         <div class="form-actions-sticky">
-          <button class="ui-button ui-button-secondary">{% translate "Save Title" %}</button>
+          <button class="ui-button ui-button-secondary">{% translate "Save title" %}</button>
         </div>
         </form>
       {% endif %}

@@ -20,12 +20,12 @@ from .models import (
 
 
 class NodeKind(models.TextChoices):
-    IT_PROCESS = "IT_PROCESS", gettext_lazy("IT Process")
+    IT_PROCESS = "IT_PROCESS", gettext_lazy("IT process")
     BUSINESS_SERVICE = "BUSINESS_SERVICE", gettext_lazy("Business service")
     TECHNICAL_SERVICE = "TECHNICAL_SERVICE", gettext_lazy("Technical service")
     PRODUCT = "PRODUCT", gettext_lazy("Product")
     APPLICATION = "APPLICATION", gettext_lazy("Application")
-    CI = "CI", gettext_lazy("Configuration Item")
+    CI = "CI", gettext_lazy("Configuration item")
     CONTRACT = "CONTRACT", gettext_lazy("Contract")
     SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")
 
@@ -67,7 +67,7 @@ class TopologyNode(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="topology_node",
-        verbose_name=gettext_lazy("Configuration Item"),
+        verbose_name=gettext_lazy("Configuration item"),
     )
     kind = models.CharField(
         max_length=24, choices=NodeKind.choices, db_index=True, verbose_name=gettext_lazy("List")

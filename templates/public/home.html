@@ -2,13 +2,13 @@
 {% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}{% translate "ICT Governance Portal" %}{% endblock %}
+{% block title %}{% translate "ICT governance portal" %}{% endblock %}
 {% block body_class %}public-body home-body{% endblock %}
 {% block content %}
 <section class="public-introduction">
   <div class="page-container public-introduction-grid">
     <div class="public-introduction-content">
-      <h1>{% translate "ICT Governance Portal" %}</h1>
+      <h1>{% translate "ICT governance portal" %}</h1>
       <p class="lead">{% translate "Consult processes, services, suppliers and ICT contracts in a clear, traceable and up-to-date view." %}</p>
       <form class="public-service-search" role="search" method="get" action="{% url 'public:services' %}">
         <label class="ui-label" for="home-service-search">{% translate "Search services" %}</label>

@@ -124,10 +124,10 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
                 focus,
                 [
                     ("active", gettext("Watchers")),
-                    ("attention", gettext("In Attention")),
+                    ("attention", gettext("In attention")),
                     ("overdue", gettext("Review overdue")),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "status",

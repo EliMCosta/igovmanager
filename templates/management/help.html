@@ -5,7 +5,7 @@
 <div class="help-center">
   <header class="page-header content-heading">
     <div class="page-header-main">
-      <span class="page-header-eyebrow">{% translate "User Guide" %}</span>
+      <span class="page-header-eyebrow">{% translate "User guide" %}</span>
       <h1>{% translate "Help Center" %}</h1>
       <p class="page-header-description">{% translate "Learn how to perform the main flows of GovTIC. Choose a subject to look at step by step." %}</p>
     </div>
@@ -73,7 +73,7 @@
       <strong>{% translate "If there is blocking:" %}</strong> {% translate "Attributions synchronized by LDAP should be corrected in the organizational directory. Combinations incompatible with audit independence are refused; do not accumulate functions to circumvent approval." %}</p>
     {% if show_settings_navigation %}
     <p>
-      <a href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% translate "Open Settings" %}</a>
+      <a href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% translate "Open settings" %}</a>
     </p>
     {% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
@@ -155,7 +155,7 @@
     <ol>
       <li>{% translate "In" %} <strong>{% translate "Management → IT planning" %}</strong>{% translate ", create the cycle. Each cycle holds the IT strategic plan and its tactical plans; organization-wide cycles carry the Organization-wide badge and stay listed beside your units' own." %}</li>
       <li>{% translate "Strategy defaults to five years with annual reviews. From the cycle's actions menu, add the annual tactical plan of each unit, linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period." %}</li>
-      <li>{% translate "Use" %} <strong>{% translate "Start Preparation" %}</strong>{% translate ", assemble the team, select the organizational documents and complete the work plan." %} <strong>{% translate "Submit Work Plan" %}</strong>{% translate "; the specified register uses" %} <strong>{% translate "Register deliberation" %}</strong>.</li>
+      <li>{% translate "Use" %} <strong>{% translate "Start preparation" %}</strong>{% translate ", assemble the team, select the organizational documents and complete the work plan." %} <strong>{% translate "Submit work plan" %}</strong>{% translate "; the specified register uses" %} <strong>{% translate "Register deliberation" %}</strong>.</li>
       <li>{% translate "In the diagnosis, open the collection of needs, do the screening, justify the prioritization and solve the pending items. Submit the inventory for the second deliberation." %}</li>
       <li>{% translate "After the inventory has been approved, create a review of the plan. Fold organizational goals into strategic IT objectives, goals and actions, indicating responsible, deadlines, resources and destination of needs. Key results exist only on the strategic IT objectives of the plan." %}</li>
       <li>{% translate "Plan hierarchy: each strategic IT objective holds its key results (OKR), strategic goals and macro actions. In the IT tactical plan of each unit, tactical objectives derive from a strategic IT objective and hold KPIs/KRIs, goals and programs; operational objectives under them hold KPIs, goals and the actions that projects execute." %}</li>
@@ -220,7 +220,7 @@
     <p>
       <strong>{% translate "If you can't move forward:" %}</strong> {% translate "activation requires authorized coverage in the planning; registration of a single project does not authorize its execution. To complete, check out the situation, checklist and open tasks of the project." %}</p>
     <p>
-      {% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Open Tasks" %}</a>{% endmodule_link %}
+      {% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Open tasks" %}</a>{% endmodule_link %}
     </p>
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
@@ -310,7 +310,7 @@
       <strong>{% translate "If you are not ready to activate:" %}</strong> {% translate "follow the pending items of sources, responsible and configuration. The normative source needs to be approved, in the correct scope and mapped to the SCF version used." %}</p>
     {% if show_compliance_navigation %}
     <p>
-      {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open Compliance" %}</a>{% endmodule_link %}
+      {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open compliance" %}</a>{% endmodule_link %}
     </p>
     {% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
@@ -323,7 +323,7 @@
     <ol>
       <li>{% translate "In" %} <strong>{% translate "Compliance → Campaigns" %}</strong>{% translate ", create the campaign on the applicable baseline and check out the controls and responsible." %}</li>
       <li>{% translate "The assessor opens the assessment and uses" %} <strong>{% translate "Perform assessment" %}</strong>{% translate ". Records the tests, the result, maturity and justification, adding the relevant evidence." %}</li>
-      <li>{% translate "Use" %} <strong>{% translate "Save Draft" %}</strong> {% translate "to continue after and" %} <strong>{% translate "Submit evaluation" %}</strong> {% translate "when the analysis is complete." %}</li>
+      <li>{% translate "Use" %} <strong>{% translate "Save draft" %}</strong> {% translate "to continue after and" %} <strong>{% translate "Submit evaluation" %}</strong> {% translate "when the analysis is complete." %}</li>
       <li>{% translate "The second line checks tests and evidence and uses" %} <strong>{% translate "Approve" %}</strong> {% translate "or" %} <strong>{% translate "Return" %}</strong>{% translate ". In returns, the executor corrects and submits again." %}</li>
       <li>{% translate "Follow the findings created for partial or non-compliant results. Resolve pending assessment items before closing the campaign." %}</li>
     </ol>
@@ -376,11 +376,11 @@
     <p>
       <strong>{% translate "For whom:" %}</strong> {% translate "authorized importers and users with access to exported data. Prepare the file in the requested format." %}</p>
     <ol>
-      <li>{% translate "In" %} <strong>{% translate "Operation → Imports" %}</strong>{% translate ", choose the type of import. For contracts, send the CSV in" %} <strong>{% translate "Send to Validation" %}</strong>{% translate "; for SCF, use the catalog's own import." %}</li>
+      <li>{% translate "In" %} <strong>{% translate "Operation → Imports" %}</strong>{% translate ", choose the type of import. For contracts, send the CSV in" %} <strong>{% translate "Send to validation" %}</strong>{% translate "; for SCF, use the catalog's own import." %}</li>
       <li>{% translate "Wait for validation and check the preview, totals and errors. Fix the file if necessary." %}</li>
       <li>{% translate "Use" %} <strong>{% translate "Confirm import" %}</strong> {% translate "only after reviewing the previous. Please wait for the completion situation and check the resulting records." %}</li>
       <li>{% translate "To export contracts, open the list and use" %} <strong>{% translate "Export" %}</strong>{% translate ", choosing the format and coverage available." %} <strong>{% translate "Operation → Exports → Contracts" %}</strong>{% translate ". To export compliance results, open" %} <strong>{% translate "Compliance → Reports" %}</strong> {% translate "and use" %} <strong>{% translate "New export" %}</strong>.</li>
-      <li>{% translate "When processing is done, use" %} <strong>{% translate "Download File" %}</strong> {% translate "and check the data and the requested period." %}</li>
+      <li>{% translate "When processing is done, use" %} <strong>{% translate "Download file" %}</strong> {% translate "and check the data and the requested period." %}</li>
     </ol>
     <p>
       <strong>{% translate "Result:" %}</strong> {% translate "imported data after confirmation or output file ready to download." %}</p>
@@ -406,7 +406,7 @@
       <strong>{% translate "If you fail:" %}</strong> {% translate "check out the connection message with the administrator. Read-only connections do not send data to GLPI; conflicts need comparison and confirmation before they are reconciled." %}</p>
     {% if 'settings.integrations.read' in global_capabilities %}
     <p>
-      <a href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}">{% translate "Open Integrations" %}</a>
+      <a href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}">{% translate "Open integrations" %}</a>
     </p>
     {% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
@@ -426,7 +426,7 @@
     <p>
       <strong>{% translate "If the option does not appear:" %}</strong> {% translate "your function may not include operational or audit access. When asking for support, inform module, action, schedule and error message without sending passwords or authenticator codes." %}</p>
     <p>
-      <a href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "Open Notifications" %}</a>
+      <a href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "Open notifications" %}</a>
     </p>
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
@@ -451,10 +451,10 @@
       <dt>{% translate "Schedule base line" %}</dt>
       <dd>{% translate "Reference record (baseline) of the dates and structure of the project, used to compare the planning with the current programming." %}</dd>
       <dt>{% translate "Agile and Scrum" %}</dt>
-      <dd>{% translate "Agile is the broad approach available in the project. Scrum is a specific framework, with its own responsibilities, events and artifacts, such as Sprints and Product Backlog. In Agile projects, enable Scrum resources to manage Product Backlog and Sprints. Use is optional; disable preserves the records for consultation and requires no active Sprint. Scrum Master acts on the adoption and effectiveness of Scrum; technical leader guides technical work. These roles are not equivalent." %} {% translate "The owner of a product or service the project delivers acts as Product Owner: they order the Product Backlog, edit its items and accept, reopen or file them. Sprints stay with project management." %}</dd>
+      <dd>{% translate "Agile is the broad approach available in the project. Scrum is a specific framework, with its own responsibilities, events and artifacts, such as sprints and Product Backlog. In Agile projects, enable Scrum resources to manage Product Backlog and sprints. Use is optional; disable preserves the records for consultation and requires no active sprint. Scrum Master acts on the adoption and effectiveness of Scrum; technical leader guides technical work. These roles are not equivalent." %} {% translate "The owner of a product or service the project delivers acts as Product Owner: they order the Product Backlog, edit its items and accept, reopen or file them. Sprints stay with project management." %}</dd>
       <dt>{% translate "role, permission and task pool" %}</dt>
       <dd>{% translate "A role brings together access permissions. The task pool offers work without an individual assignee to people eligible for the required role or permission. “Claim task” assigns the work to the person when authorized." %}</dd>
-      <dt>{% translate "SCF and Control Baseline" %}</dt>
+      <dt>{% translate "SCF and control baseline" %}</dt>
       <dd>{% translate "SCF is the Secure Controls Framework catalog. The baseline is the versioned composition of requirements and controls applicable to a program." %}</dd>
       <dt>{% translate "RASCI" %}</dt>
       <dd>{% translate "Matrix of responsibilities: responsible for implementation (R), final responsible (A), support (S), consulted (C) and informed (I)." %}</dd>

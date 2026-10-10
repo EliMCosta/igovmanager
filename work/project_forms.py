@@ -94,7 +94,7 @@ class DependencyForm(StyledFormMixin, forms.Form):
         ),
     )
     justification = forms.CharField(label=gettext_lazy("Justification of change/removal"), required=False)
-    remove = forms.BooleanField(label=gettext_lazy("Remove Dependency"), required=False)
+    remove = forms.BooleanField(label=gettext_lazy("Remove dependency"), required=False)
 
     def __init__(self, *args, actor, project, **kwargs):
         super().__init__(*args, **kwargs)
@@ -109,8 +109,8 @@ class DependencyForm(StyledFormMixin, forms.Form):
 
 class ScheduleForm(StyledFormMixin, forms.Form):
     task = forms.ModelChoiceField(label=gettext_lazy("Task"), queryset=Task.objects.none())
-    start = forms.DateField(label=gettext_lazy("New Start"), widget=forms.DateInput(attrs={"type": "date"}))
-    end = forms.DateField(label=gettext_lazy("New End"), widget=forms.DateInput(attrs={"type": "date"}))
+    start = forms.DateField(label=gettext_lazy("New start"), widget=forms.DateInput(attrs={"type": "date"}))
+    end = forms.DateField(label=gettext_lazy("New end"), widget=forms.DateInput(attrs={"type": "date"}))
     project_start = forms.DateField(
         label=gettext_lazy("New start of project (optional)"),
         required=False,

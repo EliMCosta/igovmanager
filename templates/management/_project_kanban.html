@@ -22,7 +22,7 @@
     {% for row in cards %}
       <article class="project-card{% if row.overdue %} is-overdue{% endif %}" data-task="{{ row.id }}">
         <div class="project-card-top">
-          <span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% elif row.priority == 'HIGH' %}↑{% elif row.priority == 'LOW' %}↓{% else %}−{% endif %} {{ row.priority_label }}</span><span class="project-card-type">{% if row.type == 'MILESTONE' %}◆ {% endif %}{{ row.structure_label }}</span>{% if row.can_order or row.board_actions %}{% module_link "management:project-card-move" hide %}<span data-card-handle class="project-card-handle" title="{% translate "Drag Card" %}" aria-label="{% translate "Drag Card" %}">⠿</span>{% endmodule_link %}{% endif %}
+          <span class="project-priority project-priority-{{ row.priority|lower }}">{% if row.priority == 'URGENT' %}↑↑{% elif row.priority == 'HIGH' %}↑{% elif row.priority == 'LOW' %}↓{% else %}−{% endif %} {{ row.priority_label }}</span><span class="project-card-type">{% if row.type == 'MILESTONE' %}◆ {% endif %}{{ row.structure_label }}</span>{% if row.can_order or row.board_actions %}{% module_link "management:project-card-move" hide %}<span data-card-handle class="project-card-handle" title="{% translate "Drag card" %}" aria-label="{% translate "Drag card" %}">⠿</span>{% endmodule_link %}{% endif %}
         </div>
         {% if row.parent_title %}
         <p class="project-card-parent" title="{{ row.parent_title }}">{{ row.parent_title }}</p>
@@ -76,7 +76,7 @@
     {% empty %}
     <div class="project-column-empty">
       <span aria-hidden="true">＋</span>
-      <p>{% translate "No Tasks" %}</p>
+      <p>{% translate "No tasks" %}</p>
       <small>{% translate "Drag a card into this column." %}</small>
     </div>
     {% endfor %}

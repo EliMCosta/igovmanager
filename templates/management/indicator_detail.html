@@ -9,7 +9,7 @@
     <h1>{{ indicator.name }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}
-      <span class="ui-chip">{{ indicator.unit|default:_("Organizational Scope") }}</span>
+      <span class="ui-chip">{{ indicator.unit|default:_("Organizational scope") }}</span>
       <span class="ui-chip">{{ indicator.get_periodicity_display }}</span>
     </div>
   </div>
@@ -31,7 +31,7 @@
   </div>
   <div class="col-span-12 md:col-span-4">
     <article class="metric-card compact">
-      <span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention Range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small>
+      <span>{% if indicator.direction == 'EXACT' %}{% translate "Criteria" %}{% else %}{% translate "Attention range" %}{% endif %}</span><strong>{% if indicator.direction == 'EXACT' %}{% translate "Same as the goal" %}{% else %}{{ indicator.warning_value|default:"—" }}{% endif %}</strong><small>{{ indicator.get_direction_display }}</small>
     </article>
   </div>
   <div class="col-span-12 md:col-span-4">
@@ -70,7 +70,7 @@
       <dd class="preline">{{ indicator.calculation_method }}</dd>
     </div>
     <div class="detail-field-wide">
-      <dt>{% translate "Rule of Deduction" %}</dt>
+      <dt>{% translate "Rule of deduction" %}</dt>
       <dd class="preline">{{ indicator.deduction_rule|default:_("Not applicable") }}</dd>
     </div>
   </dl>
@@ -135,7 +135,7 @@
 </section>
 
 <section class="panel mt-4">
-  <div class="panel-heading"><h2>{% translate "Strategic/Tactic IT Plan Commitments" %}</h2></div>
+  <div class="panel-heading"><h2>{% translate "Strategic/Tactic IT plan commitments" %}</h2></div>
   {% for item in commitments %}
     <div class="version-row">
       <div class="flex justify-between gap-4">
@@ -143,7 +143,7 @@
           <strong>{{ item.plan_revision.plan.get_kind_display }} · {{ item.plan_revision.plan.code }}</strong><span class="block">{% translate "Contextual target" %} {{ item.target_value|localized_number }} {{ item.definition_snapshot.unit_of_measure.display_label }} {% translate "· deadline" %} {{ item.target_date|date:"SHORT_DATE_FORMAT" }}{% if item.objective_id %} {% translate "· IT strategic goal" %} {{ item.objective.code }}{% endif %}</span>
         </div>
         <div>
-          {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open Plan" %}</a>{% endmodule_link %}
+          {% if item.definition_stale %}<span class="ui-badge ui-tone-warning">{% translate "Out of date definition" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "Synchronized definition" %}</span>{% endif %}{% module_link "management:planning-cycle-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary ms-2" href="{% scope_link %}{% url 'management:planning-cycle-detail' item.plan_revision.plan.cycle_id %}?tab=plan&amp;section=strategy&amp;revision={{ item.plan_revision_id }}{% endscope_link %}">{% translate "Open plan" %}</a>{% endmodule_link %}
         </div>
       </div>
     </div>

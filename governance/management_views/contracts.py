@@ -157,7 +157,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                     ("action-required", gettext("Contracts requiring action")),
                     ("critical-action", gettext("Critical contracts requiring action")),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "state",

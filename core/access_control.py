@@ -257,7 +257,7 @@ PROTECTED_ROLE_DEFINITIONS = {
         },
     ),
     Role.SERVICE_ARCHITECT: (
-        gettext_lazy("Service Architect"),
+        gettext_lazy("Service architect"),
         gettext_lazy("Maintains the technical catalog, topology and operational analysis."),
         {
             CapabilityCode.ARCHITECTURE_MANAGE,

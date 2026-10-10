@@ -36,7 +36,7 @@
       </form>{% endmodule_link %}
     </details>
   {% endif %}
-    {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export Results" %}" aria-label="{% translate "Export Results" %}">{% include "_action_icon.html" with name="download" label=_("Export Results") %}</a>{% endmodule_link %}{% endif %}
+    {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export results" %}" aria-label="{% translate "Export results" %}">{% include "_action_icon.html" with name="download" label=_("Export results") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

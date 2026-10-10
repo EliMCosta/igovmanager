@@ -402,7 +402,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     execution = response.context["execution_rows"]
     assert [(row["id"], row["structure_label"]) for row in scope] == [
         (str(delivery.pk), "Delivery/Phase"),
-        (str(package.pk), "Work Package"),
+        (str(package.pk), "Work package"),
     ]
     by_id = {row["id"]: row for row in execution}
     assert set(by_id) == {str(activity.pk), str(child.pk), str(milestone.pk)}

@@ -41,7 +41,7 @@ class ArchitectureElement(ArchitectureRecord):
     class Kind(models.TextChoices):
         CAPABILITY = "CAPABILITY", _("Organizational capability")
         PROCESS = "PROCESS", _("Business process")
-        PUBLIC_SERVICE = "PUBLIC_SERVICE", _("Public service (Service Charter)")
+        PUBLIC_SERVICE = "PUBLIC_SERVICE", _("Public service (Service charter)")
         DATA = "DATA", _("Data entity or dataset")
         INTERFACE = "INTERFACE", _("Application interface")
         PRINCIPLE = "PRINCIPLE", _("Architecture principle")

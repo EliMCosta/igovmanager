@@ -382,7 +382,7 @@ def planning_portfolio(request, pk):
             "description": gettext(
                 "Associate an existing portfolio or create the tactical IT plan portfolio with the plan data."
             ),
-            "submit_label": gettext("Associate with the IT Tactical Plan"),
+            "submit_label": gettext("Associate with the IT tactical plan"),
             "has_portfolios": candidates.exists(),
             "can_create_portfolio": all(
                 has_action_capability(

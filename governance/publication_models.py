@@ -32,7 +32,7 @@ class PublicationResource(models.TextChoices):
     PROCESS = "PROCESS", gettext_lazy("Process")
     SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")
     CONTRACT = "CONTRACT", gettext_lazy("Contract")
-    PAGE = "PAGE", gettext_lazy("Organizational Page")
+    PAGE = "PAGE", gettext_lazy("Organizational page")
     GUIDING_DOCUMENT = "GUIDING_DOCUMENT", gettext_lazy("Reference document")
     INDICATOR = "INDICATOR", gettext_lazy("Performance indicator")
     PLAN = "PLAN", gettext_lazy("IT plan")

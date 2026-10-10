@@ -127,7 +127,7 @@ async function evaluate(passed) {
   await link('Perform assessment').click();
   await fields({result:passed?'CONFORME':'PARCIAL',actual_maturity:passed?'3':'2',justification:passed?'New sample: ten releases approved after the correction.':'V09/V10 lack a checklist and security approval.', 'tests-0-result':passed?'PASS':'FAIL','tests-0-notes':passed?'10/10 releases with checklist and approval.':'8/10 releases compliant; V09/V10 need correction.'});
   if(!passed) await fields({risks:setup.risk});
-  await page.getByText('Add Evidence',{exact:true}).click();
+  await page.getByText('Add evidence',{exact:true}).click();
   await fields({'evidence-title':passed?'New SSDP sample':'Initial SSDP sample'});
   await file('evidence-file',passed?'FICTITIOUS: V01 to V10 with checklist and security approval.':'FICTITIOUS: V01-V08 compliant; V09 and V10 lack a checklist and security approval.');
   await a11y('assessment');
@@ -138,13 +138,13 @@ async function ssdp() {
       await fields({ name: `SSDP ${setup.run} — release review`, starts_on: setup.today, due_date: setup.due, reviewer: setup.carla });
       await expect(page.locator('[data-control-picker]')).toContainText('TDA-06');
       await shot("Create the campaign and check owners", "Bruno selects TDA-06 from the new baseline, the period and Carla as reviewer. The campaign creates the assessment assigned to Diego.");
-      await button('Create Campaign').click();
+      await button('Create campaign').click();
       await expect(page).toHaveURL(/\/campaigns\/[\w-]+\/(\?.*)?$/);
       await page.locator('tbody a').filter({ hasText: 'TDA-06' }).click();
       const assessmentURL = page.url();
       await page.goto(setup.campaignCreate);
       await fields({name:`Duplicate ${setup.run}`,starts_on:setup.today,due_date:setup.due,reviewer:setup.carla});
-      await button('Create Campaign').click();
+      await button('Create campaign').click();
       await expect(page.locator('.error-summary,.ui-alert-danger').first()).toContainText('already open');
       await shot('Exception: duplicate campaign for a control in progress rejected');
       await page.goto(assessmentURL);
@@ -156,7 +156,7 @@ async function ssdp() {
       await expect(page.locator('.ui-alert-warning')).toContainText('not expired');
       await shot('Exception: expired evidence blocks submission');
       await fields({risks:[]});
-      await page.getByText('Add Evidence',{exact:true}).click();
+      await page.getByText('Add evidence',{exact:true}).click();
       await fields({'evidence-title':'Current SSDP sample'});
       await file('evidence-file','FICTITIOUS: current sample of the ten releases.');
       await button('Save and submit').click();
@@ -207,7 +207,7 @@ async function ssdp() {
       await expect(page.locator('[data-control-picker]')).toContainText('TDA-06');
       await fields({ due_date: setup.due });
       await shot("Open the reassessment from the finding", "Bruno creates another campaign for TDA-06 in the current baseline. Earlier evidence and results remain in history.");
-      await button('Create Campaign').click();
+      await button('Create campaign').click();
       await expect(page).toHaveURL(/\/campaigns\/[\w-]+\/(\?.*)?$/);
       const campaignURL = page.url();
       await page.locator('tbody a').filter({ hasText: 'TDA-06' }).click();
@@ -225,7 +225,7 @@ async function ssdp() {
       await expect(link('Perform assessment')).toHaveCount(0);await shot('New compliant assessment approved; earlier result preserved');
       state.assessments.push(page.url().split('?')[0].split('/').at(-2));
       await page.goto(campaignURL);
-      await link('Export Results').click();
+      await link('Export results').click();
       await fields({ format: 'BOTH' });
       await shot("Request the campaign PDF and CSV", "Carla uses Export Results, selects both formats and queues file generation.");
       await button('Save').click();
@@ -253,7 +253,7 @@ async function externalAudit() {
       await page.reload();
       await fields({ title: 'Demo account list', direction: 'RESPONSE' });
       await file('file', 'FICTITIOUS DATA: ten accounts with current authorizations.');
-      await button('Register Document').click();
+      await button('Register document').click();
       await a11y('diligence');
       await fields({ response_text: 'We provide the list of accounts and current authorizations, as in the registered document.' });
       await shot("Prepare a response with supporting documents", "Diego attaches a fictitious document, drafts the response and submits it to the second line.");
@@ -286,7 +286,7 @@ async function externalAudit() {
       await expect(page).toHaveURL(/\/findings\/[\w-]+\/(\?.*)?$/);
       const externalFindingURL = page.url();
       await fields({ risks: setup.risk });
-      await button('Register Triage').click();
+      await button('Register triage').click();
       await as('diego');
       await page.goto(externalFindingURL);
       await link('Add action').click();
@@ -304,7 +304,7 @@ async function externalAudit() {
       await button('Approve reply').click();
       await fields({ delivery_reference: 'PROTO-DEMO-FND-001' });
       await shot("Review the response and record the filing reference", "Carla approves the response and records the simulated external submission. The submission does not complete the corrective action.");
-      await button('Register Upload').click();
+      await button('Register upload').click();
       await page.goto(auditURL);
       await expect(button('Close audit')).toBeEnabled();
       await shot("Check the administrative closure requirements", "Carla checks the report, closed diligence and submitted response. The corrective action remains open.");
@@ -314,7 +314,7 @@ async function externalAudit() {
       await shot("Track the correction after closing the audit", "The audit is administratively closed. The open action remains visible and requires its own proof of execution.");
       await as('hugo');
       await page.goto(diligenceURL);
-      await expect(button('Register Document')).toHaveCount(0);
+      await expect(button('Register document')).toHaveCount(0);
       await expect(button('Approve reply')).toHaveCount(0);
 
 state.auditURL=auditURL; state.externalFindingURL=externalFindingURL;
@@ -378,7 +378,7 @@ async function prepareRiskAndPlanning() {
   expect(tda,JSON.stringify(rows)).toBeTruthy(); setup.control=tda.id;
   await page.goto(`/manage/management/compliance/program-controls/${setup.control}/edit/`);
   await fields({execution_mode:'LOCAL',implementation_guidance:'The unit performs and demonstrates the security review of the ten SSDP releases.'});
-  await button('Save Configuration').click();await shot('TDA-06 configured for local execution before activation');
+  await button('Save configuration').click();await shot('TDA-06 configured for local execution before activation');
   // A revised plan must reconsider inherited proposals and solution choices.
   // Keep these gates: resolving them is part of elaboration, not fixture bypass.
   await page.goto(planningURL('actions'));
@@ -483,7 +483,7 @@ async function mitigation() {
   const form=page.locator('form').filter({has:page.locator('[name=action][value=task]')});
   const title=`Review ten releases ${setup.run}`;
   await fields({title,description:'Apply the checklist and security approval.',assignee:setup.diego,due_date:setup.due},form);
-  await submitAndWait(form.getByRole('button',{name:'Create Action',exact:true})); await shot('Mitigation created and assigned to the executor'); const taskURL=await link(title).getAttribute('href');
+  await submitAndWait(form.getByRole('button',{name:'Create action',exact:true})); await shot('Mitigation created and assigned to the executor'); const taskURL=await link(title).getAttribute('href');
   await as('diego'); await page.goto(taskURL); await button('Start/resume').click();
   await expect(page.locator('.ui-alert-danger,.ui-alert-warning').first()).toContainText('external decision'); await shot('Exception: new mitigation invalidates the earlier decision');
   await as('bruno'); await externalDecision(`DEC-${setup.run}-CURRENT`);

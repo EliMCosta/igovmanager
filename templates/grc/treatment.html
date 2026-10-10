@@ -30,7 +30,7 @@
   <details>
     <summary>{% translate "Add mitigation action" %}</summary>
     {% if referral_pending %}<p class="ui-alert ui-alert-warning">{% translate "A referral is awaiting the external decision: adding or changing a mitigation action changes the treatment, and the treatment will need to be sent again." %}</p>{% endif %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% translate "Create Action" %}</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="task">{% include "management/_form_fields.html" with form=task_form %}<button class="ui-button ui-button-primary">{% translate "Create action" %}</button></form>
   </details>
   {% endif %}
 </section>

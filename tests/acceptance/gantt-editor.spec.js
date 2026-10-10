@@ -170,7 +170,7 @@ for (const scale of ["Day", "Week", "Month"]) {
 test("creation, edits, links, review, and network failure preserve the draft", async ({ page }) => {
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   await setup(page);
-  await page.getByRole("button", { name: "New Task", exact: true }).click();
+  await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("New graphical task");
   await page.getByRole("button", { name: "Add to draft", exact: true }).click();
   await expect(page.locator("[data-gantt-selection]")).toContainText("New graphical task");
@@ -266,7 +266,7 @@ test("integrated Gantt saves a real batch and preserves scale and selection", as
   await page.locator("[data-gantt-scale]").selectOption("Month");
   await select(page, fixture.first);
   await page.keyboard.press("Alt+ArrowRight");
-  await page.getByRole("button", { name: "New Task", exact: true }).click();
+  await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Task created in Gantt");
   await page.getByRole("button", { name: "Add to draft", exact: true }).click();
   await page.getByRole("button", { name: "Review and apply", exact: true }).click();
@@ -388,7 +388,7 @@ test("integrated graphical batches save typed relationships and restore multisel
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   await page.goto(`${baseURL}/manage/portfolio/projects/${fixture.project}/views/gantt/`);
   await page.getByRole("button", { name: "Edit Gantt", exact: true }).click();
-  await page.getByRole("button", { name: "New Task", exact: true }).click();
+  await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Target of several sources");
   await page.getByRole("button", { name: "Add to draft", exact: true }).click();
   const destination = await page.locator(".bar-wrapper.is-active").getAttribute("data-id");

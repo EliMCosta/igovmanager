@@ -500,7 +500,7 @@ def _personal_task_candidates(
                     type_label=(
                         gettext("Internal action")
                         if item.finding.assessment_id
-                        else gettext("External Action")
+                        else gettext("External action")
                     ),
                 )
             )
@@ -759,7 +759,7 @@ def _workflow_task_candidates(
     ).distinct()
     for item in changes:
         if item.status == ChangeStatus.ASSESSED and item.decision_reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Decide Change"), 1
+            group, state, urgency = "review", gettext("Decide change"), 1
         elif item.status == ChangeStatus.ASSESSED:
             group, state, urgency = (
                 "follow",
@@ -806,7 +806,7 @@ def _workflow_task_candidates(
     )
     for item in plans:
         if item.status == ContinuityPlanStatus.REVIEW and item.reviewer_id == user.pk:
-            group, state, urgency = "review", gettext("Review Plan"), 1
+            group, state, urgency = "review", gettext("Review plan"), 1
         elif item.status == ContinuityPlanStatus.REVIEW:
             group, state, urgency = (
                 "follow",

@@ -695,7 +695,7 @@ urlpatterns = [
         name="grc-profile-edit",
         item="risks",
         local_item="risk-reports",
-        label=gettext_lazy("Configure Report Template"),
+        label=gettext_lazy("Configure report template"),
     ),
     nav_path(
         "management/risks/program/",
@@ -755,7 +755,7 @@ urlpatterns = [
         name="grc-report-create",
         item="risks",
         local_item="risk-reports",
-        label=gettext_lazy("Prepare Report"),
+        label=gettext_lazy("Prepare report"),
     ),
     nav_path(
         "management/grc-reports/<uuid:pk>/",
@@ -771,7 +771,7 @@ urlpatterns = [
         name="grc-report-edit",
         item="risks",
         local_item="risk-reports",
-        label=gettext_lazy("Edit Report"),
+        label=gettext_lazy("Edit report"),
     ),
     nav_path(
         "management/grc-reports/<uuid:pk>/file/<str:format>/",
@@ -954,7 +954,7 @@ urlpatterns = [
         work_views.task_create,
         name="task-create",
         item="tasks",
-        label=gettext_lazy("New Task"),
+        label=gettext_lazy("New task"),
     ),
     nav_path(
         "tasks/assignees/", work_views.task_assignee_options, name="task-assignee-options", item="tasks"
@@ -980,7 +980,7 @@ urlpatterns = [
         work_views.task_edit,
         name="task-edit",
         item="tasks",
-        label=gettext_lazy("Edit Task"),
+        label=gettext_lazy("Edit task"),
     ),
     nav_path(
         "tasks/<uuid:pk>/transition/<str:action>/",
@@ -1082,7 +1082,7 @@ urlpatterns = [
         work_views.project_create,
         name="project-create",
         item="projects",
-        label=gettext_lazy("New Project"),
+        label=gettext_lazy("New project"),
     ),
     nav_path(
         "portfolio/projects/<uuid:pk>/",
@@ -1104,7 +1104,7 @@ urlpatterns = [
         work_views.task_create,
         name="project-task-create",
         item="projects",
-        label=gettext_lazy("New Task"),
+        label=gettext_lazy("New task"),
     ),
     nav_path(
         "portfolio/projects/<uuid:pk>/transition/<str:action>/",
@@ -1329,14 +1329,14 @@ urlpatterns = [
         publications.page_edit,
         name="page-create",
         item="pages",
-        label=gettext_lazy("New Page"),
+        label=gettext_lazy("New page"),
     ),
     nav_path(
         "operation/pages/<uuid:pk>/",
         publications.page_edit,
         name="page-edit",
         item="pages",
-        label=gettext_lazy("Edit Page"),
+        label=gettext_lazy("Edit page"),
     ),
     nav_path(
         "portfolio/suppliers/",
@@ -1406,7 +1406,7 @@ urlpatterns = [
         contracts.contract_edit,
         name="contract-edit",
         item="contracts",
-        label=gettext_lazy("Edit Contract"),
+        label=gettext_lazy("Edit contract"),
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Contract"),
@@ -1670,7 +1670,7 @@ urlpatterns = [
         planning.planning_cycle_edit,
         name="planning-cycle-create",
         item="planning",
-        label=gettext_lazy("New Cycle"),
+        label=gettext_lazy("New cycle"),
         local_item="planning-cycles",
     ),
     nav_path(
@@ -1688,7 +1688,7 @@ urlpatterns = [
         planning.planning_cycle_edit,
         name="planning-cycle-edit",
         item="planning",
-        label=gettext_lazy("Edit Cycle"),
+        label=gettext_lazy("Edit cycle"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -1752,7 +1752,7 @@ urlpatterns = [
         planning.planning_foundation_edit,
         name="planning-foundation-edit",
         item="planning",
-        label=gettext_lazy("Edit Common Base"),
+        label=gettext_lazy("Edit common base"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -1800,7 +1800,7 @@ urlpatterns = [
         planning.planning_content_edit,
         name="planning-content-edit",
         item="planning",
-        label=gettext_lazy("Edit Content"),
+        label=gettext_lazy("Edit content"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -1901,7 +1901,7 @@ urlpatterns = [
         planning.planning_need_edit,
         name="planning-need-create",
         item="planning",
-        label=gettext_lazy("New Need"),
+        label=gettext_lazy("New need"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -1917,7 +1917,7 @@ urlpatterns = [
         planning.planning_need_edit,
         name="planning-need-edit",
         item="planning",
-        label=gettext_lazy("Edit Need"),
+        label=gettext_lazy("Edit need"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -1949,7 +1949,7 @@ urlpatterns = [
         planning.planning_need_alignment_edit,
         name="planning-need-alignment-edit",
         item="planning",
-        label=gettext_lazy("Edit Need Link to Organizational Objective"),
+        label=gettext_lazy("Edit need link to organizational objective"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -2190,7 +2190,7 @@ urlpatterns = [
         planning.planning_monitoring_update,
         name="planning-monitoring-update-create",
         item="planning",
-        label=gettext_lazy("New Update"),
+        label=gettext_lazy("New update"),
         local_item="planning-cycles",
         context_parents=(
             BreadcrumbSpec(
@@ -2357,7 +2357,7 @@ urlpatterns = [
         strategy.governance_profile_edit,
         name="governance-profile-edit",
         item="organization",
-        label=gettext_lazy("Edit Organization Profile"),
+        label=gettext_lazy("Edit organization profile"),
     ),
     nav_path(
         "governance/organization/bodies/create/",
@@ -2406,7 +2406,7 @@ urlpatterns = [
         documents.guiding_document_edit,
         name="guiding-document-edit",
         item="guiding_documents",
-        label=gettext_lazy("Edit Document"),
+        label=gettext_lazy("Edit document"),
     ),
     nav_path(
         "governance/guiding-documents/<uuid:document_pk>/revisions/create/",
@@ -2463,21 +2463,21 @@ urlpatterns = [
         documents.institutional_objective_version_edit,
         name="institutional-objective-create",
         item="guiding_documents",
-        label=gettext_lazy("New Strategic Organizational Goal"),
+        label=gettext_lazy("New strategic organizational goal"),
     ),
     nav_path(
         "governance/guiding-documents/revisions/<uuid:revision_pk>/institutional-objectives/<uuid:pk>/edit/",
         documents.institutional_objective_version_edit,
         name="institutional-objective-edit",
         item="guiding_documents",
-        label=gettext_lazy("Edit Organizational Strategic Goal"),
+        label=gettext_lazy("Edit organizational strategic goal"),
     ),
     nav_path(
         "governance/guiding-documents/institutional-objectives/<uuid:pk>/delete/",
         documents.institutional_objective_version_delete,
         name="institutional-objective-delete",
         item="guiding_documents",
-        label=gettext_lazy("Delete Organizational Strategic Goal"),
+        label=gettext_lazy("Delete organizational strategic goal"),
     ),
     nav_path(
         "governance/guiding-documents/revisions/<uuid:revision_pk>/themes/create/",
@@ -2549,7 +2549,7 @@ urlpatterns = [
         risks.risk_edit,
         name="risk-edit",
         item="risks",
-        label=gettext_lazy("Edit Risk"),
+        label=gettext_lazy("Edit risk"),
     ),
     nav_path(
         "management/risks/policies/",
@@ -2574,7 +2574,7 @@ urlpatterns = [
         name="risk-policy-edit",
         item="risks",
         local_item="risk-policies",
-        label=gettext_lazy("Edit Policy"),
+        label=gettext_lazy("Edit policy"),
     ),
     nav_path(
         "management/risks/policies/<uuid:pk>/approve/",
@@ -2684,7 +2684,7 @@ urlpatterns = [
         changes.change_edit,
         name="change-create",
         item="changes",
-        label=gettext_lazy("New Change Assessment"),
+        label=gettext_lazy("New change assessment"),
     ),
     nav_path(
         "management/changes/<uuid:pk>/",
@@ -2699,7 +2699,7 @@ urlpatterns = [
         changes.change_edit,
         name="change-edit",
         item="changes",
-        label=gettext_lazy("Edit Change"),
+        label=gettext_lazy("Edit change"),
     ),
     nav_path(
         "management/changes/<uuid:pk>/assess/", changes.change_assess, name="change-assess", item="changes"
@@ -2994,7 +2994,7 @@ urlpatterns = [
         supplier_evaluations.supplier_evaluation_edit,
         name="supplier-evaluation-edit",
         item="supplier-performance",
-        label=gettext_lazy("Edit Evaluation"),
+        label=gettext_lazy("Edit evaluation"),
     ),
     nav_path(
         "management/suppliers/assessments/<uuid:pk>/submit/",
@@ -3037,7 +3037,7 @@ urlpatterns = [
         settings.unit_edit,
         name="unit-create",
         item="settings-units",
-        label=gettext_lazy("New Unit"),
+        label=gettext_lazy("New unit"),
     ),
     nav_path(
         "settings/units/<uuid:pk>/edit/",
@@ -3124,7 +3124,7 @@ urlpatterns = [
         settings.responsible_edit,
         name="responsible-edit",
         item="settings-users",
-        label=gettext_lazy("Edit User"),
+        label=gettext_lazy("Edit user"),
     ),
     nav_path(
         "settings/roles/",
@@ -3208,7 +3208,7 @@ urlpatterns = [
         settings.role_assignment_edit,
         name="role-assignment-edit",
         item="settings-users",
-        label=gettext_lazy("Edit role Assignment"),
+        label=gettext_lazy("Edit role assignment"),
     ),
     nav_path(
         "settings/assignments/<uuid:pk>/remove/",
@@ -3277,7 +3277,7 @@ urlpatterns = [
         settings.reference_value_edit,
         name="reference-value-edit",
         item="reference-values",
-        label=gettext_lazy("Edit Selection Value"),
+        label=gettext_lazy("Edit selection value"),
     ),
     nav_path(
         "operation/exports/",
@@ -3323,7 +3323,7 @@ urlpatterns = [
         topology.topology_inventory_list,
         name="topology-inventory-list",
         item="topology",
-        label=gettext_lazy("Topology Inventory"),
+        label=gettext_lazy("Topology inventory"),
         list_destination=True,
     ),
     nav_path(
@@ -3351,7 +3351,7 @@ urlpatterns = [
         topology.topology_node_scope,
         name="topology-node-scope",
         item="topology",
-        label=gettext_lazy("Set Unit"),
+        label=gettext_lazy("Set unit"),
         label_source="title",
     ),
     nav_path(
@@ -3359,7 +3359,7 @@ urlpatterns = [
         topology.edge_edit,
         name="edge-create",
         item="topology",
-        label=gettext_lazy("New Relationship"),
+        label=gettext_lazy("New relationship"),
         label_source="title",
     ),
     nav_path(
@@ -3367,7 +3367,7 @@ urlpatterns = [
         topology.edge_edit,
         name="edge-edit",
         item="topology",
-        label=gettext_lazy("Edit Relationship"),
+        label=gettext_lazy("Edit relationship"),
         label_source="title",
     ),
     nav_path(
@@ -3476,7 +3476,7 @@ urlpatterns = [
         compliance_catalog_views.import_upload,
         name="scf-import-upload",
         item="imports",
-        label=gettext_lazy("Import SCF Catalog"),
+        label=gettext_lazy("Import SCF catalog"),
         label_source="title",
     ),
     nav_path(
@@ -3522,7 +3522,7 @@ urlpatterns = [
         integrations.integration_edit,
         name="integration-edit",
         item="integrations",
-        label=gettext_lazy("Edit Integration"),
+        label=gettext_lazy("Edit integration"),
     ),
     nav_path(
         "settings/integrations/glpi/<uuid:pk>/test/",
@@ -3650,7 +3650,7 @@ urlpatterns += [
         {"kind": "configuration-item"},
         name="configuration-item-detail",
         item="configuration-items",
-        label=gettext_lazy("Configuration Item"),
+        label=gettext_lazy("Configuration item"),
         label_source="record.name",
     ),
     nav_path(

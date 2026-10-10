@@ -89,7 +89,7 @@ class VersionTarget(models.Model):
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        verbose_name=gettext_lazy("Configuration Item"),
+        verbose_name=gettext_lazy("Configuration item"),
     )
     technical_document = models.ForeignKey(
         TechnicalDocument,
@@ -179,9 +179,9 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         verbose_name=gettext_lazy("Guiding revision"),
     )
     file = models.FileField(
-        upload_to=artifact_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV File")
+        upload_to=artifact_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV file")
     )
-    url = models.URLField(gettext_lazy("Artefact Link"), blank=True)
+    url = models.URLField(gettext_lazy("Artefact link"), blank=True)
     original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
     sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
     size = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Size"))
@@ -396,7 +396,7 @@ class Release(ValidatedRecord):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
     )
     justification = models.TextField(gettext_lazy("Reason"))
-    notes = models.TextField(gettext_lazy("Release Notes"), blank=True)
+    notes = models.TextField(gettext_lazy("Release notes"), blank=True)
     acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"))
     communication = models.TextField(gettext_lazy("Communication plan"))
     deployment_plan = models.TextField(gettext_lazy("Implementation plan"))
@@ -517,7 +517,7 @@ class ReleaseStage(ValidatedRecord):
         BLOCKED = "BLOCKED", gettext_lazy("Blocked")
         RUNNING = "RUNNING", gettext_lazy("Running")
         VERIFYING = "VERIFYING", gettext_lazy("Awaiting confirmation")
-        DEPLOYED = "DEPLOYED", gettext_lazy("Implanted — Waits Accepted")
+        DEPLOYED = "DEPLOYED", gettext_lazy("Implanted — Waits accepted")
         ACCEPTED = "ACCEPTED", gettext_lazy("Available")
         FAILED = "FAILED", gettext_lazy("Failed")
         ROLLED_BACK = "ROLLED_BACK", gettext_lazy("Reverted")

@@ -15,7 +15,7 @@ class VersionProject(ValidatedRecord):
         "governance.ItemVersion",
         on_delete=models.PROTECT,
         related_name="project_links",
-        verbose_name=gettext_lazy("GLPI Version"),
+        verbose_name=gettext_lazy("GLPI version"),
     )
     project = models.ForeignKey(
         "work.Project",

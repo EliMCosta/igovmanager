@@ -100,7 +100,7 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     evidence_page = without_analysis_html(
         client.get(institutional_url(reverse("compliance:evidence-list"))).content.decode()
     )
-    assert "Add Evidence" in evidence_page
+    assert "Add evidence" in evidence_page
     assert "This is the evidence inventory" in evidence_page
     assert reverse("compliance:assessment-detail", args=[assessment.pk]) in evidence_page
 

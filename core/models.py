@@ -133,7 +133,7 @@ class Role(models.TextChoices):
     ADMIN = "ADMIN", gettext_lazy("Administrator")
     GOVERNANCE_MANAGER = "GOVERNANCE_MANAGER", gettext_lazy("Governance manager")
     COMPLIANCE_MANAGER = "COMPLIANCE_MANAGER", gettext_lazy("Compliance manager")
-    SERVICE_ARCHITECT = "SERVICE_ARCHITECT", gettext_lazy("Service Architect")
+    SERVICE_ARCHITECT = "SERVICE_ARCHITECT", gettext_lazy("Service architect")
     CONTRACT_MANAGER = "CONTRACT_MANAGER", gettext_lazy("Contract manager")
     CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", gettext_lazy("Contract reviewer")
     PROJECT_MANAGER = "PROJECT_MANAGER", gettext_lazy("Project manager")
@@ -158,16 +158,16 @@ class CapabilityCategory(models.TextChoices):
 class CapabilityCode(models.TextChoices):
     ARCHITECTURE_MANAGE = "governance.architecture.manage", gettext_lazy("Maintain enterprise architecture")
     ARCHITECTURE_REVIEW = "governance.architecture.review", gettext_lazy("Validate enterprise architecture")
-    PRODUCTS_MANAGE = "portfolio.products.manage", gettext_lazy("Manage Products")
+    PRODUCTS_MANAGE = "portfolio.products.manage", gettext_lazy("Manage products")
     APPLICATIONS_MANAGE = "portfolio.applications.manage", gettext_lazy("Manage applications")
     CONFIGURATION_ITEMS_MANAGE = (
         "portfolio.configuration_items.manage",
         gettext_lazy("Manage configuration items"),
     )
-    SERVICES_MANAGE = "portfolio.services.manage", gettext_lazy("Manage Services")
+    SERVICES_MANAGE = "portfolio.services.manage", gettext_lazy("Manage services")
     PROCESSES_MANAGE = "portfolio.processes.manage", gettext_lazy("Manage processes")
     PROCESSES_REVIEW = "portfolio.processes.review", gettext_lazy("Review process models and outcomes")
-    PROJECTS_MANAGE = "portfolio.projects.manage", gettext_lazy("Manage Projects")
+    PROJECTS_MANAGE = "portfolio.projects.manage", gettext_lazy("Manage projects")
     PROGRAMS_MANAGE = "portfolio.programs.manage", gettext_lazy("Manage project programs")
     MANAGEMENT_PORTFOLIOS_MANAGE = (
         "portfolio.management_portfolios.manage",
@@ -175,15 +175,15 @@ class CapabilityCode(models.TextChoices):
     )
     TASKS_MANAGE = "management.tasks.manage", gettext_lazy("Manage tasks")
     TOPOLOGY_MANAGE = "portfolio.topology.manage", gettext_lazy("Manage topology")
-    SUPPLIERS_MANAGE = "contracts.suppliers.manage", gettext_lazy("Manage Suppliers")
+    SUPPLIERS_MANAGE = "contracts.suppliers.manage", gettext_lazy("Manage suppliers")
     CONTRACTS_MANAGE = "contracts.records.manage", gettext_lazy("Manage contracts")
     CONTRACTS_INSPECT = "contracts.inspection.manage", gettext_lazy("Supervise contracts")
     CONTRACTS_INSPECT_REVIEW = "contracts.inspection.review", gettext_lazy("Review monitoring records")
     GOVERNANCE_MANAGE = "governance.strategy.manage", gettext_lazy("Managing strategy and governance")
     PLANNING_MANAGE = "governance.planning.manage", gettext_lazy("Elaborate ICT planning")
     PLANNING_CONTRIBUTE = "governance.planning.contribute", gettext_lazy("Contribute to ICT planning")
-    PLANNING_APPROVE = "governance.planning.approve", gettext_lazy("Approving ICT Planning")
-    PLANNING_MONITOR = "governance.planning.monitor", gettext_lazy("Monitor ICT Planning")
+    PLANNING_APPROVE = "governance.planning.approve", gettext_lazy("Approving ICT planning")
+    PLANNING_MONITOR = "governance.planning.monitor", gettext_lazy("Monitor ICT planning")
     GUIDING_DOCUMENTS_MANAGE = (
         "governance.guiding_documents.manage",
         gettext_lazy("Manage guiding documents"),
@@ -192,12 +192,12 @@ class CapabilityCode(models.TextChoices):
         "governance.guiding_documents.review",
         gettext_lazy("Review guiding documents"),
     )
-    INDICATORS_MANAGE = "governance.indicators.manage", gettext_lazy("Manage Indicators")
+    INDICATORS_MANAGE = "governance.indicators.manage", gettext_lazy("Manage indicators")
     INDICATORS_REVIEW = "governance.indicators.review", gettext_lazy("Review indicators")
     CHANGES_MANAGE = "governance.changes.manage", gettext_lazy("Manage changes")
     CHANGES_REVIEW = "governance.changes.review", gettext_lazy("Review changes")
     CONTINUITY_MANAGE = "governance.continuity.manage", gettext_lazy("Manage continuity")
-    CONTINUITY_REVIEW = "governance.continuity.review", gettext_lazy("Review Continuity")
+    CONTINUITY_REVIEW = "governance.continuity.review", gettext_lazy("Review continuity")
     SUPPLIER_EVALUATIONS_MANAGE = (
         "governance.supplier-evaluations.manage",
         gettext_lazy("Manage supplier reviews"),
@@ -260,7 +260,7 @@ class CapabilityCode(models.TextChoices):
     JOBS_VIEW = "operation.jobs.view", gettext_lazy("Consult processing queue")
     JOBS_RETRY = "operation.jobs.retry", gettext_lazy("Repeat jobs with error")
     AUDIT_VIEW = "operation.audit.view", gettext_lazy("Consult audit trail")
-    SYNCED_DATA_VIEW = "operation.synced-data.view", gettext_lazy("View Synchronized Data")
+    SYNCED_DATA_VIEW = "operation.synced-data.view", gettext_lazy("View synchronized data")
     SYNCED_DATA_MANAGE = "operation.synced-data.manage", gettext_lazy("Operate synchronized data")
     SETTINGS_UNITS_MANAGE = "settings.units.manage", gettext_lazy("Manage organizational units")
     SETTINGS_REFERENCE_DATA_MANAGE = (
@@ -268,8 +268,8 @@ class CapabilityCode(models.TextChoices):
         gettext_lazy("Manage auxiliary lists"),
     )
     SETTINGS_FLOWS_MANAGE = "settings.flows.manage", gettext_lazy("Manage configurable flows")
-    SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", gettext_lazy("See Integrations")
-    SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", gettext_lazy("Manage Integrations")
+    SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", gettext_lazy("See integrations")
+    SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", gettext_lazy("Manage integrations")
     SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", gettext_lazy("View permissions catalog")
     SETTINGS_ACCESS_ROLES_MANAGE = (
         "settings.access-roles.manage",
@@ -280,7 +280,7 @@ class CapabilityCode(models.TextChoices):
         gettext_lazy("Administer role assignments"),
     )
     SETTINGS_SOD_MANAGE = "settings.sod.manage", gettext_lazy("Administer segregation matrix")
-    SETTINGS_USERS_MANAGE = "settings.users.manage", gettext_lazy("Administer Users")
+    SETTINGS_USERS_MANAGE = "settings.users.manage", gettext_lazy("Administer users")
 
 
 CAPABILITY_METADATA = {
@@ -572,11 +572,11 @@ CAPABILITY_METADATA.update(
         ),
         "governance.release_reversals.manage": (
             CapabilityCategory.GOVERNANCE,
-            gettext_lazy("Revert Releases"),
+            gettext_lazy("Revert releases"),
         ),
         "operation.release_executors.manage": (
             CapabilityCategory.OPERATION,
-            gettext_lazy("Configure Release Executors"),
+            gettext_lazy("Configure release executors"),
         ),
     }
 )
@@ -918,7 +918,7 @@ class RoleAssignment(TimeStampedUUIDModel):
         other_assignments = type(self).objects.filter(user_id=self.user_id).exclude(pk=self.pk)
         role_id = self.role_id or ""
         if role_id == Role.ADMIN and self.unit_id is not None:
-            raise ValidationError({"unit": gettext("The Administrator role is only global.")})
+            raise ValidationError({"unit": gettext("The administrator role is only global.")})
         from .sod import assignment_conflicts
 
         existing_role_ids = set(other_assignments.filter(role__active=True).values_list("role_id", flat=True))

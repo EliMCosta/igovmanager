@@ -17,27 +17,27 @@
 <p>{% translate "Justification of cancellation:" %} {{ sprint.cancellation_reason }}</p>
 {% endif %}
 {% if scrum_editable %}
-{% if sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit Sprint" %}</a><form class="mt-4" method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}">{% if active_sprint %}<button class="ui-button ui-button-primary" disabled aria-describedby="sprint-start-blocked">{% translate "Start Sprint" %}</button>
-<p class="ui-help" id="sprint-start-blocked">{% translate "Close or cancel the active Sprint before starting this one:" %} <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' active_sprint.pk %}{% endscope_link %}">{{ active_sprint.title }}</a>
+{% if sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit sprint" %}</a><form class="mt-4" method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}">{% if active_sprint %}<button class="ui-button ui-button-primary" disabled aria-describedby="sprint-start-blocked">{% translate "Start sprint" %}</button>
+<p class="ui-help" id="sprint-start-blocked">{% translate "Close or cancel the active sprint before starting this one:" %} <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' active_sprint.pk %}{% endscope_link %}">{{ active_sprint.title }}</a>
 </p>
-{% else %}<button class="ui-button ui-button-primary" name="operation" value="start">{% translate "Start Sprint" %}</button>{% endif %}</form>{% endif %}
+{% else %}<button class="ui-button ui-button-primary" name="operation" value="start">{% translate "Start sprint" %}</button>{% endif %}</form>{% endif %}
 {% if sprint.state == 'ACTIVE' %}
 <details class="mt-4">
-  <summary>{% translate "Close Sprint" %}</summary>
+  <summary>{% translate "Close sprint" %}</summary>
   <p>{% translate "Current result:" %} {% blocktranslate count count=done_count %}{{ count }} completed item{% plural %}{{ count }} completed items{% endblocktranslate %} · {% blocktranslate count count=pending_count %}{{ count }} pending item{% plural %}{{ count }} pending items{% endblocktranslate %}. {% translate "Pending items return to the backlog in their current order. No task is completed automatically." %}</p>
   <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><button class="ui-button ui-button-primary" name="operation" value="close">{% translate "Confirm closing" %}</button></form>
 </details>
 {% endif %}
 {% if sprint.state == 'ACTIVE' or sprint.state == 'PLANNED' %}
 <details class="mt-4">
-  <summary>{% translate "Cancel Sprint" %}</summary>
+  <summary>{% translate "Cancel sprint" %}</summary>
   <p>{% translate "Pending items will return to Backlog. History will be preserved." %}</p>
   <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><label for="cancel-reason">{% translate "Justification of the cancellation" %}</label><textarea class="ui-input" id="cancel-reason" name="justification" required></textarea><button class="ui-button ui-button-destructive mt-2" name="operation" value="cancel">{% translate "Confirm cancellation" %}</button></form>
 </details>
 {% endif %}{% endif %}</section>
 {% include "management/_sprint_report.html" %}
-<h2>{% translate "Sprint Backlog" %}</h2>
-{% if scrum_editable %}{% if sprint.state == 'ACTIVE' or sprint.state == 'PLANNED' %}<form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="panel mb-4">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><label for="allocate-item">{% translate "Backlog Item" %}</label><select class="ui-select" id="allocate-item" name="item" required><option value="">{% translate "Select" %}</option>{% for choice in available_items %}<option value="{{ choice.pk }}">{{ choice.title }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2" name="operation" value="allocate">{% translate "Select to sprint" %}</button></form>{% endif %}{% endif %}
+<h2>{% translate "Sprint backlog" %}</h2>
+{% if scrum_editable %}{% if sprint.state == 'ACTIVE' or sprint.state == 'PLANNED' %}<form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="panel mb-4">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><label for="allocate-item">{% translate "Backlog item" %}</label><select class="ui-select" id="allocate-item" name="item" required><option value="">{% translate "Select" %}</option>{% for choice in available_items %}<option value="{{ choice.pk }}">{{ choice.title }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2" name="operation" value="allocate">{% translate "Select to sprint" %}</button></form>{% endif %}{% endif %}
 {% for entry in entries %}
 <article class="panel mb-4" aria-label="{% if entry.allocated %}{{ entry.item.title }}{% else %}{{ entry.result.title }}{% endif %}">
 {% if entry.allocated %}
@@ -57,19 +57,19 @@
 <p>
   {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ task.display_title }}</a>{% endmodule_link %} · {{ task.get_status_display }}</p>
 {% endfor %}
-{% if scrum_editable %}<form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2 flex-wrap">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><input type="hidden" name="item" value="{{ entry.item_id }}">{% if entry.item.state == 'PENDING' %}<button class="ui-button ui-button-secondary" name="operation" value="complete">{% translate "Finish Item" %}</button>{% else %}<button class="ui-button ui-button-secondary" name="operation" value="reopen">{% translate "Reopen Item" %}</button>{% endif %}<button class="ui-button ui-button-secondary" name="operation" value="remove">{% translate "Remove from Sprint" %}</button></form>
-<form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><input type="hidden" name="item" value="{{ entry.item_id }}"><input type="hidden" name="operation" value="order_sprint"><button class="ui-button ui-button-secondary" name="direction" value="up" aria-label="{% blocktranslate with value0=entry.item.title %}Move {{ value0 }} up{% endblocktranslate %}">{% translate "Move Up" %}</button><button class="ui-button ui-button-secondary" name="direction" value="down" aria-label="{% blocktranslate with value0=entry.item.title %}Move {{ value0 }} down{% endblocktranslate %}">{% translate "Move Down" %}</button></form>{% endif %}
+{% if scrum_editable %}<form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2 flex-wrap">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><input type="hidden" name="item" value="{{ entry.item_id }}">{% if entry.item.state == 'PENDING' %}<button class="ui-button ui-button-secondary" name="operation" value="complete">{% translate "Finish item" %}</button>{% else %}<button class="ui-button ui-button-secondary" name="operation" value="reopen">{% translate "Reopen item" %}</button>{% endif %}<button class="ui-button ui-button-secondary" name="operation" value="remove">{% translate "Remove from sprint" %}</button></form>
+<form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}" class="flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}"><input type="hidden" name="item" value="{{ entry.item_id }}"><input type="hidden" name="operation" value="order_sprint"><button class="ui-button ui-button-secondary" name="direction" value="up" aria-label="{% blocktranslate with value0=entry.item.title %}Move {{ value0 }} up{% endblocktranslate %}">{% translate "Move up" %}</button><button class="ui-button ui-button-secondary" name="direction" value="down" aria-label="{% blocktranslate with value0=entry.item.title %}Move {{ value0 }} down{% endblocktranslate %}">{% translate "Move down" %}</button></form>{% endif %}
 {% else %}
 <h3 class="text-base">{{ entry.result.title }}</h3>
 <p>
-  {% if entry.result.outcome == 'DONE' %}{% translate "Completed" %}{% elif entry.result.outcome == 'REMOVED' %}{% translate "Removed from Sprint" %}{% else %}{% translate "Returned to Backlog" %}{% endif %}
+  {% if entry.result.outcome == 'DONE' %}{% translate "Completed" %}{% elif entry.result.outcome == 'REMOVED' %}{% translate "Removed from sprint" %}{% else %}{% translate "Returned to backlog" %}{% endif %}
 </p>
 <p class="preline">{{ entry.result.description }}</p>
 <p class="preline">{{ entry.result.acceptance_criteria }}</p>
 {% endif %}
 </article>
 {% empty %}
-<p class="panel">{% translate "No items on this Sprint." %}</p>
+<p class="panel">{% translate "No items on this sprint." %}</p>
 {% endfor %}
 {% else %}
 <section class="panel mb-4">
@@ -79,7 +79,7 @@
   <p class="preline">{{ item.description }}</p>
   <p class="preline">{{ item.acceptance_criteria }}</p>
 </section>
-<h2>{% translate "Linked Tasks" %}</h2>
+<h2>{% translate "Linked tasks" %}</h2>
 {% for task in visible_tasks %}
 <article class="panel mb-4">
   {% module_link "management:task-detail" %}<a href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}">{{ task.display_title }}</a>{% endmodule_link %} · {{ task.get_status_display }}
@@ -92,7 +92,7 @@
 <section class="panel">
   <p>{% translate "The task and its subtasks will be moved to “" %}{{ item.title }}{% translate "”, leaving its current parent task. Moving it to another parent task removes the task and its subtasks from this delivery." %}</p>
   <h3 class="text-base">{% translate "Move existing task to this delivery" %}</h3>
-  <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}"><label for="task-choice">{% translate "Task" %}</label><select class="ui-select" id="task-choice" name="task" required><option value="">{% translate "Select" %}</option>{% for task in available_tasks %}<option value="{{ task.pk }}">{{ task.display_title }} · {{ task.current_parent_title }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2" name="operation" value="link_task">{% translate "Move Task" %}</button></form>
+  <form method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="item" value="{{ item.pk }}"><label for="task-choice">{% translate "Task" %}</label><select class="ui-select" id="task-choice" name="task" required><option value="">{% translate "Select" %}</option>{% for task in available_tasks %}<option value="{{ task.pk }}">{{ task.display_title }} · {{ task.current_parent_title }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2" name="operation" value="link_task">{% translate "Move task" %}</button></form>
 {% module_link "management:project-task-create" hide %}
 <p class="mt-4">
   <a href="{% scope_link %}{% url 'management:project-task-create' project.pk %}?parent={{ item.delivery_id }}{% endscope_link %}">{% translate "Create task in this delivery" %}</a>.</p>

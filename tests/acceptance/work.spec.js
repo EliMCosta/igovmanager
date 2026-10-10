@@ -38,7 +38,7 @@ test("projects and tasks integrate navigation, filters, and work queues", async 
   response = await page.goto("/manage/portfolio/projects/");
   expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
-  await expect(page.getByRole("form", { name: "Filter Projects" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Filter projects" })).toBeVisible();
 
   response = await page.goto("/manage/pendencias/");
   expect(response.status()).toBe(404);
@@ -95,13 +95,13 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await expect(planningIssues.getByRole("link", { name: "Fix", exact: true })).toHaveAttribute(
     "href", /^\/manage\/management\/strategy\/(?:\?|$)/,
   );
-  await expect(page.getByRole("button", { name: "Start Project", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start project", exact: true })).toBeDisabled();
   await resetSession(page);
   await loginInEnglish(page, "bruno.governanca");
   const linkResponse = await page.goto(`/manage/management/planning/actions/${action.id}/projects/`);
   expect(linkResponse.status()).toBe(200);
   await page.locator('select[name="project"]').selectOption(projectId);
-  await page.getByRole("button", { name: "Link Project", exact: true }).click();
+  await page.getByRole("button", { name: "Link project", exact: true }).click();
   await expect(page.getByRole("link", { name: new RegExp(projectTitle) })).toBeVisible();
   await resetSession(page);
   await loginInEnglish(page, "operator.local");

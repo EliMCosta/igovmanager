@@ -3561,7 +3561,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
         if not pairs:
             return None
         return {
-            "role": gettext("The assignment violates the Separation of duties matrix."),
+            "role": gettext("The assignment violates the separation of duties matrix."),
             "users": [user.username],
             "pairs": [{"role_a": item.role_a_id, "role_b": item.role_b_id} for item in pairs],
         }

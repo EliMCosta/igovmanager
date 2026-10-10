@@ -25,7 +25,7 @@
   </form>
   {% if search_error %}<div class="ui-alert ui-alert-danger" role="alert">{{ search_error }}</div>{% endif %}
   <p class="catalog-meta">
-    <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}{% if query %} <a href="?">{% translate "Clear Search" %}</a>{% endif %}
+    <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}{% if query %} <a href="?">{% translate "Clear search" %}</a>{% endif %}
   </p>
   <div class="catalog-list catalog-comparison">
     {% for snapshot in snapshots %}
@@ -35,7 +35,7 @@
         <h2>{{ snapshot.payload.title }}</h2>
         <p>{{ snapshot.payload.summary|truncatewords:28 }}</p>
         <p>{% translate "Issuer:" %} {{ snapshot.payload.issuer }}</p>
-        <span class="card-link">{% translate "Consult Document" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span>
+        <span class="card-link">{% translate "Consult document" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span>
       </a>
     </div>
     {% empty %}

@@ -17,13 +17,13 @@
     {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-list' %}{% endscope_link %}">{% translate "Task pool policies" %}</a>{% endmodule_link %}{% endif %}
     </div>
     {% if can_export %}{% translate "Export tasks" as export_label %}{% include "management/_export_menu.html" with resource="TASKS" label=export_label %}{% endif %}
-    {% if can_create_task %}{% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-create' %}{% endscope_link %}">{% translate "New Task" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_create_task %}{% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-create' %}{% endscope_link %}">{% translate "New task" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<div class="task-metrics mb-4" aria-label="{% translate "Task Indicators" %}" data-work-metrics>
+<div class="task-metrics mb-4" aria-label="{% translate "Task indicators" %}" data-work-metrics>
   {% include "management/_stat_card.html" with label=_("Open tasks available to you") value=counters.open format="number" %}
   {% include "management/_stat_card.html" with label=_("Overdue") value=counters.overdue format="number" tone=counters.overdue|yesno:"attention," %}
   {% include "management/_stat_card.html" with label=_("Blocked") value=counters.blocked format="number" tone=counters.blocked|yesno:"attention," %}
@@ -143,8 +143,8 @@
   <span class="task-bulk-count" data-bulk-count aria-live="polite">{% translate "Select tasks in the table to act on several at once." %}</span>
   <label class="sr-only" for="task-bulk-action">{% translate "Bulk action" %}</label>
   <select class="ui-select" id="task-bulk-action" name="action" required><option value="">{% translate "Bulk action" %}</option>{% for value, label in bulk_actions %}<option value="{{ value }}"{% if value == bulk_retry.action %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  <label class="sr-only" for="task-bulk-assignee">{% translate "Owner (for Assign to)" %}</label>
-  <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for Assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == bulk_retry.assignee %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
+  <label class="sr-only" for="task-bulk-assignee">{% translate "Owner (for assign to)" %}</label>
+  <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == bulk_retry.assignee %} selected{% endif %}>{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
   <label class="sr-only" for="task-bulk-reason">{% translate "Reason (required to assign or cancel)" %}</label>
   <input class="ui-input" id="task-bulk-reason" name="justification" maxlength="500" value="{{ bulk_retry.justification }}" placeholder="{% translate "Reason (required to assign or cancel)" %}">
   <button class="ui-button ui-button-primary" type="submit">{% translate "Apply to selected" %}</button>

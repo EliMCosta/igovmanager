@@ -6,7 +6,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Settings" %}</span>
-    <h1 id="management-integration-list-heading">{% translate "GLPI Integrations" %}</h1>
+    <h1 id="management-integration-list-heading">{% translate "GLPI integrations" %}</h1>
     <p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p>
   </div>
   <div class="page-header-actions">
@@ -32,7 +32,7 @@
       <dd>{{ item.base_url }}</dd>
       <dt>{% translate "Direction" %}</dt>
       <dd>{{ item.get_direction_display }}</dd>
-      <dt>{% translate "Last Sync" %}</dt>
+      <dt>{% translate "Last sync" %}</dt>
       <dd>{{ item.last_sync_at|date:"SHORT_DATETIME_FORMAT"|default:_("Never") }}</dd>
     </dl>
     {% if item.last_error %}
@@ -41,7 +41,7 @@
     {% if item.latest_job %}
     <div class="integration-job mb-4">
       <div class="flex justify-between gap-2">
-        <strong>{% translate "Last execution" %}</strong>{% if can_view_synced_data %}{% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' item.latest_job.pk %}{% endscope_link %}">{% translate "View Work" %}</a>{% endmodule_link %}{% endif %}
+        <strong>{% translate "Last execution" %}</strong>{% if can_view_synced_data %}{% module_link "management:job-detail" %}<a href="{% scope_link %}{% url 'management:job-detail' item.latest_job.pk %}{% endscope_link %}">{% translate "View work" %}</a>{% endmodule_link %}{% endif %}
       </div>
       <p class="mb-1">
         <span class="ui-badge ui-tone-{{ item.latest_job.status|status_class }}">{{ item.latest_job.get_status_display }}</span> · {{ item.latest_job.updated_at|date:"SHORT_DATETIME_FORMAT" }}</p>
@@ -49,7 +49,7 @@
     {% endif %}
     {% if 'settings.integrations.execute' in global_capabilities %}
     <div class="flex gap-2 flex-wrap" data-action-menu="{% translate "Connection actions:" %} {{ item.name }}">
-      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% translate "Test Connection" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% translate "Synchronize now" %}</button></form>
+      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% translate "Test connection" %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% translate "Synchronize now" %}</button></form>
     </div>
     {% endif %}
     {% if item.direction == 'READ_ONLY' %}
@@ -76,7 +76,7 @@
   </div>
   <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter list" %}">{% scope_fields %}
   <div class="filter-search">
-    <label class="sr-only" for="conflict-query">{% translate "Search Conflict" %}</label><input class="ui-input" id="conflict-query" name="q" value="{{ query }}" placeholder="{% translate "Identifier, type or connection" %}">
+    <label class="sr-only" for="conflict-query">{% translate "Search conflict" %}</label><input class="ui-input" id="conflict-query" name="q" value="{{ query }}" placeholder="{% translate "Identifier, type or connection" %}">
   </div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}

@@ -207,7 +207,7 @@ def topology_matrix(request: HttpRequest) -> HttpResponse:
             "dependency_query": dependency_query,
             "dependency_kind": dependency_kind,
             "dependency_kinds": (
-                (NodeKind.CI, gettext("Configuration Item")),
+                (NodeKind.CI, gettext("Configuration item")),
                 (NodeKind.CONTRACT, gettext("Contract")),
             ),
         },
@@ -252,7 +252,7 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
             [
                 gettext("Consumer type"),
                 gettext("Consumer"),
-                gettext("Dependency Type"),
+                gettext("Dependency type"),
                 gettext("Dependence"),
                 gettext("Depth"),
             ]
@@ -352,7 +352,7 @@ def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext("Edit Relationship") if edge else gettext("New Relationship"),
+            "title": gettext("Edit relationship") if edge else gettext("New relationship"),
             "submit_confirmation": gettext("Do you confirm the change in this dependency relationship?")
             if edge
             else "",

@@ -242,7 +242,7 @@ class GovernanceRisk(TimeStampedUUIDModel):
         ConfigurationItem,
         blank=True,
         related_name="governancerisks",
-        verbose_name=gettext_lazy("Configuration Items"),
+        verbose_name=gettext_lazy("Configuration items"),
     )
     program = models.ForeignKey(
         "governance.RiskManagementProgram",

@@ -934,6 +934,30 @@ def test_seeded_records_read_in_the_reader_language_until_renamed():
     with translation.override("en"):
         assert str(seeded) == seeded.display_name == "Executive management"
         assert str(renamed) == "EXECUTIVE_MANAGEMENT — Executive board"
-        assert str(program) == "Organizational IT Risk Management Program"
+        assert str(program) == "Organizational IT risk management program"
     with translation.override("pt-br"):
         assert str(seeded) == "Alta administração"
+
+
+ACTION_VERBS = (
+    "New|Edit|Add|Create|Delete|Remove|Save|Prepare|Generate|Export|Import|Clear|View|Open|Manage|Configure|Register|"
+    "Record|Close|Submit|Review|Approve"
+)
+TITLE_CASE_ACTION = re.compile(
+    rf"""(?:\{{%\s*translate\s+|\b(?:gettext|gettext_lazy|pgettext|pgettext_lazy|_)\(\s*)(["'])"""
+    rf"""((?:{ACTION_VERBS}) [A-Z][a-z]+\b[^"']*)\1"""
+)
+# Proper names keep their capitals after the verb.
+PROPER_NAMES = ("Microsoft Project", "MS Project", "Scrum", "Gantt", "Kanban", "Help Center")
+
+
+def test_action_labels_use_sentence_case():
+    root = Path(settings.BASE_DIR)
+    offenders = []
+    for path in [*root.glob("**/templates/**/*.html"), *root.glob("*/**/*.py")]:
+        if {".venv", "node_modules", "tests", "migrations", "artifacts"} & set(path.relative_to(root).parts):
+            continue
+        for match in TITLE_CASE_ACTION.finditer(path.read_text(encoding="utf-8")):
+            if not any(name in match.group(2) for name in PROPER_NAMES):
+                offenders.append(f"{path.relative_to(root)}: {match.group(2)}")
+    assert offenders == []

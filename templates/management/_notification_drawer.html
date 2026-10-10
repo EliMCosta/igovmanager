@@ -15,7 +15,7 @@
       {% if not item.read_at %}
         <form method="post" action="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}" hx-post="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}" hx-target="#notification-drawer-list" hx-swap="outerHTML">
           {% csrf_token %}
-          <button class="ui-button ui-button-small ui-button-secondary" type="submit" aria-label="{% blocktranslate with value0=item.display_title %}Mark as read: {{ value0 }}{% endblocktranslate %}">{% translate "Mark as Read" %}</button>
+          <button class="ui-button ui-button-small ui-button-secondary" type="submit" aria-label="{% blocktranslate with value0=item.display_title %}Mark as read: {{ value0 }}{% endblocktranslate %}">{% translate "Mark as read" %}</button>
         </form>
       {% endif %}
     </article>

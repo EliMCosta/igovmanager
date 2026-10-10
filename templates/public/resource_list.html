@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}{{ title }} {% translate "· ICT Governance" %}{% endblock %}
+{% block title %}{{ title }} {% translate "· ICT governance" %}{% endblock %}
 {% block search_shortcut %}<a class="skip-link" href="#q" accesskey="3">{% translate "Go to search" %} [3]</a>{% endblock %}
 {% block content %}
 <section class="page-heading">
@@ -38,7 +38,7 @@
 
   {% if search_error %}<div class="ui-alert ui-alert-danger" role="alert">{{ search_error }}</div>{% endif %}
   <p class="catalog-meta">
-    <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %} {% if query %}{% translate "for “" %}{{ query }}”. <a href="?">{% translate "Clear Search" %}</a>{% endif %}
+    <strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %} {% if query %}{% translate "for “" %}{{ query }}”. <a href="?">{% translate "Clear search" %}</a>{% endif %}
   </p>
 
   <div class="catalog-list{% if resource_type == 'SERVICE' or resource_type == 'PROCESS' %} catalog-cards{% else %} catalog-comparison{% endif %}">

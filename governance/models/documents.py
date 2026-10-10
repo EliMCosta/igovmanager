@@ -34,7 +34,7 @@ class GuidingDocumentVisibility(models.TextChoices):
 
 
 class GuidingDocumentSourceKind(models.TextChoices):
-    FILE = "FILE", gettext_lazy("PDF File")
+    FILE = "FILE", gettext_lazy("PDF file")
     LINK = "LINK", gettext_lazy("Official link")
 
 
@@ -249,7 +249,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         upload_to=guiding_document_upload_path,
         max_length=500,
         blank=True,
-        verbose_name=gettext_lazy("CSV File"),
+        verbose_name=gettext_lazy("CSV file"),
     )
     original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
     mime_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Mime type"))

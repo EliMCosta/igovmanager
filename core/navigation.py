@@ -240,7 +240,7 @@ ITEMS = {
     ),
     "configuration-items": NavigationItem(
         "configuration-items",
-        gettext_lazy("Configuration Items"),
+        gettext_lazy("Configuration items"),
         "management:configuration-item-list",
         "portfolio",
         icon="server",

@@ -66,7 +66,7 @@ test("emergency account enrolls real TOTP and requires it on subsequent login", 
   let activeSecret = cachedSecret;
   if (page.url().includes("/account/mfa/setup/")) {
     await expect(
-      page.getByRole("heading", { name: "Configure Authenticator" }),
+      page.getByRole("heading", { name: "Configure authenticator" }),
     ).toBeVisible();
     activeSecret = (await page.locator("code").innerText()).replace(/\s+/g, "");
     await page.getByLabel("Confirmation code").fill(token(activeSecret));

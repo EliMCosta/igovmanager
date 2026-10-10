@@ -195,7 +195,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
                 "focus",
                 gettext("Focus"),
                 focus,
-                [("attention", gettext("In Attention")), ("review", gettext("Awaiting my review"))],
+                [("attention", gettext("In attention")), ("review", gettext("Awaiting my review"))],
                 empty_label=gettext("All documents"),
             ),
             choice_filter(
@@ -799,7 +799,7 @@ def institutional_objective_version_edit(
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Organizational Strategic Goal saved."))
+            messages.success(request, gettext("Organizational strategic goal saved."))
             return redirect("management:guiding-document-detail", pk=document.pk)
     return render(
         request,
@@ -829,7 +829,7 @@ def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResp
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, gettext("Strategic Organizational objective removed."))
+        messages.success(request, gettext("Strategic organizational objective removed."))
     return redirect("management:guiding-document-detail", pk=document.pk)
 
 

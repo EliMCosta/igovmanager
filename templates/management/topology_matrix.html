@@ -57,7 +57,7 @@
           <span class="matrix-kind">{% translate "Process" %}</span>{{ row.node.label }}</th>
         {% for linked in row.cells %}
         <td class="text-center">
-          {% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No Dependency" %}</span>{% endif %}
+          {% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No dependency" %}</span>{% endif %}
         </td>
         {% endfor %}
       </tr>
@@ -67,7 +67,7 @@
           <span class="matrix-kind">{% translate "Business service" %}</span>{{ row.node.label }}</th>
         {% for linked in row.cells %}
         <td class="text-center">
-          {% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No Dependency" %}</span>{% endif %}
+          {% if linked %}<span class="matrix-linked" aria-label="{% translate "Has dependency" %}">●</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate "No dependency" %}</span>{% endif %}
         </td>
         {% endfor %}
       </tr>

@@ -91,7 +91,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="indicators",
-        verbose_name=gettext_lazy("Configuration Item"),
+        verbose_name=gettext_lazy("Configuration item"),
     )
     DEFINITION_FIELDS = (
         "code",
@@ -193,7 +193,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Target value")
     )
     warning_value = models.DecimalField(
-        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Attention Limit")
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Attention limit")
     )
     periodicity = models.CharField(
         max_length=12, choices=IndicatorPeriodicity.choices, verbose_name=gettext_lazy("Frequency")
@@ -212,7 +212,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
     deduction_rule = models.TextField(
         blank=True,
         help_text=gettext_lazy("Contractual rule of deduction, where applicable."),
-        verbose_name=gettext_lazy("Rule of Deduction"),
+        verbose_name=gettext_lazy("Rule of deduction"),
     )
     warning_deduction_percent = models.DecimalField(
         max_digits=5,

@@ -533,7 +533,7 @@ def portfolio_relations(context, record):
     for name, label in (
         ("products", gettext("Products")),
         ("applications", gettext("Applications")),
-        ("configuration_items", gettext("Configuration Items")),
+        ("configuration_items", gettext("Configuration items")),
     ):
         if hasattr(record, name):
             records = authorized_queryset(getattr(record, name).all(), request.user)

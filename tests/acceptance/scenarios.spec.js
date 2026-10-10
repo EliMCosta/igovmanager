@@ -143,7 +143,7 @@ test("publication supports submission, return, and approval with segregation", a
   await page
     .getByLabel("Reason for return")
     .fill("Complement the transparency wording.");
-  await page.getByRole("button", { name: "Confirm Return" }).click();
+  await page.getByRole("button", { name: "Confirm return" }).click();
   await expect(
     page.getByText("Returned", { exact: false }).first(),
   ).toBeVisible();

@@ -425,7 +425,7 @@ def test_only_binary_test_results_are_accepted(client, assessment_setup):
     )
     assert response.status_code == 400
     run.result = "INCONCLUSIVE"
-    with pytest.raises(ValidationError, match="Pass or Fail"):
+    with pytest.raises(ValidationError, match="pass or fail"):
         run.save()
 
 
@@ -551,7 +551,7 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     response = client.get(url)
     assert response.status_code == 200
     assert "1. Prepare the controls tests" in without_analysis_html(response.text)
-    assert "Create Campaign</button>" in without_analysis_html(response.text)
+    assert "Create campaign</button>" in without_analysis_html(response.text)
     response = client.get(search_url)
     assert "No active test" in without_analysis_html(response.text)
     assert f'href="{create_test_url}"' in without_analysis_html(response.text)

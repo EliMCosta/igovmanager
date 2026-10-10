@@ -40,7 +40,7 @@ from governance.models import (
 from governance.services.institutional_risks import central_manager, schedule_referral_followups
 
 RISK_COLUMNS = {
-    "event": gettext_lazy("Risk Event"),
+    "event": gettext_lazy("Risk event"),
     "id": gettext_lazy("Risk ID"),
     "factors": gettext_lazy("Risk factors"),
     "owner": gettext_lazy("Risk owner"),
@@ -52,7 +52,7 @@ RISK_COLUMNS = {
     "origins": gettext_lazy("Units of origin"),
     "category": gettext_lazy("Category"),
     "response": gettext_lazy("Response strategy"),
-    "controls": gettext_lazy("MCR Controls"),
+    "controls": gettext_lazy("MCR controls"),
     "probability": gettext_lazy("Inherent probability"),
     "impact": gettext_lazy("Inherent impact"),
     "inherent": gettext_lazy("Inherited level"),
@@ -537,7 +537,7 @@ def _assign_review(report, reviewer, *, key, message):
         report,
         assignee=reviewer,
         title=format_lazy(
-            "{}: {}", gettext_lazy("Review Periodic Report"), localized_choice_label(report, "kind")
+            "{}: {}", gettext_lazy("Review periodic report"), localized_choice_label(report, "kind")
         ),
         url=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
         unit_id=report.unit_id,

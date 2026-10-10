@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}{% translate "Configure Authenticator · ICT Governance" %}{% endblock %}
+{% block title %}{% translate "Configure authenticator · ICT governance" %}{% endblock %}
 {% block content %}
 <section class="login-section">
   <div class="page-container">
@@ -17,11 +17,11 @@
       </aside>
       <div class="login-card">
         <span class="eyebrow text-primary">{% translate "First access" %}</span>
-        <h1>{% translate "Configure Authenticator" %}</h1>
+        <h1>{% translate "Configure authenticator" %}</h1>
         <p>{% translate "Read QR Code with your authenticator application or register the key manually. Then confirm the first code generated." %}</p>
 
         <div class="text-center my-6">
-          <img class="img-fluid border rounded bg-surface p-2" src="{% url 'totp-setup-qr' %}" alt="{% translate "QR Code to register the TOTP authenticator" %}" width="280" height="280">
+          <img class="img-fluid border rounded bg-surface p-2" src="{% url 'totp-setup-qr' %}" alt="{% translate "QR code to register the TOTP authenticator" %}" width="280" height="280">
         </div>
 
         <div class="mb-6">

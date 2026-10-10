@@ -498,8 +498,8 @@ def profile_edit(request, pk):
         "grc/report_form.html",
         {
             "form": form,
-            "title": gettext_lazy("Configure Report Template"),
-            "button_label": gettext("Save Template"),
+            "title": gettext_lazy("Configure report template"),
+            "button_label": gettext("Save template"),
             "risk_columns": list(reports.RISK_COLUMNS.items()),
             "performance_columns": list(reports.PERFORMANCE_COLUMNS.items()),
             "defaults": reports.DEFAULT_COLUMNS,

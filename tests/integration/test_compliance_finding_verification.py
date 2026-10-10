@@ -311,17 +311,17 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
         == "Link the controls this finding concerns so later assessments can verify it."
     )
     assert "#finding-link-controls" in page.text and 'id="finding-link-controls"' in page.text
-    assert "Analyze Control Adjustment" not in page.text
+    assert "Analyze control adjustment" not in page.text
     assert "Assessment log" not in page.text
 
     finding.related_controls.add(first.program_control.control)
     page = client.get(url)
-    assert "Analyze Control Adjustment" in page.text
+    assert "Analyze control adjustment" in page.text
     assert page.context["next_action"]["action"] == "Verify the remediation in a new control assessment"
 
     create_pending(finding, manager)
     FindingDisposition.objects.filter(finding=finding).update(decision="KEEP")
-    assert "Analyze Control Adjustment" not in client.get(url).text
+    assert "Analyze control adjustment" not in client.get(url).text
 
 
 @pytest.mark.locale("en")

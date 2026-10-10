@@ -70,7 +70,7 @@
   <p class="lead detail-prose">{{ change.description }}</p>
   <dl class="detail-grid">
     <div>
-      <dt>{% translate "Planned Window" %}</dt>
+      <dt>{% translate "Planned window" %}</dt>
       <dd>{% blocktranslate with start=change.planned_start|date:"SHORT_DATETIME_FORMAT" end=change.planned_end|date:"SHORT_DATETIME_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
     </div>
     <div><dt>{% translate "Owner" %}</dt><dd>{{ change.owner.get_full_name|default:change.owner.username }}</dd></div>
@@ -167,7 +167,7 @@
       {% module_link "management:change-return" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-return' change.pk %}{% endscope_link %}" class="workflow-popover">
         {% csrf_token %}
         <label class="ui-label">{% translate "Reason for return" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label>
-        <button class="ui-button ui-button-secondary">{% translate "Confirm Return" %}</button>
+        <button class="ui-button ui-button-secondary">{% translate "Confirm return" %}</button>
       </form>{% endmodule_link %}
     </details>
   </section>
@@ -203,7 +203,7 @@
   <section class="panel">
     <h2>{% translate "Result of implementation" %}</h2>
     <form method="post">{% csrf_token %}<label class="ui-label" for="implementation-notes">{% translate "Result of implementation or justification of cancellation/replanning" %}</label><textarea class="ui-input mb-4" id="implementation-notes" name="notes" rows="3" required></textarea><div class="flex gap-2 flex-wrap">
-      <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel Change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% translate "Replan" %}</button>
+      <button class="ui-button ui-button-primary" formaction="{% url 'management:change-close' change.pk 'implemented' %}" data-confirm="{% translate "Do you confirm the conclusion of the change?" %}">{% translate "Completed" %}</button><button class="ui-button ui-button-destructive" formaction="{% url 'management:change-close' change.pk 'failed' %}" data-confirm="{% translate "Do you confirm the failure log of the change?" %}">{% translate "Failed" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'cancelled' %}" data-confirm="{% translate "Do you confirm the cancellation of this change?" %}">{% translate "Cancel change" %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:change-close' change.pk 'replan' %}" data-confirm="{% translate "The change returns to editing and will need a new assessment and approval. Continue?" %}">{% translate "Replan" %}</button>
     </div>
     </form>
   </section>

@@ -32,7 +32,7 @@
   </form>
 </div>
 {% endif %}
-{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% translate "New Task" %}</a>{% endmodule_link %}{% endif %}
+{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% translate "New task" %}</a>{% endmodule_link %}{% endif %}
 <section class="panel">
   <div class="panel-heading"><h2>{% translate "Team" %}</h2></div>
   {% if can_assign_members %}{% module_link "management:project-member-add" hide %}
@@ -60,7 +60,7 @@
       {% endif %}
       {% if project.status == 'ACTIVE' %}
       <details class="workflow-action" name="project-transition" data-secondary-action>
-        <summary class="ui-button ui-button-secondary">{% translate "Pause Project" %}</summary>
+        <summary class="ui-button ui-button-secondary">{% translate "Pause project" %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'pause' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <p class="text-sm text-muted">{% translate "The project can be resumed later." %}</p>
@@ -84,7 +84,7 @@
       {% endif %}
       {% if project.status == 'COMPLETED' %}
       <details class="workflow-action" name="project-transition" data-secondary-action>
-        <summary class="ui-button ui-button-secondary">{% translate "Reopen Project" %}</summary>
+        <summary class="ui-button ui-button-secondary">{% translate "Reopen project" %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'activate' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <p class="text-sm text-muted">{% translate "Reopening returns the project to active status." %}</p>
@@ -96,7 +96,7 @@
       {% endif %}
       {% if project.status != 'COMPLETED' %}
       <details class="workflow-action" name="project-transition" data-secondary-action data-destructive>
-        <summary class="ui-button ui-button-destructive">{% translate "Cancel Project" %}</summary>
+        <summary class="ui-button ui-button-destructive">{% translate "Cancel project" %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'cancel' %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           <p class="text-sm text-muted">{% translate "This action closes the project and cannot be undone. All tasks need to be closed." %}</p>

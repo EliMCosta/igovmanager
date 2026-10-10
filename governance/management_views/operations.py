@@ -216,16 +216,16 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
         elif SCFCatalogImport.objects.filter(pk=batch_id).exists():
             links.append(
                 {
-                    "label": gettext("SCF Import"),
+                    "label": gettext("SCF import"),
                     "url": reverse("management:scf-import-detail", args=[batch_id]),
                 }
             )
     if payload.get("connection_id"):
-        links.append({"label": gettext("GLPI Integration"), "url": reverse("management:integration-list")})
+        links.append({"label": gettext("GLPI integration"), "url": reverse("management:integration-list")})
     if mapping_id := payload.get("mapping_id"):
         links.append(
             {
-                "label": gettext("GLPI Conflict"),
+                "label": gettext("GLPI conflict"),
                 "url": reverse("management:integration-mapping-detail", args=[mapping_id]),
             }
         )
@@ -492,7 +492,7 @@ def import_upload(request: HttpRequest) -> HttpResponse:
             "description": gettext("Send the CSV file for validation before applying the contractual data."),
             "eyebrow": gettext("Operation · Imports"),
             "form": form,
-            "submit_label": gettext("Send to Validation"),
+            "submit_label": gettext("Send to validation"),
             "title": gettext_lazy("Import contracts"),
             "columns": import_column_guidance(),
         },

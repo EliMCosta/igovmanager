@@ -225,7 +225,7 @@ def validate_dependency(dep):
         source = getattr(dep.source.target, "topology_node", None)
         target = getattr(dep.accepted_version.target, "topology_node", None)
         if not source or not target:
-            raise ValidationError(gettext("Documents are associated by the relationship Documented by."))
+            raise ValidationError(gettext("Documents are associated by the relationship documented by."))
         allowed_source, allowed_target = ALLOWED_RELATIONS[dep.relation]
         if source.kind not in allowed_source or target.kind not in allowed_target:
             raise ValidationError(gettext("Combination of types incompatible with the relationship."))

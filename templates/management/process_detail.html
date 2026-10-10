@@ -166,7 +166,7 @@
     <section class="panel h-full">
       <div class="panel-heading">
         <h2>{% translate "Continuity" %}</h2>
-        {% if can_create_continuity %}{% module_link "management:continuity-create" hide %}<a href="{% scope_link %}{% url 'management:continuity-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add continuity plan" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:continuity-list" %}<a href="{% scope_link %}{% url 'management:continuity-list' %}{% endscope_link %}">{% translate "View Plans" %}</a>{% endmodule_link %}
+        {% if can_create_continuity %}{% module_link "management:continuity-create" hide %}<a href="{% scope_link %}{% url 'management:continuity-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add continuity plan" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:continuity-list" %}<a href="{% scope_link %}{% url 'management:continuity-list' %}{% endscope_link %}">{% translate "View plans" %}</a>{% endmodule_link %}
       </div>
       {% for item in process.continuity_plans.all %}
       <div class="person-row">

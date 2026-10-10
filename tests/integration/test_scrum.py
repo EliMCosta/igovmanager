@@ -30,7 +30,7 @@ def test_optional_activation_and_history(scrum_setup):
     item = item_for(actor, project)
     sprint = sprint_for(actor, project)
     act(actor, project, "start", sprint=sprint.pk)
-    with pytest.raises(ValidationError, match="active Sprint"):
+    with pytest.raises(ValidationError, match="active sprint"):
         update_project(actor=actor, project=project, scrum_enabled=False)
     act(actor, project, "cancel", sprint=sprint.pk, justification="Replanning")
     project = update_project(actor=actor, project=project, scrum_enabled=False)
@@ -373,7 +373,7 @@ def test_project_cannot_end_with_active_sprint(scrum_setup):
     actor, project = scrum_setup
     sprint = sprint_for(actor, project)
     act(actor, project, "start", sprint=sprint.pk)
-    with pytest.raises(ValidationError, match="active Sprint"):
+    with pytest.raises(ValidationError, match="active sprint"):
         transition_project(actor=actor, project=project, target_status="COMPLETED")
     act(actor, project, "close", sprint=sprint.pk)
     project = transition_project(actor=actor, project=project, target_status="COMPLETED")
@@ -677,7 +677,7 @@ def test_start_is_disabled_while_another_sprint_runs_and_errors_stay_on_the_spri
         follow=True,
     )
     assert response.redirect_chain[-1][0].split("?")[0] == detail
-    assert "An active Sprint already exists" in response.content.decode()
+    assert "An active sprint already exists" in response.content.decode()
 
 
 def test_product_owner_prioritises_and_accepts_backlog_but_not_sprints(

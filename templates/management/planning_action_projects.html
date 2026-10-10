@@ -37,13 +37,13 @@
 {% if editable %}
 <section class="panel mb-4">
   <h2>{% translate "Link existing project" %}</h2>
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Link Project" %}</button></form>{% if can_create %}{% module_link "management:planning-action-project-create" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:planning-action-project-create' action.pk %}{% endscope_link %}">{% translate "Create project from action" %}</a>{% endmodule_link %}{% endif %}
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Link project" %}</button></form>{% if can_create %}{% module_link "management:planning-action-project-create" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:planning-action-project-create' action.pk %}{% endscope_link %}">{% translate "Create project from action" %}</a>{% endmodule_link %}{% endif %}
 </section>
 {% if predecessor_projects %}
 <section class="panel">
   <h2>{% translate "Projects from the previous action" %}</h2>
   <p>{% translate "Confirm which projects continue to comply with this review." %}</p>
-  {% for project in predecessor_projects %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><span>{{ project }}</span> <button class="ui-button ui-button-small ui-button-secondary">{% translate "Reuse Link" %}</button></form>{% endfor %}
+  {% for project in predecessor_projects %}<form method="post" class="version-row">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><span>{{ project }}</span> <button class="ui-button ui-button-small ui-button-secondary">{% translate "Reuse link" %}</button></form>{% endfor %}
 </section>
 {% endif %}{% endif %}
 {% endif %}

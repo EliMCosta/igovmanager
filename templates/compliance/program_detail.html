@@ -17,7 +17,7 @@
         href="{% scope_link %}{% url 'compliance:baseline-create' program.pk %}{% endscope_link %}">{% if program.parent %}{% translate "Adopt revision" %}{% else %}{% translate "New revision" %}{% endif %}</a>{% endmodule_link %}{% endif %}{% endif %}{% if can_create and program.current_baseline and program.status != 'ARCHIVED' %}{% module_link "compliance:campaign-create" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'compliance:campaign-create' program.pk %}{% endscope_link %}">{% translate "New campaign" %}</a>{% endmodule_link %}{% endif %}
     <div data-action-menu="{% translate "More program actions" %}">
-      {% if can_register_external_report and program.status != 'ARCHIVED' %}{% module_link "compliance:external-audit-engagement-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-engagement-create' program.pk %}{% endscope_link %}">{% translate "New external audit" %}</a>{% endmodule_link %}{% endif %}{% if can_export and program.current_baseline %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' program.pk %}{% endscope_link %}">{% translate "Export Results" %}</a>{% endmodule_link %}{% endif %}
+      {% if can_register_external_report and program.status != 'ARCHIVED' %}{% module_link "compliance:external-audit-engagement-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-audit-engagement-create' program.pk %}{% endscope_link %}">{% translate "New external audit" %}</a>{% endmodule_link %}{% endif %}{% if can_export and program.current_baseline %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' program.pk %}{% endscope_link %}">{% translate "Export results" %}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>
 </header>
@@ -45,7 +45,7 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <div>
-      <h2 class="text-base mb-1">{% translate "Close Program" %}</h2>
+      <h2 class="text-base mb-1">{% translate "Close program" %}</h2>
       <p class="text-sm text-muted mb-0">{% translate "Archiving blocks new reviews and campaigns and preserves the entire history." %}</p>
     </div>
     <span class="ui-badge {% if active_campaign_count %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if active_campaign_count %}{{ active_campaign_count }} {% blocktranslate count count=active_campaign_count %}active campaign{% plural %}active campaigns{% endblocktranslate %}{% else %}{% translate "No active campaigns" %}{% endif %}</span>

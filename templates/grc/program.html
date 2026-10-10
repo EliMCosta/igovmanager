@@ -13,7 +13,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Periodic reports" %}</a>{% endmodule_link %}<form method="get" class="filter-toolbar my-4">{% scope_fields %}<label for="risk-search">{% translate "Search Risk" %}</label>
+{% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Periodic reports" %}</a>{% endmodule_link %}<form method="get" class="filter-toolbar my-4">{% scope_fields %}<label for="risk-search">{% translate "Search risk" %}</label>
 <div class="input-group">
   <input id="risk-search" class="ui-input" name="q" value="{{ query }}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
 </div>

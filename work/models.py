@@ -53,7 +53,7 @@ class ProjectApproach(models.TextChoices):
 
 class ProjectManagerRole(models.TextChoices):
     PROJECT_MANAGER = "PROJECT_MANAGER", gettext_lazy("Project manager")
-    SCRUM_MASTER = "SCRUM_MASTER", gettext_lazy("Scrum Master")
+    SCRUM_MASTER = "SCRUM_MASTER", gettext_lazy("Scrum master")
     TECHNICAL_LEAD = "TECHNICAL_LEAD", gettext_lazy("Technical leader")
 
 
@@ -292,8 +292,8 @@ class Project(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Default scheduling mode"),
     )
     schedule_needs_recalculation = models.BooleanField(default=False, editable=False)
-    planned_start = models.DateField(verbose_name=gettext_lazy("Planned Start"))
-    planned_end = models.DateField(verbose_name=gettext_lazy("Planned End"))
+    planned_start = models.DateField(verbose_name=gettext_lazy("Planned start"))
+    planned_end = models.DateField(verbose_name=gettext_lazy("Planned end"))
     status = models.CharField(
         max_length=12,
         choices=ProjectStatus.choices,
@@ -420,7 +420,7 @@ class Project(TimeStampedUUIDModel):
                 ProjectManagerRole.TECHNICAL_LEAD,
             }:
                 raise ValidationError(
-                    {"manager_role": gettext("Select Scrum Master or Technical Leader for Agile.")}
+                    {"manager_role": gettext("Select Scrum master or technical leader for agile.")}
                 )
         elif self.manager_role != ProjectManagerRole.PROJECT_MANAGER:
             raise ValidationError(
@@ -635,7 +635,7 @@ class Task(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="children",
-        verbose_name=gettext_lazy("Parent Item"),
+        verbose_name=gettext_lazy("Parent item"),
     )
     structure_type = models.CharField(
         gettext_lazy("Structure"),

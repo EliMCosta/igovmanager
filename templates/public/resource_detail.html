@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% load govtic %}
-{% block title %}{{ snapshot.title }} {% translate "· ICT Governance" %}{% endblock %}
+{% block title %}{{ snapshot.title }} {% translate "· ICT governance" %}{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div class="page-container">
@@ -40,7 +40,7 @@
       </div>
       <div class="detail-field-wide">
         <dt>{% translate "How to request" %}</dt>
-        <dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Access Request" %}</a>{% endif %}</dd>
+        <dd>{{ snapshot.payload.request_instructions|default:_("Consult the responsible unit") }}{% if snapshot.payload.request_url %}<br><a href="{{ snapshot.payload.request_url }}">{% translate "Access request" %}</a>{% endif %}</dd>
       </div>
     </dl>
   {% elif resource_type == 'PROCESS' %}

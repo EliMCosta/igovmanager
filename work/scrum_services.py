@@ -46,7 +46,7 @@ def validate_allocations(project_id, parents, extra_delivery=None):
     for delivery in allocated:
         if descendant_ids(parents, delivery) & allocated:
             raise ProjectConflict(
-                gettext("An ancestral or descending delivery is already allocated to a Sprint.")
+                gettext("An ancestral or descending delivery is already allocated to a sprint.")
             )
 
 
@@ -81,7 +81,7 @@ def validate_backlog_structure(task):
         if old_members != new_members:
             raise ValidationError(gettext("Reopen the backlog delivery before changing your hierarchy."))
         if task.pk in new_members and task.status not in {"DONE", "CANCELLED"}:
-            raise ValidationError(gettext("Reopen the Backlog item before reopening your tasks."))
+            raise ValidationError(gettext("Reopen the backlog item before reopening your tasks."))
         if (
             task.pk == accepted.delivery_id
             and previous
@@ -96,16 +96,16 @@ def validate_backlog_structure(task):
 
 def validate_project_scrum(project):
     if project.scrum_enabled and project.approach != ProjectApproach.SCRUM:
-        raise ValidationError({"scrum_enabled": gettext("Scrum resources require the Agile approach.")})
+        raise ValidationError({"scrum_enabled": gettext("Scrum resources require the agile approach.")})
     if project._state.adding:
         return
     previous = Project.objects.get(pk=project.pk)
     if previous.scrum_enabled and project.approach != previous.approach:
         raise ValidationError(gettext("Disable Scrum features before changing the approach."))
     if project.status in {"COMPLETED", "CANCELLED"} and project.sprints.filter(state="ACTIVE").exists():
-        raise ValidationError(gettext("Close or cancel active Sprint before closing the project."))
+        raise ValidationError(gettext("Close or cancel active sprint before closing the project."))
     if not project.scrum_enabled and project.sprints.filter(state="ACTIVE").exists():
-        raise ValidationError(gettext("Close or cancel active Sprint before deactivating Scrum."))
+        raise ValidationError(gettext("Close or cancel active sprint before deactivating Scrum."))
     if (
         project.planned_start
         and project.planned_end
@@ -113,7 +113,7 @@ def validate_project_scrum(project):
             Q(start_date__lt=project.planned_start) | Q(end_date__gt=project.planned_end)
         ).exists()
     ):
-        raise ValidationError(gettext("The period would leave Sprints out of the project."))
+        raise ValidationError(gettext("The period would leave sprints out of the project."))
 
 
 def finish_sprint(sprint, *, cancel, justification=""):
@@ -176,7 +176,7 @@ def save_scrum(*, actor, project, kind, values, pk=None):
     if pk and (
         (kind == "sprints" and obj.state != "PLANNED") or (kind == "backlog" and obj.state != "PENDING")
     ):
-        raise ValidationError(gettext("Only planned Sprints and pending items can be edited."))
+        raise ValidationError(gettext("Only planned sprints and pending items can be edited."))
     if kind == "backlog":
         content = {field: values[field] for field in fields if field in values}
         if "title" in content:
@@ -184,7 +184,7 @@ def save_scrum(*, actor, project, kind, values, pk=None):
         delivery_id = values.get("delivery_id")
         if pk:
             if delivery_id and delivery_id != obj.delivery_id:
-                raise ValidationError(gettext("Cannot replace Backlog delivery."))
+                raise ValidationError(gettext("Cannot replace backlog delivery."))
             if content:
                 obj.delivery = update_task(actor=actor, task=obj.delivery, **content)
         elif delivery_id:
@@ -194,9 +194,9 @@ def save_scrum(*, actor, project, kind, values, pk=None):
                 Task.objects.select_for_update(), pk=delivery_id, project=project, structure_type="PACKAGE"
             )
             if not can_view_task(actor, delivery) or not can_manage_task(actor, delivery):
-                raise PermissionDenied(gettext("You cannot add this delivery to Backlog."))
+                raise PermissionDenied(gettext("You cannot add this delivery to backlog."))
             if BacklogItem.objects.filter(delivery=delivery).exists():
-                raise ProjectConflict(gettext("The delivery already belongs to Backlog."))
+                raise ProjectConflict(gettext("The delivery already belongs to backlog."))
             obj.delivery = delivery
         else:
             if not content.get("title"):
@@ -304,13 +304,13 @@ def scrum_action(
         }
         and item is None
     ):
-        raise ValidationError(gettext("Select a Backlog item."))
+        raise ValidationError(gettext("Select a backlog item."))
     if operation in {"start", "close", "cancel", "allocate", "remove", "order_sprint"} and sprint is None:
-        raise ValidationError(gettext("Select a Sprint."))
+        raise ValidationError(gettext("Select a sprint."))
     if operation in {"order_backlog", "order_sprint"} and direction not in {"up", "down"}:
         raise ValidationError(gettext("Invalid direction."))
     if operation in {"allocate", "remove", "order_sprint"} and sprint.state not in {"PLANNED", "ACTIVE"}:
-        raise ValidationError(gettext("This Sprint only allows consultation."))
+        raise ValidationError(gettext("This sprint only allows consultation."))
 
     if operation in {"complete", "reopen", "archive"}:
         if operation == "reopen":
@@ -335,7 +335,7 @@ def scrum_action(
                 item.completed_at = timezone.now()
             else:
                 if item.sprint_entries.filter(allocated=True).exists():
-                    raise ValidationError(gettext("Remove the Sprint item before you file it."))
+                    raise ValidationError(gettext("Remove the sprint item before you file it."))
                 item.state = "ARCHIVED"
         item.save(update_fields=["state", "completed_at", "updated_at"])
     elif operation == "order_backlog":
@@ -383,7 +383,7 @@ def scrum_action(
         if item.state != "PENDING":
             raise ValidationError(gettext("Select a pending item."))
         if item.sprint_entries.filter(allocated=True).exists():
-            raise ProjectConflict(gettext("The item is already allocated to a Sprint."))
+            raise ProjectConflict(gettext("The item is already allocated to a sprint."))
         parents = dict(project.tasks.values_list("pk", "parent_id"))
         validate_allocations(project.pk, parents, item.delivery_id)
         entry = SprintItem.objects.filter(sprint=sprint, item=item).first() or SprintItem(
@@ -407,13 +407,13 @@ def scrum_action(
             if not sprint.goal.strip():
                 raise ValidationError(gettext("Enter the sprint goal before starting the sprint."))
             if sprint.end_date < timezone.localdate():
-                raise ValidationError(gettext("The Sprint period has already ended; adjust the dates first."))
+                raise ValidationError(gettext("The sprint period has already ended; adjust the dates first."))
             if project.sprints.filter(state="ACTIVE").exists():
-                raise ProjectConflict(gettext("An active Sprint already exists in this project."))
+                raise ProjectConflict(gettext("An active sprint already exists in this project."))
             sprint.state = "ACTIVE"
         else:
             if sprint.state not in ({"ACTIVE"} if operation == "close" else {"PLANNED", "ACTIVE"}):
-                raise ProjectConflict(gettext("Invalid Sprint Transition."))
+                raise ProjectConflict(gettext("Invalid sprint transition."))
             if operation == "cancel" and not justification.strip():
                 raise ValidationError(gettext("Please state the reasons for the cancellation."))
             finish_sprint(sprint, cancel=operation == "cancel", justification=justification)
@@ -431,15 +431,15 @@ def scrum_action(
             "complete": gettext_lazy("Backlog item complete."),
             "reopen": gettext_lazy("Backlog item reopened."),
             "archive": gettext_lazy("Filed backlog item."),
-            "order_backlog": gettext_lazy("Reordered Product Backlog."),
+            "order_backlog": gettext_lazy("Reordered product backlog."),
             "link_task": gettext_lazy("Backlog-related task."),
-            "unlink_task": gettext_lazy("Unlinked Backlog task."),
-            "allocate": gettext_lazy("Item added to Sprint."),
-            "remove": gettext_lazy("Item removed from Sprint."),
-            "order_sprint": gettext_lazy("Sprint Backlog reordered."),
+            "unlink_task": gettext_lazy("Unlinked backlog task."),
+            "allocate": gettext_lazy("Item added to sprint."),
+            "remove": gettext_lazy("Item removed from sprint."),
+            "order_sprint": gettext_lazy("Sprint backlog reordered."),
             "start": gettext_lazy("Sprint initiated."),
-            "close": gettext_lazy("Sprint closed; pending items returned to Backlog."),
-            "cancel": gettext_lazy("Sprint cancelled; pending items returned to Backlog."),
+            "close": gettext_lazy("Sprint closed; pending items returned to backlog."),
+            "cancel": gettext_lazy("Sprint cancelled; pending items returned to backlog."),
         }[operation],
         {
             "operation": operation,
@@ -511,7 +511,7 @@ def scrum_data(project, actor):
 def move_scrum_card(*, actor, project, item, source, destination, before, version):
     """Called inside scrum_action's transaction and graph/project locks."""
     if item is None:
-        raise ValidationError(gettext("Select a Backlog item."))
+        raise ValidationError(gettext("Select a backlog item."))
     if not can_view_task(actor, item.delivery):
         raise PermissionDenied(gettext("Restricted delivery."))
     allocation = (
@@ -527,10 +527,10 @@ def move_scrum_card(*, actor, project, item, source, destination, before, versio
     ):
         raise ProjectConflict(gettext("The allocation or order changed; refresh the board."))
     if allocation and allocation.sprint.state not in {"PLANNED", "ACTIVE"}:
-        raise ValidationError(gettext("This Sprint only allows consultation."))
+        raise ValidationError(gettext("This sprint only allows consultation."))
     target = get_object_or_404(Sprint, project=project, pk=destination) if destination else None
     if target and target.state not in {"PLANNED", "ACTIVE"}:
-        raise ValidationError(gettext("This Sprint only allows consultation."))
+        raise ValidationError(gettext("This sprint only allows consultation."))
     if not allocation and item.state != "PENDING":
         raise ValidationError(gettext("Select a pending item."))
     if source != destination:

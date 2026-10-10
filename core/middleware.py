@@ -35,7 +35,7 @@ class ModuleAvailabilityMiddleware:
 
         requirements = route_requirements(request.resolver_match)
         if requirements and not availability_for_request(request).allows(requirements):
-            message = gettext("This module has been disabled by the Administrator.")
+            message = gettext("This module has been disabled by the administrator.")
             if request.path.startswith("/api/"):
                 return JsonResponse({"detail": message}, status=403)
             return render(request, "management/module_disabled.html", {"message": message}, status=403)

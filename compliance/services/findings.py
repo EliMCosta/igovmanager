@@ -348,7 +348,7 @@ def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, re
         format_lazy(gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}")
         if finding.external_report_id
         else format_lazy(
-            gettext_lazy("Finding Control {value0}"),
+            gettext_lazy("Finding control {value0}"),
             value0=f"{finding.assessment.program_control.control.code}",
         )
     )

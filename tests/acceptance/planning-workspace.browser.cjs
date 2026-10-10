@@ -53,8 +53,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   }
   async function link(name) { await page.getByRole('link', {name, exact: true}).first().click(); }
   // Cycle-level actions live in the header's overflow menu.
-  async function cycleAction(name) { await page.getByRole('button', {name:'More Cycle Actions', exact:true}).click(); await link(name); }
-  async function area(name) { await page.getByRole('navigation', {name:'Planning Phases'}).getByRole('link', {name,exact:true}).click(); }
+  async function cycleAction(name) { await page.getByRole('button', {name:'More cycle actions', exact:true}).click(); await link(name); }
+  async function area(name) { await page.getByRole('navigation', {name:'Planning phases'}).getByRole('link', {name,exact:true}).click(); }
   async function section(name) { await page.getByRole('navigation', {name:'Content of the plan'}).getByRole('link', {name,exact:true}).click(); }
   // Gate submissions must finish before decide() swaps the session to the approver.
   async function submit(recorder, button) {
@@ -103,35 +103,35 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         await go(await page.locator('a[href*="/planning/cycles/"][href*="/edit/"]').first().getAttribute('href'));
         await save({plan_organization:'CONSOLIDATED'});
       }
-      await link('Start Preparation');
+      await link('Start preparation');
       await save({ict_mission:'Enable the institutional objectives',ict_vision:'Be a benchmark in digital government',methodology:'Participatory workshops',organizational_strategies:'Available services',work_plan:'Prepare, prioritize and execute',work_start:data.today,work_end:data.review});
-      await link('Select Document'); await save({document_revision:data.source,visibility:'PUBLIC'});
+      await link('Select document'); await save({document_revision:data.source,visibility:'PUBLIC'});
       await link('Add principles and guidelines'); await save({code:'VALOR',title:'Public value',description:'Prioritize institutional benefits',visibility:'PUBLIC'});
-      await submit('#recorder-work','Submit Work Plan');
+      await submit('#recorder-work','Submit work plan');
       await decide();
-      await area('Needs'); await link('Create Campaign');
+      await area('Needs'); await link('Create campaign');
       await save({title:'Participatory collection',instructions:'Describe the expected benefit',starts_on:data.today,ends_on:data.collectionEnd});
-      await page.getByRole('button',{name:'Open Collection',exact:true}).click();
+      await page.getByRole('button',{name:'Open collection',exact:true}).click();
       // Redirects back to #need-<pk> already open that need (app.js revealDisclosure), so only open it when closed.
       const need = page.locator('details[id^="need-"]').filter({has:page.locator('summary',{hasText:'NEC-BROWSER'})});
       const openNeed = async () => { if (!await need.evaluate(el => el.open)) await need.locator('summary').first().click(); };
-      await link('New Need');
+      await link('New need');
       await save({code:'NEC-BROWSER',unit:data.unit,category:'SERVICE',title:'Service availability',description:'Reduce outages',justification:'Services essential to the public',expected_outcome:'Higher availability',visibility:'PUBLIC'});
       // A need is linked to an organizational objective before it is sent.
       await openNeed();
       await link('Link organizational goal');
       await save({institutional_objective_version:data.oei,rationale:'Contribute to institutional continuity',visibility:'PUBLIC'});
       await openNeed();
-      await page.getByRole('button',{name:'Send Need',exact:true}).click();
+      await page.getByRole('button',{name:'Send need',exact:true}).click();
       await openNeed();
-      await page.getByRole('button',{name:'Accept in Inventory',exact:true}).click();
+      await page.getByRole('button',{name:'Accept in inventory',exact:true}).click();
       await link('Add criterion');await save({code:'VALOR',name:'Public value',description:'Institutional benefit',weight:'100',visibility:'PUBLIC'});
-      await page.getByRole('button',{name:'Close Collection',exact:true}).click();
+      await page.getByRole('button',{name:'Close collection',exact:true}).click();
       await openNeed();
       await page.locator('[name="score_VALOR"]').fill('5');
-      await page.getByRole('button',{name:'Save Score',exact:true}).click();
+      await page.getByRole('button',{name:'Save score',exact:true}).click();
       await page.getByRole('button',{name:'Consolidate inventory and classification',exact:true}).click();
-      await submit('#recorder-inventory','Submit Inventory');
+      await submit('#recorder-inventory','Submit inventory');
       await decide();
       async function newRevision(kind) {
         // Organization-wide separate cycles add one IT tactical plan per unit on demand.
@@ -198,7 +198,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         chosen = await chooseSolution();
       }
       await section('Actions and delivery');
-      await pick('state','INCLUDED');await page.getByRole('button',{name:'Save Decision',exact:true}).click();
+      await pick('state','INCLUDED');await page.getByRole('button',{name:'Save decision',exact:true}).click();
       // Tactical hierarchy: IT strategic objective → tactical objective → operational objective → action.
       await link('Add tactical objectives');await pick('strategic_objective',{index:1});
       await save({code:'OT-BROWSER',title:'Resilient services',description:'Tactical breakdown of the strategic objective',owner:data.manager,visibility:'PUBLIC'});

@@ -21,7 +21,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("Consolidated plan: strategy and tactics share this document and its period.", { exact: false })).toBeVisible();
     await expect(page.locator('[aria-label="Content of the plan"]')).toHaveCount(0);
     if (width < 600) await page.locator("#planning-phase").selectOption("plan");
-    else await page.getByRole("navigation", { name: "Planning Phases" }).getByRole("link", { name: "Plan", exact: true }).click();
+    else await page.getByRole("navigation", { name: "Planning phases" }).getByRole("link", { name: "Plan", exact: true }).click();
     await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Strategy");
     expect((await page.goto("/manage/management/planning/")).status()).toBe(404);
     expect(errors).toEqual([]);

@@ -35,7 +35,7 @@ class RiskManagementProgram(TimeStampedUUIDModel):
     )
     name = models.CharField(
         max_length=220,
-        default=gettext_lazy("Organizational IT Risk Management Program"),
+        default=gettext_lazy("Organizational IT risk management program"),
         verbose_name=gettext_lazy("Name"),
     )
 
@@ -83,7 +83,7 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
     reference = models.CharField(gettext_lazy("Protocol"), max_length=120)
     sent_on = models.DateField(gettext_lazy("Date of shipment"), default=timezone.localdate)
     expected_on = models.DateField(gettext_lazy("Expected return"))
-    sent_document = models.FileField(gettext_lazy("Sent Document (PDF)"), upload_to=grc_upload, blank=True)
+    sent_document = models.FileField(gettext_lazy("Sent document (PDF)"), upload_to=grc_upload, blank=True)
     sent_document_name = models.CharField(
         max_length=255, blank=True, verbose_name=gettext_lazy("Sent document name")
     )
@@ -111,7 +111,7 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
     )
     decided_on = models.DateField(gettext_lazy("Date of decision"), null=True, blank=True)
     notes = models.TextField(gettext_lazy("Orientation received"), blank=True)
-    document = models.FileField(gettext_lazy("PDF Document"), upload_to=grc_upload, blank=True)
+    document = models.FileField(gettext_lazy("PDF document"), upload_to=grc_upload, blank=True)
     document_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Document name"))
     sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))
     returned_by = models.ForeignKey(
@@ -270,7 +270,7 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
         max_length=12,
         choices=[
             ("AUTO", gettext_lazy("Automatic")),
-            ("TABLE", gettext_lazy("Landscape Table")),
+            ("TABLE", gettext_lazy("Landscape table")),
             ("CARDS", gettext_lazy("Fact sheets")),
         ],
         default="AUTO",

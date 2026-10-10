@@ -518,7 +518,7 @@ def test_review_reuses_workspace_structure_labels(project_setup):
     expected = dict(
         zip(
             (str(item.pk) for item in (delivery, package, task, child, milestone)),
-            ("Delivery/Phase", "Work Package", "Task", "Subtask", "Milestone"),
+            ("Delivery/Phase", "Work package", "Task", "Subtask", "Milestone"),
             strict=True,
         )
     )

@@ -103,7 +103,7 @@ def change_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [("action-required", gettext("Awaiting decision"))],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "status",

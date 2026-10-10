@@ -47,7 +47,7 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.locator('#report_comment').fill('Deliveries under validation with the requesting area.');
   await page.locator('#report_health').selectOption('ATTENTION');
   await page.locator('#report_next_steps').fill('Accept the integration.');
-  await page.getByRole('button', {name:'Publish Information'}).click();
+  await page.getByRole('button', {name:'Publish information'}).click();
   await expect(page.getByText('Next steps: Accept the integration.', {exact:true})).toBeVisible();
   await page.locator('#ppm-relation-kind').selectOption('DEPENDS');
   await page.locator('#ppm-target').selectOption(`project:${fixture.projects[1]}`);
@@ -79,7 +79,7 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({path:test.info().outputPath('ppm-mobile.png'), fullPage:true});
   await page.locator('#ppm-tree a').filter({hasText:'Service modernization'}).first().click();
-  await page.getByRole('link', {name:'Open Project', exact:true}).click();
+  await page.getByRole('link', {name:'Open project', exact:true}).click();
   await expect(page).toHaveURL(new RegExp(`/manage/portfolio/projects/${fixture.projects[0]}/`));
   expect(errors).toEqual([]);
 });
@@ -92,7 +92,7 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   const root = '/manage/portfolio/portfolio-management/';
   await page.goto(`${root}project/${fixture.projects[0]}/?view=list`);
   await expect(page.locator('.ppm-advanced')).not.toHaveAttribute('open');
-  await page.getByRole('link', {name:'New Program', exact:true}).click();
+  await page.getByRole('link', {name:'New program', exact:true}).click();
   await expect(page.locator('#id_manager')).toHaveValue(String(fixture.actor));
   await expect(page.locator('#id_planned_start')).toHaveValue(fixture.start);
   await expect(page.locator('#id_link_context')).toBeChecked();
@@ -133,7 +133,7 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await page.locator('#report_comment').fill('Text kept after error');
   await page.locator('#report_next_steps').fill('Next step kept');
   await page.locator('#report_comment').evaluate(input => {input.form.noValidate = true;});
-  await page.getByRole('button', {name:'Publish Information'}).click();
+  await page.getByRole('button', {name:'Publish information'}).click();
   await expect(page.locator('#report_comment')).toHaveValue('Text kept after error');
   await expect(page.locator('#report_next_steps')).toHaveValue('Next step kept');
   await expect(page.locator('#ppm-reports .error-summary')).toContainText('required');

@@ -128,7 +128,7 @@
       task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : (task.required_role || task.required_capability ? gettext("Task pool") : gettext("Unassigned")));
       task.status_label = labels[task.status];
       task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
-      task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work Package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
+      task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
       task.progress = task.leaf_total ? Math.round(doneShare(task) * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
     }
     const ordered = [];
@@ -174,7 +174,7 @@
     if (task) {
       const selection = $("[data-gantt-selection]");
       selection.replaceChildren(node("span", interpolate(gettext("%(value0)s selected · Ctrl + click to select"), {value0: selectedIds.size}, true)), node("strong", task.title), node("span", `${task.structure_label ? `${task.structure_label} · ` : ""}${task.status_label} · ${task.assignee_name} · ${task.start || gettext("No start date")} → ${task.end || gettext("No end date")}`),
-        button(gettext("Edit Task"), () => taskPanel(id)), button(gettext("Dependencies"), () => dependencyPanel(id)));
+        button(gettext("Edit task"), () => taskPanel(id)), button(gettext("Dependencies"), () => dependencyPanel(id)));
       if (detailURLs.get(id)) selection.append(node("a", gettext("View details"), { href: detailURLs.get(id) }));
       if (!canDates(task)) selection.append(node("span", isGroup(task) ? gettext("Dates calculated by the children.") : task.capabilities.reason || gettext("This task does not allow rescheduling.")));
     }
@@ -330,12 +330,12 @@
     const task = id ? current(id) : null;
     if (!task && !base.can_create) { say(gettext("You are not allowed to create tasks in this project.")); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
-    const content = panel(task ? gettext("Edit Task") : gettext("New Task"));
+    const content = panel(task ? gettext("Edit task") : gettext("New task"));
     const form = node("form", null); content.append(form);
     if (!task) {
       const unplanned = tasks.filter(item => !item.start || !item.end);
       if (unplanned.length) {
-        const picker = field(form, gettext("Or program existing task"), "existing", "", [{ id: "", label: gettext("Create New") }, ...unplanned.map(item => ({ id: item.id, label: item.title }))]);
+        const picker = field(form, gettext("Or program existing task"), "existing", "", [{ id: "", label: gettext("Create new") }, ...unplanned.map(item => ({ id: item.id, label: item.title }))]);
         picker.addEventListener("change", () => { if (picker.value) taskPanel(picker.value); });
       }
     }
@@ -440,11 +440,11 @@
   function dependencyPanel(id, depId = null, successorId = null, remove = false) {
     if (busy) return;
     const dep = dependencies.find(item => item.id === depId);
-    const content = panel(dep ? gettext("Edit Dependency") : gettext("Dependencies"));
+    const content = panel(dep ? gettext("Edit dependency") : gettext("Dependencies"));
     const form = node("form", null); content.append(form);
     const choices = tasks.filter(task => !isGroup(task) && task.start && task.end).map(task => ({ id: task.id, label: task.title }));
     const external = dep && !current(dep.predecessor);
-    const predecessorChoices = external ? [{ id: dep.predecessor, label: dep.predecessor_title || base.dependencies.find(item => item.id === dep.id)?.predecessor_title || gettext("External Predecessor") }, ...choices] : choices;
+    const predecessorChoices = external ? [{ id: dep.predecessor, label: dep.predecessor_title || base.dependencies.find(item => item.id === dep.id)?.predecessor_title || gettext("External predecessor") }, ...choices] : choices;
     const predecessor = field(form, gettext("Predecessor"), "predecessor", dep?.predecessor || id, predecessorChoices);
     const successor = field(form, gettext("Successor"), "successor", dep?.successor || successorId || "", [{ id: "", label: gettext("Select") }, ...choices.filter(choice => !current(choice.id).source_managed)]);
     if (external) { predecessor.disabled = true; successor.disabled = true; }
@@ -802,7 +802,7 @@
     const oldContainer = $(".gantt-container");
     const oldScroll = oldContainer ? { left: oldContainer.scrollLeft, top: oldContainer.scrollTop } : null;
     const layout = $(".project-gantt-layout");
-    list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": gettext("Schedule Items") });
+    list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": gettext("Schedule items") });
     host = node("div", null, { id: "project-gantt", tabindex: "0", role: "region", "aria-label": gettext("Graphical schedule editor") });
     layout.replaceChildren(list, host);
     $(".project-timeline-empty")?.remove();
@@ -831,7 +831,7 @@
     content.append(node("p", gettext("Changes to this draft will be lost and Gantt will return to display mode.")), button(gettext("Discard and exit"), reloadSaved), button(gettext("Continue editing"), closePanel));
   });
   $("[data-gantt-help]").addEventListener("click", () => {
-    const content = panel(gettext("Gantt Shortcuts"));
+    const content = panel(gettext("Gantt shortcuts"));
     content.append(node("p", gettext("Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction.")), button(gettext("Close"), closePanel));
   });
   root.addEventListener("keydown", shortcuts);

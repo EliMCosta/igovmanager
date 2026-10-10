@@ -469,11 +469,11 @@ def test_updated_copy_and_plurals_are_translated(language):
 @pytest.mark.locale("en")
 def test_field_labels_do_not_leak_generic_keys_across_forms():
     # RiskPolicy.version used to inherit the generic FIELD_LABELS["version"] entry
-    # ("GLPI Version"), which had nothing to do with the risk policy numbering.
+    # ("GLPI version"), which had nothing to do with the risk policy numbering.
     assert RiskPolicyForm().fields["version"].label == "Version"
     # GLPIConnection.version is the one form that actually is about a GLPI version;
     # moving the generic key into its own field_labels must not drop the label.
-    assert GLPIConnectionForm().fields["version"].label == "GLPI Version"
+    assert GLPIConnectionForm().fields["version"].label == "GLPI version"
 
 
 @pytest.mark.locale("en")

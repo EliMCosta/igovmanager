@@ -241,7 +241,7 @@ def test_disabled_programs_block_replanning_without_changing_finding(grc_case, c
             payload,
             content_type="application/json",
         )
-        assert response.json() == {"detail": "This module has been disabled by the Administrator."}
+        assert response.json() == {"detail": "This module has been disabled by the administrator."}
     assert response.status_code == 403
     finding.disposition.refresh_from_db()
     assert finding.disposition.decision == "PENDING"

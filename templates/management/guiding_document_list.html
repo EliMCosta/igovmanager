@@ -36,7 +36,7 @@
           {% if latest_scf_catalog %}{% module_link "compliance:catalog-detail" %}<a href="{% scope_link %}{% url 'compliance:catalog-detail' latest_scf_catalog.pk %}{% endscope_link %}">SCF {{ latest_scf_catalog.version }}</a>{% endmodule_link %}{% else %}{% translate "No imported version" %}{% endif %}
         </td>
         <td>
-          {% if latest_scf_catalog %}<span class="ui-badge ui-tone-success">{% translate "Available" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Not Imported" %}</span>{% endif %}
+          {% if latest_scf_catalog %}<span class="ui-badge ui-tone-success">{% translate "Available" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Not imported" %}</span>{% endif %}
         </td>
         <td>{% translate "Organizational" %}</td>
         <td>

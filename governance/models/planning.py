@@ -434,10 +434,10 @@ class PlanningTeamMember(TimeStampedUUIDModel):
 class PlanningFoundationState(models.TextChoices):
     PREPARATION_DRAFT = "PREPARATION_DRAFT", gettext_lazy("Preparation draft")
     PREPARATION_REVIEW = "PREPARATION_REVIEW", gettext_lazy("Work plan in deliberation")
-    PREPARATION_RETURNED = "PREPARATION_RETURNED", gettext_lazy("Returned Work Plan")
+    PREPARATION_RETURNED = "PREPARATION_RETURNED", gettext_lazy("Returned work plan")
     DIAGNOSIS_DRAFT = "DIAGNOSIS_DRAFT", gettext_lazy("Diagnosis in preparation")
     INVENTORY_REVIEW = "INVENTORY_REVIEW", gettext_lazy("Inventory in deliberation")
-    INVENTORY_RETURNED = "INVENTORY_RETURNED", gettext_lazy("Returned Inventory")
+    INVENTORY_RETURNED = "INVENTORY_RETURNED", gettext_lazy("Returned inventory")
     READY = "READY", gettext_lazy("Approved basis")
 
 
@@ -1018,7 +1018,7 @@ class PlanningCapabilityAssessment(PlanningFoundationContent):
         ConfigurationItem,
         blank=True,
         related_name="planning_capabilities",
-        verbose_name=gettext_lazy("Configuration Items"),
+        verbose_name=gettext_lazy("Configuration items"),
     )
     governance_risks = models.ManyToManyField(
         "GovernanceRisk",
@@ -1143,7 +1143,7 @@ class PlanningNeed(TimeStampedUUIDModel):
         ConfigurationItem,
         blank=True,
         related_name="planningneeds",
-        verbose_name=gettext_lazy("Configuration Items"),
+        verbose_name=gettext_lazy("Configuration items"),
     )
     campaign = models.ForeignKey(
         PlanningNeedCampaign,
@@ -2143,7 +2143,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
         ConfigurationItem,
         blank=True,
         related_name="ictstrategicobjectiveversions",
-        verbose_name=gettext_lazy("Configuration Items"),
+        verbose_name=gettext_lazy("Configuration items"),
     )
     objective = models.ForeignKey(
         ICTStrategicObjective,
@@ -2934,7 +2934,7 @@ class PlanningAction(ICTPlanRevisionContent):
         ConfigurationItem,
         blank=True,
         related_name="planningactions",
-        verbose_name=gettext_lazy("Configuration Items"),
+        verbose_name=gettext_lazy("Configuration items"),
     )
     annex = models.ForeignKey(
         "governance.PlanningAnnex",
@@ -2942,7 +2942,7 @@ class PlanningAction(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="actions",
-        verbose_name=gettext_lazy("Thematic Annex"),
+        verbose_name=gettext_lazy("Thematic annex"),
     )
     operational_objective = models.ForeignKey(
         PlanningOperationalObjective,
@@ -2977,8 +2977,8 @@ class PlanningAction(ICTPlanRevisionContent):
         related_name="owned_planning_actions",
         verbose_name=gettext_lazy("Owner"),
     )
-    planned_start = models.DateField(verbose_name=gettext_lazy("Planned Start"))
-    planned_end = models.DateField(verbose_name=gettext_lazy("Planned End"))
+    planned_start = models.DateField(verbose_name=gettext_lazy("Planned start"))
+    planned_end = models.DateField(verbose_name=gettext_lazy("Planned end"))
     baseline_status = models.CharField(
         max_length=12,
         choices=PlanningActionStatus.choices,
@@ -3726,7 +3726,7 @@ class PlanningArtifact(TimeStampedUUIDModel):
         upload_to=planning_artifact_upload_path,
         max_length=500,
         blank=True,
-        verbose_name=gettext_lazy("CSV File"),
+        verbose_name=gettext_lazy("CSV file"),
     )
     filename = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Filename"))
     size = models.PositiveBigIntegerField(default=0, verbose_name=gettext_lazy("Size"))

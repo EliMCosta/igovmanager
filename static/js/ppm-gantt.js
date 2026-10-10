@@ -39,7 +39,7 @@
         element.append(toggle);
       }
       const link = document.createElement('a'); link.href = row.url; link.textContent = row.name; link.title = row.name + (row.original_start ? ' · ' + interpolate(gettext("%(start)s to %(end)s"), {start: row.original_start, end: row.original_end}, true) : ''); element.append(link);
-      if (!row.start || !row.end) {const note = document.createElement('small'); note.textContent = gettext("No Dates"); element.append(note);}
+      if (!row.start || !row.end) {const note = document.createElement('small'); note.textContent = gettext("No dates"); element.append(note);}
       tree.append(element);
     });
     const unscheduled = document.getElementById('ppm-unscheduled');

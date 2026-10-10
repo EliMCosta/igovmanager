@@ -44,7 +44,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({ path: path.join(data.artifacts, 'gantt-workspace.png') });
     await page.locator(`[data-gantt-row="${data.task}"] a`).click();
     await page.getByRole('dialog').getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Edit Task', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Edit task', exact: true })).toBeVisible();
     await page.getByRole('dialog').locator('.form-panel [name=title]').fill('');
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('[data-form-invalid]')).toBeVisible();

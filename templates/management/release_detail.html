@@ -9,7 +9,7 @@
     <h1>{{ title }}</h1>
   </div>
   <div class="page-header-actions">
-    {% if new_version_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ new_version_url }}{% endscope_link %}">{% translate "Create next version" %}</a>{% endif %}{% if edit_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if new_project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ new_project_url }}{% endscope_link %}">{% translate "Create Project" %}</a>{% endif %}{% if download_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ download_url }}{% endscope_link %}">{% translate "Download Artifact" %}</a>{% endif %}
+    {% if new_version_url %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ new_version_url }}{% endscope_link %}">{% translate "Create next version" %}</a>{% endif %}{% if edit_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if new_project_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ new_project_url }}{% endscope_link %}">{% translate "Create project" %}</a>{% endif %}{% if download_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ download_url }}{% endscope_link %}">{% translate "Download artifact" %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -60,7 +60,7 @@
 {% endfor %}
 {% if comparison_choices %}
 <section class="panel mt-4">
-  <h2>{% translate "Compare Versions" %}</h2>
+  <h2>{% translate "Compare versions" %}</h2>
   <form method="get" class="flex gap-2">{% scope_fields %}<label class="sr-only" for="compare-version">{% translate "Previous version" %}</label><select id="compare-version" class="ui-select" name="other">{% for version in comparison_choices %}<option value="{{ version.pk }}"{% if compared.pk == version.pk %} selected{% endif %}>{{ version.label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Compare" %}</button></form>{% if compared %}
   <table class="ui-table mt-4">
     <thead>

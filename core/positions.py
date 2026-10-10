@@ -50,7 +50,7 @@ def save_position(position: Position, roles=None) -> Position:
     Raises ValidationError (SoD, open responsibilities, invalid seat) and rolls back.
     """
     if roles is not None and any(role.pk == Role.ADMIN for role in roles):
-        raise ValidationError({"default_roles": gettext("The Administrator role is only global.")})
+        raise ValidationError({"default_roles": gettext("The administrator role is only global.")})
     previous_occupant_id = None
     if not position._state.adding:
         previous_occupant_id = (

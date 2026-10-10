@@ -106,9 +106,6 @@ msgstr "Envíe el CSV oficial para validación antes de la importación atómica
 msgid "Operation · Imports"
 msgstr "Operación · Importaciones"
 
-msgid "Send to Validation"
-msgstr "Enviar a Validación"
-
 msgid "Import SCF catalog"
 msgstr "Importar catálogo SCF"
 
@@ -1232,9 +1229,6 @@ msgstr "Ejecución de pruebas"
 msgid "Test executions"
 msgstr "Ejecuciones de prueba"
 
-msgid "Select Pass or Fail for the test."
-msgstr "Seleccione Pase o Fail a la prueba."
-
 msgid "Trial tests submitted or approved are immutable."
 msgstr "Los ensayos presentados o aprobados son inmutables."
 
@@ -1823,9 +1817,6 @@ msgstr "No se encontraron las cinco columnas de soluciones por tamaño."
 msgid "Unable to locate start of external mappings."
 msgstr "Incapaz de localizar el inicio de las cartografías externas."
 
-msgid "Unable to identify version in Errata header."
-msgstr "Incapaz de identificar la versión en Errata header."
-
 #, python-brace-format
 msgid "Empty fonthead in column {value0}."
 msgstr "Empty fonthead en la columna {value0}."
@@ -2209,9 +2200,6 @@ msgstr "El archivo de texto contiene datos binarios."
 
 msgid "TXT and CSV files should use UTF-8 encoding."
 msgstr "Los archivos TXT y CSV deben usar la codificación UTF-8."
-
-msgid "Executable Scripts are not accepted as text evidence."
-msgstr "Los scripts ejecutables no son aceptados como evidencia de texto."
 
 msgid "Report a file or link to the evidence."
 msgstr "Informe un archivo o enlace a la evidencia."
@@ -3117,9 +3105,6 @@ msgstr "En mi ámbito"
 msgid "Not archived"
 msgstr "No archivado"
 
-msgid "Full History"
-msgstr "Historia completa"
-
 msgid "Program saved."
 msgstr "Programa guardado."
 
@@ -3246,9 +3231,6 @@ msgstr "Abierto en campañas de ejecución"
 
 msgid "Overdue in running campaigns"
 msgstr "Vencidas en campañas en ejecución"
-
-msgid "Last approved by Control"
-msgstr "Última aprobación por Control"
 
 msgid "All campaigns"
 msgstr "Todas las campañas"
@@ -4011,9 +3993,6 @@ msgstr "Arquitectura e integración"
 msgid "IT management and governance"
 msgstr "Gestión y gobernanza de TI"
 
-msgid "This module has been disabled by the Administrator."
-msgstr "Este módulo ha sido desactivado por el Administrador."
-
 msgid "Invalid analysis scope."
 msgstr "Ámbito de análisis no válido."
 
@@ -4605,9 +4584,6 @@ msgstr "Función de asignación"
 
 msgid "Role assignments"
 msgstr "Funciones asignadas"
-
-msgid "The Administrator role is only global."
-msgstr "El papel del Administrador es sólo mundial."
 
 #, python-brace-format
 msgid ""
@@ -5802,10 +5778,6 @@ msgstr ""
 msgid "Business version"
 msgstr "Versión de negocio"
 
-msgid "The Administrator role can only contain configuration permissions."
-msgstr ""
-"La función Administradora sólo puede contener permisos de configuración."
-
 msgid "Writing permissions require explicit reading:"
 msgstr "Los permisos de escritura requieren lectura explícita:"
 
@@ -6544,9 +6516,6 @@ msgstr "La cuenta administrativa para imprevistos no puede cambiarse aquí."
 
 msgid "Disable the person responsible to preserve the history."
 msgstr "Desactivar a la persona responsable de preservar la historia."
-
-msgid "The assignment violates the Separation of duties matrix."
-msgstr "La asignación viola la Matriz de Segregación Función."
 
 msgid "LDAP assignments should be changed in the directory."
 msgstr "Las asignaciones de LDAP deben cambiarse en el directorio."
@@ -9626,9 +9595,6 @@ msgstr "Seleccione la versión GLPI instalada."
 msgid "Retype this secret by changing the destination or connection policy."
 msgstr "Reitere este secreto cambiando el destino o la política de conexión."
 
-msgid "Already Set Up — Leave Blank to Keep"
-msgstr "Ya está listo — deja a Blank para mantener"
-
 msgid "Plan organization"
 msgstr "Organización de los planes"
 
@@ -10068,9 +10034,6 @@ msgstr "Sólo la persona responsable puede configurar el modelo."
 msgid "Model updated for the next preparations."
 msgstr "Modelo actualizado para los próximos preparativos."
 
-msgid "Save Template"
-msgstr "Guardar la plantilla"
-
 msgid "Automatic rollback has not been authorized."
 msgstr "La reversión automática no está autorizada."
 
@@ -10249,9 +10212,6 @@ msgstr "Código, plan, alcance, estrategia o unidad"
 
 msgid "Watchers"
 msgstr "Vigilantes"
-
-msgid "In Attention"
-msgstr "En atención"
 
 msgid "Continuity plan saved."
 msgstr "Plan de continuidad salvado."
@@ -10477,12 +10437,6 @@ msgstr "Revisión del documento revocado y retirada de la publicación."
 msgid "The organizational objectives of this review are immutable."
 msgstr "Los objetivos de organización de este examen son inmutables."
 
-msgid "Organizational Strategic Goal saved."
-msgstr "Objetivo Estratégico Organizacional salvado."
-
-msgid "Strategic Organizational objective removed."
-msgstr "Objetivo estratégico de organización eliminado."
-
 msgid "The themes of this review are unchangeable."
 msgstr "Los temas de esta revisión son inmutables."
 
@@ -10639,9 +10593,6 @@ msgstr "Las mediciones originadas en la planificación se editan en el período.
 msgid "Measurement saved as editable draft."
 msgstr "Medición guardada como borrador editable."
 
-msgid "Edit Measurement"
-msgstr "Modificar la medición"
-
 #, python-brace-format
 msgid "Measurement {value0}–{value1}"
 msgstr "Medición {value0}–{value1}"
@@ -10678,15 +10629,6 @@ msgstr "Marcar la confirmación explícita antes de conciliar el conflicto."
 #, python-brace-format
 msgid "Reconciliation queued. <a href=\"{}\">Track job</a>."
 msgstr "Conciliación en cola. <a href=\"{}\">Seguir el procesamiento</a>."
-
-msgid "SCF Import"
-msgstr "SCF Importación"
-
-msgid "GLPI Integration"
-msgstr "Integración GLPI"
-
-msgid "GLPI Conflict"
-msgstr "Conflicto GLPI"
 
 msgid "Please state the justification for repeating the work."
 msgstr "Por favor, indique la justificación para repetir el trabajo."
@@ -11521,9 +11463,6 @@ msgstr "Proveedor, unidad o evaluador"
 msgid "Pending action"
 msgstr "Medidas pendientes"
 
-msgid "Deferred Action"
-msgstr "Acción diferida"
-
 msgid "Last approved by supplier, unit and contract"
 msgstr "Última aprobada por proveedor, unidad y contrato"
 
@@ -11562,9 +11501,6 @@ msgstr "Tipo de consumidor"
 
 msgid "Consumer"
 msgstr "Consumo"
-
-msgid "Dependency Type"
-msgstr "Tipo de dependencia"
 
 msgid "Dependence"
 msgstr "Dependencia"
@@ -14519,9 +14455,6 @@ msgstr "Inicio urgente solicitado."
 msgid "Request urgent start"
 msgstr "Solicitud de inicio urgente"
 
-msgid "Deliberate Urgent Start"
-msgstr "Inicio Urgente Deliberado"
-
 msgid "The authorization has external evidence."
 msgstr "La autorización tiene pruebas externas."
 
@@ -14990,9 +14923,6 @@ msgstr "Adoptar en mi unidad"
 msgid "Search cannot exceed 100 characters."
 msgstr "La búsqueda no puede exceder 100 caracteres."
 
-msgid "Service Catalog"
-msgstr "Catálogo de servicios"
-
 msgid "Catalog of IT processes"
 msgstr "Catálogo de procesos de TI"
 
@@ -15414,9 +15344,6 @@ msgstr "Archivo de objetos"
 msgid "Document review"
 msgstr "Revisión documental"
 
-msgid "Edit Version"
-msgstr "Editar versión"
-
 msgid "New version"
 msgstr "Nueva versión"
 
@@ -15434,9 +15361,6 @@ msgstr "Lanzamiento de aprobación"
 
 msgid "Accept results and close"
 msgstr "Aceptar resultados y cerrar"
-
-msgid "Run in Window"
-msgstr "Corre en Window"
 
 msgid "Record functional acceptance"
 msgstr "Registrar aceptación funcional"
@@ -15459,12 +15383,6 @@ msgstr "Confirmar fallo"
 msgid "Approve version"
 msgstr "Versión Aprobar"
 
-msgid "Remove Version"
-msgstr "Eliminar la versión"
-
-msgid "Accept Delivery"
-msgstr "Entrega Aceptada"
-
 msgid "Done at"
 msgstr "Hecho"
 
@@ -15485,9 +15403,6 @@ msgstr "Entrega / hito"
 
 msgid "Previous version"
 msgstr "Versión anterior"
-
-msgid "File Integrity"
-msgstr "Integridad del archivo"
 
 msgid "Size (bytes)"
 msgstr "Tamaño (bytes)"
@@ -17844,13 +17759,6 @@ msgstr "Objeto no admitido"
 #, python-brace-format
 msgid "{value0}: invalid option ({value1})."
 msgstr "{value0}: opción nula ({value1})."
-
-#, python-brace-format
-msgid "Invalid Chronology in instrument {value0}"
-msgstr "Cronología inválida en el instrumento {value0}"
-
-msgid "Pending Manager"
-msgstr "Gestor pendiente"
 
 msgid "Duration and outstanding value"
 msgstr "Duración y valor pendiente"
@@ -20334,9 +20242,6 @@ msgstr "Un artículo no puede depender de sí mismo."
 msgid "Select a document version."
 msgstr "Seleccione una versión de documento."
 
-msgid "Documents are associated by the relationship Documented by."
-msgstr "Los documentos están asociados por la relación documentada."
-
 msgid "Combination of types incompatible with the relationship."
 msgstr "Combinación de tipos incompatibles con la relación."
 
@@ -20574,9 +20479,6 @@ msgstr "Providencia · {value0}"
 msgid "Internal action"
 msgstr "Previsión interna"
 
-msgid "External Action"
-msgstr "Providencia externa"
-
 msgid "Review and decide"
 msgstr "Examen y decisión"
 
@@ -20596,12 +20498,6 @@ msgstr "Revisar registro de seguimiento"
 #, python-brace-format
 msgid "Monitoring record · {value0} · {value1}"
 msgstr "Registro de seguimiento · {value0} · {value1}"
-
-msgid "Decide Change"
-msgstr "Decidir cambios"
-
-msgid "Review Plan"
-msgstr "Plan de examen"
 
 msgid "Review evaluation"
 msgstr "Evaluación del examen"
@@ -21490,10 +21386,6 @@ msgid "Read-only connections cannot send data to GLPI."
 msgstr "Las conexiones solo lecturas no pueden enviar datos a GLPI."
 
 #, python-brace-format
-msgid "GLPI {value0} Supplier"
-msgstr "GLPI {value0} proveedor"
-
-#, python-brace-format
 msgid "The local supplier status {value0} has no GLPI equivalent."
 msgstr "El estado del proveedor local {value0} no tiene equivalente GLPI."
 
@@ -21564,12 +21456,6 @@ msgstr "El GLPI no persistió en la versión local elegida en la conciliación."
 
 msgid "Connection unavailable."
 msgstr "Conexión indisponible."
-
-msgid "Missing Timestamp."
-msgstr "Desapareciendo a Timestamp."
-
-msgid "Invalid Timestamp."
-msgstr "Inválido Timestamp."
 
 msgid "Webhook expired."
 msgstr "Webhook caducó."
@@ -21683,14 +21569,6 @@ msgstr "URL del webhook"
 msgid "Webhook subscriptions"
 msgstr "Suscripciones de webhook"
 
-msgid "Open Information and Communication Technology Governance Portal"
-msgstr ""
-"Portal abierto de Gobernanza de Tecnología de la Información y la "
-"Comunicación"
-
-msgid "ICT Governance"
-msgstr "Gobernanza de TIC"
-
 msgid "Accessibility shortcuts"
 msgstr "Atajos de accesibilidad"
 
@@ -21709,9 +21587,6 @@ msgstr "Navegación principal"
 msgid "Governance and transparency"
 msgstr "Gobernanza y transparencia"
 
-msgid "Open Menu"
-msgstr "Abrir menú"
-
 msgid "Open governance platform"
 msgstr "Plataforma de gobernanza abierta"
 
@@ -21723,9 +21598,6 @@ msgstr "Defensoría"
 
 msgid "Accessibility"
 msgstr "Accesibilidad"
-
-msgid "Free Software · AGPL-3.0"
-msgstr "Software libre · AGPL-3.0"
 
 msgid "Original contents of"
 msgstr "Contenido original"
@@ -21805,9 +21677,6 @@ msgstr "Esta evaluación sigue disponible sólo para consultas históricas."
 msgid "Preserved criteria"
 msgstr "Criterios conservados"
 
-msgid "SCF Question:"
-msgstr "Pregunta SCF:"
-
 msgid "Local orientation:"
 msgstr "Orientación local:"
 
@@ -21828,9 +21697,6 @@ msgstr ". Responsable de la ciencia y solución de las conclusiones internas."
 
 msgid "Tests"
 msgstr "Pruebas"
-
-msgid "Add Test"
-msgstr "Agregar prueba"
 
 msgid ""
 "There are no new active tests available. The program manager can register "
@@ -21870,17 +21736,11 @@ msgstr "· éxitos"
 msgid "Download"
 msgstr "Descargar"
 
-msgid "Open Link"
-msgstr "Enlace abierto"
-
 msgid "Do you confirm the permanent deletion of this evidence?"
 msgstr "¿Confirma la eliminación definitiva de esta evidencia?"
 
 msgid "No evidence."
 msgstr "No hay pruebas."
-
-msgid "Add Evidence"
-msgstr "Agregar evidencia"
 
 msgid "Commit"
 msgstr "Confirmar"
@@ -21893,9 +21753,6 @@ msgstr "Retirar de la revisión"
 
 msgid "Reason for withdrawal"
 msgstr "Motivo de la retirada"
-
-msgid "2nd Line Compliance Review"
-msgstr "Revisión de cumplimiento de segunda línea"
 
 msgid "Forward correction in this review"
 msgstr "Correcciones futuras en el presente examen"
@@ -21995,9 +21852,6 @@ msgstr ""
 
 msgid "Save and submit"
 msgstr "Guardar y presentar"
-
-msgid "Save Draft"
-msgstr "Guardar el proyecto"
 
 msgid "Back to review"
 msgstr "Volver a la revisión"
@@ -22137,12 +21991,6 @@ msgstr "Crear necesidad instantánea"
 
 msgid "Add DSR control"
 msgstr "Añada el control DSR"
-
-msgid "Add Control"
-msgstr "Agregar control"
-
-msgid "Default RASCI and Configuration"
-msgstr "RASCI y configuración predeterminadas"
 
 msgid "Apply to all"
 msgstr "Aplicar a todos"
@@ -22375,9 +22223,6 @@ msgstr "Nada espera su revisión en esta línea base."
 msgid "· baseline r"
 msgstr "· Base de referencia r"
 
-msgid "Export Results"
-msgstr "Resultados de la exportación"
-
 msgid "Close with open items"
 msgstr "Cerrar con elementos abiertos"
 
@@ -22478,9 +22323,6 @@ msgstr "Inicio normativo"
 msgid "Imported and immutable versions."
 msgstr "Versiones importantes e inmutables."
 
-msgid "Go to Imports"
-msgstr "Ir a Importaciones"
-
 msgid "Origin hash"
 msgstr "Origen hash"
 
@@ -22514,17 +22356,8 @@ msgstr "Peso SCF"
 msgid "PPTDF"
 msgstr "PPTDF"
 
-msgid "NIST Function"
-msgstr "Función NIST"
-
 msgid "ERL"
 msgstr "ERL"
-
-msgid "SCF Risks"
-msgstr "Riesgos SCF"
-
-msgid "SCF Threats"
-msgstr "Amenazas SCF"
 
 msgid "Citations and mappings"
 msgstr "Citaciones y cartografías"
@@ -22544,9 +22377,6 @@ msgstr ""
 
 msgid "Summary of effective controls"
 msgstr "Resumen de los controles efectivos"
-
-msgid "Filter Output"
-msgstr "Filtro"
 
 msgid "control"
 msgid_plural "controls"
@@ -22689,9 +22519,6 @@ msgstr "SHA-256 de la dirección:"
 msgid "No registered documents."
 msgstr "No hay documentos registrados."
 
-msgid "Register Document"
-msgstr "Documento de registro"
-
 msgid "Extensions"
 msgstr "Prórrogas"
 
@@ -22831,9 +22658,6 @@ msgstr ""
 msgid "No external reports recorded."
 msgstr "No se han registrado informes externos."
 
-msgid "Analyze Control Adjustment"
-msgstr "Ajuste de control de análisis"
-
 msgid "Reevaluate this control"
 msgstr "Reevaluar este control"
 
@@ -22914,9 +22738,6 @@ msgstr "Presentar nueva versión"
 msgid "Approve reply"
 msgstr "Aprobar la respuesta"
 
-msgid "Register Upload"
-msgstr "Subir"
-
 msgid "Sent in:"
 msgstr "Enviado:"
 
@@ -22961,12 +22782,6 @@ msgstr ""
 
 msgid "Historical justification:"
 msgstr "Justificación histórica:"
-
-msgid "Register Triage"
-msgstr "Registro Triage"
-
-msgid "Create Linked Risk"
-msgstr "Crear riesgo vinculado"
 
 msgid "Ask the risk manager to register new risks and link them here."
 msgstr ""
@@ -23075,25 +22890,13 @@ msgstr "(Se abre en nueva pestaña)"
 msgid "2. Create the campaign"
 msgstr "2. Crear la campaña"
 
-msgid "Create Campaign"
-msgstr "Crear una campaña"
-
 msgid "Define execution, links and RASCI responsibility before activation."
 msgstr ""
 "Defina la ejecución, los vínculos y la responsabilidad RASCI antes de la "
 "activación."
 
-msgid "Control Settings"
-msgstr "Ajustes de control"
-
-msgid "Save Configuration"
-msgstr "Guardar configuración"
-
 msgid "Back"
 msgstr "Volver"
-
-msgid "RASCI Matrix"
-msgstr "Matriz RASCI"
 
 msgid ""
 "It is mandatory to maintain at least one R and exactly one A. The "
@@ -23107,9 +22910,6 @@ msgstr "¿Confirma la eliminación de esta responsabilidad?"
 
 msgid "No responsibility assigned."
 msgstr "No se le asigna ninguna responsabilidad."
-
-msgid "Add Responsibility"
-msgstr "Añadir responsabilidad"
 
 msgid "Adopt revision"
 msgstr "Aprobar la revisión"
@@ -23126,9 +22926,6 @@ msgid ""
 msgstr ""
 "La revisión organizativa ha cambiado. Cree una revisión para analizar el "
 "diff, resuelva las asignaciones/excepciones y activarla explícitamente."
-
-msgid "Close Program"
-msgstr "Programa cercano"
 
 msgid ""
 "Archiving blocks new reviews and campaigns and preserves the entire history."
@@ -23203,9 +23000,6 @@ msgstr ""
 
 msgid "Adoption pending"
 msgstr "Adopción pendiente"
-
-msgid "Create Baseline"
-msgstr "Crear Base de Datos"
 
 msgid "No programs found for the active filters."
 msgstr "No se encontraron programas para los filtros activos."
@@ -23303,9 +23097,6 @@ msgstr "En el presente informe no se incluyen los documentos de prueba."
 msgid "Page"
 msgstr "Página"
 
-msgid "GovTIC · IT Management"
-msgstr "GovTIC · Gestión de TI"
-
 msgid "Restricted report on ICT contracts"
 msgstr "Informe restringido sobre los contratos de TIC"
 
@@ -23357,9 +23148,6 @@ msgstr ""
 #, python-format
 msgid "Paid (%%)"
 msgstr "Pagado (%%)"
-
-msgid "Generated by the Open Platform for ICT Governance."
-msgstr "Generada por la Plataforma Abierta para la Gobernanza de las TIC."
 
 msgid "Addressees:"
 msgstr "Destinatarios:"
@@ -23416,9 +23204,6 @@ msgstr ""
 msgid "References and principles"
 msgstr "Referencias y principios"
 
-msgid "Diagnosis and Inventory"
-msgstr "Diagnóstico e Inventario"
-
 msgid "No public items in this section."
 msgstr "No hay artículos públicos en esta sección."
 
@@ -23430,9 +23215,6 @@ msgstr "Criterios"
 
 msgid "No public criteria in this section."
 msgstr "No hay criterios públicos en esta sección."
-
-msgid "Priority Needs"
-msgstr "Necesidades prioritarias"
 
 msgid "related organizational objectives"
 msgstr "objetivos de organización conexos"
@@ -23528,9 +23310,6 @@ msgstr "No hay factores críticos públicos en esta sección."
 msgid "No public risk in this section."
 msgstr "No hay riesgo público en esta sección."
 
-msgid "Semantic Checksum:"
-msgstr "Semántica Checksum:"
-
 msgid "Destination of needs"
 msgstr "Destino de las necesidades"
 
@@ -23548,9 +23327,6 @@ msgstr "Verificación:"
 
 msgid "Resources:"
 msgstr "Recursos:"
-
-msgid "Planned Settings"
-msgstr "Ajustes previstos"
 
 msgid "· cadence"
 msgstr "· cadencia"
@@ -23595,9 +23371,6 @@ msgstr "Generar informe"
 
 msgid "Periodic reports"
 msgstr "Informes periódicos"
-
-msgid "Search Risk"
-msgstr "Riesgo de búsqueda"
 
 msgid "ID / Event"
 msgstr "ID / Evento"
@@ -23672,9 +23445,6 @@ msgstr "No hay información para el período y filtros."
 msgid "External shipments and returns"
 msgstr "Envíos y devoluciones externos"
 
-msgid "Register Communication"
-msgstr "Registrar comunicación"
-
 msgid ""
 "Choose the period, recipients and information you want to present. Fields "
 "marked with asterisk are required."
@@ -23687,12 +23457,6 @@ msgstr "Datos de informe"
 
 msgid "Columns and order of presentation"
 msgstr "Columnas y orden de presentación"
-
-msgid "Search Info"
-msgstr "Buscar información"
-
-msgid "Restore Default"
-msgstr "Restaurar valores predeterminados"
 
 msgid ""
 "Use Up and Down to sort the columns. Selected fields will be preserved in "
@@ -23719,9 +23483,6 @@ msgstr "Plantillas de presentación de informes"
 
 msgid "Paused"
 msgstr "Pausa"
-
-msgid "Configure Template"
-msgstr "Configurar la plantilla"
 
 msgid ""
 "When preparing a report, please enter a name to save your choices as a "
@@ -23774,9 +23535,6 @@ msgstr "No hay acción registrada."
 
 msgid "Add mitigation action"
 msgstr "Añadir acción de mitigación"
-
-msgid "Create Action"
-msgstr "Crear acción"
 
 msgid ""
 "The document will be formalized externally. Register here the treatment "
@@ -23891,9 +23649,6 @@ msgid "Confirm each link to reuse. Reusing a routine preserves its calendar."
 msgstr ""
 "Confirme cada vínculo que desea reutilizar. Reutilizar una rutina conserva "
 "su calendario."
-
-msgid "Reuse Link"
-msgstr "Enlace de reutilización"
 
 msgid ""
 "This page has its own scope. The organizational analysis filter does not "
@@ -24246,9 +24001,6 @@ msgstr "Exposición residual"
 msgid "Risk matrix"
 msgstr "Matriz de riesgo"
 
-msgid "View Risks"
-msgstr "Ver riesgos"
-
 msgid "Amount of risks opened by impact and residual probability"
 msgstr "Cuantía de los riesgos abiertos por impacto y probabilidad residual"
 
@@ -24485,9 +24237,6 @@ msgstr "En esta sección"
 msgid "Mark as read: %(value0)s"
 msgstr "Marcar como leído: %(value0)s"
 
-msgid "Mark as Read"
-msgstr "Marcar como Leer"
-
 msgid "No notification."
 msgstr "No hay notificación."
 
@@ -24524,9 +24273,6 @@ msgstr "Edición: %(value0)s"
 msgid "Remove this item? Dependent links need to be resolved first."
 msgstr ""
 "Eliminar este artículo? Los enlaces dependientes deben ser resueltos primero."
-
-msgid "Add Action"
-msgstr "Añadir acción"
 
 msgid "Add milestone"
 msgstr "Añadir Mark"
@@ -24602,20 +24348,11 @@ msgstr "Historia de preparación y diagnóstico"
 msgid "Deliberations of the selected revision"
 msgstr "Deliberaciones de la revisión seleccionada"
 
-msgid "Edit Diagnosis"
-msgstr "Editar el diagnóstico"
-
 msgid "Collection of needs"
 msgstr "Recogida de las necesidades"
 
-msgid "Configure Campaign"
-msgstr "Configurar campaña"
-
 msgid "Collection closed · in triage"
 msgstr "Colección cerrada · en triaje"
-
-msgid "Open Collection"
-msgstr "Colección abierta"
 
 msgid ""
 "Closing new shipments? Triage will continue and unsent drafts will be "
@@ -24623,9 +24360,6 @@ msgid ""
 msgstr ""
 "¿Cerrar nuevos envíos? El Triage continuará y se conservarán borradores "
 "insensatos fuera del inventario."
-
-msgid "Close Collection"
-msgstr "Cerrar Colección"
 
 msgid "Import needs (CSV)"
 msgstr "Importar necesidades (CSV)"
@@ -24684,9 +24418,6 @@ msgstr "Resultado previsto:"
 msgid "Consolidated in"
 msgstr "Consolidado en"
 
-msgid "Send Need"
-msgstr "Enviar necesidad"
-
 msgid "Link organizational goal"
 msgstr "Vincular el objetivo de organización"
 
@@ -24702,23 +24433,14 @@ msgstr "¿Quitar el vínculo?"
 msgid "The team must complete the alignment before accepting the need."
 msgstr "El equipo debe completar la alineación antes de aceptar la necesidad."
 
-msgid "Accept in Inventory"
-msgstr "Aceptar en el inventario"
-
 msgid "— justification"
 msgstr "- justificación"
 
 msgid "Need for destination"
 msgstr "Necesidad de destino"
 
-msgid "Select an Accepted Need"
-msgstr "Seleccione una necesidad aceptada"
-
 msgid "Justification of classification:"
 msgstr "Justificación de la clasificación:"
-
-msgid "Save Score"
-msgstr "Guardar puntuación"
 
 msgid "Manual position"
 msgstr "Posición manual"
@@ -24726,14 +24448,8 @@ msgstr "Posición manual"
 msgid "Justification of classification"
 msgstr "Justificación de la clasificación"
 
-msgid "Adjust Classification"
-msgstr "Clasificación ajustada"
-
 msgid "Approval of the inventory"
 msgstr "Aprobación del inventario"
-
-msgid "Submit Inventory"
-msgstr "Presentar inventario"
 
 msgid "Waiting"
 msgstr "Esperando"
@@ -24782,9 +24498,6 @@ msgstr "Objetivos y alineación estratégica"
 
 msgid "Strategy of the linked IT strategic plan"
 msgstr "Estrategia del plan estratégico de TI vinculado"
-
-msgid "Edit Definition"
-msgstr "Editar definición"
 
 msgid ""
 "Remove this strategic IT objective from the review? Solve your dependent "
@@ -24914,9 +24627,6 @@ msgstr "puntuación %(score)s"
 msgid "covered by an action"
 msgstr "cubierta por una acción"
 
-msgid "Save Decision"
-msgstr "Decisión de salvaguarda"
-
 msgid "No decision recorded in this review"
 msgstr "No se ha registrado ninguna decisión en este examen"
 
@@ -24941,9 +24651,6 @@ msgstr "Previsión detallada para los temas presupuestarios."
 msgid "Coverage warnings"
 msgstr "Avisos de cobertura"
 
-msgid "Plan Texts"
-msgstr "Textos del Plan"
-
 msgid "Pending items for submission"
 msgstr "Pendientes para el envío"
 
@@ -24951,9 +24658,6 @@ msgid "Content ready for submission. Rules will be checked again on upload."
 msgstr ""
 "Contenido listo para la presentación. Las reglas se revisarán de nuevo en la "
 "carga."
-
-msgid "Associate IT Tactical Plan portfolio"
-msgstr "Cartera de plan táctico de TI asociada"
 
 msgid "Responsible for registering the decision"
 msgstr "Responsable del registro de la decisión"
@@ -25525,26 +25229,14 @@ msgstr "Deshacer"
 msgid "Redo"
 msgstr "Rehacer"
 
-msgid "Quit Edit"
-msgstr "Salir de la edición"
-
 msgid "Review and apply"
 msgstr "Revisar y aplicar"
 
 msgid "Shortcuts"
 msgstr "Atajos"
 
-msgid "More Schedule Actions"
-msgstr "Más Acciones Programadas"
-
 msgid "Simulate rescheduling"
 msgstr "Simular reprogramación"
-
-msgid "Add Dependency"
-msgstr "Añadir dependencia"
-
-msgid "Register Baseline"
-msgstr "Base de referencia"
 
 # | msgid "Portfolio → Projects"
 msgid "Import from MS Project"
@@ -25556,9 +25248,6 @@ msgstr "Exportar a MS Project"
 
 msgid "Expand Gantt"
 msgstr "Ampliar Gantt"
-
-msgid "Schedule Items"
-msgstr "Temas del programa"
 
 msgid "Late ·"
 msgstr "Tarde ·"
@@ -25659,9 +25348,6 @@ msgstr "Por encima del límite WIP (%(limit)s)"
 msgid "Tasks: %(value0)s"
 msgstr "Tareas: %(value0)s"
 
-msgid "Drag Card"
-msgstr "Arrastrar tarjeta"
-
 msgid "Dependence pending:"
 msgstr "Dependencia pendiente:"
 
@@ -25715,9 +25401,6 @@ msgstr "Diga la razón, si es necesario por la acción"
 
 msgid "Move to the end"
 msgstr "Muévete al final"
-
-msgid "No Tasks"
-msgstr "No hay tareas"
 
 msgid "Drag a card into this column."
 msgstr "Arrastre una tarjeta en esta columna."
@@ -25817,9 +25500,6 @@ msgstr "Secciones del proyecto"
 
 msgid "Scope and tasks"
 msgstr "Alcance y tareas"
-
-msgid "Product Backlog"
-msgstr "Producto Backlog"
 
 msgid "Sprints"
 msgstr "Sprints"
@@ -25996,9 +25676,6 @@ msgstr ""
 msgid "Refresh board"
 msgstr "Actualizar el tablero"
 
-msgid "Sprint Planning"
-msgstr "Planificación del sprint"
-
 msgid "Accept:"
 msgstr "Aceptar:"
 
@@ -26010,9 +25687,6 @@ msgstr "Posición"
 
 msgid "At the end of column"
 msgstr "Al final de la columna"
-
-msgid "Move Delivery"
-msgstr "Mover la entrega"
 
 msgid "No delivery."
 msgstr "No hay entrega."
@@ -26100,9 +25774,6 @@ msgstr "Enviar a revisión"
 msgid "Do you confirm the approval of this item?"
 msgstr "¿Usted confirma la aprobación de este artículo?"
 
-msgid "Confirm Return"
-msgstr "Confirmación"
-
 msgid "New reviewer"
 msgstr "Nuevo revisor"
 
@@ -26114,12 +25785,6 @@ msgstr "Confirmación de reasignación"
 
 msgid "Settings · roles and permissions"
 msgstr "Ajustes · Documentos y permisos"
-
-msgid "Standard Model, Custom role"
-msgstr "Modelo estándar, papel personalizado"
-
-msgid "Active, Inactive"
-msgstr "Activo, Inactivo"
 
 msgid "Duplicate"
 msgstr "Duplicar"
@@ -26712,9 +26377,6 @@ msgstr "· GovTIC"
 msgid "Management menu"
 msgstr "Menú de gestión"
 
-msgid "Close Menu"
-msgstr "Cerrar menú"
-
 msgid "Management sections"
 msgstr "Secciones de gestión"
 
@@ -26994,9 +26656,6 @@ msgstr "Servicios afectados"
 msgid "Window conflicts"
 msgstr "Conflictos de ventana"
 
-msgid "Planned Window"
-msgstr "Ventana planeada"
-
 msgid "Reviewer of the decision"
 msgstr "Revisor de la decisión"
 
@@ -27055,9 +26714,6 @@ msgstr "¿Usted confirma el registro de fallos del cambio?"
 msgid "Do you confirm the cancellation of this change?"
 msgstr "¿Usted confirma la cancelación de este cambio?"
 
-msgid "Cancel Change"
-msgstr "Cancelar Cambio"
-
 msgid "Assessment of changes"
 msgstr "Evaluación de los cambios"
 
@@ -27086,17 +26742,11 @@ msgstr "Ejercicio de planificación"
 msgid "Approve plan"
 msgstr "Plan aprobado"
 
-msgid "Withdraw Plan"
-msgstr "Plan de retiro"
-
 msgid "Do you confirm the withdrawal of this plan?"
 msgstr "¿Usted confirma la retirada de este plan?"
 
 msgid "Withdrawn:"
 msgstr "Retirada:"
-
-msgid "Open Plan Document"
-msgstr "Documento de plan abierto"
 
 msgid "Exercises"
 msgstr "Ejercicios"
@@ -27422,9 +27072,6 @@ msgstr "Lista de archivos"
 
 msgid "· available up to"
 msgstr "Disponible hasta"
-
-msgid "Download File"
-msgstr "Descargar Archivo"
 
 msgid "Your export is queued. Processing has not started yet."
 msgstr "Su exportación está en la cola. El procesamiento aún no ha comenzado."
@@ -27852,9 +27499,6 @@ msgstr "Secciones del formulario"
 msgid "Apply reviewed changes"
 msgstr "Aplicar cambios revisados"
 
-msgid "Organizational Scope"
-msgstr "Ámbito organizacional"
-
 msgid "Selected revision ·"
 msgstr "Revisión seleccionada ·"
 
@@ -27898,9 +27542,6 @@ msgstr "Repetición"
 msgid "Strategic themes or axes"
 msgstr "Temas estratégicos o ejes"
 
-msgid "Add Theme"
-msgstr "Añadir Theme"
-
 msgid "Remove this theme from the review?"
 msgstr "¿Retirar este tema de la revisión?"
 
@@ -27912,12 +27553,6 @@ msgstr ""
 
 msgid "Organizational objectives and indicator targets"
 msgstr "Objetivos organizacionales y metas de indicadores"
-
-msgid "Add Organizational Goal"
-msgstr "Añadir objetivo organizacional"
-
-msgid "No Theme"
-msgstr "No."
 
 msgid "Last approved measurement"
 msgstr "Última medición aprobada"
@@ -27966,17 +27601,11 @@ msgstr "Nuevo documento"
 msgid "No imported version"
 msgstr "No importado versión"
 
-msgid "Not Imported"
-msgstr "No importado"
-
 msgid "No revision approved"
 msgstr "No se ha aprobado ninguna revisión"
 
 msgid "No guiding document found."
 msgstr "No se encontró ningún documento de orientación."
-
-msgid "User Guide"
-msgstr "Guía de usuario"
 
 msgid "Help Center"
 msgstr "Centro de ayuda"
@@ -28181,9 +27810,6 @@ msgstr ""
 "directorio organizativo. Se rechazan las combinaciones incompatibles con la "
 "independencia de la auditoría; no acumular funciones para evitar la "
 "aprobación."
-
-msgid "Open Settings"
-msgstr "Configuración abierta"
 
 msgid ""
 "catalog and service architects. Have the unit, description and dependencies "
@@ -28412,18 +28038,12 @@ msgstr ""
 "necesario un plan de organización actual y aprobado, con objetivos de "
 "organización."
 
-msgid "Start Preparation"
-msgstr "Preparación de inicio"
-
 msgid ""
 ", assemble the team, select the organizational documents and complete the "
 "work plan."
 msgstr ""
 ", ensamblar el equipo, seleccionar los documentos de organización y "
 "completar el plan de trabajo."
-
-msgid "Submit Work Plan"
-msgstr "Enviar plan de trabajo"
 
 msgid "; the specified register uses"
 msgstr "; el registro especificado utiliza"
@@ -28663,9 +28283,6 @@ msgstr ""
 "La activación requiere cobertura autorizada en la planificación; el registro "
 "de un solo proyecto no autoriza su ejecución. Para completar, verifique la "
 "situación, lista de verificación y tareas abiertas del proyecto."
-
-msgid "Open Tasks"
-msgstr "Tareas abiertas"
 
 msgid ""
 "governance managers and controllers. Prepare context, unit, responsible, "
@@ -28916,9 +28533,6 @@ msgstr ""
 "seguir los pendientes de las fuentes, responsables y configuración. La "
 "fuente normativa debe ser aprobada, en el alcance correcto y mapeado a la "
 "versión SCF utilizada."
-
-msgid "Open Compliance"
-msgstr "Cumplimiento abierto"
 
 msgid ""
 "campaign managers, controllers (first line) and compliance reviewers (second "
@@ -29221,9 +28835,6 @@ msgstr ""
 "lectura no envían datos a GLPI; los conflictos necesitan comparación y "
 "confirmación antes de que se reconcilien."
 
-msgid "Open Integrations"
-msgstr "Incorporaciones abiertas"
-
 msgid ""
 "all users for their notifications; operators and auditors authorized for "
 "queue and audit trail."
@@ -29274,9 +28885,6 @@ msgstr ""
 "su función puede no incluir el acceso operativo o de auditoría. Al solicitar "
 "soporte, informe el módulo, acción, programa y mensaje de error sin enviar "
 "contraseñas o códigos de autenticador."
-
-msgid "Open Notifications"
-msgstr "Notificaciones abiertas"
 
 msgid ""
 "Organizational plan, organizational objective and strategic IT objective"
@@ -29358,23 +28966,6 @@ msgid "Agile and Scrum"
 msgstr "Ágil y Scrum"
 
 msgid ""
-"Agile is the broad approach available in the project. Scrum is a specific "
-"framework, with its own responsibilities, events and artifacts, such as "
-"Sprints and Product Backlog. In Agile projects, enable Scrum resources to "
-"manage Product Backlog and Sprints. Use is optional; disable preserves the "
-"records for consultation and requires no active Sprint. Scrum Master acts on "
-"the adoption and effectiveness of Scrum; technical leader guides technical "
-"work. These roles are not equivalent."
-msgstr ""
-"Agile es el enfoque amplio disponible en el proyecto. Scrum es un marco "
-"específico, con sus propias responsabilidades, eventos y artefactos, tales "
-"como Sprints y Backlog de Producto. En proyectos Agile, permite los recursos "
-"Scrum para gestionar el Backlog de productos y Sprints. El uso es opcional; "
-"deshabilita los registros para la consulta y no requiere ninguna Sprint "
-"activa. Scrum Master actúa sobre la adopción y eficacia de Scrum; guía "
-"técnica."
-
-msgid ""
 "The owner of a product or service the project delivers acts as Product "
 "Owner: they order the Product Backlog, edit its items and accept, reopen or "
 "file them. Sprints stay with project management."
@@ -29395,9 +28986,6 @@ msgstr ""
 "responsable individual a las personas elegibles por el rol o permiso "
 "requerido. “Asumir tarea” asigna el trabajo a la persona cuando está "
 "autorizada."
-
-msgid "SCF and Control Baseline"
-msgstr "SCF y Base de Datos de Control"
 
 msgid ""
 "SCF is the Secure Controls Framework catalog. The baseline is the versioned "
@@ -29496,9 +29084,6 @@ msgstr ""
 msgid "Parameters found"
 msgstr "Parámetros encontrados"
 
-msgid "Line Validation"
-msgstr "Validación de la línea"
-
 msgid "All lines"
 msgstr "Todas las líneas"
 
@@ -29567,9 +29152,6 @@ msgstr ""
 msgid "No recorded measurements."
 msgstr "No hay mediciones registradas."
 
-msgid "Strategic/Tactic IT Plan Commitments"
-msgstr "Compromisos del Plan Estratégico/Tactico de TI"
-
 msgid "· IT strategic goal"
 msgstr "· Objetivo estratégico de TI"
 
@@ -29578,9 +29160,6 @@ msgstr "Definición de fecha"
 
 msgid "Synchronized definition"
 msgstr "Definición sincronizada"
-
-msgid "Open Plan"
-msgstr "Plan Abierto"
 
 msgid "This indicator has not yet been assumed as a commitment to a plan."
 msgstr "Este indicador aún no se ha asumido como un compromiso con un plan."
@@ -29628,9 +29207,6 @@ msgstr "No se encontraron indicadores para los filtros activos."
 msgid "No registered indicator."
 msgstr "No hay indicador registrado."
 
-msgid "GLPI Integrations"
-msgstr "Integraciones GLPI"
-
 msgid ""
 "Versioned connections, synchronization monitoring and conflicts without "
 "silent overwriting."
@@ -29647,26 +29223,17 @@ msgstr "Configuración"
 msgid "Direction"
 msgstr "Dirección"
 
-msgid "Last Sync"
-msgstr "Último Sync"
-
 msgid "Never"
 msgstr "Nunca."
 
 msgid "Last execution"
 msgstr "Última ejecución"
 
-msgid "View Work"
-msgstr "Ver trabajo"
-
 msgid "Connection actions:"
 msgstr "Acciones de la conexión:"
 
 msgid "Test authentication and reading in GLPI now?"
 msgstr "Prueba de autenticación y lectura en GLPI ahora?"
-
-msgid "Test Connection"
-msgstr "Probar conexión"
 
 msgid "Synchronize now"
 msgstr "Sincronizar ahora"
@@ -29696,9 +29263,6 @@ msgstr "Conflictos pendientes"
 msgid "Open the detail to compare the fields before choosing a version."
 msgstr "Abra el detalle para comparar los campos antes de elegir una versión."
 
-msgid "Search Conflict"
-msgstr "Conflicto"
-
 msgid "Identifier, type or connection"
 msgstr "Identificador, tipo o conexión"
 
@@ -29716,9 +29280,6 @@ msgstr "Ningún conflicto coincide con los filtros."
 
 msgid "Compare conflict"
 msgstr "Compare el conflicto"
-
-msgid "Back to Integrations"
-msgstr "Volver a las integraciones"
 
 msgid "Field-to-field comparison"
 msgstr "Comparación entre campo y campo"
@@ -29856,9 +29417,6 @@ msgstr ""
 msgid "Enable all"
 msgstr "Permitir todo"
 
-msgid "Back to Settings"
-msgstr "Volver a Ajustes"
-
 msgid "Renewal alerts and events that require your attention."
 msgstr "Alertas y eventos de renovación que requieren tu atención."
 
@@ -29976,14 +29534,8 @@ msgstr ""
 "Perfil organizacional, estructura de toma de decisiones y responsabilidades "
 "de los controles de la SCF."
 
-msgid "Edit Profile"
-msgstr "Editar el perfil"
-
 msgid "Organizational structure"
 msgstr "Estructura orgánica"
-
-msgid "Administer Units"
-msgstr "Dependencias Administradoras"
 
 msgid "Ancestral displayed for context"
 msgstr "Ancestro mostrado para el contexto"
@@ -30046,9 +29598,6 @@ msgstr "No hay proyecto vinculado visible."
 
 msgid "Link existing project"
 msgstr "Vínculos del proyecto existente"
-
-msgid "Link Project"
-msgstr "Vincular proyecto"
 
 msgid "Projects from the previous action"
 msgstr "Proyectos de la acción anterior"
@@ -30122,12 +29671,6 @@ msgstr "- Planificación"
 msgid "Evidence requirements"
 msgstr "Requisitos de evidencia"
 
-msgid "More Cycle Actions"
-msgstr "Más Acciones Ciclo"
-
-msgid "Configure Cycle"
-msgstr "Ciclo de configuración"
-
 msgid "Annual review"
 msgstr "Examen anual"
 
@@ -30170,9 +29713,6 @@ msgstr "Abrir minuta en elaboración"
 msgid "Revision based on"
 msgstr "Revisión basada en"
 
-msgid "Planning Phases"
-msgstr "Fases de planificación"
-
 msgid "Planning phase"
 msgstr "Fase de planificación"
 
@@ -30197,9 +29737,6 @@ msgstr "Aprobación abierta del plan de trabajo"
 
 msgid "Solve triage and prioritization before submitting the inventory."
 msgstr "Resolver triaje y priorización antes de enviar el inventario."
-
-msgid "Complete Inventory"
-msgstr "Inventario completo"
 
 msgid "Open inventory approval"
 msgstr "Aprobación del inventario abierto"
@@ -30244,20 +29781,11 @@ msgstr "Añadir integrante"
 msgid "Edit direction"
 msgstr "Editar direccionamiento"
 
-msgid "Edit Preparation"
-msgstr "Editar Preparación"
-
 msgid "Organizational documents"
 msgstr "Documentos organizacionales"
 
-msgid "Select Document"
-msgstr "Seleccionar documento"
-
 msgid "Objective affected:"
 msgstr "Objetivo afectado:"
-
-msgid "Edit Selection"
-msgstr "Editar selección"
 
 msgid "Remove this document from the cycle context?"
 msgstr "Eliminar este documento del contexto del ciclo?"
@@ -30586,9 +30114,6 @@ msgstr "Más medidas de compromiso"
 msgid "Link baseline or continuity"
 msgstr "Vincular la base de referencia o la continuidad"
 
-msgid "Create Theme Attachment"
-msgstr "Crear Acoplamiento de Temas"
-
 msgid "· joint approval with the plan."
 msgstr "· aprobación conjunta con el plan."
 
@@ -30628,9 +30153,6 @@ msgstr "· registro:"
 msgid "Check"
 msgstr "Comprobar"
 
-msgid "Open Period"
-msgstr "Período abierto"
-
 msgid "Results approved"
 msgstr "Resultados aprobados"
 
@@ -30655,9 +30177,6 @@ msgstr "Decisión pendiente"
 msgid "Deviation identified."
 msgstr "Desviación identificada."
 
-msgid "Edit Analysis"
-msgstr "Editar análisis"
-
 msgid "Check result:"
 msgstr "Resultado del cheque:"
 
@@ -30676,16 +30195,10 @@ msgstr "Propuesta de reevaluación"
 msgid "No portfolio available for association in this scope."
 msgstr "No hay cartera disponible para asociación en este ámbito."
 
-msgid "Portfolio of the IT Tactical Plan"
-msgstr "Cartera del Plan Táctico de TI"
-
 msgid ""
 "Name, period and coverage will be filled out from the plan for its review."
 msgstr ""
 "El nombre, el período y la cobertura se cubrirán del plan para su examen."
-
-msgid "Create IT Tactical Plan Portfolio"
-msgstr "Crear su cartera de planes tácticos"
 
 msgid "Back to planning"
 msgstr "Volver a la planificación"
@@ -30964,9 +30477,6 @@ msgstr "Gestión consolidada"
 msgid "Projects, programs, deliveries and interdependencies."
 msgstr "Proyectos, programas, entregas e interdependencias."
 
-msgid "Back to Projects"
-msgstr "Volver a Proyectos"
-
 msgid "New portfolio"
 msgstr "Nueva cartera"
 
@@ -30975,9 +30485,6 @@ msgstr "Objetivo:"
 
 msgid "· Planned:"
 msgstr ":: Planeada:"
-
-msgid "Open Project"
-msgstr "Proyecto abierto"
 
 msgid "Portfolios and registered programs"
 msgstr "Carteras y programas registrados"
@@ -31043,9 +30550,6 @@ msgstr "· Proyectos"
 msgid "deliveries"
 msgstr "entregas"
 
-msgid "Open Program"
-msgstr "Programa Abierto"
-
 msgid "· Project period:"
 msgstr "· Período del proyecto:"
 
@@ -31096,9 +30600,6 @@ msgstr "· Predecesador pendiente"
 msgid "· Conflict of deadline"
 msgstr "· Conflicto de plazos"
 
-msgid "· Canceled Predecessor: review relationship"
-msgstr "· Predecesador cancelado: relación de revisión"
-
 #, python-format
 msgid ""
 "Remove the relationship between %(value0)s and %(value1)s? Its alerts will "
@@ -31118,9 +30619,6 @@ msgstr "No hay asociación visible."
 
 msgid "Executive information"
 msgstr "Información ejecutiva"
-
-msgid "Publish Information"
-msgstr "Publicar información"
 
 msgid "No report."
 msgstr "No hay informe."
@@ -31244,9 +30742,6 @@ msgstr "Ningún servicio gestionado."
 
 msgid "Add continuity plan"
 msgstr "Añadir plan de continuidad"
-
-msgid "View Plans"
-msgstr "Ver Planes"
 
 msgid "No plans."
 msgstr "Sin planes."
@@ -31789,9 +31284,6 @@ msgstr "A través de las acciones"
 msgid "Consolidated vision of execution, health and portfolio progress."
 msgstr "Visión consolidada de ejecución, salud y progreso de cartera."
 
-msgid "Filter Projects"
-msgstr "Proyectos de filtro"
-
 msgid "Code, title or description"
 msgstr "Código, título o descripción"
 
@@ -31875,9 +31367,6 @@ msgstr "Simular"
 msgid "Proposed impact"
 msgstr "Efecto propuesto"
 
-msgid "Schedule Item"
-msgstr "Tema del programa"
-
 msgid "Previous start"
 msgstr "Inicio anterior"
 
@@ -31896,9 +31385,6 @@ msgstr "No hay cambios en las tareas."
 msgid "Proposed project period:"
 msgstr "Período del proyecto propuesto:"
 
-msgid "Apply Schedule"
-msgstr "Cuadro de aplicación"
-
 msgid "Return to tasks"
 msgstr "Volver a las tareas"
 
@@ -31906,18 +31392,6 @@ msgid "Scrum features disabled. Records available for query only."
 msgstr ""
 "Funciones de escrúpulo discapacitados. Registros disponibles para consulta "
 "solamente."
-
-msgid "Create Delivery"
-msgstr "Crear entrega"
-
-msgid "New Sprint"
-msgstr "Nuevo sprint"
-
-msgid "Add Existing Delivery"
-msgstr "Añadir Entrega existente"
-
-msgid "Backlog View"
-msgstr "Vista del backlog"
 
 msgid ""
 "Prioritise the demands using Up and Down. Finishing an item requires an "
@@ -31938,34 +31412,19 @@ msgid_plural "%(count)s points"
 msgstr[0] "%(count)s punto"
 msgstr[1] "%(count)s puntos"
 
-msgid "· Available for Sprint"
-msgstr "· Disponible para Sprint"
-
 msgid "Acceptance criteria:"
 msgstr "Criterios de aceptación:"
 
-msgid "Finish Item"
-msgstr "Acabar el artículo"
-
 msgid "Archive item"
 msgstr "Archivar elemento"
-
-msgid "Reopen Item"
-msgstr "Artículo de reabrir"
 
 #, python-format
 msgid "Move %(value0)s up"
 msgstr "Muévete %(value0)s"
 
-msgid "Move Up"
-msgstr "Muévanse"
-
 #, python-format
 msgid "Move %(value0)s down"
 msgstr "Muévete %(value0)s"
-
-msgid "Move Down"
-msgstr "Muévete."
 
 msgid ""
 "No Backlog item. Register demands without needing to set tasks, responsible "
@@ -31992,23 +31451,8 @@ msgstr "Puntos comprometidos"
 msgid "Completed points"
 msgstr "Puntos completados"
 
-msgid "Edit Sprint"
-msgstr "Editar Sprint"
-
-msgid "No Sprint planned."
-msgstr "No hay Sprint planeado."
-
 msgid "Justification of cancellation:"
 msgstr "Justificación de la cancelación:"
-
-msgid "Start Sprint"
-msgstr "Inicio Sprint"
-
-msgid "Close or cancel the active Sprint before starting this one:"
-msgstr "Cierre o cancele el Sprint activo antes de iniciar este:"
-
-msgid "Close Sprint"
-msgstr "Cerrar Sprint"
 
 msgid "Current result:"
 msgstr "Resultado actual:"
@@ -32035,21 +31479,12 @@ msgstr ""
 msgid "Confirm closing"
 msgstr "Confirmación de cierre"
 
-msgid "Cancel Sprint"
-msgstr "Cancelar sprint"
-
 msgid "Pending items will return to Backlog. History will be preserved."
 msgstr ""
 "Los elementos pendientes volverán al Backlog. La historia se conservará."
 
 msgid "Justification of the cancellation"
 msgstr "Justificación de la cancelación"
-
-msgid "Sprint Backlog"
-msgstr "Backlog del sprint"
-
-msgid "Backlog Item"
-msgstr "Tema de Backlog"
 
 msgid "Select to sprint"
 msgstr "Seleccione a sprint"
@@ -32059,21 +31494,6 @@ msgstr "Crear tarea en esta entrega"
 
 msgid "Detail delivery and move tasks"
 msgstr "Detalle tareas de entrega y movimiento"
-
-msgid "Remove from Sprint"
-msgstr "Eliminar de Sprint"
-
-msgid "Removed from Sprint"
-msgstr "Retirada de Sprint"
-
-msgid "Returned to Backlog"
-msgstr "Regresado a Backlog"
-
-msgid "No items on this Sprint."
-msgstr "No hay elementos en este Sprint."
-
-msgid "Linked Tasks"
-msgstr "Tareas vinculadas"
 
 msgid "Destination parent task"
 msgstr "Tarea agrupadora de destino"
@@ -32096,9 +31516,6 @@ msgstr ""
 
 msgid "Move existing task to this delivery"
 msgstr "Mover la tarea existente a esta entrega"
-
-msgid "Move Task"
-msgstr "Mover la tarea"
 
 msgid "· Scrum"
 msgstr "· Escrúpulos"
@@ -32131,15 +31548,6 @@ msgstr "Antes de iniciar el proyecto"
 msgid "Fix"
 msgstr "Corregir"
 
-msgid "Resume Project"
-msgstr "Proyecto de reagrupación"
-
-msgid "Start Project"
-msgstr "Proyecto de inicio"
-
-msgid "Pause Project"
-msgstr "Proyecto de pausa"
-
 msgid "The project can be resumed later."
 msgstr "El proyecto puede reanudarse más tarde."
 
@@ -32160,9 +31568,6 @@ msgstr ""
 msgid "Conclude project"
 msgstr "Proyecto de conclusión"
 
-msgid "Reopen Project"
-msgstr "Reabrir proyecto"
-
 msgid "Reopening returns the project to active status."
 msgstr "La reapertura devuelve el proyecto a la situación activa."
 
@@ -32171,9 +31576,6 @@ msgstr "Motivo de la reapertura (requerido)"
 
 msgid "Confirm reopening"
 msgstr "Confirmar reapertura"
-
-msgid "Cancel Project"
-msgstr "Proyecto de cancelación"
 
 msgid ""
 "This action closes the project and cannot be undone. All tasks need to be "
@@ -32221,9 +31623,6 @@ msgstr "Unidad de ejecución"
 
 msgid "Show cancelled"
 msgstr "Mostrar cancelado"
-
-msgid "New Project Item"
-msgstr "Nuevo elemento del proyecto"
 
 msgid "Summary of filtered items"
 msgstr "Resumen de los artículos filtrados"
@@ -32326,9 +31725,6 @@ msgstr "Motivo de la retirada:"
 msgid "Public preview"
 msgstr "Previsualización pública"
 
-msgid "Save Title"
-msgstr "Guardar el título"
-
 msgid "Differences to the current version"
 msgstr "Diferencias a la versión actual"
 
@@ -32357,9 +31753,6 @@ msgstr "No hay versión publicada."
 
 msgid "Drafts and versions approved for the public portal."
 msgstr "Proyectos y versiones aprobados para el portal público."
-
-msgid "Last Editor"
-msgstr "Último editor"
 
 msgid "No posts prepared. Use “Prepare Content” to select an eligible source."
 msgstr ""
@@ -32396,20 +31789,11 @@ msgstr ""
 "Valores utilizados en los campos de selección. Registros desactivados para "
 "preservar referencias históricas."
 
-msgid "New Value"
-msgstr "Nuevo valor"
-
 msgid "No value matches the filters."
 msgstr "Ningún valor coincide con los filtros."
 
 msgid "Create next version"
 msgstr "Crear la próxima versión"
-
-msgid "Create Project"
-msgstr "Crear proyecto"
-
-msgid "Download Artifact"
-msgstr "Descargar Artifact"
 
 msgid "Readiness"
 msgstr "Listos"
@@ -32422,9 +31806,6 @@ msgstr "Crear cambio a partir de esta etapa"
 
 msgid "No associated records."
 msgstr "No hay registros asociados."
-
-msgid "Compare Versions"
-msgstr "Comparar versiones"
 
 msgid "No changes in content."
 msgstr "Sin cambios en el contenido."
@@ -32468,14 +31849,8 @@ msgstr "Gestión integrada de la liberación"
 msgid "Versions, deliveries and availability by environment and public."
 msgstr "Versiones, entregas y disponibilidad por medio ambiente y público."
 
-msgid "New Record"
-msgstr "Nuevo récord"
-
 msgid "Release management"
 msgstr "Gestión de la liberación"
-
-msgid "Search Releases"
-msgstr "Comunicados de búsqueda"
 
 msgid "No record of this scope."
 msgstr "No hay registro de este alcance."
@@ -32731,9 +32106,6 @@ msgstr "La importación está siendo procesada por el trabajador."
 
 msgid "Validated summary"
 msgstr "Resumen validado"
-
-msgid "SCF Profiles"
-msgstr "Perfiles SCF"
 
 msgid "External sources"
 msgstr "Fuentes externas"
@@ -33021,9 +32393,6 @@ msgstr "Posición financiera"
 msgid "View entries"
 msgstr "Ver registros"
 
-msgid "Performance Assessments"
-msgstr "Evaluaciones de la descomposición"
-
 msgid "View reviews"
 msgstr "Ver opiniones"
 
@@ -33094,9 +32463,6 @@ msgstr "Finalización del plan de acción"
 msgid "Open evidence"
 msgstr "Pruebas abiertas"
 
-msgid "Conclude Action Plan"
-msgstr "Plan de Acción de Conclusión"
-
 msgid ""
 "Log all completion data. The pending item will be closed only after this "
 "confirmation."
@@ -33106,9 +32472,6 @@ msgstr ""
 
 msgid "Do you confirm the conclusion of this action plan?"
 msgstr "¿Usted confirma la conclusión de este plan de acción?"
-
-msgid "Conclude Plan"
-msgstr "Plan de Conclusión"
 
 msgid "← Back to reviews"
 msgstr "← Volver a las reseñas"
@@ -33162,9 +32525,6 @@ msgstr "Asumir tarea"
 msgid "Reason for waiting"
 msgstr "Razón para esperar"
 
-msgid "Confirm Wait"
-msgstr "Confirmación de espera"
-
 msgid "Block this task?"
 msgstr "¿Bloquear esta tarea?"
 
@@ -33177,23 +32537,11 @@ msgstr "Devolver a la bolsa"
 msgid "Reason for the return"
 msgstr "Motivo para el regreso"
 
-msgid "Return Task"
-msgstr "Tareas de retorno"
-
-msgid "Assign Responsible"
-msgstr "Asignar responsable"
-
-msgid "Cancel Task"
-msgstr "Cancelar tarea"
-
 msgid "Do you confirm the cancellation of this task?"
 msgstr "¿Usted confirma la cancelación de esta tarea?"
 
 msgid "Justification of the reopening"
 msgstr "Justificación de la reapertura"
-
-msgid "Reopen Task"
-msgstr "Tareas de reacondicionamiento"
 
 msgid "Assignment requirement"
 msgstr "Requisito de asignación"
@@ -33292,9 +32640,6 @@ msgstr ""
 msgid "Export tasks"
 msgstr "Exportar tareas"
 
-msgid "Task Indicators"
-msgstr "Indicadores de tareas"
-
 msgid "Open tasks available to you"
 msgstr "Tareas abiertas disponibles para usted"
 
@@ -33379,9 +32724,6 @@ msgstr "Seleccione tareas en la tabla para actuar sobre varias a la vez."
 msgid "Bulk action"
 msgstr "Acción en lote"
 
-msgid "Owner (for Assign to)"
-msgstr "Responsable (para Asignar a)"
-
 msgid "Reason (required to assign or cancel)"
 msgstr "Motivo (obligatorio para asignar o cancelar)"
 
@@ -33414,9 +32756,6 @@ msgstr "Nodo de búsqueda"
 msgid "External name, origin or identifier"
 msgstr "Nombre externo, origen o identificador"
 
-msgid "Root Node"
-msgstr "Nodo raíz"
-
 msgid "No node found"
 msgstr "No se encontró ningún nodo"
 
@@ -33428,9 +32767,6 @@ msgstr "niveles"
 
 msgid "Explore"
 msgstr "Explorar"
-
-msgid "Clear Search"
-msgstr "Búsqueda clara"
 
 msgid "Subgraph of"
 msgstr "Subgrafo de"
@@ -33542,9 +32878,6 @@ msgstr ""
 msgid "Has dependency"
 msgstr "Tiene dependencia"
 
-msgid "No Dependency"
-msgstr "No Dependencia"
-
 msgid "No dependency matches the filters."
 msgstr "Ninguna dependencia coincide con los filtros."
 
@@ -33650,9 +32983,6 @@ msgstr "Nombre, identificador o correo electrónico"
 msgid "All roles"
 msgstr "Todos los documentos"
 
-msgid "Global Scope"
-msgstr "Ámbito mundial"
-
 # | msgid "No unit"
 msgid "Home unit"
 msgstr "Unidad de destino"
@@ -33703,9 +33033,6 @@ msgstr ""
 
 msgid "No catalog items available within your access."
 msgstr "No hay elementos del catálogo disponibles dentro de su acceso."
-
-msgid "· ICT Governance"
-msgstr "· Gobernanza de las TIC"
 
 msgid "Transparency"
 msgstr "La transparencia"
@@ -33809,9 +33136,6 @@ msgstr "Código, título, referencia o emisor"
 msgid "Issuer:"
 msgstr "Ejecutor:"
 
-msgid "Consult Document"
-msgstr "Documento de consulta"
-
 msgid "No results found."
 msgstr "No se han encontrado resultados."
 
@@ -33826,9 +33150,6 @@ msgstr "para ver todos los artículos."
 
 msgid "No guiding document has been published yet."
 msgstr "Todavía no se ha publicado ningún documento de orientación."
-
-msgid "ICT Governance Portal"
-msgstr "Portal de Gobernanza de las TIC"
 
 msgid ""
 "Consult processes, services, suppliers and ICT contracts in a clear, "
@@ -33897,12 +33218,6 @@ msgstr "Publicado en:"
 msgid "Download public PDF"
 msgstr "Descargar PDF público"
 
-msgid "Snapshot Integrity"
-msgstr "Integridad de la versión publicada"
-
-msgid "Publication History"
-msgstr "Historia de la publicación"
-
 msgid "Editorial version"
 msgstr "Versión editorial"
 
@@ -33914,9 +33229,6 @@ msgstr "Información publicada"
 
 msgid "· published in"
 msgstr "· publicado en"
-
-msgid "Access Request"
-msgstr "Solicitud de acceso"
 
 msgid "No related service is published."
 msgstr "No se publica ningún servicio relacionado."
@@ -33966,9 +33278,6 @@ msgstr "Ver detalles"
 msgid "No information has been published in this section yet."
 msgstr "Aún no se ha publicado información en esta sección."
 
-msgid "Login · ICT Governance"
-msgstr "Iniciar sesión · Gobernanza de TIC"
-
 msgid "Access information"
 msgstr "Acceso a la información"
 
@@ -33997,9 +33306,6 @@ msgstr "Utilice sus credenciales de organización para continuar."
 msgid "Local contingency account? Enter TOTP code"
 msgstr "¿Cuenta local de contingencia? Introduzca el código TOTP"
 
-msgid "Configure Authenticator · ICT Governance"
-msgstr "Configurar Authenticator · Gobernanza de TIC"
-
 msgid "Security settings"
 msgstr "Ajustes de seguridad"
 
@@ -34016,18 +33322,12 @@ msgstr "MFA obligatoria para la cuenta local"
 msgid "First access"
 msgstr "Primer acceso"
 
-msgid "Configure Authenticator"
-msgstr "Configurar Authenticator"
-
 msgid ""
 "Read QR Code with your authenticator application or register the key "
 "manually. Then confirm the first code generated."
 msgstr ""
 "Lea QR Code con su aplicación de autenticador o registre la clave "
 "manualmente. A continuación, confirme el primer código generado."
-
-msgid "QR Code to register the TOTP authenticator"
-msgstr "Código QR para registrar el autenticador TOTP"
 
 msgid "Manual key"
 msgstr "Clave manual"
@@ -34465,17 +33765,6 @@ msgstr ""
 "la responsabilidad. El Scrum Master promueve la eficacia de Scrum; el líder "
 "técnico orienta el trabajo técnico."
 
-msgid ""
-"Changing approach resets enabled views and scheduling for future tasks: "
-"Traditional uses Gantt and automatic scheduling; Agile uses Kanban and "
-"manual scheduling. Existing tasks and workflow rules are preserved. Backlog "
-"and Sprints are optional in Agile."
-msgstr ""
-"Cambiar el enfoque restablece las vistas habilitadas y la programación de "
-"nuevas tareas: Tradicional usa Gantt y programación automática; Ágil usa "
-"Kanban y programación manual. Se conservan las tareas existentes y las "
-"reglas de flujo. Backlog y Sprints son opcionales en Ágil."
-
 #, python-format
 msgid "WIP limit: %(column)s"
 msgstr "Límite WIP: %(column)s"
@@ -34845,9 +34134,6 @@ msgstr "Objetivo organizativo principal atendido por el proyecto."
 
 msgid "WIP limits need a positive number for open columns."
 msgstr "Los límites WIP requieren un número positivo para columnas abiertas."
-
-msgid "Select Scrum Master or Technical Leader for Agile."
-msgstr "Seleccione Scrum Master o Líder Técnico para Agile."
 
 msgid "Traditional approaches require a project manager."
 msgstr "Los enfoques tradicionales requieren un gestor de proyectos."
@@ -35437,9 +34723,6 @@ msgstr ""
 "Asocia una cartera existente o crea la cartera de planes de TI tácticos con "
 "los datos del plan."
 
-msgid "Associate with the IT Tactical Plan"
-msgstr "Asociado con el Plan Táctico de TI"
-
 msgid "Select a record."
 msgstr "Seleccione un registro."
 
@@ -35457,9 +34740,6 @@ msgstr "El sucesor debe pertenecer al proyecto."
 
 msgid "The successor must remain in this project."
 msgstr "El sucesor debe permanecer en este proyecto."
-
-msgid "This view is disabled in project Settings."
-msgstr "Esta vista está deshabilitada en la Configuración del proyecto."
 
 msgid ""
 "Before switching to Traditional, place every task and milestone in a "
@@ -36339,38 +35619,17 @@ msgstr "Elemento del sprint"
 msgid "Sprint items"
 msgstr "Elementos del sprint"
 
-msgid "The item must belong to the same Sprint project."
-msgstr "El artículo debe pertenecer al mismo proyecto Sprint."
-
-msgid "An ancestral or descending delivery is already allocated to a Sprint."
-msgstr "Una entrega ancestral o descendente ya se asigna a un Sprint."
-
 msgid "Delivery must remain as a package in the Backlog project."
 msgstr "La entrega debe permanecer como un paquete en el proyecto Backlog."
 
 msgid "Reopen the backlog delivery before changing your hierarchy."
 msgstr "Reabrir la entrega atrasada antes de cambiar su jerarquía."
 
-msgid "Reopen the Backlog item before reopening your tasks."
-msgstr "Reabrir el elemento Backlog antes de reabrir sus tareas."
-
 msgid "Reopen the backlog delivery before editing your content."
 msgstr "Reabrir la entrega atrasada antes de editar su contenido."
 
-msgid "Scrum resources require the Agile approach."
-msgstr "Los recursos de escrúpulos requieren el enfoque ágil."
-
 msgid "Disable Scrum features before changing the approach."
 msgstr "Desactivar las funciones de Scrum antes de cambiar el enfoque."
-
-msgid "Close or cancel active Sprint before closing the project."
-msgstr "Cerrar o cancelar Sprint activo antes de cerrar el proyecto."
-
-msgid "Close or cancel active Sprint before deactivating Scrum."
-msgstr "Cerrar o cancelar Sprint activo antes de desactivar Scrum."
-
-msgid "The period would leave Sprints out of the project."
-msgstr "El período dejaría Sprints fuera del proyecto."
 
 msgid "Enable Scrum resources to edit these records."
 msgstr "Permitir recursos Scrum para editar estos registros."
@@ -36381,20 +35640,8 @@ msgstr "Los proyectos cerrados sólo permiten la consulta."
 msgid "Restricted delivery."
 msgstr "Entrega limitada."
 
-msgid "Only planned Sprints and pending items can be edited."
-msgstr "Sólo se pueden editar Sprints planificados y artículos pendientes."
-
-msgid "Cannot replace Backlog delivery."
-msgstr "No puede reemplazar la entrega de Backlog."
-
 msgid "Select an existing delivery or report a new delivery."
 msgstr "Seleccione una entrega existente o informe una nueva entrega."
-
-msgid "You cannot add this delivery to Backlog."
-msgstr "No puedes añadir esta entrega a Backlog."
-
-msgid "The delivery already belongs to Backlog."
-msgstr "La entrega ya pertenece a Backlog."
 
 msgid "Inform the title of the delivery."
 msgstr "Informar el título de la entrega."
@@ -36405,17 +35652,8 @@ msgstr "Scrum acceda."
 msgid "Scrum registration created."
 msgstr "Registro de escrúpulos creado."
 
-msgid "Select a Backlog item."
-msgstr "Seleccione un elemento Backlog."
-
-msgid "Select a Sprint."
-msgstr "Seleccione una Sprint."
-
 msgid "Invalid direction."
 msgstr "Dirección inválida."
-
-msgid "This Sprint only allows consultation."
-msgstr "Este Sprint sólo permite la consulta."
 
 msgid "The item is already pending."
 msgstr "El tema ya está pendiente."
@@ -36425,9 +35663,6 @@ msgstr "La acción requiere un tema pendiente."
 
 msgid "Complete or cancel open tasks before completing the item."
 msgstr "Completar o cancelar tareas abiertas antes de completar el artículo."
-
-msgid "Remove the Sprint item before you file it."
-msgstr "Retire el artículo Sprint antes de archivarlo."
 
 msgid "You cannot link this task."
 msgstr "No puedes vincular esta tarea."
@@ -36456,20 +35691,8 @@ msgstr "Jerarquía de tarea actualizada."
 msgid "Select a pending item."
 msgstr "Seleccione un artículo pendiente."
 
-msgid "The item is already allocated to a Sprint."
-msgstr "El artículo ya se asigna a un Sprint."
-
 msgid "Only planned sprints can start."
 msgstr "Sólo pueden empezar las sprints planificados."
-
-msgid "The Sprint period has already ended; adjust the dates first."
-msgstr "El período del Sprint ya terminó; ajuste las fechas primero."
-
-msgid "An active Sprint already exists in this project."
-msgstr "Un Sprint activo ya existe en este proyecto."
-
-msgid "Invalid Sprint Transition."
-msgstr "Transición de Sprint inválida."
 
 msgid "Please state the reasons for the cancellation."
 msgstr "Por favor, explique las razones de la cancelación."
@@ -37257,10 +36480,6 @@ msgstr "Filtro guardado."
 msgid "Filter removed."
 msgstr "Filtro eliminado."
 
-#, python-format
-msgid "Unregistered Action Icon: %(value0)s"
-msgstr "Icono de acción no registrado: %(value0)s"
-
 msgid ""
 "Changing the analysis scope will leave this form. Discard unsaved changes?"
 msgstr ""
@@ -37424,9 +36643,6 @@ msgstr "No se le permite crear tareas en este proyecto."
 msgid "Or program existing task"
 msgstr "O programar la tarea existente"
 
-msgid "Create New"
-msgstr "Crear nuevo"
-
 msgid "Scheduling mode"
 msgstr "Modo de programación"
 
@@ -37467,12 +36683,6 @@ msgstr "Add to draft"
 
 msgid "Please state the justification for the action."
 msgstr "Por favor, indique la justificación de la acción."
-
-msgid "Edit Dependency"
-msgstr "Editar la dependencia"
-
-msgid "External Predecessor"
-msgstr "Predecesador externo"
 
 msgid "FS · Finish → Start"
 msgstr "FS · Fin → empezar"
@@ -37669,9 +36879,6 @@ msgstr ""
 msgid "Continue editing"
 msgstr "Continuar editando"
 
-msgid "Gantt Shortcuts"
-msgstr "Atajos de Gantt"
-
 msgid ""
 "Ctrl + click: multiselection · Ctrl + node: link selection; click on "
 "destinations and drop Ctrl · ↑ / ↓: select task · Alt + ← / →: move a "
@@ -37705,9 +36912,6 @@ msgstr "Ampliar o recoger %(value0)s"
 #, python-format
 msgid "%(start)s to %(end)s"
 msgstr "%(start)s a %(end)s"
-
-msgid "No Dates"
-msgstr "No Fechas"
 
 msgid "· Outside the selected period"
 msgstr "· Fuera del período seleccionado"
@@ -53576,10 +52780,6 @@ msgstr "Solo el evaluador asignado puede añadir evidencias."
 msgid "Only the assigned assessor can delete the evidence."
 msgstr "Solo el evaluador asignado puede eliminar la evidencia."
 
-#, python-brace-format
-msgid "Assessor: {value0}; Reviewer: {value1}"
-msgstr "Evaluador: {value0}; Revisor: {value1}"
-
 msgid "Only the assigned assessor may submit the assessment."
 msgstr "Solo el evaluador asignado puede enviar la evaluación."
 
@@ -54179,3 +53379,1073 @@ msgstr "Cree una copia gestionada de este proceso con sus actividades y tareas. 
 
 msgid ", create the cycle. Each cycle holds the IT strategic plan and its tactical plans; organization-wide cycles carry the Organization-wide badge and stay listed beside your units' own."
 msgstr ", cree el ciclo. Cada ciclo reúne el plan estratégico de TI y sus planes tácticos; los ciclos de toda la organización llevan la etiqueta Institucional y siguen listados junto a los de sus unidades."
+
+msgid "Send to validation"
+msgstr "Enviar a Validación"
+
+msgid "Control baseline"
+msgstr "Base de referencia de control"
+
+msgid "SCF CSV file"
+msgstr "Archivo CSV de SCF"
+
+msgid "SCF profile"
+msgstr "Perfil de SCF"
+
+msgid "Migrated SCF source"
+msgstr "Fuente de la SCF migrada"
+
+msgid "Select pass or fail for the test."
+msgstr "Seleccione Pase o Fail a la prueba."
+
+msgid "GLPI version"
+msgstr "Versión GLPI"
+
+msgid "Review planning"
+msgstr "Planificación de la revisión"
+
+msgid "Keep planning"
+msgstr "Mantener la planificación"
+
+msgid "Unable to identify version in errata header."
+msgstr "Incapaz de identificar la versión en Errata header."
+
+msgid "Executable scripts are not accepted as text evidence."
+msgstr "Los scripts ejecutables no son aceptados como evidencia de texto."
+
+#, python-brace-format
+msgid "Finding control {value0}"
+msgstr "Encontrar Control {value0}"
+
+msgid "Full history"
+msgstr "Historia completa"
+
+msgid "Last approved by control"
+msgstr "Última aprobación por Control"
+
+msgid "Service architect"
+msgstr "Arquitecto de servicios"
+
+msgid "This module has been disabled by the administrator."
+msgstr "Este módulo ha sido desactivado por el Administrador."
+
+msgid "Manage products"
+msgstr "Productos de gestión"
+
+msgid "Manage services"
+msgstr "Servicios de gestión"
+
+msgid "Manage projects"
+msgstr "Proyectos de gestión"
+
+msgid "Manage suppliers"
+msgstr "Gestionar proveedores"
+
+msgid "Approving ICT planning"
+msgstr "Aprobación de la planificación de las TIC"
+
+msgid "Monitor ICT planning"
+msgstr "Supervisar la planificación de las TIC"
+
+msgid "Manage indicators"
+msgstr "Gestion Indicators"
+
+msgid "Review continuity"
+msgstr "Continuidad del examen"
+
+msgid "View synchronized data"
+msgstr "Ver Datos sincronizados"
+
+msgid "See integrations"
+msgstr "Ver integraciones"
+
+msgid "Manage integrations"
+msgstr "Gestionar las integraciones"
+
+msgid "Administer users"
+msgstr "Administrador de Usuarios"
+
+msgid "Revert releases"
+msgstr "Revertir las liberaciones"
+
+msgid "Configure release executors"
+msgstr "Configurar ejecutores de versiones"
+
+msgid "The administrator role is only global."
+msgstr "El papel del Administrador es sólo mundial."
+
+msgid "New task"
+msgstr "Nueva tarea"
+
+msgid "Edit task"
+msgstr "Editar la tarea"
+
+msgid "New project"
+msgstr "Nuevo proyecto"
+
+msgid "New cycle"
+msgstr "Nuevo ciclo"
+
+msgid "Edit cycle"
+msgstr "Ciclo de edición"
+
+msgid "Edit common base"
+msgstr "Editar Base Común"
+
+msgid "Edit content"
+msgstr "Editar contenido"
+
+msgid "New need"
+msgstr "Nueva necesidad"
+
+msgid "Edit need"
+msgstr "Editar necesidad"
+
+msgid "Edit need link to organizational objective"
+msgstr "Editar vínculo de necesidad con el objetivo de organización"
+
+msgid "New update"
+msgstr "Nueva actualización"
+
+msgid "Edit organization profile"
+msgstr "Editar el perfil de organización"
+
+msgid "Edit document"
+msgstr "Editar documento"
+
+msgid "New strategic organizational goal"
+msgstr "Nuevo Objetivo Estratégico de Organización"
+
+msgid "Edit organizational strategic goal"
+msgstr "Editar Objetivo Estratégico Organizacional"
+
+msgid "Delete organizational strategic goal"
+msgstr "Suprímase el objetivo estratégico de organización"
+
+msgid "Edit risk"
+msgstr "Editar el riesgo"
+
+msgid "Edit policy"
+msgstr "Editar política"
+
+msgid "New change assessment"
+msgstr "Nueva evaluación del cambio"
+
+msgid "Edit change"
+msgstr "Editar Cambio"
+
+msgid "Edit evaluation"
+msgstr "Edición de la evaluación"
+
+msgid "Topology inventory"
+msgstr "Inventario de Topología"
+
+msgid "Set unit"
+msgstr "Unidad de configuración"
+
+msgid "New relationship"
+msgstr "Nueva relación"
+
+msgid "Edit relationship"
+msgstr "Editar la relación"
+
+msgid "Configuration item"
+msgstr "Tema de configuración"
+
+msgid "Edit contract"
+msgstr "Editar el contrato"
+
+msgid "New page"
+msgstr "Nueva página"
+
+msgid "Edit page"
+msgstr "Editar página"
+
+msgid "Edit user"
+msgstr "Editar usuario"
+
+msgid "Edit role assignment"
+msgstr "Editar la asignación de documentos"
+
+msgid "New unit"
+msgstr "Nueva Dependencia"
+
+msgid "Edit integration"
+msgstr "Editar integración"
+
+msgid "Edit selection value"
+msgstr "Editar valor de selección"
+
+msgid "Configure control"
+msgstr "Control de configuración"
+
+msgid "Configure report template"
+msgstr "Configurar la plantilla de informe"
+
+msgid "Prepare report"
+msgstr "Informe de preparación"
+
+msgid "Edit report"
+msgstr "Editar informe"
+
+msgid "The administrator role can only contain configuration permissions."
+msgstr "La función Administradora sólo puede contener permisos de configuración."
+
+msgid "The assignment violates the separation of duties matrix."
+msgstr "La asignación viola la Matriz de Segregación Función."
+
+msgid "Public service (Service charter)"
+msgstr "Servicio público (Carta de Servicios)"
+
+msgid "API version"
+msgstr "Versión API"
+
+msgid "GLPI base address"
+msgstr "Dirección de la base de GLPI"
+
+msgid "Rule of deduction"
+msgstr "Regla de Gloss"
+
+msgid "OAuth user"
+msgstr "OAuth Usuario"
+
+msgid "User token"
+msgstr "Usuario Token"
+
+msgid "Attention limit"
+msgstr "Límite de atención"
+
+msgid "Webhook secret"
+msgstr "Secreto del webhook"
+
+msgid "Select a person"
+msgstr "Seleccione una persona"
+
+msgid "Already set up — Leave blank to keep"
+msgstr "Ya está listo — deja a Blank para mantener"
+
+msgid "Organizational IT risk management program"
+msgstr "Programa organizacional de gestión de riesgos de TI"
+
+msgid "Sent document (PDF)"
+msgstr "Documento enviado (PDF)"
+
+msgid "PDF document"
+msgstr "Documento PDF"
+
+msgid "Landscape table"
+msgstr "Cuadro de paisaje"
+
+msgid "Save template"
+msgstr "Guardar la plantilla"
+
+msgid "In attention"
+msgstr "En atención"
+
+msgid "Organizational strategic goal saved."
+msgstr "Objetivo Estratégico Organizacional salvado."
+
+msgid "Strategic organizational objective removed."
+msgstr "Objetivo estratégico de organización eliminado."
+
+msgid "Edit measurement"
+msgstr "Modificar la medición"
+
+msgid "GLPI connection"
+msgstr "Conexión GLPI"
+
+msgid "SCF import"
+msgstr "SCF Importación"
+
+msgid "GLPI integration"
+msgstr "Integración GLPI"
+
+msgid "GLPI conflict"
+msgstr "Conflicto GLPI"
+
+msgid "Thematic annex"
+msgstr "Anexo temático"
+
+msgid "Plan goal"
+msgstr "Meta del plan"
+
+msgid "Deferred action"
+msgstr "Acción diferida"
+
+msgid "Dependency type"
+msgstr "Tipo de dependencia"
+
+msgid "Returned work plan"
+msgstr "Plan de trabajo devuelto"
+
+msgid "Returned inventory"
+msgstr "Inventario devuelto"
+
+msgid "Attention range"
+msgstr "Atención Range"
+
+msgid "Planned action"
+msgstr "Medidas previstas"
+
+msgid "Authorized scope"
+msgstr "Ámbito autorizado"
+
+msgid "Deliberate urgent start"
+msgstr "Inicio Urgente Deliberado"
+
+msgid "Service catalog"
+msgstr "Catálogo de servicios"
+
+msgid "Artefact link"
+msgstr "Enlace de artefactos"
+
+msgid "Release notes"
+msgstr "Notas de lanzamiento"
+
+msgid "Implanted — Waits accepted"
+msgstr "Implantados — Se aceptan las esperas"
+
+msgid "Step items"
+msgstr "Temas de paso"
+
+msgid "Dependencies accepted"
+msgstr "Dependencias aceptadas"
+
+msgid "Edit version"
+msgstr "Editar versión"
+
+msgid "Run in window"
+msgstr "Corre en Window"
+
+msgid "Remove version"
+msgstr "Eliminar la versión"
+
+msgid "Accept delivery"
+msgstr "Entrega Aceptada"
+
+msgid "File integrity"
+msgstr "Integridad del archivo"
+
+msgid "Risk event"
+msgstr "Acto de riesgo"
+
+msgid "MCR controls"
+msgstr "Controles MCR"
+
+msgid "Review periodic report"
+msgstr "Informe periódico de examen"
+
+#, python-brace-format
+msgid "Invalid chronology in instrument {value0}"
+msgstr "Cronología inválida en el instrumento {value0}"
+
+msgid "Pending manager"
+msgstr "Gestor pendiente"
+
+msgid "SWOT analysis"
+msgstr "Análisis SWOT"
+
+msgid "Thematic annexes"
+msgstr "Anexos temáticos"
+
+msgid "Documents are associated by the relationship documented by."
+msgstr "Los documentos están asociados por la relación documentada."
+
+msgid "External action"
+msgstr "Providencia externa"
+
+msgid "Decide change"
+msgstr "Decidir cambios"
+
+msgid "Review plan"
+msgstr "Plan de examen"
+
+#, python-brace-format
+msgid "GLPI {value0} supplier"
+msgstr "GLPI {value0} proveedor"
+
+msgid "Missing timestamp."
+msgstr "Desapareciendo a Timestamp."
+
+msgid "Invalid timestamp."
+msgstr "Inválido Timestamp."
+
+msgid "Open information and communication technology governance portal"
+msgstr "Portal abierto de Gobernanza de Tecnología de la Información y la Comunicación"
+
+msgid "ICT governance"
+msgstr "Gobernanza de TIC"
+
+msgid "Open menu"
+msgstr "Abrir menú"
+
+msgid "Free software · AGPL-3.0"
+msgstr "Software libre · AGPL-3.0"
+
+msgid "SCF question:"
+msgstr "Pregunta SCF:"
+
+msgid "Add test"
+msgstr "Agregar prueba"
+
+msgid "Open link"
+msgstr "Enlace abierto"
+
+msgid "Add evidence"
+msgstr "Agregar evidencia"
+
+msgid "2nd line compliance review"
+msgstr "Revisión de cumplimiento de segunda línea"
+
+msgid "Save draft"
+msgstr "Guardar el proyecto"
+
+msgid "Add control"
+msgstr "Agregar control"
+
+msgid "Default RASCI and configuration"
+msgstr "RASCI y configuración predeterminadas"
+
+msgid "Export results"
+msgstr "Resultados de la exportación"
+
+msgid "Go to imports"
+msgstr "Ir a Importaciones"
+
+msgid "NIST function"
+msgstr "Función NIST"
+
+msgid "SCF risks"
+msgstr "Riesgos SCF"
+
+msgid "SCF threats"
+msgstr "Amenazas SCF"
+
+msgid "Filter output"
+msgstr "Filtro"
+
+msgid "Register document"
+msgstr "Documento de registro"
+
+msgid "Analyze control adjustment"
+msgstr "Ajuste de control de análisis"
+
+msgid "Register upload"
+msgstr "Subir"
+
+msgid "Register triage"
+msgstr "Registro Triage"
+
+msgid "Create campaign"
+msgstr "Crear una campaña"
+
+msgid "Control settings"
+msgstr "Ajustes de control"
+
+msgid "Save configuration"
+msgstr "Guardar configuración"
+
+msgid "RASCI matrix"
+msgstr "Matriz RASCI"
+
+msgid "Add responsibility"
+msgstr "Añadir responsabilidad"
+
+msgid "Close program"
+msgstr "Programa cercano"
+
+msgid "Create baseline"
+msgstr "Crear Base de Datos"
+
+msgid "GovTIC · IT management"
+msgstr "GovTIC · Gestión de TI"
+
+msgid "Generated by the open platform for ICT governance."
+msgstr "Generada por la Plataforma Abierta para la Gobernanza de las TIC."
+
+msgid "Diagnosis and inventory"
+msgstr "Diagnóstico e Inventario"
+
+msgid "Priority needs"
+msgstr "Necesidades prioritarias"
+
+msgid "Semantic checksum:"
+msgstr "Semántica Checksum:"
+
+msgid "Planned settings"
+msgstr "Ajustes previstos"
+
+msgid "Search risk"
+msgstr "Riesgo de búsqueda"
+
+msgid "Register communication"
+msgstr "Registrar comunicación"
+
+msgid "Search info"
+msgstr "Buscar información"
+
+msgid "Restore default"
+msgstr "Restaurar valores predeterminados"
+
+msgid "Configure template"
+msgstr "Configurar la plantilla"
+
+msgid "Create action"
+msgstr "Crear acción"
+
+msgid "Reuse link"
+msgstr "Enlace de reutilización"
+
+msgid "View risks"
+msgstr "Ver riesgos"
+
+msgid "Mark as read"
+msgstr "Marcar como Leer"
+
+msgid "Edit diagnosis"
+msgstr "Editar el diagnóstico"
+
+msgid "Configure campaign"
+msgstr "Configurar campaña"
+
+msgid "Open collection"
+msgstr "Colección abierta"
+
+msgid "Close collection"
+msgstr "Cerrar Colección"
+
+msgid "Send need"
+msgstr "Enviar necesidad"
+
+msgid "Accept in inventory"
+msgstr "Aceptar en el inventario"
+
+msgid "Select an accepted need"
+msgstr "Seleccione una necesidad aceptada"
+
+msgid "Save score"
+msgstr "Guardar puntuación"
+
+msgid "Adjust classification"
+msgstr "Clasificación ajustada"
+
+msgid "Submit inventory"
+msgstr "Presentar inventario"
+
+msgid "Edit definition"
+msgstr "Editar definición"
+
+msgid "Save decision"
+msgstr "Decisión de salvaguarda"
+
+msgid "Plan texts"
+msgstr "Textos del Plan"
+
+msgid "Associate IT tactical plan portfolio"
+msgstr "Cartera de plan táctico de TI asociada"
+
+msgid "Quit edit"
+msgstr "Salir de la edición"
+
+msgid "More schedule actions"
+msgstr "Más Acciones Programadas"
+
+msgid "Add dependency"
+msgstr "Añadir dependencia"
+
+msgid "Register baseline"
+msgstr "Base de referencia"
+
+msgid "Drag card"
+msgstr "Arrastrar tarjeta"
+
+msgid "No tasks"
+msgstr "No hay tareas"
+
+msgid "Product backlog"
+msgstr "Producto Backlog"
+
+msgid "Sprint planning"
+msgstr "Planificación del sprint"
+
+msgid "Move delivery"
+msgstr "Mover la entrega"
+
+msgid "Confirm return"
+msgstr "Confirmación"
+
+msgid "Standard model, custom role"
+msgstr "Modelo estándar, papel personalizado"
+
+msgid "Active, inactive"
+msgstr "Activo, Inactivo"
+
+msgid "Close menu"
+msgstr "Cerrar menú"
+
+msgid "Planned window"
+msgstr "Ventana planeada"
+
+msgid "Cancel change"
+msgstr "Cancelar Cambio"
+
+msgid "Withdraw plan"
+msgstr "Plan de retiro"
+
+msgid "Open plan document"
+msgstr "Documento de plan abierto"
+
+msgid "Download file"
+msgstr "Descargar Archivo"
+
+msgid "Organizational scope"
+msgstr "Ámbito organizacional"
+
+msgid "Add theme"
+msgstr "Añadir Theme"
+
+msgid "Add organizational goal"
+msgstr "Añadir objetivo organizacional"
+
+msgid "No theme"
+msgstr "No."
+
+msgid "Not imported"
+msgstr "No importado"
+
+msgid "User guide"
+msgstr "Guía de usuario"
+
+msgid "Open settings"
+msgstr "Configuración abierta"
+
+msgid "Start preparation"
+msgstr "Preparación de inicio"
+
+msgid "Submit work plan"
+msgstr "Enviar plan de trabajo"
+
+msgid "Open tasks"
+msgstr "Tareas abiertas"
+
+msgid "Open compliance"
+msgstr "Cumplimiento abierto"
+
+msgid "Open integrations"
+msgstr "Incorporaciones abiertas"
+
+msgid "Open notifications"
+msgstr "Notificaciones abiertas"
+
+msgid "SCF and control baseline"
+msgstr "SCF y Base de Datos de Control"
+
+msgid "Line validation"
+msgstr "Validación de la línea"
+
+msgid "Strategic/Tactic IT plan commitments"
+msgstr "Compromisos del Plan Estratégico/Tactico de TI"
+
+msgid "Open plan"
+msgstr "Plan Abierto"
+
+msgid "GLPI integrations"
+msgstr "Integraciones GLPI"
+
+msgid "Last sync"
+msgstr "Último Sync"
+
+msgid "View work"
+msgstr "Ver trabajo"
+
+msgid "Test connection"
+msgstr "Probar conexión"
+
+msgid "Search conflict"
+msgstr "Conflicto"
+
+msgid "Back to integrations"
+msgstr "Volver a las integraciones"
+
+msgid "Back to settings"
+msgstr "Volver a Ajustes"
+
+msgid "Edit profile"
+msgstr "Editar el perfil"
+
+msgid "Administer units"
+msgstr "Dependencias Administradoras"
+
+msgid "Link project"
+msgstr "Vincular proyecto"
+
+msgid "More cycle actions"
+msgstr "Más Acciones Ciclo"
+
+msgid "Configure cycle"
+msgstr "Ciclo de configuración"
+
+msgid "Planning phases"
+msgstr "Fases de planificación"
+
+msgid "Complete inventory"
+msgstr "Inventario completo"
+
+msgid "Edit preparation"
+msgstr "Editar Preparación"
+
+msgid "Select document"
+msgstr "Seleccionar documento"
+
+msgid "Edit selection"
+msgstr "Editar selección"
+
+msgid "Create theme attachment"
+msgstr "Crear Acoplamiento de Temas"
+
+msgid "Open period"
+msgstr "Período abierto"
+
+msgid "Edit analysis"
+msgstr "Editar análisis"
+
+msgid "Portfolio of the IT tactical plan"
+msgstr "Cartera del Plan Táctico de TI"
+
+msgid "Create IT tactical plan portfolio"
+msgstr "Crear su cartera de planes tácticos"
+
+msgid "Back to projects"
+msgstr "Volver a Proyectos"
+
+msgid "Open project"
+msgstr "Proyecto abierto"
+
+msgid "Open program"
+msgstr "Programa Abierto"
+
+msgid "· Canceled predecessor: review relationship"
+msgstr "· Predecesador cancelado: relación de revisión"
+
+msgid "Publish information"
+msgstr "Publicar información"
+
+msgid "View plans"
+msgstr "Ver Planes"
+
+msgid "Filter projects"
+msgstr "Proyectos de filtro"
+
+msgid "Lead unit"
+msgstr "Unidad de dirección"
+
+msgid "New start"
+msgstr "Nuevo comienzo"
+
+msgid "New end"
+msgstr "Nuevo fin"
+
+msgid "Apply schedule"
+msgstr "Cuadro de aplicación"
+
+msgid "Create delivery"
+msgstr "Crear entrega"
+
+msgid "New sprint"
+msgstr "Nuevo sprint"
+
+msgid "Add existing delivery"
+msgstr "Añadir Entrega existente"
+
+msgid "Backlog view"
+msgstr "Vista del backlog"
+
+msgid "· Available for sprint"
+msgstr "· Disponible para Sprint"
+
+msgid "Finish item"
+msgstr "Acabar el artículo"
+
+msgid "Reopen item"
+msgstr "Artículo de reabrir"
+
+msgid "Edit sprint"
+msgstr "Editar Sprint"
+
+msgid "No sprint planned."
+msgstr "No hay Sprint planeado."
+
+msgid "Start sprint"
+msgstr "Inicio Sprint"
+
+msgid "Close sprint"
+msgstr "Cerrar Sprint"
+
+msgid "Cancel sprint"
+msgstr "Cancelar sprint"
+
+msgid "Sprint backlog"
+msgstr "Backlog del sprint"
+
+msgid "Remove from sprint"
+msgstr "Eliminar de Sprint"
+
+msgid "Removed from sprint"
+msgstr "Retirada de Sprint"
+
+msgid "Returned to backlog"
+msgstr "Regresado a Backlog"
+
+msgid "No items on this sprint."
+msgstr "No hay elementos en este Sprint."
+
+msgid "Linked tasks"
+msgstr "Tareas vinculadas"
+
+msgid "Move task"
+msgstr "Mover la tarea"
+
+msgid "Resume project"
+msgstr "Proyecto de reagrupación"
+
+msgid "Start project"
+msgstr "Proyecto de inicio"
+
+msgid "Pause project"
+msgstr "Proyecto de pausa"
+
+msgid "Reopen project"
+msgstr "Reabrir proyecto"
+
+msgid "Cancel project"
+msgstr "Proyecto de cancelación"
+
+msgid "New project item"
+msgstr "Nuevo elemento del proyecto"
+
+msgid "Save title"
+msgstr "Guardar el título"
+
+msgid "Last editor"
+msgstr "Último editor"
+
+msgid "New value"
+msgstr "Nuevo valor"
+
+msgid "Create project"
+msgstr "Crear proyecto"
+
+msgid "Download artifact"
+msgstr "Descargar Artifact"
+
+msgid "Compare versions"
+msgstr "Comparar versiones"
+
+msgid "Search releases"
+msgstr "Comunicados de búsqueda"
+
+msgid "SCF profiles"
+msgstr "Perfiles SCF"
+
+msgid "Performance assessments"
+msgstr "Evaluaciones de la descomposición"
+
+msgid "Conclude action plan"
+msgstr "Plan de Acción de Conclusión"
+
+msgid "Conclude plan"
+msgstr "Plan de Conclusión"
+
+msgid "Confirm wait"
+msgstr "Confirmación de espera"
+
+msgid "Return task"
+msgstr "Tareas de retorno"
+
+msgid "Assign responsible"
+msgstr "Asignar responsable"
+
+msgid "Cancel task"
+msgstr "Cancelar tarea"
+
+msgid "Reopen task"
+msgstr "Tareas de reacondicionamiento"
+
+msgid "Task indicators"
+msgstr "Indicadores de tareas"
+
+msgid "Owner (for assign to)"
+msgstr "Responsable (para Asignar a)"
+
+msgid "Root node"
+msgstr "Nodo raíz"
+
+msgid "Clear search"
+msgstr "Búsqueda clara"
+
+msgid "No dependency"
+msgstr "No Dependencia"
+
+msgid "Global scope"
+msgstr "Ámbito mundial"
+
+msgid "· ICT governance"
+msgstr "· Gobernanza de las TIC"
+
+msgid "Consult document"
+msgstr "Documento de consulta"
+
+msgid "ICT governance portal"
+msgstr "Portal de Gobernanza de las TIC"
+
+msgid "Snapshot integrity"
+msgstr "Integridad de la versión publicada"
+
+msgid "Publication history"
+msgstr "Historia de la publicación"
+
+msgid "Access request"
+msgstr "Solicitud de acceso"
+
+msgid "Login · ICT governance"
+msgstr "Iniciar sesión · Gobernanza de TIC"
+
+msgid "Configure authenticator · ICT governance"
+msgstr "Configurar Authenticator · Gobernanza de TIC"
+
+msgid "Configure authenticator"
+msgstr "Configurar Authenticator"
+
+msgid "QR code to register the TOTP authenticator"
+msgstr "Código QR para registrar el autenticador TOTP"
+
+msgid "New item"
+msgstr "Nuevo tema"
+
+msgid "Work package"
+msgstr "Paquete de trabajo"
+
+msgid "Scrum master"
+msgstr "Scrum Master"
+
+msgid "Select Scrum master or technical leader for agile."
+msgstr "Seleccione Scrum Master o Líder Técnico para Agile."
+
+msgid "Associate with the IT tactical plan"
+msgstr "Asociado con el Plan Táctico de TI"
+
+msgid "This view is disabled in project settings."
+msgstr "Esta vista está deshabilitada en la Configuración del proyecto."
+
+msgid "Remove dependency"
+msgstr "Eliminar la dependencia"
+
+msgid "Reopen the backlog item before reopening your tasks."
+msgstr "Reabrir el elemento Backlog antes de reabrir sus tareas."
+
+msgid "Scrum resources require the agile approach."
+msgstr "Los recursos de escrúpulos requieren el enfoque ágil."
+
+msgid "Close or cancel active sprint before deactivating Scrum."
+msgstr "Cerrar o cancelar Sprint activo antes de desactivar Scrum."
+
+msgid "Cannot replace backlog delivery."
+msgstr "No puede reemplazar la entrega de Backlog."
+
+msgid "You cannot add this delivery to backlog."
+msgstr "No puedes añadir esta entrega a Backlog."
+
+msgid "The delivery already belongs to backlog."
+msgstr "La entrega ya pertenece a Backlog."
+
+msgid "Select a backlog item."
+msgstr "Seleccione un elemento Backlog."
+
+msgid "Select a sprint."
+msgstr "Seleccione una Sprint."
+
+msgid "This sprint only allows consultation."
+msgstr "Este Sprint sólo permite la consulta."
+
+msgid "Remove the sprint item before you file it."
+msgstr "Retire el artículo Sprint antes de archivarlo."
+
+msgid "The item is already allocated to a sprint."
+msgstr "El artículo ya se asigna a un Sprint."
+
+msgid "An active sprint already exists in this project."
+msgstr "Un Sprint activo ya existe en este proyecto."
+
+msgid "Invalid sprint transition."
+msgstr "Transición de Sprint inválida."
+
+msgid "Reordered product backlog."
+msgstr "Reordered Producto Backlog."
+
+msgid "Unlinked backlog task."
+msgstr "Una tarea de Backlog sin conexión."
+
+msgid "Item added to sprint."
+msgstr "Tema añadido a Sprint."
+
+msgid "Item removed from sprint."
+msgstr "El artículo eliminado de Sprint."
+
+msgid "Sprint backlog reordered."
+msgstr "Sprint Backlog reordenado."
+
+msgid "Sprint closed; pending items returned to backlog."
+msgstr "Sprint cerrado; pendientes devueltos a Backlog."
+
+msgid "Sprint cancelled; pending items returned to backlog."
+msgstr "Sprint cancelado; pendientes devueltos a Backlog."
+
+#, python-format
+msgid "Unregistered action icon: %(value0)s"
+msgstr "Icono de acción no registrado: %(value0)s"
+
+msgid "Create new"
+msgstr "Crear nuevo"
+
+msgid "Edit dependency"
+msgstr "Editar la dependencia"
+
+msgid "External predecessor"
+msgstr "Predecesador externo"
+
+msgid "Gantt shortcuts"
+msgstr "Atajos de Gantt"
+
+msgid "No dates"
+msgstr "No Fechas"
+
+#, python-brace-format
+msgid "Assessor: {value0}; reviewer: {value1}"
+msgstr "Evaluador: {value0}; Revisor: {value1}"
+
+msgid "Agile is the broad approach available in the project. Scrum is a specific framework, with its own responsibilities, events and artifacts, such as sprints and Product Backlog. In Agile projects, enable Scrum resources to manage Product Backlog and sprints. Use is optional; disable preserves the records for consultation and requires no active sprint. Scrum Master acts on the adoption and effectiveness of Scrum; technical leader guides technical work. These roles are not equivalent."
+msgstr "Agile es el enfoque amplio disponible en el proyecto. Scrum es un marco específico, con sus propias responsabilidades, eventos y artefactos, tales como Sprints y Backlog de Producto. En proyectos Agile, permite los recursos Scrum para gestionar el Backlog de productos y Sprints. El uso es opcional; deshabilita los registros para la consulta y no requiere ninguna Sprint activa. Scrum Master actúa sobre la adopción y eficacia de Scrum; guía técnica."
+
+msgid "Close or cancel the active sprint before starting this one:"
+msgstr "Cierre o cancele el Sprint activo antes de iniciar este:"
+
+msgid "Changing approach resets enabled views and scheduling for future tasks: Traditional uses Gantt and automatic scheduling; Agile uses Kanban and manual scheduling. Existing tasks and workflow rules are preserved. Backlog and sprints are optional in Agile."
+msgstr "Cambiar el enfoque restablece las vistas habilitadas y la programación de nuevas tareas: Tradicional usa Gantt y programación automática; Ágil usa Kanban y programación manual. Se conservan las tareas existentes y las reglas de flujo. Backlog y Sprints son opcionales en Ágil."
+
+msgid "The item must belong to the same sprint project."
+msgstr "El artículo debe pertenecer al mismo proyecto Sprint."
+
+msgid "An ancestral or descending delivery is already allocated to a sprint."
+msgstr "Una entrega ancestral o descendente ya se asigna a un Sprint."
+
+msgid "Close or cancel active sprint before closing the project."
+msgstr "Cerrar o cancelar Sprint activo antes de cerrar el proyecto."
+
+msgid "The period would leave sprints out of the project."
+msgstr "El período dejaría Sprints fuera del proyecto."
+
+msgid "Only planned sprints and pending items can be edited."
+msgstr "Sólo se pueden editar Sprints planificados y artículos pendientes."
+
+msgid "The sprint period has already ended; adjust the dates first."
+msgstr "El período del Sprint ya terminó; ajuste las fechas primero."

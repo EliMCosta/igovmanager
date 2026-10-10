@@ -146,7 +146,7 @@ urlpatterns = [
         compliance_catalog_views.control_detail,
         name="control-detail",
         item="guiding_documents",
-        label=gettext_lazy("SCF Control"),
+        label=gettext_lazy("SCF control"),
         label_source="control.code",
         parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
     ),
@@ -162,7 +162,7 @@ urlpatterns = [
         views.program_edit,
         name="program-create",
         item="compliance-programs",
-        label=gettext_lazy("New Program"),
+        label=gettext_lazy("New program"),
     ),
     compliance_path(
         "programs/<uuid:pk>/",
@@ -177,7 +177,7 @@ urlpatterns = [
         views.program_edit,
         name="program-edit",
         item="compliance-programs",
-        label=gettext_lazy("Edit Program"),
+        label=gettext_lazy("Edit program"),
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Program"),
@@ -284,7 +284,7 @@ urlpatterns = [
         views.program_control_edit,
         name="program-control-edit",
         item="compliance-programs",
-        label=gettext_lazy("Configure Control"),
+        label=gettext_lazy("Configure control"),
         label_source="title",
     ),
     compliance_path(

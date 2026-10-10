@@ -7,9 +7,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="{% translate "Open Information and Communication Technology Governance Portal" %}">
+  <meta name="description" content="{% translate "Open information and communication technology governance portal" %}">
   <meta name="theme-color" content="#1d4ed8">
-  <title>{% block title %}{% translate "ICT Governance" %}{% endblock %}</title>
+  <title>{% block title %}{% translate "ICT governance" %}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
@@ -34,7 +34,7 @@
         </a>
         <div class="public-header-tools">
           {% include "_preferences.html" %}
-          <button class="public-navigation-toggle" type="button" data-public-menu-toggle aria-controls="publicNav" aria-expanded="false" aria-label="{% translate "Open Menu" %}">
+          <button class="public-navigation-toggle" type="button" data-public-menu-toggle aria-controls="publicNav" aria-expanded="false" aria-label="{% translate "Open menu" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
           </button>
         </div>
@@ -64,7 +64,7 @@
         <span><strong>{{ organization.organization_name|default:"GovTIC" }}</strong><br>{% translate "Open governance platform" %}</span>
       </div>
       <div class="footer-meta">
-        <a href="{% url 'public:services' %}">{% translate "Service Catalog" %}</a>
+        <a href="{% url 'public:services' %}">{% translate "Service catalog" %}</a>
         <span aria-hidden="true">·</span>
         <a href="{% url 'public:processes' %}">{% translate "IT processes" %}</a>
         <span aria-hidden="true">·</span>
@@ -72,7 +72,7 @@
         {% if organization.ombudsman_url %}<a href="{{ organization.ombudsman_url }}" rel="noopener">{% translate "Ombudsman" %}</a><span aria-hidden="true">·</span>{% endif %}
         <a href="{% url 'public:accessibility' %}">{% translate "Accessibility" %}</a>
         <span aria-hidden="true">·</span>
-        <span>{% translate "Free Software · AGPL-3.0" %}</span>
+        <span>{% translate "Free software · AGPL-3.0" %}</span>
       </div>
     </div>
   </footer>

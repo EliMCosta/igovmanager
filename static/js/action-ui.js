@@ -63,7 +63,7 @@
   }
   function setIcon(button, name, label) {
     const template = document.querySelector(`template[data-action-icon="${name}"]`);
-    if (!template) throw new Error(interpolate(gettext('Unregistered Action Icon: %(value0)s'), {value0: name}, true));
+    if (!template) throw new Error(interpolate(gettext('Unregistered action icon: %(value0)s'), {value0: name}, true));
     button.replaceChildren(template.content.cloneNode(true));
     button.classList.toggle('ui-button-icon', ['close', 'fullscreen', 'exit_fullscreen'].includes(name));
     updateLabel(button, label); initializeTooltips(button);

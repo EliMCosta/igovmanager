@@ -37,7 +37,7 @@
       check.dataset.key = key; check.dataset.action = 'check';
       check.addEventListener('change', () => { selected = check.checked ? [...selected, key] : selected.filter(id => id !== key); render(key, 'check'); });
       label.append(check, document.createTextNode(title)); row.append(label);
-      for (const [text, delta] of [[gettext("Move Up"), -1], [gettext("Move Down"), 1]]) {
+      for (const [text, delta] of [[gettext("Move up"), -1], [gettext("Move down"), 1]]) {
         const button = document.createElement('button'); button.type = 'button'; button.className = "ui-button ui-button-small ui-button-secondary"; button.textContent = text;
         button.setAttribute('aria-label', `${text}: ${title}`); button.dataset.key = key; button.dataset.action = text;
         const index = selected.indexOf(key); button.disabled = index < 0 || index + delta < 0 || index + delta >= selected.length;

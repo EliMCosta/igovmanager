@@ -77,7 +77,7 @@ class BaselinePlanningForm(forms.Form):
         required=False,
     )
     action = forms.ModelChoiceField(
-        label=gettext_lazy("Planned Action"), queryset=m.PlanningAction.objects.none()
+        label=gettext_lazy("Planned action"), queryset=m.PlanningAction.objects.none()
     )
     scope = forms.CharField(label=gettext_lazy("Scope"), widget=forms.Textarea)
     expected_result = forms.CharField(label=gettext_lazy("Expected result"), widget=forms.Textarea)
@@ -89,7 +89,7 @@ class BaselinePlanningForm(forms.Form):
 
 class CopyControlsForm(forms.Form):
     controls = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("SCF Controls"),
+        label=gettext_lazy("SCF controls"),
         queryset=SCFControl.objects.none(),
         widget=forms.CheckboxSelectMultiple,
     )
@@ -101,7 +101,7 @@ class AuthorizationForm(forms.Form):
         label=gettext_lazy("Commitment / action"), queryset=m.PlanningAction.objects.none()
     )
     justification = forms.CharField(label=gettext_lazy("Justification of urgency"), widget=forms.Textarea)
-    scope = forms.CharField(label=gettext_lazy("Authorized Scope"), widget=forms.Textarea)
+    scope = forms.CharField(label=gettext_lazy("Authorized scope"), widget=forms.Textarea)
     regularize_by = forms.DateField(
         label=gettext_lazy("Regularize up to"), widget=forms.DateInput(attrs={"type": "date"})
     )
@@ -360,7 +360,7 @@ def authorization_decide(request, pk, authorization_pk):
         else:
             messages.success(request, gettext("Decision recorded."))
             return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, gettext("Deliberate Urgent Start"), revision)
+    return form_response(request, form, gettext("Deliberate urgent start"), revision)
 
 
 @login_required

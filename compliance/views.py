@@ -895,7 +895,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [("scope", gettext("In my scope")), ("active", gettext("Not archived"))],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "status",
@@ -2092,9 +2092,9 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                     ("review", gettext("Awaiting my review")),
                     ("open", gettext("Open in running campaigns")),
                     ("overdue", gettext("Overdue in running campaigns")),
-                    ("latest-approved", gettext("Last approved by Control")),
+                    ("latest-approved", gettext("Last approved by control")),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "state",

@@ -10,7 +10,7 @@
     <p class="page-header-description">{{ mapping.conflict.reason|default:mapping.last_error }}</p>
   </div>
   <div class="page-header-actions">
-    <a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" title="{% translate "Back to Integrations" %}" aria-label="{% translate "Back to Integrations" %}">{% include "_action_icon.html" with name="back" label=_("Back to Integrations") %}</a>
+    <a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" title="{% translate "Back to integrations" %}" aria-label="{% translate "Back to integrations" %}">{% include "_action_icon.html" with name="back" label=_("Back to integrations") %}</a>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

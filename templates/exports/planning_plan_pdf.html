@@ -160,7 +160,7 @@
   <p>{{ section.body|linebreaksbr }}</p>
   {% endfor %}
 
-  <h2>{% translate "Diagnosis and Inventory" %}</h2>
+  <h2>{% translate "Diagnosis and inventory" %}</h2>
   {% if snapshot.foundation.diagnosis.content_omitted %}
   <p class="omitted">{% translate "Narrative content omitted in this version." %}</p>
   {% else %}
@@ -216,7 +216,7 @@
     </tr>
     {% endfor %}
   </tbody></table>{% endif %}
-  <h3>{% translate "SWOT Analysis" %}</h3>
+  <h3>{% translate "SWOT analysis" %}</h3>
   {% for item in snapshot.foundation.diagnosis.swot %}
   <p>
     <strong>{{ item.kind }}</strong> — {{ item.description }}</p>
@@ -248,7 +248,7 @@
     </tr>
     {% endfor %}
   </tbody></table>
-  <h3>{% translate "Priority Needs" %}</h3>
+  <h3>{% translate "Priority needs" %}</h3>
   <table>
     <thead>
       <tr>
@@ -620,7 +620,7 @@
   </tbody></table>
 
   {% for section in snapshot.sections %}<h2>{{ section.title }}</h2><p>{{ section.body|linebreaksbr }}</p>{% endfor %}
-  <footer>{% translate "Semantic Checksum:" %} {{ content_hash }}</footer>
+  <footer>{% translate "Semantic checksum:" %} {{ content_hash }}</footer>
 
 {% if snapshot.need_dispositions %}
 <h2>{% translate "Destination of needs" %}</h2>
@@ -653,7 +653,7 @@
     <tr>
       <th>{% translate "Control" %}</th>
       <th>{% translate "Class" %}</th>
-      <th>{% translate "Planned Settings" %}</th>
+      <th>{% translate "Planned settings" %}</th>
     </tr>
   </thead>
   <tbody>

@@ -66,13 +66,13 @@
 <hr><h2 class="text-base">{% translate "Evidence" %}</h2>
 {% for item in assessment.evidence.all %}
 <p>
-  <strong>{{ item.title }}</strong> · {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external">{% translate "Open Link" %}</a>{% endmodule_link %}{% endif %} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.valid_until %} · {% if item.expired %}<span class="text-danger">{% translate "Expired on" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}{% endif %}{% if item.reused_from_id %} · <span class="text-muted">{% translate "Reused" %}</span>{% endif %}
+  <strong>{{ item.title }}</strong> · {% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}" rel="external">{% translate "Open link" %}</a>{% endmodule_link %}{% endif %} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.valid_until %} · {% if item.expired %}<span class="text-danger">{% translate "Expired on" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{% translate "Valid until" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}{% endif %}{% if item.reused_from_id %} · <span class="text-muted">{% translate "Reused" %}</span>{% endif %}
 </p>
 {% empty %}
 <p>{% translate "No evidence attached." %}</p>
 {% endfor %}
 {% module_link "compliance:evidence-upload" hide %}<details{% if evidence_form.errors %} open{% endif %}>
-<summary>{% translate "Add Evidence" %}</summary>
+<summary>{% translate "Add evidence" %}</summary>
 <p>{% translate "Fill out a title and choose a file or link. To add more evidence, save and continue on this screen." %}</p>
 {% include "management/_form_fields.html" with form=evidence_form %}
 </details>
@@ -85,7 +85,7 @@
 </fieldset>
 {% endmodule_link %}{% endif %}
 <div class="form-actions-sticky">
-  <button class="ui-button ui-button-primary" name="intent" value="submit">{% translate "Save and submit" %}</button><button class="ui-button ui-button-secondary" name="intent" value="save">{% translate "Save Draft" %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}" title="{% translate "Back to review" %}" aria-label="{% translate "Back to review" %}">{% include "_action_icon.html" with name="back" label=_("Back to review") %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+  <button class="ui-button ui-button-primary" name="intent" value="submit">{% translate "Save and submit" %}</button><button class="ui-button ui-button-secondary" name="intent" value="save">{% translate "Save draft" %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}" title="{% translate "Back to review" %}" aria-label="{% translate "Back to review" %}">{% include "_action_icon.html" with name="back" label=_("Back to review") %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
 </div>
 </form>
 {% endblock %}

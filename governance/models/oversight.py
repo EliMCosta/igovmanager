@@ -555,8 +555,8 @@ class ChangeAssessment(TimeStampedUUIDModel):
         related_name="requested_change_assessments",
         verbose_name=gettext_lazy("Requester"),
     )
-    planned_start = models.DateTimeField(verbose_name=gettext_lazy("Planned Start"))
-    planned_end = models.DateTimeField(verbose_name=gettext_lazy("Planned End"))
+    planned_start = models.DateTimeField(verbose_name=gettext_lazy("Planned start"))
+    planned_end = models.DateTimeField(verbose_name=gettext_lazy("Planned end"))
     likelihood = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(5)],
         verbose_name=gettext_lazy("Probability (1–5)"),
@@ -701,7 +701,7 @@ class ContinuityPlan(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="continuity_plans",
-        verbose_name=gettext_lazy("Configuration Item"),
+        verbose_name=gettext_lazy("Configuration item"),
     )
     code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))

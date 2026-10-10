@@ -45,8 +45,8 @@ CATALOGS = {
         ConfigurationItem,
         ConfigurationItemForm,
         CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
-        gettext_lazy("Configuration Items"),
-        gettext_lazy("New Configuration Item"),
+        gettext_lazy("Configuration items"),
+        gettext_lazy("New configuration item"),
     ),
 }
 

@@ -9,7 +9,7 @@
     <p class="page-header-description">{% translate "Each cycle holds the IT strategy and the tactical plans that deliver it." %}</p>
   </div>
   {% if can_create and cycles %}<div class="page-header-actions">
-    {% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% endscope_link %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% endscope_link %}">{% translate "New cycle" %}</a>{% endmodule_link %}{% endif %}
   </div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -47,7 +47,7 @@
       {% empty %}
       <tr>
         <td colspan="3">
-          {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New Cycle") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") variant="compact" %}{% endif %}
+          {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New cycle") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

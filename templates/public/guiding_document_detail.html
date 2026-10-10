@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load i18n %}{% load govtic %}{% block title %}{{ snapshot.payload.title }} {% translate "· ICT Governance" %}{% endblock %}{% block content %}
+{% load i18n %}{% load govtic %}{% block title %}{{ snapshot.payload.title }} {% translate "· ICT governance" %}{% endblock %}{% block content %}
 <section class="page-heading">
   <div class="page-container">
     <span class="eyebrow">{{ snapshot.payload.kind_code|snapshot_label:"GuidingDocumentKind" }} · {{ snapshot.payload.code }}</span>

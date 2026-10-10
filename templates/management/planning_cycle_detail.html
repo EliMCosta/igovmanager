@@ -25,9 +25,9 @@
       <label for="planning-revision" class="sr-only">{% translate "Plan and business version" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Version" %} {{ item.revision }} · {{ item.get_state_display }}</option>{% endfor %}</select>
       <button class="ui-button ui-button-secondary">{% translate "Open revision" %}</button>
     </form>{% endif %}
-    <div class="flex gap-2" data-action-menu="{% translate "More Cycle Actions" %}">
+    <div class="flex gap-2" data-action-menu="{% translate "More cycle actions" %}">
       <a href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}?cycle={{ cycle.pk }}{% endscope_link %}">{% translate "Demands in this cycle" %}</a>
-      {% if can_manage %}{% module_link "management:planning-cycle-edit" hide %}<a href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Configure Cycle" %}</a>{% endmodule_link %}{% module_link "management:planning-clone-annual" hide %}<a href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>{% endmodule_link %}{% if cycle.mode == 'SEPARATE' %}{% module_link "management:planning-tactical-create" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "New IT tactical plan" %}</a>{% endmodule_link %}{% endif %}{% if focused_plan.kind == 'TACTICAL' and focused_plan.current_revision_id %}{% module_link "management:planning-next-tactical" hide %}<a href="{% scope_link %}{% url 'management:planning-next-tactical' focused_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Create next tactical plan" %}</a>{% endmodule_link %}{% endif %}{% endif %}
+      {% if can_manage %}{% module_link "management:planning-cycle-edit" hide %}<a href="{% scope_link %}{% url 'management:planning-cycle-edit' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Configure cycle" %}</a>{% endmodule_link %}{% module_link "management:planning-clone-annual" hide %}<a href="{% scope_link %}{% url 'management:planning-clone-annual' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Annual review" %}</a>{% endmodule_link %}{% if cycle.mode == 'SEPARATE' %}{% module_link "management:planning-tactical-create" hide %}<a href="{% scope_link %}{% url 'management:planning-tactical-create' cycle.pk %}{% endscope_link %}">{% translate "New IT tactical plan" %}</a>{% endmodule_link %}{% endif %}{% if focused_plan.kind == 'TACTICAL' and focused_plan.current_revision_id %}{% module_link "management:planning-next-tactical" hide %}<a href="{% scope_link %}{% url 'management:planning-next-tactical' focused_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Create next tactical plan" %}</a>{% endmodule_link %}{% endif %}{% endif %}
       {% if request.user.is_superuser %}<a href="{% scope_link %}{% url 'management:planning-profile' cycle.template_id %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Evidence requirements" %}</a>{% endif %}
     </div>
   </div>
@@ -47,7 +47,7 @@
 {% if revision.predecessor_id %}
 <p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {% translate "Version" %} {{ revision.predecessor.revision }} · {% translate "Changes in preparation require the three approvals again; diagnosis changes require approving the inventory and the plan again. The team should also review where deferred needs go. Unchanged content may reuse the previous deliberation." %}</p>
 {% endif %}
-<nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning Phases" %}">
+<nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning phases" %}">
   {% for key,label,url in phase_links %}{% module_link url hide %}<a class="ui-tab{% if tab == key %} active{% endif %}"{% if tab == key %} aria-current="page"{% endif %} href="{% scope_link %}{{ url }}{% endscope_link %}">{% if current_phase == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endmodule_link %}{% endfor %}
 </nav>
 <form class="planning-phase-select mb-4" method="get">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<label for="planning-phase" class="ui-label">{% translate "Planning phase" %}</label><select class="ui-select" id="planning-phase" name="tab" data-auto-submit>{% for key,label,url in phase_links %}<option value="{{ key }}"{% if tab == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% if revision %}<input type="hidden" name="revision" value="{{ revision.pk }}">{% elif foundation %}<input type="hidden" name="foundation" value="{{ foundation.pk }}">{% endif %}
@@ -64,7 +64,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Next actions" %}</h2>
   <p>{% translate "Coordination:" %} {{ cycle.owner.get_full_name|default:cycle.owner.username }}</p>
-{% if not foundation %}{% if can_manage %}{% module_link "management:planning-foundation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start Preparation" %}</a>{% endmodule_link %}{% endif %}
+{% if not foundation %}{% if can_manage %}{% module_link "management:planning-foundation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start preparation" %}</a>{% endmodule_link %}{% endif %}
 {% elif foundation.state == 'PREPARATION_DRAFT' or foundation.state == 'PREPARATION_RETURNED' %}
 <p>{% translate "Complete the team, organizational documents and work plan." %}</p>
 {% module_link preparation_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ preparation_url }}{% endscope_link %}">{% translate "Complete preparation" %}</a>{% endmodule_link %}
@@ -73,7 +73,7 @@
 {% module_link preparation_url %}<a href="{% scope_link %}{{ preparation_url }}{% endscope_link %}">{% translate "Open approval of the work plan" %}</a>{% endmodule_link %}
 {% elif foundation.state == 'DIAGNOSIS_DRAFT' or foundation.state == 'INVENTORY_RETURNED' %}
 <p>{% translate "Solve triage and prioritization before submitting the inventory." %}</p>
-{% module_link needs_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Complete Inventory" %}</a>{% endmodule_link %}
+{% module_link needs_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Complete inventory" %}</a>{% endmodule_link %}
 {% elif foundation.state == 'INVENTORY_REVIEW' %}
 <p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder|person_label }}.</p>
 {% module_link needs_url %}<a href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Open inventory approval" %}</a>{% endmodule_link %}
@@ -159,7 +159,7 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Work plan" %}</h2>
-    {% if preparation_editable %}{% module_link "management:planning-foundation-edit" %}<a href="{% scope_link %}{% url 'management:planning-foundation-edit' cycle.pk foundation.pk %}?{{ planning_context_query }}#id_methodology_section{% endscope_link %}">{% translate "Edit Preparation" %}</a>{% endmodule_link %}{% endif %}
+    {% if preparation_editable %}{% module_link "management:planning-foundation-edit" %}<a href="{% scope_link %}{% url 'management:planning-foundation-edit' cycle.pk foundation.pk %}?{{ planning_context_query }}#id_methodology_section{% endscope_link %}">{% translate "Edit preparation" %}</a>{% endmodule_link %}{% endif %}
   </div>
   <p>{% blocktranslate with start=foundation.work_start|date:"SHORT_DATE_FORMAT" end=foundation.work_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   {% if foundation.preparation_visibility != 'RESTRICTED' or can_view_restricted %}
@@ -171,7 +171,7 @@
 <section class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Organizational documents" %}</h2>
-    {% if preparation_editable %}{% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'guiding-document' foundation.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Select Document" %}</a>{% endmodule_link %}{% endif %}
+    {% if preparation_editable %}{% module_link "management:planning-content-create" %}<a href="{% scope_link %}{% url 'management:planning-content-create' 'guiding-document' foundation.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Select document" %}</a>{% endmodule_link %}{% endif %}
   </div>
   {% for source in guiding_documents %}
   <article class="version-row">
@@ -180,7 +180,7 @@
     {% for objective in source.ui_affected_objectives %}
     <p>{% translate "Objective affected:" %} {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{{ objective.code }} — {{ objective.title }}</a>{% endmodule_link %}
     </p>
-    {% endfor %}{% endif %}{% if preparation_editable %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'guiding-document' foundation.pk source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit Selection" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-content-delete' 'guiding-document' source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove this document from the cycle context?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
+    {% endfor %}{% endif %}{% if preparation_editable %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'guiding-document' foundation.pk source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit selection" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-content-delete' 'guiding-document' source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove this document from the cycle context?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}
   </article>
   {% empty %}
   <p>{% translate "Select at least one current and approved organizational plan." %}</p>
@@ -193,7 +193,7 @@
   <ul class="ui-alert ui-alert-warning">
     {% for issue in foundation_issues %}<li>{{ issue }} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
   </ul>
-  {% endif %}{% if preparation_editable %}{% module_link "management:planning-foundation-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-foundation-action' foundation.pk 'submit-work' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=prep_recorders gate="work" button_label=_("Submit Work Plan") %}</form>{% endmodule_link %}{% elif foundation.state == 'PREPARATION_REVIEW' %}
+  {% endif %}{% if preparation_editable %}{% module_link "management:planning-foundation-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-foundation-action' foundation.pk 'submit-work' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=prep_recorders gate="work" button_label=_("Submit work plan") %}</form>{% endmodule_link %}{% elif foundation.state == 'PREPARATION_REVIEW' %}
   <p>{% translate "Waiting" %} {{ foundation.decision_recorder|person_label }}.</p>
   {% if can_approve and foundation.decision_recorder_id == request.user.pk %}{% module_link "management:planning-foundation-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-decide' foundation.pk 'work' %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
   <p>{% translate "Approval completed or reused." %}</p>
@@ -202,7 +202,7 @@
 {% else %}
 <div class="empty-state">
   <p>{% translate "No preparation initiated." %}</p>
-  {% if can_manage %}{% module_link "management:planning-foundation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start Preparation" %}</a>{% endmodule_link %}{% endif %}
+  {% if can_manage %}{% module_link "management:planning-foundation-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-create' cycle.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Start preparation" %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% endif %}
 {% endif %}

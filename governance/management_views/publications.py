@@ -125,7 +125,7 @@ def page_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Organizational Page"),
+            "title": gettext_lazy("Organizational page"),
             "cancel_url": reverse("management:page-list"),
         },
     )

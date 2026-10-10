@@ -8,7 +8,7 @@
     <p class="page-header-description">{% translate "Public content submitted to the same review flow." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if 'publication.pages.create' in global_capabilities %}{% module_link "management:page-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:page-create' %}{% endscope_link %}">{% translate "New Page" %}</a>{% endmodule_link %}{% endif %}
+    {% if 'publication.pages.create' in global_capabilities %}{% module_link "management:page-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:page-create' %}{% endscope_link %}">{% translate "New page" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

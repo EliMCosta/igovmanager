@@ -46,7 +46,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         "governance.PlanningAction",
         on_delete=models.PROTECT,
         related_name="management_commitments",
-        verbose_name=gettext_lazy("Planned Action"),
+        verbose_name=gettext_lazy("Planned action"),
     )
     baseline = models.ForeignKey(
         "compliance.BaselineRevision",
@@ -54,7 +54,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
         null=True,
         blank=True,
         related_name="planning_commitments",
-        verbose_name=gettext_lazy("Control Baseline"),
+        verbose_name=gettext_lazy("Control baseline"),
     )
     continuity_plan = models.ForeignKey(
         "governance.ContinuityPlan",
@@ -126,7 +126,7 @@ class PlanningExecutionAuthorization(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Plan action"),
     )
     justification = models.TextField(gettext_lazy("Justification of urgency"))
-    scope = models.TextField(gettext_lazy("Authorized Scope"))
+    scope = models.TextField(gettext_lazy("Authorized scope"))
     regularize_by = models.DateField(gettext_lazy("Regularize up to"))
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -209,7 +209,7 @@ class PlanningManagementReview(TimeStampedUUIDModel):
         "governance.PlanningAction",
         on_delete=models.PROTECT,
         related_name="management_reviews",
-        verbose_name=gettext_lazy("Planned Action"),
+        verbose_name=gettext_lazy("Planned action"),
     )
     analysis = models.TextField(gettext_lazy("Analysis of results and evidence"))
     has_deviation = models.BooleanField(gettext_lazy("There's detour."), default=False)

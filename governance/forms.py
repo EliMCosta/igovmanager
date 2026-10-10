@@ -169,11 +169,11 @@ FIELD_LABELS = {
     "active": gettext_lazy("Active"),
     "actual_value": gettext_lazy("Value determined"),
     "amount": gettext_lazy("Amount"),
-    "api_version": gettext_lazy("API Version"),
+    "api_version": gettext_lazy("API version"),
     "app_token": gettext_lazy("Application token"),
     "audience": gettext_lazy("Target audience"),
     "availability_target": gettext_lazy("Availability target (%)"),
-    "base_url": gettext_lazy("GLPI Base Address"),
+    "base_url": gettext_lazy("GLPI base address"),
     "body": gettext_lazy("Content"),
     "business_capability": gettext_lazy("Business capability"),
     "calculation_method": gettext_lazy("Method of calculation"),
@@ -195,7 +195,7 @@ FIELD_LABELS = {
     "decision": gettext_lazy("Decision"),
     "decision_body": gettext_lazy("Decision-making body"),
     "deduction_amount": gettext_lazy("Deduction value"),
-    "deduction_rule": gettext_lazy("Rule of Deduction"),
+    "deduction_rule": gettext_lazy("Rule of deduction"),
     "dependencies": gettext_lazy("Critical dependencies"),
     "description": gettext_lazy("Description"),
     "direction": gettext_lazy("Target direction"),
@@ -210,7 +210,7 @@ FIELD_LABELS = {
     "evidence_url": gettext_lazy("Evidence address"),
     "exercise_type": gettext_lazy("Type of exercise"),
     "external_reference": gettext_lazy("Change reference"),
-    "file": gettext_lazy("CSV File"),
+    "file": gettext_lazy("CSV file"),
     "findings": gettext_lazy("Findings"),
     "first_name": gettext_lazy("Name"),
     "fiscal_year": gettext_lazy("Fiscal year"),
@@ -240,7 +240,7 @@ FIELD_LABELS = {
     "notes": gettext_lazy("Notes"),
     "number": gettext_lazy("Number"),
     "oauth_password": gettext_lazy("Password OAuth"),
-    "oauth_username": gettext_lazy("OAuth User"),
+    "oauth_username": gettext_lazy("OAuth user"),
     "object": gettext_lazy("Subject matter of the contract"),
     "objective": gettext_lazy("Objective"),
     "occurred_on": gettext_lazy("Date of occurrence"),
@@ -262,8 +262,8 @@ FIELD_LABELS = {
     "period_start": gettext_lazy("Start of period"),
     "periodicity": gettext_lazy("Frequency"),
     "phase": gettext_lazy("Phase"),
-    "planned_end": gettext_lazy("Planned End"),
-    "planned_start": gettext_lazy("Planned Start"),
+    "planned_end": gettext_lazy("Planned end"),
+    "planned_start": gettext_lazy("Planned start"),
     "probability": gettext_lazy("Inherent probability (1–5)"),
     "process": gettext_lazy("Process"),
     "process_reference": gettext_lazy("Case reference"),
@@ -298,10 +298,10 @@ FIELD_LABELS = {
     "services": gettext_lazy("Services"),
     "products": gettext_lazy("Products"),
     "applications": gettext_lazy("Applications"),
-    "configuration_items": gettext_lazy("Configuration Items"),
+    "configuration_items": gettext_lazy("Configuration items"),
     "product": gettext_lazy("Product"),
     "application": gettext_lazy("Application"),
-    "configuration_item": gettext_lazy("Configuration Item"),
+    "configuration_item": gettext_lazy("Configuration item"),
     "signed_at": gettext_lazy("Date of signature"),
     "slug": gettext_lazy("URL ID"),
     "sort_order": gettext_lazy("Display order"),
@@ -327,11 +327,11 @@ FIELD_LABELS = {
     "unit": gettext_lazy("Unit"),
     "unit_of_measure": gettext_lazy("Unit of measurement"),
     "user": gettext_lazy("User"),
-    "user_token": gettext_lazy("User Token"),
+    "user_token": gettext_lazy("User token"),
     "username": gettext_lazy("Username"),
     "verify_tls": gettext_lazy("Validate TLS certificate"),
-    "warning_value": gettext_lazy("Attention Limit"),
-    "webhook_secret": gettext_lazy("Webhook Secret"),
+    "warning_value": gettext_lazy("Attention limit"),
+    "webhook_secret": gettext_lazy("Webhook secret"),
     "budget_item": gettext_lazy("Budget item"),
     "committed_amount": gettext_lazy("Compromised value"),
     "covered_units": gettext_lazy("Units concerned"),
@@ -804,7 +804,7 @@ class ReviewerAssignmentForm(forms.Form):
     reviewer = forms.ModelChoiceField(
         label=gettext_lazy("Responsible reviewer"),
         queryset=get_user_model().objects.none(),
-        empty_label=gettext_lazy("Select a Person"),
+        empty_label=gettext_lazy("Select a person"),
         widget=forms.Select(attrs={"class": "ui-select"}),
     )
 
@@ -1276,7 +1276,7 @@ class AccessRoleForm(StyledModelForm):
         ):
             self.add_error(
                 "capabilities",
-                gettext("The Administrator role can only contain configuration permissions."),
+                gettext("The administrator role can only contain configuration permissions."),
             )
         if capabilities is not None:
             missing = missing_read_capabilities(capability.code for capability in capabilities)
@@ -3098,7 +3098,7 @@ class PublicationDraftForm(StyledModelForm):
 
 class ImportUploadForm(forms.Form):
     file = forms.FileField(
-        label=gettext_lazy("CSV File"),
+        label=gettext_lazy("CSV file"),
         widget=forms.ClearableFileInput(attrs={"class": "ui-input", "accept": ".csv,text/csv"}),
     )
 
@@ -3159,7 +3159,7 @@ class GLPIConnectionForm(StyledModelForm):
 
     field_labels = {
         "direction": gettext_lazy("Synchronization direction"),
-        "version": gettext_lazy("GLPI Version"),
+        "version": gettext_lazy("GLPI version"),
     }
     field_descriptions = {
         "direction": gettext_lazy(
@@ -3220,7 +3220,7 @@ class GLPIConnectionForm(StyledModelForm):
         for field in self.secret_fields:
             if self.instance and self.instance.pk and getattr(self.instance, field):
                 self.fields[field].widget.attrs["placeholder"] = gettext(
-                    "Already Set Up — Leave Blank to Keep"
+                    "Already set up — Leave blank to keep"
                 )
         self.fields["version"].widget.attrs["data-glpi-version"] = ""
 

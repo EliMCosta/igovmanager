@@ -156,7 +156,7 @@ def import_upload(request: HttpRequest) -> HttpResponse:
             "description": gettext("Send the official CSV for validation before the atomic import."),
             "eyebrow": gettext("Operation · Imports"),
             "form": form,
-            "submit_label": gettext("Send to Validation"),
+            "submit_label": gettext("Send to validation"),
             "title": gettext_lazy("Import SCF catalog"),
         },
     )

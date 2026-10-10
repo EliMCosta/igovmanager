@@ -28,7 +28,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(url => url.pathname === "/manage/settings/");
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     const sidebar = page.locator(".sidebar");
-    if (width < 768) await page.getByRole("button", { name: "Open Menu", exact: true }).click();
+    if (width < 768) await page.getByRole("button", { name: "Open menu", exact: true }).click();
     const sections = sidebar.getByRole("navigation", { name: "Management sections" });
     await expect(sections.getByRole("link")).toHaveText(["Settings", "Tasks"]);
     await expect(sections.locator('[aria-current="page"]')).toHaveText("Settings");
@@ -41,7 +41,7 @@ for (const width of [1440, 390]) {
     await sections.getByRole("link", { name: "Tasks", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
     await page.goto("/manage/settings/users/");
-    if (width < 768) await page.getByRole("button", { name: "Open Menu", exact: true }).click();
+    if (width < 768) await page.getByRole("button", { name: "Open menu", exact: true }).click();
     await expect(sections.locator('[aria-current="location"]')).toHaveText("Settings");
   });
 }
@@ -163,7 +163,7 @@ test("planning provides local navigation and six workspace areas", async ({
   ).toBeVisible();
 
   await page.getByRole("link", { name: /ACE-PLAN-2026/ }).first().click();
-  const phases = page.getByRole("navigation", { name: "Planning Phases" });
+  const phases = page.getByRole("navigation", { name: "Planning phases" });
   await expect(phases.getByRole("link")).toHaveCount(6);
   await expect(phases.locator('[aria-current="page"]')).toHaveCount(1);
   await phases.getByRole("link", { name: "Plan", exact: true }).click();
@@ -214,7 +214,7 @@ test("independent auditors inspect traceability and compliance without operation
   await login(page, "hugo.auditor");
   for (const [url, heading] of [
     ["/manage/operation/queue/", "Processing queue"],
-    ["/manage/settings/integrations/", "GLPI Integrations"],
+    ["/manage/settings/integrations/", "GLPI integrations"],
     ["/manage/operation/audit/", "Audit trail"],
   ]) {
     const response = await page.goto(url);
@@ -294,9 +294,9 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
     await expectNoDocumentOverflow(page);
     if (width === 390) {
       await expect(page.getByLabel("Planning phase", { exact: true })).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Planning Phases" })).toBeHidden();
+      await expect(page.getByRole("navigation", { name: "Planning phases" })).toBeHidden();
     } else {
-      const phases = page.getByRole("navigation", { name: "Planning Phases" });
+      const phases = page.getByRole("navigation", { name: "Planning phases" });
       await expect(phases).toBeVisible();
       await expect(phases.locator('[aria-current="page"]')).toHaveCount(1);
       await expect(page.getByLabel("Planning phase", { exact: true })).toBeHidden();
@@ -351,7 +351,7 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
   );
   expect(inventory.status()).toBe(200);
   await expect(
-    page.getByRole("heading", { name: "Topology Inventory", exact: true }),
+    page.getByRole("heading", { name: "Topology inventory", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Type", { exact: true })).toHaveValue("relations");
 });

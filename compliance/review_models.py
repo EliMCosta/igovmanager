@@ -18,7 +18,7 @@ class ControlTestRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         related_name="revisions",
         verbose_name=gettext_lazy("Test"),
     )
-    version = models.PositiveIntegerField(verbose_name=gettext_lazy("GLPI Version"))
+    version = models.PositiveIntegerField(verbose_name=gettext_lazy("GLPI version"))
     name = models.CharField(max_length=240, verbose_name=gettext_lazy("Name"))
     objective = models.TextField(verbose_name=gettext_lazy("Objective"))
     procedure = models.TextField(verbose_name=gettext_lazy("Procedure"))
@@ -97,8 +97,8 @@ class FindingDisposition(TimeStampedUUIDModel):
         choices=[
             ("PENDING", gettext_lazy("Analyze need for adjustment")),
             ("CORRECT", gettext_lazy("Correct execution")),
-            ("REPLAN", gettext_lazy("Review Planning")),
-            ("KEEP", gettext_lazy("Keep Planning")),
+            ("REPLAN", gettext_lazy("Review planning")),
+            ("KEEP", gettext_lazy("Keep planning")),
         ],
         default="PENDING",
         verbose_name=gettext_lazy("Decision"),

@@ -114,7 +114,7 @@
   {% for item in report.correspondence.all %}
   <p>{{ item.get_direction_display }} · {{ item.authority }} · {{ item.reference }} · {{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}<br>{{ item.notes }}{% if item.document %} {% module_link "management:grc-correspondence-download" %}<a href="{% scope_link %}{% url 'management:grc-correspondence-download' item.pk %}{% endscope_link %}">{% translate "Document" %}</a>{% endmodule_link %}{% endif %}
   </p>
-  {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% translate "Register Communication" %}</button></form>
+  {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% translate "Register communication" %}</button></form>
 </details>
 {% endif %}{% endblock %}
 

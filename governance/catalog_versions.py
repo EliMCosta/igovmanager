@@ -21,7 +21,7 @@ TARGETS = {
     "product": ("management:product-detail", gettext_lazy("Product")),
     "service": ("management:service-detail", gettext_lazy("Service")),
     "application": ("management:application-detail", gettext_lazy("Application")),
-    "configuration_item": ("management:configuration-item-detail", gettext_lazy("Configuration Item")),
+    "configuration_item": ("management:configuration-item-detail", gettext_lazy("Configuration item")),
     "technical_document": ("management:release-record", gettext_lazy("Technical document")),
     "guiding_document": ("management:guiding-document-detail", gettext_lazy("Guiding document")),
 }

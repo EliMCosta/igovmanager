@@ -36,7 +36,7 @@
           <td>{{ item.protected|yesno:_("Protected Pattern,Customized") }}</td>
           <td class="ui-cell-numeric">{{ item.capabilities.count }}</td>
           <td class="ui-cell-numeric">{{ item.assignment_count }}</td>
-          <td>{{ item.active|yesno:_("Active, Inactive") }}</td>
+          <td>{{ item.active|yesno:_("Active, inactive") }}</td>
         </tr>
         {% empty %}
         <tr>

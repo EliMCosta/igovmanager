@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load govtic %}
-{% block title %}{% translate "SCF Import" %}{% endblock %}
+{% block title %}{% translate "SCF import" %}{% endblock %}
 {% block content %}
 <div id="import-status" {% if confirmation_pending or batch.status == 'UPLOADED' or batch.status == 'VALIDATING' or batch.status == 'PROCESSING' %}hx-get="{% scope_link %}{% url 'management:scf-import-detail' batch.pk %}{% endscope_link %}" hx-trigger="every 2s" hx-select="#import-status" hx-swap="outerHTML"{% endif %}>
   <header class="page-header content-heading">
@@ -47,7 +47,7 @@
             <dd>{{ batch.summary.domains }}</dd>
           </div>
           <div>
-            <dt>{% translate "SCF Profiles" %}</dt>
+            <dt>{% translate "SCF profiles" %}</dt>
             <dd>{{ batch.summary.profiles }}</dd>
           </div>
           <div>

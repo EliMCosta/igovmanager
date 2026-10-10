@@ -196,8 +196,8 @@ def test_browser_tactical_portfolio_and_project(planning_case, live_server, clie
         payload["labels"] = {
             key: gettext(message)
             for key, message in {
-                "associate": "Associate IT Tactical Plan portfolio",
-                "createPortfolio": "Create IT Tactical Plan Portfolio",
+                "associate": "Associate IT tactical plan portfolio",
+                "createPortfolio": "Create IT tactical plan portfolio",
                 "associatedPlan": "Associated tactical IT plan",
             }.items()
         }

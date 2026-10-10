@@ -191,7 +191,7 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
                     ("attention", gettext("Assets in attention")),
                     ("measured", gettext("Assets with approved measurement")),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "result",
@@ -460,7 +460,7 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         "management/form.html",
         {
             "form": form,
-            "title": gettext("Edit Measurement") if measurement else gettext("New measurement"),
+            "title": gettext("Edit measurement") if measurement else gettext("New measurement"),
             "cancel_url": reverse("management:indicator-detail", args=[indicator.pk]),
             "indicator": indicator,
             "measurement": measurement,

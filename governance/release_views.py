@@ -57,8 +57,8 @@ RESOURCES = {
     "executors": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
     "items": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Release items")),
     "stages": (ReleaseStage, api.StageSerializer, gettext_lazy("Steps")),
-    "stage-items": (StageItem, api.StageItemSerializer, gettext_lazy("Step Items")),
-    "dependencies": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies Accepted")),
+    "stage-items": (StageItem, api.StageItemSerializer, gettext_lazy("Step items")),
+    "dependencies": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies accepted")),
     "projects": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
     "deliveries": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
 }
@@ -173,7 +173,7 @@ def workspace(request, kind="releases"):
                     hidden={"project": request.GET.get("project", "")},
                     controls=[
                         search_filter(
-                            "q", gettext("Search Releases"), query, placeholder=gettext("Code or title")
+                            "q", gettext("Search releases"), query, placeholder=gettext("Code or title")
                         ),
                         choice_filter(
                             "state",
@@ -387,7 +387,7 @@ def version_edit(request, pk=None):
         notes = forms.CharField(
             label=gettext("Amendment notes"), required=False, widget=forms.Textarea(attrs={"rows": 3})
         )
-        url = forms.URLField(label=gettext("Artefact Link"), required=False)
+        url = forms.URLField(label=gettext("Artefact link"), required=False)
         file = forms.FileField(label=gettext("Artifact file"), required=False)
 
     target = targets.get(selection)
@@ -499,7 +499,7 @@ def version_edit(request, pk=None):
         request,
         "management/form.html",
         {
-            "title": gettext("Edit Version") if pk else gettext("New version"),
+            "title": gettext("Edit version") if pk else gettext("New version"),
             "form": form,
             "cancel_url": catalog_context["catalog_versions_url"],
             **catalog_context,
@@ -589,7 +589,7 @@ def record_detail(request, kind="releases", pk=None):
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
             {
-                "title": gettext_lazy("Step Items"),
+                "title": gettext_lazy("Step items"),
                 "rows": [
                     row_data("stage-items", row)
                     for row in api.scoped(request.user, StageItem).filter(stage=obj)
@@ -601,7 +601,7 @@ def record_detail(request, kind="releases", pk=None):
         )
         context["executions"] = api.scoped(request.user, ReleaseExecution).filter(stage=obj)
         if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state in {"APPROVED", "RUNNING"}:
-            actions.append(("execute", gettext("Run in Window"), False))
+            actions.append(("execute", gettext("Run in window"), False))
         if obj.state == "DEPLOYED":
             actions.append(
                 (
@@ -677,7 +677,7 @@ def record_detail(request, kind="releases", pk=None):
         if obj.state == "DRAFT":
             actions.append(("approve-version", gettext("Approve version"), False))
         if obj.state != "RETIRED" and not obj.installed_at.exists() and not obj.available_at.exists():
-            actions.append(("retire", gettext("Remove Version"), False))
+            actions.append(("retire", gettext("Remove version"), False))
         context["new_version_url"] = (
             reverse("management:release-version-create") + f"?origin={obj.pk}"
             if context["catalog_create_url"]
@@ -705,7 +705,7 @@ def record_detail(request, kind="releases", pk=None):
             }
         )
     elif kind == "deliveries" and not obj.accepted_at:
-        actions.append(("accept-delivery", gettext("Accept Delivery"), True))
+        actions.append(("accept-delivery", gettext("Accept delivery"), True))
     elif kind == "targets":
         context["graph"] = services.version_graph(actor=request.user, target=obj)
         context["baseline_versions"] = api.scoped(request.user, ItemVersion).filter(
@@ -760,8 +760,8 @@ def record_detail(request, kind="releases", pk=None):
         "guiding_revision": gettext("Document review"),
         "relation": gettext("Relationship"),
         "required": gettext("Mandatory"),
-        "url": gettext("Artefact Link"),
-        "sha256": gettext("File Integrity"),
+        "url": gettext("Artefact link"),
+        "sha256": gettext("File integrity"),
         "original_name": gettext("File"),
         "size": gettext("Size (bytes)"),
         "approved_by": gettext("Approved by"),

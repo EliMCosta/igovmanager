@@ -30,7 +30,7 @@
   {% if planning_url %}<p>{% module_link planning_url %}<a href="{% scope_link %}{{ planning_url }}{% endscope_link %}">{% translate "Go to planning" %}</a>{% endmodule_link %}</p>{% endif %}
   {% include "management/_form_sections.html" %}
   <div class="form-actions-sticky">
-    <button class="ui-button ui-button-primary" type="submit">{% if campaign_preparation %}{% translate "Create Campaign" %}{% else %}{% translate "Save" %}{% endif %}</button>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+    <button class="ui-button ui-button-primary" type="submit">{% if campaign_preparation %}{% translate "Create campaign" %}{% else %}{% translate "Save" %}{% endif %}</button>{% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
   </div>
 </form></div>{% include "compliance/_attribution.html" %}{% endblock %}
 

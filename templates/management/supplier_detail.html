@@ -112,7 +112,7 @@
 {% endif %}
 <section class="panel mt-4">
   <div class="panel-heading">
-    <h2>{% translate "Performance Assessments" %}</h2>
+    <h2>{% translate "Performance assessments" %}</h2>
     {% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?q={{ supplier.legal_name|urlencode }}{% endscope_link %}">{% translate "View reviews" %}</a>{% endmodule_link %}
   </div>
   <div data-scroll-region class="ui-table-scroll">

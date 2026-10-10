@@ -15,11 +15,11 @@
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Schedule Item" %}</th>
+        <th>{% translate "Schedule item" %}</th>
         <th>{% translate "Previous start" %}</th>
         <th>{% translate "Previous termination" %}</th>
-        <th>{% translate "New Start" %}</th>
-        <th>{% translate "New End" %}</th>
+        <th>{% translate "New start" %}</th>
+        <th>{% translate "New end" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -53,7 +53,7 @@
     {% for conflict in simulation.conflicts %}<li>{{ conflict }}</li>{% endfor %}
   </ul>
 </div>
-{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% translate "Apply Schedule" %}</button></form>{% endif %}
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% translate "Apply schedule" %}</button></form>{% endif %}
 </section>
 {% endif %}
 {% module_link "management:project-workspace" hide %}<a class="ui-button-icon ui-button ui-button-secondary my-4" href="{% scope_link %}{% url 'management:project-workspace' project.pk project.default_work_view %}{% endscope_link %}" title="{% translate "Return to tasks" %}" aria-label="{% translate "Return to tasks" %}">{% include "_action_icon.html" with name="back" label=_("Return to tasks") %}</a>{% endmodule_link %}{% endblock %}

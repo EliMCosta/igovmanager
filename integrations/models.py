@@ -44,14 +44,14 @@ class GLPIConnection(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Operational projection owner"),
     )
     name = models.CharField(max_length=120, unique=True, verbose_name=gettext_lazy("Name"))
-    base_url = models.URLField(verbose_name=gettext_lazy("GLPI Base Address"))
+    base_url = models.URLField(verbose_name=gettext_lazy("GLPI base address"))
     supplier_tax_country = models.CharField(
         max_length=2, default="BR", verbose_name=gettext_lazy("Supplier tax country")
     )
     version = models.CharField(
-        max_length=4, choices=GLPIVersion.choices, verbose_name=gettext_lazy("GLPI Version")
+        max_length=4, choices=GLPIVersion.choices, verbose_name=gettext_lazy("GLPI version")
     )
-    api_version = models.CharField(max_length=12, default="v2.3", verbose_name=gettext_lazy("API Version"))
+    api_version = models.CharField(max_length=12, default="v2.3", verbose_name=gettext_lazy("API version"))
     direction = models.CharField(
         max_length=20,
         choices=SyncDirection.choices,
@@ -66,14 +66,14 @@ class GLPIConnection(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Synchronization interval (minutes)"),
     )
     app_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("Application token"))
-    user_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("User Token"))
+    user_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("User token"))
     client_id = models.CharField(
         max_length=255, blank=True, verbose_name=gettext_lazy("OAuth client identifier")
     )
     client_secret = EncryptedTextField(
         max_length=255, blank=True, verbose_name=gettext_lazy("OAuth customer secret")
     )
-    oauth_username = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("OAuth User"))
+    oauth_username = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("OAuth user"))
     oauth_password = EncryptedTextField(
         max_length=255, blank=True, verbose_name=gettext_lazy("Password OAuth")
     )
@@ -83,7 +83,7 @@ class GLPIConnection(TimeStampedUUIDModel):
         null=True, blank=True, verbose_name=gettext_lazy("Token expires at")
     )
     webhook_secret = EncryptedTextField(
-        max_length=255, blank=True, verbose_name=gettext_lazy("Webhook Secret")
+        max_length=255, blank=True, verbose_name=gettext_lazy("Webhook secret")
     )
     last_sync_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last sync at"))
     # Start of the last run that read every operational type completely; the incremental watermark.
@@ -159,7 +159,7 @@ class GLPIConnection(TimeStampedUUIDModel):
 
 class ExternalEntityType(models.TextChoices):
     PROBLEM = "PROBLEM", gettext_lazy("Problem")
-    CI = "CI", gettext_lazy("Configuration Item")
+    CI = "CI", gettext_lazy("Configuration item")
     TICKET = "TICKET", gettext_lazy("Ticket")
     CHANGE = "CHANGE", gettext_lazy("Change")
     SUPPLIER = "SUPPLIER", gettext_lazy("Supplier")

@@ -103,8 +103,8 @@ class DispositionForm(forms.Form):
         label=gettext_lazy("Destination"),
         choices=[
             ("CORRECT", gettext_lazy("Correct execution")),
-            ("REPLAN", gettext_lazy("Review Planning")),
-            ("KEEP", gettext_lazy("Keep Planning")),
+            ("REPLAN", gettext_lazy("Review planning")),
+            ("KEEP", gettext_lazy("Keep planning")),
         ],
     )
     rationale = forms.CharField(label=gettext_lazy("Reason"), widget=forms.Textarea(attrs={"rows": 3}))

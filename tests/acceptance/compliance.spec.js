@@ -102,7 +102,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Controls baseline 1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Enable revision" })).toBeDisabled();
-  await page.getByRole('link', {name: 'Add Control', exact: true}).click();
+  await page.getByRole('link', {name: 'Add control', exact: true}).click();
   await expect(page.locator('#baseline-direct')).toHaveAttribute('open');
   await page.locator('#baseline-direct > summary').click();
   const control = (await list(page, "controls"))[0];
@@ -145,7 +145,7 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   await page.locator('[name="actual_maturity"][value="3"]').check();
   await page.locator('#id_justification').fill("Sample verified in the browser.");
   for (const field of await page.locator('select[name$="-result"]').all()) await field.selectOption("PASS");
-  await page.getByRole("button", { name: "Save Draft", exact: true }).click();
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await page.getByRole("button", { name: "Save and submit", exact: true }).click();
   await expect(page.locator(".ui-alert-warning")).toContainText("evidence");
   const content = Buffer.from("Acceptance evidence: compliant sample.\n");
@@ -295,7 +295,7 @@ test("external findings preserve records and independent response review", async
   const riskForm = page.locator(`form${endsWith("action", "/risks/")}`);
   const riskOption = await riskForm.locator('[name="risks"] option').first().getAttribute("value");
   await riskForm.locator('[name="risks"]').selectOption(riskOption);
-  await riskForm.getByRole("button", { name: "Register Triage", exact: true }).click();
+  await riskForm.getByRole("button", { name: "Register triage", exact: true }).click();
   await mutate(page, "post", `external-audits/${engagement.id}/close/`, {}, 400);
   await session(page, "diego.arquiteto");
   await page.goto(url);
@@ -304,18 +304,18 @@ test("external findings preserve records and independent response review", async
   const evidenceForm = page.locator(`form${endsWith("action", "/move/COMPLETED/")}`);
   await evidenceForm.locator('[name="title"]').fill("Correction record");
   await evidenceForm.locator('[name="url"]').fill("https://example.org/correction");
-  await evidenceForm.getByRole("button", { name: "Add Evidence", exact: true }).click();
+  await evidenceForm.getByRole("button", { name: "Add evidence", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed and verified" }, "Conclude action");
   await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit response");
   const extension = await mutate(page, "post", "finding-extensions/", { finding: findingId, kind: "RESPONSE", requested_due_date: day(15), justification: "Additional time for filing" }, 201);
   await session(page, "carla.conformidade");
   await page.goto(url);
   await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/approve/")}`, { notes: "Response validated" }, "Approve reply");
-  await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/send/")}`, { delivery_reference: "FILING-FINDING" }, "Register Upload");
+  await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/send/")}`, { delivery_reference: "FILING-FINDING" }, "Register upload");
   await expect(page.locator(".ui-alert-danger")).toContainText("pending extension");
   await mutate(page, "post", `finding-extensions/${extension.id}/approve/`, {});
   await page.reload();
-  await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/send/")}`, { delivery_reference: "FILING-FINDING" }, "Register Upload");
+  await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/send/")}`, { delivery_reference: "FILING-FINDING" }, "Register upload");
   await expect(page.locator('form[action*="/findings/"][action*="/move/"]')).toHaveCount(0);
   await mutate(page, "patch", `findings/${findingId}/`, { severity: "LOW" });
   await mutate(page, "post", `external-audits/${engagement.id}/close/`, {});

@@ -33,7 +33,7 @@
 {% endfor %}{% if can_manage %}
 <details class="panel">
   <summary>{% translate "Prepare or update draft" %}</summary>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Save Draft" %}</button></form>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Save draft" %}</button></form>
 </details>
 {% endif %}{% endblock %}
 

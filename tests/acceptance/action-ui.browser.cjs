@@ -43,7 +43,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
           expect(scan.violations).toEqual([]);
         }
         await page.keyboard.press('End');
-        await expect(page.getByRole('button', { name: 'Cancel Task', exact: true })).toBeFocused();
+        await expect(page.getByRole('button', { name: 'Cancel task', exact: true })).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(more).toBeFocused();
         await expect(more).toHaveAttribute('aria-expanded', 'false');

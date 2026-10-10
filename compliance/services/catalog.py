@@ -268,7 +268,7 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
     errata_index = _find_index(headers, lambda value: value.startswith("errata "), "Errata <version>")
     version_match = re.search(r"\b(20\d{2})[.\-](\d+)\b", _header_key(headers[errata_index]))
     if not version_match:
-        raise CatalogParseError(gettext("Unable to identify version in Errata header."))
+        raise CatalogParseError(gettext("Unable to identify version in errata header."))
     version = f"{version_match.group(1)}.{int(version_match.group(2))}"
 
     sources: list[ParsedSource] = []

@@ -90,13 +90,13 @@ class ComplianceStyledForm(forms.ModelForm):
     field_labels = {
         "active": gettext_lazy("Active"),
         "actual_maturity": gettext_lazy("Current maturity (0–5)"),
-        "baseline": gettext_lazy("Control Baseline"),
+        "baseline": gettext_lazy("Control baseline"),
         "state": gettext_lazy("Status"),
         "status": gettext_lazy("Status"),
         "cadence": gettext_lazy("Cadence"),
         "classification": gettext_lazy("MCR/DSR classification"),
         "compensating_controls": gettext_lazy("Compensatory controls"),
-        "control": gettext_lazy("SCF Control"),
+        "control": gettext_lazy("SCF control"),
         "controls": gettext_lazy("Related SCF controls"),
         "contracts": gettext_lazy("Related contracts"),
         "code": gettext_lazy("Code"),
@@ -171,7 +171,7 @@ class ComplianceStyledForm(forms.ModelForm):
 
 
 class CatalogUploadForm(forms.Form):
-    file = forms.FileField(label=gettext_lazy("SCF CSV File"))
+    file = forms.FileField(label=gettext_lazy("SCF CSV file"))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

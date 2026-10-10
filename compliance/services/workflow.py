@@ -919,7 +919,7 @@ def approve_assessment(
                 finding.owner,
                 key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
                 title=format_lazy(
-                    gettext_lazy("Finding Control {value0}"),
+                    gettext_lazy("Finding control {value0}"),
                     value0=f"{assessment.program_control.control.code}",
                 ),
                 message=gettext_lazy(

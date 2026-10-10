@@ -144,9 +144,9 @@
   </section>
 {% elif can_complete_action %}
   <section class="panel mb-4">
-    <h2>{% translate "Conclude Action Plan" %}</h2>
+    <h2>{% translate "Conclude action plan" %}</h2>
     <p>{% translate "Log all completion data. The pending item will be closed only after this confirmation." %}</p>
-    {% module_link "management:supplier-evaluation-complete-action" hide %}<form data-track-unsaved method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-complete-action' evaluation.pk %}{% endscope_link %}">{% csrf_token %}{% for field in action_form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the conclusion of this action plan?" %}">{% translate "Conclude Plan" %}</button></form>{% endmodule_link %}
+    {% module_link "management:supplier-evaluation-complete-action" hide %}<form data-track-unsaved method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-complete-action' evaluation.pk %}{% endscope_link %}">{% csrf_token %}{% for field in action_form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the conclusion of this action plan?" %}">{% translate "Conclude plan" %}</button></form>{% endmodule_link %}
   </section>
 {% endif %}
 {% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}{% endscope_link %}">{% translate "← Back to reviews" %}</a>{% endmodule_link %}

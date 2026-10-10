@@ -67,7 +67,7 @@ def normalize_external(
     if entity_type == ExternalEntityType.SUPPLIER:
         return {
             "legal_name": str(
-                item.get("name") or gettext("GLPI {value0} Supplier").format(value0=f"{external_id}")
+                item.get("name") or gettext("GLPI {value0} supplier").format(value0=f"{external_id}")
             )[:255],
             "trade_name": str(item.get("commercial_name") or item.get("comment") or "")[:255],
             "tax_id": str(item.get("registration_number") or item.get("tax_id") or "").strip(),

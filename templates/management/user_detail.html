@@ -9,7 +9,7 @@
     <div class="detail-header-meta"><span class="ui-chip">{{ managed_user.username }}</span><span class="ui-chip">{{ managed_user.email|default:_("No email") }}</span></div>
   </div>
   <div class="page-header-actions">
-    {% if can_edit_user and not managed_user.is_superuser %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:responsible-edit' managed_user.pk %}{% endscope_link %}" title="{% translate "Edit User" %}" aria-label="{% translate "Edit User" %}">{% include "_action_icon.html" with name="edit" label=_("Edit User") %}</a>{% endif %}
+    {% if can_edit_user and not managed_user.is_superuser %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:responsible-edit' managed_user.pk %}{% endscope_link %}" title="{% translate "Edit user" %}" aria-label="{% translate "Edit user" %}">{% include "_action_icon.html" with name="edit" label=_("Edit user") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -25,10 +25,10 @@
         </div>
         <div>
           <dt>{% translate "Status" %}</dt>
-          <dd>{{ managed_user.is_active|yesno:_("Active, Inactive") }}</dd>
+          <dd>{{ managed_user.is_active|yesno:_("Active, inactive") }}</dd>
         </div>
         <div>
-          <dt>{% translate "Last Sync" %}</dt>
+          <dt>{% translate "Last sync" %}</dt>
           <dd>{{ managed_user.identity_metadata.last_directory_sync_at|date:"SHORT_DATETIME_FORMAT"|default:'—' }}</dd>
         </div>
         <div>

@@ -440,7 +440,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         '<span class="sidebar-label">Portfolio</span>',
         ">Services<",
         ">Products<",
-        ">Configuration Items<",
+        ">Configuration items<",
         ">Processes<",
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]

@@ -8,7 +8,7 @@
     <p class="page-header-description">{% translate "Risk management, compliance and performance. Documents for the governance bodies and other recipients." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if can_prepare %}{% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare Report" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_prepare %}{% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-create' %}{% endscope_link %}">{% translate "Prepare report" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -33,7 +33,7 @@
   <summary>{% translate "Reporting templates" %}</summary>
   {% for profile in profiles %}
   <p>
-    {% module_link "management:grc-report-create" %}<a href="{% scope_link %}{% url 'management:grc-report-create' %}?profile={{ profile.pk }}{% endscope_link %}">{{ profile.name }}</a>{% endmodule_link %} · {{ profile.get_cadence_display }} · {{ profile.recipients }} · {% if profile.active %}{% translate "Active" %}{% else %}{% translate "Paused" %}{% endif %}{% if profile.owner_id == request.user.pk %} · {% module_link "management:grc-profile-edit" %}<a href="{% scope_link %}{% url 'management:grc-profile-edit' profile.pk %}{% endscope_link %}">{% translate "Configure Template" %}</a>{% endmodule_link %}{% endif %}
+    {% module_link "management:grc-report-create" %}<a href="{% scope_link %}{% url 'management:grc-report-create' %}?profile={{ profile.pk }}{% endscope_link %}">{{ profile.name }}</a>{% endmodule_link %} · {{ profile.get_cadence_display }} · {{ profile.recipients }} · {% if profile.active %}{% translate "Active" %}{% else %}{% translate "Paused" %}{% endif %}{% if profile.owner_id == request.user.pk %} · {% module_link "management:grc-profile-edit" %}<a href="{% scope_link %}{% url 'management:grc-profile-edit' profile.pk %}{% endscope_link %}">{% translate "Configure template" %}</a>{% endmodule_link %}{% endif %}
   </p>
   {% empty %}
   <p>{% translate "When preparing a report, please enter a name to save your choices as a template." %}</p>

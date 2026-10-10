@@ -54,7 +54,7 @@
           <td>{{ rule.role_a.display_name }}</td>
           <td>{{ rule.role_b.display_name }}</td>
           <td>{% translate rule.reason %}</td>
-          <td>{{ rule.active|yesno:_("Active, Inactive") }}</td>
+          <td>{{ rule.active|yesno:_("Active, inactive") }}</td>
           <td class="ui-cell-actions">
             <a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:segregation-rule-edit' rule.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
             <form method="post" class="inline" action="{% scope_link %}{% url 'management:segregation-rule-delete' rule.pk %}{% endscope_link %}">

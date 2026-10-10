@@ -43,7 +43,7 @@
     <strong>{{ objective.code }} — {{ objective.title }}</strong>
   </summary>
   <p class="mt-2">{{ objective.description }}</p>
-  {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{% translate "Open strategic IT objective" %}</a>{% endmodule_link %}{% if editable and revision.plan.kind != 'TACTICAL' %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'objective' revision.pk objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit Definition" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
+  {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{% translate "Open strategic IT objective" %}</a>{% endmodule_link %}{% if editable and revision.plan.kind != 'TACTICAL' %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'objective' revision.pk objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit definition" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
       method="post"
       action="{% scope_link %}{% url 'management:planning-content-delete' 'objective' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger"
       data-confirm="{% translate "Remove this strategic IT objective from the review? Solve your dependent links first." %}">{% translate "Remove IT strategic goal" %}</button></form>{% endmodule_link %} · {% module_link "management:planning-ict-alignment-create" %}<a href="{% scope_link %}{% url 'management:planning-ict-alignment-create' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Link organizational goal" %}</a>{% endmodule_link %}{% endif %}
@@ -107,7 +107,7 @@
   <summary>{% translate "Operational objective" %} {{ operational.code }} — {{ operational.title }}{% if operational.ui_program %} · {{ operational.ui_program }}{% endif %}
   </summary>
   {% include "management/_planning_objective_level.html" with node=operational param="operational_objective" %}
-{% if editable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'action' revision.pk %}?operational_objective={{ operational.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add Action" %}</a>{% endmodule_link %}{% endif %}
+{% if editable %}{% module_link "management:planning-content-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-content-create' 'action' revision.pk %}?operational_objective={{ operational.pk }}&amp;{{ planning_context_query }}{% endscope_link %}">{% translate "Add action" %}</a>{% endmodule_link %}{% endif %}
 <ul>
   {% for action in operational.ui_actions %}<li>{% translate "Action" %} {{ action.code }} — {{ action.title }}{% for need in action.ui_needs %} · {% translate "Need" %} <a href="{% scope_link %}{% url 'management:planning-cycle-detail' cycle.pk %}?tab=needs&amp;foundation={{ revision.foundation_id }}#need-{{ need.pk }}{% endscope_link %}">{{ need.code }}</a>{% endfor %}{% for project in action.ui_projects %} · {% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}">{{ project.code }}</a>{% endmodule_link %}{% endfor %} · {% module_link "management:planning-action-projects" hide %}<a href="{% scope_link %}{% url 'management:planning-action-projects' action.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Action execution" %}</a>{% endmodule_link %}</li>{% empty %}<li>{% translate "No action." %}</li>{% endfor %}
 </ul>
@@ -183,7 +183,7 @@
     <div class="col-span-12 md:col-span-6">
       <label for="disposition-reason-{{ row.need.pk }}">{% translate "Justification (required to postpone)" %}</label><textarea class="ui-input" id="disposition-reason-{{ row.need.pk }}" name="reason" rows="2">{{ row.decision.reason }}</textarea></div>
     <div class="col-span-12 md:col-span-2 self-end">
-      <button class="ui-button ui-button-secondary">{% translate "Save Decision" %}</button>
+      <button class="ui-button ui-button-secondary">{% translate "Save decision" %}</button>
     </div>
     </form>{% endmodule_link %}{% else %}
     <p>{{ row.decision.get_state_display|default:_("No decision recorded in this review") }}{% if row.decision.reason %} · {{ row.decision.reason }}{% endif %}
@@ -217,7 +217,7 @@
 {% endif %}
 {% if section == 'approvals' %}{% if revision.narrative_visibility != 'RESTRICTED' or can_view_restricted %}
 <section class="panel mb-4">
-  <h2>{% translate "Plan Texts" %}</h2>
+  <h2>{% translate "Plan texts" %}</h2>
   <h3 class="text-sm">{% translate "Presentation" %}</h3>
   <p class="preline">{{ revision.presentation }}</p>
   <h3 class="text-sm">{% translate "Introduction" %}</h3>

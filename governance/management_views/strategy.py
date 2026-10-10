@@ -272,7 +272,7 @@ def objective_list(request: HttpRequest) -> HttpResponse:
                     ("open", gettext("Open with current definition")),
                     ("attention", gettext("In attention with current definition")),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "status",
@@ -398,7 +398,7 @@ def decision_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [("open", gettext("Open")), ("overdue", gettext("Overdue open decisions"))],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "status",

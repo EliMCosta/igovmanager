@@ -125,7 +125,7 @@ class ProjectCharter(TimeStampedUUIDModel):
     sponsor = models.CharField(gettext_lazy("Sponsor"), max_length=220)
     success_criteria = models.TextField(gettext_lazy("Success criteria"))
     acceptance = models.TextField(gettext_lazy("Accepted closure"), blank=True)
-    lessons_learned = models.TextField(gettext_lazy("Lessons Learned"), blank=True)
+    lessons_learned = models.TextField(gettext_lazy("Lessons learned"), blank=True)
 
     class Meta:
         verbose_name = gettext_lazy("Project charter")

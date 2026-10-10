@@ -7,15 +7,15 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ item.get_kind_display }} · {{ item.code }}</span>
     <h1>{{ item.current_revision.title|default:item.code }}</h1>
-    <p class="page-header-description">{{ item.unit|default:_("Organizational Scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p>
+    <p class="page-header-description">{{ item.unit|default:_("Organizational scope") }} · {{ item.get_visibility_display }} {% translate "· responsible:" %} {{ item.owner.get_full_name|default:item.owner.username }}</p>
   </div>
   <div class="page-header-actions">{% audit_history_link item revisions %}
     {% if can_create_revision %}{% module_link "management:guiding-document-revision-create" hide %}<a class="ui-button ui-button-primary"
         href="{% scope_link %}{% url 'management:guiding-document-revision-create' item.pk %}{% endscope_link %}">{% translate "New revision" %}</a>{% endmodule_link %}{% endif %}{% if can_publish and item.visibility == 'PUBLISHABLE' and item.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post"
         action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'management:guiding-document-edit' item.pk %}{% endscope_link %}"
-        title="{% translate "Edit Document" %}"
-        aria-label="{% translate "Edit Document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Document") %}</a>{% endmodule_link %}{% endif %}
+        title="{% translate "Edit document" %}"
+        aria-label="{% translate "Edit document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit document") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -120,7 +120,7 @@
         {% endif %}
         <div class="mt-4">
           <div class="flex justify-between items-center">
-            <strong>{% translate "Strategic themes or axes" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add Theme" %}</a>{% endmodule_link %}{% endif %}
+            <strong>{% translate "Strategic themes or axes" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-theme-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-create' revision.pk %}{% endscope_link %}">{% translate "Add theme" %}</a>{% endmodule_link %}{% endif %}
           </div>
         {% for theme in revision.ui_institutional_themes %}
         <div class="version-row">
@@ -138,11 +138,11 @@
         </div>
         <div class="mt-4">
           <div class="flex justify-between items-center">
-            <strong>{% translate "Organizational objectives and indicator targets" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add Organizational Goal" %}</a>{% endmodule_link %}{% endif %}
+            <strong>{% translate "Organizational objectives and indicator targets" %}</strong>{% if revision.workflow.can_create %}{% module_link "management:institutional-objective-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-objective-create' revision.pk %}{% endscope_link %}">{% translate "Add organizational goal" %}</a>{% endmodule_link %}{% endif %}
           </div>
         {% for theme, objectives in revision.ui_theme_groups %}
           <h3 class="text-sm mt-4 mb-2">
-            {% if theme %}{{ theme.code }} — {{ theme.title }}{% else %}{% translate "No Theme" %}{% endif %}
+            {% if theme %}{{ theme.code }} — {{ theme.title }}{% else %}{% translate "No theme" %}{% endif %}
           </h3>
           {% for objective in objectives %}
           <div class="version-row">

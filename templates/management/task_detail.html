@@ -61,7 +61,7 @@
           {% if task.status == 'IN_PROGRESS' %}{% module_link "management:task-transition" hide %}
           <details class="workflow-action task-action" data-secondary-action>
             <summary class="ui-button ui-button-secondary">{% translate "Wait" %}</summary>
-            <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'wait' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for waiting" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Confirm Wait" %}</button></form>
+            <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'wait' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for waiting" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Confirm wait" %}</button></form>
           </details>
           {% endmodule_link %}{% endif %}
           {% if task.status != 'BLOCKED' %}{% module_link "management:task-transition" hide %}
@@ -73,25 +73,25 @@
           {% if task.required_role or task.required_capability %}{% module_link "management:task-return" hide %}
           <details class="workflow-action task-action" data-secondary-action>
             <summary class="ui-button ui-button-secondary">{% translate "Return to pool" %}</summary>
-            <form method="post" action="{% scope_link %}{% url 'management:task-return' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for the return" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Return Task" %}</button></form>
+            <form method="post" action="{% scope_link %}{% url 'management:task-return' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason for the return" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Return task" %}</button></form>
           </details>
           {% endmodule_link %}{% endif %}
         {% endif %}
         {% if can_assign and not task.is_terminal %}{% module_link "management:task-assign" hide %}
         <details class="workflow-action task-action" data-secondary-action>
           <summary class="ui-button ui-button-secondary">{% translate "Assign" %}</summary>
-          <form method="post" action="{% scope_link %}{% url 'management:task-assign' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% include "management/_form_field.html" with field=assignment_form.assignee %}{% include "management/_form_field.html" with field=assignment_form.reason %}<button class="ui-button ui-button-primary" type="submit">{% translate "Assign Responsible" %}</button></form>
+          <form method="post" action="{% scope_link %}{% url 'management:task-assign' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% include "management/_form_field.html" with field=assignment_form.assignee %}{% include "management/_form_field.html" with field=assignment_form.reason %}<button class="ui-button ui-button-primary" type="submit">{% translate "Assign responsible" %}</button></form>
         </details>
         {% endmodule_link %}{% endif %}{% if not task.project_id and can_cancel and not task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}
         <details class="workflow-action task-action" data-secondary-action data-destructive>
-          <summary class="ui-button ui-button-destructive">{% translate "Cancel Task" %}</summary>
-          <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'cancel' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the cancellation" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this task?" %}">{% translate "Cancel Task" %}</button></form>
+          <summary class="ui-button ui-button-destructive">{% translate "Cancel task" %}</summary>
+          <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'cancel' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the cancellation" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of this task?" %}">{% translate "Cancel task" %}</button></form>
         </details>
         {% endmodule_link %}{% endif %}
         {% if not task.project_id and can_manage and task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}
         <details class="workflow-action task-action" data-secondary-action>
           <summary class="ui-button ui-button-secondary">{% translate "Reopen" %}</summary>
-          <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'reopen' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the reopening" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Reopen Task" %}</button></form>
+          <form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'reopen' %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of the reopening" %}<input class="ui-input" name="justification" required></label><button class="ui-button ui-button-primary" type="submit">{% translate "Reopen task" %}</button></form>
         </details>
         {% endmodule_link %}{% endif %}
       </div>

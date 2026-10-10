@@ -9,7 +9,7 @@
   </div>
   <div class="page-header-actions">
     {% if 'governance.strategy.create' in capabilities %}{% module_link "management:governance-body-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:governance-body-create' %}{% endscope_link %}">{% translate "New governance body" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_edit_profile %}{% module_link "management:governance-profile-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}" title="{% translate "Edit Profile" %}" aria-label="{% translate "Edit Profile" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Profile") %}</a>{% endmodule_link %}{% endif %}
+    {% if can_edit_profile %}{% module_link "management:governance-profile-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}" title="{% translate "Edit profile" %}" aria-label="{% translate "Edit profile" %}">{% include "_action_icon.html" with name="edit" label=_("Edit profile") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -29,7 +29,7 @@
     <section class="panel h-full">
       <div class="panel-heading">
         <h2>{% translate "Organizational structure" %}</h2>
-        {% if can_administer_units %}<a href="{% scope_link %}{% url 'management:unit-list' %}{% endscope_link %}">{% translate "Administer Units" %}</a>{% endif %}
+        {% if can_administer_units %}<a href="{% scope_link %}{% url 'management:unit-list' %}{% endscope_link %}">{% translate "Administer units" %}</a>{% endif %}
       </div>
       <div data-scroll-region class="ui-table-scroll">
         <table class="ui-table">
@@ -69,7 +69,7 @@
         <div class="flex justify-between gap-4">
           <strong>{{ body.code }} · {{ body.display_name }}</strong>{% if body.can_edit %}{% module_link "management:governance-body-edit" %}<a href="{% scope_link %}{% url 'management:governance-body-edit' body.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
         </div>
-        <span>{{ body.unit|default:_("Organizational Scope") }} · {% if body.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</span>
+        <span>{{ body.unit|default:_("Organizational scope") }} · {% if body.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</span>
         <p class="mb-2">{{ body.mandate }}</p>
         <small>{% translate "President:" %} {% if body.chair %}{{ body.chair.get_full_name|default:body.chair.username }}{% else %}{% translate "Undefined" %}{% endif %} · {{ body.members.count }} {% blocktranslate count count=body.members.count %}member{% plural %}members{% endblocktranslate %}</small>
       </div>

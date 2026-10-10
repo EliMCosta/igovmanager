@@ -242,7 +242,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       expect(taskQuery.get('status')).toBe('TODO');
       expect(taskQuery.get('priority')).toBe('HIGH');
       await page.goto('http://frontend.test/project-workspace.html');
-      await expect(page.getByRole('link', { name: 'New Project Item', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'New project item', exact: true })).toBeVisible();
       await page.locator('.filter-toggle').click();
       await page.getByLabel('Priority', { exact: true }).selectOption('HIGH');
       await page.getByLabel('Deadline up to').fill('2026-10-01');

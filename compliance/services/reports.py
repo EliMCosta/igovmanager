@@ -410,7 +410,7 @@ def create_rta(a, actor):
         "period_start": a.campaign.starts_on.isoformat(),
         "period_end": a.due_date.isoformat(),
         "as_of": a.approved_at.date().isoformat(),
-        "recipients": gettext("Assessor: {value0}; Reviewer: {value1}").format(
+        "recipients": gettext("Assessor: {value0}; reviewer: {value1}").format(
             value0=f"{a.executor}", value1=f"{a.approved_by}"
         ),
         "version": 1,

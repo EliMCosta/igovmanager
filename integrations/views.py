@@ -39,11 +39,11 @@ def glpi_webhook(request: HttpRequest, connection_id, subscription_id=None) -> H
     # creating a signing oracle for this POST endpoint. GLPI 11 does not use it.
     timestamp = request.headers.get("X-GLPI-Timestamp", "")
     if not timestamp:
-        return rejected(gettext("Missing Timestamp."), "missing_timestamp", 400)
+        return rejected(gettext("Missing timestamp."), "missing_timestamp", 400)
     try:
         sent_at = datetime.fromtimestamp(int(timestamp), tz=UTC)
     except (ValueError, OverflowError, OSError):
-        return rejected(gettext("Invalid Timestamp."), "invalid_timestamp", 400)
+        return rejected(gettext("Invalid timestamp."), "invalid_timestamp", 400)
     if abs((datetime.now(tz=UTC) - sent_at).total_seconds()) > 300:
         return rejected(gettext("Webhook expired."), "expired_timestamp", 401)
     signature = request.headers.get("X-GLPI-Signature", "")

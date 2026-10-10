@@ -156,12 +156,12 @@ class ProjectForm(StyledModelForm):
             "code": gettext_lazy("Code"),
             "title": gettext_lazy("Title"),
             "description": gettext_lazy("Description"),
-            "unit": gettext_lazy("Lead Unit"),
+            "unit": gettext_lazy("Lead unit"),
             "manager": gettext_lazy("Lead owner"),
             "priority": gettext_lazy("Priority"),
             "institutional_objective": gettext_lazy("Primary organizational objective"),
-            "planned_start": gettext_lazy("Planned Start"),
-            "planned_end": gettext_lazy("Planned End"),
+            "planned_start": gettext_lazy("Planned start"),
+            "planned_end": gettext_lazy("Planned end"),
         }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
@@ -180,7 +180,7 @@ class ProjectForm(StyledModelForm):
                 "Traditional: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
             ),
             "approach": gettext_lazy(
-                "Changing approach resets enabled views and scheduling for future tasks: Traditional uses Gantt and automatic scheduling; Agile uses Kanban and manual scheduling. Existing tasks and workflow rules are preserved. Backlog and Sprints are optional in Agile."
+                "Changing approach resets enabled views and scheduling for future tasks: Traditional uses Gantt and automatic scheduling; Agile uses Kanban and manual scheduling. Existing tasks and workflow rules are preserved. Backlog and sprints are optional in Agile."
             ),
         }
 
@@ -795,7 +795,7 @@ class TimeEntryForm(StyledFormMixin, forms.Form):
 
 
 class ChecklistItemForm(StyledFormMixin, forms.Form):
-    title = forms.CharField(label=gettext_lazy("New Item"), max_length=240)
+    title = forms.CharField(label=gettext_lazy("New item"), max_length=240)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

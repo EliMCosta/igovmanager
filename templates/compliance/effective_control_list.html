@@ -16,7 +16,7 @@
 <section class="panel mb-4" aria-label="{% translate "Summary of effective controls" %}">
   <div class="grid grid-cols-12 gap-4">
     <div class="col-span-12 md:col-span-4">
-      <span class="text-muted block">{% translate "Filter Output" %}</span><strong class="text-xl">{{ total }}</strong> {% blocktranslate count count=total %}control{% plural %}controls{% endblocktranslate %}</div>
+      <span class="text-muted block">{% translate "Filter output" %}</span><strong class="text-xl">{{ total }}</strong> {% blocktranslate count count=total %}control{% plural %}controls{% endblocktranslate %}</div>
     <div class="col-span-12 md:col-span-4">
       <span class="text-muted block">{% translate "Coverage approved in scope" %}</span><strong class="text-xl">{{ posture.coverage }}%</strong> <span>{{ posture.evaluated_count }} {% translate "of" %} {{ posture.control_count }}</span>
     </div>

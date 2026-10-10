@@ -19,9 +19,9 @@
     <p class="ui-hint mt-4">{% translate "The default columns are ready to use. Customize only if needed; you can review the report before sending it." %}</p>
     {% if form.layout %}{% include "management/_form_field.html" with field=form.layout %}{% endif %}
     <h2 class="text-sm">{% translate "Columns and order of presentation" %}</h2>
-    <label class="ui-label" for="column-search">{% translate "Search Info" %}</label>
+    <label class="ui-label" for="column-search">{% translate "Search info" %}</label>
     <input id="column-search" type="search" class="ui-input mb-2">
-    <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% translate "Restore Default" %}</button>
+    <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% translate "Restore default" %}</button>
     <div id="report-columns"></div>
     <p class="ui-hint">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
   </details>

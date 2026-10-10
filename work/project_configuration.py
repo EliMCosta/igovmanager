@@ -21,7 +21,7 @@ def approach_defaults(approach):
 
 def require_project_view(project, view):
     if view in {"gantt", "kanban"} and not getattr(project, f"{view}_enabled"):
-        raise Http404(gettext("This view is disabled in project Settings."))
+        raise Http404(gettext("This view is disabled in project settings."))
 
 
 def validate_traditional_tasks(project):

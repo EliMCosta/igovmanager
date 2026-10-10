@@ -74,7 +74,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.getByRole("button", { name: "Simulate", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Proposed impact" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Apply Schedule" }).click();
+  await page.getByRole("button", { name: "Apply schedule" }).click();
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   expect(errors).toEqual([]);
 });

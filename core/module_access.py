@@ -281,4 +281,4 @@ def route_requirements(match):
 def require_modules(request, *keys):
     """Check payload-dependent operations at the view boundary, before mutation."""
     if not availability_for_request(request).allows(keys):
-        raise ModuleDisabled(gettext("This module has been disabled by the Administrator."))
+        raise ModuleDisabled(gettext("This module has been disabled by the administrator."))

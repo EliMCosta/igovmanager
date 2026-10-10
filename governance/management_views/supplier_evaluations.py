@@ -138,10 +138,10 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
                 focus,
                 [
                     ("action-required", gettext("Pending action")),
-                    ("overdue", gettext("Deferred Action")),
+                    ("overdue", gettext("Deferred action")),
                     ("latest-approved", gettext("Last approved by supplier, unit and contract")),
                 ],
-                empty_label=gettext("Full History"),
+                empty_label=gettext("Full history"),
             ),
             choice_filter(
                 "state",

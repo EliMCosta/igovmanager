@@ -207,7 +207,7 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
 
 
 class ReferenceSourceKind(models.TextChoices):
-    PROFILE = "PROFILE", gettext_lazy("SCF Profile")
+    PROFILE = "PROFILE", gettext_lazy("SCF profile")
     EXTERNAL = "EXTERNAL", gettext_lazy("Law, regulation or framework")
 
 
@@ -600,7 +600,7 @@ class DraftBaselineComponent:
 
 
 class BaselineRequirementSource(models.TextChoices):
-    SCF_SOURCE = "SCF_SOURCE", gettext_lazy("Migrated SCF Source")
+    SCF_SOURCE = "SCF_SOURCE", gettext_lazy("Migrated SCF source")
     LOCAL = "LOCAL", gettext_lazy("Migrated local obligation")
     NORMATIVE = "NORMATIVE", gettext_lazy("Approved standard")
 
@@ -741,7 +741,7 @@ class ProgramControl(TimeStampedUUIDModel):
         "governance.ConfigurationItem",
         blank=True,
         related_name="compliance_controls",
-        verbose_name=gettext_lazy("Configuration Items"),
+        verbose_name=gettext_lazy("Configuration items"),
     )
     baseline = models.ForeignKey(
         BaselineRevision,
@@ -1406,7 +1406,7 @@ class TestExecution(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.result and self.result not in TestResult.values:
-            raise ValidationError({"result": gettext("Select Pass or Fail for the test.")})
+            raise ValidationError({"result": gettext("Select pass or fail for the test.")})
         if self.assessment_id:
             state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
                 pk=self.assessment_id
@@ -1482,7 +1482,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
     description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
     url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
     file = models.FileField(
-        upload_to=evidence_upload_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV File")
+        upload_to=evidence_upload_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV file")
     )
     original_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Original name"))
     mime_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Mime type"))
@@ -2124,7 +2124,7 @@ class ExternalAuditReport(TimeStampedUUIDModel):
     received_on = models.DateField(verbose_name=gettext_lazy("Received on"))
     response_due_date = models.DateField(verbose_name=gettext_lazy("Response due date"))
     file = models.FileField(
-        upload_to=external_audit_report_upload_path, max_length=500, verbose_name=gettext_lazy("CSV File")
+        upload_to=external_audit_report_upload_path, max_length=500, verbose_name=gettext_lazy("CSV file")
     )
     original_name = models.CharField(
         max_length=255, editable=False, verbose_name=gettext_lazy("Original name")
@@ -2757,7 +2757,7 @@ class ComplianceReport(TimeStampedUUIDModel):
     )
     snapshot = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Snapshot"))
     file = models.FileField(
-        upload_to=report_upload_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV File")
+        upload_to=report_upload_path, max_length=500, blank=True, verbose_name=gettext_lazy("CSV file")
     )
     filename = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Filename"))
     sha256 = models.CharField(max_length=64, blank=True, verbose_name=gettext_lazy("Sha256"))

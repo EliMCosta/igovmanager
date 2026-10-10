@@ -55,7 +55,7 @@ def validate_role_capabilities(sender, instance, action, reverse, pk_set, **kwar
         }
         if invalid:
             raise ValidationError(
-                gettext("The Administrator role can only contain configuration permissions.")
+                gettext("The administrator role can only contain configuration permissions.")
             )
     if action in {"pre_add", "pre_remove"} and not reverse and pk_set:
         # ModelForms and serializers validate the final set as well, but the

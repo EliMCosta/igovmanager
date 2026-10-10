@@ -8,5 +8,5 @@
       {% endif %}
       {% module_link "management:project-transition" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-transition' project.pk 'activate' %}{% endscope_link %}">
         {% csrf_token %}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
-        <button class="ui-button ui-button-primary" type="submit"{% if portfolio_issues or planning_issues %} disabled aria-describedby="project-activation-issues"{% endif %}>{% if project.status == 'PAUSED' %}{% translate "Resume Project" %}{% else %}{% translate "Start Project" %}{% endif %}</button>
+        <button class="ui-button ui-button-primary" type="submit"{% if portfolio_issues or planning_issues %} disabled aria-describedby="project-activation-issues"{% endif %}>{% if project.status == 'PAUSED' %}{% translate "Resume project" %}{% else %}{% translate "Start project" %}{% endif %}</button>
       </form>{% endmodule_link %}

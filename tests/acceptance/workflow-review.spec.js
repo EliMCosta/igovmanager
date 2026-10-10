@@ -67,15 +67,15 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   const suffix = Date.now().toString(36);
   await login(page, "elena.contratos");
   await page.goto("/manage/operation/imports/create/");
-  await page.getByLabel("CSV File").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
-  await page.getByRole("button", { name: "Send to Validation" }).click();
+  await page.getByLabel("CSV file").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
+  await page.getByRole("button", { name: "Send to validation" }).click();
   await expect(page.locator(".error-summary")).toContainText("CSV");
   const csv = [
     "number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value",
     `REV-${suffix};2026;[PW] Review supplier;11222333000181;BR;[PW] Delivery ${suffix};TIC;2026-01-01;2027-12-31;1000`,
   ].join("\n");
-  await page.getByLabel("CSV File").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await page.getByRole("button", { name: "Send to Validation" }).click();
+  await page.getByLabel("CSV file").setInputFiles({ name: `review-${suffix}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Send to validation" }).click();
   await expect(page.getByRole("button", { name: "Confirm import" })).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole("heading", { name: "Batch lines" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: `REV-${suffix}` })).toBeVisible();
@@ -87,8 +87,8 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   await page.goto("/manage/portfolio/contracts/");
   await page.getByRole("button", { name: "Export contracts", exact: true }).click();
   await page.getByRole("button", { name: "Full CSV", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Download File" })).toBeVisible({ timeout: 60000 });
-  const response = await page.request.get(await page.getByRole("link", { name: "Download File" }).getAttribute("href"));
+  await expect(page.getByRole("link", { name: "Download file" })).toBeVisible({ timeout: 60000 });
+  const response = await page.request.get(await page.getByRole("link", { name: "Download file" }).getAttribute("href"));
   expect(response.status()).toBe(200);
   expect(await response.text()).toContain(`[PW] Delivery ${suffix}`);
 });

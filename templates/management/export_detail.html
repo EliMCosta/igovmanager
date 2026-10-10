@@ -25,7 +25,7 @@
     {% if export.status == 'READY' %}
       <h2>{% translate "File ready" %}</h2>
       <p>{{ export.filename }} {% translate "· available up to" %} {{ export.expires_at|date:"SHORT_DATETIME_FORMAT" }}</p>
-      {% module_link "management:export-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:export-download' export.pk %}{% endscope_link %}" title="{% translate "Download File" %}" aria-label="{% translate "Download File" %}">{% include "_action_icon.html" with name="download" label=_("Download File") %}</a>{% endmodule_link %}
+      {% module_link "management:export-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:export-download' export.pk %}{% endscope_link %}" title="{% translate "Download file" %}" aria-label="{% translate "Download file" %}">{% include "_action_icon.html" with name="download" label=_("Download file") %}</a>{% endmodule_link %}
     {% elif export.status == 'FAILED' %}
     <div data-error-message class="ui-alert ui-alert-danger">{{ export.error }}</div>
     {% elif export.status == 'PENDING' %}

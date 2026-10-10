@@ -414,7 +414,7 @@ def project_create(request: HttpRequest) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("New Project"),
+            "title": gettext_lazy("New project"),
             "eyebrow": gettext("Portfolio"),
             "description": gettext(
                 "Define the scope, the approach, the person responsible and the planned period."
@@ -918,7 +918,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext("New Project Item") if project and not project.is_agile else gettext("New Task"),
+            "title": gettext("New project item") if project and not project.is_agile else gettext("New task"),
             "eyebrow": gettext("Management"),
             "description": (
                 gettext("Create a task now; add an owner, hierarchy and dates when needed.")
@@ -1157,7 +1157,7 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
                 if request.headers.get("X-Project-Dialog") == "1"
                 else "management/base.html"
             ),
-            "title": gettext_lazy("Edit Task"),
+            "title": gettext_lazy("Edit task"),
             "eyebrow": gettext("Management"),
             "cancel_url": reverse("management:task-detail", args=[task.pk]),
         },

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% load govtic %}
-{% block title %}{{ snapshot.payload.title }} {% translate "· ICT Governance" %}{% endblock %}
+{% block title %}{{ snapshot.payload.title }} {% translate "· ICT governance" %}{% endblock %}
 {% block content %}
 <section class="page-heading"><div class="page-container">
   <span class="eyebrow">{{ snapshot.payload.kind|snapshot_label:"ICTPlanKind" }} · {{ snapshot.payload.code }}</span>
@@ -25,14 +25,14 @@
         <dd>{% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}{{ start }} to {{ end }}{% endblocktranslate %}</dd>
       </div>
       <div>
-        <dt>{% translate "Snapshot Integrity" %}</dt>
+        <dt>{% translate "Snapshot integrity" %}</dt>
         <dd>
           <code>{{ snapshot.payload.snapshot_sha256 }}</code>
         </dd>
       </div>
     </dl>
     {% include "public/_planning_content.html" with payload=snapshot.payload only %}
-    <h2 class="text-base mt-6">{% translate "Publication History" %}</h2>
+    <h2 class="text-base mt-6">{% translate "Publication history" %}</h2>
     <ul class="ui-list ui-list-flush">
       {% for item in history %}<li class="ui-list-item px-0 flex justify-between"><span>{% translate "Editorial version" %} {{ item.revision }}</span><span>{{ item.published_at|date:"SHORT_DATETIME_FORMAT" }}{% if item.withdrawn_at %} {% translate "· replaced/withdrawal" %}{% endif %}</span></li>{% endfor %}
     </ul>

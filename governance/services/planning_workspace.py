@@ -132,7 +132,7 @@ GROUPS = {
     "needs": (
         ("maturity", m.PlanningMaturityAssessment, gettext_lazy("Governance maturity")),
         ("capability", m.PlanningCapabilityAssessment, gettext_lazy("Technology capability inventory")),
-        ("swot", m.PlanningSWOTItem, gettext_lazy("SWOT Analysis")),
+        ("swot", m.PlanningSWOTItem, gettext_lazy("SWOT analysis")),
         ("foundation-section", m.PlanningFoundationSection, gettext_lazy("Diagnostic sections")),
     ),
     "strategy": (
@@ -141,7 +141,7 @@ GROUPS = {
         ("plan-section", m.PlanningPlanSection, gettext_lazy("Complementary texts")),
     ),
     "actions": (
-        ("annex", m.PlanningAnnex, gettext_lazy("Thematic Annexes")),
+        ("annex", m.PlanningAnnex, gettext_lazy("Thematic annexes")),
         (
             "improvement-proposal",
             m.PlanningImprovementProposal,

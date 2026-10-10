@@ -628,7 +628,7 @@ _PLANNING_CONTENT = {
         "plan_revision",
         gettext_lazy("Proposal for an improvement"),
     ),
-    "annex": (PlanningAnnex, "plan_revision", gettext_lazy("Thematic Annex")),
+    "annex": (PlanningAnnex, "plan_revision", gettext_lazy("Thematic annex")),
     "commitment": (PlanningManagementCommitment, "plan_revision", gettext_lazy("Management commitment")),
     "guiding-document": (
         PlanningGuidingDocument,
@@ -665,7 +665,7 @@ _PLANNING_CONTENT = {
         "plan_revision",
         gettext_lazy("Operational objective"),
     ),
-    "goal": (PlanningGoal, "plan_revision", gettext_lazy("Plan Goal")),
+    "goal": (PlanningGoal, "plan_revision", gettext_lazy("Plan goal")),
     "action": (PlanningAction, "plan_revision", gettext_lazy("Plan action")),
     "milestone": (PlanningMilestone, "plan_revision", gettext_lazy("Action milestone")),
     "personnel": (PlanningPersonnelAction, "plan_revision", gettext_lazy("Staff action")),

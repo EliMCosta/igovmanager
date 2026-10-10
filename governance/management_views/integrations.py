@@ -110,7 +110,7 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("GLPI Connection"),
+            "title": gettext_lazy("GLPI connection"),
             "description": gettext("Select the version and report the credentials required by GLPI APIs."),
             "form_kind": "glpi",
             "form_version": request.POST.get("version") or (connection.version if connection else "11"),

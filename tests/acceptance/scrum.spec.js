@@ -11,18 +11,18 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   page.on("pageerror", error => errors.push(error.message));
   const project = `/manage/portfolio/projects/${data.project}`;
   await page.goto(`${project}/`);
-  await expect(page.getByRole("link", { name: "Product Backlog", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Product backlog", exact: true })).toHaveCount(0);
   await page.goto(`${project}/edit/`);
   await page.getByLabel("Enable Scrum resources").check();
   await page.getByRole("button", { name: "Save settings", exact: true }).click();
-  await page.getByRole("link", { name: "Product Backlog", exact: true }).click();
+  await page.getByRole("link", { name: "Product backlog", exact: true }).click();
   for (const title of ["Digital service", "Pending demand"]) {
-    await page.getByRole("link", { name: "Create Delivery", exact: true }).click();
+    await page.getByRole("link", { name: "Create delivery", exact: true }).click();
     await page.locator("#id_title").fill(title);
     await page.getByLabel("Acceptance criteria").fill("Acceptance verified by the team");
     await page.getByRole("button", { name: "Save", exact: true }).click();
   }
-  await page.getByRole("link", { name: "Add Existing Delivery", exact: true }).click();
+  await page.getByRole("link", { name: "Add existing delivery", exact: true }).click();
   await page.getByLabel("Existing delivery").selectOption(data.delivery);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("link", { name: "Reused delivery", exact: true })).toHaveCount(1);
@@ -43,9 +43,9 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await page.goto(deliveryURL);
   await expect(page.getByRole("link", { name: "Early refinement", exact: true })).toBeVisible();
   await page.getByLabel("Task", { exact: true }).selectOption(data.task);
-  await page.getByRole("button", { name: "Move Task", exact: true }).click();
+  await page.getByRole("button", { name: "Move task", exact: true }).click();
   await page.getByRole("link", { name: "Sprints", exact: true }).click();
-  await page.getByRole("link", { name: "New Sprint", exact: true }).click();
+  await page.getByRole("link", { name: "New sprint", exact: true }).click();
   await page.locator("#id_title").fill("Service sprint");
   await page.locator("#id_goal").fill("Deliver digital service");
   await page.locator("#id_start_date").fill(data.start);
@@ -54,10 +54,10 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await page.getByRole("link", { name: "Service sprint", exact: true }).click();
   const sprintURL = page.url();
   for (const title of ["Digital service", "Pending demand"]) {
-    await page.getByLabel("Backlog Item", { exact: true }).selectOption({ label: title });
+    await page.getByLabel("Backlog item", { exact: true }).selectOption({ label: title });
     await page.getByRole("button", { name: "Select to sprint", exact: true }).click();
   }
-  await page.getByRole("button", { name: "Start Sprint", exact: true }).click();
+  await page.getByRole("button", { name: "Start sprint", exact: true }).click();
   await page.getByRole("link", { name: "Implement service desk", exact: true }).click();
   await page.getByRole('button', { name: 'More actions', exact: true }).click();
   await page.getByRole('button', { name: 'Change status', exact: true }).click();
@@ -66,20 +66,20 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await page.getByRole('button', { name: 'Change status', exact: true }).click();
   await page.locator('form:has(input[name=target_status][value=DONE]) button[type=submit]').click();
   await page.goto(sprintURL);
-  await page.getByRole("article", { name: "Digital service", exact: true }).getByRole("button", { name: "Finish Item", exact: true }).click();
-  await page.getByText("Close Sprint", { exact: true }).click();
+  await page.getByRole("article", { name: "Digital service", exact: true }).getByRole("button", { name: "Finish item", exact: true }).click();
+  await page.getByText("Close sprint", { exact: true }).click();
   await expect(page.getByText(/Current result: 1 completed item · 1 pending item/)).toBeVisible();
   await page.getByRole("button", { name: "Confirm closing", exact: true }).click();
-  await expect(page.getByText("Returned to Backlog", { exact: true })).toBeVisible();
+  await expect(page.getByText("Returned to backlog", { exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("scrum-sprint.png"), fullPage: true });
-  await page.getByRole("link", { name: "Product Backlog", exact: true }).click();
+  await page.getByRole("link", { name: "Product backlog", exact: true }).click();
   await expect(page.locator("article").first()).toContainText("Pending demand");
   await page.goto(`${project}/edit/`);
   await page.getByLabel("Enable Scrum resources").uncheck();
   await page.getByRole("button", { name: "Save settings", exact: true }).click();
-  await page.getByRole("link", { name: "Product Backlog", exact: true }).click();
+  await page.getByRole("link", { name: "Product backlog", exact: true }).click();
   await expect(page.getByText(/Records available for query only/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create Delivery", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Create delivery", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("article").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

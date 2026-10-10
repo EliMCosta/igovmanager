@@ -49,7 +49,7 @@ class MeasurementState(models.TextChoices):
 
 class MeasurementResult(models.TextChoices):
     MET = "MET", gettext_lazy("Target met")
-    WARNING = "WARNING", gettext_lazy("Attention Range")
+    WARNING = "WARNING", gettext_lazy("Attention range")
     MISSED = "MISSED", gettext_lazy("Target not met")
 
 

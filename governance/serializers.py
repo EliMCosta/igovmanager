@@ -1525,7 +1525,7 @@ class AccessRoleSerializer(ValidatedModelSerializer):
                     raise serializers.ValidationError(
                         {
                             "capabilities": gettext(
-                                "The Administrator role can only contain configuration permissions."
+                                "The administrator role can only contain configuration permissions."
                             )
                         }
                     )

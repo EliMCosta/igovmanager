@@ -184,4 +184,4 @@ class SprintItem(TimeStampedUUIDModel):
 
     def clean(self):
         if self.sprint_id and self.item_id and self.sprint.project_id != self.item.project_id:
-            raise ValidationError(gettext("The item must belong to the same Sprint project."))
+            raise ValidationError(gettext("The item must belong to the same sprint project."))

@@ -56,7 +56,7 @@ const unscoped = href => {
         const listURL = scoped.pathname + scoped.search;
         await expect(page.locator('.page-header-eyebrow')).toHaveText('Management');
         // The empty state repeats the header action; use the header one.
-        const newCycle = page.locator('.page-header-actions').getByRole('link', { name: 'New Cycle', exact: true });
+        const newCycle = page.locator('.page-header-actions').getByRole('link', { name: 'New cycle', exact: true });
         const create = new URL(await newCycle.getAttribute('href'), data.base).href;
         await keyboard(newCycle);
         await expect(page).toHaveURL(create);

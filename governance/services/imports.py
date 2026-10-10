@@ -326,7 +326,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     for item in instruments:
         if item["start_date"] and item["end_date"] and item["end_date"] < item["start_date"]:
             messages.append(
-                gettext("Invalid Chronology in instrument {value0}").format(value0=f"{item['sequence']}")
+                gettext("Invalid chronology in instrument {value0}").format(value0=f"{item['sequence']}")
             )
             fatal = True
 
@@ -374,7 +374,7 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
             messages.extend(f"{label}: {message}" for message in exc.messages)
             fatal = True
     if not normalized["manager"]:
-        messages.append(gettext("Pending Manager"))
+        messages.append(gettext("Pending manager"))
     if not instruments:
         messages.append(gettext("Duration and outstanding value"))
     return normalized, messages, fatal
