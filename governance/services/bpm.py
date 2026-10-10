@@ -592,8 +592,15 @@ def refer(
         )
         if kind in REFERRAL_CAPABILITIES:
             for candidate in reviewer_queryset(
-                roles=[REFERRAL_CAPABILITIES[kind]], unit_id=cycle.unit_id, exclude_user_ids={actor.pk}
+                roles=[REFERRAL_CAPABILITIES[kind]],
+                unit_id=cycle.unit_id,
+                exclude_user_ids={actor.pk, cycle.owner_id},
             ):
+                # Only people who can open and update the cycle can assign the destination from it.
+                try:
+                    require(candidate, cycle)
+                except PermissionDenied:
+                    continue
                 notify(
                     candidate,
                     key=f"bpm-referral:{row.pk}:{candidate.pk}",

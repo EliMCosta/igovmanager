@@ -45901,8 +45901,8 @@ msgid "Adopted baseline and measurement phase. Verify the resulting source recor
 msgstr "Línea base adoptada y fase de medición. Verifique el registro de origen resultante y su evidencia registrada."
 
 msgctxt "process reference"
-msgid "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence."
-msgstr "Los revisores independientes reciben una notificación y la tarea de revisión. Uno de ellos, que no sea el responsable ni quien creó el ciclo, registra EFFECTIVE, PARTIAL o INEFFECTIVE a partir de una medición aprobada o de evidencias."
+msgid "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed."
+msgstr "Los revisores independientes reciben una notificación para revisarla. Uno de ellos, que no sea el responsable ni quien creó el ciclo, registra EFFECTIVE, PARTIAL o INEFFECTIVE, usando una medición aprobada si se acordó un indicador."
 
 msgctxt "process reference"
 msgid "Adoption and approved measurement or qualitative evidence"

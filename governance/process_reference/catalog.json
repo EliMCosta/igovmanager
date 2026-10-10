@@ -22267,7 +22267,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.",
+      "description": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.",
       "purpose": "Verify effectiveness",
       "inputs": "Adoption and approved measurement or qualitative evidence",
       "outputs": "Independent effectiveness decision",
@@ -22316,7 +22316,7 @@
       "level_label": "Task",
       "parent": "process-improvement-measure",
       "operational_category": "MANAGEMENT",
-      "description": "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.",
+      "description": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.",
       "purpose": "Verify effectiveness",
       "inputs": "Adoption and approved measurement or qualitative evidence",
       "outputs": "Independent effectiveness decision",
@@ -22325,7 +22325,7 @@
       "sources": [
         "governance/services/bpm.py#transition"
       ],
-      "instructions": "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.",
+      "instructions": "Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to verify effectiveness: Adoption and approved measurement or qualitative evidence.",

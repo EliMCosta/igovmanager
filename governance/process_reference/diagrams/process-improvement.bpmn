@@ -83,7 +83,7 @@
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_measure" name="Verify effectiveness" calledElement="Process_process-improvement-measure">
-      <bpmn:documentation>Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.</bpmn:documentation>
+      <bpmn:documentation>Independent reviewers are notified to review it. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE, using an approved measurement if an indicator is agreed.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:callActivity>

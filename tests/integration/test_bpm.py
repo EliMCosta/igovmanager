@@ -801,11 +801,41 @@ def test_approving_a_model_closes_sibling_reviews(actors, process):
     assert sibling.state == "DRAFT" and _open_task(sibling) is None
 
 
-def test_pending_referral_notifies_the_destination_managers(actors, process):
+def test_pending_referral_notifies_destination_managers_who_can_act(actors, process, user_factory, unit):
     author, reviewer = actors
+
+    def holder(code, *codes):
+        role = AccessRole.objects.create(code=code, name=code)
+        role.capabilities.add(*Capability.objects.filter(code__in=codes))
+        user = user_factory(role=None)
+        RoleAssignment.objects.create(user=user, role=role, unit=unit)
+        return user
+
+    manager = holder(
+        "BPM_CHANGE_MANAGER",
+        "portfolio.processes.read",
+        "portfolio.processes.update",
+        "governance.changes.read",
+        "governance.changes.review",
+    )
+    outsider = holder("CHANGE_REVIEW_ONLY", "governance.changes.read", "governance.changes.review")
+    process_only = holder("PROCESS_ONLY", "portfolio.processes.read", "portfolio.processes.update")
     cycle = start(author, process)
     approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
     cycle.refresh_from_db()
     row = bpm.refer(author, cycle, kind="change", reason="Needs a change window", create=False)
-    assert reviewer.notifications.filter(dedup_key=f"bpm-referral:{row.pk}:{reviewer.pk}").exists()
-    assert author.notifications.filter(dedup_key=f"bpm-referral:{row.pk}").exists()
+    for user, expected in ((reviewer, True), (manager, True), (outsider, False), (process_only, False)):
+        assert user.notifications.filter(dedup_key=f"bpm-referral:{row.pk}:{user.pk}").exists() is expected
+    assert author.notifications.filter(dedup_key__startswith=f"bpm-referral:{row.pk}").count() == 1
+
+
+def test_deferring_a_cycle_resets_pending_model_reviews(actors, process):
+    author, _ = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get(purpose="AS_IS")
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "defer", evidence="Budget freeze", version=cycle.version)
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT" and _open_task(revision) is None
+    assert author.notifications.filter(dedup_key__startswith=f"bpm-model-reset:{revision.pk}:").exists()
