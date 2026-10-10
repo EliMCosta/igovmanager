@@ -48,7 +48,7 @@
     </article>
   </div>
   <div class="col-span-12 sm:col-span-6 xl:col-span-3">
-    <article class="metric-card compact metric-attention">
+    <article class="metric-card compact{% if contract.renewal_needs_attention %} metric-attention{% endif %}">
       <span>{% translate "Term and renewal" %}</span><strong class="metric-state">{{ contract.renewal_state.label }}</strong>
     </article>
   </div>
@@ -80,12 +80,9 @@
 {% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Subject matter and proceedings" %}</h2>
-  <p class="lead detail-prose">{{ contract.object }}</p>
+  {# The heading shows the first 16 words; the full subject only adds something when it is longer. #}
+  {% if contract.object|wordcount > 16 %}<p class="lead detail-prose">{{ contract.object }}</p>{% endif %}
   <dl class="detail-grid">
-    <div>
-      <dt>{% translate "Status" %}</dt>
-      <dd>{{ contract.effective_status_label }}</dd>
-    </div>
     <div>
       <dt>{% translate "Renewal decision" %}</dt>
       <dd>{{ contract.get_renewal_decision_display }}{% with evaluation=contract.renewal_evaluation %}{% if evaluation %}

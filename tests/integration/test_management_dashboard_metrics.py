@@ -61,7 +61,6 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
         "filters",
         "kpis",
         "charts",
-        "domain_overview",
         "priorities",
         "planning_overview",
     }:
@@ -214,22 +213,16 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     assert _select_unit(client, inactive_unit).status_code == 302
     selected_inactive = client.get(reverse("management:portfolio-overview"))
 
-    aggregate_services = next(
-        item
-        for item in aggregate.context["domain_overview"][0]["items"]
-        if item["label"] == "Active services"
-    )
-    selected_services = next(
-        item for item in selected.context["domain_overview"][0]["items"] if item["label"] == "Active services"
-    )
-    inactive_services = next(
-        item
-        for item in selected_inactive.context["domain_overview"][0]["items"]
-        if item["label"] == "Active services"
-    )
-    assert aggregate_services["value"] == 3
-    assert selected_services["value"] == 1
-    assert inactive_services["value"] == 1
+    def services(response):
+        return next(
+            kpi["detail"]
+            for kpi in response.context["kpis"]
+            if kpi["label"] == "Critical or high-criticality services"
+        )
+
+    assert services(aggregate) == "of 3 active services"
+    assert services(selected) == "of 1 active service"
+    assert services(selected_inactive) == "of 1 active service"
     assert inactive_unit in list(aggregate.context["filters"]["units"])
     assert selected.context["filters"]["selected_unit"] == unit
     assert selected.context["charts"]["compliance"]["state"] == "empty"
@@ -423,20 +416,10 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
     assert {contract.pk for contract in client.get(chart["url"]).context["page"]} == {
         contract.pk for contract in [*contracts, expired]
     }
-    contract_metric = next(
-        metric
-        for domain in response.context["domain_overview"]
-        for metric in domain["items"]
-        if metric["label"] == "Active contracts"
-    )
-    assert contract_metric["value"] == len(contracts)
-    for url in (contract_metric["url"], contract_metric["details"][0]["url"]):
-        listing = client.get(url)
-        assert listing.status_code == 200
-        assert {contract.pk for contract in listing.context["page"]} == {
-            contract.pk for contract in contracts
-        }
-        assert listing.context["filter_summary"] == Decimal("100.00") * len(contracts)
+    # The active-contracts filter the contract list offers counts the same contracts and value.
+    listing = client.get(reverse("management:contract-list"), {"focus": "active", "status": ""})
+    assert {contract.pk for contract in listing.context["page"]} == {contract.pk for contract in contracts}
+    assert listing.context["filter_summary"] == Decimal("100.00") * len(contracts)
     for segment in chart["segments"]:
         listing = client.get(segment["url"])
         assert listing.status_code == 200

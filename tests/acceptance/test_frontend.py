@@ -81,40 +81,6 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 ("Open improvements", 8),
             ]
         ],
-        "domain_overview": [
-            {
-                "title": title,
-                "icon": "governance",
-                "url": "/services.html",
-                "items": [{"label": label, "value": 12, "url": "/services.html"} for label in labels],
-            }
-            for title, labels in [
-                (
-                    "Directorate and governance",
-                    ["Open decisions", "Guiding documents in attention", "RASCI gaps"],
-                ),
-                (
-                    "Portfolio",
-                    [
-                        "Active projects",
-                        "Projects at attention",
-                        "Active services",
-                        "Active processes",
-                        "Displayed suppliers",
-                        "Active contracts",
-                    ],
-                ),
-                (
-                    "Operation and resilience",
-                    [
-                        "Changes awaiting decision",
-                        "Continuity Plans in Attention",
-                        "Overdue supplier actions",
-                        "Average supplier score",
-                    ],
-                ),
-            ]
-        ],
         "priorities": [
             {
                 "domain": "PDCA",
@@ -339,7 +305,6 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 "overview_section": "management",
                 "overview_label": "Management",
                 "kpis": context["kpis"][1:5],
-                "domain_overview": [context["domain_overview"][2]],
             },
         ),
         (
@@ -350,7 +315,6 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 "overview_section": "management",
                 "overview_label": "Management",
                 "kpis": context["kpis"][:1],
-                "domain_overview": [context["domain_overview"][2]],
                 "charts": context["charts"]
                 | {"objectives": {"total": 0, "url": "/services.html"}, "indicators": {"total": 0}},
             },

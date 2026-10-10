@@ -534,9 +534,10 @@ def portfolio_relations(context, record):
     ):
         if hasattr(record, name):
             records = authorized_queryset(getattr(record, name).all(), request.user)
-            groups.append(
-                {"label": label, "records": [portfolio_reference(context, item) for item in records]}
-            )
+            references = [reference for item in records if (reference := portfolio_reference(context, item))]
+            # An empty group would be a card saying only that nothing is linked.
+            if references:
+                groups.append({"label": label, "records": references})
     return groups
 
 

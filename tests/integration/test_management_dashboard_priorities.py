@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -246,9 +245,8 @@ def test_dashboard_keeps_supplier_actions_separate_by_unit(client, unit, other_u
 
     response = client.get(reverse("management:management-overview"))
 
-    operation_items = response.context["domain_overview"][0]["items"]
-    overdue_actions = next(item for item in operation_items if item["label"] == "Overdue supplier actions")
-    assert overdue_actions["value"] == 2
+    kpis = {kpi["label"]: kpi for kpi in response.context["kpis"]}
+    assert kpis["Overdue supplier actions"]["value"] == 2
     supplier_priorities = [item for item in response.context["priorities"] if item["domain"] == "Suppliers"]
     assert {item["unit"] for item in supplier_priorities} == {unit.code, other_unit.code}
 
@@ -294,11 +292,11 @@ def test_dashboard_keeps_older_approved_supplier_actions_until_they_are_resolved
 
     response = client.get(reverse("management:management-overview"))
 
-    operation_items = response.context["domain_overview"][0]["items"]
-    overdue_actions = next(item for item in operation_items if item["label"] == "Overdue supplier actions")
-    supplier_score = next(item for item in operation_items if item["label"] == "Average supplier score")
+    overdue_actions = next(
+        kpi for kpi in response.context["kpis"] if kpi["label"] == "Overdue supplier actions"
+    )
     assert overdue_actions["value"] == 1
-    assert supplier_score["value"] == Decimal("5")
+    assert overdue_actions["detail"] == "Average supplier score 5.00"
     assert any(item["domain"] == "Suppliers" for item in response.context["priorities"])
 
 
@@ -331,13 +329,8 @@ def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_fact
         item["title"] for item in response.context["priorities"] if item["domain"] == "Processes"
     }
     assert process_titles == {"ACTIVE · Process ACTIVE"}
-    process_item = next(
-        item
-        for item in response.context["domain_overview"][0]["items"]
-        if item["label"] == "Active processes"
-    )
-    overdue = next(item for item in process_item["details"] if item["label"] == "overdue reviews")
-    assert "lifecycle=" in overdue["url"]
+    overdue = next(kpi for kpi in response.context["kpis"] if kpi["label"] == "Overdue process reviews")
+    assert "lifecycle=" in overdue["value_url"]
 
 
 @pytest.mark.django_db
@@ -493,15 +486,11 @@ def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, use
 
     response = client.get(reverse("management:portfolio-overview"))
 
-    supplier_item = next(
-        item
-        for item in response.context["domain_overview"][0]["items"]
-        if item["label"] == "Displayed suppliers"
-    )
-    assert supplier_item["value"] == 1
-    assert supplier_item["detail"] == "1 blocked"
-    assert "status=" in supplier_item["url"]
-    assert "status=BLOCKED" in supplier_item["details"][0]["url"]
+    suppliers = next(kpi for kpi in response.context["kpis"] if kpi["label"] == "Blocked suppliers")
+    assert suppliers["value"] == 1
+    assert suppliers["detail"] == "of 1 displayed supplier"
+    assert "status=" in suppliers["detail_url"]
+    assert "status=BLOCKED" in suppliers["value_url"]
 
 
 @pytest.mark.django_db

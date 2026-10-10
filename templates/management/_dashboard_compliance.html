@@ -1,7 +1,7 @@
 {% load i18n govtic %}
 {% include "management/_dashboard_compliance_chart.html" with chart=compliance_dashboard.chart %}
 <div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 sm:col-span-6 2xl:col-span-3">
+  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
     <article class="metric-card compact h-full">
       <div class="metric-card-top">
         <span>{% translate "Programs in scope" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#check-circle"></use></svg></span>
@@ -9,7 +9,8 @@
       {% module_link compliance_dashboard.urls.programs %}<a class="metric-value-link" href="{% scope_link %}{{ compliance_dashboard.urls.programs }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.program_count %}View the {{ value0 }} programs in scope{% endblocktranslate %}">{{ compliance_dashboard.program_count }}</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.control_count %}View the {{ value0 }} effective controls{% endblocktranslate %}">{{ compliance_dashboard.control_count }} {% translate "effective controls" %}</a>{% endmodule_link %}</small>
     </article>
   </div>
-  <div class="col-span-12 sm:col-span-6 2xl:col-span-3">
+{% if not in_overview %}
+  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
     <article class="metric-card compact h-full">
       <div class="metric-card-top">
         <span>{% translate "Approved coverage" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#chart"></use></svg></span>
@@ -21,15 +22,16 @@
           aria-label="{% blocktranslate with value0=compliance_dashboard.assessment_count %}View all {{ value0 }} controls{% endblocktranslate %}">{{ compliance_dashboard.assessment_count }} {% translate "controls" %}</a>{% endmodule_link %}</small>
     </article>
   </div>
-  <div class="col-span-12 sm:col-span-6 2xl:col-span-3">
-    <article class="metric-card compact metric-attention h-full">
+{% endif %}
+  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
+    <article class="metric-card compact{% if compliance_dashboard.overdue_count %} metric-attention{% endif %} h-full">
       <div class="metric-card-top">
         <span>{% translate "Overdue evaluations" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#risk"></use></svg></span>
       </div>
       {% module_link compliance_dashboard.urls.overdue_assessments %}<a class="metric-value-link" href="{% scope_link %}{{ compliance_dashboard.urls.overdue_assessments }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.overdue_count %}View the {{ value0 }} overdue assessments in active campaigns{% endblocktranslate %}">{{ compliance_dashboard.overdue_count }}</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.without_tests %}<a href="{% scope_link %}{{ compliance_dashboard.urls.without_tests }}{% endscope_link %}" aria-label="{% blocktranslate with value0=compliance_dashboard.controls_without_tests %}View the {{ value0 }} controls without a registered test{% endblocktranslate %}">{{ compliance_dashboard.controls_without_tests }} {% translate "controls without registered test" %}</a>{% endmodule_link %}</small>
     </article>
   </div>
-  <div class="col-span-12 sm:col-span-6 2xl:col-span-3">
+  <div class="col-span-12 {{ in_overview|yesno:"lg:col-span-4,sm:col-span-6 2xl:col-span-3" }}">
     <article class="metric-card compact h-full">
       <div class="metric-card-top">
         <span>{% translate "Pending forwardings and diligence" %}</span><span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#indicator"></use></svg></span>

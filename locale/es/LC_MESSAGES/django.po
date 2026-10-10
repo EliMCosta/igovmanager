@@ -17580,60 +17580,20 @@ msgstr ""
 "Un proveedor cuenta en cada unidad donde tiene contrato; sin contrato, "
 "cuenta en la fila Organización."
 
-msgid "Directorate and governance"
-msgstr "Dirección y gobernanza"
-
-msgid "Open decisions"
-msgstr "Decisiones abiertas"
-
 msgid "overdue"
 msgstr "vencida(s)"
 
 msgid "RASCI gaps"
 msgstr "Brechas RASCI"
 
-msgid "Active projects"
-msgstr "Proyectos activos"
-
-msgid "Projects at attention"
-msgstr "Proyectos a la atención"
-
-msgid "Active services"
-msgstr "Servicios activos"
-
-msgid "critical/high"
-msgstr "crítico/alto"
-
-msgid "overdue reviews"
-msgstr "Revisiones atrasadas"
-
-msgid "Displayed suppliers"
-msgstr "Proveedores visualizados"
-
-#, python-format
-msgid "%(count)s blocked"
-msgstr "%(count)s bloqueado(s)"
-
 msgid "blocked"
 msgstr "bloqueado(s)"
-
-msgid "under management"
-msgstr "bajo gestión"
-
-msgid "Operation and resilience"
-msgstr "Operación y resiliencia"
 
 msgid "Changes awaiting decision"
 msgstr "Cambios en espera de la decisión"
 
-msgid "Continuity Plans in Attention"
-msgstr "Planes de continuidad en la atención"
-
 msgid "Overdue supplier actions"
 msgstr "Acciones de proveedores vencidas"
-
-msgid "Average supplier score"
-msgstr "Puntuación media de los proveedores"
 
 # | msgid "Plan approval authority"
 msgid "Planned above authorized"
@@ -25073,9 +25033,6 @@ msgstr "Registros prioritarios"
 msgid "No critical priority identified in this scope."
 msgstr "No se ha determinado ninguna prioridad crítica en este ámbito."
 
-msgid "Summary by area"
-msgstr "Resumen por área"
-
 msgid "No data"
 msgstr "No hay datos"
 
@@ -25929,9 +25886,6 @@ msgstr ""
 
 msgid "No contract of the plan scope ends within its term."
 msgstr "Ningún contrato del alcance del plan finaliza durante su vigencia."
-
-msgid "No visible link."
-msgstr "No hay enlace visible."
 
 msgid "Shared project"
 msgstr "Proyecto compartido"
@@ -28223,9 +28177,6 @@ msgstr "Ningún registro de seguimiento coincide con los filtros seleccionados."
 
 msgid "Panel context"
 msgstr "Contexto del Grupo Especial"
-
-msgid "Quick access"
-msgstr "Acceso rápido"
 
 msgid "Edit follow-up"
 msgstr "Editar seguimiento"
@@ -54180,3 +54131,20 @@ msgstr "Cambiar nodos, alcances y relaciones."
 
 msgid "Select…"
 msgstr "Seleccione…"
+
+msgid "Controls missing an assigned role"
+msgstr "Controles sin un rol asignado"
+
+msgid "Projects needing attention"
+msgstr "Proyectos que requieren atención"
+
+msgid "Average supplier score {value0}"
+msgstr "Puntuación media de los proveedores {value0}"
+
+msgid "No approved supplier evaluation"
+msgstr "Ninguna evaluación de proveedor aprobada"
+
+msgid "of {value0} active project"
+msgid_plural "of {value0} active projects"
+msgstr[0] "de {value0} proyecto activo"
+msgstr[1] "de {value0} proyectos activos"

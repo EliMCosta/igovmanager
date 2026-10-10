@@ -2268,8 +2268,7 @@ dd {
   text-decoration: underline;
 }
 
-.dashboard-kpi .metric-card-icon,
-.dashboard-domain-heading .metric-card-icon {
+.dashboard-kpi .metric-card-icon {
   width: 2.5rem;
   height: 2.5rem;
   color: var(--visual-accent, var(--gov-primary));
@@ -2546,16 +2545,12 @@ dd {
 
 .dashboard-chart-empty,
 .dashboard-chart-restricted {
-  min-height: 14rem;
-  display: grid;
-  place-items: center;
-  padding: 2rem;
+  padding: .75rem 1rem;
   border: 1px dashed var(--gov-border-strong);
   border-radius: var(--gov-radius);
   color: var(--gov-muted);
   background: var(--gov-bg);
   font-size: .875rem;
-  text-align: center;
 }
 
 .dashboard-chart-restricted {
@@ -2600,89 +2595,6 @@ dd {
   margin: .2rem 0 0;
   color: var(--gov-ink);
   font-size: 1.35rem;
-}
-
-.dashboard-domain-heading {
-  display: flex;
-  gap: .75rem;
-  align-items: center;
-  margin-bottom: .75rem;
-  padding: 0;
-  background: transparent;
-}
-
-.dashboard-domain-heading h3 {
-  margin: 0;
-  color: var(--gov-ink-soft);
-  font-size: 1rem;
-}
-
-.dashboard-domain-card dl {
-  margin: 0 0 1rem;
-}
-
-.dashboard-domain-card > dl:first-child > div:first-child {
-  border-top: 0;
-}
-
-.settings-card.dashboard-shortcut {
-  grid-template-rows: auto;
-  align-items: center;
-}
-
-.dashboard-domain-card dl > div {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-  padding: .55rem 0;
-  border-top: 1px solid var(--gov-border);
-}
-
-.dashboard-domain-card dt {
-  max-width: 65%;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.dashboard-domain-card dt > span {
-  color: var(--gov-muted);
-}
-
-.dashboard-domain-card dt a,
-.dashboard-domain-card dt > span {
-  font-size: .875rem;
-}
-
-.dashboard-domain-card dt a:hover {
-  color: var(--gov-primary);
-}
-
-.dashboard-domain-card dd {
-  display: grid;
-  justify-items: end;
-  margin: 0;
-  text-align: right;
-}
-
-.dashboard-domain-card dd strong {
-  font-size: 1.05rem;
-  color: var(--gov-ink);
-}
-
-.dashboard-domain-card dd a {
-  color: var(--gov-primary);
-}
-
-.dashboard-domain-card dd a:hover {
-  color: var(--gov-primary);
-}
-
-.dashboard-domain-card dd span {
-  max-width: 10rem;
-  color: var(--gov-muted);
-  font-size: .75rem;
-  line-height: 1.4;
 }
 
 /* Compact search and optional criteria, shared by every list. */
@@ -4243,9 +4155,6 @@ a.panel:focus-visible {
     width: 6.5rem;
   }
 
-  .dashboard-domain-card dl > div {
-    align-items: flex-start;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4404,7 +4313,6 @@ a.panel:focus-visible {
 .dashboard-metrics .dashboard-kpi { padding: 1rem; min-height: 0; gap: .75rem; background: var(--gov-surface); }
 .management-content .dashboard-metrics .dashboard-kpi > :is(strong, .metric-value-link) { font-size: 2rem; }
 .dashboard-kpi .metric-card-top { font-size: .875rem; }
-.dashboard-domain-card { display: flex; flex-direction: column; border: 0; border-top: 1px solid var(--gov-border); border-radius: 0; background: transparent; padding: 1.25rem 0; }
 
 /* Color signals state; domain identity comes from labels and icons. */
 [data-visual-domain] { --visual-accent: var(--gov-primary); --visual-soft: var(--gov-primary-soft); }
@@ -4417,9 +4325,8 @@ a.panel:focus-visible {
 .dashboard-metrics .metric-card:not(.dashboard-kpi) { min-height: 0; background: var(--gov-surface); }
 .dashboard-kpi:has(a:hover), .dashboard-kpi:focus-within { border-color: var(--gov-border-strong); }
 
-.dashboard-domain-card dt a { color: var(--gov-ink-soft); }
-.dashboard-overview-charts, .dashboard-decision-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
-.dashboard-decision-grid > * { min-width: 0; }
+/* Top-aligned: an empty chart is one line, not a card stretched to its neighbour's height. */
+.dashboard-overview-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; align-items: start; }
 
 .dashboard-domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2rem; }
 .dashboard-chart-panel { display: flex; flex-direction: column; min-width: 0; gap: .75rem; }
@@ -4457,10 +4364,6 @@ a.panel:focus-visible {
   .dashboard-overview-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-overview-charts .dashboard-indicator-visual { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 1.5rem; }
 }
-@media (min-width: 1280px) {
-
-  .dashboard-decision-grid { grid-template-columns: minmax(0, 2fr) minmax(21rem, 1fr); }
-}
 @media print {
   .dashboard-kpi, .dashboard-bar-track, .dashboard-risk-matrix td { print-color-adjust: exact; }
 }
@@ -4488,7 +4391,7 @@ a.panel:focus-visible {
 .public-brand { min-width: 0; }
 @media (max-width: 767.98px) { .public-brand small { max-width: 11rem; } }
 
-.dashboard-domain-card dl dt, .dashboard-domain-card dl dd, .dashboard-kpi small { font-size: .875rem; }
+.dashboard-kpi small { font-size: .875rem; }
 
 .project-view-selector .ui-button[aria-current] { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: var(--gov-primary); }
 

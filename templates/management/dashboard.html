@@ -27,7 +27,7 @@
   {% if compliance_dashboard %}
   <details class="panel mb-4"{% if compliance_open %} open{% endif %}>
     <summary>{% translate "Compliance" %}</summary>
-    <div class="mt-4">{% include "management/_dashboard_compliance.html" %}</div>
+    <div class="mt-4">{% include "management/_dashboard_compliance.html" with in_overview=True %}</div>
   </details>
   {% endif %}
 {% endif %}
@@ -40,23 +40,6 @@
   </ul>
 </section>
 {% endif %}
-<section class="mb-4" aria-labelledby="group-work-title">
-  <div class="dashboard-section-heading">
-    <div>
-      <span class="eyebrow text-primary">{{ overview_label }}</span>
-      <h2 id="group-work-title">{% translate "Quick access" %}</h2>
-    </div>
-  </div>
-  <div class="grid grid-cols-12 gap-4">
-  {% for group in management_sidebar %}{% if group.key == overview_section %}
-    {% for item in group.items %}{% if not item.active %}
-      <a class="settings-card dashboard-shortcut col-span-12 sm:col-span-6 lg:col-span-4" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{% if item.icon %}<span class="settings-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg></span>{% endif %}
-      <h3>{{ item.label }}</h3>
-      </a>
-    {% endif %}{% endfor %}
-  {% endif %}{% endfor %}
-  </div>
-</section>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

@@ -118,11 +118,14 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
         with CaptureQueriesContext(connection) as queries:
             dashboard = page_get(client, reverse("management:portfolio-overview"))
         assert dashboard.status_code == 200
-        assert next(
-            item["value"]
-            for item in dashboard.context["domain_overview"][0]["items"]
-            if item["label"] == "Active services"
-        ) == len(expected)
+        assert (
+            next(
+                kpi["detail"]
+                for kpi in dashboard.context["kpis"]
+                if kpi["label"] == "Critical or high-criticality services"
+            )
+            == f"of {len(expected)} active services"
+        )
         # The permission layer's two-column tree read; the selector reads its labels apart.
         tree_reads = [
             query
@@ -561,11 +564,13 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
     ]:
         select(client, scope_tree[selected] if selected else None)
         dashboard = page_get(client, reverse("management:portfolio-overview"))
-        portfolio = {item["label"]: item for item in dashboard.context["domain_overview"][0]["items"]}
-        assert portfolio["Active projects"]["value"] == len(expected)
-        assert portfolio["Projects at attention"]["value"] == len(expected)
+        projects_kpi = next(
+            kpi for kpi in dashboard.context["kpis"] if kpi["label"] == "Projects needing attention"
+        )
+        assert projects_kpi["value"] == len(expected)
+        assert projects_kpi["detail"] == f"of {len(expected)} active projects"
         assert "work_summary" not in dashboard.context
-        attention_list = page_get(client, portfolio["Projects at attention"]["url"])
+        attention_list = page_get(client, projects_kpi["value_url"])
         assert {item.pk for item in attention_list.context["page"]} == {projects[key].pk for key in expected}
         project_list = page_get(client, reverse("management:project-list"))
         task_list = page_get(client, reverse("management:task-list"), {"tab": "managed", "q": "ScopeTask"})
@@ -588,7 +593,9 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
 def test_adding_institutional_records_never_narrows_an_unrestricted_scope():
     assert UnitScope(None, includes_institutional=True).query() == Q()
     units = frozenset({"tic"})
-    assert UnitScope(units, includes_institutional=True).query() == Q(unit_id__in=units) | Q(unit_id__isnull=True)
+    assert UnitScope(units, includes_institutional=True).query() == Q(unit_id__in=units) | Q(
+        unit_id__isnull=True
+    )
 
 
 def test_planning_preserves_institutional_visibility_and_deduplicates_subtree(user_factory, scope_tree):

@@ -1,15 +1,12 @@
-{% load i18n %}
 {% load govtic %}
 {% portfolio_relations portfolio_object as portfolio_groups %}
 {% for group in portfolio_groups %}
 <section class="panel mt-4">
   <h2>{{ group.label }}</h2>
-  {% for reference in group.records %}{% if reference %}
+  {% for reference in group.records %}
   <p>
     <a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>
   </p>
-  {% endif %}{% empty %}
-  <p>{% translate "No visible link." %}</p>
   {% endfor %}
 </section>
 {% endfor %}

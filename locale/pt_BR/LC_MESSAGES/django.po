@@ -17334,60 +17334,20 @@ msgstr ""
 "Um fornecedor conta em cada unidade em que tem contrato; sem contrato, conta "
 "na linha Institucional."
 
-msgid "Directorate and governance"
-msgstr "Direção e governança"
-
-msgid "Open decisions"
-msgstr "Decisões abertas"
-
 msgid "overdue"
 msgstr "vencida(s)"
 
 msgid "RASCI gaps"
 msgstr "Lacunas RASCI"
 
-msgid "Active projects"
-msgstr "Projetos ativos"
-
-msgid "Projects at attention"
-msgstr "Projetos em atenção"
-
-msgid "Active services"
-msgstr "Serviços ativos"
-
-msgid "critical/high"
-msgstr "críticos/altos"
-
-msgid "overdue reviews"
-msgstr "Revisões atrasadas"
-
-msgid "Displayed suppliers"
-msgstr "Fornecedores visíveis"
-
-#, python-format
-msgid "%(count)s blocked"
-msgstr "%(count)s impedido(s)"
-
 msgid "blocked"
 msgstr "impedido(s)"
-
-msgid "under management"
-msgstr "sob gestão"
-
-msgid "Operation and resilience"
-msgstr "Operação e resiliência"
 
 msgid "Changes awaiting decision"
 msgstr "Mudanças aguardando decisão"
 
-msgid "Continuity Plans in Attention"
-msgstr "Planos de continuidade em atenção"
-
 msgid "Overdue supplier actions"
 msgstr "Ações de fornecedores vencidas"
-
-msgid "Average supplier score"
-msgstr "Nota média dos fornecedores"
 
 # | msgid "Plan approval authority"
 msgid "Planned above authorized"
@@ -24753,9 +24713,6 @@ msgstr "Registros prioritários"
 msgid "No critical priority identified in this scope."
 msgstr "Nenhuma prioridade crítica identificada neste escopo."
 
-msgid "Summary by area"
-msgstr "Resumo por área"
-
 msgid "No data"
 msgstr "Sem dados"
 
@@ -25609,9 +25566,6 @@ msgstr ""
 
 msgid "No contract of the plan scope ends within its term."
 msgstr "Nenhum contrato do escopo do plano termina durante sua vigência."
-
-msgid "No visible link."
-msgstr "Nenhum vínculo visível."
 
 msgid "Shared project"
 msgstr "Projeto compartilhado"
@@ -27898,9 +27852,6 @@ msgstr ""
 
 msgid "Panel context"
 msgstr "Contexto do painel"
-
-msgid "Quick access"
-msgstr "Acesso rápido"
 
 msgid "Edit follow-up"
 msgstr "Editar acompanhamento"
@@ -53771,3 +53722,20 @@ msgstr "Alterar nós, escopos e relações."
 
 msgid "Select…"
 msgstr "Selecione…"
+
+msgid "Controls missing an assigned role"
+msgstr "Controles sem papel atribuído"
+
+msgid "Projects needing attention"
+msgstr "Projetos que requerem atenção"
+
+msgid "Average supplier score {value0}"
+msgstr "Nota média dos fornecedores {value0}"
+
+msgid "No approved supplier evaluation"
+msgstr "Nenhuma avaliação de fornecedor aprovada"
+
+msgid "of {value0} active project"
+msgid_plural "of {value0} active projects"
+msgstr[0] "de {value0} projeto ativo"
+msgstr[1] "de {value0} projetos ativos"

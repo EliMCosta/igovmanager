@@ -52,7 +52,7 @@
     </article>
   </div>
   <div>
-    <article class="metric-card compact metric-attention">
+    <article class="metric-card compact{% if risk.residual_level_code == "HIGH" or risk.residual_level_code == "CRITICAL" %} metric-attention{% endif %}">
       <span>{% translate "Residual risk" %} {% include "management/_context_help.html" with label=_("residual risk") text=_("Level of risk that remains after considering the controls, calculated by probability × residual impact.") only %}</span><strong>{{ risk.residual_score }}</strong><small>{{ risk.residual_level }}</small>
     </article>
   </div>

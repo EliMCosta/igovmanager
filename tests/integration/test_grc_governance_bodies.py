@@ -250,36 +250,21 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     client.force_login(viewer)
 
     dashboard_url = institutional_url(reverse("management:grc-overview"))
-    assert (
-        next(
-            item["value"]
-            for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
-            if item["label"] == "RASCI gaps"
+
+    def rasci_gaps():
+        return next(
+            kpi["value"] for kpi in client.get(dashboard_url).context["kpis"] if kpi["label"] == "RASCI gaps"
         )
-        == 0
-    )
+
+    assert rasci_gaps() == 0
 
     owner.role_assignments.all().delete()
-    assert (
-        next(
-            item["value"]
-            for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
-            if item["label"] == "RASCI gaps"
-        )
-        == 1
-    )
+    assert rasci_gaps() == 1
 
     owner.role_assignments.create(role=Role.VIEWER)
     owner.is_active = False
     owner.save(update_fields=["is_active"])
-    assert (
-        next(
-            item["value"]
-            for item in client.get(dashboard_url).context["domain_overview"][0]["items"]
-            if item["label"] == "RASCI gaps"
-        )
-        == 1
-    )
+    assert rasci_gaps() == 1
 
 
 @pytest.mark.django_db

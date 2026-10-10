@@ -34,12 +34,6 @@
   <article class="metric-card compact">
     {% with health=project.health_signal %}<span>{% translate "Health" %}</span><strong class="metric-state">{% if health.0 == 'OVERDUE' %}{% translate "Late" %}{% elif health.0 == 'ATTENTION' %}{% translate "Warning" %}{% elif health.0 == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</strong>{% if health.1 %}<small class="text-muted">{{ health.1 }}</small>{% endif %}{% endwith %}
   </article>
-  <article class="metric-card compact">
-    <span>{% translate "Period" %}</span><strong class="metric-date"><span>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }}</span> – <span>{{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span></strong>
-  </article>
-  <article class="metric-card compact">
-    <span>{% translate "Status" %}</span><strong class="metric-state">{{ project.get_status_display }}</strong>
-  </article>
 </div>
 </div>
 
@@ -51,10 +45,6 @@
       <section class="panel">
         <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
         <dl class="detail-grid detail-grid-compact">
-          <div>
-            <dt>{% translate "Manager" %}</dt>
-            <dd>{{ project.manager.get_full_name|default:project.manager.username }}</dd>
-          </div>
           {% if product_managers %}
           <div>
             <dt>{% translate "Product and service owners" %}</dt>
@@ -71,10 +61,6 @@
             <dd>{% for action in plan_actions %}{% if action.url %}<a href="{% scope_link %}{{ action.url }}{% endscope_link %}">{{ action.code }}</a>{% else %}{{ action.code }}{% endif %} — {{ action.title }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
           </div>
           {% endif %}
-          <div>
-            <dt>{% translate "Period" %}</dt>
-            <dd>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</dd>
-          </div>
         </dl>
       </section>
     </aside>

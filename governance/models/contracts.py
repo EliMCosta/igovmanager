@@ -361,15 +361,17 @@ class Contract(TimeStampedUUIDModel):
         return contract_renewal_state(self)
 
     @property
-    def value_at_risk(self) -> Decimal:
-        if self.renewal_state in {
+    def renewal_needs_attention(self) -> bool:
+        return self.renewal_state in {
             RenewalState.START,
             RenewalState.URGENT,
             RenewalState.EXPIRED,
             RenewalState.NO_DATE,
-        }:
-            return self.current_value or Decimal("0")
-        return Decimal("0")
+        }
+
+    @property
+    def value_at_risk(self) -> Decimal:
+        return (self.current_value or Decimal("0")) if self.renewal_needs_attention else Decimal("0")
 
     @property
     def committed_amount(self) -> Decimal:

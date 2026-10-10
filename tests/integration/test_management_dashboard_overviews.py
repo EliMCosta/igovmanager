@@ -321,16 +321,18 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
         projects[code] = project
     client.force_login(owner)
     response = client.get(reverse("management:portfolio-overview"))
-    metrics = {item["label"]: item for item in response.context["domain_overview"][0]["items"]}
-    assert metrics["Active projects"]["value"] == 3
-    assert metrics["Projects at attention"]["value"] == 2
-    listing = client.get(metrics["Projects at attention"]["url"])
+    projects_kpi = next(
+        kpi for kpi in response.context["kpis"] if kpi["label"] == "Projects needing attention"
+    )
+    assert projects_kpi["value"] == 2
+    assert projects_kpi["detail"] == "of 3 active projects"
+    listing = client.get(projects_kpi["value_url"])
     assert {item.pk for item in listing.context["page"]} == {
         projects[key].pk for key in ["OVERDUE", "ATTENTION"]
     }
     assert listing.context["selected_health"] == "ACTION_REQUIRED"
-    assert "status=ACTIVE" in metrics["Projects at attention"]["url"]
-    assert "automatic_health=ACTION_REQUIRED" in metrics["Projects at attention"]["url"]
+    assert "status=ACTIVE" in projects_kpi["value_url"]
+    assert "automatic_health=ACTION_REQUIRED" in projects_kpi["value_url"]
 
 
 @pytest.mark.django_db
@@ -525,16 +527,14 @@ def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_fa
 
 
 @pytest.mark.django_db
-def test_dashboard_hides_empty_domain_overview_and_drops_priority_suffix(client, user_factory):
+def test_empty_dashboard_hides_the_pulse_and_drops_priority_suffix(client, user_factory):
     viewer = user_factory(role=None)
     client.force_login(viewer)
 
     response = client.get(reverse("management:governance-overview"))
 
     assert response.status_code == 200
-    assert response.context["domain_overview"] == []
     body = without_analysis_html(response.content.decode())
-    assert "Domain overview" not in body
     assert "Executive pulse" not in body
     assert '<span class="dashboard-count">0</span>' in body
     assert "of up to 12" not in body
@@ -562,7 +562,6 @@ def test_overviews_show_only_domains_the_user_reads(client, unit, user_factory):
     }
     for context in contexts.values():
         urls = [item["url"] for item in context["kpis"] + context["priorities"]]
-        urls += [item["url"] for domain in context["domain_overview"] for item in domain["items"]]
         urls += [chart["url"] for chart in context["charts"].values() if "url" in chart]
         assert all(readable(url) for url in urls)
         assert context["planning_overview"] == []

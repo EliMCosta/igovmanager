@@ -26,6 +26,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.urls import resolve, reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, npgettext
 
@@ -47,8 +48,6 @@ from core.navigation import (
     ITEMS,
     OVERVIEW_SECTIONS,
     ROUTES,
-    SECTION_ICONS,
-    SECTIONS,
     can_read_navigation,
     navigation_readable,
     route_read_key,
@@ -1636,7 +1635,6 @@ def _dashboard_kpis(
                 "of {value0} active service", "of {value0} active services", service_counts["active"]
             ).format(value0=f"{service_counts['active']}"),
             "icon": "services",
-            "tone": "attention" if service_counts["critical"] else "default",
             "url": reverse("management:service-list"),
             "value_url": _filtered_url("management:service-list", focus="high"),
             "detail_url": _filtered_url("management:service-list", focus="active"),
@@ -1689,28 +1687,19 @@ def _dashboard_kpis(
     return kpis
 
 
-def _domain_overview(
+def _overview_extra_kpis(
     *,
-    attention_plan_count,
     average_supplier_score,
-    blocked_supplier_count,
     changes_waiting,
     compliance_state,
-    contract_metrics,
-    decisions_open,
-    decisions_overdue,
-    guiding_documents_attention,
     priorities,
-    process_counts,
     rasci_gaps,
     selected_unit,
-    service_counts,
     supplier_actions_overdue,
-    supplier_count,
     today,
     user,
 ):
-    """Per-domain summary cards, including active projects and finance."""
+    """Headline cards for what the KPI builder does not count; finance alerts also join the priorities."""
     from work.models import ProjectStatus as WorkProjectStatus
     from work.permissions import project_queryset_for_user
 
@@ -1718,146 +1707,60 @@ def _domain_overview(
     if selected_unit is not None:
         work_projects = work_projects.filter(unit_scope_query(selected_unit, "unit"))
     active_projects = list(work_projects)
+    attention_projects = [project for project in active_projects if project.health in {"OVERDUE", "ATTENTION"}]
+    active_projects_url = _filtered_url("management:project-list", status=WorkProjectStatus.ACTIVE)
+    supplier_scores_url = _filtered_url("management:supplier-evaluation-list", focus="latest-approved")
 
-    domain_overview = [
+    kpis = [
         {
-            "title": gettext_lazy("Directorate and governance"),
-            "icon": "governance",
-            "url": reverse("management:planning-list"),
-            "items": [
-                {
-                    "label": gettext("Open decisions"),
-                    "value": decisions_open,
-                    "url": _filtered_url("management:decision-list", focus="open"),
-                    "details": [
-                        {
-                            "value": decisions_overdue,
-                            "label": gettext("overdue"),
-                            "url": _filtered_url("management:decision-list", focus="overdue"),
-                        }
-                    ],
-                },
-                {
-                    "label": gettext("Guiding documents in attention"),
-                    "value": guiding_documents_attention,
-                    "url": _filtered_url("management:guiding-document-list", focus="attention"),
-                },
-                {
-                    "label": gettext("RASCI gaps"),
-                    "value": rasci_gaps,
-                    "state": compliance_state,
-                    "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
-                },
-            ],
+            "label": gettext("RASCI gaps"),
+            "value": rasci_gaps,
+            "detail": gettext("Controls missing an assigned role"),
+            "icon": "users",
+            "tone": "attention" if rasci_gaps else "default",
+            "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
+            "value_url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
+            "format": "number",
+            "state": compliance_state,
         },
         {
-            "title": gettext_lazy("Portfolio"),
-            "icon": "briefcase",
-            "url": reverse("management:service-list"),
-            "items": [
-                {
-                    "label": gettext("Active projects"),
-                    "value": len(active_projects),
-                    "url": _filtered_url("management:project-list", status=WorkProjectStatus.ACTIVE),
-                },
-                {
-                    "label": gettext("Projects at attention"),
-                    "value": sum(project.health in {"OVERDUE", "ATTENTION"} for project in active_projects),
-                    "url": _filtered_url(
-                        "management:project-list",
-                        status=WorkProjectStatus.ACTIVE,
-                        automatic_health="ACTION_REQUIRED",
-                    ),
-                },
-                {
-                    "label": gettext("Active services"),
-                    "value": service_counts["active"],
-                    "url": _filtered_url("management:service-list", focus="active"),
-                    "details": [
-                        {
-                            "value": service_counts["critical"],
-                            "label": gettext("critical/high"),
-                            "url": _filtered_url("management:service-list", focus="high"),
-                        }
-                    ],
-                },
-                {
-                    "label": gettext("Active processes"),
-                    "value": process_counts["active"],
-                    "url": _filtered_url("management:process-list", focus="active"),
-                    "details": [
-                        {
-                            "value": process_counts["critical"],
-                            "label": gettext("critical/high"),
-                            "url": _filtered_url("management:process-list", focus="high"),
-                        },
-                        {
-                            "value": process_counts["overdue"],
-                            "label": gettext("overdue reviews"),
-                            "url": _filtered_url("management:process-list", focus="overdue", lifecycle=""),
-                        },
-                    ],
-                },
-                {
-                    "label": gettext("Displayed suppliers"),
-                    "value": supplier_count,
-                    "detail": gettext("%(count)s blocked") % {"count": blocked_supplier_count},
-                    "url": _filtered_url("management:supplier-list", focus="visible", status=""),
-                    "details": [
-                        {
-                            "value": blocked_supplier_count,
-                            "label": gettext("blocked"),
-                            "url": _filtered_url(
-                                "management:supplier-list", focus="blocked", status=SupplierStatus.BLOCKED
-                            ),
-                        }
-                    ],
-                },
-                {
-                    "label": gettext("Active contracts"),
-                    "value": contract_metrics["in_force"],
-                    "detail": contract_metrics["in_force_value"],
-                    "detail_format": "currency",
-                    "url": _filtered_url("management:contract-list", focus="active", status=""),
-                    "details": [
-                        {
-                            "value": contract_metrics["in_force_value"],
-                            "format": "currency",
-                            "label": gettext("under management"),
-                            "url": _filtered_url("management:contract-list", focus="active", status=""),
-                        }
-                    ],
-                },
-            ],
+            "label": gettext("Projects needing attention"),
+            "value": len(attention_projects),
+            "detail": ngettext(
+                "of {value0} active project", "of {value0} active projects", len(active_projects)
+            ).format(value0=f"{len(active_projects)}"),
+            "icon": "kanban",
+            "tone": "attention" if attention_projects else "default",
+            "by_unit": Counter(_unit_key(project.unit_id) for project in attention_projects),
+            "url": active_projects_url,
+            "value_url": _filtered_url(
+                "management:project-list", status=WorkProjectStatus.ACTIVE, automatic_health="ACTION_REQUIRED"
+            ),
+            "detail_url": active_projects_url,
+            "format": "number",
         },
         {
-            "title": gettext_lazy("Operation and resilience"),
-            "icon": "continuity",
-            "url": reverse("management:continuity-list"),
-            "items": [
-                {
-                    "label": gettext("Changes awaiting decision"),
-                    "value": changes_waiting,
-                    "url": _filtered_url("management:change-list", focus="action-required"),
-                },
-                {
-                    "label": gettext("Continuity Plans in Attention"),
-                    "value": attention_plan_count,
-                    "url": _filtered_url("management:continuity-list", focus="attention"),
-                },
-                {
-                    "label": gettext("Overdue supplier actions"),
-                    "value": supplier_actions_overdue,
-                    "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
-                },
-                {
-                    "label": gettext("Average supplier score"),
-                    "value": average_supplier_score,
-                    "format": "decimal",
-                    "state": "ready" if average_supplier_score is not None else "empty",
-                    "url": _filtered_url("management:supplier-evaluation-list", focus="latest-approved"),
-                },
-            ],
+            "label": gettext("Changes awaiting decision"),
+            "value": changes_waiting,
+            "icon": "change",
+            "url": _filtered_url("management:change-list", focus="action-required"),
+            "value_url": _filtered_url("management:change-list", focus="action-required"),
+            "format": "number",
+        },
+        {
+            "label": gettext("Overdue supplier actions"),
+            "value": supplier_actions_overdue,
+            "detail": gettext("Average supplier score {value0}").format(
+                value0=number_format(average_supplier_score, 2)
+            )
+            if average_supplier_score is not None
+            else gettext("No approved supplier evaluation"),
+            "icon": "supplier-score",
+            "tone": "attention" if supplier_actions_overdue else "default",
+            "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
+            "value_url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
+            "detail_url": supplier_scores_url,
+            "format": "number",
         },
     ]
 
@@ -1899,21 +1802,18 @@ def _domain_overview(
                     urgency=0 if alert["kind"] == "overdue" else 1,
                 )
             )
-        domain_overview.append(
+        kpis.append(
             {
-                "title": gettext_lazy("Budget and finance"),
+                "label": gettext("Budget and finance alerts"),
+                "value": len(finance_alerts),
                 "icon": "finance",
+                "tone": "attention" if finance_alerts else "default",
                 "url": reverse("management:finance"),
-                "items": [
-                    {
-                        "label": gettext("Budget and finance alerts"),
-                        "value": len(finance_alerts),
-                        "url": reverse("management:finance"),
-                    }
-                ],
+                "value_url": reverse("management:finance"),
+                "format": "number",
             }
         )
-    return domain_overview
+    return kpis
 
 
 def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
@@ -2102,23 +2002,14 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         supplier_queryset=supplier_queryset,
     )
 
-    domain_overview = _domain_overview(
-        attention_plan_count=attention_plan_count,
+    kpis += _overview_extra_kpis(
         average_supplier_score=average_supplier_score,
-        blocked_supplier_count=blocked_supplier_count,
         changes_waiting=changes_waiting,
         compliance_state=compliance_state,
-        contract_metrics=contract_metrics,
-        decisions_open=decisions_open,
-        decisions_overdue=decisions_overdue,
-        guiding_documents_attention=guiding_documents_attention,
         priorities=priorities,
-        process_counts=process_counts,
         rasci_gaps=rasci_gaps,
         selected_unit=selected_unit,
-        service_counts=service_counts,
         supplier_actions_overdue=supplier_actions_overdue,
-        supplier_count=supplier_count,
         today=today,
         user=user,
     )
@@ -2146,17 +2037,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     kpis = [item for item in kpis if belongs(item)]
     priorities = [item for item in priorities if belongs(item)]
-    domain_items = [item for domain in domain_overview for item in domain["items"] if belongs(item)]
-    domain_overview = [
-        {
-            "title": SECTIONS[section],
-            "icon": SECTION_ICONS[section],
-            "url": reverse(f"management:{section}-overview"),
-            "items": domain_items,
-        }
-    ]
-
-    domain_overview = [domain for domain in domain_overview if domain["items"]]
     unit_breakdown = _unit_breakdown(
         kpis, _breakdown_rows(unit_rows, str(selected_unit.pk) if selected_unit else "")
     )
@@ -2252,7 +2132,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             }.items()
             if "url" not in chart or readable(chart["url"])
         },
-        "domain_overview": domain_overview,
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),
         "planning_overview": planning_overview
         if section == "management" and readable(reverse("management:planning-list"))
@@ -2271,7 +2150,6 @@ def _operation_overview(user, raw_unit):
         raw_unit.strip(), set(available_management_units(user).values_list("pk", flat=True)), user
     )
     availability = current_availability()
-    summaries = []
     priorities = []
     kpis = []
     charts = {}
@@ -2280,21 +2158,6 @@ def _operation_overview(user, raw_unit):
     ):
         publications = scoped_publications(user)
         counts = dict(publications.values_list("state").annotate(total=Count("pk")))
-        summaries.append(
-            {
-                "title": gettext("Publications"),
-                "icon": "publication",
-                "url": reverse("management:publication-list"),
-                "items": [
-                    {
-                        "label": label,
-                        "value": counts.get(state, 0),
-                        "url": _filtered_url("management:publication-list", state=state),
-                    }
-                    for state, label in PublicationState.choices
-                ],
-            }
-        )
         charts["publications"] = _status_donut(
             counts,
             PublicationState.choices,
@@ -2359,21 +2222,6 @@ def _operation_overview(user, raw_unit):
                     "urgency": 0,
                 },
             )
-        summaries.append(
-            {
-                "title": gettext("Processing queue · all units"),
-                "icon": "queue",
-                "url": reverse("management:job-list"),
-                "items": [
-                    {
-                        "label": label,
-                        "value": counts.get(status, 0),
-                        "url": _filtered_url("management:job-list", status=status),
-                    }
-                    for status, label in JobStatus.choices
-                ],
-            }
-        )
         charts["jobs"] = _status_donut(
             counts,
             JobStatus.choices,
@@ -2418,7 +2266,6 @@ def _operation_overview(user, raw_unit):
         "kpis": kpis,
         "charts": charts,
         "priorities": priorities[:SCOPE_PRIORITY_LIMIT],
-        "domain_overview": summaries,
         "planning_overview": [],
         "planning_execution": None,
         "generated_at": timezone.localtime(),
