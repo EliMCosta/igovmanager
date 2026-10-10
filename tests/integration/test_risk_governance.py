@@ -476,6 +476,10 @@ def test_acceptance_above_appetite_waits_for_another_risk_manager(client, unit, 
     risk.refresh_from_db()
     task.refresh_from_db()
     assert risk.acceptance_approved_by == manager and task.status == "DONE"
+    # Deciding settles the request for every risk manager it was sent to.
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"risk-acceptance:{risk.pk}:", read_at=None
+    ).exists()
     assert record_risk_snapshot(risk, owner, rationale="Monitor it.").status == RiskStatus.MONITORING
 
 

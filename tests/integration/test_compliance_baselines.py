@@ -53,7 +53,7 @@ from compliance.services.workflow import (
     start_campaign,
     submit_assessment,
 )
-from core.models import AuditEvent, BackgroundJob, JobStatus, Role
+from core.models import AuditEvent, BackgroundJob, JobStatus, Notification, Role
 from tests.support.client import refused_post, without_analysis
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import configured_baseline as configured_baseline
@@ -690,6 +690,8 @@ def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_f
     )
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
+    submitted = Notification.objects.filter(dedup_key__startswith=f"compliance-submitted:{assessment.pk}:")
+    assert submitted.exists() and not submitted.filter(read_at=None).exists()
 
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     child = ComplianceProgram.objects.create(code="LOCAL", name="Unit", unit=unit, parent=institutional)

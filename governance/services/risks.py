@@ -24,7 +24,7 @@ from core.permissions import (
     scope_queryset,
     unit_tree,
 )
-from core.review import notify, record_transition, reviewer_queryset
+from core.review import notify, record_transition, reviewer_queryset, settle_notifications
 from governance.models import (
     GovernanceRisk,
     GovernanceRiskAssessment,
@@ -498,6 +498,7 @@ def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> Gover
     if not reason:
         raise ValidationError(gettext("Provide a reason for returning this item."))
     record_transition(risk, actor, "RISK_ACCEPTANCE_RETURNED", metadata={"reason": reason})
+    settle_notifications(f"risk-acceptance:{risk.pk}:")
     notify(
         risk.owner,
         key=f"risk-acceptance-returned:{risk.pk}:{timezone.now().isoformat()}",
@@ -533,6 +534,7 @@ def approve_risk_acceptance(risk: GovernanceRisk, actor) -> GovernanceRisk:
     record_transition(
         risk, actor, "RISK_ACCEPTANCE_APPROVED", metadata={"residual_score": risk.residual_score}
     )
+    settle_notifications(f"risk-acceptance:{risk.pk}:")
     notify(
         risk.owner,
         key=f"risk-acceptance-approved:{risk.pk}:{risk.acceptance_approved_at.isoformat()}",

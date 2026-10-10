@@ -27,7 +27,7 @@ from core.localization import (
 )
 from core.models import BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
-from core.review import notify, record_transition
+from core.review import notify, record_transition, settle_notifications
 from core.spreadsheets import safe_csv_writer
 from governance.models import (
     GovernanceRisk,
@@ -638,6 +638,7 @@ def review_report(report, actor, *, approve, notes=""):
     if approve:
         report.validated_at = timezone.now()
     report.save()
+    settle_notifications(f"grc-report-review:{report.pk}:")
     if approve:
         BackgroundJob.enqueue(
             "grc.report.generate", {"report_id": str(report.pk)}, unique_key=f"grc-report:{report.pk}"

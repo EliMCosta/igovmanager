@@ -1129,7 +1129,12 @@ def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(
     assert snapshot["rows"][0][0] == "Indicator"
     assert snapshot["rows"][0][-1] == "98"
     report = reports.submit_report(report, owner, reviewer)
+    request = Notification.objects.get(
+        recipient=reviewer, dedup_key__startswith=f"grc-report-review:{report.pk}:"
+    )
     assert reports.review_report(report, reviewer, approve=True).state == "VALIDATED"
+    request.refresh_from_db()
+    assert request.read_at
 
 
 def test_report_profile_can_be_configured_and_paused(grc_case, client):

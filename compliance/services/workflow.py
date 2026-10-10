@@ -772,6 +772,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     assessment.save(update_fields=["state", "review_notes", "updated_at"])
     # submit_assessment clears review_notes; the trail keeps every return for the review history.
     record_transition(assessment, actor, "RETURN", metadata={"notes": notes})
+    settle_notifications(f"compliance-submitted:{assessment.pk}:")
     _reconcile_review_pool(assessment)
     notify(
         assessment.executor,
@@ -825,6 +826,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )
     record_transition(assessment, actor, "ASSESSMENT_WITHDRAW", metadata={"reason": reason})
+    settle_notifications(f"compliance-submitted:{assessment.pk}:")
     return assessment
 
 
@@ -890,6 +892,7 @@ def approve_assessment(
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "approved_by", "approved_at", "review_notes", "updated_at"])
     record_transition(assessment, actor, "APPROVE", metadata={"notes": notes})
+    settle_notifications(f"compliance-submitted:{assessment.pk}:")
     _reconcile_review_pool(assessment)
     if has_finding:
         finding, created = ComplianceFinding.objects.get_or_create(

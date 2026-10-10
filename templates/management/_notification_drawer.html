@@ -1,6 +1,6 @@
 {% load i18n %}
 {% load static govtic %}
-<span id="notification-pill-wrap" hx-swap-oob="innerHTML">{% if unread_count %}<span class="notification-pill" aria-hidden="true">{{ unread_count }}</span>{% endif %}</span>
+<span id="notification-pill-wrap" hx-swap-oob="innerHTML">{% if unread_count %}<span class="notification-pill" aria-hidden="true">{% if unread_count > 99 %}99+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}</span>
 <div id="notification-drawer-list" class="notification-drawer-list">
   {% for item in notifications %}
     <article class="notification-entry{% if not item.read_at %} is-unread{% endif %}">

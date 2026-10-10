@@ -99,7 +99,7 @@
           </a>
           <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}" data-dialog-open="notification-drawer" hx-get="{% scope_link %}{% url 'management:notification-list' %}?_fragment=drawer{% endscope_link %}" hx-target="#notification-drawer-body" hx-swap="innerHTML" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
-            <span id="notification-pill-wrap">{% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}</span>
+            <span id="notification-pill-wrap">{% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}</span>
           </a>
           <div class="user-menu">
             <button class="user-menu-toggle" type="button" data-menu-toggle aria-controls="user-menu-popup" aria-expanded="false" aria-label="{% translate "Account menu" %}" title="{% translate "Account menu" %}">
