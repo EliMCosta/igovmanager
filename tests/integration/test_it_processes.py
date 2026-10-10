@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -937,8 +938,19 @@ def test_process_owner_filter_shows_names_and_detail_renders_empty_rto_once(clie
     control = next(c for c in response.context["filter_controls"] if c["name"] == "owner")
     assert control["empty_label"] == "Any owner"
     assert control["choices"] == [(str(owner.pk), f"Ada Lovelace ({owner.username})")]
-    html = without_analysis_html(
-        client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
-    )
-    assert "— h / — h" not in html
-    assert "Continuous monitoring</a>" in html
+    other = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    make_process(unit, other, code="PRC-2")
+    listed = client.get(reverse("management:process-list"), {"owner": owner.pk}).context["page"]
+    assert [item.pk for item in listed] == [process.pk]
+    assert client.get(reverse("management:process-list"), {"owner": 999999}).status_code == 404
+    url = reverse("management:process-detail", args=[process.pk])
+
+    def rto_rpo():
+        html = without_analysis_html(client.get(url).content.decode())
+        return re.search(r"<dt>RTO / RPO</dt>\s*<dd>(.*?)</dd>", html, re.S).group(1).strip()
+
+    assert rto_rpo() == "—"
+    process.rto_hours = 4
+    process.save()
+    assert rto_rpo() == "4 h / — h"
+    assert "Continuous monitoring</a>" in without_analysis_html(client.get(url).content.decode())
