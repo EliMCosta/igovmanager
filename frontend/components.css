@@ -229,7 +229,8 @@
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
     .ui-toast, dialog.ui-dialog[open], dialog.ui-dialog-drawer[open] { animation: none; }
-    .ui-button.is-loading::after, .ui-spinner { animation-duration: 1.6s; }
+    /* Outranks the global reduced-motion reset in layouts.css: a frozen spinner reads as a hang. */
+    .ui-button.is-loading::after, .ui-spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
   }
 }
 
