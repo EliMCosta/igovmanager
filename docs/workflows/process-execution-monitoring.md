@@ -79,7 +79,7 @@ Rules applied everywhere:
 
 ## Institutional measurements
 
-A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. Existing reference process sources are preserved by migration `0062_process_workflow_links`.
+A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. An indicator prepared from another supporting workflow says so rather than being hidden or moved, and the process page links monitoring for every supporting workflow and marks those not observed. Existing reference process sources are preserved by migration `0062_process_workflow_links`.
 
 **Prepare draft measurement** (requires indicator create permission and read access to the process unit):
 
@@ -87,7 +87,7 @@ A `PerformanceIndicator` of an organizational process whose `workflow_keys` incl
 2. It creates a **DRAFT** `IndicatorMeasurement`, plus an immutable `MeasurementComputation` holding the formula, population IDs, denominator, exclusions, coverage and digest.
 3. Submission, return and approval use the existing flow. Nothing is auto-submitted or auto-approved, and planning gates still apply.
 
-Approved measurements never change. Recalculation uses the workflow recorded in each immutable computation, even if the organizational associations or indicator source later change. When events recorded later would give a different value, the page shows **Recalculated value differs** next to the approved value. No tasks or improvement cycles are created automatically.
+A user who cannot read the executions of the source workflow gets a message instead of an error page when preparing a measurement. Approved measurements never change. Recalculation uses the workflow recorded in each immutable computation, even if the organizational associations or indicator source later change. When events recorded later would give a different value, the page shows **Recalculated value differs** next to the approved value. No tasks or improvement cycles are created automatically.
 
 ## Pages and permissions
 
@@ -98,12 +98,14 @@ All pages live under **Portfolio → Processes**, on the **Execution monitoring*
 - **Execution list:** filters by record, status, waiting activity, returns or divergence, and history coverage; also receives indicator drill-downs.
 - **Execution detail:** activities, a timeline with actor, collection mode, definition version and audit evidence, and corrections.
 
-Access requires Processes read navigation plus the domain read capability:
+Owners of an instrumented workflow, meaning those who can read its records, reach its monitoring from their own module's **Workflows for this feature** panel even without Processes catalog access. They see only the workflow documentation they can reach, and the processes module must be enabled.
+
+Access requires Processes read navigation (or, for the owners above, the workflow's own records) plus the domain read capability:
 
 - Guiding documents: `GUIDING_DOCUMENTS_MANAGE` / `_REVIEW`.
 - Plans: `PLANNING_MANAGE` / `_APPROVE` / `_MONITOR`.
 
-Every query, aggregate, chart, queue and drill-down starts from the same scoped queryset (`process_execution.executions`), within the actor's units and the selected analysis unit. Filters narrow that scope and never widen it. An execution outside the scope returns 404. The audit evidence link appears only for `AUDIT_VIEW` holders.
+Every query, aggregate, chart, queue and drill-down starts from the same scoped queryset (`process_execution.executions`), within the actor's units and the selected analysis unit. The overview and process-page dashboards apply the selected analysis unit like the execution list, and drill-down links keep their measure and period when the list filters change. Filters narrow that scope and never widen it. An execution outside the scope returns 404. The audit evidence link appears only for `AUDIT_VIEW` holders. Divergences, event origins and corrections (with their reason and original time) display in words in the reader's language; divergences are stored as a compact code, and legacy free text is shown unchanged.
 
 BPMN overlays appear only on elements whose IDs a test validates against the catalog diagram of the current version. The same figures are in the queue table.
 
