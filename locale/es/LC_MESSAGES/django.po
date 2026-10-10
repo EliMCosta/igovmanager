@@ -54178,3 +54178,27 @@ msgstr "Alta dirección"
 
 msgid "ICT Governance Committee"
 msgstr "Comité de Gobernanza de TIC"
+
+msgctxt "chart total"
+msgid "contract"
+msgid_plural "contracts"
+msgstr[0] "contrato"
+msgstr[1] "contratos"
+
+msgctxt "chart total"
+msgid "decision"
+msgid_plural "decisions"
+msgstr[0] "decisión"
+msgstr[1] "decisiones"
+
+msgctxt "chart total"
+msgid "publication"
+msgid_plural "publications"
+msgstr[0] "publicación"
+msgstr[1] "publicaciones"
+
+msgctxt "chart total"
+msgid "job"
+msgid_plural "jobs"
+msgstr[0] "trabajo"
+msgstr[1] "trabajos"

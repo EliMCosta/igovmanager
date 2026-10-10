@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
 from functools import cache
@@ -26,7 +27,7 @@ from django.db.models.functions import Coalesce
 from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext
+from django.utils.translation import gettext, gettext_lazy, ngettext, npgettext
 
 from compliance.models import (
     CLOSED_ASSESSMENT_STATES,
@@ -182,14 +183,16 @@ def _donut_style(segments: list[dict]) -> str:
 
 
 def _donut_chart(
-    segments: list[dict], *, url: str, title: str, eyebrow: str, center: str, empty: str
+    segments: list[dict], *, url: str, title: str, eyebrow: str, center: Callable[[int], str], empty: str
 ) -> dict:
+    total = sum(item["count"] for item in segments)
     return {
         "title": title,
         "eyebrow": eyebrow,
-        "center": center,
+        # The noun under the total agrees with it: "1 decision", "3 decisions".
+        "center": center(total),
         "empty": empty,
-        "total": sum(item["count"] for item in segments),
+        "total": total,
         "segments": segments,
         "style": _donut_style(segments),
         "url": url,
@@ -2196,7 +2199,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                     url=_filtered_url("management:contract-list", focus="renewals", status=""),
                     title=gettext("Situation of renewals"),
                     eyebrow=gettext("Active and recently expired contracts"),
-                    center=gettext("contracts"),
+                    center=lambda total: npgettext("chart total", "contract", "contracts", total),
                     empty=gettext("No active contract in this scope."),
                 ),
                 **(
@@ -2217,7 +2220,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                             parameter="status",
                             title=gettext("Contracts by status"),
                             eyebrow=gettext("Contract portfolio"),
-                            center=gettext("contracts"),
+                            center=lambda total: npgettext("chart total", "contract", "contracts", total),
                             empty=gettext("No contract in this scope."),
                         )
                     }
@@ -2239,7 +2242,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                             parameter="status",
                             title=gettext("Decisions by status"),
                             eyebrow=gettext("Governance decisions"),
-                            center=gettext("decisions"),
+                            center=lambda total: npgettext("chart total", "decision", "decisions", total),
                             empty=gettext("No decision in this scope."),
                         )
                     }
@@ -2306,7 +2309,7 @@ def _operation_overview(user, raw_unit):
             parameter="state",
             title=gettext("Publications by state"),
             eyebrow=gettext("Publications"),
-            center=gettext("publications"),
+            center=lambda total: npgettext("chart total", "publication", "publications", total),
             empty=gettext("No publication in your scope."),
         )
         awaiting_review = counts.get(PublicationState.REVIEW, 0)
@@ -2385,7 +2388,7 @@ def _operation_overview(user, raw_unit):
             parameter="status",
             title=gettext("Processing queue by status"),
             eyebrow=gettext("Processing queue · all units"),
-            center=gettext("jobs"),
+            center=lambda total: npgettext("chart total", "job", "jobs", total),
             empty=gettext("No job in the processing queue."),
         )
         dead_jobs = counts.get(JobStatus.DEAD, 0)
