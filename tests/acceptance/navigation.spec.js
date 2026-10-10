@@ -278,11 +278,8 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
     await page.goto("/manage/management/compliance/findings/");
     await expectNoDocumentOverflow(page);
     await expect(page.locator(".module-navigation-secondary")).toHaveCount(0);
-    await expect(
-      page.locator(".module-navigation").getByRole("link", { name: "Findings", exact: true }),
-    ).toHaveCount(0);
     if (width === 390) {
-      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Compliance: Results");
+      await expect(page.locator(".module-navigation-mobile summary")).toHaveText("Compliance: Findings");
       await page.locator(".module-navigation-mobile summary").click();
       await expect(page.locator('.module-navigation-mobile [aria-current="page"]')).toHaveText("Findings");
     } else {

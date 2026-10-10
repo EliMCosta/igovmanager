@@ -26,10 +26,11 @@ test("a new LDAP login preserves sessions in other browsers", async ({ browser, 
   try {
     const firstPage = await first.newPage();
     const secondPage = await second.newPage();
+    // A reader with no tasks starts at the first overview it can read.
     await login(firstPage, "iris.leitora");
-    await expectManagementHome(firstPage);
+    await expectManagementHome(firstPage, { overview: "governance" });
     await login(secondPage, "iris.leitora");
-    await expectManagementHome(secondPage);
+    await expectManagementHome(secondPage, { overview: "governance" });
     await firstPage.goto("/manage/help/");
     await expect(firstPage.getByRole("heading", { name: "Help Center", exact: true })).toBeVisible();
   } finally {
@@ -115,10 +116,10 @@ for (const [username, target, heading] of directoryPersonas) {
     page,
   }) => {
     await login(page, username);
-    // The auditor reads across areas without working tasks, so it starts at an overview.
+    // The auditor and the reader work no tasks, so they start at the first overview they can read.
     await expectManagementHome(page, {
       settings: username === "ana.admin",
-      overview: username === "hugo.auditor" ? "governance" : "",
+      overview: ["hugo.auditor", "iris.leitora"].includes(username) ? "governance" : "",
     });
     const response = await page.goto(target);
     expect(response.status()).toBe(200);
