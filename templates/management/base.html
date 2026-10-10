@@ -176,7 +176,6 @@
         {% management_breadcrumbs %}
         {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}
-        {% analysis_notice %}
         {% if request.grc_journey %}
         <nav class="ui-alert ui-alert-info flex flex-wrap items-center gap-2" aria-label="{% translate 'Risk planning journey' %}">
           <span>{% blocktranslate with code=request.grc_journey.code %}Planning for risk {{ code }}{% endblocktranslate %}</span>

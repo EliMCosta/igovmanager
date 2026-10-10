@@ -4553,6 +4553,8 @@ a.panel:focus-visible {
 .analysis-selector > summary { cursor: pointer; padding: .35rem .6rem; border: 1px solid var(--gov-border); border-radius: .4rem; max-width: 26rem; }
 .analysis-selector > summary span { font-size: .75rem; margin-inline-end: .5rem; }
 .analysis-selector > summary strong { overflow-wrap: anywhere; font-size: .875rem; }
+.analysis-selector-flag { display: block; color: var(--gov-muted); font-size: var(--gov-text-xs); }
+.analysis-selector-panel .analysis-note { margin: 0; }
 .analysis-selector-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .4rem); z-index: var(--gov-z-popover); width: min(25rem, calc(100vw - 2rem)); display: grid; gap: .6rem; padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: var(--gov-shadow); }
 .analysis-selector-panel .ui-select { width: 100%; max-width: 100%; }
 .analysis-note { padding: .6rem .8rem; margin-block: 0 1rem; border-inline-start: 3px solid var(--gov-border); font-size: .875rem; }
@@ -4580,6 +4582,11 @@ a.panel:focus-visible {
 
 .task-metrics .metric-card.compact .metric-card-top > span {
   font-size: var(--gov-text-sm);
+}
+
+/* The strip keeps each label and count on one line, also on phones where compact cards stack the label. */
+.task-metrics .metric-card.compact > .metric-card-top {
+  flex: 1 1 auto;
 }
 
 .task-metrics .metric-card.compact > strong {

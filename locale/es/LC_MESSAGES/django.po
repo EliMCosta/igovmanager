@@ -54145,3 +54145,9 @@ msgid "of {value0} active project"
 msgid_plural "of {value0} active projects"
 msgstr[0] "de {value0} proyecto activo"
 msgstr[1] "de {value0} proyectos activos"
+
+msgid "Not applied on this page"
+msgstr "No se aplica en esta página"
+
+msgid "Record outside this scope"
+msgstr "Registro fuera de este alcance"

@@ -11,9 +11,11 @@
     <p class="page-header-description">{% translate "Personal responsibilities, task pools and synchronized platform tasks." %}</p>
   </div>
   <div class="page-header-actions">
+    <div data-action-menu="{% translate "More actions" %}">
     {% if can_create_task %}{% module_link "management:routine-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:routine-list' %}">{% translate "Routines" %}</a>{% endmodule_link %}{% endif %}
     {% if can_operate_flows %}<a class="ui-button ui-button-secondary" href="{% url 'management:flow-run-list' %}">{% translate "Flows" %}</a>{% endif %}
     {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:pool-policy-list' %}{% endscope_link %}">{% translate "Task pool policies" %}</a>{% endmodule_link %}{% endif %}
+    </div>
     {% if can_export %}{% translate "Export tasks" as export_label %}{% include "management/_export_menu.html" with resource="TASKS" label=export_label %}{% endif %}
     {% if can_create_task %}{% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:task-create' %}{% endscope_link %}">{% translate "New Task" %}</a>{% endmodule_link %}{% endif %}
   </div>

@@ -42,8 +42,9 @@ def scope_fields(context):
     return format_html_join("", '<input type="hidden" name="{}" value="{}">', parameters.items())
 
 
-@register.inclusion_tag("management/_analysis_notice.html", takes_context=True)
-def analysis_notice(context):
+@register.simple_tag(takes_context=True)
+def analysis_notice_state(context):
+    """Whether the analysis scope applies to this page: its policy and, for a record, if it lies outside."""
     request = context.get("request")
     if not request or not getattr(request, "analysis_scope", None):
         return {}

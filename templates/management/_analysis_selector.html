@@ -1,8 +1,11 @@
-{% load i18n %}
+{% load i18n analysis_scope %}
 {% if management_unit_scope.units %}
+{% analysis_notice_state as notice %}
+{# Where the scope does not apply, the selector says so instead of a notice above the page title. #}
 <details class="analysis-selector" data-analysis-selector>
-  <summary><span>{% translate "Analysis scope" %}</span><strong>{{ analysis.label }}</strong></summary>
+  <summary><span>{% translate "Analysis scope" %}</span><strong>{{ analysis.label }}</strong>{% if notice.policy == 'global' %}<small class="analysis-selector-flag">{% translate "Not applied on this page" %}</small>{% elif notice.policy == 'personal' %}<small class="analysis-selector-flag">{% translate "Personal view" %}</small>{% elif notice.outside %}<small class="analysis-selector-flag">{% translate "Record outside this scope" %}</small>{% endif %}</summary>
   <form class="analysis-selector-panel" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate 'Analysis scope' %}" data-analysis-form{% if analysis.policy == 'object' or analysis.policy == 'global' %} target="_blank" rel="noopener"{% endif %}>
+    {% include "management/_analysis_notice.html" with policy=notice.policy outside=notice.outside unit_url=notice.unit_url %}
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <div data-scope-search hidden>
