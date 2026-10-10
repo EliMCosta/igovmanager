@@ -1,8 +1,11 @@
 import io
+from datetime import date
 
 import pytest
+from django.conf import settings as django_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils.formats import date_format
 from PIL import Image
 
 from core.models import GovernanceSettings, Role
@@ -93,3 +96,12 @@ def test_without_a_logo_the_shells_show_the_name_initial(client, user_factory):
     assert '<span class="brand-mark" aria-hidden="true">C</span>' in page
     assert "<strong>City of Example</strong>" in page
     assert client.get(reverse("organization-logo")).status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en-gb")
+def test_british_english_is_offered_with_day_first_dates(client, user_factory):
+    assert ("en-gb", "English (United Kingdom)") in django_settings.LANGUAGES
+    assert date_format(date(2026, 9, 30), "SHORT_DATE_FORMAT") == "30/09/2026"
+    client.force_login(user_factory())
+    assert client.get(reverse("management:organization"))["Content-Language"] == "en-gb"

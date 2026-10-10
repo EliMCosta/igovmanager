@@ -1,0 +1,10 @@
+# British English registers the language so dates, times and numbers follow the en_GB formats
+# (day first). Messages stay in the English source text, so this catalog needs no entries.
+msgid ""
+msgstr ""
+"Project-Id-Version: GovTIC\n"
+"Language: en_GB\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
