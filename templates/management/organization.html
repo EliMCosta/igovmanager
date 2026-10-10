@@ -67,7 +67,7 @@
       {% for body in bodies %}
       <div class="version-row">
         <div class="flex justify-between gap-4">
-          <strong>{{ body.code }} · {{ body.name }}</strong>{% if body.can_edit %}{% module_link "management:governance-body-edit" %}<a href="{% scope_link %}{% url 'management:governance-body-edit' body.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
+          <strong>{{ body.code }} · {{ body.display_name }}</strong>{% if body.can_edit %}{% module_link "management:governance-body-edit" %}<a href="{% scope_link %}{% url 'management:governance-body-edit' body.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}
         </div>
         <span>{{ body.unit|default:_("Organizational Scope") }} · {% if body.active %}{% translate "Active" %}{% else %}{% translate "Inactive" %}{% endif %}</span>
         <p class="mb-2">{{ body.mandate }}</p>

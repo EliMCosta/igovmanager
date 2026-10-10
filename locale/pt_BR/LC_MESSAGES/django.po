@@ -53759,3 +53759,12 @@ msgstr "Quem envia não registra o retorno, para que uma segunda pessoa confira 
 
 msgid "Another risk manager records the return when it arrives."
 msgstr "Outro gestor de riscos registra o retorno quando ele chegar."
+
+msgid "Change Advisory Board"
+msgstr "Comitê Consultivo de Mudanças"
+
+msgid "Executive management"
+msgstr "Alta administração"
+
+msgid "ICT Governance Committee"
+msgstr "Comitê de Governança de TIC"

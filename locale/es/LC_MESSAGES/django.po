@@ -10279,7 +10279,7 @@ msgid "Compliance and performance"
 msgstr "Cumplimiento y desempeño"
 
 msgid "Organizational IT Risk Management Program"
-msgstr "Programa de gestión del riesgo institucional de la TI"
+msgstr "Programa organizacional de gestión de riesgos de TI"
 
 msgid "Risk management program"
 msgstr "Programa de gestión de riesgos"
@@ -54169,3 +54169,12 @@ msgstr "Quien envía no registra la respuesta, para que una segunda persona veri
 
 msgid "Another risk manager records the return when it arrives."
 msgstr "Otro gestor de riesgos registra la respuesta cuando llegue."
+
+msgid "Change Advisory Board"
+msgstr "Comité Asesor de Cambios"
+
+msgid "Executive management"
+msgstr "Alta dirección"
+
+msgid "ICT Governance Committee"
+msgstr "Comité de Gobernanza de TIC"

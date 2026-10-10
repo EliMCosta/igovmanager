@@ -104,8 +104,17 @@ class GovernanceBody(TimeStampedUUIDModel):
         self.clean()
         super().save(*args, **kwargs)
 
+    @property
+    def display_name(self) -> str:
+        from core.localization import builtin_record_name
+
+        return builtin_record_name("governance_body", self.code, self.name) or self.name
+
     def __str__(self) -> str:
-        return f"{self.code} — {self.name}"
+        from core.localization import builtin_record_name
+
+        # A seeded body's code is an internal constant; its translated name says enough.
+        return builtin_record_name("governance_body", self.code, self.name) or f"{self.code} — {self.name}"
 
 
 class ObjectiveStatus(models.TextChoices):

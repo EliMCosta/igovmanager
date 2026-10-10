@@ -40,7 +40,9 @@ class RiskManagementProgram(TimeStampedUUIDModel):
     )
 
     def __str__(self):
-        return self.name
+        from core.localization import builtin_record_name
+
+        return builtin_record_name("risk_program", self.code, self.name) or self.name
 
     class Meta:
         verbose_name = gettext_lazy("Risk management program")

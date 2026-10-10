@@ -316,6 +316,27 @@ def reference_label(reference, *, translatable=False):
     return definition[1] if translatable else str(definition[1])
 
 
+# Records governance 0003 seeded in Portuguese; until an admin renames one, it reads in the user's language.
+BUILTIN_RECORD_NAMES = {
+    ("governance_body", "CAB"): ("Comitê Consultivo de Mudanças", _("Change Advisory Board")),
+    ("governance_body", "EXECUTIVE_MANAGEMENT"): ("Alta administração", _("Executive management")),
+    ("governance_body", "ICT_GOVERNANCE_COMMITTEE"): (
+        "Comitê de Governança de TIC",
+        _("ICT Governance Committee"),
+    ),
+    ("risk_program", "RISCOS-TI"): (
+        "Programa Institucional de Gestão de Riscos de TI",
+        _("Organizational IT Risk Management Program"),
+    ),
+}
+
+
+def builtin_record_name(kind, code, name):
+    """The translated name of an untouched seeded record, or None."""
+    definition = BUILTIN_RECORD_NAMES.get((kind, code))
+    return str(definition[1]) if definition and name == definition[0] else None
+
+
 def _choice_label(instance, field_name, lower=False):
     label = str(getattr(instance, f"get_{field_name}_display")())
     return label.lower() if lower else label

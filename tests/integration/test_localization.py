@@ -891,3 +891,18 @@ def test_role_names_match_across_role_list_and_role_choices(client, user_factory
     page = response.content.decode()
     assert "Fiscal de contrato" in page and "Gestor de orçamento e finanças" in page
     assert "Atribuições" in page
+
+
+def test_seeded_records_read_in_the_reader_language_until_renamed():
+    from governance.grc_models import RiskManagementProgram
+    from governance.models import GovernanceBody
+
+    seeded = GovernanceBody(code="EXECUTIVE_MANAGEMENT", name="Alta administração")
+    renamed = GovernanceBody(code="EXECUTIVE_MANAGEMENT", name="Executive board")
+    program = RiskManagementProgram(code="RISCOS-TI", name="Programa Institucional de Gestão de Riscos de TI")
+    with translation.override("en"):
+        assert str(seeded) == seeded.display_name == "Executive management"
+        assert str(renamed) == "EXECUTIVE_MANAGEMENT — Executive board"
+        assert str(program) == "Organizational IT Risk Management Program"
+    with translation.override("pt-br"):
+        assert str(seeded) == "Alta administração"

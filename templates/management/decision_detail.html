@@ -7,7 +7,7 @@
     <h1>{{ decision.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ decision.status|status_class }}">{{ decision.get_status_display }}</span>
-      <span class="ui-chip">{{ decision.decision_body.name }}</span>
+      <span class="ui-chip">{{ decision.decision_body.display_name }}</span>
     </div>
   </div>
   <div class="page-header-actions">{% audit_history_link decision %}
