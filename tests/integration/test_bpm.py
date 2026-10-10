@@ -667,3 +667,54 @@ def test_cycle_ui_hides_actions_without_participant_unit_permission(
     assert response.status_code == 200
     assert not response.context["can_edit"]
     assert response.context["actions"] == []
+
+
+def test_second_task_referral_creates_another_delivery(actors, process, client):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    client.force_login(author)
+    url = reverse("management:bpm-referral", args=[cycle.pk, "task"])
+    for reason in ("First task", "Second task"):
+        key = client.get(url).context["form"].fields["referral_key"].initial
+        response = client.post(
+            url, {"mode": "create", "reason": reason, "required": "on", "referral_key": key}
+        )
+        assert response.status_code == 302
+    tasks = m.ProcessDelivery.objects.filter(cycle=cycle, kind="task").exclude(task=None)
+    assert sorted(tasks.values_list("reason", flat=True)) == ["First task", "Second task"]
+    assert len({row.task_id for row in tasks}) == 2
+
+
+def test_refer_rejects_a_request_for_an_already_routed_delivery(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    first = bpm.refer(author, cycle, kind="task", reason="First", create=True)
+    with pytest.raises(ValidationError):
+        bpm.refer(author, cycle, kind="task", reason="Second", create=True, key=first.key)
+    # Linking the same destination again stays idempotent.
+    assert bpm.refer(author, cycle, kind="task", reason="First", target=first.task).task_id == first.task_id
+
+
+def test_followup_button_points_to_the_existing_followup(actors, process, client):
+    cycle, _ = designed(actors, process)
+    followup = bpm.start(
+        actors[0],
+        process,
+        title=cycle.title,
+        problem="Again",
+        expected_outcome=cycle.expected_outcome,
+        due_date=cycle.due_date,
+        previous=cycle,
+    )
+    client.force_login(actors[0])
+    response = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+    assert not response.context["can_followup"] and response.context["followup"] == followup
+    start_url = reverse("management:bpm-start", args=[process.pk]) + f"?previous={cycle.pk}"
+    assert (
+        client.get(start_url)["Location"]
+        .split("?")[0]
+        .endswith(reverse("management:bpm-cycle", args=[followup.pk]))
+    )

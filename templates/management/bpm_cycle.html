@@ -66,7 +66,7 @@
     {% endif %}
   </div>
   <div>
-    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}
+    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}
   </div>
 </div>
 {% empty %}
@@ -129,7 +129,9 @@
   <p>{{ cycle.verification }}</p>
 </section>
 {% endif %}
-{% if can_followup and can_edit %}
+{% if followup %}
+<p class="my-4"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-cycle' followup.pk %}{% endscope_link %}">{% translate "Open follow-up cycle" %}</a></p>
+{% elif can_followup and can_edit %}
 <p class="my-4">
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-start' cycle.process_id %}?previous={{ cycle.pk }}{% endscope_link %}">{% translate "Start follow-up with current baseline" %}</a>
 </p>

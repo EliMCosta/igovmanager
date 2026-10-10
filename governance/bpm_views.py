@@ -175,6 +175,9 @@ def start(request, pk):
         if request.GET.get("previous")
         else None
     )
+    if previous and (followup := bpm.visible(request.user).filter(previous_cycle=previous).first()):
+        messages.info(request, _("This cycle already has a follow-up."))
+        return redirect(cycle_url(followup))
     source = None
     if request.GET.get("project"):
         source = get_object_or_404(
@@ -371,6 +374,7 @@ def detail(request, pk):
         else:
             messages.success(request, _("Process cycle updated."))
             return redirect(cycle_url(cycle))
+    followup = bpm.visible(request.user).filter(previous_cycle=cycle).first()
     rows = []
     for row in cycle.deliveries.select_related(*bpm.BPM_TARGETS):
         allowed = (
@@ -448,8 +452,13 @@ def detail(request, pk):
             "actions": actions,
             "issues": bpm.readiness(cycle) if cycle.state == "IMPLEMENT" else [],
             "can_edit": can_cycle_action(request.user, cycle, "update"),
-            "can_followup": cycle.state in {"CLOSED", "CANCELLED"}
-            or (cycle.state == "IMPLEMENT" and bpm.latest_baseline(cycle.process).pk != cycle.baseline_id),
+            "followup": followup,
+            "can_followup": followup is None
+            and (
+                cycle.state in {"CLOSED", "CANCELLED"}
+                or (cycle.state == "IMPLEMENT" and bpm.latest_baseline(cycle.process).pk != cycle.baseline_id)
+            ),
+            "can_route": cycle.state in {"ANALYZE", "DESIGN", "IMPLEMENT"},
             "designing": cycle.state in {"ANALYZE", "DESIGN"},
             "kinds": {
                 kind: label
@@ -499,7 +508,10 @@ def referral(request, pk, kind):
         "referral_key": forms.CharField(
             widget=forms.HiddenInput,
             required=False,
-            initial=f"{kind}:{uuid4()}" if request.GET.get("new") else f"{kind}:primary",
+            initial=f"{kind}:{uuid4()}"
+            if request.GET.get("new")
+            or cycle.deliveries.filter(key=f"{kind}:primary").exclude(**{kind: None}).exists()
+            else f"{kind}:primary",
         ),
     }
     if kind in {"task", "project", "change", "stage", "transition", "handover", "improvement"}:

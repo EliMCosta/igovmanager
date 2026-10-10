@@ -54595,3 +54595,12 @@ msgstr "Procesos de GovTIC"
 
 msgid "Available to all units. Defined by GovTIC; read only."
 msgstr "Disponibles para todas las unidades. Definidos por GovTIC; solo lectura."
+
+msgid "This delivery already has a destination. Add another delivery instead."
+msgstr "Esta entrega ya tiene un destino. Añada otra entrega."
+
+msgid "Open follow-up cycle"
+msgstr "Abrir ciclo de seguimiento"
+
+msgid "This cycle already has a follow-up."
+msgstr "Este ciclo ya tiene un seguimiento."

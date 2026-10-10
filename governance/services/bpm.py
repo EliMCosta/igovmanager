@@ -501,6 +501,11 @@ def refer(
     if row and row.kind != kind:
         raise ValidationError(_("Preserve the referral destination type."))
     if row and row.target:
+        # A replay of the same request stays idempotent; a different request needs its own delivery.
+        if (target is None and not (create and reason == row.reason)) or (
+            target is not None and target.pk != row.target.pk
+        ):
+            raise ValidationError(_("This delivery already has a destination. Add another delivery instead."))
         if readiness_area != row.readiness_area:
             raise ValidationError(
                 _("Preserve the referral readiness area. Create a new delivery requirement instead.")
