@@ -1,2 +1,2 @@
 {% load i18n %}
-<button type="button" class="ui-button ui-button-quiet ui-button-small align-baseline text-muted" data-ui-tooltip title="{{ text }}" aria-label="{% blocktranslate with value0=label value1=text %}Help for {{ value0 }}: {{ value1 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="help" label=_("Help") %}</button>
+<button type="button" class="ui-button ui-button-quiet ui-button-small align-baseline text-muted" data-ui-tooltip="help" title="{{ text }}" aria-label="{% blocktranslate with value0=label value1=text %}Help for {{ value0 }}: {{ value1 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="help" label=_("Help") %}</button>

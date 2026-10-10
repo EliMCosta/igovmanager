@@ -49,7 +49,8 @@
       tip.addEventListener('mouseenter', () => clearTimeout(record.hideTimer), { signal: controller.signal });
       tip.addEventListener('mouseleave', leave, { signal: controller.signal });
       trigger.addEventListener('blur', hide, { signal: controller.signal });
-      trigger.addEventListener('click', hide, { signal: controller.signal });
+      // A help button does nothing else, so its click (the only gesture on touch screens) opens the tip.
+      trigger.addEventListener('click', trigger.dataset.uiTooltip === 'help' ? show : hide, { signal: controller.signal });
       tips.set(trigger, record);
     });
   }
