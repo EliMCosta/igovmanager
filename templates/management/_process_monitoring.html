@@ -13,10 +13,10 @@
   <p class="text-danger">{% translate "Process review overdue" %}: {{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% if can_edit %} · <a href="{% scope_link %}{% url 'management:process-edit' process.pk %}#id_last_review{% endscope_link %}">{% translate "Review process information" %}</a>{% endif %}
   </p>
   {% endif %}
-  {% if execution_monitoring_key %}
+  {% for workflow in supporting_workflows %}{% if workflow.can_monitor %}
   <p>
-    <a href="{% scope_link %}{% url 'management:process-monitoring-detail' execution_monitoring_key %}{% endscope_link %}">{% translate "Observed executions of the platform workflow" %}</a> · {% translate "operational figures, queues and evidence, calculated automatically" %}</p>
-  {% endif %}
+    <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Observed executions of the platform workflow" %}: {{ workflow.name }}</a> · {% translate "operational figures, queues and evidence, calculated automatically" %}</p>
+  {% endif %}{% endfor %}
   <p class="text-muted">{% translate "Measurement freshness follows the indicator frequency from the last approved period end; on-demand indicators have no automatic deadline." %}</p>
   {% for row in monitoring_rows %}
   <section class="process-monitoring-item" aria-labelledby="indicator-{{ row.indicator.pk }}">

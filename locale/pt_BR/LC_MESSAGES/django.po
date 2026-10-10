@@ -54345,3 +54345,15 @@ msgstr "Em aberto ao fim de %(when)s"
 #, python-format
 msgid "Showing the default period, %(start)s to %(end)s."
 msgstr "Exibindo o período padrão, %(start)s a %(end)s."
+
+msgid "Operational source moved to this workflow."
+msgstr "Fonte operacional movida para este fluxo."
+
+msgid "This indicator is prepared from another workflow; change it there."
+msgstr "Este indicador é preparado a partir de outro fluxo; altere-o lá."
+
+msgid "Prepared from another workflow"
+msgstr "Preparado a partir de outro fluxo"
+
+msgid "not observed automatically"
+msgstr "não observado automaticamente"

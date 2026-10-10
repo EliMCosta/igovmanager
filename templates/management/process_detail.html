@@ -111,7 +111,7 @@
   <p>{% translate "These workflows support this organizational process. Operations follow the rules configured in each module." %}</p>
   <ul>
     {% for workflow in supporting_workflows %}
-    <li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.code }} · {{ workflow.name }}</a>{% if workflow.can_monitor %} · <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Execution monitoring" %}</a>{% endif %}</li>
+    <li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.code }} · {{ workflow.name }}</a>{% if workflow.can_monitor %} · <a href="{% scope_link %}{% url 'management:process-monitoring-detail' workflow.key %}{% endscope_link %}">{% translate "Execution monitoring" %}</a>{% endif %}{% if not workflow.instrumented %} · {% translate "not observed automatically" %}{% endif %}</li>
     {% empty %}<li>{% translate "No GovTIC workflow linked. This process can be performed outside the platform." %}</li>{% endfor %}
   </ul>
 </section>

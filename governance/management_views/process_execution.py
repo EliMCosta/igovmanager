@@ -161,7 +161,10 @@ def _institutional(request, key):
     rows = []
     for indicator in indicators:
         source = getattr(indicator, "operational_source", None)
-        if source and (source.workflow_key or indicator.process.reference_key) != key:
+        other_workflow = ""
+        if source and (effective := source.workflow_key or indicator.process.reference_key) != key:
+            entry = reference.get(effective)
+            other_workflow = reference.localized(entry)["name"] if entry else effective
             source = None
         approved = list(
             IndicatorMeasurement.objects.filter(indicator=indicator, state=MeasurementState.APPROVED)
@@ -177,6 +180,7 @@ def _institutional(request, key):
             {
                 "indicator": indicator,
                 "source": source,
+                "other_workflow": other_workflow,
                 "approved": approved,
                 "check": check,
                 "can_measure": source is not None
@@ -185,6 +189,10 @@ def _institutional(request, key):
                     CapabilityCode.INDICATORS_MANAGE,
                     "create",
                     unit_id=str(indicator.unit_id or ""),
+                )
+                and any(
+                    has_action_capability(request.user, role, "read", unit_id=str(indicator.process.unit_id))
+                    for role in monitoring.BY_PROCESS[key].roles
                 ),
                 "can_link": has_action_capability(
                     request.user,
@@ -474,16 +482,28 @@ def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
     indicator = _indicator_for_action(request, key, "update")
     measure = request.POST.get("measure", "")
+    existing = getattr(indicator, "operational_source", None)
+    effective = existing and (existing.workflow_key or indicator.process.reference_key)
     if measure == "":
-        IndicatorOperationalSource.objects.filter(indicator=indicator, workflow_key=key).delete()
-        messages.success(request, gettext("The indicator is no longer prepared from observed executions."))
+        if effective == key:
+            existing.delete()
+            messages.success(
+                request, gettext("The indicator is no longer prepared from observed executions.")
+            )
+        elif existing:
+            messages.info(
+                request, gettext("This indicator is prepared from another workflow; change it there.")
+            )
     elif measure in OperationalMeasure.values:
         IndicatorOperationalSource.objects.update_or_create(
             indicator=indicator,
             defaults={"measure": measure, "workflow_key": key, "created_by": request.user},
         )
         messages.success(
-            request, gettext("Operational source saved. Approved measurements keep their own formula.")
+            request,
+            gettext("Operational source moved to this workflow.")
+            if effective and effective != key
+            else gettext("Operational source saved. Approved measurements keep their own formula."),
         )
     return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
 
@@ -504,8 +524,13 @@ def measurement_prepare(request: HttpRequest, key: str) -> HttpResponse:
         monitoring.prepare_measurement(
             indicator, request.user, form.cleaned_data["start"], form.cleaned_data["end"]
         )
-    except ValidationError as exc:
-        messages.error(request, "; ".join(exc.messages))
+    except (ValidationError, PermissionDenied) as exc:
+        messages.error(
+            request,
+            "; ".join(exc.messages)
+            if isinstance(exc, ValidationError)
+            else str(exc) or gettext("You cannot read the executions this measurement is based on."),
+        )
         return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
     messages.success(
         request,

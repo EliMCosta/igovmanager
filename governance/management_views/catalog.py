@@ -516,16 +516,18 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     readable_workflows = process_execution.readable_processes(request.user)
     supporting_workflows = [
-        {**row, "can_monitor": row["key"] in readable_workflows} for row in workflow_documents(process)
+        {
+            **row,
+            "can_monitor": row["key"] in readable_workflows,
+            "instrumented": row["key"] in process_execution.BY_PROCESS,
+        }
+        for row in workflow_documents(process)
     ]
     return render(
         request,
         "management/process_detail.html",
         {
             **process_monitoring.workspace(request.user, process),
-            "execution_monitoring_key": process.reference_key
-            if process.reference_key in process_execution.readable_processes(request.user)
-            else "",
             **(
                 document_context(process.reference_snapshot, request, process)
                 if process.reference_key

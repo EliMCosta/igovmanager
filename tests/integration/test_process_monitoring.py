@@ -271,3 +271,85 @@ def test_value_stream_creation_context_and_priority_catalog(context, client):
     )
     response = client.get(reverse("management:process-list"), {"focus": "priority", "lifecycle": ""})
     assert list(response.context["page"]) == [process]
+
+
+def _linked(context, source_key="guiding-documents"):
+    author, _, process, indicator = context
+    process.workflow_keys = ["guiding-documents", "strategic-plan"]
+    process.save()
+    return m.IndicatorOperationalSource.objects.create(
+        indicator=indicator, measure="CYCLE_MEDIAN", workflow_key=source_key, created_by=author
+    )
+
+
+def test_source_of_another_workflow_is_shown_and_not_silently_removed(context, client):
+    author, _, _, indicator = context
+    _linked(context)
+    client.force_login(author)
+    row = client.get(reverse("management:process-monitoring-detail", args=["strategic-plan"])).context[
+        "institutional"
+    ][0]
+    assert row["other_workflow"] and row["source"] is None
+    client.post(
+        reverse("management:process-monitoring-indicator-source", args=["strategic-plan"]),
+        {"indicator": indicator.pk, "measure": ""},
+    )
+    assert m.IndicatorOperationalSource.objects.filter(indicator=indicator, workflow_key="guiding-documents")
+
+
+def test_choosing_a_measure_moves_the_source_to_this_workflow(context, client):
+    author, _, _, indicator = context
+    _linked(context)
+    client.force_login(author)
+    response = client.post(
+        reverse("management:process-monitoring-indicator-source", args=["strategic-plan"]),
+        {"indicator": indicator.pk, "measure": "CYCLE_MEDIAN"},
+        follow=True,
+    )
+    assert m.IndicatorOperationalSource.objects.get(indicator=indicator).workflow_key == "strategic-plan"
+    from django.utils.translation import gettext
+
+    assert gettext("Operational source moved to this workflow.") in [
+        str(x) for x in response.context["messages"]
+    ]
+
+
+def test_measurement_preparation_without_execution_access_ends_on_a_message(
+    context, client, user_factory, unit, other_unit
+):
+    _, _, _, indicator = context
+    _linked(context, "strategic-plan")
+    manage = AccessRole.objects.create(code="IND_ONLY", name="Indicators only")
+    manage.capabilities.add(*Capability.objects.exclude(code__startswith="governance.planning"))
+    planning = AccessRole.objects.create(code="PLAN_ELSEWHERE", name="Planning elsewhere")
+    planning.capabilities.add(*Capability.objects.filter(code__startswith="governance.planning"))
+    user = user_factory(role=None)
+    RoleAssignment.objects.create(user=user, role=manage, unit=unit)
+    RoleAssignment.objects.create(user=user, role=planning, unit=other_unit)
+    client.force_login(user)
+    page = client.get(reverse("management:process-monitoring-detail", args=["strategic-plan"]))
+    assert page.status_code == 200
+    assert page.context["institutional"][0]["can_measure"] is False
+    response = client.post(
+        reverse("management:process-monitoring-measurement-prepare", args=["strategic-plan"]),
+        {"indicator": indicator.pk, "start": "2026-01-01", "end": "2026-01-31"},
+        follow=True,
+    )
+    assert response.status_code == 200
+    assert list(response.context["messages"])
+
+
+def test_process_page_offers_monitoring_for_supporting_workflows(context, client):
+    author, _, process, _ = context
+    process.workflow_keys = ["guiding-documents", "needs-inventory"]
+    process.save()
+    client.force_login(author)
+    html = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    assert reverse("management:process-monitoring-detail", args=["guiding-documents"]) in html
+    rows = {
+        r["key"]: r
+        for r in client.get(reverse("management:process-detail", args=[process.pk])).context[
+            "supporting_workflows"
+        ]
+    }
+    assert rows["guiding-documents"]["instrumented"] and not rows["needs-inventory"]["instrumented"]
