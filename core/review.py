@@ -20,6 +20,7 @@ from core.models import (
     Role,
     notification_category,
 )
+from core.people import people
 from core.permissions import action_capability_candidates, has_action_capability
 
 
@@ -28,7 +29,7 @@ def _unit_scope(unit_id) -> str:
 
 
 def reviewer_queryset(
-    *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = ()
+    *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = (), include: Iterable = ()
 ) -> QuerySet:
     capability_values = list(
         dict.fromkeys(
@@ -54,7 +55,8 @@ def reviewer_queryset(
         .distinct()
         .order_by("first_name", "last_name", "username")
     )
-    return queryset
+    # ``include``: the record's current reviewer stays offered even when it is a technical account.
+    return people(queryset, include)
 
 
 def validate_reviewer(

@@ -42,6 +42,7 @@ from core.models import (
     CapabilityCode,
     OrganizationUnit,
     RoleAssignment,
+    UserIdentity,
 )
 from core.permissions import action_capability_candidates
 from governance.models import (
@@ -213,6 +214,7 @@ def _ensure_seed_operator():
         if hasattr(operator, "updated_at")
         else ["first_name", "last_name", "email", "is_active", "is_staff", "is_superuser", "password"]
     )
+    UserIdentity.objects.update_or_create(user=operator, defaults={"technical_account": True})
     role, _ = AccessRole.objects.update_or_create(
         code=SEED_OPERATOR_ROLE,
         defaults={

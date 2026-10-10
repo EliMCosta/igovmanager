@@ -188,7 +188,9 @@ def _bootstrap_operator() -> None:
     user.is_superuser = False
     user.set_password(_password("ACCEPTANCE_ADMIN_PASSWORD"))
     user.save()
-    UserIdentity.objects.update_or_create(user=user, defaults={"source": UserIdentitySource.REFERENCE})
+    UserIdentity.objects.update_or_create(
+        user=user, defaults={"source": UserIdentitySource.REFERENCE, "technical_account": True}
+    )
     role, _ = AccessRole.objects.update_or_create(
         code="ACCEPTANCE_OPERATOR",
         defaults={"name": "Acceptance workflow operator", "active": True, "protected": False},
@@ -219,6 +221,10 @@ def _bootstrap_contingency_admin() -> None:
     )
     try:
         call_command("bootstrap_admin", reset_mfa=renew)
+        UserIdentity.objects.update_or_create(
+            user=get_user_model().objects.get(username=os.environ["LOCAL_ADMIN_USERNAME"]),
+            defaults={"technical_account": True},
+        )
     finally:
         if previous_username is None:
             os.environ.pop("LOCAL_ADMIN_USERNAME", None)

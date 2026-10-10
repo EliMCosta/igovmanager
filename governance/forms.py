@@ -36,6 +36,7 @@ from core.models import (
     SegregationRule,
     UserIdentity,
 )
+from core.people import people
 from core.permissions import missing_read_capabilities
 from core.semver_forms import configure_version_form
 from core.widgets import PrivateFileInput
@@ -792,8 +793,9 @@ class StyledModelForm(forms.ModelForm):
             elif model is OrganizationUnit:
                 field.queryset = field.queryset.filter(Q(active=True) | Q(pk=current_id))
             elif model is get_user_model():
-                field.queryset = field.queryset.filter(
-                    Q(is_active=True, is_superuser=False) | Q(pk=current_id)
+                field.queryset = people(
+                    field.queryset.filter(Q(is_active=True, is_superuser=False) | Q(pk=current_id)),
+                    [current_id],
                 ).order_by("first_name", "last_name", "username")
                 field.label_from_instance = picker_label
             if model in (OrganizationUnit, get_user_model()) and not isinstance(
@@ -1160,12 +1162,18 @@ class ResponsibleForm(StyledModelForm):
         required=False,
         widget=forms.TextInput(attrs={"class": "ui-input"}),
     )
+    technical_account = forms.BooleanField(
+        label=UserIdentity._meta.get_field("technical_account").verbose_name,
+        help_text=UserIdentity._meta.get_field("technical_account").help_text,
+        required=False,
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         identity = getattr(self.instance, "identity_metadata", None) if self.instance.pk else None
         if identity:
             self.fields["registration"].initial = identity.registration
+            self.fields["technical_account"].initial = identity.technical_account
         if identity and identity.source == "LDAP":
             for name in ("username", "first_name", "last_name", "email"):
                 self.fields[name].disabled = True
@@ -1184,9 +1192,15 @@ class ResponsibleForm(StyledModelForm):
         if commit:
             user.save()
             identity, _created = UserIdentity.objects.get_or_create(user=user)
-            if identity.registration != self.cleaned_data["registration"]:
-                identity.registration = self.cleaned_data["registration"]
-                identity.save(update_fields=["registration", "updated_at"])
+            changed = [
+                name
+                for name in ("registration", "technical_account")
+                if getattr(identity, name) != self.cleaned_data[name]
+            ]
+            for name in changed:
+                setattr(identity, name, self.cleaned_data[name])
+            if changed:
+                identity.save(update_fields=[*changed, "updated_at"])
         return user
 
 
@@ -2089,9 +2103,9 @@ class GuidingDocumentForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["owner"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
-        )
+        self.fields["owner"].queryset = people(
+            get_user_model().objects.filter(is_active=True), [self.instance.owner_id]
+        ).order_by("first_name", "last_name", "username")
 
     def clean(self):
         data = super().clean()
@@ -2527,8 +2541,9 @@ class GovernanceRiskForm(StyledModelForm):
             selected = None
         # Before a unit is chosen, include eligible unit-scoped owners so a new
         # local risk can be entered. Bound forms validate the selected unit.
-        self.fields["owner"].queryset = eligible_risk_owners(
-            selected, any_unit=not self.is_bound and not selected
+        self.fields["owner"].queryset = people(
+            eligible_risk_owners(selected, any_unit=not self.is_bound and not selected),
+            [self.instance.owner_id],
         )
 
         # UUID PKs are pre-populated on unsaved instances; only load state for saved risks.

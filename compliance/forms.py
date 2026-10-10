@@ -48,6 +48,7 @@ from compliance.permissions import can_execute_program, can_review_program
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
 from core.forms import picker_label
 from core.models import CapabilityCode, OrganizationUnit
+from core.people import people
 from core.permissions import authorized_queryset
 from core.review import reviewer_queryset
 from governance.models import (
@@ -60,9 +61,11 @@ from governance.models import (
 from work.permissions import eligible_users
 
 
-def _active_users_for_program(program, capability, action="read", *, inherit=True):
+def _active_users_for_program(program, capability, action="read", *, inherit=True, include=()):
     """People the model's clean() accepts as responsible in the program unit."""
-    return eligible_users({program.unit_id}, capability=capability, action=action, inherit=inherit)
+    return eligible_users(
+        {program.unit_id}, capability=capability, action=action, inherit=inherit, include=include
+    )
 
 
 def _change(instance) -> str:
@@ -153,8 +156,9 @@ class ComplianceStyledForm(forms.ModelForm):
             if isinstance(field, (forms.ModelChoiceField, forms.ModelMultipleChoiceField)):
                 current_id = getattr(self.instance, f"{name}_id", None) if self.instance else None
                 if field.queryset.model is get_user_model():
-                    field.queryset = field.queryset.filter(
-                        Q(is_active=True, is_superuser=False) | Q(pk=current_id)
+                    field.queryset = people(
+                        field.queryset.filter(Q(is_active=True, is_superuser=False) | Q(pk=current_id)),
+                        [current_id],
                     ).order_by("first_name", "last_name", "username")
                     field.label_from_instance = picker_label
                 elif field.queryset.model is OrganizationUnit:
@@ -371,6 +375,7 @@ class ProgramControlForm(ComplianceStyledForm):
             self.instance.baseline.program,
             CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             _change(self.instance),
+            include=[self.instance.owner_id],
         )
         if unit_id:
             for field in ("products", "applications", "configuration_items"):
@@ -525,7 +530,8 @@ class CampaignForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         self.program = program
         self.fields["reviewer"].queryset = reviewer_queryset(
-            roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id if program else None
+            roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
+            unit_id=program.unit_id if program else None,
         ).order_by("username")
         if program and program.current_baseline:
             release = program.current_baseline.release
@@ -884,7 +890,10 @@ class FindingForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         if program:
             self.fields["owner"].queryset = _active_users_for_program(
-                program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, _change(self.instance)
+                program,
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                _change(self.instance),
+                include=[self.instance.owner_id],
             )
         if self.instance.assessment_id:
             self.fields.pop("response_due_date")
@@ -1013,7 +1022,10 @@ class ExternalAuditDiligenceForm(ComplianceStyledForm):
         self.fields["response_due_date"].label = gettext("Time limit for reply")
         self.fields["owner"].label = gettext("First-line owner")
         self.fields["owner"].queryset = _active_users_for_program(
-            engagement.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "update"
+            engagement.program,
+            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            "update",
+            include=[self.instance.owner_id],
         )
 
 
@@ -1100,7 +1112,10 @@ class ExternalFindingForm(ComplianceStyledForm):
         self.fields["description"].label = gettext("Original finding text")
         self.fields["recommendation"].label = gettext("Audit recommendation")
         self.fields["owner"].queryset = _active_users_for_program(
-            report.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, _change(self.instance)
+            report.program,
+            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            _change(self.instance),
+            include=[self.instance.owner_id],
         )
         self.fields["response_due_date"].label = gettext("Time limit for reply")
         self.fields["response_due_date"].initial = report.response_due_date
@@ -1126,7 +1141,10 @@ class FindingActionForm(ComplianceStyledForm):
         super().__init__(*args, **kwargs)
         if finding:
             self.fields["owner"].queryset = _active_users_for_program(
-                finding.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, _change(self.instance)
+                finding.program,
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                _change(self.instance),
+                include=[self.instance.owner_id],
             )
         self.fields["due_date"].label = gettext("Deadline for action")
 

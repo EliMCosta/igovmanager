@@ -53650,3 +53650,9 @@ msgstr "O fim do período é anterior ao início."
 
 msgid "The reference date cannot be in the future."
 msgstr "A data-base não pode ser futura."
+
+msgid "Technical account"
+msgstr "Conta técnica"
+
+msgid "Hidden from people pickers and requests; for integrations, seed and contingency accounts."
+msgstr "Oculta dos seletores de pessoas e dos pedidos; para contas de integração, carga de dados e contingência."

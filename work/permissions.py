@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, Subquery
 
 from core.models import CapabilityCode, Role, RoleAssignment
+from core.people import people
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
@@ -344,11 +345,13 @@ def eligible_users(unit_ids=None, *, capability=None, action="read", include=(),
             role__capabilities__code__in=action_capability_candidates(capability, action)
         ).exclude(role_id=Role.ADMIN)
     include = [pk for pk in include if pk]
-    return (
-        get_user_model()
-        .objects.filter(Q(is_active=True, pk__in=Subquery(assignments.values("user_id"))) | Q(pk__in=include))
-        .order_by("first_name", "last_name", "username")
-    )
+    # Technical accounts are never offered, except the ``include`` people (a record's current value).
+    return people(
+        get_user_model().objects.filter(
+            Q(is_active=True, pk__in=Subquery(assignments.values("user_id"))) | Q(pk__in=include)
+        ),
+        include,
+    ).order_by("first_name", "last_name", "username")
 
 
 def task_assignee_queryset(task: Task):

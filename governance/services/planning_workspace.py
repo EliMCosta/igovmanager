@@ -258,6 +258,7 @@ def managers(user, cycle, action="update"):
 
 
 def recorders(user, cycle, body):
+    from core.people import people
     from work.permissions import eligible_users
 
     result = []
@@ -267,7 +268,7 @@ def recorders(user, cycle, body):
             planning_access.cycle_unit_ids(cycle), capability=CapabilityCode.PLANNING_MANAGE
         )
     else:
-        candidates = (
+        candidates = people(
             get_user_model()
             .objects.filter(is_active=True)
             .filter(Q(pk__in=body.members.values("pk")) | Q(pk=body.chair_id))

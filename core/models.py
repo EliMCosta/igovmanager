@@ -977,6 +977,13 @@ class UserIdentity(TimeStampedUUIDModel):
     registration = models.CharField(
         max_length=32, blank=True, verbose_name=gettext_lazy("Registration number")
     )
+    technical_account = models.BooleanField(
+        default=False,
+        verbose_name=gettext_lazy("Technical account"),
+        help_text=gettext_lazy(
+            "Hidden from people pickers and requests; for integrations, seed and contingency accounts."
+        ),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("User identity")
