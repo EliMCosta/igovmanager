@@ -18,8 +18,8 @@
       {% module_link compliance_dashboard.urls.coverage %}<a class="metric-value-link"
           href="{% scope_link %}{{ compliance_dashboard.urls.coverage }}{% endscope_link %}"
           aria-label="{% blocktranslate with value0=compliance_dashboard.coverage %}View the controls providing approved coverage of {{ value0 }} percent{% endblocktranslate %}">{{ compliance_dashboard.coverage }}%</a>{% endmodule_link %}<small>{% module_link compliance_dashboard.urls.coverage %}<a href="{% scope_link %}{{ compliance_dashboard.urls.coverage }}{% endscope_link %}"
-          aria-label="{% blocktranslate with value0=compliance_dashboard.approved_count %}View the {{ value0 }} assessed controls{% endblocktranslate %}">{{ compliance_dashboard.approved_count }} {% translate "evaluated" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}"
-          aria-label="{% blocktranslate with value0=compliance_dashboard.assessment_count %}View all {{ value0 }} controls{% endblocktranslate %}">{{ compliance_dashboard.assessment_count }} {% translate "controls" %}</a>{% endmodule_link %}</small>
+          aria-label="{% blocktranslate count count=compliance_dashboard.approved_count %}View the {{ count }} assessed control{% plural %}View the {{ count }} assessed controls{% endblocktranslate %}">{{ compliance_dashboard.approved_count }} {% translate "assessed" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link compliance_dashboard.urls.controls %}<a href="{% scope_link %}{{ compliance_dashboard.urls.controls }}{% endscope_link %}"
+          aria-label="{% blocktranslate count count=compliance_dashboard.assessment_count %}View the {{ count }} control{% plural %}View all {{ count }} controls{% endblocktranslate %}">{% blocktranslate count count=compliance_dashboard.assessment_count %}{{ count }} control{% plural %}{{ count }} controls{% endblocktranslate %}</a>{% endmodule_link %}</small>
     </article>
   </div>
 {% endif %}

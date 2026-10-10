@@ -10,7 +10,7 @@ from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext, ngettext_lazy, pgettext, pgettext_lazy
 
 from core.issues import Issue
 from core.localization import format_money
@@ -174,13 +174,21 @@ def schedule_renewal_alerts() -> dict:
                 key=dedup_key,
                 title=(
                     format_lazy(
-                        gettext_lazy("Contract {value0} expired {value1} days ago"),
+                        ngettext_lazy(
+                            "Contract {value0} expired {value1} day ago",
+                            "Contract {value0} expired {value1} days ago",
+                            abs(days),
+                        ),
                         value0=contract.display_number,
                         value1=abs(days),
                     )
                     if days < 0
                     else format_lazy(
-                        gettext_lazy("Contract {value0} expires in {value1} days"),
+                        ngettext_lazy(
+                            "Contract {value0} expires in {value1} day",
+                            "Contract {value0} expires in {value1} days",
+                            days,
+                        ),
                         value0=contract.display_number,
                         value1=days,
                     )

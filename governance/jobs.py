@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.urls import reverse
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 
 from core.jobs import job_handler
 from core.localization import organization_locale, organization_settings, user_language
@@ -164,7 +164,11 @@ def send_notification_digests(payload: dict) -> dict:
             )
             continue
         with organization_locale(language=user_language(recipient)):
-            subject = gettext("[%(organization_name)s] %(count)s notifications today") % {
+            subject = ngettext(
+                "[%(organization_name)s] %(count)s notification today",
+                "[%(organization_name)s] %(count)s notifications today",
+                len(items),
+            ) % {
                 "organization_name": organization_name,
                 "count": len(items),
             }
@@ -192,7 +196,11 @@ def send_notification_digests(payload: dict) -> dict:
         sent += 1
     if failures:
         raise RuntimeError(
-            gettext("{count} digests could not be sent; the job will retry.").format(count=len(failures))
+            ngettext(
+                "{count} digest could not be sent; the job will retry.",
+                "{count} digests could not be sent; the job will retry.",
+                len(failures),
+            ).format(count=len(failures))
         ) from failures[0]
     return {"digests": sent}
 

@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import PAGE_SIZE
@@ -725,8 +725,10 @@ def msproject_import(request, pk):
             if result["progress_ignored"]:
                 messages.warning(
                     request,
-                    gettext(
-                        "Progress reported in the file was not imported for %(count)s tasks; update it as work starts."
+                    ngettext(
+                        "Progress reported in the file was not imported for %(count)s task; update it as work starts.",
+                        "Progress reported in the file was not imported for %(count)s tasks; update it as work starts.",
+                        len(result["progress_ignored"]),
                     )
                     % {"count": len(result["progress_ignored"])},
                 )

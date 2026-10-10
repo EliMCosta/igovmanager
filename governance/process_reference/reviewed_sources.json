@@ -85,7 +85,7 @@
   },
   "contract-administration": {
     "governance/management_views/contracts.py": "3698f3c1a3e4794e2e044b7e26bf2a53286a1e30791f32864e9df45e9122342f",
-    "governance/services/contracts.py": "5e49500fd9e727851745d334671b6c88f37d66e00a2c11b1ede582146a7e106f",
+    "governance/services/contracts.py": "00ed66f333ce368e493ad93c1899d22ec1124a77225a7a1fcc8a15b0781e96ee",
     "governance/services/contracts.py#close_contract": "0bb1fff1ce105725b36ad6cb04b7d8a75b7f3646b2b62b698f071eea18e97a5a",
     "governance/services/contracts.py#reopen_contract": "f616f3f653c001434df38f7d171073eb4f129f4e197f40fea95717ea58805e36"
   },

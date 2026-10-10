@@ -23,7 +23,7 @@
       {% else %}
         <div class="dashboard-compliance-grid">
           <div class="dashboard-coverage-ring" style="{{ chart.coverage_style }}" role="group" aria-label="{% blocktranslate with value0=chart.coverage %}Approved coverage of {{ value0 }} percent{% endblocktranslate %}">
-            <span>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}"><strong>{{ chart.coverage }}%</strong></a>{% endmodule_link %}<small>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}">{{ chart.evaluated }} {% translate "evaluated" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}">{{ chart.total }}</a>{% endmodule_link %}</small></span>
+            <span>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}"><strong>{{ chart.coverage }}%</strong></a>{% endmodule_link %}<small>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}">{{ chart.evaluated }} {% translate "assessed" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}">{{ chart.total }}</a>{% endmodule_link %}</small></span>
           </div>
           <div>
             <h3>{% translate "Latest approved results" %}</h3>

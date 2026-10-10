@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme, urlencode
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from django.views.decorators.http import require_POST
 
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
@@ -461,7 +461,12 @@ def entry_import(request: HttpRequest) -> HttpResponse:
             form.add_error("file", "; ".join(exc.messages))
         else:
             if commit and not any(result["error"] for result in results):
-                messages.success(request, gettext("{value0} entries imported.").format(value0=len(results)))
+                messages.success(
+                    request,
+                    ngettext("{value0} entry imported.", "{value0} entries imported.", len(results)).format(
+                        value0=len(results)
+                    ),
+                )
                 return redirect("management:finance-entry-list")
     return render(
         request,

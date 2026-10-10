@@ -11,7 +11,7 @@
       <h1>{{ batch.original_name }}</h1>
       <div class="detail-header-meta">
         <span class="ui-badge ui-tone-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span>
-        <span class="ui-chip">{{ batch.summary.rows|default:0 }} {% translate "lines" %}</span>
+        <span class="ui-chip">{% blocktranslate count count=batch.summary.rows|default:0 %}{{ count }} line{% plural %}{{ count }} lines{% endblocktranslate %}</span>
       </div>
     </div>
     <div class="page-header-actions">

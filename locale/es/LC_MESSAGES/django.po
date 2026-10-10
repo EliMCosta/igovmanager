@@ -10055,16 +10055,8 @@ msgstr "Recibió este mensaje debido a su función en %(organization_name)s."
 msgid "The e-mail server did not confirm sending the message."
 msgstr "El servidor de correo electrónico no confirmó el envío del mensaje."
 
-#, python-format
-msgid "[%(organization_name)s] %(count)s notifications today"
-msgstr "[%(organization_name)s] %(count)s notificaciones hoy"
-
 msgid "You receive this digest because of your notification settings."
 msgstr "Recibe este resumen por su configuración de notificaciones."
-
-#, python-brace-format
-msgid "{count} digests could not be sent; the job will retry."
-msgstr "No se pudieron enviar {count} resúmenes; el trabajo se reintentará."
 
 msgid "active services"
 msgstr "servicios activos"
@@ -10514,11 +10506,6 @@ msgstr "Todos los años"
 
 msgid "plan budget item"
 msgstr "ítem presupuestario del plan"
-
-# | msgid "{value0} needs imported as drafts."
-#, python-brace-format
-msgid "{value0} entries imported."
-msgstr "{value0} registros importados."
 
 msgid "Total"
 msgstr "Total"
@@ -23833,14 +23820,6 @@ msgstr ""
 "Vea los controles que proporcionan cobertura aprobada %(value0)s por ciento"
 
 #, python-format
-msgid "View the %(value0)s assessed controls"
-msgstr "Vea los %(value0)s controles evaluados"
-
-#, python-format
-msgid "View all %(value0)s controls"
-msgstr "Ver todos los controles %(value0)s"
-
-#, python-format
 msgid "View the %(value0)s overdue assessments in active campaigns"
 msgstr "Vea las %(value0)s evaluaciones atrasadas en campañas activas"
 
@@ -29066,9 +29045,6 @@ msgstr ""
 
 msgid "Contractual import"
 msgstr "Importación contractual"
-
-msgid "lines"
-msgstr "líneas"
 
 msgid "Back to imports"
 msgstr "Volver a las importaciones"
@@ -35313,14 +35289,6 @@ msgid ""
 msgstr ""
 "%(tasks)s tareas y %(dependencies)s dependencias importadas. Revise el "
 "cronograma recalculado y aplíquelo."
-
-#, python-format
-msgid ""
-"Progress reported in the file was not imported for %(count)s tasks; update "
-"it as work starts."
-msgstr ""
-"El progreso informado en el archivo no se importó para %(count)s tareas; "
-"actualícelo cuando empiece el trabajo."
 
 # | msgid "Project schedule"
 msgid "Import Microsoft Project schedule"
@@ -54449,3 +54417,62 @@ msgstr "Sólo se pueden editar Sprints planificados y artículos pendientes."
 
 msgid "The sprint period has already ended; adjust the dates first."
 msgstr "El período del Sprint ya terminó; ajuste las fechas primero."
+
+msgid "assessed"
+msgstr "evaluados"
+
+msgid "Contract {value0} expired {value1} day ago"
+msgid_plural "Contract {value0} expired {value1} days ago"
+msgstr[0] "El contrato {value0} venció hace {value1} día"
+msgstr[1] "El contrato {value0} venció hace {value1} días"
+
+msgid "Contract {value0} expires in {value1} day"
+msgid_plural "Contract {value0} expires in {value1} days"
+msgstr[0] "El contrato {value0} vence en {value1} día"
+msgstr[1] "El contrato {value0} vence en {value1} días"
+
+#, python-format
+msgid "[%(organization_name)s] %(count)s notification today"
+msgid_plural "[%(organization_name)s] %(count)s notifications today"
+msgstr[0] "[%(organization_name)s] %(count)s notificación hoy"
+msgstr[1] "[%(organization_name)s] %(count)s notificaciones hoy"
+
+msgid "{count} digest could not be sent; the job will retry."
+msgid_plural "{count} digests could not be sent; the job will retry."
+msgstr[0] "No se pudo enviar {count} resumen; el trabajo se reintentará."
+msgstr[1] "No se pudieron enviar {count} resúmenes; el trabajo se reintentará."
+
+msgid "{value0} entry imported."
+msgid_plural "{value0} entries imported."
+msgstr[0] "{value0} registro importado."
+msgstr[1] "{value0} registros importados."
+
+#, python-format
+msgid "Progress reported in the file was not imported for %(count)s task; update it as work starts."
+msgid_plural "Progress reported in the file was not imported for %(count)s tasks; update it as work starts."
+msgstr[0] "El progreso informado en el archivo no se importó para %(count)s tarea; actualícelo cuando empiece el trabajo."
+msgstr[1] "El progreso informado en el archivo no se importó para %(count)s tareas; actualícelo cuando empiece el trabajo."
+
+#, python-format
+msgid "%(count)s line"
+msgid_plural "%(count)s lines"
+msgstr[0] "%(count)s línea"
+msgstr[1] "%(count)s líneas"
+
+#, python-format
+msgid "%(count)s control"
+msgid_plural "%(count)s controls"
+msgstr[0] "%(count)s control"
+msgstr[1] "%(count)s controles"
+
+#, python-format
+msgid "View the %(count)s assessed control"
+msgid_plural "View the %(count)s assessed controls"
+msgstr[0] "Ver el %(count)s control evaluado"
+msgstr[1] "Ver los %(count)s controles evaluados"
+
+#, python-format
+msgid "View the %(count)s control"
+msgid_plural "View all %(count)s controls"
+msgstr[0] "Ver el %(count)s control"
+msgstr[1] "Ver los %(count)s controles"

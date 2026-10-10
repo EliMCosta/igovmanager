@@ -330,10 +330,18 @@ def test_renewal_alerts_follow_each_recipient_language(user_factory, days):
         assert schedule_renewal_alerts()["created"] == 0
     for language, user in recipients.items():
         with translation.override(language):
-            expected = translation.gettext(
-                "Contract {value0} expired {value1} days ago"
+            expected = (
+                translation.ngettext(
+                    "Contract {value0} expired {value1} day ago",
+                    "Contract {value0} expired {value1} days ago",
+                    abs(days),
+                )
                 if days < 0
-                else "Contract {value0} expires in {value1} days"
+                else translation.ngettext(
+                    "Contract {value0} expires in {value1} day",
+                    "Contract {value0} expires in {value1} days",
+                    days,
+                )
             ).format(value0=contract.display_number, value1=abs(days))
         assert Notification.objects.get(recipient=user).title == expected
 
