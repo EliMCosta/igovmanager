@@ -285,7 +285,9 @@ def risk_rows(report):
             row["residual"] = source.residual_probability * source.residual_impact
         row["accepted_until"] = localized_date(history.accepted_until) if history else "—"
         origins = risk.institutional_origins.filter(created_at__date__lte=report.as_of).select_related(
-            "finding__program__unit", "finding__assessment__program_control__control"
+            "finding__program__unit",
+            "finding__assessment__program_control__control",
+            "finding__assessment__campaign",
         )
         units = sorted({o.finding.program.unit.name if o.finding.program.unit else "" for o in origins})
         row["origins"] = (
@@ -295,7 +297,9 @@ def risk_rows(report):
             if units
             else ""
         )
-        row["findings"] = "; ".join(o.finding.title for o in origins)
+        row["findings"] = format_lazy(
+            "; ".join(["{}"] * len(origins)), *(o.finding.display_title_lazy for o in origins)
+        )
         if historical and any(o.finding.updated_at.date() > report.as_of for o in origins):
             row["findings"] = missing
         if historical and any(
@@ -362,14 +366,16 @@ def performance_rows(report):
             Q(assessment__in=assessments)
             | Q(external_report__issued_on__range=(report.period_start, min(report.period_end, report.as_of)))
         )
-        .select_related("owner")
+        .select_related("owner", "assessment__campaign", "assessment__program_control__control")
     )
     for finding in findings:
         historical_missing = finding.updated_at.date() > report.as_of
         yield {
             "type": gettext_lazy("Finding"),
             "id": str(finding.pk),
-            "event": finding.title if not historical_missing else gettext_lazy("Not enough history"),
+            "event": finding.display_title_lazy
+            if not historical_missing
+            else gettext_lazy("Not enough history"),
             "owner": str(finding.owner) if not historical_missing else gettext_lazy("Not enough history"),
             "status": gettext_lazy("Historical finding"),
             "due_date": localized_date(finding.remediation_due_date)

@@ -73,7 +73,7 @@
   <p class="text-sm text-muted">{% translate "These findings are separate from the directly linked control count. Assessment approval and conformity result are shown separately; closing the risk does not fulfill compliance obligations." %}</p>
   {% for finding in source_findings %}
   <article class="version-row">
-    <h3 class="text-base">{% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.title }}</a>{% endmodule_link %}</h3>
+    <h3 class="text-base">{% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}</h3>
     <p class="text-sm">{% translate "Responsible:" %} {{ finding.owner|person_label|default:_("Not allocated") }} · {% translate "Correction actions completed:" %} {{ finding.actions_done }}/{{ finding.actions_total }}</p>
     {% if finding.verification_state %}<p>{% translate "Remediation verification:" %} {% include "compliance/_finding_verification.html" with state=finding.verification_state %}</p>{% endif %}
     {% for assessment in finding.visible_assessments %}

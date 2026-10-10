@@ -165,7 +165,7 @@ def _finding_rows(findings):
         yield [
             finding.program.code,
             finding.source_label,
-            finding.title,
+            finding.display_title,
             finding.get_severity_display(),
             (finding.owner.get_full_name() or finding.owner.get_username()) if finding.owner_id else "",
             format_date(finding.response_due_date),

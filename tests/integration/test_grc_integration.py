@@ -553,7 +553,7 @@ def test_create_risk_from_finding_links_origin_and_preserves_existing_links(find
     client.force_login(manager)
     url = reverse("management:risk-create") + f"?finding={finding.pk}"
     response = client.get(url)
-    assert response.context["form"].initial["title"] == finding.title
+    assert response.context["form"].initial["title"] == finding.display_title
     assert "the link will be registered" in without_analysis_html(response.content.decode())
     response = client.post(url, risk_payload(unit=str(unit.pk), owner=str(manager.pk)))
     assert response.status_code == 302
@@ -847,3 +847,46 @@ def test_finding_api_owner_change_notifies_the_new_owner(finding_case, unit, use
     assert AuditEvent.objects.filter(
         action="WORKFLOW_REASSIGN", object_id=str(finding.pk), metadata__to=owner.pk
     ).exists()
+
+
+@pytest.mark.locale("pt-br")
+def test_assessment_finding_title_renders_in_the_readers_language(finding_case, client):
+    finding, manager, _ = finding_case
+    code = finding.assessment.program_control.control.code
+    # Stored as the approver (English) saw it: the stored text is only the search key.
+    type(finding).objects.filter(pk=finding.pk).update(title=f"{code} — Not conforming")
+    expected = f"{code} — Não conforme · Compliance assessment"
+    client.force_login(manager)
+    listing = client.get(reverse("compliance:finding-list")).content.decode()
+    detail = client.get(reverse("compliance:finding-detail", args=[finding.pk])).content.decode()
+    assert expected in listing and expected in detail
+    assert "Not conforming" not in listing and "Not conforming" not in detail
+    assert (
+        expected in client.get(reverse("compliance:finding-disposition", args=[finding.pk])).content.decode()
+    )
+    from governance.services.global_search import _findings
+
+    assert _findings(manager, code)[0][0] == expected
+
+
+def test_findings_on_the_same_control_differ_by_campaign(finding_case):
+    from compliance.models import ComplianceFinding, ConformityResult
+
+    first, manager, _ = finding_case
+    prepare_procedures(first.program)
+    campaign = start_campaign(
+        program=first.program,
+        name="Second cycle",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=manager,
+    )
+    assessment = campaign.assessments.get()
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.save()
+    second = ComplianceFinding.objects.create(
+        assessment=assessment, program=first.program, title=first.title, description="Again"
+    )
+    assert first.display_title != second.display_title
+    assert first.display_title.endswith("· Compliance assessment")
+    assert second.display_title.endswith("· Second cycle")

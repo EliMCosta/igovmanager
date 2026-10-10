@@ -572,7 +572,7 @@ def external_audit_followups(engagement) -> list[dict]:
                     action, responsible = gettext("Review formal response"), reviewer
                 rows.append(
                     {
-                        "title": finding.title,
+                        "title": finding.display_title,
                         "kind": gettext("Response to the finding"),
                         "url": url + "#finding-response",
                         "action": action,
@@ -583,7 +583,7 @@ def external_audit_followups(engagement) -> list[dict]:
             if not finding.risks.all():
                 rows.append(
                     {
-                        "title": finding.title,
+                        "title": finding.display_title,
                         "kind": gettext("Risks"),
                         "url": url + "#finding-risks",
                         "action": gettext("Link risks"),
@@ -594,7 +594,7 @@ def external_audit_followups(engagement) -> list[dict]:
             if not actions:
                 rows.append(
                     {
-                        "title": finding.title,
+                        "title": finding.display_title,
                         "kind": gettext("Finding actions"),
                         "url": url + "#finding-actions",
                         "action": gettext("Define the finding actions"),
@@ -618,7 +618,7 @@ def external_audit_followups(engagement) -> list[dict]:
                 if extension.status == "REQUESTED":
                     rows.append(
                         {
-                            "title": finding.title,
+                            "title": finding.display_title,
                             "kind": gettext("Extension"),
                             "url": url + "#finding-extensions",
                             "action": gettext("Decide the pending extension"),
@@ -683,7 +683,7 @@ def decision_sources(user) -> list[tuple]:
         return row(
             item,
             reference=finding.source_label,
-            title=finding.title,
+            title=finding.display_title,
             program=finding.program,
             owner=owner,
             due_date=due_date,
@@ -721,6 +721,7 @@ def decision_sources(user) -> list[tuple]:
         "finding__program",
         "finding__external_report",
         "finding__assessment__program_control__control",
+        "finding__assessment__campaign",
     )
     diligence_related = ("diligence__engagement__program",)
     to_send = gettext("Register the external submission of the approved response")
@@ -804,7 +805,12 @@ def decision_sources(user) -> list[tuple]:
             (
                 ComplianceFinding.objects.filter(owner__isnull=True, program_id__in=coordinated)
                 .exclude(program__status=ProgramStatus.ARCHIVED)
-                .select_related("program", "external_report", "assessment__program_control__control"),
+                .select_related(
+                    "program",
+                    "external_report",
+                    "assessment__program_control__control",
+                    "assessment__campaign",
+                ),
                 "program__unit_id",
                 lambda item: finding_row(
                     item, None, item.response_due_date, finding=item, status=gettext("Assign an owner")

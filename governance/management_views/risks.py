@@ -368,9 +368,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         }
         if finding:
             initial = {
-                "title": finding.title,
+                "title": finding.display_title,
                 "description": gettext("Finding of conformity: {value0} {value1}").format(
-                    value0=f"{finding.title}", value1=f"{finding.description}"
+                    value0=f"{finding.display_title}", value1=f"{finding.description}"
                 ),
                 "unit": finding.program.unit_id,
             }
@@ -494,7 +494,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "description": (
                 gettext(
                     "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
-                ).format(value0=f"{finding.title}")
+                ).format(value0=f"{finding.display_title}")
                 if finding
                 else gettext(
                     "Risk originated from a failed test. When saving, it will be linked to the "

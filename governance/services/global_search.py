@@ -119,10 +119,15 @@ def _services(user, query):
 def _findings(user, query):
     from compliance.permissions import scoped_findings
 
-    findings = scoped_findings(user).filter(Q(title__icontains=query) | Q(reference__icontains=query))[
-        :RESULTS_PER_TYPE
+    findings = (
+        scoped_findings(user)
+        .filter(Q(title__icontains=query) | Q(reference__icontains=query))
+        .select_related("assessment__campaign", "assessment__program_control__control")[:RESULTS_PER_TYPE]
+    )
+    return [
+        (finding.display_title, reverse("compliance:finding-detail", args=[finding.pk]))
+        for finding in findings
     ]
-    return [(finding.title, reverse("compliance:finding-detail", args=[finding.pk])) for finding in findings]
 
 
 def _compliance_programs(user, query):

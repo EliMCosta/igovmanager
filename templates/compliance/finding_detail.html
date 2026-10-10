@@ -1,13 +1,13 @@
 {% extends "management/base.html" %}
 {% load i18n semantic_versions %}
 {% load govtic static %}
-{% block title %}{{ finding.title }}{% endblock %}
+{% block title %}{{ finding.display_title }}{% endblock %}
 {% block content %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ finding.source_label }}</span>
-    <h1>{{ finding.title }}</h1>
+    <h1>{{ finding.display_title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ finding.severity|status_class }}">{{ finding.get_severity_display }}</span>
       <span class="ui-chip">{% if finding.owner %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ finding.owner.get_full_name|default:finding.owner.username|initials }}</span>{{ finding.owner.get_full_name|default:finding.owner.username }}{% else %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>{% translate "Not allocated" %}{% endif %}</span>

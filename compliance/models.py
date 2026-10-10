@@ -11,6 +11,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from core.identity import ImmutableIdentityModel
@@ -2404,6 +2405,25 @@ class ComplianceFinding(TimeStampedUUIDModel):
         if self.external_report_id:
             return f"{self.external_report.reference} · {self.reference}"
         return self.assessment.program_control.control.code
+
+    @property
+    def display_title_lazy(self):
+        """Assessment titles are stored in the approver's language; rebuild them for the reader."""
+        if not self.assessment_id:
+            return self.title
+        from core.localization import localized_choice_label
+
+        assessment = self.assessment
+        return format_lazy(
+            "{} — {} · {}",
+            assessment.program_control.control.code,
+            localized_choice_label(assessment, "result"),
+            assessment.campaign.name,
+        )
+
+    @property
+    def display_title(self) -> str:
+        return str(self.display_title_lazy)
 
     @property
     def risk_link_label(self) -> str:

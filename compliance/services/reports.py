@@ -140,7 +140,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             else gettext("Control assessment"),
             "external_report": finding.external_report.reference if finding.external_report_id else "",
             "reference": finding.reference,
-            "title": finding.title,
+            "title": finding.display_title,
             "severity": finding.severity,
             "severity_label": finding.get_severity_display(),
             "risk_link": finding.risk_link_label,

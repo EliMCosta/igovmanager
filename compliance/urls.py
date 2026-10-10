@@ -86,7 +86,7 @@ urlpatterns = [
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
-                label_source="finding.title",
+                label_source="finding.display_title",
                 url_arg_sources=("finding.pk",),
             ),
         ),
@@ -795,7 +795,7 @@ urlpatterns = [
         name="finding-detail",
         item="compliance-findings",
         label=gettext_lazy("Finding"),
-        label_source="finding.title",
+        label_source="finding.display_title",
         context_parents=(
             BreadcrumbSpec(
                 gettext_lazy("Program"),
@@ -846,7 +846,7 @@ urlpatterns = [
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
-                label_source="finding.title",
+                label_source="finding.display_title",
                 url_arg_sources=("finding.pk",),
             ),
         ),
@@ -867,7 +867,7 @@ urlpatterns = [
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
-                label_source="finding.title",
+                label_source="finding.display_title",
                 url_arg_sources=("finding.pk",),
             ),
         ),
@@ -913,7 +913,7 @@ urlpatterns = [
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
-                label_source="finding.title",
+                label_source="finding.display_title",
                 url_arg_sources=("finding.pk",),
             ),
         ),
@@ -953,7 +953,7 @@ urlpatterns = [
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
-                label_source="finding.title",
+                label_source="finding.display_title",
                 url_arg_sources=("finding.pk",),
             ),
         ),
@@ -1023,7 +1023,7 @@ urlpatterns = [
             BreadcrumbSpec(
                 gettext_lazy("Finding"),
                 url_name="compliance:finding-detail",
-                label_source="finding.title",
+                label_source="finding.display_title",
                 url_arg_sources=("finding.pk",),
             ),
         ),

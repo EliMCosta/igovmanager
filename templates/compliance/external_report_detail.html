@@ -64,7 +64,7 @@
             <tr>
               <td>{{ item.reference }}</td>
               <td>
-                {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}
+                {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' item.pk %}{% endscope_link %}">{{ item.display_title }}</a>{% endmodule_link %}
               </td>
               <td>{{ item.owner|person_label|default:_("Not allocated") }}</td>
               <td>{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}</td>

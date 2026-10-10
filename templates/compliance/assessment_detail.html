@@ -145,7 +145,7 @@
 {% for finding in assessment.findings.all %}
 <div class="panel mt-4">
   <h2 class="text-base">{% translate "Conformity finding" %}</h2>
-  {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.title }}</a>{% endmodule_link %}
+  {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}
 </div>
 {% endfor %}
 </div>

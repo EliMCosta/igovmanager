@@ -225,7 +225,7 @@ def test_compliance_programs_expose_the_persistent_local_navigation():
 def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(route):
     program = SimpleNamespace(pk=uuid4(), code="PRG-NAV")
     baseline = SimpleNamespace(pk=uuid4(), revision=3, program=program, program_id=program.pk)
-    finding = SimpleNamespace(pk=uuid4(), title="Control failure")
+    finding = SimpleNamespace(pk=uuid4(), title="Control failure", display_title="Control failure")
     test = SimpleNamespace(program_control=SimpleNamespace(baseline=baseline, baseline_id=baseline.pk))
     body = _render_management_base(
         "compliance:" + route,
@@ -703,6 +703,7 @@ def test_compliance_breadcrumbs_resolve_audit_diligence_report_and_finding():
     finding = SimpleNamespace(
         pk=finding_id,
         title="Control without evidence",
+        display_title="Control without evidence",
         program=program,
         program_id=program.pk,
         external_report=report,

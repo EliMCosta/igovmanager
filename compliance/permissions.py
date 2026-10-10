@@ -283,6 +283,7 @@ def scoped_findings(user) -> QuerySet:
     queryset = ComplianceFinding.objects.select_related(
         "program__unit",
         "assessment__program_control__control",
+        "assessment__campaign",
         "external_report",
         "owner",
     )
