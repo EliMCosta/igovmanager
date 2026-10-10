@@ -155,6 +155,7 @@
       <p>{% translate "No response submitted." %}</p>
       {% endfor %}
     </section>{% endif %}
+    {% record_discussion "finding" finding %}
   </div>
 
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">

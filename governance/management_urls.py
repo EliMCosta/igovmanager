@@ -36,7 +36,15 @@ from governance.management_views import (
     supplier_evaluations,
     topology,
 )
-from work import board_views, flow_views, ppm_views, project_views, routine_views, scrum_views
+from work import (
+    board_views,
+    discussion_views,
+    flow_views,
+    ppm_views,
+    project_views,
+    routine_views,
+    scrum_views,
+)
 from work import views as work_views
 
 app_name = "management"
@@ -1402,6 +1410,20 @@ urlpatterns = [
         label_source="contract.display_number",
     ),
     nav_path(
+        "portfolio/contracts/<uuid:pk>/comment/",
+        discussion_views.record_comment,
+        {"kind": "contract"},
+        name="contract-comment",
+        item="contracts",
+    ),
+    nav_path(
+        "portfolio/contracts/<uuid:pk>/follow/",
+        discussion_views.record_follow,
+        {"kind": "contract"},
+        name="contract-follow",
+        item="contracts",
+    ),
+    nav_path(
         "portfolio/contracts/<uuid:pk>/edit/",
         contracts.contract_edit,
         name="contract-edit",
@@ -2331,6 +2353,20 @@ urlpatterns = [
         label_source="decision.title",
     ),
     nav_path(
+        "governance/decisions/<uuid:pk>/comment/",
+        discussion_views.record_comment,
+        {"kind": "decision"},
+        name="decision-comment",
+        item="decisions",
+    ),
+    nav_path(
+        "governance/decisions/<uuid:pk>/follow/",
+        discussion_views.record_follow,
+        {"kind": "decision"},
+        name="decision-follow",
+        item="decisions",
+    ),
+    nav_path(
         "governance/decisions/<uuid:pk>/edit/",
         strategy.decision_edit,
         name="decision-edit",
@@ -2536,6 +2572,20 @@ urlpatterns = [
         item="risks",
         label=gettext_lazy("Risk"),
         label_source="risk.title",
+    ),
+    nav_path(
+        "management/risks/<uuid:pk>/comment/",
+        discussion_views.record_comment,
+        {"kind": "risk"},
+        name="risk-comment",
+        item="risks",
+    ),
+    nav_path(
+        "management/risks/<uuid:pk>/follow/",
+        discussion_views.record_follow,
+        {"kind": "risk"},
+        name="risk-follow",
+        item="risks",
     ),
     nav_path(
         "management/risks/<uuid:pk>/planning-request/",

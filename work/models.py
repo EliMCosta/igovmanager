@@ -1209,7 +1209,22 @@ class TaskFollower(TimeStampedUUIDModel):
         constraints = [models.UniqueConstraint(fields=["task", "user"], name="uniq_work_task_follower")]
 
 
-class TaskComment(TimeStampedUUIDModel):
+class ImmutableComment:
+    """A comment is history: written once, never edited or deleted."""
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise ValidationError(gettext("Comments are immutable."))
+        self.body = self.body.strip()
+        if not self.body:
+            raise ValidationError({"body": gettext("Write the comment.")})
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any):
+        raise ValidationError(gettext("Comments belong to the history and cannot be deleted."))
+
+
+class TaskComment(ImmutableComment, TimeStampedUUIDModel):
     task = models.ForeignKey(
         Task, on_delete=models.CASCADE, related_name="comments", verbose_name=gettext_lazy("Task")
     )
@@ -1226,16 +1241,54 @@ class TaskComment(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Task comments")
         ordering = ["created_at"]
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        if not self._state.adding:
-            raise ValidationError(gettext("Comments are immutable."))
-        self.body = self.body.strip()
-        if not self.body:
-            raise ValidationError({"body": gettext("Write the comment.")})
-        super().save(*args, **kwargs)
 
-    def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Comments belong to the history and cannot be deleted."))
+class DiscussedRecord(models.TextChoices):
+    """Governance and compliance records that carry comments and followers (see work.discussion)."""
+
+    RISK = "risk", gettext_lazy("Risk")
+    CONTRACT = "contract", gettext_lazy("Contract")
+    DECISION = "decision", gettext_lazy("Decision")
+    FINDING = "finding", gettext_lazy("Finding")
+
+
+class RecordFollower(TimeStampedUUIDModel):
+    kind = models.CharField(
+        max_length=16, choices=DiscussedRecord.choices, verbose_name=gettext_lazy("Record type")
+    )
+    record_id = models.UUIDField(verbose_name=gettext_lazy("Record"))
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="followed_records",
+        verbose_name=gettext_lazy("User"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Record follower")
+        verbose_name_plural = gettext_lazy("Record followers")
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "record_id", "user"], name="uniq_work_record_follower")
+        ]
+
+
+class RecordComment(ImmutableComment, TimeStampedUUIDModel):
+    kind = models.CharField(
+        max_length=16, choices=DiscussedRecord.choices, verbose_name=gettext_lazy("Record type")
+    )
+    record_id = models.UUIDField(verbose_name=gettext_lazy("Record"))
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="record_comments",
+        verbose_name=gettext_lazy("Author"),
+    )
+    body = models.TextField(verbose_name=gettext_lazy("Content"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Record comment")
+        verbose_name_plural = gettext_lazy("Record comments")
+        ordering = ["created_at"]
+        indexes = [models.Index(fields=["kind", "record_id"], name="work_record_comment_record")]
 
 
 def task_attachment_upload_path(instance: TaskAttachment, filename: str) -> str:

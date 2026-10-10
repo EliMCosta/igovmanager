@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy
 from compliance import catalog_views as compliance_catalog_views
 from compliance import review_views, views
 from core.navigation import BreadcrumbSpec, nav_path
+from work import discussion_views
 
 
 class _ChoiceConverter:
@@ -788,6 +789,20 @@ urlpatterns = [
         name="finding-list",
         item="compliance-findings",
         list_destination=True,
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/comment/",
+        discussion_views.record_comment,
+        {"kind": "finding"},
+        name="finding-comment",
+        item="compliance-findings",
+    ),
+    compliance_path(
+        "findings/<uuid:pk>/follow/",
+        discussion_views.record_follow,
+        {"kind": "finding"},
+        name="finding-follow",
+        item="compliance-findings",
     ),
     compliance_path(
         "findings/<uuid:pk>/",

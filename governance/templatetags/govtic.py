@@ -588,6 +588,28 @@ def audit_history_link(context, record, *related):
     return {"request": request, "url": f"{reverse('management:audit-list')}?{urlencode(query)}"}
 
 
+@register.inclusion_tag("management/_record_discussion.html", takes_context=True)
+def record_discussion(context, kind, record):
+    """Comments and the follow toggle of a risk, contract, decision or finding (work.discussion)."""
+    from work.discussion import can_comment, route
+    from work.forms import CommentForm
+    from work.models import RecordComment, RecordFollower
+
+    request = context["request"]
+    return {
+        "request": request,
+        "csrf_token": context.get("csrf_token"),
+        "comments": RecordComment.objects.filter(kind=kind, record_id=record.pk).select_related("author"),
+        "following": RecordFollower.objects.filter(
+            kind=kind, record_id=record.pk, user=request.user
+        ).exists(),
+        "can_comment": can_comment(request.user, kind, record),
+        "comment_form": CommentForm(),
+        "comment_url": reverse(route(kind, "comment"), args=[record.pk]),
+        "follow_url": reverse(route(kind, "follow"), args=[record.pk]),
+    }
+
+
 @register.simple_tag
 def organization_profile():
     """The organization settings for the public header and footer; None when unavailable."""

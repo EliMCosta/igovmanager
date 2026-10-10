@@ -1664,45 +1664,48 @@ def add_comment(*, actor, task: Task, body: str) -> TaskComment:
     comment.save()
     TaskFollower.objects.get_or_create(task=task, user=actor)
     _task_activity(task, actor, "COMMENTED", gettext_lazy("Comment added."))
+    comment.unnotified_mentions = notify_comment(
+        actor=actor,
+        body=comment.body,
+        followers=[follower.user for follower in task.followers.select_related("user")],
+        can_read=lambda user: can_view_task(user, task),
+        key=f"work:task:{task.pk}:comment:{comment.pk}",
+        link=_task_link(task),
+        message=f"{actor.get_username()}: {comment.body[:300]}",
+        mention_title=gettext_lazy("You were mentioned in a task"),
+        follower_title=gettext_lazy("New comment on a task you follow"),
+    )
+    return comment
 
-    handles = set(MENTION_RE.findall(comment.body))
+
+def notify_comment(
+    *, actor, body, followers, can_read, key, link, message, mention_title, follower_title
+) -> list[str]:
+    """Tell the people a comment mentions, then the other followers who may still read the subject.
+
+    Returns the mentioned handles nobody was told about.
+    """
+    handles = set(MENTION_RE.findall(body))
     users = {
         user.username: user for user in get_user_model().objects.filter(username__in=handles, is_active=True)
     }
     mentioned_ids = set()
     # Unknown users and users without access are reported together, without revealing which is which.
-    comment.unnotified_mentions = []
+    unnotified = []
     for handle in sorted(handles):
         user = users.get(handle)
-        if user is None or not can_view_task(user, task):
-            comment.unnotified_mentions.append(handle)
+        if user is None or not can_read(user):
+            unnotified.append(handle)
             continue
         mentioned_ids.add(user.pk)
-        _notify(
-            user,
-            key="work:task:{value0}:comment:{value1}:mention:{value2}".format(
-                value0=f"{task.pk}", value1=f"{comment.pk}", value2=f"{user.pk}"
-            ),
-            title=gettext_lazy("You were mentioned in a task"),
-            message=f"{actor.get_username()}: {comment.body[:300]}",
-            link=_task_link(task),
-        )
-    followers = task.followers.select_related("user").exclude(user=actor)
+        _notify(user, key=f"{key}:mention:{user.pk}", title=mention_title, message=message, link=link)
     for follower in followers:
-        if follower.user_id in mentioned_ids:
-            continue
-        if not can_view_task(follower.user, task):
+        if follower.pk == actor.pk or follower.pk in mentioned_ids or not can_read(follower):
             continue
         _notify(
-            follower.user,
-            key="work:task:{value0}:comment:{value1}:follower:{value2}".format(
-                value0=f"{task.pk}", value1=f"{comment.pk}", value2=f"{follower.user_id}"
-            ),
-            title=gettext_lazy("New comment on a task you follow"),
-            message=f"{actor.get_username()}: {comment.body[:300]}",
-            link=_task_link(task),
+            follower, key=f"{key}:follower:{follower.pk}", title=follower_title, message=message, link=link
         )
-    return comment
+    return unnotified
 
 
 @transaction.atomic

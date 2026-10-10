@@ -54500,3 +54500,32 @@ msgid "%(count)s step left"
 msgid_plural "%(count)s steps left"
 msgstr[0] "%(count)s paso pendiente"
 msgstr[1] "%(count)s pasos pendientes"
+
+msgid "You are not allowed to comment on this record."
+msgstr "No se le permite comentar este registro."
+
+msgid "You were mentioned in a discussion"
+msgstr "Usted fue mencionado en una discusión"
+
+msgid "New comment on a record you follow"
+msgstr "Nuevo comentario en un registro que sigue"
+
+msgid "Record follower"
+msgstr "Seguidor de registro"
+
+msgid "Record followers"
+msgstr "Seguidores de registro"
+
+msgid "Record comment"
+msgstr "Comentario de registro"
+
+msgid "Record comments"
+msgstr "Comentarios de registro"
+
+#, python-format
+msgid "Not notified (unknown user or no access to this record): %(names)s"
+msgstr "No notificados (usuario desconocido o sin acceso a este registro): %(names)s"
+
+msgctxt "audit action"
+msgid "Comment added"
+msgstr "Comentario añadido"

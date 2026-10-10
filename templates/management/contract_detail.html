@@ -433,6 +433,7 @@
   <p>{% translate "No tied risk." %}</p>
   {% endfor %}
 </section>
+{% record_discussion "contract" contract %}
 {% flow_panel "contract-renewal" contract %}
 {% include "management/_planning_relations.html" with planning_object=contract %}
 {% endblock %}

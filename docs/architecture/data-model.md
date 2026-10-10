@@ -193,6 +193,8 @@ Project stores an optional lead unit, manager, period, priority, status, and opt
 
 Derived tasks use source_type, source_object_id, unique source_key, and source_snapshot. This is a logical reference rather than a database-enforced polymorphic foreign key. Adapters and reconciliation maintain source correspondence. Followers, activities, comments, checklists, and attachments support collaboration.
 
+Risks, contracts, decisions and compliance findings carry comments and followers too. RecordComment and RecordFollower name the record by `kind` and `record_id`, a logical reference like the one of derived tasks. Comments are immutable. Whoever takes part in tasks of the record's unit may comment; readers and auditors read the discussion and may follow it. Mentions and followers are notified under the record's own notification category, and each comment adds a `COMMENT_ADDED` event to the record's audit trail ([discussion](../../work/discussion.py)).
+
 Sources: [work models](../../work/models.py), [reconciliation](../../work/reconciliation.py), [planning links](../../work/planning.py).
 
 ### Configurable flows
