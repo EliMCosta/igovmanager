@@ -137,13 +137,16 @@ def cycle_form(actor, *args, create=False, **kwargs):
                 for name in ("problem", "expected_outcome", "analysis", "baseline_evidence")
             },
         },
+        labels={"participants": _("Participating processes"), "indicator": _("Indicator")},
     )
     if args and args[0] is not None and "priority" not in args[0]:
         data = args[0].copy()
         data["priority"] = kwargs["instance"].priority or "NORMAL"
         args = (data, *args[1:])
     form = cls(*args, **kwargs)
-    form.fields["indicator"].queryset = bpm.related(actor, m.PerformanceIndicator)
+    form.fields["indicator"].queryset = bpm.related(actor, m.PerformanceIndicator).filter(
+        unit_id=form.instance.unit_id
+    )
     form.fields["participants"].queryset = bpm.processes(actor, "create" if create else "update")
     form.fields["priority"].initial = form.instance.priority or "NORMAL"
     form.fields["value_stream"].queryset = bpm.planning_value.visible(actor, m.ValueStream).filter(
@@ -193,7 +196,7 @@ def start(request, pk):
         )
     initial = {
         "title": previous.title if previous else source.title if source else process.name,
-        "problem": previous.verification
+        "problem": previous.verification or previous.problem
         if previous
         else source.description
         if source
@@ -318,11 +321,14 @@ def cycle_decision_form(actor, cycle, operation, data=None):
     form.auto_id = f"id_{operation}_%s"
     form.fields["evidence"].required = True
     if operation == "verify" and cycle.indicator_id:
+        measurements = bpm.related(actor, m.IndicatorMeasurement).filter(
+            indicator=cycle.indicator, state="APPROVED"
+        )
+        if adopted := m.ProcessBaselineAdoption.objects.filter(revision=cycle.selected_id).first():
+            measurements = measurements.filter(period_end__gte=timezone.localdate(adopted.created_at))
         form.fields["measurement"] = forms.ModelChoiceField(
             label=_("Approved measurement"),
-            queryset=bpm.related(actor, m.IndicatorMeasurement).filter(
-                indicator=cycle.indicator, state="APPROVED"
-            ),
+            queryset=measurements,
             required=True,
         )
     return form
@@ -403,6 +409,7 @@ def detail(request, pk):
                 "url": target_url(row) if allowed else "",
                 "ready": bpm.delivery_ready(row) if allowed else None,
                 "pending": not row.target,
+                "restricted": bool(row.target) and not allowed,
             }
         )
     actions = []

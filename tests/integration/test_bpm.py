@@ -873,3 +873,51 @@ def test_unlink_form_carries_the_version_the_editor_refreshes(actors, process, c
     client.force_login(author)
     html = client.get(reverse("management:bpm-model", args=[revision.pk])).content.decode()
     assert "data-bpm-version" in html
+
+
+def test_cycle_page_speaks_plain_language(actors, process, client):
+    from decimal import Decimal
+
+    from core.models import OrganizationUnit
+
+    author, _ = actors
+    cycle = start(author, process)
+    other = OrganizationUnit.objects.create(code="OTH", name="Other unit")
+    units = {}
+    foreign = m.ITProcess.objects.create(
+        code="OTH",
+        name="Other process",
+        description="Elsewhere",
+        purpose="Elsewhere",
+        inputs="Request",
+        outputs="Decision",
+        unit=other,
+        owner=author,
+        category=process.category,
+        next_review=process.next_review,
+    )
+    for unit, owned in ((process.unit, process), (other, foreign)):
+        units[unit.pk] = m.PerformanceIndicator.objects.create(
+            code=f"I-{unit.code}",
+            name=f"Indicator {unit.code}",
+            description="Elapsed days",
+            unit=unit,
+            process=owned,
+            owner=author,
+            management_level="OPERATIONAL",
+            nature="OUTPUT",
+            unit_of_measure=m.ReferenceValue.objects.get_or_create(
+                kind="INDICATOR_UNIT", code="DAYS", defaults={"label": "Days"}
+            )[0],
+            direction="AT_MOST",
+            target_value=Decimal("2"),
+            warning_value=Decimal("3"),
+            periodicity="MONTHLY",
+            calculation_method="Case register",
+        )
+    client.force_login(author)
+    page = client.get(reverse("management:bpm-cycle", args=[cycle.pk])).content.decode()
+    assert "BPM_" not in page
+    form = client.get(reverse("management:bpm-edit", args=[cycle.pk])).context["form"]
+    assert list(form.fields["indicator"].queryset) == [units[process.unit_id]]
+    assert str(form.fields["participants"].label) != "Participants"

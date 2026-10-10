@@ -26142,7 +26142,7 @@ msgid "Before adoption"
 msgstr "Antes da adoção"
 
 msgid "Start follow-up with current baseline"
-msgstr "Iniciar acompanhamento com a linha de base atual"
+msgstr "Iniciar novo ciclo com a linha de base atual"
 
 msgid "Add another project to this transformation"
 msgstr "Adicionar outro projeto a esta transformação"
@@ -54263,3 +54263,70 @@ msgstr "Submetido por %(person)s em %(date)s:"
 
 msgid "Record the analysis and baseline evidence"
 msgstr "Registrar a análise e a evidência da linha de base"
+
+msgctxt "audit action"
+msgid "Improvement started"
+msgstr "Melhoria iniciada"
+
+msgctxt "audit action"
+msgid "Analysis updated"
+msgstr "Análise atualizada"
+
+msgctxt "audit action"
+msgid "Model created"
+msgstr "Modelo criado"
+
+msgctxt "audit action"
+msgid "Model saved"
+msgstr "Modelo salvo"
+
+msgctxt "audit action"
+msgid "Model submitted for review"
+msgstr "Modelo submetido para revisão"
+
+msgctxt "audit action"
+msgid "Model approved"
+msgstr "Modelo aprovado"
+
+msgctxt "audit action"
+msgid "Model returned"
+msgstr "Modelo devolvido"
+
+msgctxt "audit action"
+msgid "Delivery routed"
+msgstr "Entrega encaminhada"
+
+msgctxt "audit action"
+msgid "Element linked"
+msgstr "Elemento vinculado"
+
+msgctxt "audit action"
+msgid "Element link removed"
+msgstr "Vínculo do elemento removido"
+
+msgctxt "audit action"
+msgid "Adoption accepted"
+msgstr "Adoção aceita"
+
+msgctxt "audit action"
+msgid "Effectiveness reviewed"
+msgstr "Eficácia avaliada"
+
+msgctxt "audit action"
+msgid "Returned to design"
+msgstr "Devolvido ao desenho"
+
+msgctxt "audit action"
+msgid "Deferred"
+msgstr "Adiado"
+
+msgctxt "audit action"
+msgid "Resumed"
+msgstr "Retomado"
+
+msgctxt "audit action"
+msgid "Delivery record created"
+msgstr "Registro de entrega criado"
+
+msgid "AS IS is the current process; TO BE is the future process."
+msgstr "AS IS é o processo atual; TO BE é o processo futuro."

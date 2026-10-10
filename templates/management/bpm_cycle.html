@@ -45,6 +45,7 @@
 </section>
 <section class="panel mb-4">
   <h2>{% translate "Process models" %}</h2>
+  <p class="text-muted">{% translate "AS IS is the current process; TO BE is the future process." %}</p>
   {% if cycle.baseline %}
   <p>{% translate "AS IS baseline" %}: <a href="{% scope_link %}{% url 'management:bpm-model' cycle.baseline_id %}{% endscope_link %}">{{ cycle.baseline.title }}</a>
   </p>
@@ -66,7 +67,7 @@
     {% endif %}
   </div>
   <div>
-    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}
+    {% if item.row.required %}{% if item.ready %}{% translate "Ready" %}{% elif item.restricted %}<span class="text-muted">{% translate "Restricted record" %}</span>{% else %}<strong class="text-danger">{% translate "Required before adoption" %}</strong>{% endif %}{% else %}{% translate "Context" %}{% endif %}{% if item.pending and can_edit and can_route %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-referral' cycle.pk item.row.kind %}?referral={{ item.row.pk }}{% endscope_link %}">{% translate "Resolve referral" %}</a>{% endif %}
   </div>
 </div>
 {% empty %}
@@ -96,7 +97,7 @@
 <div class="person-row">
   <div>{{ item.row.get_readiness_area_display }} · {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}
   </div>
-  <span>{% if not item.row.required %}{% translate "Context" %}{% elif item.ready %}{% translate "Ready" %}{% else %}{% translate "Required before adoption" %}{% endif %}</span>
+  <span>{% if not item.row.required %}{% translate "Context" %}{% elif item.ready %}{% translate "Ready" %}{% elif item.restricted %}{% translate "Restricted record" %}{% else %}{% translate "Required before adoption" %}{% endif %}</span>
 </div>
 {% endif %}{% endfor %}
 </section>
@@ -162,7 +163,7 @@
     </div>
   </dl>
   <ul>
-    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|default_if_none:"—" }} · {{ event.action }}</li>{% endfor %}
+    {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}</li>{% endfor %}
   </ul>
 </details>
 {% endblock %}
