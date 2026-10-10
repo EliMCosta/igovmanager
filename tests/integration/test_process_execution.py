@@ -385,15 +385,12 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
         PerformanceIndicator,
     )
     from governance.services.oversight import approve_measurement, submit_measurement
-    from governance.services.process_reference import adopt
 
     author, reviewer, _process, template = context
-    process, _created = adopt(
-        author,
-        "guiding-documents",
-        unit=unit,
-        owner=author,
-        next_review=timezone.localdate() + timedelta(days=90),
+    from tests.support.it_processes import make_process
+
+    process = make_process(
+        unit, author, code="LINKED", workflow_keys=["guiding-documents", "measurement-approval"]
     )
     indicator = PerformanceIndicator.objects.create(
         code="GD-COMPLETED",
@@ -422,7 +419,9 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
 
     with pytest.raises(ValidationError, match="not linked"):
         monitoring.prepare_measurement(indicator, author, start, end)
-    IndicatorOperationalSource.objects.create(indicator=indicator, measure="COMPLETED", created_by=author)
+    IndicatorOperationalSource.objects.create(
+        indicator=indicator, measure="COMPLETED", workflow_key="guiding-documents", created_by=author
+    )
     measurement = monitoring.prepare_measurement(indicator, author, start, end)
     assert (measurement.state, measurement.actual_value) == ("DRAFT", Decimal("1"))
     computation = measurement.computation
@@ -442,6 +441,9 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
     measurement.refresh_from_db()
     assert (measurement.state, measurement.actual_value) == ("APPROVED", Decimal("1"))
     assert MeasurementComputation.objects.get(pk=computation.pk).value == Decimal("1")
+    assert computation.process_key == "guiding-documents"
+    process.workflow_keys = ["measurement-approval", "guiding-documents"]
+    process.save()
     check = monitoring.recomputed(measurement.computation, process)
     assert check["differs"] and check["value"] == 0
     client.force_login(author)
@@ -451,6 +453,16 @@ def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
     IndicatorOperationalSource.objects.filter(indicator=indicator).update(measure="CYCLE_MEDIAN")
     empty_start = start - timedelta(days=60)
     with pytest.raises(ValidationError, match="No observed"):
+        monitoring.prepare_measurement(indicator, author, empty_start, empty_start + timedelta(days=5))
+
+    # Later associations do not change the approved calculation's source workflow.
+    IndicatorOperationalSource.objects.filter(indicator=indicator).update(workflow_key="measurement-approval")
+    process.workflow_keys = []
+    process.save()
+    assert monitoring.recomputed(measurement.computation, process)["value"] == 0
+    measurement.refresh_from_db()
+    assert measurement.actual_value == Decimal("1")
+    with pytest.raises(ValidationError, match="not linked"):
         monitoring.prepare_measurement(indicator, author, empty_start, empty_start + timedelta(days=5))
 
 

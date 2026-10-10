@@ -181,7 +181,7 @@
     </table>
   </details>
   {% if cycle_chart.target is None %}
-  <p class="text-sm text-muted mt-2">{% translate "No target: link an indicator of an adopted process to the median cycle time to compare." %}</p>
+  <p class="text-sm text-muted mt-2">{% translate "No target: link an organizational process indicator to the median cycle time to compare." %}</p>
   {% endif %}
 </section>
 
@@ -226,7 +226,7 @@
   </article>{% endwith %}
   {% endfor %}
   {% else %}
-  {% include "management/_empty_state.html" with icon="inbox" title=_("No indicator of an adopted process is linked here.") message=_("Adopt this platform workflow as a managed process and create its indicators to track approved results.") variant="compact" %}
+  {% include "management/_empty_state.html" with icon="inbox" title=_("No organizational process indicator is linked here.") message=_("Link this workflow to an organizational process and create its indicators to track approved results.") variant="compact" %}
   {% endif %}
 </section>
 

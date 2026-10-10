@@ -870,10 +870,11 @@ def monthly_series(queryset, months: int = 12, *, today: date | None = None) -> 
 # Institutional measurements --------------------------------------------------
 
 
-def institutional_population(process):
-    """Every execution of an adopted process in its unit's branch (not the viewer's filter)."""
+def institutional_population(process, workflow_key=None):
+    """Executions of a supporting workflow in the organizational unit's branch."""
     return ProcessExecution.objects.filter(
-        process_key=process.reference_key, unit_id__in=unit_tree().descendant_ids([process.unit_id])
+        process_key=workflow_key or process.reference_key,
+        unit_id__in=unit_tree().descendant_ids([process.unit_id]),
     )
 
 
@@ -889,10 +890,11 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
     )
     source = getattr(indicator, "operational_source", None)
     process = indicator.process
-    if source is None or process is None or process.reference_key not in BY_PROCESS:
+    key = (source.workflow_key or process.reference_key) if source and process else ""
+    if key not in BY_PROCESS or key not in process.workflow_keys:
         raise ValidationError(gettext("This indicator is not linked to an instrumented process."))
     _require_action(actor, INDICATOR_WRITE_ROLES, "create", indicator.unit_id)
-    instrumentation = BY_PROCESS[process.reference_key]
+    instrumentation = BY_PROCESS[key]
     if not any(
         has_action_capability(actor, role, "read", unit_id=str(process.unit_id))
         for role in instrumentation.roles
@@ -904,7 +906,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         indicator=indicator, period_start=period_start, period_end=period_end
     ).exists():
         raise ValidationError(gettext("A measurement already exists for this period."))
-    population = institutional_population(process)
+    population = institutional_population(process, key)
     result = compute(population, source.measure, period_start, period_end)
     if result["value"] is None:
         raise ValidationError(
@@ -916,7 +918,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         "observed_since": first.isoformat() if first else None,
         "period_fully_observed": bool(first and first <= since),
         "excluded_partial": result["excluded"],
-        "catalog_version": definition_for(process.reference_key).catalog_version,
+        "catalog_version": definition_for(key).catalog_version,
     }
     value = Decimal(str(round(result["value"], 4)))
     digest = hashlib.sha256(
@@ -938,7 +940,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         period_start=period_start,
         period_end=period_end,
         actual_value=value,
-        source_reference=f"process-monitoring:{process.reference_key}:{source.measure}:{digest[:16]}",
+        source_reference=f"process-monitoring:{key}:{source.measure}:{digest[:16]}",
         notes=notes,
         measured_by=actor,
     )
@@ -946,7 +948,7 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
     measurement.save()
     MeasurementComputation.objects.create(
         measurement=measurement,
-        process_key=process.reference_key,
+        process_key=key,
         measure=source.measure,
         formula=str(result["formula"]),
         value=value,
@@ -963,7 +965,7 @@ def recomputed(computation: MeasurementComputation, process) -> dict:
     """The same calculation over today's events, to show whether a frozen value would now differ."""
     measurement = computation.measurement
     result = compute(
-        institutional_population(process),
+        institutional_population(process, computation.process_key),
         computation.measure,
         measurement.period_start,
         measurement.period_end,

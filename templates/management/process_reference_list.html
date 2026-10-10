@@ -1,15 +1,14 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Platform workflows" %}{% endblock %}
+{% block title %}{% translate "GovTIC workflows" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Processes" %}</span>
-    <h1>{% translate "Platform workflows" %}</h1>
-    <p>{% translate "Explore the processes implemented by GovTIC, then adopt them into your unit to assign responsibility and monitor performance." %}</p>
+    <span class="page-header-eyebrow">{% translate "Workflow documentation" %}</span>
+    <h1>{% translate "GovTIC workflows" %}</h1>
+    <p>{% translate "Consult the steps, responsibilities and rules of the platform's features. Using each feature follows its configured workflow." %}</p>
   </div>
 </header>
-{% include "management/_process_catalog_tabs.html" %}
 <p class="text-muted mb-4">{% translate "Category → Process group → Process → Activity → Task" %} · {% translate "GovTIC reference" %} {{ reference_version }}</p>
 {% include "management/_list_filters.html" %}
 {% regroup groups by category.key as categories_grouped %}

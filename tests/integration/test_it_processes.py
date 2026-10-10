@@ -446,7 +446,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
     # Destinations the architect cannot read stay out of the sidebar menu; the brand above it names the organization.
-    menu = content[content.index('<nav aria-label="Management sections">') :]
+    menu = content[content.index('<nav aria-label="Management sections">') :].split("</nav>", 1)[0]
     for hidden in (
         ">Guiding documents<",
         ">Decisions and supervision<",

@@ -944,7 +944,7 @@ class ITProcessForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Process operation"),
-            "fields": ("inputs", "outputs", "services", "managed_services"),
+            "fields": ("inputs", "outputs", "workflow_keys", "services", "managed_services"),
         },
         {
             "title": gettext_lazy("Continuity and review"),
@@ -955,6 +955,13 @@ class ITProcessForm(StyledModelForm):
 
     services = forms.ModelMultipleChoiceField(
         queryset=Service.objects.none(), required=False, label=gettext_lazy("Services used")
+    )
+    workflow_keys = forms.MultipleChoiceField(
+        required=False,
+        label=gettext_lazy("Supporting GovTIC workflows"),
+        help_text=gettext_lazy(
+            "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."
+        ),
     )
     field_labels = {
         "parent": gettext_lazy("Parent process"),
@@ -998,6 +1005,13 @@ class ITProcessForm(StyledModelForm):
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+        from governance import process_reference
+        from governance.process_links import workflow_entries
+
+        self.fields["workflow_keys"].choices = [
+            (row["key"], f"{row['code']} · {process_reference.localized(row)['name']}")
+            for row in workflow_entries()
+        ]
         self._editable_services = (
             services_queryset if services_queryset is not None else Service.objects.all()
         )
@@ -1050,6 +1064,7 @@ class ITProcessForm(StyledModelForm):
             "rpo_hours",
             "services",
             "managed_services",
+            "workflow_keys",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),

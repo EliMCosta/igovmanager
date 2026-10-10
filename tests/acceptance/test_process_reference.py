@@ -18,7 +18,7 @@ actors = _fixture_actors
 @pytest.mark.locale("en")
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
-def test_reference_adoption_and_monitoring_browser(actors, unit, client, live_server):
+def test_workflow_links_and_monitoring_browser(actors, unit, client, live_server):
     from core.models import AccessRole, Capability, RoleAssignment
     from work.flow_models import FlowTemplate, FlowTemplateStep
 
@@ -73,7 +73,10 @@ def test_reference_adoption_and_monitoring_browser(actors, unit, client, live_se
         "artifacts": str(artifacts),
         "owner": str(author.pk),
         "unit": str(unit.pk),
+        "list": reverse("management:process-list"),
         "reference": reverse("management:process-reference-list"),
+        "create": reverse("management:process-create"),
+        "indicators": reverse("management:indicator-list"),
         "template": reverse("management:flow-template-detail", args=[template.pk]),
     }
 
@@ -87,10 +90,13 @@ def test_reference_adoption_and_monitoring_browser(actors, unit, client, live_se
         )
         assert result.returncode == 0, result.stdout + result.stderr
 
-    browse("adopt")
-    process = m.ITProcess.objects.get(reference_key="measurement-approval")
+    browse("link")
+    process = m.ITProcess.objects.get(code="ORG-MEASURES")
     indicator = process.indicators.get(code="REF-QUEUE")
     assert not process.bpm_cycles.exists()
+    assert process.workflow_keys == ["measurement-approval"]
+    assert process.reference_snapshot == {}
+    assert m.ITProcess.objects.count() == 1
     plan_execution(indicator=indicator)
     measurement = m.IndicatorMeasurement.objects.create(
         indicator=indicator,
@@ -107,5 +113,6 @@ def test_reference_adoption_and_monitoring_browser(actors, unit, client, live_se
     browse("monitor")
     cycle = process.bpm_cycles.get()
     assert cycle.origin_measurement_id == measurement.pk
-    assert cycle.revisions.get().xml == process.reference_snapshot["xml"]
+    assert cycle.revisions.get().xml
+    assert process.reference_snapshot == {}
     assert cycle.due_date > timezone.localdate() - timedelta(days=1)

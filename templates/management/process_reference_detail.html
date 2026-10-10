@@ -2,22 +2,19 @@
 {% load i18n static %}
 {% block title %}{{ entry.name }}{% endblock %}
 {% block content %}
-{% include "management/_process_catalog_tabs.html" %}
 {% if legacy_reference %}
-<p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Existing adopted copies retain their original documentation." %} {{ legacy_reference.code }} · {{ legacy_reference.name }}</p>
+<p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved." %} {{ legacy_reference.code }} · {{ legacy_reference.name }}</p>
 {% endif %}
 {% if execution_monitoring_key %}{% with key=execution_monitoring_key %}{% include "management/_process_monitoring_tabs.html" %}{% endwith %}{% endif %}
 <nav class="mb-4" aria-label="{% translate 'Process hierarchy' %}">
-  <a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "Platform workflows" %}</a>{% for ancestor in ancestors %} / <a href="{% scope_link %}{% url 'management:process-reference-detail' ancestor.key %}{% endscope_link %}">{{ ancestor.name }}</a>{% endfor %}
+  <a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "GovTIC workflows" %}</a>{% for ancestor in ancestors %} / <a href="{% scope_link %}{% url 'management:process-reference-detail' ancestor.key %}{% endscope_link %}">{{ ancestor.name }}</a>{% endfor %}
 </nav>
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ entry.code }} · {{ entry.level_label }}</span>
     <h1>{{ entry.name }}</h1>
+    <p><span class="ui-badge ui-tone-primary">GovTIC</span> <span class="ui-badge ui-tone-light">{% translate "Read only" %}</span></p>
     <p class="page-header-description">{{ entry.description }}</p>
-  </div>
-  <div class="page-header-actions">
-    {% if entry.level == 'PROCESS' and can_adopt %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-reference-adopt' entry.key %}{% endscope_link %}">{% translate "Adopt into my unit" %}</a>{% endif %}
   </div>
 </header>
 <section class="panel mb-4">
@@ -34,11 +31,11 @@
     </div>
   </dl>
 </section>
-{% if adoptions %}
+{% if linked_processes %}
 <section class="panel mb-4">
-  <h2>{% translate "Managed copies in your scope" %}</h2>
+  <h2>{% translate "Organizational processes supported by this workflow" %}</h2>
   <ul>
-    {% for process in adoptions %}<li><a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.unit }} · {{ process.name }}</a></li>{% endfor %}
+    {% for process in linked_processes %}<li><a href="{% scope_link %}{% url 'management:process-detail' process.pk %}{% endscope_link %}">{{ process.unit }} · {{ process.name }}</a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}

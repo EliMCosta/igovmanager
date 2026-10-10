@@ -53,11 +53,11 @@ def test_import_time_labels_follow_the_request_language():
     from django.utils import translation
 
     from core.list_filters import choice_filter
-    from governance.process_reference_views import AdoptionForm
+    from governance.forms import ITProcessForm
 
     with translation.override("pt-br"):
         assert choice_filter("owner", "Owner", "", [])["empty_label"] == "Todas"
-        assert str(AdoptionForm.base_fields["next_review"].label) == "Próxima revisão"
+        assert str(ITProcessForm.base_fields["next_review"].label) == "Próxima revisão"
 
 
 @pytest.mark.parametrize(

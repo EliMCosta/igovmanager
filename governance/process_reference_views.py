@@ -1,29 +1,23 @@
 from copy import deepcopy
-from datetime import timedelta
 
-from django import forms
-from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy, pgettext
+from django.utils.translation import pgettext
 from django.views.decorators.http import require_http_methods
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
-from core.models import CapabilityCode, OrganizationUnit
+from core.models import CapabilityCode
 from core.module_access import current_availability
 from core.navigation import can_read_navigation
 from core.permissions import has_action_capability
 from core.unit_scope import scope_url
 from governance import process_reference as reference
-from governance.management_views.common import _limit_form_units
-from governance.planning_value_views import CommandForm
-from governance.services import architecture, bpm, process_reference
+from governance.process_links import documentation_allowed, linked_process_ids
+from governance.services import architecture, bpm
 from governance.services.process_execution import readable_processes
 
 
@@ -189,7 +183,8 @@ def template_links(actor, *, key=None, process=None):
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def catalog(request):
-    require_read(request.user)
+    if not any(documentation_allowed(request.user, row) for row in reference.entries().values()):
+        raise PermissionDenied
     query = request.GET.get("q", "").strip()
     category_key = request.GET.get("category", "")
     groups = []
@@ -202,18 +197,21 @@ def catalog(request):
             processes = [
                 row
                 for row in processes
-                if not query
-                or query.casefold()
-                in " ".join(
-                    [
-                        row["code"],
-                        row["name"],
-                        row["description"],
-                        group["name"],
-                        category["name"],
-                        *(reference.localized(item)["name"] for item in reference.branch(row["key"])[1:]),
-                    ]
-                ).casefold()
+                if documentation_allowed(request.user, row)
+                and (
+                    not query
+                    or query.casefold()
+                    in " ".join(
+                        [
+                            row["code"],
+                            row["name"],
+                            row["description"],
+                            group["name"],
+                            category["name"],
+                            *(reference.localized(item)["name"] for item in reference.branch(row["key"])[1:]),
+                        ]
+                    ).casefold()
+                )
             ]
             if processes:
                 groups.append({"category": category, "group": group, "processes": processes})
@@ -253,7 +251,6 @@ def catalog(request):
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def detail(request, key):
-    require_read(request.user)
     if legacy := reference.catalog().get("legacy_references", {}).get(key):
         return redirect(
             scope_url(
@@ -263,6 +260,9 @@ def detail(request, key):
         )
     entry_or_404(key)
     entry = reference.snapshot(key)
+    if not documentation_allowed(request.user, entry):
+        raise PermissionDenied
+    visible = bpm.processes(request.user)
     legacy = reference.catalog().get("legacy_references", {}).get(request.GET.get("legacy"))
     if legacy and legacy["activity"] != key:
         legacy = None
@@ -276,11 +276,18 @@ def detail(request, key):
             "entry": reference.localized(entry),
             "legacy_reference": legacy,
             "ancestors": [reference.localized(row) for row in reference.ancestors(key)],
-            "children": [reference.localized(row) for row in reference.children(key)],
+            "children": [
+                reference.localized(row)
+                for row in reference.children(key)
+                if documentation_allowed(request.user, row)
+            ],
             "reference_tab": True,
-            "adoptions": bpm.processes(request.user).filter(reference_key=key),
-            "can_adopt": has_action_capability(request.user, bpm.CAP, "create"),
-            "execution_monitoring_key": key if key in readable_processes(request.user) else "",
+            "linked_processes": visible.filter(pk__in=linked_process_ids(visible, key)),
+            "execution_monitoring_key": key
+            if key in readable_processes(request.user)
+            and can_read_navigation(request.user, "processes")
+            and current_availability().route_enabled("management:process-monitoring-detail")
+            else "",
         },
     )
 
@@ -288,25 +295,14 @@ def detail(request, key):
 @login_required
 @require_http_methods(["GET", "HEAD"])
 def download(request, key):
-    require_read(request.user)
     entry = entry_or_404(key)
+    if not documentation_allowed(request.user, entry):
+        raise PermissionDenied
     if not reference.diagram(key):
         raise Http404
     response = HttpResponse(reference.diagram(key), content_type="application/xml")
     response["Content-Disposition"] = f'attachment; filename="{entry["code"]}.bpmn"'
     return response
-
-
-class AdoptionForm(CommandForm):
-    layout_navigation = False
-    unit = forms.ModelChoiceField(label=gettext_lazy("Unit"), queryset=OrganizationUnit.objects.all())
-    owner = forms.ModelChoiceField(
-        label=gettext_lazy("Owner"),
-        queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
-    )
-    next_review = forms.DateField(
-        label=gettext_lazy("Next revision"), widget=forms.DateInput(attrs={"type": "date"})
-    )
 
 
 @login_required
@@ -325,43 +321,8 @@ def snapshot_download(request, pk):
 @login_required
 @require_http_methods(["GET", "POST"])
 def adopt(request, key):
-    require_read(request.user)
+    """Keep old bookmarks safe: this endpoint no longer creates organizational copies."""
     entry = entry_or_404(key)
-    if entry["level"] != "PROCESS":
-        raise Http404
-    if not has_action_capability(request.user, bpm.CAP, "create"):
+    if not documentation_allowed(request.user, entry):
         raise PermissionDenied
-    form = AdoptionForm(
-        request.POST or None,
-        initial={
-            "owner": request.user.pk,
-            "next_review": timezone.localdate() + timedelta(days=365),
-        },
-    )
-    _limit_form_units(form, request.user, bpm.CAP, action="create")
-    if form.fields["unit"].queryset.count() == 1:
-        form.initial["unit"] = form.fields["unit"].queryset.first().pk
-    if request.method == "POST" and form.is_valid():
-        try:
-            process, created = process_reference.adopt(request.user, key, **form.cleaned_data)
-        except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
-        else:
-            messages.success(
-                request,
-                _("Process adopted.") if created else _("This process is already adopted in this unit."),
-            )
-            return redirect("management:process-detail", pk=process.pk)
-    return render(
-        request,
-        "management/process_reference_adopt.html",
-        {
-            "form": form,
-            "entry": reference.localized(entry),
-            "preview": [
-                reference.localized(row) for row in [*reference.ancestors(key), *reference.branch(key)]
-            ],
-            "title": _("Adopt into my unit"),
-            "reference_tab": True,
-        },
-    )
+    return redirect(scope_url(request, reverse("management:process-reference-detail", args=[key])))

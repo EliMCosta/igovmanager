@@ -178,10 +178,11 @@ def test_adoption_and_download_respect_authority(client, actors, unit, other_uni
             "next_review": (timezone.localdate() + timedelta(days=100)).isoformat(),
         },
     )
-    assert response.status_code == 200 and response.context["form"].errors
+    assert response.status_code == 302
+    assert ITProcess.objects.count() == len(reference.ancestors(process.reference_key) + reference.branch(process.reference_key))
     assert not ITProcess.objects.filter(unit=other_unit).exists()
     ModuleConfiguration.objects.create(disabled_keys=["processes"])
-    assert client.get(reverse("management:process-reference-list")).status_code == 403
+    assert client.get(reverse("management:process-reference-list")).status_code == 200
     with pytest.raises(PermissionDenied):
         adoption(actor, unit)
 
@@ -196,7 +197,7 @@ def test_reference_links_respect_destination_permissions(client, unit, user_fact
     client.force_login(reader)
     response = client.get(reverse("management:process-reference-detail", args=["contract-review"]))
     assert response.status_code == 200
-    assert not response.context["can_adopt"]
+    assert b"Adopt into my unit" not in response.content
     assert all(not destination["allowed"] for destination in response.context["reference_destinations"])
     # Activity decomposition has its own BPMN without granting workflow execution rights.
     response = client.get(
@@ -205,7 +206,7 @@ def test_reference_links_respect_destination_permissions(client, unit, user_fact
     assert response.status_code == 200 and response.context["reference_document"]["xml"]
 
 
-def test_reference_pages_search_download_and_adopt(client, actors, unit):
+def test_reference_pages_search_download_and_legacy_adoption_redirect(client, actors, unit):
     client.force_login(actors[0])
     url = reverse("management:process-reference-list")
     response = client.get(url)
@@ -232,8 +233,9 @@ def test_reference_pages_search_download_and_adopt(client, actors, unit):
         },
     )
     assert response.status_code == 302
-    process = ITProcess.objects.get(reference_key=key)
-    response = client.get(response.url)
+    assert not ITProcess.objects.exists()
+    process, _ = adoption(actors[0], unit, key)
+    response = client.get(reverse("management:process-detail", args=[process.pk]))
     assert response.status_code == 200
     assert b"Workflow documentation" in response.content
     assert b"Continuous monitoring" in response.content

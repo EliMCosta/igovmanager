@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -32,6 +33,8 @@ from governance.models import (
     ProcessEvent,
     ProcessExecution,
 )
+from governance.process_links import linked_process_ids
+from governance.services import bpm
 from governance.services import process_execution as monitoring
 
 DEFAULT_DAYS = 90
@@ -148,17 +151,21 @@ def _chart(series, value_key, *, target=None, width=720, height=160):
 
 
 def _institutional(request, key):
-    """Adopted-process indicators fed by this process, with their approved history and a live check."""
+    """Indicators of linked organizational processes, with approved history and a live check."""
+    visible = bpm.processes(request.user)
     indicators = (
         authorized_queryset(PerformanceIndicator.objects.all(), request.user, roles=INDICATOR_ROLES)
-        .filter(process__reference_key=key, active=True)
+        .filter(process_id__in=linked_process_ids(visible, key), active=True)
         .select_related("process", "operational_source", "unit_of_measure")
     )
     rows = []
     for indicator in indicators:
         source = getattr(indicator, "operational_source", None)
+        if source and (source.workflow_key or indicator.process.reference_key) != key:
+            source = None
         approved = list(
             IndicatorMeasurement.objects.filter(indicator=indicator, state=MeasurementState.APPROVED)
+            .filter(Q(computation__isnull=True) | Q(computation__process_key=key))
             .select_related("computation")
             .order_by("-period_end")[:6]
         )
@@ -172,7 +179,8 @@ def _institutional(request, key):
                 "source": source,
                 "approved": approved,
                 "check": check,
-                "can_measure": has_action_capability(
+                "can_measure": source is not None
+                and has_action_capability(
                     request.user,
                     CapabilityCode.INDICATORS_MANAGE,
                     "create",
@@ -439,9 +447,10 @@ def event_correct(request: HttpRequest, pk, event_pk) -> HttpResponse:
 
 
 def _indicator_for_action(request, key, action):
+    visible = bpm.processes(request.user)
     indicator = get_object_or_404(
         authorized_queryset(PerformanceIndicator.objects.all(), request.user, roles=INDICATOR_ROLES).filter(
-            process__reference_key=key
+            process_id__in=linked_process_ids(visible, key)
         ),
         pk=request.POST.get("indicator"),
     )
@@ -459,11 +468,12 @@ def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
     indicator = _indicator_for_action(request, key, "update")
     measure = request.POST.get("measure", "")
     if measure == "":
-        IndicatorOperationalSource.objects.filter(indicator=indicator).delete()
+        IndicatorOperationalSource.objects.filter(indicator=indicator, workflow_key=key).delete()
         messages.success(request, gettext("The indicator is no longer prepared from observed executions."))
     elif measure in OperationalMeasure.values:
         IndicatorOperationalSource.objects.update_or_create(
-            indicator=indicator, defaults={"measure": measure, "created_by": request.user}
+            indicator=indicator,
+            defaults={"measure": measure, "workflow_key": key, "created_by": request.user},
         )
         messages.success(
             request, gettext("Operational source saved. Approved measurements keep their own formula.")
@@ -476,6 +486,9 @@ def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
 def measurement_prepare(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
     indicator = _indicator_for_action(request, key, "create")
+    source = getattr(indicator, "operational_source", None)
+    if source is None or (source.workflow_key or indicator.process.reference_key) != key:
+        raise Http404
     form = PeriodForm(request.POST)
     if not form.is_valid():
         messages.error(request, "; ".join(message for errors in form.errors.values() for message in errors))

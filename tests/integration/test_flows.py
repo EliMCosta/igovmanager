@@ -541,7 +541,8 @@ def test_template_read_permission_is_global_and_does_not_grant_mutations(
     assert response.context["editor_config"]["editable"] is False
     assert response.context["template_graph"]["nodes"]
     assert not response.context["can_manage"]
-    assert not response.context["reference_url"]
+    assert response.context["reference_url"]
+    assert client.get(response.context["reference_url"]).status_code == 200
     html = response.content.decode()
     assert reverse("management:flow-template-edit", args=[template.pk]) not in html
     assert reverse("management:flow-template-duplicate", args=[template.pk]) not in html
@@ -583,7 +584,8 @@ def test_template_links_match_type_metadata_and_explicit_managed_association(
     assert url not in response.content.decode()  # A matching reference key is not an explicit association.
     ModuleConfiguration.objects.create(disabled_keys=["processes"])
     response = client.get(url)
-    assert response.status_code == 200 and response.context["reference_url"] == ""
+    assert response.status_code == 200 and response.context["reference_url"]
+    assert client.get(response.context["reference_url"]).status_code == 200
 
 
 def test_template_diagram_changes_preserve_existing_run_steps(manager, template, renewal):

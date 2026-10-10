@@ -54162,3 +54162,69 @@ msgstr "Nenhuma exceção de calendário cadastrada."
 
 msgid "The default working week applies: Monday to Friday. Add an exception only when a date follows a different rule."
 msgstr "Vale a semana de trabalho padrão: segunda a sexta-feira. Adicione uma exceção apenas quando uma data seguir uma regra diferente."
+
+msgid "Supporting GovTIC workflows"
+msgstr "Fluxos do GovTIC que apoiam o processo"
+
+msgid "Organizational processes"
+msgstr "Processos da organização"
+
+msgid "GovTIC workflows"
+msgstr "Fluxos do GovTIC"
+
+msgid "Select valid GovTIC workflows without duplicates."
+msgstr "Selecione fluxos válidos do GovTIC, sem duplicações."
+
+msgid "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."
+msgstr "Selecione os fluxos que apoiam este processo da organização. Deixe em branco para processos realizados fora do GovTIC."
+
+msgid "Manage the organization's processes, responsibilities and indicators, including work performed outside GovTIC."
+msgstr "Gerencie os processos da organização, seus responsáveis e indicadores, incluindo o trabalho realizado fora do GovTIC."
+
+msgid "Edit links"
+msgstr "Editar vínculos"
+
+msgid "These workflows support this organizational process. Operations follow the rules configured in each module."
+msgstr "Estes fluxos apoiam este processo da organização. As operações seguem as regras configuradas em cada módulo."
+
+msgid "No GovTIC workflow linked. This process can be performed outside the platform."
+msgstr "Nenhum fluxo do GovTIC vinculado. Este processo pode ser realizado fora da plataforma."
+
+msgid "Consult the steps, responsibilities and rules of the platform's features. Using each feature follows its configured workflow."
+msgstr "Consulte as etapas, responsabilidades e regras das funcionalidades da plataforma. O uso de cada funcionalidade segue seu fluxo configurado."
+
+msgid "Organizational processes supported by this workflow"
+msgstr "Processos da organização apoiados por este fluxo"
+
+msgid "Operations follow the workflow configured in the corresponding module."
+msgstr "As operações seguem o fluxo configurado no módulo correspondente."
+
+msgid "A different reference version is available. The previously saved documentation is preserved."
+msgstr "Há uma versão diferente da referência disponível. A documentação salva anteriormente foi preservada."
+
+msgid "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved."
+msgstr "Esta antiga tarefa composta agora está documentada como responsabilidades separadas. A documentação salva anteriormente foi preservada."
+
+msgid "Workflows for this feature"
+msgstr "Fluxos desta funcionalidade"
+
+msgid "Operations follow the workflow configured in this module. Consult its steps and responsibilities."
+msgstr "As operações seguem o fluxo configurado neste módulo. Consulte suas etapas e responsabilidades."
+
+msgid "No target: link an organizational process indicator to the median cycle time to compare."
+msgstr "Sem meta: vincule um indicador de processo da organização à mediana do tempo de ciclo para comparar."
+
+msgid "No organizational process indicator is linked here."
+msgstr "Nenhum indicador de processo da organização está vinculado aqui."
+
+msgid "Link this workflow to an organizational process and create its indicators to track approved results."
+msgstr "Vincule este fluxo a um processo da organização e crie seus indicadores para acompanhar os resultados aprovados."
+
+msgid "Consult GovTIC processes and manage the processes registered by your organization."
+msgstr "Consulte os processos do GovTIC e gerencie os processos cadastrados pela sua organização."
+
+msgid "GovTIC processes"
+msgstr "Processos do GovTIC"
+
+msgid "Available to all units. Defined by GovTIC; read only."
+msgstr "Disponíveis para todas as unidades. Definidos pelo GovTIC; somente leitura."

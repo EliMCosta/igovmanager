@@ -76,6 +76,7 @@ def adopt(actor, key, *, unit, owner, next_review):
                 reference_key=row["key"],
                 reference_version=reference.catalog()["version"],
                 reference_snapshot=reference.snapshot(row["key"]),
+                workflow_keys=[row["key"]] if row["level"] == "PROCESS" else [],
             )
             record.full_clean()
             record.save()

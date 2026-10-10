@@ -13,6 +13,17 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const response = await page.goto(new URL(path, data.base).href);
     expect(response.status()).toBe(200);
   };
+  const control = async name => {
+    const input = page.locator(`[name=${name}]`);
+    const section = input.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " form-section ")][1]');
+    if (!(await input.isVisible()) && await section.count()) {
+      const target = await section.locator('h2[id], summary[id]').first().getAttribute('id');
+      const link = page.locator(`[data-form-sections-nav] a[href="#${target}"]`);
+      if (await link.count()) await link.click();
+      else if (await section.locator('summary').count()) await section.locator('summary').click();
+    }
+    return input;
+  };
   const check = async name => {
     const report = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect(report.violations.map(item => ({ id: item.id, targets: item.nodes.map(node => node.target) }))).toEqual([]);
@@ -20,7 +31,40 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({ path: `${data.artifacts}/${name}.png`, fullPage: true });
   };
   try {
-    if (data.phase === 'adopt') {
+    if (data.phase === 'link') {
+      await go(data.list);
+      await expect(page.locator('[data-platform-process]')).toHaveCount(54);
+      await expect(page.locator('[data-platform-category]')).toHaveCount(7);
+      await expect(page.getByText('No processes found.', { exact: true })).toHaveCount(0);
+      const category = page.locator('[data-platform-category]').first();
+      await expect(category).not.toHaveAttribute('open');
+      await expect(page.locator('#platform-processes-heading .ui-badge')).toHaveText('Read only');
+      await category.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(category).toHaveAttribute('open', '');
+      await page.keyboard.press('Enter');
+      await expect(category).not.toHaveAttribute('open');
+      for (const width of [1440, 768, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await check(`managed-processes-${width}`);
+        if (width === 390) await page.screenshot({ path: `${data.artifacts}/managed-processes-mobile-viewport.png` });
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.locator('details.filter-options summary').click();
+      await page.getByLabel('Origin', { exact: true }).selectOption('organization');
+      await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
+      await expect(page.locator('[data-platform-process]')).toHaveCount(0);
+      await expect(page.getByText('No processes found.', { exact: true })).toBeVisible();
+      await page.locator('details.filter-options summary').click();
+      await page.getByLabel('Origin', { exact: true }).selectOption('platform');
+      await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('GOVTIC-1.1.1');
+      await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
+      await expect(page.locator('[data-platform-process]')).toHaveCount(1);
+      await expect(page.locator('[data-platform-process]')).toBeVisible();
+      await check('managed-processes-filtered');
+      await page.locator('[data-platform-process] a').click();
+      await expect(page.getByText('Read only', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
       await go(data.reference);
       await check('catalog-desktop');
       await page.getByLabel('Search workflows', { exact: true }).fill('indicator measurements');
@@ -97,26 +141,60 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.getByRole('link', { name: 'Download BPMN', exact: true })).toBeVisible();
       await page.unroute('**/vendor/bpm-editor.js');
       await go(referenceUrl);
-      await page.getByRole('link', { name: 'Adopt into my unit', exact: true }).click();
-      await page.locator('#id_unit').selectOption(data.unit);
-      await page.locator('[name=owner]').selectOption(data.owner);
-      await check('adoption');
-      await page.getByRole('button', { name: 'Adopt process', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Continuous monitoring', exact: true })).toBeVisible();
-      await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+      await expect(page.getByRole('link', { name: 'Adopt into my unit', exact: true })).toHaveCount(0);
+      await go(data.indicators);
+      const documentation = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Workflows for this feature' }) });
+      await documentation.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(documentation.getByRole('link', { name: 'Record and approve indicator measurements', exact: true })).toBeVisible();
+      await check('feature-workflows');
+      await go(data.create);
+      for (const [name, value] of Object.entries({ code: 'ORG-MEASURES', name: 'Organizational measurements', description: 'Monitor organizational results', purpose: 'Improve service outcomes', inputs: 'Evidence', outputs: 'Reviewed measurements', next_review: '2027-10-10' })) {
+        await (await control(name)).fill(value);
+      }
+      await (await control('category')).selectOption({ index: 1 });
+      await (await control('unit')).selectOption(data.unit);
+      await (await control('owner')).selectOption(data.owner);
+      await (await control('workflow_keys')).selectOption('measurement-approval');
+      for (const width of [1440, 768, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await check(`process-form-${width}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.locator('.form-actions-sticky button[type=submit]').click();
+      await expect(page.getByRole('heading', { name: 'Organizational measurements', exact: true })).toBeVisible();
+      await expect(page.locator('#supporting-workflows').getByRole('link', { name: /Record and approve indicator measurements/ })).toBeVisible();
+      for (const width of [1440, 768, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await check(`process-links-${width}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
       const processId = new URL(page.url()).pathname.match(/processes\/([^/]+)\/$/)[1];
+      const processUrl = page.url();
+      await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Edit', exact: true }).click();
+      await expect(await control('name')).toHaveValue('Organizational measurements');
+      await go(data.list);
+      await expect(page.getByRole('link', { name: 'Organizational measurements', exact: true })).toBeVisible();
+      await expect(page.locator('[data-platform-process]')).toHaveCount(54);
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await check(`managed-processes-mixed-${width}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await go(processUrl);
       await page.locator('#monitoring').getByRole('link', { name: 'Add indicator', exact: true }).click();
       await expect(page.locator('[name=process]')).toHaveValue(processId);
       for (const [name, value] of Object.entries({ code: 'REF-QUEUE', name: 'Pending reviews', description: 'Pending reviews in the period register', calculation_method: 'Count unresolved reviews in the register', target_value: '0', warning_value: '1', weight: '1' })) {
-        await page.locator(`[name=${name}]`).fill(value);
+        await (await control(name)).fill(value);
       }
-      await page.locator('[name=management_level]').selectOption('OPERATIONAL');
-      await page.locator('[name=nature]').selectOption('OUTPUT');
-      await page.locator('#id_unit').selectOption(data.unit);
-      await page.locator('[name=owner]').selectOption(data.owner);
-      await page.locator('[name=unit_of_measure]').selectOption({ index: 1 });
-      await page.locator('[name=direction]').selectOption('AT_MOST');
-      await page.locator('[name=periodicity]').selectOption('MONTHLY');
+      await (await control('management_level')).selectOption('OPERATIONAL');
+      await (await control('nature')).selectOption('OUTPUT');
+      await (await control('unit')).selectOption(data.unit);
+      await (await control('owner')).selectOption(data.owner);
+      await (await control('unit_of_measure')).selectOption({ index: 1 });
+      await (await control('direction')).selectOption('AT_MOST');
+      await (await control('periodicity')).selectOption('MONTHLY');
       await page.locator('.form-actions-sticky button[type=submit]').click();
       await expect(page.getByRole('heading', { name: 'Pending reviews', exact: true })).toBeVisible();
     } else {

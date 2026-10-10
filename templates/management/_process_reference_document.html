@@ -1,10 +1,10 @@
 {% load i18n static %}
 <section class="panel mb-4" id="reference-documentation">
   <h2>{% translate "Workflow documentation" %}</h2>
-  <p class="text-muted">{% translate "GovTIC reference" %} {{ reference_document.catalog_version }} · {% translate "Describes platform behavior; the organization's approval is recorded separately." %}</p>
+  <p class="text-muted">{% translate "GovTIC reference" %} {{ reference_document.catalog_version }} · {% translate "Operations follow the workflow configured in the corresponding module." %}</p>
   {% if process.reference_key and reference_current %}
   <p>
-    <a href="{% scope_link %}{% url 'management:process-reference-detail' process.reference_key %}{% endscope_link %}">{% translate "View current platform reference" %}</a>{% if reference_newer %} · {% translate "A different reference version is available. This adopted copy is preserved." %}{% endif %}
+    <a href="{% scope_link %}{% url 'management:process-reference-detail' process.reference_key %}{% endscope_link %}">{% translate "View current platform reference" %}</a>{% if reference_newer %} · {% translate "A different reference version is available. The previously saved documentation is preserved." %}{% endif %}
   </p>
   {% endif %}
   <dl class="detail-grid mt-4">

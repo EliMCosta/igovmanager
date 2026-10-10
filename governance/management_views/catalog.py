@@ -58,6 +58,7 @@ from governance.models import (
     contract_expired_q,
     net_financial_amount,
 )
+from governance.process_catalog import platform_process_groups
 from governance.services import process_execution
 from governance.services.contracts import scoped_suppliers
 from governance.services.objectives import objective_catalog
@@ -281,6 +282,12 @@ def process_list(request: HttpRequest) -> HttpResponse:
         request.user,
     )
     available = queryset.all()
+    origin = request.GET.get("origin", "").strip()
+    origins = [("platform", gettext("GovTIC")), ("organization", gettext("Organization"))]
+    if origin not in {"", "platform", "organization"}:
+        raise Http404
+    if origin == "platform":
+        queryset = queryset.none()
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
     status_tabs = status_tabs_context(
@@ -354,6 +361,13 @@ def process_list(request: HttpRequest) -> HttpResponse:
             extra_labels.append(f"{filter_titles[key]}: {options[value]}")
     queryset = apply_sort(queryset, request, PROCESS_SORT_FIELDS)
     page = _page(request, queryset)
+    platform_groups = platform_process_groups(
+        {**request.GET.dict(), "origin": origin},
+        lifecycle=lifecycle,
+        focus=focus,
+        invalid=status_tabs["status_filter_invalid"],
+    )
+    platform_count = sum(len(group["processes"]) for group in platform_groups)
     labels = {
         "active": gettext("active processes"),
         "high": gettext("high or critical processes"),
@@ -363,9 +377,10 @@ def process_list(request: HttpRequest) -> HttpResponse:
     }
     filters = list_filter_context(
         clear_url=reverse("management:process-list"),
-        total=page.paginator.count,
+        total=page.paginator.count + platform_count,
         filter_id="process-filters",
         controls=[
+            choice_filter("origin", gettext("Origin"), origin, origins),
             *extra_controls,
             search_filter(
                 "q",
@@ -388,6 +403,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
             ),
         ],
         active_labels=[
+            dict(origins).get(origin),
             *extra_labels,
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
@@ -398,6 +414,8 @@ def process_list(request: HttpRequest) -> HttpResponse:
         "management/process_list.html",
         {
             "page": page,
+            "platform_groups": platform_groups,
+            "platform_count": platform_count,
             "query": query,
             "focus": focus,
             "lifecycle": lifecycle,
@@ -476,6 +494,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     ]
     visible_services = scope_queryset(Service.objects.all(), request.user)
     from governance import process_reference
+    from governance.process_links import workflow_documents
     from governance.process_reference_views import document_context, template_links
 
     ancestors = []
@@ -495,6 +514,10 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     can_create = has_action_capability(
         request.user, CapabilityCode.PROCESSES_MANAGE, "create", unit_id=str(process.unit_id)
     )
+    readable_workflows = process_execution.readable_processes(request.user)
+    supporting_workflows = [
+        {**row, "can_monitor": row["key"] in readable_workflows} for row in workflow_documents(process)
+    ]
     return render(
         request,
         "management/process_detail.html",
@@ -514,6 +537,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
                 process.reference_key and process.reference_version != process_reference.catalog()["version"]
             ),
             "process": process,
+            "supporting_workflows": supporting_workflows,
             "services": process_services(process, visible_services),
             "managed_services": visible_services.filter(managing_processes=process),
             "ancestors": ancestors,

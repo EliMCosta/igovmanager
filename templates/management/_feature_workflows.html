@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if feature_workflows %}
+<details class="panel mb-4">
+  <summary>{% translate "Workflows for this feature" %}</summary>
+  <p class="mt-4">{% translate "Operations follow the workflow configured in this module. Consult its steps and responsibilities." %}</p>
+  <ul>
+    {% for workflow in feature_workflows %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' workflow.key %}{% endscope_link %}">{{ workflow.name }}</a></li>{% endfor %}
+  </ul>
+  <p class="mt-4"><a href="{% scope_link %}{% url 'management:process-reference-list' %}{% endscope_link %}">{% translate "GovTIC workflows" %}</a></p>
+</details>
+{% endif %}

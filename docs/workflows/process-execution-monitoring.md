@@ -79,22 +79,22 @@ Rules applied everywhere:
 
 ## Institutional measurements
 
-A `PerformanceIndicator` of an adopted process whose `reference_key` is instrumented can be linked to one operational measure (`IndicatorOperationalSource`) from the process page. Linking requires indicator update permission.
+A `PerformanceIndicator` of an organizational process whose `workflow_keys` includes an instrumented workflow can be linked to one operational measure (`IndicatorOperationalSource`) from the workflow monitoring page. The source records its selected `workflow_key`, so a process supported by multiple workflows still has an unambiguous measurement population. Linking requires indicator update permission. Existing reference process sources are preserved by migration `0062_process_workflow_links`.
 
 **Prepare draft measurement** (requires indicator create permission and read access to the process unit):
 
-1. It computes the measure over a closed period, for every execution in the adopted process's unit branch. This population is independent of the viewer's filters.
+1. It computes the measure over a closed period, for every execution in the organizational process's unit branch. This population is independent of the viewer's filters.
 2. It creates a **DRAFT** `IndicatorMeasurement`, plus an immutable `MeasurementComputation` holding the formula, population IDs, denominator, exclusions, coverage and digest.
 3. Submission, return and approval use the existing flow. Nothing is auto-submitted or auto-approved, and planning gates still apply.
 
-Approved measurements never change. When events recorded later would give a different value, the page shows **Recalculated value differs** next to the approved value. No tasks or improvement cycles are created automatically.
+Approved measurements never change. Recalculation uses the workflow recorded in each immutable computation, even if the organizational associations or indicator source later change. When events recorded later would give a different value, the page shows **Recalculated value differs** next to the approved value. No tasks or improvement cycles are created automatically.
 
 ## Pages and permissions
 
 All pages live under **Portfolio → Processes**, on the **Execution monitoring** tab:
 
 - **Overview:** instrumented processes, coverage and deviations.
-- **Process page** (also a tab on the catalog reference): position and pending work, measures, queues and stays, the 12-month history (with a table view), institutional indicators, and the BPMN diagram with waiting counts.
+- **Process page** (also accessible from the workflow documentation and organizational process links): position and pending work, measures, queues and stays, the 12-month history (with a table view), institutional indicators, and the BPMN diagram with waiting counts.
 - **Execution list:** filters by record, status, waiting activity, returns or divergence, and history coverage; also receives indicator drill-downs.
 - **Execution detail:** activities, a timeline with actor, collection mode, definition version and audit evidence, and corrections.
 
@@ -117,7 +117,7 @@ BPMN overlays appear only on elements whose IDs a test validates against the cat
    manage.py backfill_process_events
    ```
    It replays the existing audit log through the same mapping and marks events as reconstructed. Records whose draft creation is not in the log get **partial** coverage: no start and no cycle time. No steps, dates or results are invented.
-4. Optional: on an adopted process, link an indicator to an operational measure and prepare draft measurements.
+4. Optional: on an organizational process associated with the workflow, link an indicator to an operational measure and prepare draft measurements.
 
 ## Performance
 

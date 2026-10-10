@@ -54529,3 +54529,69 @@ msgstr "No notificados (usuario desconocido o sin acceso a este registro): %(nam
 msgctxt "audit action"
 msgid "Comment added"
 msgstr "Comentario añadido"
+
+msgid "Supporting GovTIC workflows"
+msgstr "Flujos de GovTIC que apoyan el proceso"
+
+msgid "Organizational processes"
+msgstr "Procesos de la organización"
+
+msgid "GovTIC workflows"
+msgstr "Flujos de GovTIC"
+
+msgid "Select valid GovTIC workflows without duplicates."
+msgstr "Seleccione flujos válidos de GovTIC, sin duplicados."
+
+msgid "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."
+msgstr "Seleccione los flujos que apoyan este proceso de la organización. Deje en blanco para procesos realizados fuera de GovTIC."
+
+msgid "Manage the organization's processes, responsibilities and indicators, including work performed outside GovTIC."
+msgstr "Gestione los procesos de la organización, sus responsables e indicadores, incluido el trabajo realizado fuera de GovTIC."
+
+msgid "Edit links"
+msgstr "Editar vínculos"
+
+msgid "These workflows support this organizational process. Operations follow the rules configured in each module."
+msgstr "Estos flujos apoyan este proceso de la organización. Las operaciones siguen las reglas configuradas en cada módulo."
+
+msgid "No GovTIC workflow linked. This process can be performed outside the platform."
+msgstr "Ningún flujo de GovTIC vinculado. Este proceso puede realizarse fuera de la plataforma."
+
+msgid "Consult the steps, responsibilities and rules of the platform's features. Using each feature follows its configured workflow."
+msgstr "Consulte las etapas, responsabilidades y reglas de las funcionalidades de la plataforma. El uso de cada funcionalidad sigue su flujo configurado."
+
+msgid "Organizational processes supported by this workflow"
+msgstr "Procesos de la organización apoyados por este flujo"
+
+msgid "Operations follow the workflow configured in the corresponding module."
+msgstr "Las operaciones siguen el flujo configurado en el módulo correspondiente."
+
+msgid "A different reference version is available. The previously saved documentation is preserved."
+msgstr "Hay una versión diferente de la referencia disponible. Se conserva la documentación guardada anteriormente."
+
+msgid "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved."
+msgstr "Esta antigua tarea compuesta ahora está documentada como responsabilidades separadas. Se conserva la documentación guardada anteriormente."
+
+msgid "Workflows for this feature"
+msgstr "Flujos de esta funcionalidad"
+
+msgid "Operations follow the workflow configured in this module. Consult its steps and responsibilities."
+msgstr "Las operaciones siguen el flujo configurado en este módulo. Consulte sus etapas y responsabilidades."
+
+msgid "No target: link an organizational process indicator to the median cycle time to compare."
+msgstr "Sin meta: vincule un indicador de proceso de la organización a la mediana del tiempo de ciclo para comparar."
+
+msgid "No organizational process indicator is linked here."
+msgstr "Ningún indicador de proceso de la organización está vinculado aquí."
+
+msgid "Link this workflow to an organizational process and create its indicators to track approved results."
+msgstr "Vincule este flujo a un proceso de la organización y cree sus indicadores para seguir los resultados aprobados."
+
+msgid "Consult GovTIC processes and manage the processes registered by your organization."
+msgstr "Consulte los procesos de GovTIC y gestione los procesos registrados por su organización."
+
+msgid "GovTIC processes"
+msgstr "Procesos de GovTIC"
+
+msgid "Available to all units. Defined by GovTIC; read only."
+msgstr "Disponibles para todas las unidades. Definidos por GovTIC; solo lectura."

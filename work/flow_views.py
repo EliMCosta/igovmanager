@@ -97,7 +97,8 @@ def flow_template_detail(request, pk):
     dates = flows.plan(definitions, start=today, today=today, calendar=calendar) if definitions else {}
     stats = flows.step_statistics(template)
     from core.module_access import current_availability
-    from governance.process_reference_views import destination_allowed
+    from governance import process_reference
+    from governance.process_links import documentation_allowed
 
     flow_type = get_flow_type(template.flow_type)
     reference_key = flow_type.reference_process_key if flow_type else ""
@@ -105,7 +106,7 @@ def flow_template_detail(request, pk):
         reverse("management:process-reference-detail", args=[reference_key])
         if (
             reference_key
-            and destination_allowed(request.user, "management:process-reference-list")
+            and documentation_allowed(request.user, process_reference.get(reference_key))
             and current_availability().route_enabled("management:process-reference-detail")
         )
         else ""

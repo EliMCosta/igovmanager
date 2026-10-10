@@ -262,6 +262,7 @@ class OperationalMeasure(models.TextChoices):
 class IndicatorOperationalSource(ImmutableIdentityModel):
     """Declares that an institutional indicator is prepared from observed executions."""
 
+    workflow_key = models.CharField(max_length=100, blank=True, default="")
     indicator = models.OneToOneField(
         "governance.PerformanceIndicator",
         on_delete=models.CASCADE,

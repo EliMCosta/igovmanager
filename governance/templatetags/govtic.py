@@ -24,6 +24,28 @@ register.filter("field_describedby", field_describedby)
 register.simple_tag(form_layout)
 
 
+@register.inclusion_tag("management/_feature_workflows.html", takes_context=True)
+def feature_workflows(context):
+    from governance import process_reference as reference
+    from governance.process_links import workflow_entries
+
+    request = context.get("request")
+    match = getattr(request, "resolver_match", None)
+    route = match.view_name if match else ""
+    # Match the documented destinations rather than guessing from URL prefixes.
+    workflows = [
+        reference.localized(row)
+        for row in workflow_entries()
+        if any(
+            destination["route"] == route
+            and tuple(str(value) for value in destination.get("args", []))
+            == tuple(str(value) for value in match.kwargs.values())
+            for destination in row.get("destinations", [])
+        )
+    ]
+    return {"feature_workflows": workflows, "request": request}
+
+
 @register.filter
 def person_label(user):
     """Return the user's full name (or login when unnamed), or an empty string for None."""

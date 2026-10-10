@@ -184,6 +184,7 @@
         {% endif %}
         {# Lists render the coverage tabs in their toolbar, below the page header. #}
         {% block analysis_tabs %}{% if not filter_id %}{% include "management/_analysis_tabs.html" %}{% endif %}{% endblock %}
+        {% feature_workflows %}
         {% block content %}{% endblock %}
       </main>
     </div>

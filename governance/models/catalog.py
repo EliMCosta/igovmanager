@@ -18,6 +18,7 @@ from core.models import (  # noqa: F401  GovernanceSettings and default_alert_da
     TimeStampedUUIDModel,
     default_alert_days,
 )
+from governance.process_links import validate_workflow_keys
 
 
 class ServiceType(models.TextChoices):
@@ -452,6 +453,12 @@ class Product(TimeStampedUUIDModel):
 
 
 class ITProcess(TimeStampedUUIDModel):
+    workflow_keys = models.JSONField(
+        default=list,
+        blank=True,
+        validators=[validate_workflow_keys],
+        verbose_name=gettext_lazy("Supporting GovTIC workflows"),
+    )
     reference_key = models.CharField(max_length=100, blank=True, default="", editable=False)
     reference_version = models.CharField(max_length=40, blank=True, default="", editable=False)
     reference_snapshot = models.JSONField(default=dict, blank=True, editable=False)
