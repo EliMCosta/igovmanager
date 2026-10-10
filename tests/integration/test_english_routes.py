@@ -184,6 +184,14 @@ def test_removed_management_urls_do_not_redirect_or_accept_writes(client, user_f
         assert getattr(client, method)(path).status_code == 404
 
 
+@pytest.mark.django_db
+def test_unknown_manage_page_keeps_the_management_shell(client, user_factory):
+    client.force_login(user_factory())
+    response = client.get("/manage/does-not-exist/", follow=True)
+    assert response.status_code == 404
+    assert "management/not_found.html" in [template.name for template in response.templates]
+
+
 def html_routes(patterns=None, namespace=""):
     for entry in patterns if patterns is not None else get_resolver().url_patterns:
         if isinstance(entry, URLResolver):

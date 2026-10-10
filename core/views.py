@@ -232,6 +232,9 @@ def error_403(request: HttpRequest, exception=None) -> HttpResponse:
 
 
 def error_404(request: HttpRequest, exception=None) -> HttpResponse:
+    # Like 403s, a signed-in user keeps the management menu instead of landing in the public portal.
+    if request.path.startswith("/manage/") and request.user.is_authenticated:
+        return render(request, "management/not_found.html", status=404)
     return render(request, "404.html", status=404)
 
 

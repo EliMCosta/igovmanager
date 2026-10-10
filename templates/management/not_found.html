@@ -1,0 +1,13 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "We can't find this page" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Error 404" %}</span>
+    <h1>{% translate "We can't find this page" %}</h1>
+    <p class="page-header-description">{% translate "The address may have changed or the content is not available in its scope." %}</p>
+  </div>
+</header>
+<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">{% translate "Return to the management area" %}</a>
+{% endblock %}
