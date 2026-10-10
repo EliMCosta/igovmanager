@@ -17,8 +17,8 @@
       `${d.labelInherent}: ${show(inherent)}`,
       `${d.labelResidual}: ${show(residual)}`,
     ];
-    if (d.appetite) {
-      // Same order as the server: escalation first, then above appetite.
+    if (d.appetite && residual) {
+      // No posture until the residual is scored; same order as the server: escalation first, then above appetite.
       parts.push(residual >= +d.escalation ? d.textEscalation : residual > +d.appetite ? d.textAbove : d.textWithin);
     }
     out.textContent = parts.join(" · ");
