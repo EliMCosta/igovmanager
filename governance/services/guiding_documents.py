@@ -407,6 +407,32 @@ def revisions_awaiting_review(user):
     )
 
 
+NORMATIVE_REVISION_STATES = {
+    GuidingDocumentRevisionState.APPROVED,
+    GuidingDocumentRevisionState.SUPERSEDED,
+    GuidingDocumentRevisionState.REVOKED,
+}
+
+
+def can_download_revision(user, revision: GuidingDocumentRevision, document=None) -> bool:
+    """Approved, superseded and revoked texts are normative: anyone who views the document reads them.
+
+    Drafts, reviews and returned revisions need the ``export`` action of the document module.
+    """
+    if revision.state in NORMATIVE_REVISION_STATES:
+        return True
+    unit_id = str((document or revision.document).unit_id or "")
+    return any(
+        has_action_capability(user, capability, "export", unit_id=unit_id)
+        for capability in (CapabilityCode.GUIDING_DOCUMENTS_MANAGE, CapabilityCode.GUIDING_DOCUMENTS_REVIEW)
+    )
+
+
+def downloadable_revisions(user, document, revisions) -> set:
+    """Ids of the shown revisions with a file that ``user`` may download."""
+    return {r.pk for r in revisions if r.file and can_download_revision(user, r, document)}
+
+
 def revision_authors(revision: GuidingDocumentRevision) -> set:
     """Creator, submitter and everyone who edited the draft: none of them may review it."""
     return {

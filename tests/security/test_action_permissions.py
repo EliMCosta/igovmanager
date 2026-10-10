@@ -529,6 +529,63 @@ def test_guiding_document_download_requires_export_in_document_unit(
 
 
 @pytest.mark.django_db
+def test_approved_guiding_document_revision_downloads_for_readers_but_draft_does_not(
+    client, grant, user_factory, unit, tmp_path, settings
+):
+    import hashlib
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from compliance.models import SCFCatalogRelease
+    from core.models import Role
+    from governance.models import GuidingDocument, GuidingDocumentRevision
+    from tests.support.compliance import _passive_pdf_bytes
+
+    settings.MEDIA_ROOT = tmp_path
+    reader = user_factory(role=None)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant(reader, ["governance.guiding_documents.read"], unit)
+    release = SCFCatalogRelease.objects.create(
+        version="READER-DL", source_hash="b" * 64, source_name="SCF", imported_by=owner
+    )
+    document = GuidingDocument.objects.create(code="READER-DL", kind="POLICY", owner=owner, unit=unit)
+    content = _passive_pdf_bytes()
+
+    def revision(number, state):
+        item = GuidingDocumentRevision.objects.create(
+            document=document,
+            revision=number,
+            title=f"Revision {number}",
+            summary="Reader download test",
+            issuer="Organization",
+            reference=f"POL-{number}",
+            source_kind="FILE",
+            file=SimpleUploadedFile("policy.pdf", content, content_type="application/pdf"),
+            size=len(content),
+            source_sha256=hashlib.sha256(content).hexdigest(),
+            catalog_release=release,
+            created_by=owner,
+        )
+        GuidingDocumentRevision.objects.filter(pk=item.pk).update(state=state)
+        return item
+
+    approved = revision(1, "APPROVED")
+    draft = revision(2, "DRAFT")
+    client.force_login(reader)
+    for item, status in ((approved, 200), (draft, 403)):
+        form_url = reverse("management:guiding-document-revision-download", args=[item.pk])
+        response = client.get(form_url)
+        assert response.status_code == status
+        if status == 200:
+            response.close()
+    detail = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
+    assert detail.context["downloadable_revisions"] == {approved.pk}
+    html = detail.content.decode()
+    assert reverse("management:guiding-document-revision-download", args=[approved.pk]) in html
+    assert reverse("management:guiding-document-revision-download", args=[draft.pk]) not in html
+
+
+@pytest.mark.django_db
 def test_planning_api_crud_permissions_are_independent(client, grant, user_factory, unit):
     from core.models import Role
     from governance.models import PlanningFoundationRevision, PlanningPrinciple

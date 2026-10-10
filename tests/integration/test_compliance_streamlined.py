@@ -363,6 +363,39 @@ def test_completion_requires_notes_and_evidence(client, execution):
     assert action.status == FindingActionStatus.OPEN
 
 
+@pytest.mark.locale("en")
+def test_refused_completion_keeps_the_typed_conclusion(client, execution):
+    assessment, _, owner, _ = execution
+    finding = ComplianceFinding.objects.create(
+        program=assessment.campaign.program,
+        assessment=assessment,
+        title="Failure",
+        description="Observation",
+        owner=owner,
+    )
+    action = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Fix",
+        description="Details",
+        owner=owner,
+        due_date=timezone.localdate(),
+    )
+    client.force_login(owner)
+    url = reverse("compliance:finding-action-move", args=[action.pk, "COMPLETED"])
+    page = client.get(reverse("compliance:finding-detail", args=[finding.pk])).content.decode()
+    assert "Evidence is required to complete the action." in page
+    assert "attach the file again" not in page
+    response = client.post(url, {"completion_notes": "Vault deployed"})
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Attach at least one piece of evidence" in html
+    assert ">Vault deployed</textarea>" in html
+    assert "Evidence is required to complete the action; attach the file again." in html
+    action.refresh_from_db()
+    assert action.status == FindingActionStatus.OPEN
+
+
 @pytest.mark.parametrize("upload", [False, True])
 def test_disabled_evidence_blocks_inline_action_upload(client, execution, tmp_path, settings, upload):
     settings.MEDIA_ROOT = tmp_path

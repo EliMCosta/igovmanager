@@ -54045,3 +54045,18 @@ msgstr "El control %(code)s ya es un control directo de esta línea base."
 
 msgid "This control is already a direct control of the baseline."
 msgstr "Este control ya es un control directo de la línea base."
+
+msgid "Closing the audit cannot be undone. Do you confirm the closure of this external audit?"
+msgstr "El cierre de la auditoría no se puede deshacer. ¿Confirma el cierre de esta auditoría externa?"
+
+msgid "Evidence is required to complete the action."
+msgstr "Para concluir la acción, la evidencia es obligatoria."
+
+msgid "Evidence is required to complete the action; attach the file again."
+msgstr "Para concluir la acción, la evidencia es obligatoria; adjunte el archivo de nuevo."
+
+msgid "The end of the period is before the start."
+msgstr "El fin del período es anterior al inicio."
+
+msgid "The reference date cannot be in the future."
+msgstr "La fecha base no puede ser futura."

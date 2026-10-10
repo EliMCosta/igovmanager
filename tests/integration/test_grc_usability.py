@@ -226,6 +226,44 @@ def test_report_customization_stays_closed_for_errors_outside_it(grc_case, clien
     assert "open" not in disclosure
 
 
+@pytest.mark.locale("en")
+def test_report_period_errors_name_their_field_and_a_customized_presentation_stays_open(grc_case, client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    client.force_login(grc_case[0])
+    url = reverse("management:grc-report-create")
+    form = client.get(url).context["form"]
+    data = {field.name: field.value() for field in form if field.value() is not None}
+    today = timezone.localdate()
+    data.update(
+        {
+            "recipients": "Committee",
+            "period_start": today.isoformat(),
+            "period_end": (today - timedelta(days=1)).isoformat(),
+            "as_of": today.isoformat(),
+            "due_date": today.isoformat(),
+            "layout": "TABLE",
+            "columns": ",".join(data["columns"].split(",")[:5]),
+        }
+    )
+    response = client.post(url, data)
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert "before the start" in str(form["period_end"].errors)
+    assert not form.non_field_errors()
+    disclosure = next(
+        attrs
+        for tag, attrs in Elements(response.text).elements
+        if tag == "details" and attrs.get("id") == "report-customization"
+    )
+    assert "open" in disclosure
+    data.update({"period_end": today.isoformat(), "as_of": (today + timedelta(days=1)).isoformat()})
+    form = client.post(url, data).context["form"]
+    assert "future" in str(form["as_of"].errors) and not form.non_field_errors()
+
+
 def _journey_values(html):
     """grc_risk values of a page's links and form actions, split into planning and other destinations."""
     planning, other = [], []

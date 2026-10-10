@@ -83,6 +83,7 @@ from compliance.models import (
     FindingAction,
     FindingActionStatus,
     FindingDeadlineExtension,
+    FindingDisposition,
     FindingResponse,
     FindingResponseStatus,
     FindingSeverity,
@@ -164,6 +165,7 @@ from compliance.services.findings import (
     decide_deadline_extension,
     edit_finding_action,
     finding_control_choices,
+    finding_control_ids,
     finding_next_action,
     finding_settled,
     finding_verifications,
@@ -2769,6 +2771,16 @@ def external_audit_engagement_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_manage": can_manage,
             "followups": external_audit_followups(engagement),
             "closure_issues": closure_issues,
+            "closure_event": AuditEvent.objects.filter(
+                object_type=engagement._meta.label_lower,
+                object_id=str(engagement.pk),
+                action="WORKFLOW_CLOSE",
+            )
+            .select_related("actor")
+            .order_by("-id")
+            .first()
+            if engagement.status == ExternalAuditEngagementStatus.CLOSED
+            else None,
         },
     )
 
@@ -3454,10 +3466,12 @@ def finding_list(request: HttpRequest) -> HttpResponse:
 
 
 @compliance_access
-def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpResponse:
+def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_forms=None) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     for action in finding.actions.all():
         action.user_can_handle = can_handle_finding_action(request.user, action)
+        # A refused completion keeps what was typed; the evidence file cannot be restored.
+        action.completion_form = (completion_forms or {}).get(action.pk)
         action.evidence_form = FindingActionEvidenceForm(auto_id=f"action-{action.pk}-%s")
     can_respond = can_coordinate_findings(
         request.user,
@@ -3481,6 +3495,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
     can_edit = can_edit_finding(request.user, finding)
     can_triage = can_edit and not settled
     evidence = [item for action in finding.actions.all() for item in action.evidence.all()]
+    can_add_action = can_create_finding_action(request.user, finding)
+    linked_control_ids = finding_control_ids(finding)
     # The waiting items the reader decides stay linked while the owner's main action is not theirs.
     decides = set()
     if can_review_program(request.user, finding.program):
@@ -3503,7 +3519,10 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             )
             .filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode="LOCAL"))
             .exists(),
-            "can_add_action": can_create_finding_action(request.user, finding),
+            "can_add_action": can_add_action,
+            "can_analyze_adjustment": can_add_action
+            and bool(linked_control_ids)
+            and not FindingDisposition.objects.filter(finding=finding).exclude(decision="PENDING").exists(),
             "can_respond": can_respond,
             "can_submit_response": can_respond
             and finding.external_report_id is not None
@@ -3677,6 +3696,8 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
             for name, texts in bound.errors.items()
         ]
         messages.error(request, " ".join(errors))
+        if not action.is_closed:
+            return finding_detail(request, action.finding_id, completion_forms={action.pk: form})
     else:
         try:
             with transaction.atomic():
@@ -3699,6 +3720,8 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
                 )
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
+            if form is not None and not action.is_closed:
+                return finding_detail(request, action.finding_id, completion_forms={action.pk: form})
         else:
             messages.success(
                 request,

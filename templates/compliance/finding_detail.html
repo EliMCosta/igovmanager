@@ -16,7 +16,7 @@
     <p class="page-header-description detail-prose">{{ finding.description }}</p>
   </div>
   <div class="page-header-actions">{% audit_history_link finding finding.responses.all finding.actions.all action_evidence %}
-    {% if can_add_action %}{% module_link "compliance:finding-disposition" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% translate "Analyze Control Adjustment" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_analyze_adjustment %}{% module_link "compliance:finding-disposition" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% translate "Analyze Control Adjustment" %}</a>{% endmodule_link %}{% endif %}
     {% if can_reassess %}{% module_link "compliance:finding-reassess" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-reassess' finding.pk %}{% endscope_link %}">{% translate "Reevaluate this control" %}</a>{% endmodule_link %}{% endif %}
     {% if finding.external_report %}{% module_link "compliance:external-report-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-report-detail' finding.external_report.pk %}{% endscope_link %}">{% translate "View source report" %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit %}{% module_link "compliance:finding-edit" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:finding-edit' finding.pk %}{% endscope_link %}">{% translate "Responsible and time limits" %}</a>{% endmodule_link %}{% endif %}{% if can_add_action %}{% module_link "compliance:finding-action-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% translate "Add action" %}</a>{% endmodule_link %}{% endif %}{% if can_request_extension %}{% module_link "compliance:finding-deadline-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-deadline-extension-request' finding.pk %}{% endscope_link %}">{% translate "Request extension" %}</a>{% endmodule_link %}{% endif %}
@@ -27,13 +27,13 @@
 {% if settled %}<p class="ui-hint">{{ settled }}</p>{% endif %}
 
 
-<section class="panel mb-4">
+{% if finding.assessment %}<section class="panel mb-4">
   <h2 class="text-base">{% translate "Assessment log" %}</h2>
   <p>{% translate "The finding records what an assessment found and stays linked to its source. It has no completion, closing or reopening stages." %}</p>
   {% if not settled %}<p class="detail-prose">{% translate "Create or link the risks the finding exposes; assessing and treating them belongs to risk management." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}{% endscope_link %}">{% translate "Risk register" %}</a>{% endmodule_link %}</p>{% endif %}
   <p class="detail-prose">{% translate "A new assessment of the control, in another cycle or campaign, shows the later situation and keeps the previous result." %}</p>
-  {% if finding.assessment %}{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' finding.assessment.pk %}{% endscope_link %}">{% translate "See source assessment ·" %} {{ finding.assessment.campaign.name }}</a>{% endmodule_link %}{% endif %}
-</section>
+  {% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' finding.assessment.pk %}{% endscope_link %}">{% translate "See source assessment ·" %} {{ finding.assessment.campaign.name }}</a>{% endmodule_link %}
+</section>{% endif %}
 
 <div class="detail-layout">
   <div class="detail-layout-main">
@@ -102,8 +102,8 @@
           {% include "management/_form_fields.html" with form=action.evidence_form %}<button class="ui-button ui-button-small ui-button-secondary" formaction="{% url 'compliance:finding-action-evidence-upload' action.pk %}" formnovalidate>{% translate "Add Evidence" %}</button>
           </details>
           {% endmodule_link %}
-          <label class="ui-label mt-2" for="action-notes-{{ action.pk }}">{% translate "Conclusion" %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span></label><textarea class="ui-input mb-2" id="action-notes-{{ action.pk }}" name="completion_notes" required></textarea>
-          <p class="text-sm">{% translate "You can attach the proof and complete it directly. Start action is optional." %}</p>
+          <label class="ui-label mt-2" for="action-notes-{{ action.pk }}">{% translate "Conclusion" %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span></label><textarea class="ui-input mb-2" id="action-notes-{{ action.pk }}" name="completion_notes" required>{{ action.completion_form.completion_notes.value|default:"" }}</textarea>
+          <p class="text-sm">{% translate "You can attach the proof and complete it directly. Start action is optional." %} {% if action.completion_form %}{% translate "Evidence is required to complete the action; attach the file again." %}{% else %}{% translate "Evidence is required to complete the action." %}{% endif %}</p>
           <button class="ui-button ui-button-small ui-button-primary">{% translate "Conclude action" %}</button>
         </form>{% endmodule_link %}
         {% if action.status == 'OPEN' %}{% module_link "compliance:finding-action-move" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:finding-action-move' action.pk 'IN_PROGRESS' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% translate "Initiate action" %}</button></form>{% endmodule_link %}{% endif %}
@@ -175,7 +175,7 @@
       <p class="text-sm">{% translate "Related controls:" %} {% for control in finding.related_controls.all %}{{ control.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
       </p>
       {% endif %}{% if control_choices is not None %}{% module_link "compliance:finding-link-controls" hide %}
-      <details>
+      <details id="finding-link-controls">
         <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Link controls" %}</summary>
         <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:finding-link-controls' finding.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="finding-controls">{% translate "Related controls" %}</label><select class="ui-select" id="finding-controls" name="controls" multiple data-searchable="true">{% for control in control_choices %}<option value="{{ control.pk }}"{% if control.pk in linked_control_ids %} selected{% endif %}>{{ control.code }} — {{ control.title|truncatechars:80 }}</option>{% endfor %}</select><button class="ui-button ui-button-small ui-button-primary mt-2">{% translate "Save" %}</button></form>
       </details>

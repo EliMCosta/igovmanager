@@ -1104,6 +1104,14 @@ def finding_next_action(
             ]
             + waiting,
         }
+    if not finding_control_ids(finding):
+        # Without a control no later assessment can verify the correction.
+        return {
+            "action": gettext("Link the controls this finding concerns so later assessments can verify it."),
+            "responsible": owner,
+            "step": 4,
+            "pending": [Issue(gettext("Link controls"), url=page + "#finding-link-controls")] + waiting,
+        }
     return {
         "action": gettext("Verify the remediation in a new control assessment"),
         "responsible": owner,

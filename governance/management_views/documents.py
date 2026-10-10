@@ -71,7 +71,9 @@ from governance.services.guiding_documents import (
     EDITABLE_REVISION_STATES,
     approval_body_choices,
     approve_revision,
+    can_download_revision,
     create_revision,
+    downloadable_revisions,
     guiding_document_next_action,
     has_review_in_progress,
     next_revision_number,
@@ -532,6 +534,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             else guiding_document_next_action(item, revisions, can_revise=can_create_revision),
             "workflow_steps": REVIEW_STEPS,
             "can_revoke": actions["publish"],
+            "downloadable_revisions": downloadable_revisions(request.user, item, revisions),
             "can_publish": has_action_capability(
                 request.user,
                 CapabilityCode.PUBLICATIONS_PREPARE,
@@ -722,14 +725,7 @@ def guiding_document_revision_revoke(request: HttpRequest, pk) -> HttpResponse:
 def guiding_document_revision_download(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
     _guiding_document_for_user(request, revision.document_id)
-    unit_id = str(revision.document.unit_id or "")
-    if not any(
-        has_action_capability(request.user, capability, "export", unit_id=unit_id)
-        for capability in (
-            CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
-            CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
-        )
-    ):
+    if not can_download_revision(request.user, revision):
         raise PermissionDenied
     if not revision.file:
         raise Http404

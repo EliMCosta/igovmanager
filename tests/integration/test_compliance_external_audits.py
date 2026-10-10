@@ -637,6 +637,53 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
 
 
 @pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_closing_an_audit_with_report_asks_confirmation_and_shows_who_closed_it(
+    tmp_path, client, user_factory
+):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="AUD-CONF", name="Audit confirmation")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-CONF-2026",
+        title="Audit with report",
+        audit_firm="Contracted Audit Ltd.",
+        scope="Closure controls.",
+        starts_on=timezone.localdate(),
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        create_external_audit_report(
+            engagement=engagement,
+            actor=second_line,
+            reference="RAI-CONF-2026",
+            title="Report",
+            issued_on=timezone.localdate(),
+            received_on=timezone.localdate(),
+            response_due_date=timezone.localdate() + timedelta(days=10),
+            upload=SimpleUploadedFile("report.pdf", _passive_pdf_bytes(), content_type="application/pdf"),
+        )
+    client.force_login(second_line)
+    url = reverse("compliance:external-audit-engagement-detail", args=[engagement.pk])
+    html = client.get(url).content.decode()
+    assert "workflow-popover" in html
+    assert "data-confirm" in html
+    assert "required" not in html.split('id="audit-close-justification"')[1].split("</textarea>")[0]
+    assert "<dt>Closure</dt>" not in html
+
+    client.post(
+        reverse("compliance:external-audit-engagement-close", args=[engagement.pk]),
+        {"justification": "All responses were sent."},
+    )
+
+    engagement.refresh_from_db()
+    assert engagement.closure_justification == "All responses were sent."
+    html = client.get(url).content.decode()
+    assert "<dt>Closure</dt>" in html
+    assert second_line.get_full_name() in html.split("<dt>Closure</dt>")[1].split("</dd>")[0]
+
+
+@pytest.mark.django_db
 def test_external_audit_engagement_closes_without_report_given_a_justification(client, user_factory):
     second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="AUD-NOREP", name="Audit without report")

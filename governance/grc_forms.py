@@ -13,7 +13,12 @@ from governance.models import (
     RiskStatus,
     RiskTreatmentReferral,
 )
-from governance.services.grc_reports import DEFAULT_COLUMNS, can_report, validate_parameters
+from governance.services.grc_reports import (
+    DEFAULT_COLUMNS,
+    PERFORMANCE_COLUMNS,
+    can_report,
+    validate_parameters,
+)
 
 
 class ReferralForm(StyledModelForm):
@@ -208,8 +213,22 @@ class GRCReportForm(StyledModelForm):
             try:
                 validate_parameters(self.instance)
             except forms.ValidationError as exc:
-                # The column editor shows and opens on its own error; the rest are form-wide.
-                self.add_error("columns" if getattr(exc, "code", None) == "columns" else None, exc)
+                # The column editor and the period fields show their own error; the rest are form-wide.
+                code = getattr(exc, "code", None)
+                self.add_error(code if code in {"columns", "period_end", "as_of"} else None, exc)
+
+    @property
+    def customized(self):
+        """Whether the presentation holds values other than the defaults the page restores."""
+        if not (self.is_bound or self.instance.pk):
+            return False
+        columns = self["columns"].value()
+        columns = columns.split(",") if isinstance(columns, str) else list(columns or [])
+        kind = self["kind"].value() or "RISKS"
+        defaults = DEFAULT_COLUMNS if kind == "RISKS" else list(PERFORMANCE_COLUMNS)
+        return columns != defaults or (
+            "layout" in self.fields and self["layout"].value() not in (None, "", "AUTO")
+        )
 
 
 class CorrespondenceForm(StyledModelForm):

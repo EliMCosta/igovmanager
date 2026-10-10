@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from compliance.models import ComplianceFinding, ControlAssessment
+from compliance.models import ComplianceFinding, ControlAssessment, FindingDisposition
 from compliance.services.findings import finding_verifications
 from compliance.services.workflow import start_campaign
 from tests.support import compliance as compliance_cases
@@ -282,6 +282,46 @@ def test_verified_finding_still_lists_the_dispatch_and_hides_the_frozen_triage_t
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["next_action"]["can_act"] and "#finding-response" in page.text
     assert "Link with pending risk" not in page.text
+
+
+@pytest.mark.locale("en")
+def test_external_finding_without_controls_asks_to_link_them_and_hides_assessment_texts(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.models import FindingAction, FindingActionStatus
+    from compliance.services.dispositions import create_pending
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = _external_finding(manager, first)
+    finding.related_controls.clear()
+    FindingAction.objects.create(
+        finding=finding,
+        title="Fix",
+        description="D",
+        owner=manager,
+        due_date=timezone.localdate(),
+        status=FindingActionStatus.COMPLETED,
+    )
+    ComplianceFinding.objects.filter(pk=finding.pk).update(risk_disposition="LINKED")
+    client.force_login(manager)
+    url = reverse("compliance:finding-detail", args=[finding.pk])
+    page = client.get(url)
+    assert (
+        page.context["next_action"]["action"]
+        == "Link the controls this finding concerns so later assessments can verify it."
+    )
+    assert "#finding-link-controls" in page.text and 'id="finding-link-controls"' in page.text
+    assert "Analyze Control Adjustment" not in page.text
+    assert "Assessment log" not in page.text
+
+    finding.related_controls.add(first.program_control.control)
+    page = client.get(url)
+    assert "Analyze Control Adjustment" in page.text
+    assert page.context["next_action"]["action"] == "Verify the remediation in a new control assessment"
+
+    create_pending(finding, manager)
+    FindingDisposition.objects.filter(finding=finding).update(decision="KEEP")
+    assert "Analyze Control Adjustment" not in client.get(url).text
 
 
 @pytest.mark.locale("en")

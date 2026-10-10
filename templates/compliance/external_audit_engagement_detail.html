@@ -17,18 +17,15 @@
   {% if can_manage %}
     {% if engagement.status != 'CLOSED' %}{% module_link "compliance:external-audit-diligence-create" hide %}<a class="ui-button ui-button-primary"
         href="{% scope_link %}{% url 'compliance:external-audit-diligence-create' engagement.pk %}{% endscope_link %}">{% translate "Register diligence" %}</a>{% endmodule_link %}{% module_link "compliance:external-report-create" hide %}<a class="ui-button ui-button-secondary"
-        href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'REPORT_RECEIVED' %}{% module_link "compliance:external-audit-engagement-close" hide %}<form method="post"
-        action="{% scope_link %}{% url 'compliance:external-audit-engagement-close' engagement.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary"{% if closure_issues %}
-        disabled
-        aria-describedby="audit-closure-issues"{% endif %}>{% translate "Close audit" %}</button></form>{% endmodule_link %}{% elif engagement.status == 'IN_PROGRESS' %}{% module_link "compliance:external-audit-engagement-close" hide %}<details class="workflow-action" data-secondary-action>
+        href="{% scope_link %}{% url 'compliance:external-report-create' engagement.pk %}{% endscope_link %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}{% if engagement.status == 'REPORT_RECEIVED' or engagement.status == 'IN_PROGRESS' %}{% module_link "compliance:external-audit-engagement-close" hide %}<details class="workflow-action" data-secondary-action>
         <summary class="ui-button ui-button-secondary">{% translate "Close audit" %}</summary>
         <form method="post"
         action="{% scope_link %}{% url 'compliance:external-audit-engagement-close' engagement.pk %}{% endscope_link %}"
-        class="workflow-popover">{% csrf_token %}<label class="ui-label" for="audit-close-justification">{% translate "Closure justification" %}</label><textarea id="audit-close-justification"
+        class="workflow-popover">{% csrf_token %}<label class="ui-label" for="audit-close-justification">{% if engagement.status == 'IN_PROGRESS' %}{% translate "Closure justification" %}{% else %}{% translate "Closure notes" %}{% endif %}</label><textarea id="audit-close-justification"
         name="justification"
         class="ui-input"
         rows="2"
-        required></textarea><button class="ui-button ui-button-primary"{% if closure_issues %}
+        {% if engagement.status == 'IN_PROGRESS' %}required{% endif %}></textarea><button class="ui-button ui-button-primary" data-confirm="{% translate "Closing the audit cannot be undone. Do you confirm the closure of this external audit?" %}"{% if closure_issues %}
         disabled
         aria-describedby="audit-closure-issues"{% endif %}>{% translate "Close audit" %}</button></form>
       </details>{% endmodule_link %}{% endif %}
@@ -98,6 +95,12 @@
           <dt>{% translate "Notes" %}</dt>
           <dd>{{ engagement.notes|default:"—"|linebreaksbr }}</dd>
         </div>
+        {% if closure_event %}
+        <div>
+          <dt>{% translate "Closure" %}</dt>
+          <dd>{{ closure_event.occurred_at|date:"SHORT_DATETIME_FORMAT" }} {% translate "by" %} {{ closure_event.actor|person_label }}</dd>
+        </div>
+        {% endif %}
         {% if engagement.closure_justification %}
         <div class="detail-field-wide">
           <dt>{% translate "Closure justification" %}</dt>

@@ -115,8 +115,7 @@ def close_external_audit_engagement(
     if without_report and not justification:
         raise ValidationError(gettext("Justify closing the audit without a report."))
     engagement.status = ExternalAuditEngagementStatus.CLOSED
-    if without_report:
-        engagement.closure_justification = justification
+    engagement.closure_justification = justification
     engagement.save(update_fields=["status", "closure_justification", "updated_at"])
     record_transition(
         engagement,

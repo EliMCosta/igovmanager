@@ -14,7 +14,7 @@
   {% csrf_token %}
   {% include "management/_form_errors.html" %}
   {% include "management/_form_sections.html" with layout=form.report_layout %}
-  <details class="form-section" id="report-customization"{% if form.layout.errors or form.columns.errors %} open{% endif %}>
+  <details class="form-section" id="report-customization"{% if form.layout.errors or form.columns.errors or form.customized %} open{% endif %}>
     <summary>{% translate "Customize presentation and columns" %}</summary>
     <p class="ui-hint mt-4">{% translate "The default columns are ready to use. Customize only if needed; you can review the report before sending it." %}</p>
     {% if form.layout %}{% include "management/_form_field.html" with field=form.layout %}{% endif %}

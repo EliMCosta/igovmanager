@@ -190,14 +190,13 @@ def validate_parameters(report):
         "CLOSED",
     }:
         raise ValidationError(gettext("Invalid risk situation."))
-    if (
-        not report.period_start
-        or not report.period_end
-        or not report.as_of
-        or report.period_end < report.period_start
-        or report.as_of > timezone.localdate()
-    ):
+    if not report.period_start or not report.period_end or not report.as_of:
         raise ValidationError(gettext("Invalid period or base date."))
+    # The codes name the form field that holds the mistake.
+    if report.period_end < report.period_start:
+        raise ValidationError(gettext("The end of the period is before the start."), code="period_end")
+    if report.as_of > timezone.localdate():
+        raise ValidationError(gettext("The reference date cannot be in the future."), code="as_of")
     if report.layout not in {"AUTO", "TABLE", "CARDS"} or report.cadence not in {
         "MONTHLY",
         "QUARTERLY",

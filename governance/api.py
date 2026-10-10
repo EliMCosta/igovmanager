@@ -220,6 +220,7 @@ from governance.services.contracts import (
 )
 from governance.services.guiding_documents import (
     approve_revision,
+    can_download_revision,
     create_revision,
     reassign_revision,
     return_revision,
@@ -2321,12 +2322,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         item = self.get_object()
-        if not any(
-            has_action_capability(
-                request.user, capability, "export", unit_id=str(item.document.unit_id or "")
-            )
-            for capability in self.read_roles
-        ):
+        if not can_download_revision(request.user, item):
             raise PermissionDenied(gettext("The review of the document is outside its export scope."))
         if not item.file:
             raise serializers.ValidationError(gettext("The review uses an official link."))
