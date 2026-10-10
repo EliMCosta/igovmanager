@@ -468,6 +468,19 @@ def test_next_action_tells_the_reviewer_they_can_decide_and_links_the_decision(c
 
 
 @pytest.mark.locale("en")
+def test_next_action_does_not_offer_dispatch_while_an_extension_waits(client, audit):
+    item, *_ = _submit_diligence_response(audit)
+    review_diligence_response(item, audit["second_line"], approve=True)
+    _request_diligence_extension(audit)
+
+    client.force_login(audit["second_line"])
+    page = client.get(reverse("compliance:external-audit-diligence-detail", args=[audit["diligence"].pk]))
+    # Sending the reply is refused until the extension is decided: the extension item leads there.
+    assert not page.context["next_action"].get("viewer_decides")
+    assert re.search(r'<a href="[^"]*#diligence-extensions">Deadline extension requested until', page.text)
+
+
+@pytest.mark.locale("en")
 def test_next_action_of_a_finding_without_owner_links_the_coordination_to_assign_one(client, audit):
     unowned = create_external_finding(
         report=audit["report"],

@@ -564,6 +564,9 @@ def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dic
             )
             issue.linked = "extension" in decides
             pending.append(issue)
+            if decision == "dispatch":
+                # Sending is refused until the extension is decided; its item leads there.
+                decision = None
     result = {"action": action, "responsible": responsible, "step": step, "pending": pending}
     if decision in decides:
         result.update(viewer_decides=True, decide_url=page + "#diligence-response")
