@@ -42,6 +42,8 @@ A fresh installation has no users. After `bootstrap.sh`, create the first admini
 - `GOVERNANCE_MANAGER` organizes procurement lots and records acquisition receipts and their definitive acceptance. `CONTRACT_MANAGER` awards the lots under supplier selection of the units where it manages contracts (listed on the contracts page) and reads the acquisition catalogs the awarded items use; a governance manager awarding a lot also needs contract management on the contract's unit.
 - Other business roles participate in tasks assigned to them or claimed from pools.
 
+Until these first steps are done, the Settings page lists them under Getting started for the people who can do them: the organization profile (name, currency and time zone), units, modules, role assignments, and the optional directory sign-in.
+
 Tasks created without an assignee (reconciliation pools, GRC decisions, failed jobs) can be claimed only after an administrator of tasks configures a pool policy for the unit and role or permission under Tasks → Pool policies; that page lists the module tasks still waiting for a policy, each with a link that prefills it. `ADMIN` manages access configuration only and holds no business capability; through the integration settings it follows the integration jobs (not the rest) in the processing queue.
 
 ## Production ingress and proxy trust

@@ -54077,3 +54077,44 @@ msgstr "O logotipo não pode passar de 512 KiB nem de 2048 pixels de lado."
 
 msgid "Unsupported preference."
 msgstr "Preferência não suportada."
+
+msgid "Getting started"
+msgstr "Primeiros passos"
+
+msgid "Complete the organization profile"
+msgstr "Complete o perfil da organização"
+
+msgid "Name the organization, choose its currency and check the time zone."
+msgstr "Dê o nome da organização, escolha a moeda e confira o fuso horário."
+
+msgid "Create the organizational units"
+msgstr "Crie as unidades organizacionais"
+
+msgid "Units scope records, responsibilities and access."
+msgstr "As unidades delimitam registros, responsabilidades e acessos."
+
+msgid "Choose the modules"
+msgstr "Escolha os módulos"
+
+msgid "Turn off the modules the organization will not use."
+msgstr "Desative os módulos que a organização não vai usar."
+
+msgid "Assign roles to people"
+msgstr "Atribua papéis às pessoas"
+
+msgid "People see and change only what their roles allow."
+msgstr "Cada pessoa vê e altera apenas o que seus papéis permitem."
+
+msgid "Directory sign-in (optional)"
+msgstr "Login pelo diretório (opcional)"
+
+msgid "Set LDAP_URI in the server environment to sign people in with directory accounts."
+msgstr "Defina LDAP_URI no ambiente do servidor para que as pessoas entrem com contas do diretório."
+
+msgid "Done"
+msgstr "Concluído"
+
+msgid "%(count)s step left"
+msgid_plural "%(count)s steps left"
+msgstr[0] "%(count)s passo restante"
+msgstr[1] "%(count)s passos restantes"

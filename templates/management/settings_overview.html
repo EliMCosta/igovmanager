@@ -11,6 +11,26 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
+{% if setup_steps %}
+<section class="panel mb-4" aria-labelledby="setup-steps-title">
+  <div class="panel-heading">
+    <h2 class="text-base mb-0" id="setup-steps-title">{% translate "Getting started" %}</h2>
+    <span class="ui-badge ui-tone-warning">{% blocktranslate count count=setup_pending %}{{ count }} step left{% plural %}{{ count }} steps left{% endblocktranslate %}</span>
+  </div>
+  <div class="readiness-grid">
+    {% for step in setup_steps %}
+    <article class="readiness-item {% if step.done %}is-ready{% elif step.optional %}is-optional{% else %}has-issues{% endif %}">
+      <span class="readiness-icon" aria-hidden="true">{% if step.done %}✓{% elif step.optional %}–{% else %}!{% endif %}</span>
+      <div>
+        {% if step.url and not step.done %}<a href="{% scope_link %}{{ step.url }}{% endscope_link %}"><strong>{{ step.label }}</strong></a>{% else %}<strong>{{ step.label }}</strong>{% endif %}
+        <small>{% if step.done %}{% translate "Done" %}{% else %}{{ step.hint }}{% endif %}</small>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <div class="settings-overview">
 {% if can_manage_organization %}
 <a class="settings-card" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}">

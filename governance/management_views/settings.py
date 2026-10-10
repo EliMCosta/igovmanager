@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -13,6 +14,7 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import translation
 from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
@@ -23,6 +25,7 @@ from core.models import (
     AssignmentSource,
     AuditEvent,
     CapabilityCode,
+    GovernanceSettings,
     JobPosition,
     JobPositionKind,
     ModuleConfiguration,
@@ -116,6 +119,71 @@ def module_settings(request: HttpRequest) -> HttpResponse:
     return render(request, "management/module_settings.html", {"form": form, "sections": sections})
 
 
+def _setup_steps(user) -> list[dict]:
+    """What a new installation still needs, shown to whoever can do each step; empty once all are done."""
+
+    def can(capability, action):
+        return has_action_capability(user, capability, action, unit_id="")
+
+    steps = []
+    if can(CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update"):
+        profile = GovernanceSettings.load()
+        # The stored default name is "Organization" in the language that created the settings.
+        default_names = {""}
+        for code, _label in django_settings.LANGUAGES:
+            with translation.override(code):
+                default_names.add(gettext("Organization"))
+        steps.append(
+            {
+                "label": gettext("Complete the organization profile"),
+                "hint": gettext("Name the organization, choose its currency and check the time zone."),
+                "done": bool(profile.currency) and profile.organization_name.strip() not in default_names,
+                "url": reverse("management:governance-profile-edit"),
+            }
+        )
+    if can(CapabilityCode.SETTINGS_UNITS_MANAGE, "create"):
+        steps.append(
+            {
+                "label": gettext("Create the organizational units"),
+                "hint": gettext("Units scope records, responsibilities and access."),
+                "done": OrganizationUnit.objects.filter(active=True).exists(),
+                "url": reverse("management:unit-list"),
+            }
+        )
+    if can(CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE, "update"):
+        steps.append(
+            {
+                "label": gettext("Choose the modules"),
+                "hint": gettext("Turn off the modules the organization will not use."),
+                "done": ModuleConfiguration.objects.filter(pk=1).exists(),
+                "url": reverse("management:module-settings"),
+            }
+        )
+    if can(CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE, "create"):
+        steps.append(
+            {
+                "label": gettext("Assign roles to people"),
+                "hint": gettext("People see and change only what their roles allow."),
+                "done": RoleAssignment.objects.exists(),
+                "url": reverse("management:role-assignment-create"),
+            }
+        )
+    if all(step["done"] for step in steps):
+        return []
+    # Directory sign-in is set in the server environment and some organizations never use it.
+    steps.append(
+        {
+            "label": gettext("Directory sign-in (optional)"),
+            "hint": gettext(
+                "Set LDAP_URI in the server environment to sign people in with directory accounts."
+            ),
+            "done": bool(django_settings.LDAP_URI),
+            "optional": True,
+        }
+    )
+    return steps
+
+
 @login_required
 def settings_overview(request: HttpRequest) -> HttpResponse:
     settings_capabilities = (
@@ -138,10 +206,13 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
         )
     ):
         raise PermissionDenied
+    setup_steps = _setup_steps(request.user)
     return render(
         request,
         "management/settings_overview.html",
         {
+            "setup_steps": setup_steps,
+            "setup_pending": sum(not step["done"] and not step.get("optional") for step in setup_steps),
             "can_manage_organization": has_action_capability(
                 request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update", unit_id=""
             ),

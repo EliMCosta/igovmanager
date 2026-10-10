@@ -189,7 +189,7 @@
     "core/access_control.py": "345a3a18d24919ff07b1a708c3b44705495df876bc7f2903fbaba46ade11326d",
     "core/mfa.py": "7f5243d50027e176312ade0695e518c0828ffb573cbf74441ca42c125e0dd0e5",
     "core/permissions.py": "986d214830c9a7a90720e95eee343ef88c1d8fe47d72f23b1119ac8a416b2d13",
-    "governance/management_views/settings.py": "88a6f399ef55b3e0cfe1d6edda1a35f70de1d4ff093a740f00e96bccb8d88e7b"
+    "governance/management_views/settings.py": "7188e1516364045c58c24daff8ed2e8e8a50a20de51c0b3162c091b058204eb0"
   },
   "measurement-approval": {
     "governance/services/oversight.py": "ccfc19cc0c0165be1cc78097f66187d1c665c6e5dfadc706b07e166dad5e6367",

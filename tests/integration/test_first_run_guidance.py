@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 
-from core.models import Role
+from core.models import GovernanceSettings, ModuleConfiguration, OrganizationUnit, Role
 
 
 def _empty_state(response):
@@ -32,3 +32,35 @@ def test_an_empty_main_list_offers_its_create_action_to_those_who_may_create(cli
     client.force_login(user_factory(role=Role.AUDITOR))
     block = _empty_state(client.get(reverse("management:contract-list")))
     assert "empty-state-action" not in block
+
+
+@pytest.mark.django_db
+def test_settings_lists_the_setup_steps_until_they_are_done(client, user_factory):
+    client.force_login(user_factory(role=Role.ADMIN))
+    page = client.get(reverse("management:settings-overview")).content.decode()
+    assert "Getting started" in page and "3 steps left" in page
+    for step in (
+        "Complete the organization profile",
+        "Create the organizational units",
+        "Choose the modules",
+    ):
+        assert f"<strong>{step}</strong></a>" in page
+    assert "<strong>Assign roles to people</strong>" in page and "Directory sign-in (optional)" in page
+
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(organization_name="City of Example", currency="EUR")
+    ModuleConfiguration.objects.create()
+    page = client.get(reverse("management:settings-overview")).content.decode()
+    assert "1 step left" in page
+
+    OrganizationUnit.objects.create(code="TIC", name="Information Technology")
+    assert "Getting started" not in client.get(reverse("management:settings-overview")).content.decode()
+
+
+@pytest.mark.django_db
+def test_a_default_name_in_any_language_still_counts_as_unnamed(client, user_factory):
+    client.force_login(user_factory(role=Role.ADMIN))
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(organization_name="Organização", currency="EUR")
+    page = client.get(reverse("management:settings-overview")).content.decode()
+    assert "<strong>Complete the organization profile</strong></a>" in page

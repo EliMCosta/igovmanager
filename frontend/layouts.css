@@ -2966,6 +2966,11 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   background: var(--gov-warning-solid);
 }
 
+.readiness-item.is-optional .readiness-icon {
+  color: var(--gov-muted);
+  border: 1px dashed currentColor;
+}
+
 .sensitive-action {
   position: relative;
 }
