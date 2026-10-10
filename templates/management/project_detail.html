@@ -127,10 +127,10 @@
     {% include "management/_project_team.html" with can_assign_members=False %}
   </section>
 
-  {% include "management/_project_scope.html" with scope_readonly=True %}
-
     </div>
   </div>
+  {# Full width: the structure table needs more room than the column beside the summary. #}
+  {% include "management/_project_scope.html" with scope_readonly=True %}
 {% endif %}
 {% include "management/_planning_relations.html" with planning_object=project %}
 {% release_relations project %}
