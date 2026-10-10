@@ -102,11 +102,15 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Controls baseline 1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Enable revision" })).toBeDisabled();
+  await page.getByRole('link', {name: 'Add Control', exact: true}).click();
+  await expect(page.locator('#baseline-direct')).toHaveAttribute('open');
+  await page.locator('#baseline-direct > summary').click();
   const control = (await list(page, "controls"))[0];
   const direct = await mutate(page, "post", "direct-controls/", { baseline: baselineId, control: control.id, rationale: "Acceptance requirement" }, 201);
   await mutate(page, "post", `baselines/${baselineId}/activate/`, {}, 400);
   await page.reload();
   const defaults = page.locator(`form${endsWith("action", "/defaults/")}`);
+  await page.locator('#baseline-defaults > summary').click();
   await defaults.locator('[name="owner"]').selectOption({ label: "Bruno Governanca (bruno.governanca)" });
   await defaults.locator('[name="target_maturity"]').fill("3");
   await defaults.getByRole("button", { name: "Apply to all" }).click();

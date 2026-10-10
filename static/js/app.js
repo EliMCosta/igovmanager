@@ -484,12 +484,25 @@
   });
 
   const errorSummary = document.querySelector("[data-error-summary]");
+  const revealDisclosure = (hash) => {
+    let target;
+    try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return; }
+    if (target?.matches('details')) target.open = true;
+  };
+  revealDisclosure(location.hash);
+  window.addEventListener('hashchange', () => revealDisclosure(location.hash));
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) revealDisclosure(link.hash);
+  });
+  const openAncestors = (element) => {
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches("details")) parent.open = true;
+    }
+  };
+  document.addEventListener('invalid', (event) => openAncestors(event.target), true);
   if (errorSummary) {
-    document.querySelectorAll('[aria-invalid=true], .is-invalid').forEach(control => {
-      for (let parent = control.parentElement; parent; parent = parent.parentElement) {
-        if (parent.matches('details')) parent.open = true;
-      }
-    });
+    document.querySelectorAll('[aria-invalid=true], .is-invalid').forEach(openAncestors);
     errorSummary.focus();
   }
   document.addEventListener("click", (event) => {
@@ -498,9 +511,7 @@
     const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
     if (!target) return;
     event.preventDefault();
-    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
-      if (parent.matches("details")) parent.open = true;
-    }
+    openAncestors(target);
     const control = target.matches("input, select, textarea, button")
       ? target : target.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)');
     if (control) control.focus();

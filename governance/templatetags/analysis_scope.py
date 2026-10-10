@@ -16,8 +16,11 @@ class ScopeLinkNode(template.Node):
         self.nodelist = nodelist
 
     def render(self, context):
+        from governance.services.grc_journey import journey_url
+
         value = unescape(self.nodelist.render(context))
-        return conditional_escape(scope_url(context.get("request"), value))
+        request = context.get("request")
+        return conditional_escape(journey_url(request, scope_url(request, value)))
 
 
 @register.tag
@@ -29,10 +32,14 @@ def scope_link(parser, token):
 
 @register.simple_tag(takes_context=True)
 def scope_fields(context):
-    scope = getattr(context.get("request"), "analysis_scope", None)
-    if scope is None:
-        return ""
-    return format_html_join("", '<input type="hidden" name="{}" value="{}">', scope.parameters().items())
+    from governance.services.grc_journey import PARAMETER
+
+    request = context.get("request")
+    scope = getattr(request, "analysis_scope", None)
+    parameters = scope.parameters() if scope else {}
+    if journey := getattr(request, "grc_journey", None):
+        parameters[PARAMETER] = journey["pk"]
+    return format_html_join("", '<input type="hidden" name="{}" value="{}">', parameters.items())
 
 
 @register.inclusion_tag("management/_analysis_notice.html", takes_context=True)

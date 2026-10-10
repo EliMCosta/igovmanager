@@ -422,6 +422,13 @@ textarea {
   padding: .75rem 1rem;
 }
 
+/* Let risk metrics reflow when text grows, without squeezing labels into fixed columns. */
+.risk-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1rem;
+}
+
 .metric-card.compact > strong,
 .metric-card.compact > .metric-value-link {
   font-size: 1.6rem;
@@ -3073,7 +3080,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 
 .workflow-next-action {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(28rem, 1.35fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: 1.5rem;
   align-items: center;
   border-left: .3rem solid var(--gov-primary);

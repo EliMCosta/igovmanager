@@ -177,6 +177,12 @@
         {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}
         {% analysis_notice %}
+        {% if request.grc_journey %}
+        <nav class="ui-alert ui-alert-info flex flex-wrap items-center gap-2" aria-label="{% translate 'Risk planning journey' %}">
+          <span>{% blocktranslate with code=request.grc_journey.code %}Planning for risk {{ code }}{% endblocktranslate %}</span>
+          {% module_link "management:risk-detail" %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ request.grc_journey.url }}{% endscope_link %}">{% translate "Return to risk and check pending items" %}</a>{% endmodule_link %}
+        </nav>
+        {% endif %}
         {# Lists render the coverage tabs in their toolbar, below the page header. #}
         {% block analysis_tabs %}{% if not filter_id %}{% include "management/_analysis_tabs.html" %}{% endif %}{% endblock %}
         {% block content %}{% endblock %}

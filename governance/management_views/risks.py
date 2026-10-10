@@ -321,6 +321,7 @@ def risk_policy_approve(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)
 def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    from governance.services.grc_journey import start_journey
     from governance.services.risk_planning import coverage
 
     action = "update" if pk else "create"
@@ -481,13 +482,15 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 messages.success(request, gettext("Risk linked to the evaluation."))
                 return redirect("compliance:assessment-execute", pk=assessment.pk)
             return redirect("management:risk-detail", pk=item.pk)
+    risk_planning = planning or coverage(planning_risk, request.user)
+    start_journey(request, risk_planning)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": gettext_lazy("Governance risk"),
-            "risk_planning": planning or coverage(planning_risk, request.user),
+            "risk_planning": risk_planning,
             "description": (
                 gettext(
                     "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
@@ -513,6 +516,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 @login_required
 def risk_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.grc_journey import start_journey
     from governance.services.risk_planning import coverage
 
     visible_services = scope_queryset(Service.objects.all(), request.user)
@@ -547,8 +551,32 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     from work.permissions import can_view_task
 
     planning = coverage(risk, request.user)
+    start_journey(request, planning)
     can_manage = can_manage_risk(request.user, risk)
     can_decide = can_approve_acceptance(request.user, risk)
+    from compliance.services.findings import finding_verifications
+
+    findings = list(
+        scoped_findings(request.user).filter(risks=risk).prefetch_related("actions", "related_controls")
+    )
+    verifications = finding_verifications(findings)
+    assessment_ids = {item.pk for row in verifications.values() for item in row["assessments"]}
+    visible_assessment_ids = set(
+        scoped_assessments(request.user).filter(pk__in=assessment_ids).values_list("pk", flat=True)
+    )
+    for finding in findings:
+        verification = verifications[finding.pk]
+        # A risk may be visible through a finding in another unit. Never summarize hidden assessments.
+        finding.visible_assessments = [
+            item for item in verification["assessments"] if item.pk in visible_assessment_ids
+        ]
+        finding.verification_state = (
+            verification["state"]
+            if all(item.pk in visible_assessment_ids for item in verification["assessments"])
+            else None
+        )
+        finding.actions_done = verification["actions_done"]
+        finding.actions_total = verification["actions_total"]
     return render(
         request,
         "management/risk_detail.html",
@@ -566,7 +594,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "central_manager": central_manager(request.user),
             "risk_history": risk.assessments.all(),
             "risk_posture": risk_control_posture(risk, request.user),
-            "source_findings": scoped_findings(request.user).filter(risks=risk),
+            "source_findings": findings,
             "can_propose_need": can_refer(request.user, risk, "source_risk"),
             "planning_demand": visible_demands(request.user).filter(source_risk=risk).first(),
             # Managers read the protocol; only the owner moves the treatment on (ensure_risk_treatment_owner).

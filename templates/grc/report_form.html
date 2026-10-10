@@ -12,19 +12,20 @@
 
 <form method="post" class="panel form-panel" id="grc-report-form" data-track-unsaved>
   {% csrf_token %}
-  <section class="form-section" aria-labelledby="report-main-title">
-    <h2 id="report-main-title">{% translate "Report data" %}</h2>
-    {% include "management/_form_fields.html" %}
-  </section>
-  <fieldset class="form-section">
-    <legend class="text-sm">{% translate "Columns and order of presentation" %}</legend>
+  {% include "management/_form_errors.html" %}
+  {% include "management/_form_sections.html" with layout=form.report_layout %}
+  <details class="form-section" id="report-customization"{% if form.layout.errors or form.columns.errors %} open{% endif %}>
+    <summary>{% translate "Customize presentation and columns" %}</summary>
+    <p class="ui-hint mt-4">{% translate "The default columns are ready to use. Customize only if needed; you can review the report before sending it." %}</p>
+    {% if form.layout %}{% include "management/_form_field.html" with field=form.layout %}{% endif %}
+    <h2 class="text-sm">{% translate "Columns and order of presentation" %}</h2>
     <label class="ui-label" for="column-search">{% translate "Search Info" %}</label>
     <input id="column-search" type="search" class="ui-input mb-2">
     <button type="button" class="ui-button ui-button-small ui-button-secondary mb-2" id="columns-reset">{% translate "Restore Default" %}</button>
     <div id="report-columns"></div>
-    <p class="ui-alert ui-alert-warning" id="restricted-column-warning" data-columns="{{ restricted_columns|join:',' }}" hidden>{% translate "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it." %}</p>
     <p class="ui-hint">{% translate "Use Up and Down to sort the columns. Selected fields will be preserved in CSV and PDF." %}</p>
-  </fieldset>
+  </details>
+  <p class="ui-alert ui-alert-warning" id="restricted-column-warning" data-columns="{{ restricted_columns|join:',' }}" hidden>{% translate "The decision reference column restricts the report to those who prepare or review it: auditors and readers will not open it." %}</p>
   <div class="form-actions-sticky">
     <button class="ui-button ui-button-primary" type="submit">{{ button_label|default:_("Save and preview") }}</button>
     {% module_link "management:grc-report-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Cancel" %}</a>{% endmodule_link %}

@@ -46,6 +46,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.getByRole('button', { name: 'Copy selected controls', exact: true }).click();
     await page.getByRole('link', { name: 'Configure controls, guardians and evaluations' }).click();
     const baselineUrl = page.url();
+    await page.locator('#baseline-defaults > summary').click();
     const defaults = page.locator('form').filter({ has: page.getByRole('button', { name: 'Apply to all', exact: true }) });
     await fields({ owner: data.manager, target_maturity: '3', execution_mode: 'LOCAL', cadence: 'ANNUAL' }, defaults);
     await defaults.getByRole('button', { name: 'Apply to all', exact: true }).click();

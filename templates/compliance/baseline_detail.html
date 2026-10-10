@@ -5,6 +5,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ baseline.program.code }} {% translate "· SCF" %} {{ baseline.release.version }}</span>
     <h1>{% translate "Controls baseline" %} {{ baseline.revision }}</h1>
+    {% if baseline.state == 'DRAFT' %}<p class="page-header-description">{% translate "Select the controls for this cycle, check the pending items and activate the revision when it is ready." %}</p>{% endif %}
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ baseline.state|status_class }}">{{ baseline.get_state_display }}</span>
       <span class="ui-chip">{{ page.paginator.count }} {% translate "controls" %}</span>
@@ -17,8 +18,9 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<section class="panel mb-4">
-  <h2 class="text-base">{% translate "Cycle planning" %}</h2>
+<details class="panel mb-4"{% if planning_paths or not planning_references %} open{% endif %}>
+  <summary>{% translate "Cycle planning" %}</summary>
+  <div class="mt-4">
   {% for item in planning_references %}
   <p>
     {% module_link "management:planning-pdca" %}<a href="{% scope_link %}{% url 'management:planning-pdca' item.plan_revision_id %}{% endscope_link %}">{{ item.plan_revision.plan.code }} {% translate "· review" %} {{ item.plan_revision.revision }} · {{ item.action.code }}</a>{% endmodule_link %} · {{ item.plan_revision.get_state_display }}</p>
@@ -35,7 +37,8 @@
   {% endif %}
   {% if planning_request_url %}<form method="post" action="{{ planning_request_url }}" class="mt-2">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% translate "Request coverage" %}</button></form>{% endif %}
   {% if baseline.state == 'DRAFT' %}<p class="text-sm text-muted mb-0">{% translate "An urgent authorization covers the baseline as it was when authorized: editing it afterwards requires a new authorization." %}</p>{% endif %}
-</section>
+  </div>
+</details>
 
 
 {% if baseline.state == 'DRAFT' %}
@@ -52,7 +55,7 @@
     <article class="readiness-item {% if item.ready %}is-ready{% else %}has-issues{% endif %}">
       <span class="readiness-icon" aria-hidden="true">{% if item.ready %}✓{% else %}!{% endif %}</span>
       <div>
-        <strong>{{ item.label }}</strong>{% if item.ready %}<small>{% translate "Verified" %}</small>{% else %}<small>{{ item.issue_count }} {% blocktranslate count count=item.issue_count %}outstanding item{% plural %}outstanding items{% endblocktranslate %}. {{ item.guidance }}{% if item.url %} {% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{% translate "Go to planning" %}</a>{% endmodule_link %}{% endif %}</small>{% endif %}
+        <strong>{{ item.label }}</strong>{% if item.ready %}<small>{% translate "Verified" %}</small>{% else %}<small>{{ item.issue_count }} {% blocktranslate count count=item.issue_count %}outstanding item{% plural %}outstanding items{% endblocktranslate %}. {{ item.guidance }}{% if item.url %} {% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{% translate "Go to planning" %}</a>{% endmodule_link %}{% elif can_manage and item.key == 'controls' %} <a href="#baseline-direct">{% translate "Add Control" %}</a>{% elif can_manage and item.key == 'owners' or can_manage and item.key == 'maturity' or can_manage and item.key == 'cadence' %} <a href="#baseline-defaults">{% translate "Default RASCI and Configuration" %}</a>{% elif item.key == 'sources' %} <a href="#baseline-requirements">{% translate "Review requirements" %}</a>{% elif item.key == 'rasci' or item.key == 'scope' %} <a href="#baseline-controls">{% translate "Review controls" %}</a>{% endif %}</small>{% endif %}
       </div>
     </article>
     {% endfor %}
@@ -72,27 +75,36 @@
 {% if can_manage and baseline.state == 'DRAFT' %}
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12 lg:col-span-4">
-    <div class="panel h-full">
-      <h2 class="text-sm">{% translate "Add normative requirement" %}</h2>
+    <details class="panel" id="baseline-normative"{% if requirement_form.errors %} open{% endif %}>
+      <summary>{% translate "Add normative requirement" %}</summary>
+      <div class="mt-4">
       <p class="text-sm text-muted">{% translate "Only approved revisions, mapped to this version SCF and in the same scope." %}</p>
       {% module_link "compliance:baseline-add-requirement" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-requirement' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=requirement_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Create requirement snapshot" %}</button></form>{% endmodule_link %}
-    </div>
+      </div>
+    </details>
   </div>
   <div class="col-span-12 lg:col-span-4">
-    <div class="panel h-full">
-      <h2 class="text-sm">{% translate "Add DSR control" %}</h2>
-      {% module_link "compliance:baseline-add-direct" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-direct' baseline.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label">{{ direct_form.control.label }} *</label>{% include "management/_control_picker.html" with form=direct_form field=direct_form.control %}
+    <details class="panel" id="baseline-direct"{% if direct_form.errors %} open{% endif %}>
+      <summary>{% translate "Add DSR control" %}</summary>
       <div class="mt-4">
-        <label class="ui-label" for="{{ direct_form.rationale.id_for_label }}">{{ direct_form.rationale.label }}</label>{{ direct_form.rationale }}</div>
+      <p class="text-sm text-muted">{% translate "Include a discretionary security requirement adopted by organizational decision." %}</p>
+      {% include "management/_form_errors.html" with form=direct_form %}
+      {% module_link "compliance:baseline-add-direct" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-add-direct' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_control_picker.html" with form=direct_form field=direct_form.control %}
+      {% if direct_form.control.errors %}<div class="ui-error" id="{{ direct_form.control.auto_id }}_error">{% for error in direct_form.control.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+      <div class="mt-4">
+        {% include "management/_form_field.html" with field=direct_form.rationale %}</div>
       <button class="ui-button ui-button-small ui-button-primary mt-4">{% translate "Add Control" %}</button></form>{% endmodule_link %}
-    </div>
+      </div>
+    </details>
   </div>
   <div class="col-span-12 lg:col-span-4">
-    <div class="panel h-full">
-      <h2 class="text-sm">{% translate "Default RASCI and Configuration" %}</h2>
+    <details class="panel" id="baseline-defaults"{% if defaults_form.errors %} open{% endif %}>
+      <summary>{% translate "Default RASCI and Configuration" %}</summary>
+      <div class="mt-4">
       <p class="text-sm text-muted">{% translate "The default responsible will be registered as R and A; the matrix can be refined in each control." %}</p>
       {% module_link "compliance:baseline-defaults" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:baseline-defaults' baseline.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=defaults_form %}<button class="ui-button ui-button-small ui-button-primary">{% translate "Apply to all" %}</button></form>{% endmodule_link %}
-    </div>
+      </div>
+    </details>
   </div>
 </div>
 {% endif %}
@@ -117,7 +129,7 @@
   <input class="ui-input" name="q" value="{{ query }}" placeholder="{% translate "Code or title" %}" aria-label="{% translate "Code or title" %}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
 </div>
 </form>
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll" id="baseline-controls">
   <table class="ui-table align-middle">
     <thead>
       <tr>

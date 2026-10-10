@@ -74,6 +74,40 @@ class OrderedColumnsField(forms.Field):
 
 
 class GRCReportForm(StyledModelForm):
+    layout_sections = (
+        {
+            "title": gettext_lazy("Report data"),
+            "fields": (
+                "semver",
+                "kind",
+                "unit",
+                "cadence",
+                "period_start",
+                "period_end",
+                "as_of",
+                "due_date",
+                "recipients",
+            ),
+        },
+        {
+            "title": gettext_lazy("Risk filters (optional)"),
+            "fields": ("filter_status", "filter_unit", "filter_owner"),
+            "secondary": True,
+        },
+        {"title": gettext_lazy("Reuse this report"), "fields": ("save_profile",), "secondary": True},
+    )
+
+    @property
+    def report_layout(self):
+        """The PDF layout is rendered alongside the column editor, exactly once."""
+        from core.form_presentation import form_layout
+
+        layout = form_layout(self)
+        for section in layout["sections"]:
+            section["fields"] = [field for field in section["fields"] if field.name != "layout"]
+        layout["sections"] = [section for section in layout["sections"] if section["fields"]]
+        return layout
+
     field_descriptions = {
         "cadence": gettext_lazy("Choose the frequency of reporting."),
         "as_of": gettext_lazy("Set the deadline for the data available for consolidation."),
@@ -174,7 +208,8 @@ class GRCReportForm(StyledModelForm):
             try:
                 validate_parameters(self.instance)
             except forms.ValidationError as exc:
-                self.add_error(None, exc)
+                # The column editor shows and opens on its own error; the rest are form-wide.
+                self.add_error("columns" if getattr(exc, "code", None) == "columns" else None, exc)
 
 
 class CorrespondenceForm(StyledModelForm):
@@ -219,6 +254,17 @@ class TreatmentTaskForm(forms.Form):
 
 class GRCReportProfileForm(GRCReportForm):
     save_profile = None
+    layout_sections = (
+        {
+            "title": gettext_lazy("Template data"),
+            "fields": ("name", "kind", "unit", "cadence", "recipients", "active"),
+        },
+        {
+            "title": gettext_lazy("Risk filters (optional)"),
+            "fields": ("filter_status", "filter_unit", "filter_owner"),
+            "secondary": True,
+        },
+    )
 
     class Meta(GRCReportForm.Meta):
         model = GRCReportProfile
@@ -244,4 +290,4 @@ class GRCReportProfileForm(GRCReportForm):
             try:
                 validate_parameters(report)
             except forms.ValidationError as exc:
-                self.add_error(None, exc)
+                self.add_error("columns" if getattr(exc, "code", None) == "columns" else None, exc)

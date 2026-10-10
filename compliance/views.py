@@ -1052,7 +1052,9 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
 
 
 @compliance_access
-def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
+def baseline_detail(
+    request: HttpRequest, pk, *, requirement_form=None, direct_form=None, defaults_form=None
+) -> HttpResponse:
     from governance.services.pdca import authorization_reason
 
     baseline = get_object_or_404(
@@ -1118,9 +1120,10 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_manage": can_manage_program(request.user, baseline.program),
             "can_activate": can_manage_program(request.user, baseline.program, action="execute"),
             "can_discard": can_manage_program(request.user, baseline.program, action="delete"),
-            "requirement_form": BaselineRequirementForm(baseline=baseline),
-            "direct_form": DirectControlForm(baseline=baseline),
-            "defaults_form": BaselineDefaultsForm(baseline=baseline),
+            "requirement_form": requirement_form
+            or BaselineRequirementForm(baseline=baseline, auto_id="requirement-%s"),
+            "direct_form": direct_form or DirectControlForm(baseline=baseline, auto_id="direct-%s"),
+            "defaults_form": defaults_form or BaselineDefaultsForm(baseline=baseline),
             "schedule_form": BaselineScheduleForm(
                 baseline=baseline, initial={"first_due": timezone.localdate() + timedelta(days=7)}
             ),
@@ -1147,7 +1150,7 @@ def _draft_baseline(request, pk, *, action: str):
 @require_POST
 def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk, action="create")
-    form = BaselineRequirementForm(request.POST, baseline=baseline)
+    form = BaselineRequirementForm(request.POST, baseline=baseline, auto_id="requirement-%s")
     if form.is_valid():
         try:
             add_normative_requirement(
@@ -1157,11 +1160,11 @@ def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
                 rationale=form.cleaned_data["rationale"],
             )
         except ValidationError as exc:
-            messages.error(request, _error_message(exc))
+            form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Added norm and recalculated controls."))
-    else:
-        messages.error(request, "; ".join(sum(form.errors.values(), [])))
+    if form.errors:
+        return baseline_detail(request, pk, requirement_form=form)
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1169,17 +1172,21 @@ def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def baseline_add_direct(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk, action="create")
-    form = DirectControlForm(request.POST, baseline=baseline)
+    form = DirectControlForm(request.POST, baseline=baseline, auto_id="direct-%s")
     if form.is_valid():
-        with transaction.atomic():
-            item = form.save(commit=False)
-            item.baseline = baseline
-            item.full_clean()
-            item.save()
-            rebuild_baseline_controls(baseline)
-        messages.success(request, gettext("DSR control added."))
-    else:
-        messages.error(request, "; ".join(sum(form.errors.values(), [])))
+        try:
+            with transaction.atomic():
+                item = form.save(commit=False)
+                item.baseline = baseline
+                item.full_clean()
+                item.save()
+                rebuild_baseline_controls(baseline)
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, gettext("DSR control added."))
+    if form.errors:
+        return baseline_detail(request, pk, direct_form=form)
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1213,8 +1220,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk, action="update")
     form = BaselineDefaultsForm(request.POST, baseline=baseline)
     if not form.is_valid():
-        messages.error(request, "; ".join(sum(form.errors.values(), [])))
-        return redirect("compliance:baseline-detail", pk=baseline.pk)
+        return baseline_detail(request, pk, defaults_form=form)
 
     options = {
         "owner": form.cleaned_data["owner"],

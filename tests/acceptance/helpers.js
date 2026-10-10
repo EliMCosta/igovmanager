@@ -89,6 +89,9 @@ async function setLanguage(page, code) {
 
 // Sectioned forms show one section at a time; open the one holding `field` from the form menu.
 async function reveal(field) {
+  for (const disclosure of await field.locator('xpath=ancestor::details').all()) {
+    if (!(await disclosure.evaluate(element => element.open))) await disclosure.locator(':scope > summary').click();
+  }
   const id = await field.evaluate(element => {
     const section = element.closest(".form-section[hidden]");
     return section ? section.querySelector('[id$="_section"]').id : null;

@@ -97,6 +97,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "core.middleware.TotpEnforcementMiddleware",
     "core.middleware.ModuleAvailabilityMiddleware",
+    "governance.middleware.GRCJourneyMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.SecurityHeadersMiddleware",
     "core.middleware.ValidationErrorMiddleware",

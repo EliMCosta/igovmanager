@@ -167,7 +167,9 @@ def validate_parameters(report):
         or any(not isinstance(c, str) or c not in allowed for c in report.columns)
         or len(set(report.columns)) != len(report.columns)
     ):
-        raise ValidationError(gettext("Select one or more valid columns without repetitions."))
+        raise ValidationError(
+            gettext("Select one or more valid columns without repetitions."), code="columns"
+        )
     if not isinstance(report.filters, dict) or set(report.filters) - FILTERS:
         raise ValidationError(gettext("Unknown filters."))
     if any(not isinstance(value, (str, int)) or isinstance(value, bool) for value in report.filters.values()):

@@ -58,6 +58,7 @@ from tests.support.client import refused_post, without_analysis
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
+from tests.support.frontend import Elements
 from tests.support.paths import ARTIFACTS
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
@@ -475,10 +476,9 @@ def test_apply_baseline_defaults_skips_execution_mode_on_inherited_central_contr
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("referrer", ["detail", "", "https://untrusted.example/"])
 @pytest.mark.locale("en")
-def test_baseline_add_validation_error_returns_to_readable_page(
-    client, catalog_factory, user_factory, referrer
+def test_baseline_add_validation_error_keeps_the_form_open_with_the_reason(
+    client, catalog_factory, user_factory
 ):
     release, control, _ = catalog_factory()
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -495,20 +495,17 @@ def test_baseline_add_validation_error_returns_to_readable_page(
     owner.is_active = False
     owner.save(update_fields=["is_active"])
     client.force_login(manager)
-    expected = (
-        reverse("compliance:baseline-detail", args=[baseline.pk]) + "?q=GOV"
-        if referrer == "detail"
-        else reverse("management:index")
-    )
     response = client.post(
         reverse("compliance:baseline-add-direct", args=[baseline.pk]),
         {"control": str(second_control.pk), "rationale": "Additional control"},
-        HTTP_REFERER=expected if referrer == "detail" else referrer,
-        follow=True,
     )
     assert response.status_code == 200
-    assert without_analysis(response.redirect_chain[0][0]) == expected
     assert b"The operational manager shall be active." in response.content
+    form = response.context["direct_form"]
+    assert form.non_field_errors()
+    assert form["rationale"].value() == "Additional control"
+    details = {attrs.get("id"): attrs for tag, attrs in Elements(response.text).elements if tag == "details"}
+    assert "open" in details["baseline-direct"]
     assert not baseline.direct_controls.filter(control=second_control).exists()
     assert baseline.controls.get().pk == item.pk
 

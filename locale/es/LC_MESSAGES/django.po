@@ -53972,3 +53972,72 @@ msgstr "Triaje cerrado por la verificación"
 
 msgid "Reply approved, awaiting dispatch"
 msgstr "Respuesta aprobada, pendiente de envío"
+
+msgid "Risk filters (optional)"
+msgstr "Filtros de riesgos (opcional)"
+
+msgid "Reuse this report"
+msgstr "Reutilizar este informe"
+
+msgid "Template data"
+msgstr "Datos de la plantilla"
+
+msgid "Customize presentation and columns"
+msgstr "Personalizar presentación y columnas"
+
+msgid "The default columns are ready to use. Customize only if needed; you can review the report before sending it."
+msgstr "Las columnas predeterminadas están listas para usar. Personalice si es necesario; podrá revisar el informe antes de enviarlo."
+
+msgid "Select the controls for this cycle, check the pending items and activate the revision when it is ready."
+msgstr "Seleccione los controles de este ciclo, compruebe los pendientes y active la revisión cuando esté lista."
+
+msgid "Include a discretionary security requirement adopted by organizational decision."
+msgstr "Incluya un requisito de seguridad discrecional (DSR) adoptado por decisión organizacional."
+
+msgid "Review requirements"
+msgstr "Revisar requisitos"
+
+msgid "Review controls"
+msgstr "Revisar controles"
+
+msgid "Risk planning journey"
+msgstr "Recorrido de planificación del riesgo"
+
+msgid "Planning for risk %(code)s"
+msgstr "Planificación del riesgo %(code)s"
+
+msgid "Return to risk and check pending items"
+msgstr "Volver al riesgo y comprobar pendientes"
+
+msgid "Pending item:"
+msgstr "Pendiente:"
+
+msgid "Directly linked controls evaluated"
+msgstr "Controles con vínculo directo evaluados"
+
+msgid "No directly linked controls."
+msgstr "Ningún control con vínculo directo."
+
+msgid "See linked findings and remediation below."
+msgstr "Ver hallazgos vinculados y remediación abajo."
+
+msgid "These findings are separate from the directly linked control count. Assessment approval and conformity result are shown separately; closing the risk does not fulfill compliance obligations."
+msgstr "Estos hallazgos se separan del conteo de controles con vínculo directo. La aprobación de la evaluación y el resultado de conformidad se presentan por separado; cerrar el riesgo no cumple las obligaciones de conformidad."
+
+msgid "Correction actions completed:"
+msgstr "Acciones de corrección completadas:"
+
+msgid "Remediation verification:"
+msgstr "Verificación de la remediación:"
+
+msgid "No later approved assessment available in your access."
+msgstr "Ninguna evaluación posterior aprobada disponible en su acceso."
+
+msgid "Directly linked controls"
+msgstr "Controles con vínculo directo"
+
+msgid "Risk assessment details"
+msgstr "Detalles de la evaluación del riesgo"
+
+msgid "Related processes, services and contracts"
+msgstr "Procesos, servicios y contratos relacionados"

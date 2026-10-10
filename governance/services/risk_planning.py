@@ -452,9 +452,11 @@ def reachable_url(actor, url):
 
 
 def coverage(risk, actor):
+    from core.forms import person_label
+
     if not pdca.planning_enforced():
         return None
-    actions = list(pdca.risk_actions(risk).select_related("plan_revision__plan__cycle"))
+    actions = list(pdca.risk_actions(risk).select_related("plan_revision__plan__cycle", "owner"))
     authorized = any(pdca.action_authorized(action) for action in actions)
     state = "AUTHORIZED" if authorized else "UNAUTHORIZED" if actions else "UNLINKED"
     labels = {
@@ -503,6 +505,8 @@ def coverage(risk, actor):
                 # Reading the workspace is safe even when the actor cannot edit the action.
                 "resolution_url": reason.url if reason and editable else url,
                 "provenance": provenance[action.pk],
+                "owner": person_label(action.owner),
+                "revision_state": revision.get_state_display(),
             }
         )
     from governance.services.planning_value import can_refer
@@ -512,11 +516,12 @@ def coverage(risk, actor):
     accepted = not new and risk.response == m.RiskResponse.ACCEPT
     # A closed risk keeps its links as history, with nothing left to do.
     closed = not new and risk.status == m.RiskStatus.CLOSED
-    paths = (
-        planning_paths(actor, risk=risk) if state != "AUTHORIZED" and not (new or accepted or closed) else []
-    )
+    # Only a risk still waiting for coverage has planning to regularize.
+    regularizing = state != "AUTHORIZED" and not (new or accepted or closed)
+    paths = planning_paths(actor, risk=risk) if regularizing else []
     return {
         "state": state,
+        "regularizing": regularizing,
         "label": labels[state],
         "request_url": reverse("management:risk-planning-request", args=[risk.pk])
         if can_request_coverage(actor, paths, risk=risk)

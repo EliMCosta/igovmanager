@@ -915,8 +915,11 @@ def finding_verifications(findings) -> dict:
         )
     result = {}
     for finding in findings:
-        actions = [action for action in finding.actions.all() if action.status != "CANCELLED"]
-        remediated = bool(actions) and all(action.status == "COMPLETED" for action in actions)
+        actions = [
+            action for action in finding.actions.all() if action.status != FindingActionStatus.CANCELLED
+        ]
+        done = sum(action.status == FindingActionStatus.COMPLETED for action in actions)
+        remediated = bool(actions) and done == len(actions)
         latest = []
         for control_id in controls[finding.pk]:
             candidates = [
@@ -942,7 +945,13 @@ def finding_verifications(findings) -> dict:
             state = AWAITING_VERIFICATION
         else:
             state = None
-        result[finding.pk] = {"state": state, "assessments": latest}
+        # The counts the finding list annotates as actions_done/actions_total.
+        result[finding.pk] = {
+            "state": state,
+            "assessments": latest,
+            "actions_done": done,
+            "actions_total": len(actions),
+        }
     return result
 
 

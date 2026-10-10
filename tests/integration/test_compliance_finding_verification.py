@@ -292,3 +292,24 @@ def test_tracking_list_names_the_verified_finding(client, catalog_factory, user_
     client.force_login(manager)
     rows = client.get(reverse("compliance:tracking-list")).context["page"]
     assert [row["status"] for row in rows if row["url"].endswith(str(finding.pk) + "/")] == ["Verified"]
+
+
+def test_verification_counts_completed_and_live_actions(catalog_factory, user_factory, unit):
+    from compliance.models import FindingAction, FindingActionStatus
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = ComplianceFinding.objects.create(
+        program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
+    )
+    for status in (FindingActionStatus.OPEN, FindingActionStatus.COMPLETED, FindingActionStatus.CANCELLED):
+        FindingAction.objects.create(
+            finding=finding,
+            title=f"Action {status}",
+            description="D",
+            owner=manager,
+            due_date=timezone.localdate(),
+            status=status,
+        )
+    verification = finding_verifications([finding])[finding.pk]
+    # Cancelled actions count for neither, as in the finding list.
+    assert (verification["actions_done"], verification["actions_total"]) == (1, 2)

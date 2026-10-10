@@ -14,6 +14,8 @@
     for (const name of ["filter_status", "filter_unit", "filter_owner"]) {
       const field = form.querySelector(`[name=${name}]`);
       field.closest('[data-field-name]').hidden = !isRisk; field.disabled = !isRisk;
+      const disclosure = field.closest('details');
+      if (disclosure) disclosure.hidden = !isRisk;
     }
     const unit = form.querySelector("[name=unit]");
     unit.closest('[data-field-name]').hidden = isRisk; unit.disabled = isRisk;
@@ -29,7 +31,7 @@
     const ordered = [...selected.map(key => choices.find(([id]) => id === key)), ...choices.filter(([key]) => !selected.includes(key))];
     for (const [key, title] of ordered) {
       if (!title.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())) continue;
-      const row = document.createElement('div'); row.className = "flex items-center gap-2 py-2";
+      const row = document.createElement('div'); row.className = "flex flex-wrap items-center gap-2 py-2";
       const label = document.createElement('label'); label.className = 'grow';
       const check = document.createElement('input'); check.type = 'checkbox'; check.checked = selected.includes(key); check.className = "ui-choice me-2";
       check.dataset.key = key; check.dataset.action = 'check';

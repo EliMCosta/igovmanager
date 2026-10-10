@@ -1,11 +1,11 @@
 {% load i18n govtic %}
 {% if risk_planning %}
-<section class="panel mb-4" id="risk-planning" aria-labelledby="risk-planning-heading">
-  <h2 id="risk-planning-heading">{% translate "Planning coverage" %}</h2>
+<details class="panel mb-4" id="risk-planning"{% if risk_planning.state != 'AUTHORIZED' and not risk_planning.closed and not risk_planning.accepted %} open{% endif %}>
+  <summary>{% translate "Planning coverage" %}{% if not risk_planning.accepted %} · {{ risk_planning.label }}{% endif %}</summary>
+  <div class="mt-4">
   {% if risk_planning.accepted %}
   <p>{% translate "An accepted risk is monitored without treatment, so it needs no planning link." %}</p>
   {% else %}
-  <p><strong>{{ risk_planning.label }}</strong></p>
   {% if risk_planning.new %}
   <p>{% translate "Save the new risk as Open before linking it to planning. This form does not create a planning link automatically." %}</p>
   {% elif risk_planning.state != 'AUTHORIZED' and not risk_planning.closed %}
@@ -20,9 +20,10 @@
   {% for row in risk_planning.rows %}
   <div class="version-row">
     {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}
+    <p class="text-sm">{% translate "Responsible:" %} {{ row.owner }} · {{ row.revision_state }}</p>
     {% if row.provenance %}<small>{{ row.provenance|join:" · " }}</small>{% endif %}
     {% if not risk_planning.closed %}
-    {% if row.reason %}<p>{{ row.reason }}</p>{% module_link row.resolution_url %}<a href="{% scope_link %}{{ row.resolution_url }}{% endscope_link %}">{% translate "Review planning authorization" %}</a>{% endmodule_link %}{% endif %}
+    {% if row.reason %}<p><strong>{% translate "Pending item:" %}</strong> {{ row.reason }}</p>{% module_link row.resolution_url %}<a href="{% scope_link %}{{ row.resolution_url }}{% endscope_link %}">{% translate "Review planning authorization" %}</a>{% endmodule_link %}{% endif %}
     {% if row.edit_url %}{% module_link row.edit_url %}<a href="{% scope_link %}{{ row.edit_url }}{% endscope_link %}">{% translate "Edit planning links" %}</a>{% endmodule_link %}{% endif %}
     {% endif %}
   </div>
@@ -35,5 +36,6 @@
   <p>{% translate "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision." %}</p>
   {% endif %}
   {% endif %}
-</section>
+  </div>
+</details>
 {% endif %}
