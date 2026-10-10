@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
 from core.mfa import MFA_VERIFIED_USER_SESSION_KEY
 from core.models import Role, TotpCredential, TotpEnrollmentAuthorization
+from core.navigation import HELP_ANCHORS, ITEMS
 from tests.support.frontend import Elements as Elements
 from tests.support.frontend import assert_references_resolve as assert_references_resolve
+from tests.support.paths import REPO_ROOT
 
 
 @pytest.mark.django_db
@@ -81,3 +85,13 @@ def test_login_mentions_an_expired_session_only_to_a_browser_that_had_one(client
     assert "Your session expired" not in client.get(login).content.decode()
     client.cookies[settings.SESSION_COOKIE_NAME] = "stale"
     assert "Your session expired" in client.get(login).content.decode()
+
+
+def test_every_destination_opens_an_existing_help_section():
+    sections = set(
+        re.findall(r'<h2 id="([a-z-]+)"', (REPO_ROOT / "templates/management/help.html").read_text())
+    )
+    assert (
+        sorted(anchor for anchor in HELP_ANCHORS.values() if anchor.removeprefix("#") not in sections) == []
+    )
+    assert sorted(set(ITEMS) - set(HELP_ANCHORS) - {"index", "help"}) == []
