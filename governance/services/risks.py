@@ -822,7 +822,10 @@ def risk_next_action(
             "action": gettext("Acceptance approved: move the risk to monitoring"),
             "step": 3,
             "pending": [
-                Issue(gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk}))
+                Issue(
+                    gettext("Edit the risk"),
+                    url=reverse("management:risk-edit", kwargs={"pk": risk.pk}) + "#id_status",
+                )
             ]
             if can_act
             else [],
@@ -878,7 +881,10 @@ def risk_next_action(
             ),
             "step": 2,
             "pending": [
-                Issue(gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk}))
+                Issue(
+                    gettext("Edit the risk"),
+                    url=reverse("management:risk-edit", kwargs={"pk": risk.pk}) + "#id_status",
+                )
             ]
             if can_act
             else [],

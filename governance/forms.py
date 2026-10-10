@@ -55,6 +55,7 @@ from governance.models import (
     ContractPhase,
     ContractRenewalDecision,
     ContractStatus,
+    Criticality,
     EvaluationState,
     ExerciseOutcome,
     FinancialEntry,
@@ -2469,6 +2470,7 @@ class GovernanceRiskForm(StyledModelForm):
         {
             "title": gettext_lazy("Risk assessment"),
             "fields": ("probability", "impact", "residual_probability", "residual_impact"),
+            "include": "management/_risk_score_summary.html",
         },
         {
             "title": gettext_lazy("Treatment"),
@@ -2482,6 +2484,7 @@ class GovernanceRiskForm(StyledModelForm):
                 "external_decision_required",
                 "requested_resources",
             ),
+            "include": "management/_risk_acceptance_rules.html",
         },
         {
             "title": gettext_lazy("Related information"),
@@ -2531,6 +2534,18 @@ class GovernanceRiskForm(StyledModelForm):
         self.fields["response"].help_text = gettext_lazy(
             "Only the risk owner can record acceptance or treatment."
         )
+        self.fields["rationale"].help_text = gettext_lazy(
+            "Required when you change the status or reassess the risk."
+        )
+        # What the page shows while the form is filled; without a policy the fallback scale applies.
+        policy = RiskPolicy.current()
+        self.risk_scale = {
+            "policy": policy,
+            "medium": policy.medium_threshold if policy else 6,
+            "high": policy.high_threshold if policy else 12,
+            "critical": policy.critical_threshold if policy else 20,
+            "levels": {level.value.lower(): level.label for level in Criticality},
+        }
 
         from governance.services.risks import eligible_risk_owners
 

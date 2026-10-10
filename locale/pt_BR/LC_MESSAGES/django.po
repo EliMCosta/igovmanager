@@ -53736,3 +53736,18 @@ msgstr "Registros de acompanhamento aprovados e obrigações com vencimento no p
 
 msgid "The measured evidence for the period appears on the evaluation page once it is saved. You can revise the scores until you submit the evaluation."
 msgstr "As evidências medidas no período aparecem na página da avaliação depois que ela é salva. Você pode revisar as notas até enviar a avaliação."
+
+msgid "Required when you change the status or reassess the risk."
+msgstr "Obrigatória ao mudar a situação ou reavaliar o risco."
+
+msgid "Policy v%(version)s: appetite %(appetite)s, escalation threshold %(escalation)s."
+msgstr "Política v%(version)s: apetite %(appetite)s, limiar de escalada %(escalation)s."
+
+msgid "Above appetite: accepting needs another risk manager's approval"
+msgstr "Acima do apetite: a aceitação precisa da aprovação de outro gestor de riscos"
+
+msgid "At or above the escalation threshold: an external decision is required"
+msgstr "No limiar de escalada ou acima dele: é exigida uma decisão externa"
+
+msgid "Within appetite"
+msgstr "Dentro do apetite"

@@ -72,6 +72,7 @@ def form_layout(form, supplied_sections=None):
                     "title": definition["title"],
                     "fields": fields,
                     "secondary": secondary,
+                    "include": definition.get("include"),
                     "open": not secondary
                     or any(f.errors for f in fields)
                     or definition.get("open", any(_has_value(f) for f in fields)),

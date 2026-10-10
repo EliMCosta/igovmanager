@@ -48,7 +48,7 @@ def test_open_risk_with_nothing_pending_says_to_start_the_treatment(unit, user_f
     risk = create_risk(unit, _manager(user_factory, unit))
     action = risk_next_action(risk, {"state": "AUTHORIZED"}, can_act=True)
     assert action["action"] == "Start the treatment: change the status to Under treatment"
-    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk])
+    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk]) + "#id_status"
 
 
 def test_treating_risk_lists_open_mitigation_actions_then_asks_to_reassess(unit, user_factory):
@@ -419,4 +419,4 @@ def test_acceptance_above_appetite_names_its_deciders_then_asks_to_move_to_monit
     risk.refresh_from_db()
     action = risk_next_action(risk, can_act=True)
     assert action["action"] == "Acceptance approved: move the risk to monitoring"
-    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk])
+    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk]) + "#id_status"

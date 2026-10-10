@@ -12,5 +12,6 @@
     <div class="form-fields-grid">
       {% for field in group.fields %}{% include "management/_form_field.html" %}{% endfor %}
     </div>
+    {% if group.include %}{% include group.include %}{% endif %}
   {% if group.secondary %}</details>{% else %}</section>{% endif %}
 {% endfor %}

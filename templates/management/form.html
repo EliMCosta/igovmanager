@@ -66,6 +66,6 @@
 {% block after_form %}{% endblock %}
 {% endblock %}
 
-{% block scripts %}{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}
+{% block scripts %}{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% if form.risk_scale %}<script src="{% static 'js/risk-score.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

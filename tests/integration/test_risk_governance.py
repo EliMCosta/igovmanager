@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -823,3 +824,41 @@ def test_risk_list_lists_closed_risks_last_and_names_its_focus_apart_from_the_st
     # The active filter summary says the same.
     summary = client.get(reverse("management:risk-list"), {"focus": "overdue"}).context["active_filter"]
     assert summary == "risks not closed with an overdue review"
+
+
+@pytest.mark.locale("en")
+@pytest.mark.django_db
+def test_risk_form_shows_the_score_rules_and_policy_before_saving(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    policy = RiskPolicy.current()
+    client.force_login(owner)
+
+    html = client.get(reverse("management:risk-create")).text
+
+    assert "js/risk-score.js" in html
+    assert "<output" in html and "data-risk-score" in html
+    for name, value in {
+        "medium": policy.medium_threshold,
+        "high": policy.high_threshold,
+        "critical": policy.critical_threshold,
+        "appetite": policy.appetite_limit,
+        "escalation": policy.escalation_threshold,
+    }.items():
+        assert f'data-{name}="{value}"' in html
+    assert 'data-label-critical="Critical"' in html
+    # The same rules next to the assessment and next to the response.
+    assert len(re.findall("Above appetite: accepting needs another risk manager.s approval", html)) >= 2
+    assert html.count("At or above the escalation threshold: an external decision is required") >= 2
+    assert "Required when you change the status or reassess the risk." in html
+
+
+@pytest.mark.locale("en")
+@pytest.mark.django_db
+def test_risk_next_action_edit_link_opens_the_status_field(unit, user_factory):
+    from governance.services.risks import risk_next_action
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner, response=RiskResponse.MITIGATE, status=RiskStatus.OPEN)
+    action = risk_next_action(risk, can_act=True)
+    edit = [issue for issue in action["pending"] if str(issue) == "Edit the risk"]
+    assert edit and edit[0].url == reverse("management:risk-edit", args=[risk.pk]) + "#id_status"

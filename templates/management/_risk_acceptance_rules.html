@@ -1,0 +1,5 @@
+{% load i18n %}
+{% with policy=form.risk_scale.policy %}{% if policy %}
+<p class="ui-hint">{% blocktranslate with version=policy.version appetite=policy.appetite_limit escalation=policy.escalation_threshold %}Policy v{{ version }}: appetite {{ appetite }}, escalation threshold {{ escalation }}.{% endblocktranslate %}
+  {% translate "Above appetite: accepting needs another risk manager's approval" %}. {% translate "At or above the escalation threshold: an external decision is required" %}.</p>
+{% endif %}{% endwith %}
