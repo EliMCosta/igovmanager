@@ -54147,3 +54147,18 @@ msgstr "Não notificados (usuário desconhecido ou sem acesso a este registro): 
 msgctxt "audit action"
 msgid "Comment added"
 msgstr "Comentário adicionado"
+
+msgid "The project uses Monday to Friday as working days. Register holidays, days off or extra working days to adjust its schedule."
+msgstr "O projeto considera segunda a sexta-feira como dias úteis. Cadastre feriados, folgas ou dias extras de trabalho para ajustar o cronograma."
+
+msgid "View calendar exceptions"
+msgstr "Ver exceções do calendário"
+
+msgid "Add exception"
+msgstr "Adicionar exceção"
+
+msgid "No calendar exceptions."
+msgstr "Nenhuma exceção de calendário cadastrada."
+
+msgid "The default working week applies: Monday to Friday. Add an exception only when a date follows a different rule."
+msgstr "Vale a semana de trabalho padrão: segunda a sexta-feira. Adicione uma exceção apenas quando uma data seguir uma regra diferente."

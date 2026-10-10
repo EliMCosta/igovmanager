@@ -2,22 +2,18 @@
 {% load i18n %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-{% if kind == 'calendar' %}<div class="workspace-compact-header">{% endif %}
 {% include "management/_project_heading.html" %}
 {% if not change_records_only %}{% include "management/_project_tabs.html" %}{% endif %}
-{% if kind == 'calendar' %}</div>
-<h2 class="sr-only">{{ title }}</h2>
-<div class="workspace-toolbar">{% include "management/_project_view_selector.html" %}
-{% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary ms-auto" href="{% scope_link %}{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}{% endscope_link %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
-</div>
-{% endif %}
-{% if kind != 'calendar' %}<header class="page-header">
+<header class="page-header">
   <div class="page-header-main"><span class="page-header-eyebrow">{{ project.code }}</span><h2>{{ title }}</h2></div>
   <div class="page-header-actions">
-    {% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}{% endscope_link %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}{% endscope_link %}">{% if kind == 'calendar' %}{% translate "Add exception" %}{% else %}{% translate "Add" %}{% endif %}</a>{% endmodule_link %}{% endif %}
   </div>
-</header>{% endif %}
+</header>
 {% if not change_records_only %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endif %}
+{% if kind == 'calendar' %}
+<p class="mb-4">{% translate "The project uses Monday to Friday as working days. Register holidays, days off or extra working days to adjust its schedule." %}</p>
+{% endif %}
 
 {% if kind == 'costs' %}
 <p>{% translate "Register costs only when there are. Values are linked directly to the delivery or to the selected work package." %}</p>
@@ -40,7 +36,11 @@
 {% if kind == 'changes' and obj.can_decide %}{% module_link "management:project-record-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-record-action' project.pk kind obj.pk %}{% endscope_link %}" class="flex gap-2 mt-4">{% csrf_token %}<label>{% translate "Justification of the decision" %} <textarea class="ui-input" name="justification" required></textarea></label><button class="ui-button ui-button-primary" name="action" value="approve">{% translate "Approve and apply" %}</button><button class="ui-button ui-button-destructive" name="action" value="reject">{% translate "Reject" %}</button></form>{% endmodule_link %}{% endif %}
 {% if can_manage %}{% if kind == 'calendar' %}{% module_link "management:project-record-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:project-record-action' project.pk kind obj.pk %}{% endscope_link %}" class="flex gap-2 mt-4">{% csrf_token %}<label>{% translate "Justification of removal" %} <input class="ui-input" name="justification" required></label><button class="ui-button ui-button-destructive" type="submit" data-confirm="{% translate "Remove this record?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
 {% if obj.decision_note %}<p>{{ obj.decision_note }}</p>{% endif %}
-</article>{% empty %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record.") %}{% endfor %}
+</article>{% empty %}
+{% if kind == 'calendar' %}
+{% include "management/_empty_state.html" with icon="calendar" title=_("No calendar exceptions.") message=_("The default working week applies: Monday to Friday. Add an exception only when a date follows a different rule.") %}
+{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record.") %}{% endif %}
+{% endfor %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

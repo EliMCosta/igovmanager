@@ -16,6 +16,13 @@
 </p>
 {% endmodule_link %}{% endif %}
 {% include "management/_project_portfolio.html" with hide_portfolio_rows=can_manage %}
+{% module_link "management:project-records" hide %}
+<section class="panel mb-4">
+  <div class="panel-heading"><h2>{% translate "Calendar exceptions" %}</h2></div>
+  <p>{% translate "The project uses Monday to Friday as working days. Register holidays, days off or extra working days to adjust its schedule." %}</p>
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-records' project.pk 'calendar' %}{% endscope_link %}">{% translate "View calendar exceptions" %}</a>
+</section>
+{% endmodule_link %}
 {% if can_manage %}
 {% include "management/_project_task_workflow.html" %}
 <div class="panel form-panel">

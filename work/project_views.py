@@ -69,7 +69,7 @@ from .resources import resource_load
 from .scheduling import annotate_float
 
 RESOURCE_LABELS = {
-    "calendar": gettext_lazy("Project calendar"),
+    "calendar": gettext_lazy("Calendar exceptions"),
     "charter": gettext_lazy("Opening and closing term"),
     "stakeholders": gettext_lazy("Parties concerned"),
     "fields": gettext_lazy("Custom task fields"),
@@ -482,7 +482,7 @@ def resource_list(request, pk, kind):
                 else can_manage_project(request.user, project)
             )
             and not (kind == "charter" and records),
-            "tab": "management",
+            "tab": "settings" if kind == "calendar" else "management",
         },
     )
 
