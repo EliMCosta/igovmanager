@@ -1,8 +1,8 @@
 {% load i18n govtic %}
-<section class="panel project-scope mb-4" aria-label="{% translate "Analytical Project Structure" %}">
+<section class="panel project-scope mb-4" aria-label="{% translate "Work breakdown structure" %}">
   <div class="project-view-toolbar">
     <div>
-      <h2 class="text-base">{% translate "EAP — Project Analytical Structure" %}</h2>
+      <h2 class="text-base">{% translate "WBS — Work breakdown structure" %}</h2>
       <p>{% translate "Project → deliveries → work packages. The work package is the last level of scope decomposition." %}</p>
     </div>
     {% include "management/_project_hierarchy_controls.html" %}
@@ -43,7 +43,7 @@
             <span><small>{% translate "Actual" %}</small><strong>{{ row.costs.actual|money }}</strong></span>
           </a>{% endmodule_link %}
           {% endif %}
-          {% else %}<span class="project-scope-no-costs">{% translate "No registered costs" %}</span>{% endif %}
+          {% else %}<span class="project-scope-no-costs">{% translate "No costs recorded" %}</span>{% endif %}
         </td>
         {% if can_manage and not scope_readonly %}
         <td class="project-scope-actions">

@@ -415,7 +415,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert by_id[str(child.pk)]["depth"] == 1
     assert by_id[str(milestone.pk)]["structure_label"] == "Milestone"
     html = without_analysis_html(response.content.decode())
-    assert 'aria-label="Analytical Project Structure"' not in html
+    assert 'aria-label="Work breakdown structure"' not in html
     assert activity.title in html and milestone.title in html
     eap_url = reverse("management:project-workspace", args=[project.pk, "management"])
     assert ">EAP</a>" not in html
@@ -424,7 +424,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     eap_html = without_analysis_html(response.content.decode())
     assert 'aria-current="page" href="' + eap_url + '">Management</a>' in eap_html
     assert 'aria-label="Tasks and milestones"' not in eap_html
-    eap = eap_html.split('aria-label="Analytical Project Structure"')[1].split("</section>")[0]
+    eap = eap_html.split('aria-label="Work breakdown structure"')[1].split("</section>")[0]
     assert delivery.title in eap and package.title in eap
     assert activity.title not in eap and milestone.title not in eap
     edit_url = reverse("management:task-edit", args=[package.pk])
@@ -432,7 +432,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     overview = client.get(reverse("management:project-detail", args=[project.pk]))
     assert overview.status_code == 200
     overview_html = without_analysis_html(overview.content.decode())
-    readonly_eap = overview_html.split('aria-label="Analytical Project Structure"')[1].split("</section>")[0]
+    readonly_eap = overview_html.split('aria-label="Work breakdown structure"')[1].split("</section>")[0]
     assert delivery.title in readonly_eap and package.title in readonly_eap
     assert activity.title not in readonly_eap and milestone.title not in readonly_eap
     assert "<a " not in readonly_eap and "<form" not in readonly_eap
@@ -477,7 +477,7 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
     create_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
     list_url = reverse("management:project-records", args=[project.pk, "costs"])
     response = client.get(workspace_url)
-    assert "No registered costs" in without_analysis_html(response.content.decode())
+    assert "No costs recorded" in without_analysis_html(response.content.decode())
     assert f"{create_url}?delivery={package.pk}" in without_analysis_html(response.content.decode())
     form = client.get(create_url, {"delivery": package.pk}).context["form"]
     assert form["delivery"].value() == package.pk

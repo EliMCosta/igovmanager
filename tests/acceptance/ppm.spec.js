@@ -64,8 +64,8 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await expect(page.locator('#ppm-gantt .gantt-typed-line').first()).toBeAttached();
   await expect(page.locator('#ppm-gantt .bar').first()).toBeInViewport();
   await expect(page.locator('#ppm-gantt svg.gantt')).toBeVisible();
-  await page.getByRole('button', {name:'Collect all'}).click();
-  await page.getByRole('button', {name:'Expand All'}).click();
+  await page.getByRole('button', {name:'Collapse all'}).click();
+  await page.getByRole('button', {name:'Expand all'}).click();
   await expect(page.locator('#ppm-gantt-status')).toContainText('without dates');
   await page.locator('#ppm-gantt').screenshot({path:test.info().outputPath('ppm-gantt-chart.png')});
   await page.screenshot({path:test.info().outputPath('ppm-gantt.png'), fullPage:true});
@@ -142,7 +142,7 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await page.locator('#ppm-scale').selectOption('Quarter');
   await page.reload();
   await expect(page.locator('#ppm-scale')).toHaveValue('Quarter');
-  await page.getByRole('button', {name:'Collect all'}).click();
+  await page.getByRole('button', {name:'Collapse all'}).click();
   await page.reload();
   await expect(page.locator('#ppm-tree [aria-expanded="true"]')).toHaveCount(0);
   await page.screenshot({path:test.info().outputPath('ppm-usability.png'), fullPage:true});

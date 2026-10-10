@@ -42,7 +42,7 @@
   },
   "catalog-topology": {
     "governance/management_views/portfolio.py": "a4be67a55d9c5d326c54f5ef138439259745771f854e8f15caf662c8bdf82b17",
-    "governance/services/topology.py": "d4ba2abb32ffc7df675f303d4c34db117d7211f7532a482be19a6e290acf29aa",
+    "governance/services/topology.py": "614fa8503596dfd6b5c3553a774cb14821d1a0d5df3cb9a7a38bd6adb207d087",
     "governance/signals.py": "d7bc7e80334f3add7316dacae84ea3a3f5f63647a35d7ec4b8285f9eb536f3fb"
   },
   "change-control": {

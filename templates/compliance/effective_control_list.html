@@ -88,7 +88,7 @@
       <tr>
         <th>{% translate "Program" %}</th>
         <th>{% translate "Control" %}</th>
-        <th>{% translate "Class / fonts" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
+        <th>{% translate "Class / sources" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}
         </th>
         <th>{% translate "Implementation" %}</th>
         <th>{% translate "Tests" %}</th>
@@ -107,7 +107,7 @@
           <td data-label="{% translate "Control" %}">
             {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' row.control.pk %}{% endscope_link %}"><strong>{{ row.control.code }}</strong></a>{% endmodule_link %}<br><span class="text-muted">{{ row.program_control.local_title|default:row.control.title }}</span>{% if row.can_start_campaign %}<br>{% module_link "compliance:campaign-create" %}<a href="{% scope_link %}{% url 'compliance:campaign-create' row.program.pk %}?control={{ row.program_control.pk }}{% endscope_link %}">{% translate "Evaluate this control" %}</a>{% endmodule_link %}{% endif %}
           </td>
-          <td data-label="{% translate "Class / fonts" %}">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:_("Undeclared") }}</span>
+          <td data-label="{% translate "Class / sources" %}">{{ row.program_control.get_classification_display }}<br><span class="text-muted">{{ row.origins|join:", "|default:_("Undeclared") }}</span>
           </td>
           <td data-label="{% translate "Implementation" %}">{{ row.program_control.get_execution_mode_display }}{% if row.inherited_assessment %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited central result" %}</span>{% endif %}
           </td>

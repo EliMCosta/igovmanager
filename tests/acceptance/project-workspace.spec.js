@@ -146,7 +146,7 @@ test("collapsing hierarchy keeps groups, selection, and bars synchronized", asyn
   }));
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.setContent(`<div class="project-timeline"><div data-hierarchy-controls><button data-hierarchy-all="expand">Expand All</button><button data-hierarchy-all="collapse">Collapse all</button></div>
+  await page.setContent(`<div class="project-timeline"><div data-hierarchy-controls><button data-hierarchy-all="expand">Expand all</button><button data-hierarchy-all="collapse">Collapse all</button></div>
     <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button>
     <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tasks</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Locate</button></div>`).join("")}</div><div id="project-gantt"></div></div>
     <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script></div>`);

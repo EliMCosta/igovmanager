@@ -64,7 +64,7 @@ def validate_edge(edge: TopologyEdge) -> None:
     if not edge.source_id or not edge.target_id:
         return
     if edge.source_id == edge.target_id:
-        raise ValidationError(gettext("A knot can't depend on itself."))
+        raise ValidationError(gettext("A node can't depend on itself."))
     if (
         edge.source.kind == NodeKind.PRODUCT
         and edge.relation == RelationKind.COMPOSED_OF

@@ -29,7 +29,7 @@ async function setup(page, overrides = {}, edit = true) {
   await page.goto("about:blank");
   await page.setContent(`<section class="project-timeline" style="--project-color: #287a73" data-project-viewport data-gantt-columns-user="1" data-gantt-columns-project="test">
     <div class="project-view-toolbar"><h2>Schedule</h2><div class="project-timeline-controls">
-    <div data-hierarchy-controls><button data-hierarchy-all="expand">Expand All</button><button data-hierarchy-all="collapse">Collapse all</button></div>
+    <div data-hierarchy-controls><button data-hierarchy-all="expand">Expand all</button><button data-hierarchy-all="collapse">Collapse all</button></div>
     <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button>
     <div data-gantt-editor-toolbar data-simulate-url="https://gantt.test/gantt/simulate/" data-apply-url="https://gantt.test/gantt/apply/" data-data-url="https://gantt.test/gantt/data/">
       <input type="hidden" name="csrfmiddlewaretoken" value="test"><button data-gantt-edit>Edit Gantt</button>
@@ -218,7 +218,7 @@ test("cancel dragging, use field shortcuts, and collapse groups", async ({ page 
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Collapse all", exact: true }).click();
   await expect(page.locator('.bar-wrapper[data-id="first"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Expand All", exact: true }).click();
+  await page.getByRole("button", { name: "Expand all", exact: true }).click();
   await expect(page.locator('.bar-wrapper[data-id="first"]')).toBeVisible();
 });
 

@@ -155,8 +155,8 @@ def topology_inventory_list(request: HttpRequest) -> HttpResponse:
                 "type",
                 gettext("Type"),
                 inventory_type,
-                [("nodes", gettext("We are active.")), ("relations", gettext("Visible relations"))],
-                empty_label=gettext("We are active."),
+                [("nodes", gettext("Active nodes")), ("relations", gettext("Visible relations"))],
+                empty_label=gettext("Active nodes"),
             ),
         ],
         active_labels=[

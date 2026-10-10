@@ -43,7 +43,7 @@
 {% endif %}
 {% if plan.retire_reason %}
 <div class="ui-alert ui-alert-secondary">
-  <strong>{% translate "Withdrawn:" %}</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {{ plan.retired_by.get_full_name|default:plan.retired_by.username }} {% translate "ed" %} {{ plan.retired_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
+  <strong>{% translate "Withdrawn:" %}</strong> {{ plan.retire_reason }}{% if plan.retired_by %} · {% blocktranslate with person=plan.retired_by.get_full_name|default:plan.retired_by.username date=plan.retired_at|date:"SHORT_DATETIME_FORMAT" %}by {{ person }} on {{ date }}{% endblocktranslate %}{% endif %}
 </div>
 {% endif %}
 

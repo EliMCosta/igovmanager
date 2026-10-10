@@ -83,7 +83,7 @@
     <div>
       <dt>{% translate "Evaluator" %}</dt>
       <dd>
-        {% if change.assessed_by %}{{ change.assessed_by.get_full_name|default:change.assessed_by.username }}{% else %}—{% endif %}{% if change.assessed_at %} {% translate "ed" %} {{ change.assessed_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
+        {% if change.assessed_by %}{{ change.assessed_by.get_full_name|default:change.assessed_by.username }}{% else %}—{% endif %}{% if change.assessed_at %} {% translate "on" %} {{ change.assessed_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}
       </dd>
     </div>
     <div>
