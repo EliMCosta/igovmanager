@@ -875,6 +875,11 @@ def test_assessment_finding_title_renders_in_the_readers_language(finding_case, 
     create_pending(finding, manager)
     notice = Notification.objects.get(dedup_key=f"finding-disposition:{finding.pk}")
     assert notice.display_message == expected
+    from governance.services.responsibilities import collect_open_responsibilities
+
+    type(finding).objects.filter(pk=finding.pk).update(owner=manager)
+    tasks = collect_open_responsibilities(manager, raw_domain="conformidade")["tasks"]
+    assert any(expected in str(task["title"]) for task in tasks)
 
 
 def test_findings_on_the_same_control_differ_by_campaign(finding_case):

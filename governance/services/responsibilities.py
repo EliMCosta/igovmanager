@@ -543,7 +543,7 @@ def _personal_task_candidates(
                     assignment_field="owner",
                     identity=item.pk,
                     domain="conformidade",
-                    title=format_lazy(gettext_lazy("Finding · {value0}"), value0=f"{item.title}"),
+                    title=format_lazy(gettext_lazy("Finding · {value0}"), value0=item.display_title_lazy),
                     unit=item.program.unit,
                     state=state,
                     url=reverse("compliance:finding-detail", args=[item.pk]),
@@ -1461,7 +1461,7 @@ def collect_open_responsibilities(
             .filter(
                 Q(response_due_date__isnull=False, _dashboard_response_sent=False) | Q(risks__isnull=True)
             )
-            .select_related("program__unit")
+            .select_related("program__unit", "assessment__program_control__control", "assessment__campaign")
         )
         personal_diligences = (
             scoped_compliance_diligences(user)

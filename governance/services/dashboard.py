@@ -905,6 +905,7 @@ def _compliance_overview(*, access, horizon, selected_scope, selected_unit, toda
             _dashboard_findings(ComplianceFinding.objects.filter(program__in=programs)).select_related(
                 "program__unit",
                 "assessment__program_control__control",
+                "assessment__campaign",
                 "external_report",
                 "owner",
             ),
@@ -1368,7 +1369,7 @@ def _attention_priorities(
                 _priority_item(
                     identity=item.pk,
                     domain="conformidade",
-                    title=format_lazy(gettext_lazy("Finding · {value0}"), value0=f"{item.title}"),
+                    title=format_lazy(gettext_lazy("Finding · {value0}"), value0=item.display_title_lazy),
                     unit=item.program.unit,
                     state=state,
                     url=reverse("compliance:finding-detail", args=[item.pk]),
