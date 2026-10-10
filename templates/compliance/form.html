@@ -12,7 +12,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if campaign_preparation and finding %}
-<div class="ui-alert ui-alert-info">{% translate "New evaluation to check the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Tests will start without results; register evidence of the new verification." %}</div>
+<div class="ui-alert ui-alert-info">{% translate "New evaluation to check the correction of" %} {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}{% translate ". Check the control of the current baseline, reviewer and deadline. Tests will start without results; register evidence of the new verification." %}</div>
 {% endif %}
 {% if campaign_preparation %}
 <section class="panel mb-4" aria-label="{% translate "Prepare campaign tests" %}">

@@ -1803,3 +1803,16 @@ def test_bulk_include_sends_one_summary_notice_per_manager_and_keeps_the_success
     for r in ready:
         r.refresh_from_db()
         assert r.program_id
+
+
+def test_report_snapshot_renders_assessment_finding_titles_in_the_readers_language(grc_case):
+    from django.utils import translation
+
+    owner, reviewer, *_, risk = grc_case
+    finding = failed_assessment(grc_case).findings.get()
+    risks.institutionalize(risk, reviewer, finding=finding)
+    snapshot = reports.build_snapshot(report_for(grc_case, columns=["id", "findings"]))
+    code = finding.assessment.program_control.control.code
+    with translation.override("pt-br"):
+        cell = reports.rendered(snapshot)["rows"][0][1]
+    assert cell == f"{code} — Não conforme · Confirmation"

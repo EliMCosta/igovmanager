@@ -38,7 +38,7 @@ def create_pending(finding, actor):
             finding.owner,
             key=f"finding-disposition:{finding.pk}",
             title=gettext_lazy("Analyze need for control adjustment"),
-            message=finding.title,
+            message=finding.display_title_lazy,
             link=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
         )
     return item

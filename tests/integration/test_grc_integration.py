@@ -867,6 +867,14 @@ def test_assessment_finding_title_renders_in_the_readers_language(finding_case, 
     from governance.services.global_search import _findings
 
     assert _findings(manager, code)[0][0] == expected
+    reassess = client.get(reverse("compliance:finding-reassess", args=[finding.pk])).content.decode()
+    assert expected in reassess
+    from compliance.services.dispositions import create_pending
+    from core.models import Notification
+
+    create_pending(finding, manager)
+    notice = Notification.objects.get(dedup_key=f"finding-disposition:{finding.pk}")
+    assert notice.display_message == expected
 
 
 def test_findings_on_the_same_control_differ_by_campaign(finding_case):
