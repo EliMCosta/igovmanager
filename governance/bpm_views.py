@@ -69,7 +69,10 @@ def target_url(row):
 def decision_form(data=None, *, cycle=None, revision=None, operation=None):
     fields = {
         "evidence": forms.CharField(
-            label=_("Evidence or decision reason"), required=False, widget=forms.Textarea(attrs={"rows": 3})
+            label=_("Evidence or decision reason"),
+            required=False,
+            help_text=_("Required to approve or return; optional when submitting.") if revision else "",
+            widget=forms.Textarea(attrs={"rows": 3}),
         ),
         "version": forms.IntegerField(
             widget=forms.HiddenInput, initial=revision.version if revision else cycle.version
@@ -663,17 +666,34 @@ def model(request, pk):
         and cycle.state in {"ANALYZE", "DESIGN"}
         and can_cycle_action(request.user, cycle, "update")
     )
+    authors = bpm.model_authors(revision)
+    submission = (
+        AuditEvent.objects.filter(
+            object_type="governance.processcycle",
+            object_id=str(cycle.pk),
+            action="WORKFLOW_BPM_MODEL_SUBMIT",
+            metadata__revision=str(revision.pk),
+        )
+        .select_related("actor")
+        .order_by("-occurred_at")
+        .first()
+    )
+    if submission and not (submission.metadata or {}).get("evidence", "").strip():
+        submission = None
+    needs_analysis = cycle.state in {"ANALYZE", "DESIGN"} and not (
+        cycle.analysis.strip() and cycle.baseline_evidence.strip()
+    )
     can_approve = (
         revision.state == "REVIEW"
         and cycle.state in {"ANALYZE", "DESIGN"}
         and can_cycle_action(request.user, cycle, "approve")
-        and request.user.pk not in {revision.created_by_id, revision.edited_by_id, revision.submitted_by_id}
+        and request.user.pk not in authors
     )
     can_return = (
         revision.state == "REVIEW"
         and cycle.state in {"ANALYZE", "DESIGN"}
         and can_cycle_action(request.user, cycle, "review")
-        and request.user.pk not in {revision.created_by_id, revision.edited_by_id, revision.submitted_by_id}
+        and request.user.pk not in authors
     )
     comparison = cycle.baseline if revision.purpose == "TO_BE" else None
     element_links = []
@@ -697,6 +717,8 @@ def model(request, pk):
             "form": form,
             "editable": editable,
             "can_export": has_action_capability(request.user, bpm.CAP, "export", unit_id=str(cycle.unit_id)),
+            "submission": submission,
+            "needs_analysis": needs_analysis,
             "can_approve": can_approve,
             "can_return": can_return,
             "can_derive": cycle.state == "DESIGN"

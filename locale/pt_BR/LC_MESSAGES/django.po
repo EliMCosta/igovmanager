@@ -54253,3 +54253,13 @@ msgstr "Revisar a eficácia da melhoria"
 msgid "Process improvement awaiting effectiveness review"
 msgstr "Melhoria de processo aguardando revisão de eficácia"
 
+
+msgid "Required to approve or return; optional when submitting."
+msgstr "Obrigatória para aprovar ou devolver; opcional ao submeter."
+
+#, python-format
+msgid "Submitted by %(person)s on %(date)s:"
+msgstr "Submetido por %(person)s em %(date)s:"
+
+msgid "Record the analysis and baseline evidence"
+msgstr "Registrar a análise e a evidência da linha de base"

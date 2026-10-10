@@ -60,7 +60,7 @@ if (root) {
       const data = await result.json();
       if (!result.ok) throw new Error(data.error || root.dataset.failed);
       config.version = data.version;
-      document.querySelectorAll('[data-bpm-decision] [name=version]').forEach(input => { input.value = data.version; });
+      document.querySelectorAll('[data-bpm-decision] [name=version], [data-bpm-version]').forEach(input => { input.value = data.version; });
       dirty = sequence !== atSave;
       if (source && !dirty) source.value = xml;
       announce(dirty ? root.dataset.unsaved : root.dataset.saved);

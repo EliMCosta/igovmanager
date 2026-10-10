@@ -15,7 +15,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.models import CapabilityCode
+from core.models import AuditEvent, CapabilityCode
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
@@ -815,6 +815,19 @@ def design_snapshot(cycle):
     return snapshot
 
 
+def model_authors(revision):
+    """Everyone who shaped the revision: creator, submitter, and each saver or context editor."""
+    actions = ("WORKFLOW_BPM_MODEL_SAVED", "WORKFLOW_BPM_ELEMENT_LINKED", "WORKFLOW_BPM_ELEMENT_UNLINKED")
+    saved = (
+        AuditEvent.objects.filter(
+            object_type=revision._meta.label_lower, object_id=str(revision.pk), action__in=actions
+        )
+        .exclude(actor=None)
+        .values_list("actor_id", flat=True)
+    )
+    return {*saved, revision.created_by_id, revision.edited_by_id, revision.submitted_by_id} - {None}
+
+
 @transaction.atomic
 def model_decision(actor, revision, operation, evidence, version, solution=None):
     cycle = locked(
@@ -838,10 +851,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
             revision.solution = solution
         revision.state, revision.submitted_by = "REVIEW", actor
     elif operation in {"approve", "return"} and revision.state == "REVIEW":
-        if (
-            actor.pk in {revision.created_by_id, revision.edited_by_id, revision.submitted_by_id}
-            or not evidence.strip()
-        ):
+        if actor.pk in model_authors(revision) or not evidence.strip():
             raise ValidationError(_("An independent reviewer must record decision evidence."))
         revision.evidence = evidence
         revision.state = "APPROVED" if operation == "approve" else "DRAFT"
@@ -863,7 +873,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         for candidate in reviewer_queryset(
             roles=[CAP],
             unit_id=cycle.unit_id,
-            exclude_user_ids={revision.created_by_id, revision.edited_by_id, revision.submitted_by_id},
+            exclude_user_ids=model_authors(revision),
         ):
             notify(
                 candidate,

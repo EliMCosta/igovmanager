@@ -839,3 +839,37 @@ def test_deferring_a_cycle_resets_pending_model_reviews(actors, process):
     revision.refresh_from_db()
     assert revision.state == "DRAFT" and _open_task(revision) is None
     assert author.notifications.filter(dedup_key__startswith=f"bpm-model-reset:{revision.pk}:").exists()
+
+
+def test_every_coauthor_is_excluded_from_model_approval(actors, process):
+    author, coauthor = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get(purpose="AS_IS")
+    revision = bpm.save_revision(coauthor, revision, xml=revision.xml, version=revision.version)
+    revision = bpm.save_revision(author, revision, xml=revision.xml, version=revision.version)
+    revision = bpm.model_decision(author, revision, "submit", "Ready", revision.version)
+    with pytest.raises(ValidationError):
+        bpm.model_decision(coauthor, revision, "approve", "Looks right", revision.version)
+    assert coauthor.pk in bpm.model_authors(revision)
+
+
+def test_submission_note_is_shown_on_the_model(actors, process, client):
+    author, reviewer = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get(purpose="AS_IS")
+    bpm.model_decision(author, revision, "submit", "Interviewed the service desk", revision.version)
+    client.force_login(reviewer)
+    response = client.get(reverse("management:bpm-model", args=[revision.pk]))
+    assert "Interviewed the service desk" in response.content.decode()
+
+
+def test_unlink_form_carries_the_version_the_editor_refreshes(actors, process, client):
+    author, _reviewer = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get(purpose="AS_IS")
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement the procedure", create=True)
+    element = bpm.parse_xml(revision.xml)[0]["id"]
+    bpm.link_element(author, revision, element, delivery)
+    client.force_login(author)
+    html = client.get(reverse("management:bpm-model", args=[revision.pk])).content.decode()
+    assert "data-bpm-version" in html

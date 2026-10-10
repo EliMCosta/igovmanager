@@ -75,13 +75,15 @@
   {% for link in element_links %}
   <p>{{ link.element }} · {% if link.url %}<a href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.name }}</a>{% else %}{{ link.name }}{% endif %}
   </p>
-  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="reference" value="{{ link.id }}"><input type="hidden" name="version" value="{{ revision.version }}"><button class="ui-button ui-button-secondary" name="operation" value="unlink">{% translate "Remove context link" %}</button></form>{% endif %}{% empty %}
+  {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="reference" value="{{ link.id }}"><input type="hidden" name="version" value="{{ revision.version }}" data-bpm-version><button class="ui-button ui-button-secondary" name="operation" value="unlink">{% translate "Remove context link" %}</button></form>{% endif %}{% empty %}
   <p>{% translate "Reuse the cycle's practices, controls and delivery records for individual activities." %}</p>
   {% endfor %}{% if editable %}<a class="ui-button ui-button-secondary" data-bpm-context href="{% scope_link %}{% url 'management:bpm-element-link' revision.pk %}{% endscope_link %}">{% translate "Link element to context" %}</a>{% endif %}
 </section>
 {% if editable or can_approve or can_return or can_derive %}
 <section class="panel mt-4">
   <h2>{% translate "Model review" %}</h2>
+  {% if submission %}<p>{% blocktranslate with person=submission.actor|person_label date=submission.occurred_at|date:"SHORT_DATE_FORMAT" %}Submitted by {{ person }} on {{ date }}:{% endblocktranslate %} {{ submission.metadata.evidence|linebreaksbr }}</p>{% endif %}
+  {% if needs_analysis %}<p><a href="{% scope_link %}{% url 'management:bpm-edit' cycle.pk %}#id_analysis_section{% endscope_link %}">{% translate "Record the analysis and baseline evidence" %}</a></p>{% endif %}
   <form method="post" data-bpm-decision>{% csrf_token %}{% include "management/_form_fields.html" %}
   <div class="flex flex-wrap gap-2">
     {% if editable %}<button class="ui-button ui-button-primary" name="operation" value="submit">{% translate "Submit saved model for review" %}</button>{% endif %}{% if can_approve %}<button class="ui-button ui-button-primary" name="operation" value="approve">{% translate "Approve model" %}</button>{% endif %}{% if can_return %}<button class="ui-button ui-button-secondary" name="operation" value="return">{% translate "Return for revision" %}</button>{% endif %}{% if can_derive %}<button class="ui-button ui-button-secondary" name="operation" value="derive">{% translate "Create alternative or revision" %}</button>{% endif %}
