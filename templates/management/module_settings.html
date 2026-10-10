@@ -22,7 +22,7 @@
   <button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% translate "Enable all" %}</button>
   <div class="settings-grid">
     {% for section in sections %}
-    <fieldset class="card p-4">
+    <fieldset class="panel p-4">
       <legend class="text-base">{{ section.label }}</legend>
       {% for item in section.items %}
       <div class="ui-check mb-2 module-choice module-depth-{{ item.depth }}">

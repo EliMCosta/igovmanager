@@ -337,7 +337,13 @@ textarea {
   border-radius: var(--gov-radius);
   background: var(--gov-surface);
   box-shadow: var(--gov-shadow-sm);
+}
+
+/* Only a tone colours the card's edge, so an accent means something is off target. */
+.metric-card.metric-attention,
+.metric-card.metric-danger {
   border-inline-start: 3px solid var(--metric-accent);
+  background: var(--metric-soft);
 }
 
 .metric-card-top {
@@ -345,6 +351,12 @@ textarea {
   gap: .75rem;
   align-items: center;
   justify-content: space-between;
+  font-size: var(--gov-text-sm);
+}
+
+.metric-card-top > a {
+  color: var(--gov-ink-soft);
+  font-weight: var(--gov-font-semibold);
 }
 
 .metric-card-top > a,
@@ -393,10 +405,21 @@ textarea {
   text-decoration: none;
 }
 
+.metric-card > small {
+  font-size: var(--gov-text-sm);
+  line-height: 1.35;
+}
+
 .metric-card small a {
-  color: var(--gov-primary);
+  color: inherit;
   text-decoration-thickness: .08em;
   text-underline-offset: .16em;
+}
+
+.metric-card small a:hover,
+.metric-card small a:focus-visible {
+  color: var(--gov-primary-dark);
+  text-decoration-line: underline;
 }
 
 .metric-value-unit {
@@ -408,13 +431,30 @@ textarea {
 .metric-card.metric-attention {
   --metric-accent: var(--gov-warning-solid);
   --metric-soft: var(--gov-warning-soft);
-  border-inline-start-color: var(--metric-accent);
+}
+
+.metric-card.metric-danger {
+  --metric-accent: var(--gov-danger-solid);
+  --metric-soft: var(--gov-danger-soft);
+}
+
+.metric-card.metric-danger > :is(strong, .metric-value-link) {
+  color: var(--gov-danger);
+}
+
+.metric-card:is(.metric-attention, .metric-danger) .metric-card-icon {
+  color: var(--metric-accent);
   background: var(--gov-surface);
 }
 
-.metric-card.metric-attention .metric-card-icon {
-  color: var(--gov-warning);
-  background: var(--gov-warning-soft);
+.metric-card[data-metric-state="restricted"] .metric-card-icon {
+  color: var(--gov-muted);
+  background: var(--gov-bg-strong);
+}
+
+.metric-card:has(a:hover),
+.metric-card:focus-within {
+  border-color: var(--gov-border-strong);
 }
 
 .metric-card.compact {
@@ -2239,50 +2279,6 @@ dd {
   font-weight: 670;
 }
 
-.dashboard-kpi {
-  --metric-accent: var(--visual-accent, var(--gov-primary));
-  --metric-soft: var(--visual-soft, var(--gov-primary-soft));
-  background: var(--metric-soft);
-}
-
-.dashboard-kpi .metric-card-top > a {
-  color: var(--gov-ink-soft);
-  font-weight: 650;
-}
-
-.dashboard-kpi > small {
-  position: relative;
-  z-index: 1;
-  font-size: .8125rem;
-  line-height: 1.35;
-}
-
-.dashboard-kpi > small a {
-  color: var(--gov-muted);
-  font-weight: 450;
-}
-
-.dashboard-kpi > small a:hover,
-.dashboard-kpi > small a:focus-visible {
-  color: var(--gov-primary-dark);
-  text-decoration: underline;
-}
-
-.dashboard-kpi .metric-card-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--visual-accent, var(--gov-primary));
-  background: var(--gov-surface);
-  border-radius: var(--gov-radius-sm);
-}
-
-.management-content .metric-card.metric-attention {
-  background: var(--metric-soft);
-}
-
-.dashboard-kpi-danger {
-  border-top-color: var(--gov-danger-solid);
-}
 
 .dashboard-visual-panel .panel-heading {
   padding-bottom: 1rem;
@@ -3543,17 +3539,6 @@ a.panel:focus-visible {
   flex-direction: column;
 }
 
-.management-content .project-overview .metric-date {
-  font-size: 1rem !important;
-  letter-spacing: -.015em;
-  overflow-wrap: normal;
-}
-
-.management-content .project-overview .metric-date > span {
-  display: inline-block;
-  white-space: nowrap;
-}
-
 .management-content .project-transitions .panel-heading {
   flex-wrap: wrap;
 }
@@ -3593,12 +3578,6 @@ a.panel:focus-visible {
 @container project-overview (min-width: 40rem) {
   .management-content .project-overview-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container project-overview (min-width: 64rem) {
-  .management-content .project-overview-grid {
-    grid-template-columns: minmax(0, .65fr) minmax(0, .8fr) minmax(0, 1.25fr) minmax(0, 2.3fr);
   }
 }
 
@@ -4310,20 +4289,12 @@ a.panel:focus-visible {
 .panel.ui-table-scroll { padding: 0; }
 .ui-table-scroll p { margin: 0; }
 .dashboard-metrics { gap: 1rem; }
-.dashboard-metrics .dashboard-kpi { padding: 1rem; min-height: 0; gap: .75rem; background: var(--gov-surface); }
-.management-content .dashboard-metrics .dashboard-kpi > :is(strong, .metric-value-link) { font-size: 2rem; }
-.dashboard-kpi .metric-card-top { font-size: .875rem; }
+.dashboard-metrics .metric-card { padding: 1rem; min-height: 0; gap: .75rem; }
+.management-content .dashboard-metrics .metric-card > :is(strong, .metric-value-link) { font-size: 2rem; }
 
 /* Color signals state; domain identity comes from labels and icons. */
 [data-visual-domain] { --visual-accent: var(--gov-primary); --visual-soft: var(--gov-primary-soft); }
-.dashboard-kpi.metric-attention { --metric-accent: var(--gov-warning); --metric-soft: var(--gov-warning-soft); }
-.dashboard-kpi[data-metric-state="restricted"] { --visual-accent: var(--gov-muted); --visual-soft: var(--gov-bg-strong); }
-.dashboard-kpi.metric-attention .metric-card-icon { color: var(--gov-warning); background: var(--gov-warning-soft); }
-.dashboard-kpi .metric-value-link { color: var(--gov-ink); }
-.dashboard-kpi-danger .metric-value-link { color: var(--gov-danger); }
 .dashboard-metrics > * { min-width: 0; }
-.dashboard-metrics .metric-card:not(.dashboard-kpi) { min-height: 0; background: var(--gov-surface); }
-.dashboard-kpi:has(a:hover), .dashboard-kpi:focus-within { border-color: var(--gov-border-strong); }
 
 /* Top-aligned: an empty chart is one line, not a card stretched to its neighbour's height. */
 .dashboard-overview-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; align-items: start; }
@@ -4365,7 +4336,7 @@ a.panel:focus-visible {
   .dashboard-overview-charts .dashboard-indicator-visual { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 1.5rem; }
 }
 @media print {
-  .dashboard-kpi, .dashboard-bar-track, .dashboard-risk-matrix td { print-color-adjust: exact; }
+  .metric-card, .dashboard-bar-track, .dashboard-risk-matrix td { print-color-adjust: exact; }
 }
 @media (max-width: 767.98px) {
   .management-content { padding: 1rem; }
@@ -4391,7 +4362,6 @@ a.panel:focus-visible {
 .public-brand { min-width: 0; }
 @media (max-width: 767.98px) { .public-brand small { max-width: 11rem; } }
 
-.dashboard-kpi small { font-size: .875rem; }
 
 .project-view-selector .ui-button[aria-current] { color: var(--gov-primary); background: var(--gov-primary-soft); border-color: var(--gov-primary); }
 
@@ -4605,7 +4575,7 @@ a.panel:focus-visible {
   box-shadow: none;
 }
 
-.task-metrics .metric-card.compact > span {
+.task-metrics .metric-card.compact .metric-card-top > span {
   font-size: var(--gov-text-sm);
 }
 

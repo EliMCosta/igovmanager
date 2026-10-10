@@ -46,16 +46,16 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.goto('http://frontend.test/project-summary-ACTIVE-manager.html');
         await page.evaluate(() => document.fonts.ready);
         const cards = page.locator('.project-overview-grid > *');
-        await expect(cards).toHaveCount(4);
+        await expect(cards).toHaveCount(2);
         const rows = await cards.evaluateAll(items => new Set(items.map(item => Math.round(item.getBoundingClientRect().y))).size);
-        expect(rows, `${name}: project summary at ${width}`).toBe(width >= 1440 ? 1 : width === 1024 ? 2 : 4);
+        expect(rows, `${name}: project summary at ${width}`).toBe(width >= 1024 ? 1 : 2);
         await expect(page.locator('.project-transitions')).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       }
       for (const status of ['ACTIVE', 'PAUSED', 'PLANNED', 'COMPLETED', 'CANCELLED']) {
         for (const access of ['manager', 'readonly', 'restricted']) {
           await page.goto(`http://frontend.test/project-summary-${status}-${access}.html`);
-          await expect(page.locator('.project-overview-grid > *')).toHaveCount(4);
+          await expect(page.locator('.project-overview-grid > *')).toHaveCount(2);
           await expect(page.locator('.project-transitions')).toHaveCount(0);
         }
       }
@@ -278,7 +278,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(page.getByRole('heading', { name: 'Work in progress' })).toHaveCount(0);
         await expect(page.getByText('My overdue tasks', { exact: true })).toHaveCount(0);
         await expect(page.getByText('Task pools', { exact: true })).toHaveCount(0);
-        await expect(page.locator('.dashboard-kpi')).toHaveCount(4);
+        await expect(page.locator('[aria-labelledby="executive-pulse-title"] .metric-card')).toHaveCount(4);
         await page.goto('http://frontend.test/dashboard-planning.html');
         await expect(page.locator('#planning-overview-title')).toHaveText('IT planning');
         await expect(page.locator('#objectives-chart-title')).toBeVisible();
@@ -286,7 +286,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         const planning = page.locator('[aria-labelledby="planning-overview-title"]');
         await expect(planning.locator('.metric-card')).toHaveCount(6);
-        const prioritiesLink = planning.locator('.metric-attention > span a').first();
+        const prioritiesLink = planning.locator('.metric-attention .metric-card-top a').first();
         await prioritiesLink.focus();
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(/#scope-priorities-title$/);

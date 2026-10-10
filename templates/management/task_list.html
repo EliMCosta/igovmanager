@@ -22,15 +22,9 @@
 
 
 <div class="task-metrics mb-4" aria-label="{% translate "Task Indicators" %}" data-work-metrics>
-  <article class="metric-card compact">
-    <span>{% translate "Open tasks available to you" %}</span><strong>{{ counters.open }}</strong>
-  </article>
-  <article class="metric-card compact">
-    <span>{% translate "Overdue" %}</span><strong>{{ counters.overdue }}</strong>
-  </article>
-  <article class="metric-card compact">
-    <span>{% translate "Blocked" %}</span><strong>{{ counters.blocked }}</strong>
-  </article>
+  {% include "management/_stat_card.html" with label=_("Open tasks available to you") value=counters.open format="number" %}
+  {% include "management/_stat_card.html" with label=_("Overdue") value=counters.overdue format="number" tone=counters.overdue|yesno:"attention," %}
+  {% include "management/_stat_card.html" with label=_("Blocked") value=counters.blocked format="number" tone=counters.blocked|yesno:"attention," %}
 </div>
 
 <nav data-context-tabs class="ui-tabs ui-tabs-line mb-3" aria-label="{% translate "Task inboxes" %}">

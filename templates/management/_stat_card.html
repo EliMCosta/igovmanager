@@ -1,0 +1,9 @@
+{% load govtic %}{# One stat card: label, value and optional detail; only a tone (attention, danger) colours it. #}
+<article class="metric-card compact{% if tone == 'attention' %} metric-attention{% elif tone == 'danger' %} metric-danger{% endif %}"{% if state %} data-metric-state="{{ state }}"{% endif %}>
+  <div class="metric-card-top">
+    {% if label_url %}{% module_link label_url %}<a href="{% scope_link %}{{ label_url }}{% endscope_link %}">{{ label }}</a>{% endmodule_link %}{% else %}<span>{{ label }}</span>{% endif %}
+    {% if icon %}<span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ icon }}"></use></svg></span>{% endif %}
+  </div>
+  {% if value_url %}{% module_link value_url %}<a class="metric-value-link{% if format == 'currency' %} metric-currency{% endif %}" href="{% scope_link %}{{ value_url }}{% endscope_link %}" aria-label="{{ label }}: {% if format == 'currency' %}{{ value|money }}{% elif format == 'percent' %}{{ value|localized_number }}%{% elif format == 'number' %}{{ value|localized_number }}{% else %}{{ value }}{% endif %}">{% if format == 'currency' %}{{ value|money }}{% elif format == 'percent' %}{{ value|localized_number }}%{% elif format == 'number' %}{{ value|localized_number }}{% else %}{{ value }}{% endif %}</a>{% endmodule_link %}{% else %}<strong{% if format == 'currency' %} class="metric-currency"{% endif %}>{% if format == 'currency' %}{{ value|money }}{% elif format == 'percent' %}{{ value|localized_number }}%{% elif format == 'number' %}{{ value|localized_number }}{% else %}{{ value }}{% endif %}</strong>{% endif %}
+  {% if detail %}<small>{% if detail_url %}{% module_link detail_url %}<a href="{% scope_link %}{{ detail_url }}{% endscope_link %}">{{ detail }}</a>{% endmodule_link %}{% else %}{{ detail }}{% endif %}</small>{% endif %}
+</article>

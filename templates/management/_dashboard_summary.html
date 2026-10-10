@@ -5,16 +5,7 @@
   <h2 class="sr-only" id="executive-pulse-title">{% translate "Executive pulse" %}</h2>
   <div class="dashboard-domains dashboard-metrics">
     {% for kpi in kpis %}
-      <div class="metric-summary">
-        <article data-visual-domain="{{ kpi.icon }}" data-metric-state="{{ kpi.state|default:'ready' }}" class="metric-card compact dashboard-kpi h-full{% if kpi.tone == 'attention' %} metric-attention{% elif kpi.tone == 'danger' %} dashboard-kpi-danger{% endif %}">
-          <div class="metric-card-top">
-            {% module_link kpi.url %}<a href="{% scope_link %}{{ kpi.url }}{% endscope_link %}">{{ kpi.label }}</a>{% endmodule_link %}
-            <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#{{ kpi.icon }}"></use></svg></span>
-          </div>
-          {% module_link kpi.value_url %}<a class="metric-value-link{% if kpi.format == 'currency' %} metric-currency{% endif %}" href="{% scope_link %}{{ kpi.value_url }}{% endscope_link %}" aria-label="{{ kpi.label }}: {% if kpi.format == 'currency' %}{{ kpi.value|money }}{% elif kpi.format == 'percent' %}{{ kpi.value|localized_number }}%{% else %}{{ kpi.value|localized_number }}{% endif %}">{% if kpi.format == 'currency' %}{{ kpi.value|money }}{% elif kpi.format == 'percent' %}{{ kpi.value|localized_number }}%{% else %}{{ kpi.value|localized_number }}{% endif %}</a>{% endmodule_link %}
-          {% if kpi.detail %}<small>{% if kpi.detail_url %}{% module_link kpi.detail_url %}<a href="{% scope_link %}{{ kpi.detail_url }}{% endscope_link %}">{{ kpi.detail }}</a>{% endmodule_link %}{% else %}{{ kpi.detail }}{% endif %}</small>{% endif %}
-        </article>
-      </div>
+      {% include "management/_stat_card.html" with label=kpi.label label_url=kpi.url icon=kpi.icon value=kpi.value value_url=kpi.value_url format=kpi.format detail=kpi.detail detail_url=kpi.detail_url tone=kpi.tone state=kpi.state %}
     {% endfor %}
   </div>
 </section>
