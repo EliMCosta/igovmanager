@@ -54438,3 +54438,9 @@ msgstr "Los proyectos vinculados a acciones de cualquier revisión del plan tác
 
 msgid "Campaigns create one assessment per selected control. Use “Perform test” on the ones you are responsible for, and select a control to see its criteria and results."
 msgstr "Las campañas crean una evaluación por control seleccionado. Use “Realizar prueba” en las que estén bajo su responsabilidad y seleccione un control para ver sus criterios y resultados."
+
+msgid "Remove this assessment from the campaign?"
+msgstr "¿Quitar esta evaluación de la campaña?"
+
+msgid "Close this routine?"
+msgstr "¿Cerrar esta rutina?"

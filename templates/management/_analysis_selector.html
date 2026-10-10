@@ -1,5 +1,6 @@
 {% load i18n analysis_scope %}
-{% if management_unit_scope.units %}
+{# With a single unit there is nothing to choose, so the selector stays out of the way. #}
+{% if management_unit_scope.units|length > 1 %}
 {% analysis_notice_state as notice %}
 {# Where the scope does not apply, the selector says so instead of a notice above the page title. #}
 <details class="analysis-selector" data-analysis-selector>

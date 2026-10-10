@@ -98,7 +98,7 @@
           {% if can_manage and item.state != 'APROVADA' and item.state != 'REMOVIDA' %}{% module_link "compliance:assessment-remove" hide %}
           <details>
             <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Remove" %}</summary>
-            <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:assessment-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="remove-reason-{{ item.pk }}">{% translate "Reason for removal" %}</label><input class="ui-input" id="remove-reason-{{ item.pk }}" name="reason" required maxlength="500"><button class="ui-button ui-button-small ui-button-destructive mt-2">{% translate "Remove from campaign" %}</button></form>
+            <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:assessment-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="remove-reason-{{ item.pk }}">{% translate "Reason for removal" %}</label><input class="ui-input" id="remove-reason-{{ item.pk }}" name="reason" required maxlength="500"><button class="ui-button ui-button-small ui-button-destructive mt-2" data-confirm="{% translate "Remove this assessment from the campaign?" %}">{% translate "Remove from campaign" %}</button></form>
           </details>
           {% endmodule_link %}{% endif %}
         </td>

@@ -187,6 +187,7 @@ def test_removed_management_urls_do_not_redirect_or_accept_writes(client, user_f
 @pytest.mark.django_db
 def test_unknown_manage_page_keeps_the_management_shell(client, user_factory):
     OrganizationUnit.objects.create(code="TIC", name="Technology")
+    OrganizationUnit.objects.create(code="ADM", name="Administration")
     client.force_login(user_factory())
     response = client.get("/manage/does-not-exist/", follow=True)
     assert response.status_code == 404

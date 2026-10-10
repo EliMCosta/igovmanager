@@ -228,9 +228,15 @@ def test_scope_selector_explains_where_analysis_does_not_apply(client, user_fact
     assert 'id="management-unit-scope" name="scope_unit"' in publications
     assert "(includes subordinate units)" not in publications
 
-    client.force_login(user_factory(role=Role.VIEWER, unit=scope_tree["adm"]))
+    # A unit with subordinate units offers a choice; a single unit leaves nothing to select.
+    client.force_login(user_factory(role=Role.VIEWER, unit=scope_tree["root"]))
     assert (
         'id="management-unit-scope"' in page_get(client, reverse("management:service-list")).content.decode()
+    )
+    client.force_login(user_factory(role=Role.VIEWER, unit=scope_tree["adm"]))
+    assert (
+        'id="management-unit-scope"'
+        not in page_get(client, reverse("management:service-list")).content.decode()
     )
 
 

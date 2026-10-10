@@ -79,6 +79,8 @@
   .ui-table { width: 100%; border-collapse: collapse; font-size: var(--gov-text-sm); font-variant-numeric: tabular-nums; }
   .ui-table th { text-align: start; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); text-transform: uppercase; letter-spacing: var(--gov-tracking-wide); color: var(--gov-muted); background: var(--gov-bg); }
   .ui-table :is(th, td) { padding: var(--gov-table-cell-padding-block) var(--gov-table-cell-padding-inline); border-bottom: 1px solid var(--gov-border); vertical-align: middle; }
+  /* htmx marks the element whose request is in flight; show progress instead of an idle control. */
+  .htmx-request { cursor: progress; opacity: .7; transition: opacity var(--gov-dur-fast) var(--gov-ease); }
   /* A table whose only row is its empty message needs no column headers. */
   .ui-table:has(> tbody > tr:only-child > td[colspan]:only-child) > thead { display: none; }
   .ui-table-hover tbody tr:hover { background: var(--gov-bg); }
