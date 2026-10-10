@@ -54161,3 +54161,9 @@ msgstr "En el umbral de escalamiento o por encima: se exige una decisión extern
 
 msgid "Within appetite"
 msgstr "Dentro del apetito"
+
+msgid "The sender does not record the return, so a second person checks the decision received."
+msgstr "Quien envía no registra la respuesta, para que una segunda persona verifique la decisión recibida."
+
+msgid "Another risk manager records the return when it arrives."
+msgstr "Otro gestor de riesgos registra la respuesta cuando llegue."

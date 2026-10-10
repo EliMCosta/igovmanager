@@ -1500,6 +1500,7 @@ def test_external_return_is_recorded_by_someone_other_than_the_sender(grc_case, 
     page = client.get(treatment).text
     assert f'id="referral-return-{referral.pk}"' not in page
     assert "You sent this treatment. Who records the return when it arrives:" in page
+    assert "The sender does not record the return, so a second person checks" in page
     other = user_factory(role=Role.GOVERNANCE_MANAGER)
     client.force_login(other)
     assert f'id="referral-return-{referral.pk}"' in client.get(treatment).text

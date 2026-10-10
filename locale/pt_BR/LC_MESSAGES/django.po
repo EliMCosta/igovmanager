@@ -53751,3 +53751,9 @@ msgstr "No limiar de escalada ou acima dele: é exigida uma decisão externa"
 
 msgid "Within appetite"
 msgstr "Dentro do apetite"
+
+msgid "The sender does not record the return, so a second person checks the decision received."
+msgstr "Quem envia não registra o retorno, para que uma segunda pessoa confira a decisão recebida."
+
+msgid "Another risk manager records the return when it arrives."
+msgstr "Outro gestor de riscos registra o retorno quando ele chegar."
