@@ -1978,6 +1978,7 @@ class GovernanceProfileForm(StyledModelForm):
             "title": gettext_lazy("Organization"),
             "fields": (
                 "organization_name",
+                "logo",
                 "institutional_description",
                 "access_to_information_url",
                 "ombudsman_url",
@@ -2030,11 +2031,14 @@ class GovernanceProfileForm(StyledModelForm):
         for name in ("time_zone", "currency"):
             self.fields[name].description = FIELD_DESCRIPTIONS[name]
             self.fields[name].widget.attrs["class"] = "ui-select"
+        if self.instance.logo:
+            self.fields["logo"].widget.download_url = reverse("organization-logo")
 
     class Meta:
         model = GovernanceSettings
         fields = [
             "organization_name",
+            "logo",
             "institutional_description",
             "access_to_information_url",
             "ombudsman_url",
@@ -2052,7 +2056,25 @@ class GovernanceProfileForm(StyledModelForm):
             "organization_name": gettext_lazy("Organization name"),
             "institutional_description": gettext_lazy("Organizational description"),
         }
-        widgets = {"institutional_description": forms.Textarea(attrs={"rows": 5})}
+        widgets = {
+            "logo": PrivateFileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
+            "institutional_description": forms.Textarea(attrs={"rows": 5}),
+        }
+
+    def clean_logo(self):
+        logo = self.cleaned_data["logo"]
+        # Only a new upload carries the image the field just verified with Pillow; SVG never gets this far.
+        image = getattr(logo, "image", None)
+        if image is None:
+            return logo
+        extension = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}.get(image.format)
+        if extension is None:
+            raise forms.ValidationError(gettext("Upload the logo as PNG, JPEG or WebP."))
+        if logo.size > 512 * 1024 or max(image.size) > 2048:
+            raise forms.ValidationError(gettext("The logo must not exceed 512 KiB or 2048 pixels on a side."))
+        # The stored name follows the verified format, so the logo is served with the right type.
+        logo.name = f"logo.{extension}"
+        return logo
 
 
 class GovernanceBodyForm(StyledModelForm):

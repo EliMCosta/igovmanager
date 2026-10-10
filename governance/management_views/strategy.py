@@ -138,7 +138,7 @@ def organization(request: HttpRequest) -> HttpResponse:
 )
 def governance_profile_edit(request: HttpRequest) -> HttpResponse:
     profile = GovernanceSettings.load()
-    form = GovernanceProfileForm(request.POST or None, instance=profile)
+    form = GovernanceProfileForm(request.POST or None, request.FILES or None, instance=profile)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, gettext("Organizational profile updated."))

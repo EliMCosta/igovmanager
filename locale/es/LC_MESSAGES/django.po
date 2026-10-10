@@ -54444,3 +54444,15 @@ msgstr "¿Quitar esta evaluación de la campaña?"
 
 msgid "Close this routine?"
 msgstr "¿Cerrar esta rutina?"
+
+msgid "Logo"
+msgstr "Logotipo"
+
+msgid "PNG, JPEG or WebP up to 512 KiB and 2048 pixels on a side. A square emblem fits best."
+msgstr "PNG, JPEG o WebP de hasta 512 KiB y 2048 píxeles por lado. Un emblema cuadrado queda mejor."
+
+msgid "Upload the logo as PNG, JPEG or WebP."
+msgstr "Suba el logotipo en PNG, JPEG o WebP."
+
+msgid "The logo must not exceed 512 KiB or 2048 pixels on a side."
+msgstr "El logotipo no puede superar 512 KiB ni 2048 píxeles por lado."

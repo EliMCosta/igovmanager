@@ -23,8 +23,8 @@
     <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
       <div class="sidebar-head">
         <a class="sidebar-brand" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">
-          <span class="brand-mark" aria-hidden="true">G</span>
-          <span><strong>GovTIC</strong><small>{% translate "Management area" %}</small></span>
+          {% include "_brand_mark.html" %}
+          <span><strong>{{ organization_profile.organization_name|default:"GovTIC" }}</strong><small>{% translate "Management area" %}</small></span>
         </a>
         <button class="sidebar-close" type="button" data-sidebar-dismiss aria-label="{% translate "Close menu" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>

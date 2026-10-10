@@ -130,6 +130,7 @@ class TotpEnforcementMiddleware:
             reverse("admin:logout"),
             reverse("totp-setup"),
             reverse("totp-setup-qr"),
+            reverse("organization-logo"),
         }
 
     def _blocked_response(

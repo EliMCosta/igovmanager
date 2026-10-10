@@ -29,7 +29,7 @@
     <nav class="public-navigation public-navigation-expand" aria-label="{% translate "Main navigation" %}">
       <div class="page-container">
         <a {% nav_attrs 'home' base_class='public-brand flex items-center gap-2' %} href="{% url 'public:home' %}">
-          <span class="brand-mark" aria-hidden="true">G</span>
+          {% include "_brand_mark.html" %}
           <span><strong>{{ organization.organization_name|default:"GovTIC" }}</strong><small>{% translate "Governance and transparency" %}</small></span>
         </a>
         <div class="public-header-tools">
@@ -60,7 +60,7 @@
   <footer class="public-footer" id="footer">
     <div class="page-container flex flex-wrap items-center justify-between gap-4">
       <div class="footer-brand">
-        <span class="brand-mark" aria-hidden="true">G</span>
+        {% include "_brand_mark.html" %}
         <span><strong>{{ organization.organization_name|default:"GovTIC" }}</strong><br>{% translate "Open governance platform" %}</span>
       </div>
       <div class="footer-meta">

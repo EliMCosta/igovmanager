@@ -1683,6 +1683,14 @@ class GovernanceSettings(ImmutableIdentityModel):
     organization_name = models.CharField(
         max_length=255, default=gettext_lazy("Organization"), verbose_name=gettext_lazy("Organization name")
     )
+    logo = models.ImageField(
+        upload_to="branding/",
+        blank=True,
+        verbose_name=gettext_lazy("Logo"),
+        help_text=gettext_lazy(
+            "PNG, JPEG or WebP up to 512 KiB and 2048 pixels on a side. A square emblem fits best."
+        ),
+    )
     institutional_description = models.TextField(
         blank=True, verbose_name=gettext_lazy("Organizational description")
     )

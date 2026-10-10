@@ -9,14 +9,14 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render, resolve_url
 from django.template.loader import get_template
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
-from django.views.decorators.cache import never_cache
+from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from qrcode.image.svg import SvgPathFillImage
 
@@ -32,7 +32,7 @@ from .mfa import (
     requires_totp,
     totp_provisioning_uri,
 )
-from .models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization, lock_user
+from .models import AuditEvent, GovernanceSettings, TotpCredential, TotpEnrollmentAuthorization, lock_user
 from .security_events import security_event
 
 
@@ -210,6 +210,16 @@ def totp_setup_qr(request: HttpRequest) -> HttpResponse:
     response["Cache-Control"] = "private, no-store"
     response["Pragma"] = "no-cache"
     return response
+
+
+@require_GET
+@cache_control(public=True, max_age=86400)
+def organization_logo(request: HttpRequest) -> FileResponse:
+    # Public by design: the sign-in pages show it too. Pages link it with ?v=<file name>, so a new logo is a new URL.
+    logo = GovernanceSettings.load().logo
+    if not logo:
+        raise Http404
+    return FileResponse(logo.open("rb"))
 
 
 @require_GET

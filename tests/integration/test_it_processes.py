@@ -445,7 +445,8 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
-    # Destinations the architect cannot read stay out of the sidebar.
+    # Destinations the architect cannot read stay out of the sidebar menu; the brand above it names the organization.
+    menu = content[content.index('<nav aria-label="Management sections">') :]
     for hidden in (
         ">Guiding documents<",
         ">Decisions and supervision<",
@@ -455,7 +456,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">Contracts<",
         '<span class="sidebar-label">Operation</span>',
     ):
-        assert hidden not in content
+        assert hidden not in menu
     management_start = content.index('<span class="sidebar-label">Management</span>')
     portfolio_start = content.index('<span class="sidebar-label">Portfolio</span>')
     assert ">Topology and impact<" in content[management_start:portfolio_start]

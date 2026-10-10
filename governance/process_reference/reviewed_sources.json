@@ -175,7 +175,7 @@
     "compliance/services/findings.py#transition_finding_action": "e4b55a5ae8de80009a3558a3a77eff5e337a2c229acf0557ee143cdd69610533"
   },
   "governance-decisions": {
-    "governance/management_views/strategy.py": "4beac7cf2997c9e0dcfde959bbd1e858c614b047268366ce0a2a7fd91d3c6f3c"
+    "governance/management_views/strategy.py": "cd6743b1c1fa14f3a2af43db815a80b1073c5e4d197702ec385367c597b6e835"
   },
   "guiding-documents": {
     "governance/jobs.py#guiding_document_alerts": "fc552a9c2d6b18eff34a9d7f3df5e617d4b9727b46b001201e33e7e22d39279f",

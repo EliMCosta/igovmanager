@@ -1006,6 +1006,13 @@ dd {
   background: rgb(255 255 255 / 16%);
 }
 
+/* An uploaded logo keeps its own colours on a white tile, so it reads on the sign-in panel and in dark mode. */
+.brand-mark.brand-logo {
+  padding: .15rem;
+  background: #fff;
+  object-fit: contain;
+}
+
 .login-context h2 {
   max-width: 17rem;
   margin: var(--gov-space-5) 0 var(--gov-space-3);
