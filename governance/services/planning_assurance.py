@@ -598,56 +598,62 @@ def plan_issues(revision):
             )
         )
     for action in actions:
-        edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
-        if not action.monitoring_method.strip():
-            issues.append(
-                Issue(
-                    _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code},
-                    url=edit,
-                )
+        issues += action_submission_issues(action)
+    issues += [Issue(issue, url=resources) for issue in strategic_budget_issues(revision)]
+    return list(dict.fromkeys(issues))
+
+
+def action_submission_issues(action):
+    """What submitting the plan requires of one action, each linked to where it is fixed."""
+    revision = action.plan_revision
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    issues = []
+    if not action.monitoring_method.strip():
+        issues.append(
+            Issue(
+                _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code},
+                url=edit,
             )
-        if revision.plan.kind == ICTPlanKind.STRATEGIC:
-            if not action.preliminary_analysis.strip():
-                issues.append(
-                    Issue(
-                        _("Record the preliminary reuse analysis for action %(action)s.")
-                        % {"action": action.code},
-                        url=edit,
-                    )
-                )
-            if not action.budget_items.exists():
-                issues.append(
-                    Issue(
-                        _(
-                            "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
-                        )
-                        % {"action": action.code},
-                        url=resources,
-                    )
-                )
-            continue
-        if revision.plan.kind == ICTPlanKind.TACTICAL:
-            if (
-                not action.strategic_action_id
-                or action.strategic_action.plan_revision_id != revision.strategic_plan_revision_id
-            ):
-                issues.append(
-                    Issue(
-                        _("Link action %(action)s to its authorizing strategic action.")
-                        % {"action": action.code},
-                        url=edit,
-                    )
-                )
-        if not action.handover_requirements.strip():
+        )
+    if revision.plan.kind == ICTPlanKind.STRATEGIC:
+        if not action.preliminary_analysis.strip():
             issues.append(
                 Issue(
-                    _("Define operational handover requirements for action %(action)s.")
+                    _("Record the preliminary reuse analysis for action %(action)s.")
                     % {"action": action.code},
                     url=edit,
                 )
             )
-    issues += [Issue(issue, url=resources) for issue in strategic_budget_issues(revision)]
-    return list(dict.fromkeys(issues))
+        if not action.budget_items.exists():
+            issues.append(
+                Issue(
+                    _(
+                        "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
+                    )
+                    % {"action": action.code},
+                    url=_plan_url(revision, "resources"),
+                )
+            )
+        return issues
+    if revision.plan.kind == ICTPlanKind.TACTICAL and (
+        not action.strategic_action_id
+        or action.strategic_action.plan_revision_id != revision.strategic_plan_revision_id
+    ):
+        issues.append(
+            Issue(
+                _("Link action %(action)s to its authorizing strategic action.") % {"action": action.code},
+                url=edit,
+            )
+        )
+    if not action.handover_requirements.strip():
+        issues.append(
+            Issue(
+                _("Define operational handover requirements for action %(action)s.")
+                % {"action": action.code},
+                url=edit,
+            )
+        )
+    return issues
 
 
 def strategic_budget_issues(revision):

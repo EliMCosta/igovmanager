@@ -801,12 +801,31 @@ def risk_next_action(
                     )
                 )
             )
+        deciders = [person_label(user) for user in risk_managers(risk, exclude=_accepted_by(risk))]
         return {
-            "responsible": gettext("a risk manager other than the owner"),
+            "responsible": ", ".join(deciders[:3]) + ("…" if len(deciders) > 3 else "")
+            if deciders
+            else gettext("a risk manager other than the owner"),
             "can_act": can_decide,
             "action": gettext("Approve the acceptance above the risk appetite"),
             "step": 3,
             "pending": pending,
+        }
+    if (
+        risk.response == RiskResponse.ACCEPT
+        and risk.status == RiskStatus.OPEN
+        and risk.acceptance_approved_at
+    ):
+        # The second line approved it; the owner records the move to monitoring.
+        return {
+            **result,
+            "action": gettext("Acceptance approved: move the risk to monitoring"),
+            "step": 3,
+            "pending": [
+                Issue(gettext("Edit the risk"), url=reverse("management:risk-edit", kwargs={"pk": risk.pk}))
+            ]
+            if can_act
+            else [],
         }
     if risk.response == RiskResponse.ACCEPT:
         latest = risk.assessments.first()
@@ -820,7 +839,10 @@ def risk_next_action(
         )
         return {**result, "action": action, "step": 3, "pending": pending}
     if risk.status == RiskStatus.OPEN:
-        if planning and planning["state"] != "AUTHORIZED":
+        # Assessed on saving, an open risk waits only for the gates that start its treatment.
+        external = bool(pending)
+        uncovered = bool(planning and planning["state"] != "AUTHORIZED")
+        if uncovered:
             # Where the first linked action is fixed, else the first path the panel offers, else the panel.
             url = (
                 next((row["resolution_url"] for row in planning.get("rows", ()) if row["reason"]), None)
@@ -840,7 +862,11 @@ def risk_next_action(
         if pending:
             return {
                 **result,
-                "action": gettext("Assess the risk and choose the response"),
+                "action": gettext("Obtain planning coverage and the external decision to start the treatment")
+                if uncovered and external
+                else gettext("Obtain planning coverage to start the treatment")
+                if uncovered
+                else gettext("Obtain the external decision to start the treatment"),
                 "step": 1,
                 "pending": pending,
             }

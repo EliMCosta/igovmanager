@@ -54066,3 +54066,40 @@ msgstr "Cuenta técnica"
 
 msgid "Hidden from people pickers and requests; for integrations, seed and contingency accounts."
 msgstr "Oculta de los selectores de personas y de las solicitudes; para cuentas de integración, carga de datos y contingencia."
+
+#, python-format
+msgid "Revision %(n)s of %(plan)s is still a draft: submit it for deliberation, or request an urgent start."
+msgstr "La revisión %(n)s de %(plan)s sigue en borrador: envíela a deliberación o solicite un inicio urgente."
+
+#, python-format
+msgid "Revision %(n)s awaits %(stage)s by %(names)s."
+msgstr "La revisión %(n)s espera la etapa %(stage)s, que registrará %(names)s."
+
+#, python-format
+msgid "Pending item for this action (%(counter)s)"
+msgid_plural "Pending items for this action (%(counter)s)"
+msgstr[0] "Pendiente de esta acción (%(counter)s)"
+msgstr[1] "Pendientes de esta acción (%(counter)s)"
+
+#, python-format
+msgid "To cover risk %(code)s, fill in the items marked required; then submit revision %(n)s for deliberation."
+msgstr "Para cubrir el riesgo %(code)s, complete los elementos marcados como obligatorios; luego envíe la revisión %(n)s a deliberación."
+
+msgid "To decide"
+msgstr "Por decidir"
+
+#, python-format
+msgid "Deliberation of %(plan)s — %(stage)s (%(step)s of 2)"
+msgstr "Deliberación de %(plan)s — %(stage)s (%(step)s de 2)"
+
+msgid "Obtain planning coverage to start the treatment"
+msgstr "Obtener cobertura de planificación para iniciar el tratamiento"
+
+msgid "Obtain the external decision to start the treatment"
+msgstr "Obtener la decisión externa para iniciar el tratamiento"
+
+msgid "Obtain planning coverage and the external decision to start the treatment"
+msgstr "Obtener cobertura de planificación y la decisión externa para iniciar el tratamiento"
+
+msgid "Acceptance approved: move the risk to monitoring"
+msgstr "Aceptación aprobada: pase el riesgo a seguimiento"

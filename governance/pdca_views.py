@@ -56,9 +56,12 @@ def limit_commitment_form(form, revision, user):
             restricted=can_view_cycle(user, revision.plan.cycle, restricted=True),
         )
     if "baseline" in form.fields:
-        form.fields["baseline"].queryset = BaselineRevision.objects.filter(
-            program__in=scoped_programs(user)
-        ).select_related("program", "release")
+        # A discarded baseline (replaced before activation) or an archived program is never committed.
+        form.fields["baseline"].queryset = (
+            BaselineRevision.objects.filter(program__in=scoped_programs(user).exclude(status="ARCHIVED"))
+            .exclude(state="SUPERSEDED", activated_at__isnull=True)
+            .select_related("program", "release")
+        )
     if "continuity_plan" in form.fields:
         form.fields["continuity_plan"].queryset = authorized_queryset(m.ContinuityPlan.objects.all(), user)
 

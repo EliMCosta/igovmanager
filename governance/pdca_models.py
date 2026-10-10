@@ -343,7 +343,7 @@ class PlanningImprovementProposal(ICTPlanRevisionContent):
         gettext_lazy("Destination"),
         max_length=12,
         choices=[
-            ("PENDING", gettext_lazy("Re-evaluate")),
+            ("PENDING", gettext_lazy("To decide")),
             ("INCLUDE", gettext_lazy("Include in plan")),
             ("DEFER", gettext_lazy("Postpone")),
             ("DISMISS", gettext_lazy("Do not include")),

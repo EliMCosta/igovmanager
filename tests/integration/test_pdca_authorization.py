@@ -25,7 +25,7 @@ pytestmark = pytest.mark.django_db
 
 def test_baseline_requires_approved_plan_and_internal_campaign_is_covered(planning_case, catalog_factory):
     manager, approver, revision, action, baseline, item, _ = commitment_case(planning_case, catalog_factory)
-    with pytest.raises(ValidationError, match="urgent authorization"):
+    with pytest.raises(ValidationError, match="still a draft"):
         activate_baseline(baseline, manager)
     baseline.refresh_from_db()
     assert baseline.state == "DRAFT"
@@ -116,6 +116,8 @@ def test_changed_baseline_cannot_use_old_approval(planning_case, catalog_factory
 
 
 def test_authorization_reason_explains_each_cause_and_links_to_the_fix(planning_case):
+    from governance.services.planning_workspace import cycle_url
+
     manager, approver, cycle, _, _, revision, action = planning_case
 
     # Cause 1: the action's own date window.
@@ -126,15 +128,39 @@ def test_authorization_reason_explains_each_cause_and_links_to_the_fix(planning_
         "management:planning-content-edit", args=["action", revision.pk, action.pk]
     )
 
-    # Cause 2: no valid urgent authorization (revision still in draft, none requested).
-    urgent_issue = pdca.authorization_reason(action)
-    assert "urgent authorization" in urgent_issue
-    assert urgent_issue.url == reverse("management:planning-pdca", args=[revision.pk])
+    # Cause 2: the revision is still a draft: submit it for deliberation (or request an urgent start).
+    draft_issue = pdca.authorization_reason(action)
+    assert draft_issue == (
+        f"Revision {revision.revision} of {revision.plan.code} is still a draft: "
+        "submit it for deliberation, or request an urgent start."
+    )
+    assert draft_issue.url == cycle_url(cycle, "plan", revision=revision, section="approvals")
 
     # Authorized once the plan revision is approved and current: no reason left to explain.
     approve(revision, manager, approver)
     action.refresh_from_db()
     assert pdca.authorization_reason(action) is None
+
+
+def test_authorization_reason_names_the_deliberation_a_submitted_revision_awaits(planning_case, client):
+    from core.forms import person_label
+    from governance.services.planning import decide_plan_revision, submit_plan_revision
+    from tests.support.pdca import _decision
+
+    manager, approver, _, _, _, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    pdca_url = reverse("management:planning-pdca", args=[revision.pk])
+    for step, stage in enumerate(("Committee appraisal", "Final draft"), start=1):
+        # Nothing to request while the revision is in deliberation: it says whom it waits for.
+        issue = pdca.authorization_reason(m.PlanningAction.objects.get(pk=action.pk))
+        assert issue == f"Revision {revision.revision} awaits {stage} by {person_label(approver)}."
+        assert issue.url == pdca_url
+        # The deliberation form names the stage being recorded.
+        client.force_login(approver)
+        title = client.get(reverse("management:planning-plan-decide", args=[revision.pk])).context["title"]
+        assert str(title) == f"Deliberation of {revision.plan.code} — {stage} ({step} of 2)"
+        revision.refresh_from_db()
+        decide_plan_revision(revision, approver, **_decision(f"PDCA-{step}"))
 
 
 def test_authorization_reason_flags_a_plan_revision_that_is_not_approved_and_current(planning_case):
@@ -153,8 +179,11 @@ def test_require_actions_lists_the_specific_reason_per_action(planning_case):
     manager, _, _, _, _, revision, action = planning_case
     with pytest.raises(ValidationError) as excinfo:
         pdca.require_actions(m.PlanningAction.objects.filter(pk=action.pk))
-    assert any(action.code in message for message in excinfo.value.messages)
-    assert any("urgent authorization" in message for message in excinfo.value.messages)
+    # A draft revision is the reason: it names the revision to submit.
+    assert any(
+        f"Revision {revision.revision} of {revision.plan.code} is still a draft" in message
+        for message in excinfo.value.messages
+    )
 
 
 def test_require_actions_flags_a_missing_link_when_no_action_exists(planning_case):
@@ -163,10 +192,10 @@ def test_require_actions_flags_a_missing_link_when_no_action_exists(planning_cas
 
 
 def test_action_coverage_reports_the_specific_reason(planning_case):
-    _, _, _, _, _, _, action = planning_case
+    _, _, _, _, _, revision, action = planning_case
     coverage = pdca.action_coverage(action)
     assert coverage["authorized"] is False
-    assert action.code in coverage["reason"]
+    assert revision.plan.code in coverage["reason"]
 
 
 def test_urgent_authorization_is_segregated_bounded_and_definition_specific(planning_case, catalog_factory):
@@ -203,7 +232,7 @@ def test_urgent_authorization_is_segregated_bounded_and_definition_specific(plan
         actor=manager,
     )
     assert campaign.assessments.exists()
-    with pytest.raises(ValidationError, match="urgent authorization"):
+    with pytest.raises(ValidationError, match="still a draft"):
         prepare_procedures(baseline.program)
         start_campaign(
             program=baseline.program,
@@ -399,7 +428,7 @@ def test_expired_urgency_blocks_new_tasks_but_allows_existing_work(planning_case
     )
     transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
     for operation in ("start", "done"):
-        with pytest.raises(ValidationError, match="urgent authorization"):
+        with pytest.raises(ValidationError, match="still a draft"):
             transition_task(actor=manager, task=pending, action=operation)
     transition_task(actor=manager, task=running, action="start")
     transition_task(actor=manager, task=running, action="done")
@@ -541,7 +570,7 @@ def test_urgent_authorization_requires_new_decision_for_added_risk(planning_case
         planned_risk = action.plan_risks.get()
         planned_risk.linked_risk = risk
         planned_risk.save()
-    with pytest.raises(ValidationError, match="urgent authorization"):
+    with pytest.raises(ValidationError, match="still a draft"):
         pdca.require_risk(risk)
 
     authorization = authorize()
@@ -575,7 +604,7 @@ def test_pending_urgent_start_is_shown_to_the_requester_and_queued_for_whoever_d
 
     reason = pdca.authorization_reason(action)
     assert person_label(approver) in reason
-    assert "Immediate need" not in reason and "no valid urgent authorization" not in reason
+    assert "Immediate need" not in reason and "still a draft" not in reason
     assert reason.url == pdca_url
 
     def planning_entries(user):
@@ -630,7 +659,7 @@ def test_changed_urgent_start_request_can_be_rejected_but_not_approved_and_is_no
     action.description = "Changed after the request"
     action.save()
 
-    assert "no valid urgent authorization" in pdca.authorization_reason(action)
+    assert "still a draft" in pdca.authorization_reason(action)
 
     def queued():
         return [e for e in waiting_decisions(approver) if e["domain"] == "planejamento"]
@@ -848,3 +877,26 @@ def test_authorization_alerts_job_locks_the_task_graph_first(planning_case, monk
     ):
         pdca.schedule_authorization_alerts()
     assert m.PlanningExecutionAuthorization.objects.get(action=action).decision == "EXPIRED"
+
+
+def test_commitment_form_offers_neither_discarded_baselines_nor_archived_programs(
+    planning_case, catalog_factory, client
+):
+    manager, _, revision, _, baseline, _, _ = commitment_case(planning_case, catalog_factory)
+    discarded = BaselineRevision.objects.create(
+        program=baseline.program, release=baseline.release, revision=2, created_by=manager
+    )
+    BaselineRevision.objects.filter(pk=discarded.pk).update(state="SUPERSEDED")
+    archived = BaselineRevision.objects.create(
+        program=ComplianceProgram.objects.create(code="ARCHIVED-PROG", name="Archived", status="ARCHIVED"),
+        release=baseline.release,
+        revision=1,
+        created_by=manager,
+    )
+    client.force_login(manager)
+    form = client.get(
+        reverse("management:planning-content-create", args=["commitment", revision.pk])
+    ).context["form"]
+    offered = set(form.fields["baseline"].queryset)
+    assert baseline in offered
+    assert discarded not in offered and archived not in offered

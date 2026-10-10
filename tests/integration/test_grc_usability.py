@@ -310,3 +310,25 @@ def test_query_only_links_keep_the_journey_only_on_planning_pages():
     on_risk = SimpleNamespace(grc_journey_origin=risk_id)
     assert journey_url(on_risk, "?tab=history") == "?tab=history"
     assert journey_url(None, "?tab=needs") == "?tab=needs"
+
+
+def test_action_form_in_the_risk_journey_marks_what_coverage_and_submission_require(planning_case, client):
+    manager, _, cycle, _, need, revision, action = planning_case
+    type(cycle.template).objects.filter(pk=cycle.template_id).update(require_resource_envelopes=True)
+    risk = create_risk(need.unit, manager)
+    client.force_login(manager)
+    required = ["execution_scope", "monitoring_method", "handover_requirements", "estimated_person_days"]
+    create = reverse("management:planning-content-create", args=["action", revision.pk])
+    response = client.get(create, {"governance_risks": risk.pk})
+    assert all(response.context["form"].fields[name].required for name in required)
+    main = [field.name for field in response.context["form_sections"][0]["fields"]]
+    assert set(required) <= set(main[: main.index("goal") + len(required) + 1])
+    assert (
+        f"To cover risk {risk.code}, fill in the items marked required; "
+        f"then submit revision {revision.revision} for deliberation."
+    ) in response.text
+    # Editing the action from the risk's planning journey asks the same.
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    assert client.get(planning_url(edit, risk.pk)).context["form"].fields["monitoring_method"].required
+    # Outside the journey the form keeps its usual requirements.
+    assert not client.get(create).context["form"].fields["monitoring_method"].required

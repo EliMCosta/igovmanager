@@ -359,7 +359,12 @@ def test_next_revision_receives_improvements_for_new_decision(planning_case, cat
     assert proposal.disposition == "PENDING"
     assert proposal.visibility == "RESTRICTED"
     assert next_revision.state == "DRAFT"
-    assert any("Review the improvement" in issue for issue in pdca.planning_issues(next_revision))
+    (issue,) = [issue for issue in pdca.planning_issues(next_revision) if "Review the improvement" in issue]
+    # The pending item opens the proposal to decide, not the submission section it is listed in.
+    assert issue.url == reverse(
+        "management:planning-content-edit", args=["improvement-proposal", next_revision.pk, proposal.pk]
+    )
+    assert proposal.get_disposition_display() == "To decide"
     assert not pdca.management_payload(next_revision, restricted=False)["previous_improvements"]
     with pytest.raises(ValidationError, match="destination with justification"):
         proposal.delete()

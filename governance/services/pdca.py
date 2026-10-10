@@ -148,8 +148,22 @@ def planning_issues(revision):
             risk.validate_risk_register()
         except ValidationError as exc:
             errors.extend(exc.messages)
-    if m.PlanningImprovementProposal.objects.filter(plan_revision=revision, disposition="PENDING").exists():
-        errors.append(gettext("Review the improvement proposals received from the previous review."))
+    undecided = (
+        m.PlanningImprovementProposal.objects.filter(plan_revision=revision, disposition="PENDING")
+        .order_by("created_at", "pk")
+        .first()
+    )
+    if undecided:
+        # Each proposal is decided on its own page, not in the section listing this item.
+        errors.append(
+            Issue(
+                gettext("Review the improvement proposals received from the previous review."),
+                url=reverse(
+                    "management:planning-content-edit",
+                    args=["improvement-proposal", revision.pk, undecided.pk],
+                ),
+            )
+        )
     for commitment in m.PlanningManagementCommitment.objects.filter(plan_revision=revision).select_related(
         "baseline", "action"
     ):
@@ -372,11 +386,49 @@ def authorization_reason(action, on_date=None) -> Issue | None:
             },
             url=reverse("management:planning-pdca", args=[revision.pk]),
         )
+    if revision.state in {"APPRAISAL", "REVIEW"}:
+        from core.forms import person_label
+
+        # Nothing to request while it is deliberated: the assigned recorder records the stage.
+        return Issue(
+            gettext("Revision %(n)s awaits %(stage)s by %(names)s.")
+            % {
+                "n": revision.revision,
+                "stage": deliberation_stage(revision),
+                "names": person_label(revision.decision_recorder),
+            },
+            url=reverse("management:planning-pdca", args=[revision.pk]),
+        )
     return Issue(
-        gettext("Action %(code)s has no valid urgent authorization for this date; request or renew it.")
-        % {"code": action.code},
-        url=reverse("management:planning-pdca", args=[revision.pk]),
+        gettext(
+            "Revision %(n)s of %(plan)s is still a draft: submit it for deliberation, or request an urgent start."
+        )
+        % {"n": revision.revision, "plan": revision.plan.code},
+        url=cycle_url(revision.plan.cycle, "plan", revision=revision, section="approvals"),
     )
+
+
+def action_pending(action):
+    """Every item the action lacks to authorize coverage and to submit its revision, each linked to its fix."""
+    from governance.services.planning import action_resource_issues
+    from governance.services.planning_assurance import action_submission_issues
+    from governance.services.planning_solutions import action_issues
+    from governance.services.planning_workspace import cycle_url
+
+    revision = action.plan_revision
+    return [
+        Issue(
+            issue,
+            url=issue.url or cycle_url(revision.plan.cycle, "plan", revision=revision, section=issue.section),
+        )
+        for issue in action_issues(action) + action_submission_issues(action) + action_resource_issues(action)
+    ]
+
+
+def deliberation_stage(revision):
+    """The gate a revision in deliberation awaits: committee appraisal first, then the final draft."""
+    gate = m.PlanningGate.COMMITTEE_APPRAISAL if revision.state == "APPRAISAL" else m.PlanningGate.FINAL_DRAFT
+    return gate.label
 
 
 def require_actions(actions, *, on_date=None, missing_message=None):

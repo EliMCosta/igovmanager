@@ -977,6 +977,33 @@ def _start_from_corporate_risk(form, item) -> None:
         form.fields["action"].label_from_instance = label
 
 
+def _cover_risk(form, request, revision, item) -> str:
+    """In a risk's planning journey, ask up front for what coverage and submission require of the action."""
+    from governance.services.planning import resource_limits_apply
+
+    journey = getattr(request, "grc_journey", None)
+    code = journey["code"] if journey else None
+    if not code and item is None and request.GET.get("governance_risks"):
+        try:
+            risk = form.fields["governance_risks"].queryset.filter(pk=request.GET["governance_risks"]).first()
+        except ValidationError:
+            risk = None
+        code = risk.code if risk else None
+    if not code:
+        return ""
+    names = ["execution_scope", "monitoring_method"]
+    if revision.plan.kind != ICTPlanKind.STRATEGIC:
+        names.append("handover_requirements")
+    if resource_limits_apply(revision):
+        names.append("estimated_person_days")
+    for name in names:
+        form.fields[name].required = True
+    form.order_fields(["code", "title", "alignment_level", "alignment_objective", "goal", *names])
+    return gettext(
+        "To cover risk %(code)s, fill in the items marked required; then submit revision %(n)s for deliberation."
+    ) % {"code": code, "n": revision.revision}
+
+
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -> HttpResponse:
     from governance.services.planning_workspace import planning_form_sections, suggest_content_defaults
@@ -1097,6 +1124,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                     execution_unit=solution.unit_id,
                 )
     suggest_content_defaults(form, parent, request.user)
+    note = _cover_risk(form, request, parent, item) if model is PlanningAction else ""
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
         covered_ids = set(parent.plan.cycle.covered_units.values_list("pk", flat=True))
@@ -1173,6 +1201,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             "form": form,
             "form_sections": planning_form_sections(form),
             "title": title,
+            "description": note,
             "cancel_url": parent_url,
             "navigation_cycle": cycle,
         },
@@ -1817,6 +1846,8 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.pdca import deliberation_stage
+
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
     if not _planning_has_scope(
         request.user,
@@ -1860,7 +1891,12 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": format_lazy(gettext_lazy("Deliberation of {value0}"), value0=f"{revision.plan.code}"),
+            "title": gettext("Deliberation of %(plan)s — %(stage)s (%(step)s of 2)")
+            % {
+                "plan": revision.plan.code,
+                "stage": deliberation_stage(revision),
+                "step": 1 if revision.state == ICTPlanRevisionState.APPRAISAL else 2,
+            },
             "cancel_url": _planning_cycle_tab_url(
                 request, revision.plan.cycle_id, "approvals", revision=revision
             ),

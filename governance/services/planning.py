@@ -2839,9 +2839,47 @@ def _superseded_reference_issues(revision):
     return errors
 
 
+def resource_limits_apply(revision):
+    """Whether the revision assesses budget and capacity limits: its template requires them or it set some."""
+    return (
+        revision.plan.cycle.template.require_resource_envelopes or revision.planningresourceenvelopes.exists()
+    )
+
+
+def action_resource_issues(action):
+    """What the resource limits require of one action, when its revision assesses them."""
+    return _action_limit_issues(action) if resource_limits_apply(action.plan_revision) else []
+
+
+def _action_limit_issues(action):
+    revision = action.plan_revision
+    errors = []
+    if action.estimated_person_days is None:
+        errors.append(
+            Issue(
+                gettext("Estimate the person-days required by action %(code)s.") % {"code": action.code},
+                url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+            )
+        )
+    years = {action.planned_start.year, *action.budget_items.values_list("fiscal_year", flat=True)}
+    if any(
+        not PlanningResourceEnvelope.objects.filter(
+            plan_revision=revision, unit_id=action.execution_unit_id, fiscal_year=year
+        ).exists()
+        for year in years
+    ):
+        errors.append(
+            Issue(
+                gettext("Define budget and capacity limits for action %(code)s.") % {"code": action.code},
+                section="resources",
+            )
+        )
+    return errors
+
+
 def _resource_limit_issues(revision):
     errors = []
-    if revision.plan.cycle.template.require_resource_envelopes or revision.planningresourceenvelopes.exists():
+    if resource_limits_apply(revision):
         if PlanningBudgetItem.objects.filter(plan_revision=revision, action__isnull=True).exists():
             errors.append(
                 Issue(
@@ -2849,29 +2887,8 @@ def _resource_limit_issues(revision):
                     section="resources",
                 )
             )
-        for action in PlanningAction.objects.filter(plan_revision=revision):
-            if action.estimated_person_days is None:
-                errors.append(
-                    Issue(
-                        gettext("Estimate the person-days required by action %(code)s.")
-                        % {"code": action.code},
-                        section="actions",
-                    )
-                )
-            years = {action.planned_start.year, *action.budget_items.values_list("fiscal_year", flat=True)}
-            if any(
-                not PlanningResourceEnvelope.objects.filter(
-                    plan_revision=revision, unit_id=action.execution_unit_id, fiscal_year=year
-                ).exists()
-                for year in years
-            ):
-                errors.append(
-                    Issue(
-                        gettext("Define budget and capacity limits for action %(code)s.")
-                        % {"code": action.code},
-                        section="resources",
-                    )
-                )
+        for action in revision.planningactions.all():
+            errors += _action_limit_issues(action)
         if any(row["overcommitted"] for row in resource_position(revision)):
             errors.append(
                 Issue(

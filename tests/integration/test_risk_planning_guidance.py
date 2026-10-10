@@ -10,6 +10,7 @@ from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode, Role, UserIdentity
 from governance import models as m
 from governance.services import pdca
+from governance.services.planning_workspace import cycle_url
 from governance.services.risk_planning import coverage, planning_managers
 from governance.templatetags.govtic import planning_relations
 from tests.support import compliance as compliance_cases
@@ -110,8 +111,10 @@ def test_window_and_urgency_remain_required_and_actionable(planning_case):
     risk = create_risk(need.unit, manager)
     action.governance_risks.add(risk)
     row = coverage(risk, manager)["rows"][0]
-    assert "urgent authorization" in row["reason"]
-    assert row["resolution_url"] == reverse("management:planning-pdca", args=[action.plan_revision_id])
+    assert "still a draft" in row["reason"]
+    assert row["resolution_url"] == cycle_url(
+        action.plan_revision.plan.cycle, "plan", revision=action.plan_revision, section="approvals"
+    )
     action.planned_start = timezone.localdate() + timedelta(days=2)
     action.save()
     row = coverage(risk, manager)["rows"][0]
@@ -228,7 +231,7 @@ def test_risk_edit_names_the_specific_coverage_failure(planning_case, client):
     assert response.status_code == 200
     errors = response.context["form"].non_field_errors()
     assert [str(row["reason"]) for row in response.context["risk_planning"]["rows"]] == list(errors)
-    assert action.code in errors[0]
+    assert action.plan_revision.plan.code in errors[0]
 
 
 def test_monitoring_update_link_is_shown_as_provisional(planning_case):
@@ -367,8 +370,9 @@ def test_draft_revision_whose_actions_cannot_run_today_is_explained_not_offered(
     today = timezone.localdate()
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(start_date=today + timedelta(days=1))
     m.PlanningAction.objects.filter(pk=action.pk).update(planned_start=today + timedelta(days=2))
-    note, ask = planning_paths(manager, risk=risk)
-    assert "starts on" in note and not ask.url
+    # The cycle's own manager is not told to ask another planning manager.
+    (note,) = planning_paths(manager, risk=risk)
+    assert "starts on" in note
     # No window edit can cover today while the revision itself has not started.
     assert not note.url and "cannot authorize coverage before then" in note
 
@@ -480,7 +484,7 @@ def test_baseline_checklist_names_why_its_commitment_cannot_authorize(planning_c
     client.force_login(manager)
     response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
     (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
-    assert action.code in planning["guidance"] and "urgent authorization" in planning["guidance"]
+    assert revision.plan.code in planning["guidance"] and "still a draft" in planning["guidance"]
     # The panel explains the same cause next to the commitment.
     assert response.content.decode().count(planning["guidance"]) == 2
 
@@ -592,7 +596,8 @@ def test_baseline_checklist_links_to_the_pdca_page_of_its_commitment(planning_ca
     client.force_login(manager)
     response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
     (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
-    assert planning["url"] == reverse("management:planning-pdca", args=[revision.pk])
+    # The draft is submitted from its approvals section.
+    assert planning["url"] == cycle_url(revision.plan.cycle, "plan", revision=revision, section="approvals")
 
 
 def test_started_revision_note_keeps_the_action_edit_link(planning_case):
@@ -613,7 +618,7 @@ def test_campaign_start_on_an_uncovered_baseline_carries_the_pdca_url(planning_c
         pdca.require_baseline(baseline)
     (error,) = caught.value.error_list
     assert error.code == "planning_coverage"
-    assert error.message.url == reverse("management:planning-pdca", args=[revision.pk])
+    assert error.message.url == cycle_url(revision.plan.cycle, "plan", revision=revision, section="approvals")
 
 
 def test_baseline_without_commitment_keeps_the_generic_error(planning_case, catalog_factory):
@@ -916,3 +921,43 @@ def test_planning_link_of_baseline_and_campaign_start_stays_reachable_for_non_pl
         response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
         (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
         assert planning["url"] == expected
+
+
+def test_coverage_row_lists_every_pending_item_of_the_action_at_once(planning_case, client, user_factory):
+    manager, _, cycle, _, need, revision, action = planning_case
+    type(cycle.template).objects.filter(pk=cycle.template_id).update(require_resource_envelopes=True)
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        execution_scope="", monitoring_method="", handover_requirements="", estimated_person_days=None
+    )
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    action.governance_risks.add(risk)
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    expected = [
+        "Describe the authorized execution scope.",
+        f"Define monitoring and evaluation for action {action.code}.",
+        f"Define operational handover requirements for action {action.code}.",
+        f"Estimate the person-days required by action {action.code}.",
+    ]
+    (row,) = coverage(risk, manager)["rows"]
+    links = {str(item): item.url for item in row["pending"]}
+    assert all(links.get(text) == edit for text in expected), links
+    client.force_login(manager)
+    page = client.get(reverse("management:risk-detail", args=[risk.pk])).text
+    assert f"Pending items for this action ({len(row['pending'])})" in page
+    assert all(text in page for text in expected)
+    # Whoever cannot edit the revision reads the cause, not a checklist they cannot follow.
+    assert coverage(risk, reader)["rows"][0]["pending"] == []
+
+
+def test_a_planner_who_edits_the_cycle_is_not_told_to_ask_for_coverage(planning_case, user_factory):
+    manager, *_, need, _, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    risk = create_risk(need.unit, reader)
+    # The only draft revision already covers the risk, so no path offers a link.
+    action.governance_risks.add(risk)
+    planner = coverage(risk, manager)
+    assert not any(path.startswith("Ask") for path in planner["paths"])
+    assert not planner["request_url"]
+    # The risk's manager without planning access still asks the planning managers.
+    assert coverage(risk, reader)["request_url"]

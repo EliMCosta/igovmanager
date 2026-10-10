@@ -382,3 +382,41 @@ def test_recompleted_mitigation_action_notifies_the_owner_again(unit, user_facto
         announce_action_outcome(task)
     keys = Notification.objects.filter(dedup_key__startswith=prefix).values_list("dedup_key", flat=True)
     assert len([key for key in keys if not key.endswith(":assigned")]) == 2
+
+
+def test_open_risk_waiting_for_planning_or_the_external_decision_says_what_to_obtain(unit, user_factory):
+    owner = _manager(user_factory, unit)
+    risk = create_risk(unit, owner)
+    external = create_risk(unit, owner, code="R-EXTERNAL", external_decision_required=True)
+    titles = [
+        risk_next_action(item, {"state": state}, can_act=True)["action"]
+        for item, state in ((risk, "UNLINKED"), (external, "AUTHORIZED"), (external, "UNLINKED"))
+    ]
+    assert titles == [
+        "Obtain planning coverage to start the treatment",
+        "Obtain the external decision to start the treatment",
+        "Obtain planning coverage and the external decision to start the treatment",
+    ]
+
+
+def test_acceptance_above_appetite_names_its_deciders_then_asks_to_move_to_monitoring(unit, user_factory):
+    from governance.services.risks import approve_risk_acceptance
+
+    owner = _manager(user_factory, unit)
+    deciders = [_manager(user_factory, unit) for _ in range(4)]
+    # Residual 9: above the appetite, within tolerance and below the escalation threshold.
+    risk = create_risk(unit, owner, response="ACCEPT", residual_probability=3, residual_impact=3)
+    record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Treating costs more.",
+        accepted_until=timezone.localdate() + timedelta(days=90),
+    )
+    waiting = risk_next_action(risk, can_act=True)["responsible"]
+    assert sum(person_label(user) in waiting for user in deciders) == 3 and waiting.endswith("…")
+    assert person_label(owner) not in waiting
+    approve_risk_acceptance(risk, deciders[0])
+    risk.refresh_from_db()
+    action = risk_next_action(risk, can_act=True)
+    assert action["action"] == "Acceptance approved: move the risk to monitoring"
+    assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk])

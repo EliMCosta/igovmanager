@@ -160,7 +160,7 @@ def _coverage_subject(actor, risk, baseline):
 
 def can_request_coverage(actor, paths, *, risk=None, baseline=None):
     """Only where the "Ask a planning manager" entry is shown (no path offers a link) and someone can be asked."""
-    if not paths or any(path.url for path in paths):
+    if not any(getattr(path, "asks", False) for path in paths) or any(path.url for path in paths):
         return False
     unit_id, allowed = _coverage_subject(actor, risk, baseline)
     return allowed and planning_managers(actor, unit_id).exists()
@@ -411,15 +411,27 @@ def planning_paths(user, *, risk=None, baseline=None):
                         url=reverse("management:planning-plan-revision-create", args=[plan.pk]),
                     )
                 )
-    if not any(path.url for path in paths) and not _urgent_start_pending(risk, baseline):
-        names = ", ".join(person_label(manager) for manager in planning_managers(user, unit_id)[:PATH_LIMIT])
-        paths.append(
-            Issue(
-                gettext("Ask a planning manager to do it: %(names)s.") % {"names": names}
-                if names
-                else gettext("Ask the unit's planning management to do it.")
+    if (
+        not any(path.url for path in paths)
+        and not _urgent_start_pending(risk, baseline)
+        # Whoever edits a covering cycle does it, instead of asking another planning manager.
+        and not any(
+            planning_workspace.managers(user, cycle)
+            for cycle in scoped.filter(
+                Q(owner=user) | Q(team_memberships__user=user, team_memberships__active=True)
             )
+            .prefetch_related(None)
+            .distinct()
         )
+    ):
+        names = ", ".join(person_label(manager) for manager in planning_managers(user, unit_id)[:PATH_LIMIT])
+        ask = Issue(
+            gettext("Ask a planning manager to do it: %(names)s.") % {"names": names}
+            if names
+            else gettext("Ask the unit's planning management to do it.")
+        )
+        ask.asks = True  # can_request_coverage offers the request only beside this entry
+        paths.append(ask)
     if risk:
         demand = planning_access.visible_demands(user).filter(source_risk=risk).first()
         if demand:
@@ -504,6 +516,8 @@ def coverage(risk, actor):
                 else None,
                 # Reading the workspace is safe even when the actor cannot edit the action.
                 "resolution_url": reason.url if reason and editable else url,
+                # Whoever edits the revision sees all that is left at once, not one cause at a time.
+                "pending": pdca.action_pending(action) if editable else [],
                 "provenance": provenance[action.pk],
                 "owner": person_label(action.owner),
                 "revision_state": revision.get_state_display(),
