@@ -54334,3 +54334,14 @@ msgstr "AS IS é o processo atual; TO BE é o processo futuro."
 msgctxt "audit action"
 msgid "Cycle cancelled"
 msgstr "Ciclo cancelado"
+
+msgid "Open now"
+msgstr "Em aberto agora"
+
+#, python-format
+msgid "Open at the end of %(when)s"
+msgstr "Em aberto ao fim de %(when)s"
+
+#, python-format
+msgid "Showing the default period, %(start)s to %(end)s."
+msgstr "Exibindo o período padrão, %(start)s a %(end)s."

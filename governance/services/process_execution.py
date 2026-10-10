@@ -798,6 +798,7 @@ def summary(queryset, start: date, end: date, *, today: date | None = None) -> d
     return {
         "measures": measures,
         "open_at": open_at.count(),
+        "open_now": end >= today,
         "open_position": position,
         "running": len(running),
         "running_partial": sum(coverage == ExecutionCoverage.PARTIAL for *_x, coverage in running),

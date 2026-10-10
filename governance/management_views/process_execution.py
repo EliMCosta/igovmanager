@@ -335,6 +335,13 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
                 clear_url=reverse("management:process-execution-list", args=[key]),
                 total=page.paginator.count,
                 filter_id="execution-filters",
+                hidden={
+                    "measure": measure,
+                    "start": request.GET.get("start", ""),
+                    "end": request.GET.get("end", ""),
+                }
+                if drill
+                else None,
                 controls=controls,
                 active_labels=[
                     gettext("search: “{value0}”").format(value0=filters["q"]) if filters.get("q") else None,

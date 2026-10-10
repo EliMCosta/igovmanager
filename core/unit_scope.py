@@ -270,6 +270,8 @@ def page_policy(request, match) -> str:
     if name.endswith(("-list", "-overview", "-matrix", "-board")) or name in {
         "service-management",
         "topology",
+        "process-monitoring",
+        "process-monitoring-detail",
         "planning-list",
         "organization",
         "release-workspace",

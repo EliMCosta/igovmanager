@@ -37,7 +37,7 @@
       {% endif %}
     </div>
     <div>
-      <dt>{% blocktranslate with when=summary.open_position|date:"SHORT_DATE_FORMAT" %}Open on {{ when }}{% endblocktranslate %}</dt>
+      <dt>{% if summary.open_now %}{% translate "Open now" %}{% else %}{% blocktranslate with when=end|date:"SHORT_DATE_FORMAT" %}Open at the end of {{ when }}{% endblocktranslate %}{% endif %}</dt>
       <dd class="text-2xl">{{ summary.open_at }}</dd>
       <dd class="text-muted text-sm">{% translate "Position at the end of the period" %}</dd>
     </div>

@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import AuditEvent, Role
+from core.models import AuditEvent, Role, RoleAssignment
 from governance.models import (
     ActivityOccurrence,
     EventIngestion,
@@ -329,6 +329,29 @@ def _approved_document(unit, author, reviewer, code, suffix):
     submit_revision(revision, author, reviewer)
     approve_revision(revision, reviewer)
     return revision
+
+
+def test_monitoring_figures_follow_the_selected_unit(client, unit, other_unit, user_factory):
+    from django.urls import reverse
+
+    reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=reader, role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    author_a, reviewer_a = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(2))
+    author_b, reviewer_b = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit) for _ in range(2))
+    _approved_document(unit, author_a, reviewer_a, "POL-SCOPE-A", "83")
+    _approved_document(other_unit, author_b, reviewer_b, "POL-SCOPE-B", "84")
+    client.force_login(reader)
+    url = reverse("management:process-monitoring-detail", args=["guiding-documents"])
+    everything = client.get(url).context["summary"]["measures"]["COMPLETED"]["value"]
+    narrowed = client.get(url, {"scope_unit": str(unit.pk), "scope_mode": "own"})
+    assert everything == 2 and narrowed.context["summary"]["measures"]["COMPLETED"]["value"] == 1
+    today = timezone.localdate().isoformat()
+    drill = client.get(
+        reverse("management:process-execution-list", args=["guiding-documents"]),
+        {"measure": "COMPLETED", "start": today, "end": today, "attention": "rework"},
+    )
+    assert dict(drill.context["filter_hidden"]).get("measure") == "COMPLETED"
+    assert 'name="scope_unit"' in narrowed.content.decode()
 
 
 def test_pages_aggregates_and_evidence_respect_unit_scope(client, unit, other_unit, user_factory):
