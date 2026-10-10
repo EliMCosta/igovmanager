@@ -901,3 +901,44 @@ def test_managed_services_stay_out_of_impact_and_keep_hidden_links(client, unit,
     assert not impacted_it_processes(local.topology_node).exists()
     assert "Records office" in client.get(reverse("management:process-detail", args=[process.pk])).text
     assert "PRC-CHG" in client.get(reverse("management:service-detail", args=[local.pk])).text
+
+
+@pytest.mark.django_db
+def test_process_form_groups_workflows_by_category_and_hides_descendants_from_parent(unit, user_factory):
+    from django import forms
+
+    from governance.forms import ITProcessForm
+
+    form = ITProcessForm()
+    assert isinstance(form.fields["workflow_keys"].widget, forms.CheckboxSelectMultiple)
+    groups = form.fields["workflow_keys"].choices
+    assert groups and all(label.startswith("GOVTIC-") and " · " in label for label, _ in groups)
+    assert all(isinstance(options, list) and options for _, options in groups)
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    category = make_process(unit, owner, code="CAT")
+    group = make_process(unit, owner, code="PG", parent=category)
+    process = make_process(unit, owner, code="PRC", parent=group)
+    activity = make_process(unit, owner, code="ATV", parent=process)
+    offered = ITProcessForm(instance=group).fields["parent"].queryset
+    assert set(offered) == {category}
+    assert activity not in ITProcessForm(instance=process).fields["parent"].queryset
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_process_owner_filter_shows_names_and_detail_renders_empty_rto_once(client, unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    owner.first_name, owner.last_name = "Ada", "Lovelace"
+    owner.save()
+    process = make_process(unit, owner)
+    client.force_login(owner)
+    response = client.get(reverse("management:process-list"))
+    control = next(c for c in response.context["filter_controls"] if c["name"] == "owner")
+    assert control["empty_label"] == "Any owner"
+    assert control["choices"] == [(str(owner.pk), f"Ada Lovelace ({owner.username})")]
+    html = without_analysis_html(
+        client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    )
+    assert "— h / — h" not in html
+    assert "Continuous monitoring</a>" in html

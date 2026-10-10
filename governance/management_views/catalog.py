@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import (
@@ -16,6 +17,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from core.forms import picker_label
 from core.list_filters import (
     apply_sort,
     choice_filter,
@@ -343,7 +345,12 @@ def process_list(request: HttpRequest) -> HttpResponse:
             *ITProcess.ClassificationLevel.choices,
         ],
         "parent": [(str(item.pk), str(item)) for item in available.order_by("code")],
-        "owner": list(available.order_by("owner_id").values_list("owner_id", "owner__username").distinct()),
+        "owner": [
+            (user.pk, picker_label(user))
+            for user in get_user_model()
+            .objects.filter(pk__in=available.values("owner_id"))
+            .order_by("first_name", "last_name", "username")
+        ],
     }
     filter_titles = {
         "classification_level": gettext("Classification level"),
@@ -353,7 +360,15 @@ def process_list(request: HttpRequest) -> HttpResponse:
     for key, choices in filter_choices.items():
         value = request.GET.get(key, "").strip()
         options = {str(pk): label for pk, label in choices}
-        extra_controls.append(choice_filter(key, filter_titles[key], value, choices))
+        extra_controls.append(
+            choice_filter(
+                key,
+                filter_titles[key],
+                value,
+                choices,
+                empty_label=gettext("Any owner") if key == "owner" else None,
+            )
+        )
         if value:
             if value not in options:
                 raise Http404

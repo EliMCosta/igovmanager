@@ -17,7 +17,7 @@
   </div>
 </header>
 <nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}">
-  <a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#supporting-workflows">{% translate "Supporting GovTIC workflows" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#monitoring">{% translate "Monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a>
+  <a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#supporting-workflows">{% translate "Supporting GovTIC workflows" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#monitoring">{% translate "Continuous monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a>
 </nav>
 {% if not can_edit %}
 <p class="text-muted mb-4">{% translate "Read-only access. Process changes require permission in the responsible unit; ownership alone does not grant access." %}</p>
@@ -48,7 +48,7 @@
     </div>
     <div>
       <dt>{% translate "RTO / RPO" %}</dt>
-      <dd>{{ process.rto_hours|default:"—" }} {% translate "h/" %} {{ process.rpo_hours|default:"—" }} h</dd>
+      <dd>{% if process.rto_hours or process.rpo_hours %}{{ process.rto_hours|default:"—" }} h / {{ process.rpo_hours|default:"—" }} h{% else %}—{% endif %}</dd>
     </div>
     <div>
       <dt>{% translate "Documentation" %}</dt>

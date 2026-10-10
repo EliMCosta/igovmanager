@@ -959,6 +959,7 @@ class ITProcessForm(StyledModelForm):
     workflow_keys = forms.MultipleChoiceField(
         required=False,
         label=gettext_lazy("Supporting GovTIC workflows"),
+        widget=forms.CheckboxSelectMultiple,
         help_text=gettext_lazy(
             "Select the workflows that support this organizational process. Leave blank for processes performed outside GovTIC."
         ),
@@ -1008,10 +1009,13 @@ class ITProcessForm(StyledModelForm):
         from governance import process_reference
         from governance.process_links import workflow_entries
 
-        self.fields["workflow_keys"].choices = [
-            (row["key"], f"{row['code']} · {process_reference.localized(row)['name']}")
-            for row in workflow_entries()
-        ]
+        groups = {}
+        for row in workflow_entries():
+            category = process_reference.localized(process_reference.ancestors(row["key"])[0])
+            groups.setdefault(f"{category['code']} · {category['name']}", []).append(
+                (row["key"], f"{row['code']} · {process_reference.localized(row)['name']}")
+            )
+        self.fields["workflow_keys"].choices = list(groups.items())
         self._editable_services = (
             services_queryset if services_queryset is not None else Service.objects.all()
         )
@@ -1019,7 +1023,14 @@ class ITProcessForm(StyledModelForm):
         self.fields["managed_services"].queryset = self._editable_services.order_by("name")
         parent_queryset = processes_queryset if processes_queryset is not None else ITProcess.objects.all()
         if self.instance and self.instance.pk:
-            parent_queryset = parent_queryset.exclude(pk=self.instance.pk)
+            descendants, frontier = set(), {self.instance.pk}
+            while frontier:
+                frontier = (
+                    set(ITProcess.objects.filter(parent_id__in=frontier).values_list("pk", flat=True))
+                    - descendants
+                )
+                descendants |= frontier
+            parent_queryset = parent_queryset.exclude(pk__in=descendants | {self.instance.pk})
             if not self.is_bound:
                 self.initial["services"] = process_services(
                     self.instance, self._editable_services

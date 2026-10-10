@@ -54745,3 +54745,6 @@ msgstr "El administrador de la plataforma puede reconstruir el historial anterio
 
 msgid "Share with returns"
 msgstr "Proporción con devoluciones"
+
+msgid "Any owner"
+msgstr "Cualquier responsable"
