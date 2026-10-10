@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_lazy
 
+from core.forms import label_blank_choice
 from core.models import OrganizationUnit
 from core.unit_scope import suggest_analysis_unit
 
@@ -83,6 +84,8 @@ class GroupForm(forms.ModelForm):
         if not self.instance._state.adding:
             self.fields["code"].disabled = True
             self.fields["unit"].disabled = True
+        for field in self.fields.values():
+            label_blank_choice(field)
 
 
 class PortfolioForm(GroupForm):

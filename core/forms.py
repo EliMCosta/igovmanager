@@ -32,6 +32,20 @@ def person_label(user):
     return user.get_full_name() or user.username
 
 
+BLANK_CHOICE_LABEL = "---------"
+
+
+def label_blank_choice(field) -> None:
+    """Django names a select's empty choice "---------"; the interface asks to "Select…"."""
+    if isinstance(field, forms.ModelChoiceField):
+        if field.empty_label == BLANK_CHOICE_LABEL:
+            field.empty_label = gettext_lazy("Select…")
+    elif isinstance(field, forms.ChoiceField):
+        choices = list(field.choices)
+        if choices and tuple(choices[0]) == ("", BLANK_CHOICE_LABEL):
+            field.choices = [("", gettext_lazy("Select…")), *choices[1:]]
+
+
 def picker_label(user):
     """People pickers show "Full name (login)", telling namesakes apart."""
     name = user.get_full_name()

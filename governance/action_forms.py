@@ -51,7 +51,7 @@ class PlanningActionForm(StyledModelForm):
             ("TACTICAL", "tactical_objective"),
             ("OPERATIONAL", "operational_objective"),
         )
-        options = [("", "---------")]
+        options = [("", _("Select…"))]
         allowed = []
         for level, name in levels:
             if name not in self.fields:

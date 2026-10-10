@@ -3,7 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db.models import BLANK_CHOICE_DASH, Q
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
@@ -46,7 +46,7 @@ from compliance.models import (
 )
 from compliance.permissions import can_execute_program, can_review_program
 from compliance.services.evidence import MAX_EVIDENCE_SIZE
-from core.forms import picker_label
+from core.forms import label_blank_choice, picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from core.people import people
 from core.permissions import authorized_queryset
@@ -140,6 +140,7 @@ class ComplianceStyledForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
             field.label = self.field_labels.get(name, field.label)
+            label_blank_choice(field)
             if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
                 field.widget.input_type = "date"
                 field.widget.format = "%Y-%m-%d"
@@ -1054,7 +1055,9 @@ class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
             and status == ExternalAuditDiligenceStatus.RESPONDED,
         }
         choices = [(value, label) for value, label in DiligenceArtifactDirection.choices if allowed[value]]
-        self.fields["direction"].choices = BLANK_CHOICE_DASH + choices if len(choices) > 1 else choices
+        self.fields["direction"].choices = (
+            [("", gettext("Select…")), *choices] if len(choices) > 1 else choices
+        )
 
     def clean(self):
         data = super().clean()

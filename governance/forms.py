@@ -18,7 +18,7 @@ from django.utils.translation import get_language, gettext, gettext_lazy
 
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
-from core.forms import picker_label
+from core.forms import label_blank_choice, picker_label
 from core.localization import format_money, validate_money
 from core.models import (
     CONFIGURATION_CAPABILITIES,
@@ -767,6 +767,7 @@ class StyledModelForm(forms.ModelForm):
         labels = FIELD_LABELS | self.field_labels
         descriptions = FIELD_DESCRIPTIONS | self.field_descriptions
         for field in self.fields.values():
+            label_blank_choice(field)
             # Model dates default to a text box; use the native picker (month pickers stay as they are).
             if isinstance(field.widget, forms.DateInput) and field.widget.input_type in {"text", "date"}:
                 field.widget.input_type = "date"

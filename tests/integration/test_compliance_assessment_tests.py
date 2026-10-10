@@ -416,7 +416,7 @@ def test_only_binary_test_results_are_accepted(client, assessment_setup):
     assessment, manager, _ = assessment_setup
     run = add_assessment_test(assessment, manager, create_test(assessment).pk)
     choices = dict(TestExecutionForm(instance=run).fields["result"].choices)
-    assert choices == {"": "---------", "PASS": "Pass", "FAIL": "Fail"}
+    assert choices == {"": "Select…", "PASS": "Pass", "FAIL": "Fail"}
     client.force_login(manager)
     response = client.patch(
         f"/api/v1/management/compliance/test-executions/{run.pk}/",
