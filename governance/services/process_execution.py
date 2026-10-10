@@ -434,7 +434,11 @@ def correct_event(event: ProcessEvent, actor, *, occurred_at: datetime, reason: 
         actor=actor,
         responsible_id=event.responsible_id,
         corrects=event,
-        attributes={**event.attributes, "original_occurred_at": event.occurred_at.isoformat()},
+        attributes={
+            **event.attributes,
+            "original_occurred_at": event.occurred_at.isoformat(),
+            "reason": reason,
+        },
     )
     rebuild(execution)
     record_transition(
@@ -597,16 +601,16 @@ def reconcile(*, batch: int = 500) -> dict:
                     instrumentation.expected.get(source) if source else (ExecutionState.CANCELLED, DONE)
                 )
                 observed = (execution.state, frozenset(active[execution.pk]))
+                # Stored as a code so each reader sees it in their language (see divergence_text).
                 divergence = ""
                 if expected is None:
-                    divergence = gettext("Source state %(state)s is not mapped.") % {"state": source}
+                    divergence = f"unmapped={source}"
                 elif expected[0] != observed[0] or (
                     observed[0] == ExecutionState.RUNNING and expected[1] != observed[1]
                 ):
-                    divergence = gettext("Source record is %(source)s; observed %(observed)s.") % {
-                        "source": source or gettext("deleted"),
-                        "observed": ", ".join([observed[0], *sorted(observed[1])]),
-                    }
+                    divergence = (
+                        f"source={source or ''};observed={observed[0]};active={','.join(sorted(observed[1]))}"
+                    )
                 if divergence != execution.divergence:
                     execution.divergence = divergence[:240]
                     changed.append(execution)
@@ -614,6 +618,31 @@ def reconcile(*, batch: int = 500) -> dict:
                     cleared += not divergence
             ProcessExecution.objects.bulk_update(changed, ["divergence"])
     return {"flagged": flagged, "cleared": cleared}
+
+
+def divergence_text(execution) -> str:
+    """Words for a stored divergence code; legacy free-text rows are returned unchanged."""
+    raw = execution.divergence
+    try:
+        fields = dict(part.split("=", 1) for part in raw.split(";"))
+    except ValueError:
+        return raw
+    states = dict(BY_PROCESS[execution.process_key].model._meta.get_field("state").flatchoices)
+    if "unmapped" in fields:
+        return gettext("Source state %(state)s is not mapped.") % {
+            "state": states.get(fields["unmapped"], fields["unmapped"])
+        }
+    if not {"source", "observed", "active"} <= fields.keys():
+        return raw
+    nodes = reference.localized(reference.get(execution.process_key)).get("nodes", [])
+    names = {node["id"]: node["name"] for node in nodes}
+    active = [names.get(activity, activity) for activity in fields["active"].split(",") if activity]
+    return gettext("Source record is %(source)s; observed %(observed)s.") % {
+        "source": states.get(fields["source"], fields["source"]) or gettext("deleted"),
+        "observed": ", ".join(
+            [str(dict(ExecutionState.choices).get(fields["observed"], fields["observed"])), *active]
+        ),
+    }
 
 
 def maintain() -> dict:

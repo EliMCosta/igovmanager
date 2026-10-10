@@ -18,7 +18,7 @@
 {% include "management/_process_monitoring_tabs.html" %}
 {% if execution.divergence %}
 <p class="panel mb-4" role="alert">
-  <span class="ui-badge ui-tone-danger">{% translate "Divergent" %}</span> {{ execution.divergence }} {% translate "The source record prevails; the observation is kept for review." %}</p>
+  <span class="ui-badge ui-tone-danger">{% translate "Divergent" %}</span> {{ execution.divergence_display }} {% translate "The source record prevails; the observation is kept for review." %}</p>
 {% endif %}
 {% if execution.needs_rebuild %}
 <p class="panel mb-4" role="status">
@@ -105,8 +105,12 @@
       <p>
         <strong>{{ event.label }}</strong> · <time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}</time>{% if event.actor %} · {{ event.actor.get_full_name|default:event.actor.username }}{% endif %}{% if event.responsible %} → {{ event.responsible.get_full_name|default:event.responsible.username }}{% endif %}
       </p>
-      <p class="text-sm text-muted">{{ event.get_ingestion_display }} · {{ event.source }} · {% translate "Definition" %} {{ event.definition.catalog_version }}/{{ event.definition.mapping_version }}{% if event.late %} · <span class="ui-badge ui-tone-warning">{% blocktranslate with when=event.recorded_at|date:"SHORT_DATETIME_FORMAT" %}Recorded late, at {{ when }}{% endblocktranslate %}</span>{% endif %}{% if event.superseded %} · <span class="ui-badge ui-tone-secondary">{% translate "Corrected" %}</span>{% endif %}{% if event.corrects_id %} · {% translate "Correction of an earlier record" %}{% endif %}{% if event.attributes.decided_on %} · {% translate "Decision dated" %} {{ event.attributes.decided_on }}{% endif %}
+      <p class="text-sm text-muted" title="{% translate 'Definition' %} {{ event.definition.catalog_version }}/{{ event.definition.mapping_version }}">{{ event.get_ingestion_display }} · {{ event.source|audit_source }}{% if event.late %} · <span class="ui-badge ui-tone-warning">{% blocktranslate with when=event.recorded_at|date:"SHORT_DATETIME_FORMAT" %}Recorded late, at {{ when }}{% endblocktranslate %}</span>{% endif %}{% if event.superseded %} · <span class="ui-badge ui-tone-secondary">{% translate "Corrected" %}</span>{% endif %}{% if event.corrects_id %} · {% translate "Correction of an earlier record" %}{% endif %}{% if event.decided_on %} · {% translate "Decision dated" %} {{ event.decided_on|localized_date }}{% endif %}
       </p>
+      {% if event.original_occurred_at %}
+      <p class="text-sm">{% blocktranslate with when=event.original_occurred_at|date:"SHORT_DATETIME_FORMAT" %}Corrected from {{ when }}{% endblocktranslate %}{% if event.attributes.reason %} · {% translate "Reason" %}: {{ event.attributes.reason }}{% endif %}
+      </p>
+      {% endif %}
       {% if event.audit_event %}
       <p class="text-sm">{% translate "Evidence" %}: {% if can_read_audit %}<a href="{% url 'management:audit-detail' event.audit_event.pk %}">{% translate "audit event" %} #{{ event.audit_event.pk }}</a>{% else %}{% translate "audit event" %} #{{ event.audit_event.pk }}{% endif %} · <code title="{% translate 'Hash-chained audit entry' %}">{{ event.audit_event.entry_hash|slice:":16" }}</code>
       </p>

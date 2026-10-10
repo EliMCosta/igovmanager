@@ -54724,3 +54724,24 @@ msgstr "Preparado desde otro flujo"
 
 msgid "not observed automatically"
 msgstr "no observado automáticamente"
+
+msgid "Web interface"
+msgstr "Interfaz web"
+
+#, python-format
+msgid "Corrected from %(when)s"
+msgstr "Corregido desde %(when)s"
+
+msgid ""
+"Automatic recovery has not run yet. Operations are still recorded as they "
+"happen; ask the platform administrator to enable the background jobs."
+msgstr ""
+"La recuperación automática aún no se ha ejecutado. Las operaciones se siguen "
+"registrando a medida que ocurren; pida al administrador de la plataforma que "
+"habilite las tareas en segundo plano."
+
+msgid "The platform administrator can reconstruct earlier history."
+msgstr "El administrador de la plataforma puede reconstruir el historial anterior."
+
+msgid "Share with returns"
+msgstr "Proporción con devoluciones"

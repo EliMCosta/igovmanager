@@ -25,7 +25,7 @@
       <code>{{ event.action }}</code>
     </dd>
     <dt class="col-span-12 md:col-span-3">{% translate "Origin" %}</dt>
-    <dd class="col-span-12 md:col-span-9">{{ event.source|default:"—" }}</dd>
+    <dd class="col-span-12 md:col-span-9">{{ event.source|audit_source|default:"—" }}</dd>
     <dt class="col-span-12 md:col-span-3">{% translate "Request ID" %}</dt>
     <dd class="col-span-12 md:col-span-9">
       <code>{{ event.request_id|default:"—" }}</code>

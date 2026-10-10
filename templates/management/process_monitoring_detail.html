@@ -196,10 +196,10 @@
     <h3>
       <a href="{% scope_link %}{% url 'management:indicator-detail' indicator.pk %}{% endscope_link %}">{{ indicator.code }} · {{ indicator.name }}</a>
     </h3>
-    <p class="text-sm text-muted">{{ indicator.process.code }} · {{ indicator.unit|default:"" }} · {% translate "Target" %} {{ indicator.target_value|default:"—" }} · {% if row.source %}{% translate "Prepared from" %}: {{ row.source.get_measure_display }}{% elif row.other_workflow %}{% translate "Prepared from another workflow" %}: {{ row.other_workflow }}{% else %}{% translate "Not linked to an operational measure" %}{% endif %}
+    <p class="text-sm text-muted">{{ indicator.process.code }} · {{ indicator.unit|default:"" }} · {% translate "Target" %} {{ indicator.get_direction_display }} {{ indicator.target_value|localized_number }} {{ indicator.unit_of_measure.display_label }} · {% if row.source %}{% translate "Prepared from" %}: {{ row.source.get_measure_display }}{% elif row.other_workflow %}{% translate "Prepared from another workflow" %}: {{ row.other_workflow }}{% else %}{% translate "Not linked to an operational measure" %}{% endif %}
     </p>
     {% if row.approved %}
-    <p class="text-sm">{% translate "Approved" %}: {% for measurement in row.approved %}{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} = {{ measurement.actual_value|floatformat:"-2" }}{% if not forloop.last %}; {% endif %}{% endfor %}
+    <p class="text-sm">{% translate "Approved" %}: {% for measurement in row.approved %}{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} = {{ measurement.actual_value|localized_number }} {{ indicator.unit_of_measure.display_label }}{% if not forloop.last %}; {% endif %}{% endfor %}
     </p>
     {% else %}
     <p class="text-sm text-muted">{% translate "No approved measurement yet." %}</p>

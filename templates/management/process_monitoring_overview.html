@@ -27,7 +27,7 @@
           <th class="ui-cell-numeric">{% translate "In progress now" %}</th>
           <th class="ui-cell-numeric">{% translate "Completed in the period" %}</th>
           <th class="ui-cell-numeric">{% translate "Median cycle time (days)" %}</th>
-          <th class="ui-cell-numeric">{% translate "With returns" %}</th>
+          <th class="ui-cell-numeric">{% translate "Share with returns" %}</th>
           <th>{% translate "Coverage and deviations" %}</th>
         </tr>
       </thead>
@@ -49,7 +49,7 @@
           {% if summary.observed_since %}<span class="text-muted">{% blocktranslate with since=summary.observed_since|date:"SHORT_DATE_FORMAT" %}Observed since {{ since }}{% endblocktranslate %}</span>{% else %}<span class="text-muted">{% translate "No executions observed yet" %}</span>{% endif %}
           {% if summary.partial %} <span class="ui-badge ui-tone-warning">{% blocktranslate count counter=summary.partial %}{{ counter }} with partial history{% plural %}{{ counter }} with partial history{% endblocktranslate %}</span>{% endif %}
           {% if summary.divergent %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=divergent{% endscope_link %}">{% blocktranslate count counter=summary.divergent %}{{ counter }} divergent{% plural %}{{ counter }} divergent{% endblocktranslate %}</a>{% endif %}
-          {% if row.unobserved %} <span class="ui-badge ui-tone-warning" title="{% translate 'Open records created before collection started. Run the history reconstruction to include them.' %}">{% blocktranslate count counter=row.unobserved %}{{ counter }} open record not observed{% plural %}{{ counter }} open records not observed{% endblocktranslate %}</span>{% endif %}
+          {% if row.unobserved %} <span class="ui-badge ui-tone-warning" title="{% translate 'The platform administrator can reconstruct earlier history.' %}">{% blocktranslate count counter=row.unobserved %}{{ counter }} open record not observed{% plural %}{{ counter }} open records not observed{% endblocktranslate %}</span>{% endif %}
         </td>
       </tr>{% endwith %}
       {% endfor %}

@@ -271,10 +271,13 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
     entry = _require_process(request, key)
     queryset = monitoring.executions(request.user, key).select_related("unit")
     names = _activity_names(key)
+    # Only activities some event enters can hold a queue; gateways and events never do.
+    targets = {step.to for step in monitoring.BY_PROCESS[key].steps.values() if step.to}
+    waiting = {activity: name for activity, name in names.items() if activity in targets}
     filters = {}
     if (state := request.GET.get("state", "")) in FILTER_STATES:
         queryset, filters["state"] = queryset.filter(state=state), state
-    if (activity := request.GET.get("activity", "")) in names:
+    if (activity := request.GET.get("activity", "")) in waiting:
         queryset = queryset.filter(
             state=ExecutionState.RUNNING, occurrences__activity=activity, occurrences__exited_at__isnull=True
         ).distinct()
@@ -313,7 +316,7 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
             "activity",
             gettext("Waiting in"),
             filters.get("activity", ""),
-            names.items(),
+            waiting.items(),
             empty_label=gettext("Any activity"),
         ),
         choice_filter(

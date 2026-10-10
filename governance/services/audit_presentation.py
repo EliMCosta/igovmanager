@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
-from django.utils.translation import pgettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 # Whole codes whose last word alone would mislead.
 ACTION_LABELS = {
@@ -132,6 +132,19 @@ VERB_LABELS = {
     "RETRY": pgettext_lazy("audit action", "Retried"),
     "CONTRACTED": pgettext_lazy("audit action", "Contracted"),
 }
+
+
+SOURCE_LABELS = {
+    "WEB": gettext_lazy("Web interface"),
+    "API": "API",
+    "SYSTEM": gettext_lazy("System"),
+    "CONTRACTS": gettext_lazy("Contract import"),
+}
+
+
+def source_label(code: str) -> str:
+    """Words for the channel an audited operation came from; unknown codes are shown as stored."""
+    return str(SOURCE_LABELS.get(code, code))
 
 
 def action_label(action: str, metadata=None) -> str:

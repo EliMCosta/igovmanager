@@ -6,6 +6,7 @@ drive the business workflow.
 """
 
 import uuid
+from datetime import date, datetime
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -111,6 +112,12 @@ class ProcessExecution(ImmutableIdentityModel):
     @property
     def cycle_days(self):
         return self.cycle_time.total_seconds() / 86400 if self.cycle_time else None
+
+    @property
+    def divergence_display(self):
+        from governance.services.process_execution import divergence_text
+
+        return divergence_text(self)
 
 
 class ActivityOccurrence(ImmutableIdentityModel):
@@ -218,6 +225,16 @@ class ProcessEvent(ImmutableIdentityModel):
     @property
     def late(self):
         return (self.recorded_at - self.occurred_at).total_seconds() > 3600
+
+    @property
+    def original_occurred_at(self):
+        value = self.attributes.get("original_occurred_at")
+        return datetime.fromisoformat(value) if value else None
+
+    @property
+    def decided_on(self):
+        value = self.attributes.get("decided_on")
+        return date.fromisoformat(value) if value else None
 
 
 class MeasurementComputation(ImmutableIdentityModel):

@@ -589,6 +589,13 @@ def audit_action(value):
 
 
 @register.filter
+def audit_source(code):
+    from governance.services.audit_presentation import source_label
+
+    return source_label(code)
+
+
+@register.filter
 def audit_object(object_type):
     from governance.services.audit_presentation import object_label
 

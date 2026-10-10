@@ -151,6 +151,57 @@ def test_late_correction_reorders_the_timeline(document_case, user_factory, unit
         started.delete()
 
 
+def test_waiting_filter_offers_only_activities_with_a_queue(client, document_case):
+    from django.urls import reverse
+
+    client.force_login(document_case[0])
+    response = client.get(reverse("management:process-execution-list", args=["guiding-documents"]))
+    control = next(c for c in response.context["filter_controls"] if c["name"] == "activity")
+    targets = {step.to for step in monitoring.BY_PROCESS["guiding-documents"].steps.values() if step.to}
+    assert {value for value, _label in control["choices"]} == targets == {"prepare", "review"}
+
+
+def test_corrections_and_origins_read_in_words(client, document_case, user_factory, unit):
+    from django.urls import reverse
+    from django.utils.formats import date_format
+
+    author, reviewer, release, control, document = document_case
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    started = _execution(revision).events.get(code="STARTED")
+    monitoring.correct_event(
+        started, manager, occurred_at=started.occurred_at - timedelta(days=2), reason="Meeting minutes"
+    )
+    client.force_login(manager)
+    page = client.get(reverse("management:process-execution-detail", args=[_execution(revision).pk]))
+    content = page.content.decode()
+    original = date_format(timezone.localtime(started.occurred_at), "SHORT_DATETIME_FORMAT")
+    assert f"Corrected from {original} · Reason: Meeting minutes" in content
+    assert "Recorded with the operation · System" in content and "SYSTEM" not in content
+
+
+@pytest.mark.locale("pt-br")
+def test_divergence_renders_in_the_reader_language(client, document_case):
+    from django.urls import reverse
+
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    type(revision).objects.filter(pk=revision.pk).update(state="REVIEW")
+    assert monitoring.reconcile()["flagged"] == 1
+    execution = _execution(revision)
+    assert execution.divergence == "source=REVIEW;observed=RUNNING;active=prepare"
+    client.force_login(author)
+    content = client.get(reverse("management:process-execution-detail", args=[execution.pk])).content.decode()
+    alert = next(line for line in content.splitlines() if "O registro de origem" in line)
+    assert "Em revisão" in alert and "Em andamento" in alert
+    assert "REVIEW" not in alert and "RUNNING" not in alert and "prepare" not in alert
+    type(revision).objects.filter(pk=revision.pk).update(state="LIMBO")
+    monitoring.reconcile()
+    assert _execution(revision).divergence == "unmapped=LIMBO"
+    assert ProcessExecution(divergence="Legacy note.").divergence_display == "Legacy note."
+
+
 def test_backfill_reconstructs_history_and_marks_partial_coverage(document_case, monkeypatch):
     author, reviewer, release, control, document = document_case
     monkeypatch.setattr("core.audit.audit_observers", [])  # operations before instrumentation
