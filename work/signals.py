@@ -157,7 +157,10 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
 
             user_ids.update(
                 eligible_users(
-                    {instance.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action="update"
+                    {instance.unit_id},
+                    capability=CapabilityCode.PLANNING_MANAGE,
+                    action="update",
+                    people_only=False,
                 ).values_list("pk", flat=True)
             )
         if user_ids:

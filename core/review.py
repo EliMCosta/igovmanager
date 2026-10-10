@@ -29,7 +29,7 @@ def _unit_scope(unit_id) -> str:
 
 
 def reviewer_queryset(
-    *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = (), include: Iterable = ()
+    *, roles: Iterable[str], unit_id=None, exclude_user_ids: Iterable[int] = (), people_only: bool = True
 ) -> QuerySet:
     capability_values = list(
         dict.fromkeys(
@@ -55,8 +55,8 @@ def reviewer_queryset(
         .distinct()
         .order_by("first_name", "last_name", "username")
     )
-    # ``include``: the record's current reviewer stays offered even when it is a technical account.
-    return people(queryset, include)
+    # Reconciliation sets pass people_only=False: responsibility rules still give technical accounts their tasks.
+    return people(queryset) if people_only else queryset
 
 
 def validate_reviewer(

@@ -83,9 +83,12 @@ def _reconcile_review_pool(assessment) -> None:
     # that shows up in latency.
     from work.reconciliation import reconcile_responsibilities
 
-    reconcile_responsibilities(
-        set(_program_reviewers(assessment.campaign.program).values_list("pk", flat=True))
+    reviewers = reviewer_queryset(
+        roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
+        unit_id=assessment.campaign.program.unit_id,
+        people_only=False,
     )
+    reconcile_responsibilities(set(reviewers.values_list("pk", flat=True)))
 
 
 def _without_effective_exceptions(queryset, on_date: date):

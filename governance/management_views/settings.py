@@ -630,7 +630,11 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     object_type=gettext("User"),
                     object_id=str(form.instance.pk),
                     actor=request.user,
-                    after={"username": form.instance.username, "active": form.instance.is_active},
+                    after={
+                        "username": form.instance.username,
+                        "active": form.instance.is_active,
+                        "technical_account": form.cleaned_data["technical_account"],
+                    },
                 )
         except ValidationError as exc:
             # Deactivation guards (work.signals) refuse the save; show why instead of a 500.

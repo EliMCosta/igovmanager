@@ -24,8 +24,7 @@ def test_flagged_account_is_not_a_reviewer_but_unflagged_and_row_less_users_are(
     _flag(bot)
     UserIdentity.objects.filter(user=rowless).delete()
     assert set(reviewer_queryset(roles=ROLES)) == {plain, rowless}
-    # An edit keeps the record's current reviewer even when flagged.
-    assert bot in reviewer_queryset(roles=ROLES, include=[bot.pk])
+    assert bot in reviewer_queryset(roles=ROLES, people_only=False)
 
 
 def test_flagged_account_is_not_asked_for_planning_coverage(planning_case, user_factory):
@@ -73,3 +72,31 @@ def test_settings_form_shows_the_flag(client, user_factory, flag):
     client.force_login(admin)
     form = client.get(reverse("management:responsible-edit", args=[target.pk])).context["form"]
     assert form["technical_account"].value() is flag
+
+
+def test_flagged_planning_manager_still_gets_the_triage_task_opened_and_closed_with_the_demand(
+    planning_case, user_factory
+):
+    from governance import models as m
+    from governance.services import planning_assurance
+    from work.models import TERMINAL_TASK_STATUSES, Task
+    from work.permissions import eligible_users
+
+    manager, *_, need, _, _ = planning_case
+    # Every planning manager of the unit is a technical account: only the capability rule gives them the task.
+    for account in eligible_users({need.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action="update"):
+        _flag(account)
+    item = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=user_factory(role=None),
+        requester=user_factory(role=None),
+        title="Untriaged demand",
+        category=need.category,
+        description="Slow service",
+        justification="Citizen access",
+        expected_outcome="Faster service",
+    )
+    tasks = Task.objects.filter(source_key__endswith=f"planning-demand-triage:{item.pk}")
+    assert tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
+    planning_assurance.triage(manager, item, "DEFERRED", "Next budget year")
+    assert not tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()

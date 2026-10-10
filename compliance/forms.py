@@ -821,7 +821,10 @@ class AssessmentReviewForm(ReviewForm):
         self.can_coordinate = can_coordinate
         if can_coordinate:
             self.fields["action_owner"].queryset = _active_users_for_program(
-                program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
+                program,
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                "create",
+                include=[getattr(owner, "pk", owner)],
             )
             self.fields["action_owner"].label_from_instance = picker_label
             self.initial.setdefault("action_owner", owner)

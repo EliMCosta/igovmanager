@@ -318,7 +318,9 @@ def can_be_assigned(user, task: Task) -> bool:
     )
 
 
-def eligible_users(unit_ids=None, *, capability=None, action="read", include=(), inherit=True):
+def eligible_users(
+    unit_ids=None, *, capability=None, action="read", include=(), inherit=True, people_only=True
+):
     """Active users with a role in the units (or globally); None means any unit.
 
     Pickers use this to stay short; the services still validate the chosen person.
@@ -345,13 +347,12 @@ def eligible_users(unit_ids=None, *, capability=None, action="read", include=(),
             role__capabilities__code__in=action_capability_candidates(capability, action)
         ).exclude(role_id=Role.ADMIN)
     include = [pk for pk in include if pk]
-    # Technical accounts are never offered, except the ``include`` people (a record's current value).
-    return people(
-        get_user_model().objects.filter(
-            Q(is_active=True, pk__in=Subquery(assignments.values("user_id"))) | Q(pk__in=include)
-        ),
-        include,
-    ).order_by("first_name", "last_name", "username")
+    users = get_user_model().objects.filter(
+        Q(is_active=True, pk__in=Subquery(assignments.values("user_id"))) | Q(pk__in=include)
+    )
+    # Technical accounts are not offered, except the ``include`` people (a record's current value);
+    # reconciliation sets pass people_only=False: responsibility rules still give them their tasks.
+    return (people(users, include) if people_only else users).order_by("first_name", "last_name", "username")
 
 
 def task_assignee_queryset(task: Task):
