@@ -44,11 +44,9 @@ def csrf_token(request: HttpRequest) -> JsonResponse:
 
 
 class LoginView(auth_views.LoginView):
+    # Django returns to a safe ?next= (emailed links, expired sessions) or else LOGIN_REDIRECT_URL.
     authentication_form = TotpAuthenticationForm
     template_name = "registration/login.html"
-
-    def get_success_url(self):
-        return resolve_url("management:index")
 
     def get_context_data(self, **kwargs):
         # Only a browser that carried a session can have lost it; a first visit just signs in.

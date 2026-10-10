@@ -226,7 +226,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
     code = pyotp.TOTP(secret).now()
     accepted = client.post("/account/mfa/setup/", {"totp": code})
     assert accepted.status_code == 302
-    assert accepted.url == "/manage/"
+    assert accepted.url == "/admin/"
 
     credential = TotpCredential.objects.get(user=admin)
     assert credential.secret == secret
@@ -368,15 +368,23 @@ def test_totp_verification_survives_switching_from_an_authenticated_user(client,
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/manage/portfolio/contracts/"])
-def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory, next_url):
+@pytest.mark.parametrize(
+    ("next_url", "landing"),
+    [
+        ("", "/manage/"),
+        ("/admin/", "/admin/"),
+        ("/manage/portfolio/contracts/", "/manage/portfolio/contracts/"),
+        ("https://attacker.example/manage/", "/manage/"),
+    ],
+)
+def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory, next_url, landing):
     role_admin = user_factory(role=Role.ADMIN, username="manager")
     response = client.post(
         f"/account/login/?next={next_url}",
         {"username": role_admin.username, "password": PASSWORD, "next": next_url},
     )
     assert response.status_code == 302
-    assert response.url == "/manage/"
+    assert response.url == landing
 
     client.post("/account/logout/")
     ldap_superuser = user_factory(superuser=True, username="ldap-admin")
