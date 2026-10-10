@@ -14,6 +14,7 @@
 <div class="settings-overview">
 {% if can_manage_organization %}
 <a class="settings-card" href="{% scope_link %}{% url 'management:governance-profile-edit' %}{% endscope_link %}">
+<span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg></span>
 <h3>{% translate "Organization" %}</h3>
 <p>{% translate "Language, time zone, currency and contract requirements." %}</p>
 </a>
@@ -27,6 +28,7 @@
     </div>
     <div class="settings-grid">
       <a class="settings-card" href="{% scope_link %}{% url 'management:module-settings' %}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg></span>
         <h3>{% translate "Modules and menus" %}</h3>
         <p>{% translate "Enable modules, menus and their APIs." %}</p>
       </a>
@@ -40,7 +42,7 @@
     </div>
     <div class="settings-grid">
       {% if can_manage_users %}<a class="settings-card" href="{% scope_link %}{% url 'management:user-list' %}{% endscope_link %}">
-        <span class="settings-card-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"></path></svg></span>
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#users"></use></svg></span>
         <h3>{% translate "Users" %}</h3>
         <p>{% translate "Manage local access identities and assignments or synchronized with LDAP." %}</p>
         <div class="settings-card-footer">

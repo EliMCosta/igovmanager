@@ -540,3 +540,13 @@ def test_sidebar_icons_are_unique_and_exist_in_the_sprite():
     icons = [item.icon for item in ITEMS.values() if item.icon and not item.key.endswith("-overview")]
     assert sorted({icon for icon in icons if icons.count(icon) > 1}) == []
     assert {item.icon for item in ITEMS.values() if item.icon} | set(SECTION_ICONS.values()) <= sprite
+
+
+def test_template_icon_references_exist_in_the_sprite():
+    sprite = set(re.findall(r'<symbol id="([^"]+)"', (REPO_ROOT / "static/img/icons.svg").read_text()))
+    used = {
+        name
+        for template in (REPO_ROOT / "templates").rglob("*.html")
+        for name in re.findall(r'icon_sprite }}#([a-z0-9_-]+)"', template.read_text())
+    }
+    assert sorted(used - sprite) == []
