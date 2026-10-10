@@ -98,10 +98,10 @@
     <div class="panel" id="program-exceptions">
       <h2 class="text-base">{% translate "Exceptions" %}</h2>
       {% for item in exceptions %}
-      <div class="border rounded p-2 mb-2">
+      <div class="border rounded p-2 mb-2" id="exception-{{ item.pk }}">
         <strong>{{ item.program_control.control.code }}</strong> · {% if item.status == 'REJECTED' or item.status == 'REVOKED' %}{% blocktranslate with status=item.get_status_display date=item.decided_at|date:"SHORT_DATE_FORMAT" %}{{ status }} on {{ date }}{% endblocktranslate %}{% else %}{{ item.get_status_display }} {% translate "up to" %} {{ item.valid_until|date:"SHORT_DATE_FORMAT" }}{% endif %}
         {% include "compliance/_exception_renewal.html" %}
-        <small class="block">{% translate "Requested by" %} {{ item.requested_by|person_label }} · {{ item.requested_at|date:"SHORT_DATE_FORMAT" }}</small><details class="text-sm mt-1">
+        <small class="block">{% translate "Requested by" %} {{ item.requested_by|person_label }} · {{ item.requested_at|date:"SHORT_DATE_FORMAT" }}</small><details class="text-sm mt-1"{% if item.status == 'REQUESTED' %} open{% endif %}>
           <summary>{% translate "Justification and compensation" %}</summary>
           <p class="mb-1">
             <strong>{% translate "Reason:" %}</strong> {{ item.justification }}</p>

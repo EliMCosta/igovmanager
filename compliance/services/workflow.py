@@ -55,7 +55,7 @@ from core.models import (
     NotificationSeverity,
 )
 from core.permissions import action_capability_candidates, has_action_capability
-from core.review import notify, overdue_milestone, record_transition, reviewer_queryset
+from core.review import notify, overdue_milestone, record_transition, reviewer_queryset, settle_notifications
 
 # ponytail: fixed recurrence window; upgrade to a per-program cadence setting if programs ever need
 # their own recurrence lead time.
@@ -1086,7 +1086,6 @@ def request_exception(
     )
     exception.full_clean()
     exception.save()
-    from compliance.services.findings import decision_queue_url
     from governance.services.grc_work import pending_task
 
     for decider in reviewer_queryset(
@@ -1099,7 +1098,8 @@ def request_exception(
                 gettext_lazy("Exception requested: {value0}"), value0=f"{program_control.control.code}"
             ),
             message=exception.justification,
-            link=decision_queue_url(program_control.baseline.program),
+            link=reverse("compliance:program-detail", kwargs={"pk": program_control.baseline.program_id})
+            + f"#exception-{exception.pk}",
             severity=NotificationSeverity.WARNING,
         )
     pending_task(
@@ -1167,6 +1167,7 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
     from governance.services.grc_work import finish_task
 
     finish_task(exception)
+    settle_notifications(f"compliance-exception-requested:{exception.pk}:")
     record_transition(exception, actor, "WITHDRAW" if withdrawal else "REVOKE", metadata={"reason": reason})
     link = reverse("compliance:program-detail", kwargs={"pk": exception.program_control.baseline.program_id})
     title = format_lazy(
@@ -1188,6 +1189,7 @@ def revoke_exception(exception: ControlException, actor, *, reason: str) -> Cont
         renewal.decision_notes = reason
         renewal.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
         finish_task(renewal)
+        settle_notifications(f"compliance-exception-requested:{renewal.pk}:")
         record_transition(renewal, actor, "REVOKE", metadata={"reason": reason, "renews": str(exception.pk)})
     # One notice per person: the original's requester usually asked for the renewal too.
     for renewal in {
@@ -1303,6 +1305,7 @@ def decide_exception(
     from governance.services.grc_work import finish_task
 
     finish_task(exception)
+    settle_notifications(f"compliance-exception-requested:{exception.pk}:")
     notify(
         exception.requested_by,
         key=f"compliance-exception:{exception.pk}:{exception.status}",

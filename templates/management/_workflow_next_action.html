@@ -1,7 +1,9 @@
 {% load i18n govtic %}<section class="panel workflow-next-action mb-4" aria-labelledby="workflow-next-action">
   <div>
     <span class="eyebrow">{% translate "Next action" %}</span>
-    {% if next_action.can_act is False and next_action.responsible %}{# Who cannot act is told whom the work waits for, not what to do. #}
+    {% if next_action.viewer_decides %}{# The reader takes this step: say so and go straight to it. #}
+    <h2 class="text-base" id="workflow-next-action">{% translate "You can decide:" %} {% module_link next_action.decide_url %}<a href="{% scope_link %}{{ next_action.decide_url }}{% endscope_link %}">{{ next_action.action }}</a>{% endmodule_link %}</h2>
+    {% elif next_action.can_act is False and next_action.responsible %}{# Who cannot act is told whom the work waits for, not what to do. #}
     <h2 class="text-base" id="workflow-next-action">{% blocktranslate with person=next_action.responsible %}Waiting for {{ person }}{% endblocktranslate %}</h2>
     <p class="mb-0">{{ next_action.action }}</p>
     {% else %}

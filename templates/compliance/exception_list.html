@@ -29,7 +29,7 @@
       {% url 'compliance:program-detail' item.program_control.baseline.program_id as program_url %}
         <tr>
           <td>
-            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#program-exceptions">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
+            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}
             {# The program under the control keeps the list inside small laptop screens. #}
             <small class="block text-muted">{% translate "Program" %} {{ item.program_control.baseline.program.code }}</small>
           </td>
@@ -40,7 +40,7 @@
           <td data-label="{% translate "Decided by" %}">{{ item.decided_by|person_label|default:"—" }}</td>
           <td data-label="{% translate "Actions" %}">
             {# The decision form, with its notes, lives on the program page. #}
-            {% if can_decide and item.status == "REQUESTED" and item.requested_by_id != request.user.pk %}{% module_link "compliance:exception-decide" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{{ program_url }}{% endscope_link %}#program-exceptions">{% translate "Decide exception request" %}</a>{% endmodule_link %}{% else %}—{% endif %}
+            {% if can_decide and item.status == "REQUESTED" and item.requested_by_id != request.user.pk %}{% module_link "compliance:exception-decide" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{% translate "Decide exception request" %}</a>{% endmodule_link %}{% else %}—{% endif %}
           </td>
         </tr>
       {% empty %}

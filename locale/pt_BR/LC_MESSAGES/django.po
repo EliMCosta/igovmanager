@@ -53720,3 +53720,13 @@ msgstr "Pedidos de cobertura de planejamento"
 
 msgid "Fulfilled at"
 msgstr "Atendido em"
+
+msgid "You can decide:"
+msgstr "Você pode decidir:"
+
+#, python-format
+msgid "Decide exception request: %(code)s"
+msgstr "Decidir solicitação de exceção: %(code)s"
+
+msgid "Compliance decisions due first"
+msgstr "Decisões de conformidade com prazo mais próximo"

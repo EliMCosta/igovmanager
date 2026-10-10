@@ -41,20 +41,11 @@ from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_choice_label, localized_date
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import action_capability_candidates
-from core.review import notify, record_transition, reviewer_queryset
+from core.review import notify, record_transition, reviewer_queryset, settle_notifications
 
 
 def _reviewers(program):
     return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
-
-
-def decision_queue_url(program) -> str:
-    """Compliance pending items narrowed to the reader's second-line decisions, on the program's tab.
-
-    An explicit scope also drops the remembered unit, so the decision is always on the page.
-    """
-    content = "local" if program.unit_id else "institutional"
-    return f"{reverse('compliance:awaiting-decision-list')}?scope_content={content}"
 
 
 def open_review_task(item, *, program, title, url, due_date):
@@ -554,7 +545,7 @@ def submit_finding_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=decision_queue_url(finding.program),
+            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}) + "#finding-response",
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(
@@ -611,6 +602,7 @@ def review_finding_response(
     from governance.services.grc_work import finish_task
 
     finish_task(response, actor=actor)
+    settle_notifications(f"compliance-finding-response-review:{response.pk}:")
     notify(
         recipient=response.prepared_by,
         key=f"compliance-finding-response-reviewed:{response.pk}:{response.status}",
@@ -766,7 +758,7 @@ def request_deadline_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=decision_queue_url(finding.program),
+            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}) + "#finding-extensions",
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(
@@ -851,6 +843,7 @@ def decide_deadline_extension(
     from governance.services.grc_work import finish_task
 
     finish_task(extension, actor=actor)
+    settle_notifications(f"compliance-finding-extension:{extension.pk}:")
     notify(
         recipient=extension.requested_by,
         key=f"compliance-finding-extension-decided:{extension.pk}:{extension.status}",
@@ -1002,6 +995,7 @@ def finding_next_action(
 
     ``verification`` is the finding's entry of finding_verifications: a verified correction ends the work.
     ``decides`` lists the waiting items the reader decides ("review", "extension", "dispatch"): they are linked.
+    With "assign", the coordination is offered the owner assignment of a finding without one.
     """
     from core.forms import person_label
     from core.issues import Issue
@@ -1056,12 +1050,17 @@ def finding_next_action(
             "pending": waiting,
         }
     if not finding.owner_id:
-        return {
+        result = {
             "action": gettext("Assign a responsible and time limits"),
             "responsible": gettext("Program coordination"),
             "step": 1,
             "pending": waiting,
         }
+        if "assign" in decides:
+            result.update(
+                viewer_decides=True, decide_url=reverse("compliance:finding-edit", kwargs={"pk": finding.pk})
+            )
+        return result
     owner = person_label(finding.owner)
     if finding.risk_disposition == RiskDisposition.PENDING:
         return {

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import date
 from urllib.parse import urlencode
 
 from django.db.models import Count, Q
@@ -299,17 +300,31 @@ def program_summary(program) -> list[dict]:
     ]
 
 
-def program_next_action(program, *, draft, active_campaigns: int, can_act: bool) -> dict | None:
-    """The program's next step: its baseline revision, then campaigns that assess it."""
+def program_next_action(
+    program, *, draft, active_campaigns: int, can_act: bool, exceptions_to_decide=()
+) -> dict | None:
+    """The program's next step: its baseline revision, then campaigns that assess it.
+
+    ``exceptions_to_decide`` are the requests the reader decides: they are linked to their card.
+    """
     from core.issues import Issue
 
     if program.status == ProgramStatus.ARCHIVED:
         return None
-    result = {"responsible": gettext("Program managers"), "can_act": can_act, "step": 1, "pending": []}
+    page = reverse("compliance:program-detail", args=[program.pk])
+    decisions = []
+    for item in exceptions_to_decide:
+        issue = Issue(
+            gettext("Decide exception request: %(code)s") % {"code": item.program_control.control.code},
+            url=f"{page}#exception-{item.pk}",
+        )
+        issue.linked = True
+        decisions.append(issue)
+    result = {"responsible": gettext("Program managers"), "can_act": can_act, "step": 1, "pending": decisions}
     if draft:
         result["action"] = gettext("Complete and activate the draft revision")
         url = reverse("compliance:baseline-detail", args=[draft.pk])
-        result["pending"] = [Issue(gettext("Open the draft revision"), url=url)] if can_act else []
+        result["pending"] += [Issue(gettext("Open the draft revision"), url=url)] if can_act else []
     elif not program.current_baseline_id:
         result["action"] = gettext("Create the first revision of the baseline")
     elif active_campaigns:
@@ -484,7 +499,15 @@ def _person(user) -> str:
     return person_label(user) if user else ""
 
 
-def diligence_next_action(diligence) -> dict:
+def diligence_next_action(diligence, *, decides: frozenset = frozenset()) -> dict:
+    """What happens next to the diligence, for the workflow block on its page.
+
+    ``decides`` lists what the reader decides ("review", "extension", "dispatch"): the step they take
+    is offered as theirs and the waiting extensions are linked.
+    """
+    from core.issues import Issue
+    from core.localization import format_date
+
     if diligence.status == ExternalAuditDiligenceStatus.CLOSED:
         # Nothing is left to do and nobody is next.
         closed = (
@@ -516,18 +539,35 @@ def diligence_next_action(diligence) -> dict:
         ),
     }
     action, responsible, step = guidance[diligence.status]
+    page = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
     pending = []
+    decision = None
     if diligence.status == ExternalAuditDiligenceStatus.UNDER_REVIEW:
         if any(response.status == DiligenceResponseStatus.APPROVED for response in diligence.responses.all()):
             action, step = gettext("Register the external submission of the approved response"), 4
+            decision = "dispatch"
         else:
+            decision = "review"
             # The owner's task shows as done meanwhile (responsibilities): say why on the page.
             pending.append(
                 gettext(
                     "While the second line reviews the response, the owner's task is closed and reopens if the response is returned."
                 )
             )
-    return {"action": action, "responsible": responsible, "step": step, "pending": pending}
+    for extension in diligence.deadline_extensions.all():
+        if extension.status == DiligenceExtensionStatus.REQUESTED:
+            issue = Issue(
+                gettext("Deadline extension requested until {value0}").format(
+                    value0=format_date(extension.requested_due_date)
+                ),
+                url=page + "#diligence-extensions",
+            )
+            issue.linked = "extension" in decides
+            pending.append(issue)
+    result = {"action": action, "responsible": responsible, "step": step, "pending": pending}
+    if decision in decides:
+        result.update(viewer_decides=True, decide_url=page + "#diligence-response")
+    return result
 
 
 def external_audit_followups(engagement) -> list[dict]:
@@ -627,6 +667,17 @@ def external_audit_followups(engagement) -> list[dict]:
                         }
                     )
     return rows
+
+
+def tracking_sort_key(row) -> tuple:
+    """Pending rows by due date, undated last, then type and title."""
+    return (row["sort_date"] is None, row["sort_date"] or date.max, row["type"], row["title"])
+
+
+def urgent_decisions(user, limit: int = 3) -> list[dict]:
+    """The decisions the user takes that are due first, in every unit they decide: one query per source."""
+    rows = [row for queryset, _field, build in decision_sources(user) for row in map(build, queryset)]
+    return sorted(rows, key=tracking_sort_key)[:limit]
 
 
 def decision_sources(user) -> list[tuple]:
@@ -834,7 +885,8 @@ def decision_sources(user) -> list[tuple]:
                     program=item.program_control.baseline.program,
                     owner=item.requested_by,
                     due_date=None,
-                    url=reverse("compliance:program-detail", args=[item.program_control.baseline.program_id]),
+                    url=reverse("compliance:program-detail", args=[item.program_control.baseline.program_id])
+                    + f"#exception-{item.pk}",
                 ),
             )
         )

@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import audit_request_id, audit_source
@@ -149,6 +150,17 @@ REVIEW_STEPS = (gettext_lazy("Draft"), gettext_lazy("Review"), gettext_lazy("App
 
 # ponytail: hardcoded overdue milestones; revisit if reminders need finer-grained steps.
 _OVERDUE_MILESTONES = (30, 7, 0)
+
+
+def settle_notifications(prefix: str) -> None:
+    """Mark read the requests to decide an item once it is decided, for every recipient.
+
+    ``prefix`` is their dedup key up to the item's pk and the colon after it.
+    """
+    now = timezone.now()
+    Notification.objects.filter(dedup_key__startswith=prefix, read_at=None).update(
+        read_at=now, updated_at=now
+    )
 
 
 def overdue_milestone(days_overdue: int) -> int | None:

@@ -153,18 +153,19 @@ def _request_diligence_extension(audit):
 
 
 @pytest.mark.parametrize(
-    ("open_item", "decide"),
+    ("open_item", "decide", "record", "anchor"),
     [
-        (_submit_finding_response, review_finding_response),
-        (_submit_diligence_response, review_diligence_response),
-        (_request_finding_extension, decide_deadline_extension),
-        (_request_diligence_extension, decide_diligence_extension),
+        (_submit_finding_response, review_finding_response, "finding", "finding-response"),
+        (_submit_diligence_response, review_diligence_response, "diligence", "diligence-response"),
+        (_request_finding_extension, decide_deadline_extension, "finding", "finding-extensions"),
+        (_request_diligence_extension, decide_diligence_extension, "diligence", "diligence-extensions"),
     ],
 )
 def test_second_line_decision_opens_a_review_pool_task_closed_by_the_decision(
-    client, audit, open_item, decide
+    client, audit, user_factory, open_item, decide, record, anchor
 ):
     second_line = audit["second_line"]
+    other_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     item, due_date, notification_key = open_item(audit)
 
     task = Task.objects.get(source_key=f"{item._meta.label_lower}:{item.pk}:grc-pending")
@@ -172,12 +173,22 @@ def test_second_line_decision_opens_a_review_pool_task_closed_by_the_decision(
     assert task.required_capability_id == "compliance.programs.review"
     assert task.kind == "REVIEW" and task.due_date == due_date and _open(task)
     notification = Notification.objects.get(dedup_key=f"{notification_key}:{second_line.pk}")
-    # The link lands on the decision list showing the item, whatever unit scope was remembered.
+    # The link lands on the record, at the section holding the decision.
+    route = (
+        "compliance:finding-detail" if record == "finding" else "compliance:external-audit-diligence-detail"
+    )
+    page = reverse(route, args=[audit[record].pk])
+    assert notification.link == f"{page}#{anchor}"
     client.force_login(second_line)
-    assert client.get(notification.link).context["total"] == 1
+    assert f'id="{anchor}"' in client.get(notification.link).text
 
     decide(item, second_line, approve=False, notes="Not enough.")
     assert not _open(task)
+    # Deciding settles the request for every reviewer it was sent to, not only the decider.
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"{notification_key}:", read_at=None
+    ).exists()
+    assert Notification.objects.get(dedup_key=f"{notification_key}:{other_reviewer.pk}").read_at
 
 
 @pytest.mark.parametrize(
@@ -294,12 +305,66 @@ def test_awaiting_my_decision_lists_what_the_user_may_decide(client, audit, loca
     client.force_login(owner)
     assert client.get(url).context["total"] == 0
     assert client.get(url + "&scope_content=institutional").context["total"] == 0
-    # The exception request notification leads to the same list, showing the request.
+    # The exception request notification leads to the request's card on its program.
     notification = Notification.objects.get(
         recipient=second_line, dedup_key__startswith="compliance-exception-requested:"
     )
+    exception = program_control.exceptions.get()
+    program_url = reverse("compliance:program-detail", args=[program_control.baseline.program_id])
+    assert notification.link == f"{program_url}#exception-{exception.pk}"
     client.force_login(second_line)
-    assert program_control.control.code in client.get(notification.link).content.decode()
+    assert f'id="exception-{exception.pk}"' in client.get(notification.link).text
+
+
+@pytest.mark.locale("en")
+def test_requested_exception_comes_first_open_and_named_in_the_deciders_next_action(
+    client, audit, local_baseline, user_factory
+):
+    from compliance.models import ControlException
+
+    manager, _, program_control = local_baseline
+    second_line, other_decider = audit["second_line"], user_factory(role=Role.COMPLIANCE_MANAGER)
+    today = timezone.localdate()
+    for status in ("APPROVED", "EXPIRED", "REJECTED"):
+        ControlException.objects.create(
+            program_control=program_control,
+            justification=f"Old {status}",
+            compensating_controls="None",
+            valid_until=today - timedelta(days=1),
+            status=status,
+            requested_by=manager,
+        )
+    requested = request_exception(
+        program_control,
+        manager,
+        justification="Temporary impossibility",
+        compensating_controls="Manual review",
+        valid_until=today + timedelta(days=30),
+    )
+    program_url = reverse("compliance:program-detail", args=[program_control.baseline.program_id])
+
+    client.force_login(second_line)
+    page = client.get(program_url)
+    assert page.context["exceptions"][0] == requested
+    text = page.text
+    card = text[text.index(f'id="exception-{requested.pk}"') :]
+    assert card[card.index("<details") :].split(">", 1)[0].endswith(" open")
+    code = program_control.control.code
+    assert re.search(rf'<a href="[^"]*#exception-{requested.pk}">Decide exception request: {code}</a>', text)
+    # The queue row and the exceptions list open the card too.
+    rows = client.get(_decision_link()).context["page"]
+    assert [row["url"] for row in rows] == [f"{program_url}#exception-{requested.pk}"]
+    assert f"#exception-{requested.pk}" in client.get(reverse("compliance:exception-list")).text
+    # Who requested it is not offered the decision.
+    client.force_login(manager)
+    assert "Decide exception request" not in client.get(program_url).text
+
+    from compliance.services.workflow import decide_exception
+
+    decide_exception(requested, second_line, approve=False, notes="Not now.")
+    assert Notification.objects.get(
+        dedup_key=f"compliance-exception-requested:{requested.pk}:{other_decider.pk}"
+    ).read_at
 
 
 def test_awaiting_my_decision_gathers_reviews_owner_assignments_and_responses_to_send(
@@ -363,6 +428,58 @@ def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit
     assert pools.context["closed_pool_count"] == 0
     client.force_login(audit["owner"])
     assert "Decisions waiting for you" not in client.get(reverse("management:task-list")).text
+
+
+@pytest.mark.locale("en")
+def test_task_page_lists_the_three_most_urgent_compliance_decisions(client, audit):
+    _submit_finding_response(audit)
+    _submit_diligence_response(audit)
+    _request_finding_extension(audit)
+    _request_diligence_extension(audit)
+    client.force_login(audit["second_line"])
+
+    page = client.get(reverse("management:task-list"))
+    rows = page.context["urgent_decisions"]
+    # Sorted as the decision list: the diligence (due in 5 days) before the finding (due in 7).
+    assert [row["sort_date"] for row in rows] == [
+        audit["diligence"].response_due_date,
+        audit["diligence"].response_due_date,
+        audit["finding"].response_due_date,
+    ]
+    for row in rows:
+        assert row["reference"] in page.text and f'href="{row["url"]}' in page.text
+    client.force_login(audit["owner"])
+    assert not client.get(reverse("management:task-list")).context["urgent_decisions"]
+
+
+@pytest.mark.locale("en")
+def test_next_action_tells_the_reviewer_they_can_decide_and_links_the_decision(client, audit):
+    diligence, owner = audit["diligence"], audit["owner"]
+    _submit_diligence_response(audit)
+    _request_diligence_extension(audit)
+    page_url = reverse("compliance:external-audit-diligence-detail", args=[diligence.pk])
+
+    client.force_login(audit["second_line"])
+    text = client.get(page_url).text
+    assert re.search(r'You can decide: <a href="[^"]*#diligence-response">Review the answer</a>', text)
+    assert re.search(r'<a href="[^"]*#diligence-extensions">Deadline extension requested until', text)
+    client.force_login(owner)
+    assert "You can decide" not in client.get(page_url).text
+
+
+@pytest.mark.locale("en")
+def test_next_action_of_a_finding_without_owner_links_the_coordination_to_assign_one(client, audit):
+    unowned = create_external_finding(
+        report=audit["report"],
+        actor=audit["second_line"],
+        reference="ACH-NOBODY",
+        title="Nobody owns this",
+        description="Not triaged.",
+    )
+    client.force_login(audit["second_line"])
+    text = client.get(reverse("compliance:finding-detail", args=[unowned.pk])).text
+    edit = reverse("compliance:finding-edit", args=[unowned.pk])
+    assert re.search(rf'You can decide: <a href="{edit}[^"]*">Assign a responsible and time limits</a>', text)
 
 
 def test_task_pools_tab_does_not_count_decisions_pending_in_grc_pools(client, audit):

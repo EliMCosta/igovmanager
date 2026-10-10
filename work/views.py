@@ -783,6 +783,12 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
     # GRC decisions wait in closed pools: every tab points to the lists that gather them.
     context["waiting_decisions"] = waiting_decisions(request.user)
+    # The compliance ones due first are named here, so the day's decisions show without leaving Tasks.
+    context["urgent_decisions"] = []
+    if any(entry["domain"] == "conformidade" for entry in context["waiting_decisions"]):
+        from compliance.services.dashboard import urgent_decisions
+
+        context["urgent_decisions"] = urgent_decisions(request.user)
     if tab == "pools":
         context["closed_pool_count"] = _closed_pool_count(request.user)
     if board_view:

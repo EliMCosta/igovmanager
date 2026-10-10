@@ -31,10 +31,10 @@ from compliance.permissions import (
     can_review_program,
 )
 from compliance.services.evidence import inspect_evidence_file
-from compliance.services.findings import decision_queue_url, open_review_task
+from compliance.services.findings import open_review_task
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
-from core.review import notify, record_transition, reviewer_queryset
+from core.review import notify, record_transition, reviewer_queryset, settle_notifications
 
 
 def _reviewers(program):
@@ -358,7 +358,8 @@ def submit_diligence_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=decision_queue_url(diligence.engagement.program),
+            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk})
+            + "#diligence-response",
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(
@@ -409,6 +410,7 @@ def review_diligence_response(
     from governance.services.grc_work import finish_task
 
     finish_task(response, actor=actor)
+    settle_notifications(f"external-audit-diligence-review:{response.pk}:")
     if not approve:
         response.diligence.status = ExternalAuditDiligenceStatus.IN_PROGRESS
         response.diligence.save(update_fields=["status", "updated_at"])
@@ -567,7 +569,8 @@ def request_diligence_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=decision_queue_url(diligence.engagement.program),
+            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk})
+            + "#diligence-extensions",
             severity=NotificationSeverity.WARNING,
         )
     open_review_task(
@@ -641,6 +644,7 @@ def decide_diligence_extension(
     from governance.services.grc_work import finish_task
 
     finish_task(extension, actor=actor)
+    settle_notifications(f"external-audit-diligence-extension:{extension.pk}:")
     notify(
         recipient=extension.requested_by,
         key=f"external-audit-diligence-extension-decided:{extension.pk}:{extension.status}",

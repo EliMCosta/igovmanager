@@ -94,7 +94,7 @@ def test_exception_list_focuses_and_links_the_decision(client, user_factory, req
     decide = re.findall(r'href="([^"]*)">Decide exception request<', body)
     assert len(decide) == 1
     assert decide[0].startswith(reverse("compliance:program-detail", args=[program.pk]))
-    assert decide[0].endswith("#program-exceptions")
+    assert decide[0].endswith(f"#exception-{waiting.pk}")
     secondary = client.get(url).context["management_navigation"]["local_navigation"]["secondary"]
     assert [(link["url"], link["active"]) for link in secondary] == [
         (reverse("compliance:program-list"), False),

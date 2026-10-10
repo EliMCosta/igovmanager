@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import date, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Case, Count, Exists, OuterRef, Prefetch, Q, Subquery, Value, When
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -69,6 +69,8 @@ from compliance.models import (
     ControlCadence,
     ControlException,
     ControlResponsibility,
+    DiligenceExtensionStatus,
+    DiligenceResponseStatus,
     EvidenceArtifact,
     EvidenceKind,
     ExceptionStatus,
@@ -132,6 +134,7 @@ from compliance.services.dashboard import (
     pending_finding_followups,
     program_next_action,
     program_summary,
+    tracking_sort_key,
 )
 from compliance.services.diligences import (
     close_diligence,
@@ -651,7 +654,9 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
                 ),
             }
         )
-    for item in diligences.select_related("engagement__program", "owner").prefetch_related("responses"):
+    for item in diligences.select_related("engagement__program", "owner").prefetch_related(
+        "responses", "deadline_extensions"
+    ):
         next_step = diligence_next_action(item)
         rows.append(
             {
@@ -679,14 +684,7 @@ def tracking_list(request: HttpRequest, decisions: bool = False) -> HttpResponse
             for row in map(build, apply_active_unit_scope(queryset, request.user, field))
             if query.casefold() in f"{row['reference']} {row['title']} {row['program'].code}".casefold()
         ]
-    rows.sort(
-        key=lambda row: (
-            row["sort_date"] is None,
-            row["sort_date"] or date.max,
-            row["type"],
-            row["title"],
-        )
-    )
+    rows.sort(key=tracking_sort_key)
     type_labels = {
         "finding": gettext("findings"),
         "internal-finding": gettext("internal findings"),
@@ -972,14 +970,22 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def program_detail(request: HttpRequest, pk) -> HttpResponse:
     program = _program_for_user(request, pk)
     baselines = program.baselines.select_related("release", "parent_revision").all()
+    # Requests waiting for a decision first, then the history.
     exceptions = link_renewals(
-        ControlException.objects.filter(program_control__baseline__program=program).select_related(
-            "program_control__control", "requested_by"
+        ControlException.objects.filter(program_control__baseline__program=program)
+        .select_related("program_control__control", "requested_by")
+        .order_by(
+            Case(When(status=ExceptionStatus.REQUESTED, then=Value(0)), default=Value(1)),
+            "status",
+            "valid_until",
         )
     )
     draft = baselines.filter(state=BaselineState.DRAFT).first()
     active_campaign_count = program.campaigns.filter(status=CampaignStatus.ACTIVE).count()
     can_create = can_manage_program(request.user, program, action="create")
+    can_decide_exceptions = has_action_capability(
+        request.user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""
+    )
     return render(
         request,
         "compliance/program_detail.html",
@@ -994,12 +1000,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
                 program,
                 action="create",
             ),
-            "can_decide_exceptions": has_action_capability(
-                request.user,
-                CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
-                "approve",
-                unit_id="",
-            ),
+            "can_decide_exceptions": can_decide_exceptions,
             "exceptions": exceptions,
             "draft": draft,
             "active_campaign_count": active_campaign_count,
@@ -1009,6 +1010,14 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
                 draft=draft,
                 active_campaigns=active_campaign_count,
                 can_act=can_create,
+                # Who requested an exception does not decide it (decide_exception).
+                exceptions_to_decide=[
+                    item
+                    for item in exceptions
+                    if item.status == ExceptionStatus.REQUESTED and item.requested_by_id != request.user.pk
+                ]
+                if can_decide_exceptions
+                else [],
             ),
             "workflow_steps": [gettext("Baseline revision"), gettext("Assessment campaigns")],
         },
@@ -2845,6 +2854,21 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
 def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=None) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
     can_manage = can_manage_external_audit(request.user, diligence.engagement.program)
+    # The decisions the reader takes, as the review forms below offer them: never on their own request.
+    decides = set()
+    if can_review_program(request.user, diligence.engagement.program):
+        if any(
+            item.status == DiligenceResponseStatus.SUBMITTED and item.prepared_by_id != request.user.pk
+            for item in diligence.responses.all()
+        ):
+            decides.add("review")
+        if any(
+            item.status == DiligenceExtensionStatus.REQUESTED and item.requested_by_id != request.user.pk
+            for item in diligence.deadline_extensions.all()
+        ):
+            decides.add("extension")
+    if can_review_program(request.user, diligence.engagement.program, action="publish"):
+        decides.add("dispatch")
     return render(
         request,
         "compliance/external_audit_diligence_detail.html",
@@ -2860,7 +2884,7 @@ def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=N
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "next_action": {
-                **diligence_next_action(diligence),
+                **diligence_next_action(diligence, decides=decides),
                 # Readers are told whom the diligence waits for, not what to do.
                 "can_act": can_manage
                 or can_handle_diligence(request.user, diligence)
@@ -3509,6 +3533,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
         decides |= {"review", "extension"}
     if can_review_program(request.user, finding.program, action="publish"):
         decides.add("dispatch")
+    if can_edit:
+        decides.add("assign")
     return render(
         request,
         "compliance/finding_detail.html",
