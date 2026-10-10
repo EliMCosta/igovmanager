@@ -3756,9 +3756,10 @@ def decide_plan_revision(
     from governance.services import architecture
     from work.project_services import lock_graph
 
-    # An approval settles coverage requests (rows and audit), so the graph lock comes first.
-    lock_graph()
+    # Architecture lock first, as in submit/withdraw (their source saves take the graph lock later);
+    # an approval settles coverage requests, so the graph lock precedes every row and the audit lock.
     architecture.lock()
+    lock_graph()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related(

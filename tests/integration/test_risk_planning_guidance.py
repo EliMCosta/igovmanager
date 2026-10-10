@@ -1094,7 +1094,12 @@ def test_draft_revision_reason_stays_reachable_for_non_planners(
 @pytest.mark.django_db(transaction=True)
 def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, user_factory):
     from governance.services.planning import decide_plan_revision, submit_plan_revision
-    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+    from tests.support.lock_order import (
+        GRAPH_LOCK,
+        advisory_lock_before_rows,
+        architecture_before_graph,
+        graph_before_audit,
+    )
     from tests.support.planning import _decision
 
     manager, approver, *_, need, revision, action = planning_case
@@ -1124,6 +1129,8 @@ def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, us
         advisory_lock_before_rows("governance_planningcoveragerequest", GRAPH_LOCK),
         advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK),
         graph_before_audit(),
+        # Submit and the other planning commands take the architecture lock before the graph lock.
+        architecture_before_graph(),
     ):
         decide_plan_revision(revision, approver, **_decision("LOCK-FINAL"))
     assert not m.PlanningCoverageRequest.objects.filter(pk__in=[pending.pk, later.pk], fulfilled_at=None)

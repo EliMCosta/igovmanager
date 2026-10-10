@@ -4,6 +4,7 @@ from django.db import connection
 
 AUDIT_LOCK = 734_821_047
 GRAPH_LOCK = 734_821_057
+ARCHITECTURE_LOCK = 734_821_061
 
 
 @contextmanager
@@ -41,4 +42,13 @@ def graph_before_audit():
         lambda sql, params: "pg_advisory_xact_lock" in sql and list(params or ()) == [AUDIT_LOCK],
         GRAPH_LOCK,
         "audit lock requested",
+    )
+
+
+def architecture_before_graph():
+    """Fail unless the architecture lock is already held whenever the task-graph lock is requested."""
+    return _held_when(
+        lambda sql, params: "pg_advisory_xact_lock" in sql and list(params or ()) == [GRAPH_LOCK],
+        ARCHITECTURE_LOCK,
+        "graph lock requested",
     )
