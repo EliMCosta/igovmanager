@@ -2,7 +2,7 @@
 
 GovTIC keeps one solution decision per plan revision. A solution can cover accepted needs from several units. It owns alternatives, a proportional technical assessment, the selected alternative and the decision rationale. Actions are derived from that decision and contribute to measurable goals. Selection precedes action creation; approval and execution authorization remain separate decisions.
 
-This organization follows SISP PDTIC guide 2.1, activity 3.3 (pages 82–83): identify suitable solutions, establish measurable goals and plan potentially shared actions. The revision-owned entity is a GovTIC implementation choice. [Official guide](https://www.gov.br/governodigital/pt-br/estrategias-e-governanca-digital/sisp/guia-do-gestor/documentos/guia-de-pdtic-do-sisp-2-1/view).
+Planning identifies suitable solutions, establishes measurable goals and plans potentially shared actions. The revision-owned entity is a GovTIC implementation choice.
 
 | Stage | Deliverable and consolidation condition |
 | --- | --- |

@@ -13,7 +13,7 @@
 | Planning cycle | Stable planning identity, scope, formal team, and foundation/plan revision history. |
 | Foundation | Versioned preparation, diagnosis, and needs inventory shared by a cycle's plans. |
 | Demand | `PlanningDemand`: a unit's problem or opportunity in the continuing demand inventory, independent of any cycle. Triage routes it to operation, an improvement, an existing initiative, or plan investment; adopting it into an open campaign creates an ICT need that keeps a link to it (`PlanningNeed.inventory_item`). |
-| ICT need | `PlanningNeed`: an item of a cycle's needs inventory (SISP "necessidade de TIC"), categorized as information, ICT service, infrastructure, hiring, or ICT staff, aligned to institutional objectives, scored, and accepted. A tactical or consolidated plan covers it with an action (ICT staff needs also with a personnel action) or records a disposition. |
+| ICT need | `PlanningNeed`: an item of a cycle's needs inventory, categorized as information, ICT service, infrastructure, hiring, or ICT staff, aligned to institutional objectives, scored, and accepted. A tactical or consolidated plan covers it with an action (ICT staff needs also with a personnel action) or records a disposition. |
 | Consolidated plan | A strategic/tactical plan kind supported alongside cycles with separate IT strategic and tactical plans in the current model. |
 | Revision / snapshot | A revision describes versioned source content; a snapshot freezes selected content for a decision, report, or publication. |
 | KPI | An indicator's standing level (`target_value`, optional `warning_value`): keeps an operation at its level ("run"). Results are MET, WARNING, or MISSED (`governance/performance.py`). |
@@ -57,19 +57,16 @@
 | Release | A governed package of versions/stages; distinguish this business domain from deploying a new GovTIC application image. |
 | ADR | Architecture decision record: context, accepted decision, consequences, and later supersession. |
 | Acceptance environment | Disposable seeded PostgreSQL/LDAP/GLPI/mail/storage stack for integration and browser verification. |
+| Plan action | A plan commitment aligned to exactly one strategic, tactical or operational objective; executed by projects, standalone activities, routines, or a combination. Goal is optional. |
+| Routine | Independent recurring work with a fixed, versioned calendar and explicit activation; can also execute plan actions. |
+| Routine occurrence | One immutable nominal date and schedule version, linked to one ordinary task. Completion does not move the calendar. |
+| Flow type | A kind of record that can run configurable flows (`work.flow_types`), such as procurement or contract renewal. Registered in code by the module that owns the record. |
+| Flow template | `FlowTemplate`: the steps of a flow type, with durations in working days, predecessors, responsibility and safety margin; configured in Settings. One active default per type. |
+| Flow run | `FlowRun`: one execution of a template for one record, with a frozen copy of the steps (`FlowRunStep`), one task per step, a baseline, and a projected end compared with the target date (on track, at risk, late). |
+| Latest start | Target date minus the template's critical path and safety margin, in working days of the institutional calendar: the last day to start a flow and still finish on time. |
+| Institutional calendar | `CalendarDay`: non-working (or exceptional working) days used by every flow; project calendars are separate. |
 
 Models and services define precise semantics. Official acronyms, stored enum codes, and user content are preserved even though maintained source documentation is English.
-
-## SISP PDTIC guide correspondence
-
-| SISP (Guia de PDTIC) | GovTIC |
-| --- | --- |
-| Inventário de necessidades | ICT needs of the foundation campaign (`PlanningNeed`), exported as the needs inventory spreadsheet. |
-| Critérios de priorização (GUT) | `PlanningPriorityCriterion` and `PlanningNeedScore`; a cycle without criteria can start from the GUT matrix. |
-| Análise SWOT, resultados do PDTI anterior | Foundation diagnosis (`PlanningSWOTItem`, previous plan results). |
-| Plano de metas e ações | Goals and actions of the plan (`PlanningGoal`, `PlanningAction`), exported one row per need met by an action. |
-| Plano de gestão de pessoas | Personnel actions (`PlanningPersonnelAction`), which meet ICT staff needs; exported as the personnel plan spreadsheet. |
-| Necessidades não contempladas | Accepted needs with a "Postponed" disposition and its justification. |
 
 ## UI terminology (EN / pt_BR / es)
 
@@ -128,12 +125,3 @@ EOF
 ```
 
 See [Frontend and localization](../development/frontend.md) for the `rename_messages` workflow that acts on candidates found this way.
-
-| Plan action | A plan commitment aligned to exactly one strategic, tactical or operational objective; executed by projects, standalone activities, routines, or a combination. Goal is optional. |
-| Routine | Independent recurring work with a fixed, versioned calendar and explicit activation; can also execute plan actions. |
-| Routine occurrence | One immutable nominal date and schedule version, linked to one ordinary task. Completion does not move the calendar. |
-| Flow type | A kind of record that can run configurable flows (`work.flow_types`), such as procurement or contract renewal. Registered in code by the module that owns the record. |
-| Flow template | `FlowTemplate`: the steps of a flow type, with durations in working days, predecessors, responsibility and safety margin; configured in Settings. One active default per type. |
-| Flow run | `FlowRun`: one execution of a template for one record, with a frozen copy of the steps (`FlowRunStep`), one task per step, a baseline, and a projected end compared with the target date (on track, at risk, late). |
-| Latest start | Target date minus the template's critical path and safety margin, in working days of the institutional calendar: the last day to start a flow and still finish on time. |
-| Institutional calendar | `CalendarDay`: non-working (or exceptional working) days used by every flow; project calendars are separate. |
