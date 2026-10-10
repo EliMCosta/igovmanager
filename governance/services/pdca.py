@@ -395,7 +395,9 @@ def authorization_reason(action, on_date=None) -> Issue | None:
             % {
                 "n": revision.revision,
                 "stage": deliberation_stage(revision),
-                "names": person_label(revision.decision_recorder),
+                "names": person_label(revision.decision_recorder)
+                if revision.decision_recorder_id
+                else gettext("the decision body"),
             },
             url=reverse("management:planning-pdca", args=[revision.pk]),
         )

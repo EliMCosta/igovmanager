@@ -961,3 +961,23 @@ def test_a_planner_who_edits_the_cycle_is_not_told_to_ask_for_coverage(planning_
     assert not planner["request_url"]
     # The risk's manager without planning access still asks the planning managers.
     assert coverage(risk, reader)["request_url"]
+    # A cycle no longer worked on does not make its planner the one who covers the risk.
+    m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DISCARDED")
+    past = coverage(risk, manager)
+    assert past["paths"][-1].asks and past["request_url"]
+
+
+def test_coverage_checklist_keeps_the_authorization_cause_beside_the_fixes(planning_case):
+    manager, *_, need, revision, action = planning_case
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        planned_start=timezone.localdate() + timedelta(days=2), handover_requirements=""
+    )
+    risk = create_risk(need.unit, manager)
+    action.governance_risks.add(risk)
+    (row,) = coverage(risk, manager)["rows"]
+    # The window keeps blocking once the handover is filled in, so it is listed with the fix.
+    assert [str(item) for item in row["pending"]] == [
+        f"Define operational handover requirements for action {action.code}.",
+        str(row["reason"]),
+    ]
+    assert "outside" in row["reason"] and row["pending"][-1].url == row["reason"].url

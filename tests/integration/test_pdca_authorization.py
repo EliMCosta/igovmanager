@@ -163,6 +163,13 @@ def test_authorization_reason_names_the_deliberation_a_submitted_revision_awaits
         decide_plan_revision(revision, approver, **_decision(f"PDCA-{step}"))
 
 
+def test_authorization_reason_of_a_deliberation_without_a_recorder_names_the_decision_body(planning_case):
+    *_, revision, action = planning_case
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPRAISAL", decision_recorder=None)
+    issue = pdca.authorization_reason(m.PlanningAction.objects.get(pk=action.pk))
+    assert issue == f"Revision {revision.revision} awaits Committee appraisal by the decision body."
+
+
 def test_authorization_reason_flags_a_plan_revision_that_is_not_approved_and_current(planning_case):
     from governance.services.planning_workspace import cycle_url
 

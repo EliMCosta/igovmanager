@@ -53693,3 +53693,6 @@ msgstr "Obter cobertura de planejamento e a decisão externa para iniciar o trat
 
 msgid "Acceptance approved: move the risk to monitoring"
 msgstr "Aceitação aprovada: passe o risco para monitoramento"
+
+msgid "the decision body"
+msgstr "a instância decisória"

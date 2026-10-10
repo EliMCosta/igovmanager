@@ -54103,3 +54103,6 @@ msgstr "Obtener cobertura de planificación y la decisión externa para iniciar 
 
 msgid "Acceptance approved: move the risk to monitoring"
 msgstr "Aceptación aprobada: pase el riesgo a seguimiento"
+
+msgid "the decision body"
+msgstr "la instancia decisoria"

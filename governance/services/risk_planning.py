@@ -160,7 +160,7 @@ def _coverage_subject(actor, risk, baseline):
 
 def can_request_coverage(actor, paths, *, risk=None, baseline=None):
     """Only where the "Ask a planning manager" entry is shown (no path offers a link) and someone can be asked."""
-    if not any(getattr(path, "asks", False) for path in paths) or any(path.url for path in paths):
+    if not any(path.asks for path in paths) or any(path.url for path in paths):
         return False
     unit_id, allowed = _coverage_subject(actor, risk, baseline)
     return allowed and planning_managers(actor, unit_id).exists()
@@ -269,8 +269,10 @@ def planning_paths(user, *, risk=None, baseline=None):
     Entries with a url are paths the user may follow, offered only when they can authorize
     coverage today (``pdca.action_authorized``'s conditions); an editable revision that cannot
     says why and links to the fix. With no such path, cycle managers are offered a revision of
-    the approved plan in effect, and, with no link at all, an entry names who can act. Only
-    cycles covering the subject's unit count, and only actions the user may see.
+    the approved plan in effect, and, with no link at all, an entry names who can act, unless
+    the user manages a covering cycle being worked on (a draft, a revision in deliberation or a
+    plan in effect): that planner covers it. Only cycles covering the subject's unit count, and
+    only actions the user may see.
     """
     from core.forms import person_label
 
@@ -414,11 +416,15 @@ def planning_paths(user, *, risk=None, baseline=None):
     if (
         not any(path.url for path in paths)
         and not _urgent_start_pending(risk, baseline)
-        # Whoever edits a covering cycle does it, instead of asking another planning manager.
+        # Whoever edits a covering cycle being worked on does it, instead of asking another planner.
         and not any(
             planning_workspace.managers(user, cycle)
             for cycle in scoped.filter(
                 Q(owner=user) | Q(team_memberships__user=user, team_memberships__active=True)
+            )
+            .filter(
+                Q(plans__revisions__state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"])
+                | Q(plans__current_revision__state="APPROVED", plans__current_revision__end_date__gte=today)
             )
             .prefetch_related(None)
             .distinct()
@@ -430,7 +436,7 @@ def planning_paths(user, *, risk=None, baseline=None):
             if names
             else gettext("Ask the unit's planning management to do it.")
         )
-        ask.asks = True  # can_request_coverage offers the request only beside this entry
+        ask.asks = True
         paths.append(ask)
     if risk:
         demand = planning_access.visible_demands(user).filter(source_risk=risk).first()
@@ -461,6 +467,15 @@ def reachable_url(actor, url):
     except ValidationError:
         editable = False
     return url if editable else reverse("management:planning-pdca", args=[revision.pk])
+
+
+def _pending(action, reason):
+    """The action's checklist, ending with the authorization cause when the checklist does not state it
+    (a window, a draft to submit, a deliberation or an urgent start awaited)."""
+    pending = pdca.action_pending(action)
+    if reason and not any(item in reason for item in pending):
+        pending.append(reason)
+    return pending
 
 
 def coverage(risk, actor):
@@ -517,7 +532,7 @@ def coverage(risk, actor):
                 # Reading the workspace is safe even when the actor cannot edit the action.
                 "resolution_url": reason.url if reason and editable else url,
                 # Whoever edits the revision sees all that is left at once, not one cause at a time.
-                "pending": pdca.action_pending(action) if editable else [],
+                "pending": _pending(action, reason) if editable else [],
                 "provenance": provenance[action.pk],
                 "owner": person_label(action.owner),
                 "revision_state": revision.get_state_display(),
