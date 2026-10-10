@@ -116,7 +116,7 @@
     {% empty %}
     <tr>
       <td colspan="5">
-        {% if query or connection_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No conflict matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No conflict matches the filters.") variant="compact" %}{% endif %}
+        {% if query or connection_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No conflict matches the filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No conflict matches the filters.") variant="compact" %}{% endif %}
       </td>
     </tr>
     {% endfor %}

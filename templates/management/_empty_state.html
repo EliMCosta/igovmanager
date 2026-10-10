@@ -3,7 +3,9 @@
 Standard empty state. Params:
   icon (sprite symbol, default "inbox"), title, message,
   variant ("error" for the danger tone, "compact" for reduced height),
-  action_url / action_label (optional primary action).
+  action_url / action_label (optional primary action),
+  filtered (the filters emptied the list: says so and offers Clear filters, which goes to clear_url,
+  else the filter bar's clear link, else the bare page; the analysis scope is kept).
 {% endcomment %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
@@ -11,11 +13,15 @@ Standard empty state. Params:
   <div class="empty-state-content">
     <span class="empty-state-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#{{ icon|default:'inbox' }}"></use></svg></span>
     <h2 class="empty-state-title">{{ title }}</h2>
-    {% if message %}<p>{{ message }}</p>{% endif %}
+    {% if filtered %}<p>{% translate "Adjust or clear the filters to see more results." %}</p>{% elif message %}<p>{{ message }}</p>{% endif %}
     {% if analysis.widen_url and not management_unit_scope.exempt %}<p>{% blocktranslate with scope=analysis.label %}Analysis scope: {{ scope }}.{% endblocktranslate %} <a href="{{ analysis.widen_url }}" data-scope-widen>{% translate "Show all units in my scope" %}</a></p>{% endif %}
-    {% if action_url %}
+    {% if action_url %}{% module_link action_url hide %}
     <p class="empty-state-action">
       <a class="ui-button ui-button-primary" href="{% scope_link %}{{ action_url }}{% endscope_link %}">{{ action_label }}</a>
+    </p>
+    {% endmodule_link %}{% elif filtered %}
+    <p class="empty-state-action">
+      <a class="ui-button ui-button-secondary" href="{% scope_link %}{% firstof clear_url status_filter_clear_url clear_filter_url request.path %}{% endscope_link %}">{% translate "Clear filters" %}</a>
     </p>
     {% endif %}
   </div>

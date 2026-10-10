@@ -56,7 +56,7 @@
       {% empty %}
       <tr>
         <td colspan="6">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No programs found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No program visible.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No programs found for the active filters.") filtered=True variant="compact" %}{% else %}{% if can_manage %}{% url 'compliance:program-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No program visible.") variant="compact" action_url=create_url action_label=_("New program") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

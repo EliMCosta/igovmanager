@@ -36,7 +36,7 @@
       {% empty %}
       <tr>
         <td colspan="4">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No suppliers found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No suppliers found.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No suppliers found.") filtered=True variant="compact" %}{% else %}{% if 'contracts.suppliers.create' in global_capabilities %}{% url 'management:supplier-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No suppliers found.") variant="compact" action_url=create_url action_label=_("New supplier") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

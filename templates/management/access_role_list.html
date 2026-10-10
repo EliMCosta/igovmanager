@@ -41,7 +41,7 @@
         {% empty %}
         <tr>
           <td colspan="5">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No role registered.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No role registered.") variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No role registered.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No role registered.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

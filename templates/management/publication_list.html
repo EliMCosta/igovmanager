@@ -38,7 +38,7 @@
       {% empty %}
       <tr>
         <td colspan="5">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No posts prepared. Use “Prepare Content” to select an eligible source.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No posts prepared. Use “Prepare Content” to select an eligible source.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No posts prepared. Use “Prepare Content” to select an eligible source.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No posts prepared. Use “Prepare Content” to select an eligible source.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

@@ -51,7 +51,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered plans.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered plans.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered plans.") filtered=True variant="compact" %}{% else %}{% if 'governance.continuity.create' in capabilities %}{% url 'management:continuity-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered plans.") variant="compact" action_url=create_url action_label=_("New plan") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

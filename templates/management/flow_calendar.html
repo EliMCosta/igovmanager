@@ -38,7 +38,7 @@
 </tr>
 {% empty %}
 <tr>
-  <td colspan="4">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No calendar exceptions: flows count Monday to Friday.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No calendar exceptions: flows count Monday to Friday.") variant="compact" %}{% endif %}</td>
+  <td colspan="4">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No calendar exceptions: flows count Monday to Friday.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No calendar exceptions: flows count Monday to Friday.") variant="compact" %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div></section>

@@ -32,7 +32,7 @@
     {% if not item.read_at %}<form method="post" action="{% scope_link %}{% url 'management:notification-read' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" title="{% translate "Mark as read" %}" aria-label="{% blocktranslate with value0=item.display_title %}Mark as read: {{ value0 }}{% endblocktranslate %}">{% include "_action_icon.html" with name="read" label=_("Mark as read") %}</button></form>{% endif %}
   </div>
 </div>
-{% empty %}{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No notification.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No notification.") variant="compact" %}{% endif %}{% endfor %}
+{% empty %}{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No notification.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No notification.") variant="compact" %}{% endif %}{% endfor %}
 </div></div>{% include "management/_pagination.html" %}
 {% endblock %}
 

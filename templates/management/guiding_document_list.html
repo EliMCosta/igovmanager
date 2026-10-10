@@ -61,7 +61,7 @@
       {% endif %}{% empty %}
       <tr>
         <td colspan="7">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No guiding document found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No guiding document found.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No guiding document found.") filtered=True variant="compact" %}{% else %}{% if 'governance.guiding_documents.create' in capabilities %}{% url 'management:guiding-document-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No guiding document found.") variant="compact" action_url=create_url action_label=_("New document") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

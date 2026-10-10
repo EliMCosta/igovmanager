@@ -83,7 +83,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered policies.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered policies.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered policies.") filtered=True variant="compact" %}{% else %}{% if 'governance.strategy.create' in global_capabilities %}{% url 'management:risk-policy-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered policies.") variant="compact" action_url=create_url action_label=_("New version") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

@@ -787,6 +787,9 @@ def task_list(request: HttpRequest) -> HttpResponse:
         },
     }
     context["board_view"] = board_view
+    context["task_clear_url"] = (
+        f"{reverse('management:task-list')}?{urlencode({'tab': tab, 'view': 'kanban' if board_view else 'list'})}"
+    )
     from governance.services.grc_work import waiting_decisions
 
     # GRC decisions wait in closed pools: every tab points to the lists that gather them.

@@ -74,7 +74,7 @@
         {% empty %}
         <tr>
           <td colspan="5">
-            {% if query or state_filter or source_filter or role_filter or unit_filter or home_unit_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No user matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No user matches the filters.") variant="compact" %}{% endif %}
+            {% if query or state_filter or source_filter or role_filter or unit_filter or home_unit_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No user matches the filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No user matches the filters.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

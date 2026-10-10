@@ -51,7 +51,7 @@
       {% empty %}
       <tr>
         <td colspan="8">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered decision.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered decision.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered decision.") filtered=True variant="compact" %}{% else %}{% if 'governance.strategy.create' in capabilities %}{% url 'management:decision-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered decision.") variant="compact" action_url=create_url action_label=_("New decision") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

@@ -40,7 +40,7 @@
 </tr>
 {% empty %}
 <tr>
-  <td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No flow templates match these filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No flow templates yet.") message=_("Create one per flow type and mark it as the default.") variant="compact" %}{% endif %}</td>
+  <td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No flow templates match these filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No flow templates yet.") message=_("Create one per flow type and mark it as the default.") variant="compact" %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div></section>

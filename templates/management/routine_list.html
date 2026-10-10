@@ -19,7 +19,7 @@
     {% endif %}
   </div>
   {% empty %}
-  {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No routines visible in this scope.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No routines visible in this scope.") variant="compact" %}{% endif %}
+  {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No routines visible in this scope.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No routines visible in this scope.") variant="compact" %}{% endif %}
   {% endfor %}
 </section>
 {% include "management/_pagination.html" with page=page_obj %}

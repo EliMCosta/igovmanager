@@ -64,7 +64,7 @@
 {% empty %}
 <tr>
   <td colspan="6">
-    {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No contracts found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No contract found.") variant="compact" %}{% endif %}
+    {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No contracts found for the active filters.") filtered=True variant="compact" %}{% else %}{% if 'contracts.records.create' in capabilities %}{% url 'management:contract-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No contract found.") variant="compact" action_url=create_url action_label=_("New contract") %}{% endif %}
   </td>
 </tr>
 {% endfor %}

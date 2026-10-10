@@ -52,7 +52,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No export requested.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No export requested.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No export requested.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No export requested.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

@@ -44,7 +44,7 @@
       {% empty %}
         <tr>
           <td colspan="6">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No imports.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No imports.") variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No imports.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No imports.") variant="compact" %}{% endif %}
           </td>
         </tr>
       {% endfor %}

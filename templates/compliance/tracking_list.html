@@ -90,7 +90,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if applied_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No record matches the applied filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record matches the applied filters.") variant="compact" %}{% endif %}
+          {% if applied_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No record matches the applied filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record matches the applied filters.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

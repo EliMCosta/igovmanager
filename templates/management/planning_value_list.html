@@ -42,7 +42,7 @@
 </tr>
 {% empty %}
 <tr>
-  <td colspan="3">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("Nothing registered in this scope yet.") variant="compact" %}{% endif %}</td>
+  <td colspan="3">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("Nothing registered in this scope yet.") variant="compact" %}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>

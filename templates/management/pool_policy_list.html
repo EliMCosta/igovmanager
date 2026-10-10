@@ -74,7 +74,7 @@
         {% empty %}
         <tr>
           <td colspan="5">
-            {% if query or selected_claim %}{% include "management/_empty_state.html" with icon="filter" title=_("No policies set up.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No policies set up.") message=_("Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission.") variant="compact" %}{% endif %}
+            {% if query or selected_claim %}{% include "management/_empty_state.html" with icon="filter" title=_("No policies set up.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No policies set up.") message=_("Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

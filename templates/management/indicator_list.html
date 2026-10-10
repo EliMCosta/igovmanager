@@ -87,7 +87,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No indicators found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered indicator.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No indicators found for the active filters.") filtered=True variant="compact" %}{% else %}{% if 'governance.indicators.create' in capabilities %}{% url 'management:indicator-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered indicator.") variant="compact" action_url=create_url action_label=_("New indicator") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

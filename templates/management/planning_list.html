@@ -47,7 +47,7 @@
       {% empty %}
       <tr>
         <td colspan="3">
-          {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New cycle") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") variant="compact" %}{% endif %}
+          {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle matches the filters.") filtered=True variant="compact" %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New cycle") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

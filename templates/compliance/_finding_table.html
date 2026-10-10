@@ -34,7 +34,7 @@
       {% empty %}
         <tr>
           <td colspan="{% if show_response_due %}7{% else %}6{% endif %}">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=empty_message message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=empty_message variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=empty_message filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=empty_message variant="compact" %}{% endif %}
           </td>
         </tr>
       {% endfor %}

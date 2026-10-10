@@ -49,7 +49,7 @@
     {% empty %}
     <tr>
       <td colspan="8">
-        {% if active_filter or drill %}{% include "management/_empty_state.html" with icon="filter" title=_("No executions found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No executions observed yet.") message=_("Executions appear when the process's operations are performed in the platform.") variant="compact" %}{% endif %}
+        {% if active_filter or drill %}{% include "management/_empty_state.html" with icon="filter" title=_("No executions found.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No executions observed yet.") message=_("Executions appear when the process's operations are performed in the platform.") variant="compact" %}{% endif %}
       </td>
     </tr>
     {% endfor %}

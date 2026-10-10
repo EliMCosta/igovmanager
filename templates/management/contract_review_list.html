@@ -108,7 +108,7 @@
       {% empty %}
         <tr>
           <td colspan="7">
-            {% if selected_state or selected_unit or selected_contract or selected_month %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring record matches the selected filters.") variant="compact" %}{% endif %}
+            {% if selected_state or selected_unit or selected_contract or selected_month %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring record matches the selected filters.") variant="compact" %}{% endif %}
           </td>
         </tr>
       {% endfor %}

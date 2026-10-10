@@ -133,7 +133,7 @@
 {% empty %}
 <tr>
   <td colspan="6">
-    {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No projects found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% elif can_create %}{% url 'management:project-create' as project_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No projects yet.") message=_("Create the first project to continue.") action_url=project_create_url action_label=_("New project") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No projects yet.") variant="compact" %}{% endif %}
+    {% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No projects found for the active filters.") filtered=True clear_url=project_clear_url variant="compact" %}{% elif can_create %}{% url 'management:project-create' as project_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No projects yet.") message=_("Create the first project to continue.") action_url=project_create_url action_label=_("New project") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No projects yet.") variant="compact" %}{% endif %}
   </td>
 </tr>
 {% endfor %}

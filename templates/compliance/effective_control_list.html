@@ -132,7 +132,7 @@
       {% empty %}
       <tr>
         <td colspan="8">
-          {% if applied_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No control corresponds to the applied filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No control corresponds to the applied filters.") variant="compact" %}{% endif %}
+          {% if applied_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No control corresponds to the applied filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No control corresponds to the applied filters.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

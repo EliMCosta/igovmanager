@@ -47,7 +47,7 @@
         {% empty %}
         <tr>
           <td colspan="5">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No active node found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No active node found.") variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No active node found.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No active node found.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -78,7 +78,7 @@
         {% empty %}
         <tr>
           <td colspan="4">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible relationship found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible relationship found.") variant="compact" %}{% endif %}
+            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No visible relationship found.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No visible relationship found.") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

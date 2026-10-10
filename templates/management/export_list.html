@@ -65,7 +65,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if query or selected_status or selected_format %}{% include "management/_empty_state.html" with icon="filter" title=_("No exports match the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No exports yet.") message=_("Exports requested from lists and reports appear here when ready to download.") variant="compact" %}{% endif %}
+          {% if query or selected_status or selected_format %}{% include "management/_empty_state.html" with icon="filter" title=_("No exports match the filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No exports yet.") message=_("Exports requested from lists and reports appear here when ready to download.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

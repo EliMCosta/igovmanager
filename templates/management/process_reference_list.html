@@ -31,6 +31,6 @@
 </div>
 {% endfor %}
 </section>
-{% empty %}<section class="panel">{% include "management/_empty_state.html" with icon="filter" title=_("No workflows match these filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}</section>{% endfor %}
+{% empty %}<section class="panel">{% include "management/_empty_state.html" with icon="filter" title=_("No workflows match these filters.") filtered=True variant="compact" %}</section>{% endfor %}
 {% endblock %}
 {% block local_navigation %}{% endblock %}
