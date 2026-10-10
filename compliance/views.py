@@ -1173,6 +1173,12 @@ def baseline_add_requirement(request: HttpRequest, pk) -> HttpResponse:
 def baseline_add_direct(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk, action="create")
     form = DirectControlForm(request.POST, baseline=baseline, auto_id="direct-%s")
+    if form.is_valid() and baseline.direct_controls.filter(control=form.cleaned_data["control"]).exists():
+        form.add_error(
+            "control",
+            gettext("Control %(code)s is already a direct control of this baseline.")
+            % {"code": form.cleaned_data["control"].code},
+        )
     if form.is_valid():
         try:
             with transaction.atomic():

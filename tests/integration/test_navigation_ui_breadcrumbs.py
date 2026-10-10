@@ -766,3 +766,19 @@ def test_area_breadcrumb_is_not_linked_when_its_module_is_disabled():
     crumbs = management_navigation_state(request, compliance_access=True)["breadcrumbs"]
     area = next(crumb for crumb in crumbs if crumb["label"] == "Compliance")
     assert "url" not in area
+
+
+@pytest.mark.parametrize(
+    ("route", "label"),
+    [("compliance:assessment-execute", "Run AC-01"), ("compliance:assessment-reassign", "Reassign AC-01")],
+)
+def test_breadcrumb_prefix_is_separated_from_the_object_label(route, label):
+    program = SimpleNamespace(pk=uuid4(), code="PRG-2027")
+    campaign = SimpleNamespace(pk=uuid4(), name="Annual", program=program, program_id=program.pk)
+    assessment = SimpleNamespace(
+        campaign=campaign,
+        campaign_id=campaign.pk,
+        program_control=SimpleNamespace(control=SimpleNamespace(code="AC-01"), program=program),
+    )
+    body = _render_management_base(route, kwargs={"pk": uuid4()}, extra={"assessment": assessment})
+    assert f"<span>{label}</span>" in compact_html(_breadcrumbs(body))

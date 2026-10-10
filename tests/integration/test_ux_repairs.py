@@ -282,6 +282,24 @@ def test_monitoring_closure_states_and_assigned_recorder(client, planning_case):
 
 @pytest.mark.django_db
 @pytest.mark.locale("en")
+def test_plan_waiting_for_a_decision_names_the_person_not_the_login(client, planning_case):
+    from governance.services.planning import submit_plan_revision
+
+    manager, approver, _, _, _, revision, _ = planning_case
+    approver.first_name, approver.last_name = "Alice", "Recorder"
+    approver.save(update_fields=["first_name", "last_name"])
+    submit_plan_revision(revision, manager, approver)
+    client.force_login(manager)
+    url = reverse("management:planning-cycle-detail", args=[revision.plan.cycle_id])
+    body = without_analysis_html(
+        client.get(url, {"tab": "plan", "section": "approvals", "revision": revision.pk}).content.decode()
+    )
+    assert "Waiting Alice Recorder." in body
+    assert f"Waiting {approver.username}." not in body
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
 def test_committed_need_explains_unrecorded_triage_without_changing_it(client, user_factory, unit):
     from core.models import Role
     from tests.support.planning_value import demand

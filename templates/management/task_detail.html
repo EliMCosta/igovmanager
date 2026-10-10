@@ -125,7 +125,7 @@
         {# The snapshot is taken while the source is open; once the task closes it would be stale. #}
         {% if task.source_snapshot.state and not task.is_terminal %}<div>
           <dt>{% translate "Status at source" %}</dt>
-          <dd>{{ task.source_snapshot.state }}</dd>
+          <dd>{% translate task.source_snapshot.state %}</dd>
         </div>{% endif %}
       </dl>
       {% module_link "management:task-follow" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-follow' task.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary" type="submit" aria-pressed="{{ is_following|yesno:'true,false' }}" title="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}" aria-label="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Follow" %}{% endif %}: {{ task.display_title }}">{% if is_following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Follow") %}{% endif %}</button></form>{% endmodule_link %}

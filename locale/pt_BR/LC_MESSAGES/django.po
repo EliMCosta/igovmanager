@@ -22517,20 +22517,14 @@ msgstr "Aplicar a todos"
 msgid "Prior:"
 msgstr "Prévia:"
 
-msgid "controls included,"
-msgstr "controles incluídos,"
-
 msgid "and"
-msgstr "alterados e"
+msgstr "e"
 
 msgid "Removed."
 msgstr "retirados."
 
 msgid "Requirements:"
 msgstr "Requisitos:"
-
-msgid "included,"
-msgstr "incluídos,"
 
 msgid "Changed"
 msgstr "Alterados"
@@ -24886,11 +24880,6 @@ msgstr "Divergente"
 #, python-format
 msgid "Remove filter %(label)s"
 msgstr "Remover filtro %(label)s"
-
-msgid "found"
-msgid_plural "found"
-msgstr[0] "encontrados"
-msgstr[1] "encontrados"
 
 # | msgid "Operational projection unit"
 msgid "Accrual projection"
@@ -53631,3 +53620,18 @@ msgstr "Detalhes da avaliação do risco"
 
 msgid "Related processes, services and contracts"
 msgstr "Processos, serviços e contratos relacionados"
+
+#, python-format
+msgid "%(included)s controls included, %(changed)s changed and %(removed)s removed."
+msgstr "%(included)s controles incluídos, %(changed)s alterados e %(removed)s retirados."
+
+#, python-format
+msgid "%(included)s included, %(changed)s changed and %(removed)s removed."
+msgstr "%(included)s incluídos, %(changed)s alterados e %(removed)s retirados."
+
+#, python-format
+msgid "Control %(code)s is already a direct control of this baseline."
+msgstr "O controle %(code)s já é um controle direto desta baseline."
+
+msgid "This control is already a direct control of the baseline."
+msgstr "Este controle já é um controle direto da baseline."

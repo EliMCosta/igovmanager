@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n govtic %}
 {% if foundation %}
 <section class="panel mb-4">
   <div class="panel-heading">
@@ -149,7 +149,7 @@
     {% for issue in foundation_issues %}<li>{{ issue }} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
   </ul>
   {% endif %}{% if diagnosis_editable %}{% module_link "management:planning-foundation-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-foundation-action' foundation.pk 'submit-inventory' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=inventory_recorders gate="inventory" button_label=_("Submit Inventory") %}</form>{% endmodule_link %}{% elif foundation.state == 'INVENTORY_REVIEW' %}
-  <p>{% translate "Waiting" %} {{ foundation.decision_recorder }}.</p>
+  <p>{% translate "Waiting" %} {{ foundation.decision_recorder|person_label }}.</p>
   {% if can_approve and foundation.decision_recorder_id == request.user.pk %}{% module_link "management:planning-foundation-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-decide' foundation.pk 'inventory' %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% elif foundation.state == 'READY' %}
   <p>{% translate "Approved inventory." %}</p>
   {% endif %}{% include "management/_planning_decisions.html" with decisions=foundation_decisions decision_gate="NEEDS_INVENTORY" %}

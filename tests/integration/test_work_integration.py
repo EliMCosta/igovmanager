@@ -986,6 +986,18 @@ def test_responsibility_task_describes_the_source_and_keeps_its_status_apart(cli
     assert "Status at source" not in content
 
 
+@pytest.mark.django_db
+@pytest.mark.locale("pt-br")
+def test_responsibility_task_shows_the_source_status_in_the_reader_language(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
+    task = _change_task(owner, unit, description="Replace the edge firewall")
+    client.force_login(owner)
+    content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    assert "Avaliar impacto e enviar" in content
+    assert "Evaluate impact and send" not in content
+
+
 def _change_task(owner, unit, *, description):
     from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
 

@@ -238,7 +238,7 @@ def management_breadcrumbs(context):
         if label_source:
             dynamic_label = _context_value(context, label_source)
             if dynamic_label not in (None, ""):
-                item["label"] = f"{label_prefix}{dynamic_label}"
+                item["label"] = f"{str(label_prefix).strip()} {dynamic_label}".lstrip()
             elif skip_if_missing:
                 continue
         url_name = item.pop("url_name", "")

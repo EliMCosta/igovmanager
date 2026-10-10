@@ -241,7 +241,7 @@
   {% elif editable %}
   <p>{% translate "Content ready for submission. Rules will be checked again on upload." %}</p>
   {% endif %}{% if editable and can_submit %}{% module_link "management:planning-plan-submit" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-submit' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=final_recorders gate="plan" button_label=_("Submit for approval") %}</form>{% endmodule_link %}{% elif revision.state == 'REVIEW' or revision.state == 'APPRAISAL' %}
-  <p>{% translate "Waiting" %} {{ revision.decision_recorder }}.</p>
+  <p>{% translate "Waiting" %} {{ revision.decision_recorder|person_label }}.</p>
   {% if can_approve and revision.decision_recorder_id == request.user.pk %}{% module_link "management:planning-plan-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-decide' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% if can_submit and revision.submitted_by_id == request.user.pk %}{% module_link "management:planning-plan-withdraw" hide %}
   <details class="workflow-action">
     <summary class="ui-button ui-button-secondary">{% translate "Withdraw" %}</summary>

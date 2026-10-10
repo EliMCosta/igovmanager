@@ -112,7 +112,7 @@
 
 {% if diff.included or diff.changed or diff.removed or diff.sources_included or diff.sources_changed or diff.sources_removed %}
 <div class="ui-alert ui-alert-info">
-  <strong>{% translate "Prior:" %}</strong> {{ diff.included|length }} {% translate "controls included," %} {{ diff.changed|length }} {% translate "and" %} {{ diff.removed|length }} {% translate "Removed." %}<br><strong>{% translate "Requirements:" %}</strong> {{ diff.sources_included|length }} {% translate "included," %} {{ diff.sources_changed|length }} {% translate "and" %} {{ diff.sources_removed|length }} {% translate "Removed." %}{% if diff.sources_included %}
+  <strong>{% translate "Prior:" %}</strong> {% blocktranslate with included=diff.included|length changed=diff.changed|length removed=diff.removed|length %}{{ included }} controls included, {{ changed }} changed and {{ removed }} removed.{% endblocktranslate %}<br><strong>{% translate "Requirements:" %}</strong> {% blocktranslate with included=diff.sources_included|length changed=diff.sources_changed|length removed=diff.sources_removed|length %}{{ included }} included, {{ changed }} changed and {{ removed }} removed.{% endblocktranslate %}{% if diff.sources_included %}
   <details>
     <summary>{% translate "Included" %}</summary>{{ diff.sources_included|join:", " }}</details>
   {% endif %}{% if diff.sources_changed %}

@@ -69,19 +69,19 @@
 <p>{% translate "Complete the team, organizational documents and work plan." %}</p>
 {% module_link preparation_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ preparation_url }}{% endscope_link %}">{% translate "Complete preparation" %}</a>{% endmodule_link %}
 {% elif foundation.state == 'PREPARATION_REVIEW' %}
-<p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder }}.</p>
+<p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder|person_label }}.</p>
 {% module_link preparation_url %}<a href="{% scope_link %}{{ preparation_url }}{% endscope_link %}">{% translate "Open approval of the work plan" %}</a>{% endmodule_link %}
 {% elif foundation.state == 'DIAGNOSIS_DRAFT' or foundation.state == 'INVENTORY_RETURNED' %}
 <p>{% translate "Solve triage and prioritization before submitting the inventory." %}</p>
 {% module_link needs_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Complete Inventory" %}</a>{% endmodule_link %}
 {% elif foundation.state == 'INVENTORY_REVIEW' %}
-<p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder }}.</p>
+<p>{% translate "Awaiting decision of" %} {{ foundation.decision_recorder|person_label }}.</p>
 {% module_link needs_url %}<a href="{% scope_link %}{{ needs_url }}{% endscope_link %}">{% translate "Open inventory approval" %}</a>{% endmodule_link %}
 {% elif draft_plan %}
 <p>{% translate "The planning base is approved: draft the plan from the accepted needs." %}</p>
 {% module_link "management:planning-plan-revision-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-revision-create' draft_plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Draft the plan" %}</a>{% endmodule_link %}
 {% elif revision.state == 'REVIEW' %}
-<p>{% translate "Awaiting decision of" %} {{ revision.decision_recorder }}.</p>
+<p>{% translate "Awaiting decision of" %} {{ revision.decision_recorder|person_label }}.</p>
 {% module_link plan_url %}<a href="{% scope_link %}{{ plan_url }}{% endscope_link %}">{% translate "Open submitted draft" %}</a>{% endmodule_link %}
 {% elif issues %}
 <p class="text-danger">{{ issues|length }} {% blocktranslate count count=issues|length %}outstanding item{% plural %}outstanding items{% endblocktranslate %} {% translate "to submit the plan." %}</p>
@@ -109,7 +109,7 @@
   <h2>{% translate "Open monitoring" %}</h2>
   {% for period in pending_periods %}
   <div class="version-row{% if period.is_overdue or period.state == 'RETURNED' %} version-row-danger{% endif %}">
-    {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· time limit" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}<span class="block">{% translate "Responsible:" %} {% if period.state == 'REVIEW' %}{{ period.decision_recorder }}{% else %}{{ cycle.owner }} {% translate "and responsible for the items" %}{% endif %}</span>
+    {% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' period.pk %}?{{ planning_context_query }}{% endscope_link %}">{% blocktranslate with start=period.period_start|date:"SHORT_DATE_FORMAT" end=period.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %} · {% if period.is_future %}{% translate "Scheduled" %}{% else %}{{ period.get_state_display }}{% endif %}{% if period.is_overdue %} · <strong>{% translate "Late" %}</strong>{% endif %} {% translate "· time limit" %} {{ period.due_date|date:"SHORT_DATE_FORMAT" }}<span class="block">{% translate "Responsible:" %} {% if period.state == 'REVIEW' %}{{ period.decision_recorder|person_label }}{% else %}{{ cycle.owner|person_label }} {% translate "and responsible for the items" %}{% endif %}</span>
   </div>
   {% endfor %}
 </section>
@@ -194,7 +194,7 @@
     {% for issue in foundation_issues %}<li>{{ issue }} · {{ cycle.owner.get_full_name|default:cycle.owner.username }}</li>{% endfor %}
   </ul>
   {% endif %}{% if preparation_editable %}{% module_link "management:planning-foundation-action" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-foundation-action' foundation.pk 'submit-work' %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}{% include "management/_planning_recorder.html" with recorders=prep_recorders gate="work" button_label=_("Submit Work Plan") %}</form>{% endmodule_link %}{% elif foundation.state == 'PREPARATION_REVIEW' %}
-  <p>{% translate "Waiting" %} {{ foundation.decision_recorder }}.</p>
+  <p>{% translate "Waiting" %} {{ foundation.decision_recorder|person_label }}.</p>
   {% if can_approve and foundation.decision_recorder_id == request.user.pk %}{% module_link "management:planning-foundation-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-foundation-decide' foundation.pk 'work' %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Register deliberation" %}</a>{% endmodule_link %}{% endif %}{% else %}
   <p>{% translate "Approval completed or reused." %}</p>
   {% endif %}{% include "management/_planning_decisions.html" with decisions=foundation_decisions decision_gate="WORK_PLAN" %}

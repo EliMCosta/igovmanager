@@ -702,7 +702,13 @@ class BaselineDirectControl(DraftBaselineComponent, TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Baseline direct control")
         verbose_name_plural = gettext_lazy("Baseline direct controls")
         constraints = [
-            models.UniqueConstraint(fields=["baseline", "control"], name="uniq_baseline_direct_control")
+            models.UniqueConstraint(
+                fields=["baseline", "control"],
+                name="uniq_baseline_direct_control",
+                violation_error_message=gettext_lazy(
+                    "This control is already a direct control of the baseline."
+                ),
+            )
         ]
 
     def clean(self) -> None:
@@ -1520,6 +1526,9 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Evidence artifact")
         verbose_name_plural = gettext_lazy("Evidence artifacts")
         ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return self.title
 
     @property
     def expired(self) -> bool:
