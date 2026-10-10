@@ -184,11 +184,12 @@ def test_duplicate_direct_control_keeps_the_rationale_and_reopens_the_form(
     client.force_login(actor)
     url = reverse("compliance:baseline-add-direct", args=[baseline.pk])
     assert client.post(url, {"control": control.pk, "rationale": "First"}).status_code == 302
-    # The unique (baseline, control) rule only runs in full_clean: the form cannot see the baseline field.
+    # The view names the repeated control on the control field.
     response = client.post(url, {"control": control.pk, "rationale": "Keep this explanation"})
     assert response.status_code == 200
     form = response.context["direct_form"]
-    assert form.non_field_errors()
+    assert not form.non_field_errors()
+    assert control.code in " ".join(form["control"].errors)
     assert form["rationale"].value() == "Keep this explanation"
     details = {attrs.get("id"): attrs for tag, attrs in Elements(response.text).elements if tag == "details"}
     assert "open" in details["baseline-direct"]
