@@ -35,7 +35,7 @@ from governance.models import (
     ProcessEvent,
     ProcessExecution,
 )
-from governance.process_links import linked_process_ids
+from governance.process_links import documentation_allowed, linked_process_ids
 from governance.services import bpm
 from governance.services import process_execution as monitoring
 
@@ -90,10 +90,17 @@ def _activity_names(key) -> dict[str, str]:
     return {node["id"]: node["name"] for node in reference.localized(reference.get(key)).get("nodes", [])}
 
 
-def _catalog_matrix():
+def _catalog_access(request):
+    return {"can_read_catalog": can_read_navigation(request.user, "processes")}
+
+
+def _catalog_matrix(user):
+    catalog_reader = can_read_navigation(user, "processes")
     rows = []
     for entry in reference.entries().values():
         if entry["level"] != "PROCESS":
+            continue
+        if not catalog_reader and not documentation_allowed(user, entry):
             continue
         if entry["key"] in monitoring.BY_PROCESS:
             status, note = "INSTRUMENTED", ""
@@ -120,13 +127,13 @@ def overview(request: HttpRequest) -> HttpResponse:
                 "unobserved": monitoring.unobserved(request.user, key).count(),
             }
         )
-    matrix = _catalog_matrix()
+    matrix = _catalog_matrix(request.user)
     return render(
         request,
         "management/process_monitoring_overview.html",
         {
             "reference_tab": "monitoring",
-            "can_read_catalog": can_read_navigation(request.user, "processes"),
+            **_catalog_access(request),
             "processes": processes,
             "matrix": matrix,
             "matrix_counts": {
@@ -258,7 +265,7 @@ def process(request: HttpRequest, key: str) -> HttpResponse:
         "management/process_monitoring_detail.html",
         {
             "reference_tab": "monitoring",
-            "can_read_catalog": can_read_navigation(request.user, "processes"),
+            **_catalog_access(request),
             "monitoring_tab": "overview",
             "entry": entry,
             "key": key,
@@ -356,7 +363,7 @@ def execution_list(request: HttpRequest, key: str) -> HttpResponse:
         "management/process_execution_list.html",
         {
             "reference_tab": "monitoring",
-            "can_read_catalog": can_read_navigation(request.user, "processes"),
+            **_catalog_access(request),
             "monitoring_tab": "executions",
             "entry": entry,
             "key": key,
@@ -446,7 +453,7 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/process_execution_detail.html",
         {
             "reference_tab": "monitoring",
-            "can_read_catalog": can_read_navigation(request.user, "processes"),
+            **_catalog_access(request),
             "monitoring_tab": "executions",
             "entry": reference.localized(reference.get(execution.process_key)),
             "key": execution.process_key,

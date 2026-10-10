@@ -652,3 +652,58 @@ def test_workflow_owners_reach_their_monitoring_without_catalog_access(client, u
     )
     page = client.get(reverse("management:guiding-document-list")).content.decode()
     assert reverse("management:process-monitoring-detail", args=["guiding-documents"]) in page
+
+
+@pytest.fixture
+def doc_owner(unit, user_factory):
+    role = AccessRole.objects.create(code="DOC_MONITOR", name="Guiding document reader")
+    codes = {*monitoring.BY_PROCESS["guiding-documents"].roles, "governance.guiding_documents.read"}
+    role.capabilities.add(*Capability.objects.filter(code__in=codes))
+    owner = user_factory(role=None)
+    RoleAssignment.objects.create(user=owner, role=role, unit=unit)
+    return owner
+
+
+def test_workflow_owner_monitoring_is_limited_to_their_workflows(client, unit, doc_owner):
+    from django.urls import reverse
+
+    from governance.execution_models import ProcessExecution
+
+    client.force_login(doc_owner)
+    other = "strategic-plan"
+    assert client.get(reverse("management:process-monitoring-detail", args=[other])).status_code == 403
+    for name in ("process-monitoring-indicator-source", "process-monitoring-measurement-prepare"):
+        assert client.post(reverse(f"management:{name}", args=[other])).status_code == 403
+    execution = ProcessExecution.objects.create(
+        definition=monitoring.definition_for(other),
+        process_key=other,
+        subject_type="governance.ictplanrevision",
+        subject_id="1",
+        subject_label="Plan",
+        unit=unit,
+        state="COMPLETED",
+        coverage="FULL",
+    )
+    assert client.get(reverse("management:process-execution-detail", args=[execution.pk])).status_code == 404
+
+
+def test_owner_overview_matrix_lists_only_reachable_documentation(client, doc_owner):
+    from django.urls import reverse
+
+    client.force_login(doc_owner)
+    overview = client.get(reverse("management:process-monitoring"))
+    keys = {row["entry"]["key"] for row in overview.context["matrix"]}
+    assert "guiding-documents" in keys and "strategic-plan" not in keys
+    assert sum(overview.context["matrix_counts"].values()) == len(keys)
+
+
+def test_module_gate_hides_owner_monitoring_when_processes_are_disabled(client, doc_owner):
+    from django.urls import reverse
+
+    from core.models import ModuleConfiguration
+
+    ModuleConfiguration.objects.create(disabled_keys=["processes"])
+    client.force_login(doc_owner)
+    assert client.get(reverse("management:process-monitoring")).status_code == 403
+    page = client.get(reverse("management:guiding-document-list")).content.decode()
+    assert reverse("management:process-monitoring-detail", args=["guiding-documents"]) not in page
