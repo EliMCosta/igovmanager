@@ -192,14 +192,14 @@
 {% include "management/_pagination.html" %}
 {% if baseline.requirements.exists or baseline.direct_controls.exists %}
 <details class="panel mt-4 mb-4" id="baseline-requirements">
-  <summary class="text-base mb-0" data-ui-tooltip title="{% translate "These are the requirements and controls selected for this review. By activating it, this composition becomes unchangeable. Expand to see the explanation and the items." %}">{% translate "Requirements frozen in this review" %} <span class="text-muted" aria-hidden="true">(?)</span>
+  <summary class="text-base mb-0" data-ui-tooltip title="{% translate "The requirements and controls selected for this review; activating it freezes them. Expand for details." %}">{% translate "Requirements frozen in this review" %} <span class="text-muted" aria-hidden="true">(?)</span>
   </summary>
   <div class="mt-4">
-    <p>{% translate "These are the normative requirements and controls directly included in the composition of this baseline review. By activating the review, this selection is unchangeable and is preserved as a reference for evaluations and audits. To change the composition after activation, a new revision is necessary. “Frozen” does not mean that the controls are suspended or already fulfilled." %}</p>
+    <p>{% translate "The requirements and controls this baseline review includes. Activating it freezes the selection — not the controls' status — for assessments and audits; to change it, create a new revision." %}</p>
     {% if baseline.state == 'DRAFT' %}
     <p class="text-sm text-muted">{% translate "This revision is still a draft: items can be changed until activation." %}</p>
     {% endif %}
-    <p class="text-sm text-muted">{% translate "Standard snapshots are copies of selected requirements, with preserved content, reference and duration. Direct DSR controls are added by organizational decision; DSR means discretionary security requirement." %}</p>
+    <p class="text-sm text-muted">{% translate "Snapshots keep each selected requirement's content, reference and validity. Direct DSR (discretionary security requirement) controls are added by organizational decision." %}</p>
     <div class="grid grid-cols-12 gap-4">
       <div class="col-span-12 lg:col-span-8">
         <h3 class="text-sm">{% translate "Regulatory snapshots" %}</h3>

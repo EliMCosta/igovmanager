@@ -36,7 +36,7 @@
   {% if risk_planning.can_refer and risk_planning_form %}
     {% module_link 'management:risk-detail' %}<a href="{% scope_link %}{% url 'management:risk-detail' risk_planning.risk.pk %}{% endscope_link %}">{% translate "Open the risk to register or consult its planning demand" %}</a>{% endmodule_link %}
   {% endif %}
-  <p>{% translate "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision." %}</p>
+  <p>{% translate "Change these links in an editable plan revision. Planning authorization does not replace the treatment's external decision." %}</p>
   {% endif %}
   {% endif %}
   </div>

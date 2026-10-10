@@ -45,7 +45,7 @@
 {% endif %}
 {% if revision %}{% include "management/_context_help.html" with label=_("Business version") text=_("The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately.") only %}{% endif %}
 {% if revision.predecessor_id %}
-<p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {% translate "Version" %} {{ revision.predecessor.revision }} · {% translate "Changes in preparation require the three approvals again; diagnosis changes require approving the inventory and the plan again. The team should also review where deferred needs go. Unchanged content may reuse the previous deliberation." %}</p>
+<p class="ui-alert ui-alert-info">{% translate "Revision based on" %} {% translate "Version" %} {{ revision.predecessor.revision }} · {% translate "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision." %}</p>
 {% endif %}
 <nav data-context-tabs class="ui-tabs ui-tabs-line planning-phase-tabs mb-4" aria-label="{% translate "Planning phases" %}">
   {% for key,label,url in phase_links %}{% module_link url hide %}<a class="ui-tab{% if tab == key %} active{% endif %}"{% if tab == key %} aria-current="page"{% endif %} href="{% scope_link %}{{ url }}{% endscope_link %}">{% if current_phase == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endmodule_link %}{% endfor %}

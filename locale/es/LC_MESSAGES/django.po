@@ -22055,47 +22055,13 @@ msgstr "Excepciones"
 msgid "Add a normative requirement or DSR control."
 msgstr "Agregue un requisito normativo o control DSR."
 
-msgid ""
-"These are the requirements and controls selected for this review. By "
-"activating it, this composition becomes unchangeable. Expand to see the "
-"explanation and the items."
-msgstr ""
-"Estos son los requisitos y controles seleccionados para esta revisión. Al "
-"activarla, esta composición se vuelve invariable. Ampliar para ver la "
-"explicación y los elementos."
-
 msgid "Requirements frozen in this review"
 msgstr "Requisitos congelados en este examen"
-
-msgid ""
-"These are the normative requirements and controls directly included in the "
-"composition of this baseline review. By activating the review, this "
-"selection is unchangeable and is preserved as a reference for evaluations "
-"and audits. To change the composition after activation, a new revision is "
-"necessary. “Frozen” does not mean that the controls are suspended or already "
-"fulfilled."
-msgstr ""
-"Estos son los requisitos normativos y los controles directamente incluidos "
-"en la composición de este examen de referencia. Al activar el examen, esta "
-"selección es invariable y se conserva como referencia para las evaluaciones "
-"y auditorías. Para cambiar la composición después de la activación, es "
-"necesaria una nueva revisión. “Frozen” no significa que los controles estén "
-"suspendidos o ya cumplidos."
 
 msgid "This revision is still a draft: items can be changed until activation."
 msgstr ""
 "Esta revisión sigue siendo un borrador: los artículos pueden cambiarse hasta "
 "la activación."
-
-msgid ""
-"Standard snapshots are copies of selected requirements, with preserved "
-"content, reference and duration. Direct DSR controls are added by "
-"organizational decision; DSR means discretionary security requirement."
-msgstr ""
-"Las instantáneas estándar son copias de requisitos seleccionados, con "
-"contenido preservado, referencia y duración. Los controles DSR directos se "
-"añaden por decisión organizativa; DSR significa requisito de seguridad "
-"discrecional."
 
 msgid "Regulatory snapshots"
 msgstr "Corridas regulatorias"
@@ -22560,16 +22526,6 @@ msgstr "No hay registros pendientes disponibles."
 
 msgid "To close the audit:"
 msgstr "Para cerrar la auditoría:"
-
-msgid ""
-"The administrative closure records the care of the diligence and the sending "
-"of the answers. The measures continue to be followed up until the "
-"conclusion; the effectiveness of the correction depends on further "
-"verification."
-msgstr ""
-"El cierre administrativo registra el cuidado de la diligencia y el envío de "
-"las respuestas. Las medidas siguen siendo seguidas hasta la conclusión; la "
-"eficacia de la corrección depende de una mayor verificación."
 
 msgid "Receipt"
 msgstr "Recepción"
@@ -30438,15 +30394,6 @@ msgstr "Ver inventario de topología"
 msgid "Associated tactical IT plan"
 msgstr "Plan táctico de TI asociado"
 
-msgid ""
-"Projects linked to the actions of all revisions of the IT tactical plan "
-"automatically appear in this portfolio, according to their access, without "
-"doubling the count. Manage these links in the actions of the plan."
-msgstr ""
-"Los proyectos vinculados a las acciones de todas las revisiones del plan "
-"táctico IT aparecen automáticamente en esta cartera, según su acceso, sin "
-"duplicar el conteo. Gestione estos enlaces en las acciones del plan."
-
 msgid "Consolidated management"
 msgstr "Gestión consolidada"
 
@@ -37287,9 +37234,6 @@ msgstr "Aún no hay necesidades registradas."
 
 msgid "The source has changed. Review the alignments before the next submission."
 msgstr "La fuente cambió. Revise las alineaciones antes de la próxima presentación."
-
-msgid "Changes in preparation require the three approvals again; diagnosis changes require approving the inventory and the plan again. The team should also review where deferred needs go. Unchanged content may reuse the previous deliberation."
-msgstr "Los cambios en la preparación requieren de nuevo las tres aprobaciones; los cambios en el diagnóstico requieren aprobar otra vez el inventario y el plan. El equipo también debe revisar el destino de las necesidades aplazadas. El contenido sin cambios puede reutilizar la deliberación anterior."
 
 msgid "Consolidate inventory and classification"
 msgstr "Consolidar inventario y clasificación"
@@ -50831,9 +50775,6 @@ msgstr "Abra el riesgo para registrar o consultar su demanda de planificación"
 msgid "Ask the planning management of your unit to regularize the risk's planning coverage."
 msgstr "Solicite a la gestión de planificación de su unidad la regularización de la cobertura de planificación del riesgo."
 
-msgid "Change planning links in an editable revision and obtain the required decision. Approved planning remains immutable. Planning authorization does not replace the treatment's external decision."
-msgstr "Cambie los vínculos de planificación en una revisión editable y obtenga la decisión requerida. La planificación aprobada permanece inmutable. La autorización de planificación no sustituye la decisión externa del tratamiento."
-
 msgid "This treatment needs an approved external decision. Send it for decision."
 msgstr "Este tratamiento necesita una decisión externa aprobada. Envíelo para decisión."
 
@@ -51966,9 +51907,6 @@ msgstr "Ningún control con vínculo directo."
 
 msgid "See linked findings and remediation below."
 msgstr "Ver hallazgos vinculados y remediación abajo."
-
-msgid "These findings are separate from the directly linked control count. Assessment approval and conformity result are shown separately; closing the risk does not fulfill compliance obligations."
-msgstr "Estos hallazgos se separan del conteo de controles con vínculo directo. La aprobación de la evaluación y el resultado de conformidad se presentan por separado; cerrar el riesgo no cumple las obligaciones de conformidad."
 
 msgid "Correction actions completed:"
 msgstr "Acciones de corrección completadas:"
@@ -53225,9 +53163,6 @@ msgstr "La aceptación de este riesgo está vencida o no cumple la política vig
 msgid "Assess and treat risks linked to"
 msgstr "Evaluar y tratar riesgos vinculados a"
 
-msgid "They are generated by a campaign, one for each selected control. Use “Perform test” in the assessments you are responsible for. Tests are prepared before the campaign. Select the control to see its criteria and the assessment results."
-msgstr "Se generan por una campaña, una para cada control seleccionado. Use “Realizar prueba” en las evaluaciones bajo su responsabilidad. Las pruebas se preparan antes de la campaña. Haga clic en el control para consultar los criterios y resultados de la evaluación."
-
 msgid "Only an editable change can be assessed."
 msgstr "Sólo se puede evaluar un cambio editable."
 
@@ -54476,3 +54411,30 @@ msgid "View the %(count)s control"
 msgid_plural "View all %(count)s controls"
 msgstr[0] "Ver el %(count)s control"
 msgstr[1] "Ver los %(count)s controles"
+
+msgid "The requirements and controls this baseline review includes. Activating it freezes the selection — not the controls' status — for assessments and audits; to change it, create a new revision."
+msgstr "Los requisitos y controles que incluye esta revisión de la línea base. Activarla congela la selección —no el estado de los controles— para evaluaciones y auditorías; para cambiarla, cree una nueva revisión."
+
+msgid "Snapshots keep each selected requirement's content, reference and validity. Direct DSR (discretionary security requirement) controls are added by organizational decision."
+msgstr "Las instantáneas conservan el contenido, la referencia y la vigencia de cada requisito seleccionado. Los controles DSR (requisitos discrecionales de seguridad) directos se añaden por decisión organizacional."
+
+msgid "The requirements and controls selected for this review; activating it freezes them. Expand for details."
+msgstr "Los requisitos y controles seleccionados para esta revisión; activarla los congela. Expanda para ver los detalles."
+
+msgid "Change these links in an editable plan revision. Planning authorization does not replace the treatment's external decision."
+msgstr "Cambie estos vínculos en una revisión editable del plan. La autorización de la planificación no sustituye la decisión externa del tratamiento."
+
+msgid "Counted apart from the directly linked controls. Closing the risk does not fulfill compliance obligations."
+msgstr "Se cuentan aparte de los controles vinculados directamente. Cerrar el riesgo no cumple las obligaciones de cumplimiento."
+
+msgid "Changing the preparation repeats its three approvals; changing the diagnosis repeats the inventory and plan approvals. Unchanged content can reuse the previous decision."
+msgstr "Cambiar la preparación repite sus tres aprobaciones; cambiar el diagnóstico repite las aprobaciones del inventario y del plan. El contenido sin cambios puede reutilizar la deliberación anterior."
+
+msgid "Closing records that the audit requests were handled and answered. Actions are still followed until they finish, and their effectiveness needs later verification."
+msgstr "El cierre registra que los requerimientos se atendieron y respondieron. Las acciones se siguen hasta su conclusión, y su eficacia requiere una verificación posterior."
+
+msgid "Projects linked to actions of any IT tactical plan revision appear here once, as your access allows. Manage these links in the plan's actions."
+msgstr "Los proyectos vinculados a acciones de cualquier revisión del plan táctico de TI aparecen aquí una sola vez, según su acceso. Gestione estos vínculos en las acciones del plan."
+
+msgid "Campaigns create one assessment per selected control. Use “Perform test” on the ones you are responsible for, and select a control to see its criteria and results."
+msgstr "Las campañas crean una evaluación por control seleccionado. Use “Realizar prueba” en las que estén bajo su responsabilidad y seleccione un control para ver sus criterios y resultados."

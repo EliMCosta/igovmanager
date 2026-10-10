@@ -8,7 +8,7 @@
 <section class="panel mb-4">
   <h2>{% translate "Associated tactical IT plan" %}</h2>
   <a href="{% scope_link %}{% url 'management:planning-tactical-detail' planning_plan.pk %}{% endscope_link %}">{{ planning_plan }}</a>
-  <p>{% translate "Projects linked to the actions of all revisions of the IT tactical plan automatically appear in this portfolio, according to their access, without doubling the count. Manage these links in the actions of the plan." %}</p>
+  <p>{% translate "Projects linked to actions of any IT tactical plan revision appear here once, as your access allows. Manage these links in the plan's actions." %}</p>
 </section>
 {% endif %}
 <header class="page-header content-heading">
