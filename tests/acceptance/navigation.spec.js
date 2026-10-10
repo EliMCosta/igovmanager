@@ -59,16 +59,16 @@ test("compliance connects first-line and second-line work lists", async ({
       "/manage/management/compliance/tracking/",
       "Compliance pending items",
     ],
-    ["/manage/management/compliance/programs/", "Compliance programs"],
+    ["/manage/management/compliance/programs/", "Programs and baselines"],
     ["/manage/management/compliance/campaigns/", "Campaigns"],
-    ["/manage/management/compliance/assessments/", "Control Assessments"],
+    ["/manage/management/compliance/assessments/", "Control assessments"],
     ["/manage/management/compliance/evidence/", "Evidence"],
     ["/manage/management/compliance/external-audits/", "External audits"],
     [
       "/manage/management/compliance/audit-reports/",
-      "Independent audit reports",
+      "Audit reports",
     ],
-    ["/manage/management/compliance/findings/", "Findings, responses and actions"],
+    ["/manage/management/compliance/findings/", "Findings and actions"],
   ];
 
   for (const [url, heading] of destinations) {

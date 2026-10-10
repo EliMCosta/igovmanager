@@ -1,9 +1,10 @@
 {% extends 'management/base.html' %}
 {% load i18n govtic %}
+{% block title %}{% translate "Organizational program" %}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Organizational risk program" %}</span>
+    <span class="page-header-eyebrow">{% translate "Organizational program" %}</span>
     <h1>{{ program.name }}</h1>
     <p class="page-header-description">{% translate "Organizational management · mitigation accompanied by the responsible units." %}</p>
   </div>

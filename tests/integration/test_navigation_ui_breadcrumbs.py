@@ -286,7 +286,7 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
         assert (
             f'class="active" aria-current="page" href="{reverse("compliance:finding-list")}">Findings</a>'
         ) in navigation
-    for label in ("Exports", "Audits", "Reports received"):
+    for label in ("Exports", "Audits", "Audit reports"):
         assert f">{label}</a>" not in desktop
 
 
@@ -379,7 +379,7 @@ def test_risk_pages_share_register_program_report_and_policy_tabs(route_name, kw
         "Risk register",
         "Organizational program",
         "Periodic reports",
-        "Policies",
+        "Risk policies",
     ]
     assert [link["url"] for link in primary if link["active"]] == [reverse(tab)]
 
@@ -740,7 +740,7 @@ def test_compliance_breadcrumbs_show_the_full_nested_path():
         "Risks and compliance",
         "Compliance",
         "Control assessment",
-        "Evaluations",
+        "Control assessments",
         "AC-01",
     )
     positions = [breadcrumbs.index(label) for label in labels]

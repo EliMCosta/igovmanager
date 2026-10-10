@@ -27,7 +27,7 @@ def test_help_is_available_to_all_authenticated_roles(client, user_factory, role
     assert "Help Center" in body
     assert 'class="help-link active"' in body
     assert response.context["management_navigation"]["breadcrumbs"][-1] == {
-        "label": "Help",
+        "label": "Help Center",
         "current": True,
     }
     assert_references_resolve(body)

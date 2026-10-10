@@ -313,7 +313,7 @@ ITEMS = {
     "notifications": NavigationItem(
         "notifications", gettext_lazy("Notifications"), "management:notification-list"
     ),
-    "help": NavigationItem("help", gettext_lazy("Help"), "management:help"),
+    "help": NavigationItem("help", gettext_lazy("Help Center"), "management:help"),
     "my-access": NavigationItem("my-access", gettext_lazy("My access"), "management:my-access"),
     "compliance-dashboard": NavigationItem(
         "compliance-dashboard",
@@ -346,7 +346,7 @@ ITEMS = {
     ),
     "compliance-assessments": NavigationItem(
         "compliance-assessments",
-        gettext_lazy("Evaluations"),
+        gettext_lazy("Control assessments"),
         "compliance:assessment-list",
         "grc",
         "compliance",
@@ -362,7 +362,7 @@ ITEMS = {
     ),
     "compliance-external-audits": NavigationItem(
         "compliance-external-audits",
-        gettext_lazy("Audits and diligence"),
+        gettext_lazy("External audits"),
         "compliance:external-audit-engagement-list",
         "grc",
         "compliance",
@@ -370,7 +370,7 @@ ITEMS = {
     ),
     "compliance-external-reports": NavigationItem(
         "compliance-external-reports",
-        gettext_lazy("Reports received"),
+        gettext_lazy("Audit reports"),
         "compliance:external-report-list",
         "grc",
         "compliance",
@@ -754,7 +754,9 @@ LOCAL_ITEMS = {
     "risk-reports": NavigationItem(
         "risk-reports", gettext_lazy("Periodic reports"), "management:grc-report-list"
     ),
-    "risk-policies": NavigationItem("risk-policies", gettext_lazy("Policies"), "management:risk-policy-list"),
+    "risk-policies": NavigationItem(
+        "risk-policies", gettext_lazy("Risk policies"), "management:risk-policy-list"
+    ),
     "planning-objectives": NavigationItem(
         "planning-objectives", gettext_lazy("Strategic IT objectives"), "management:objective-list"
     ),

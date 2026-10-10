@@ -98,7 +98,7 @@ const directoryPersonas = [
   [
     "carla.conformidade",
     "/manage/management/compliance/programs/",
-    "Compliance programs",
+    "Programs and baselines",
   ],
   ["diego.arquiteto", "/manage/portfolio/services/", "Services"],
   ["elena.contratos", "/manage/portfolio/contracts/", "Contracts"],

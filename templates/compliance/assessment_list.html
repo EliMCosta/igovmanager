@@ -1,11 +1,12 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load govtic %}
-{% block title %}{% translate "Evaluations" %}{% endblock %}
+{% block title %}{% translate "Control assessments" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <h1 id="compliance-assessment-list-heading">{% translate "Control Assessments" %}</h1>
+    <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
+    <h1 id="compliance-assessment-list-heading">{% translate "Control assessments" %}</h1>
     <p class="page-header-description">{% translate "Self-assessment of the first line and second line compliance review." %}</p>
   </div>
   <div class="page-header-actions">

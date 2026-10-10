@@ -1,9 +1,10 @@
 {% extends 'management/base.html' %}
 {% load i18n %}
-{% load i18n %}{% block content %}
+{% load i18n %}{% block title %}{% translate "Periodic reports" %}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <h1 id="grc-report-list-heading">{% translate "Periodic IT reports" %}</h1>
+    <span class="page-header-eyebrow">{% translate "Risks" %}</span>
+    <h1 id="grc-report-list-heading">{% translate "Periodic reports" %}</h1>
     <p class="page-header-description">{% translate "Risk management, compliance and performance. Documents for the governance bodies and other recipients." %}</p>
   </div>
   <div class="page-header-actions">
