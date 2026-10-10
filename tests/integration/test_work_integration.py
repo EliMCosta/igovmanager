@@ -1035,7 +1035,7 @@ def test_source_completed_task_hides_time_checklist_and_attachments(client, unit
     content = client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
 
     assert "Open at source" in content
-    for hidden in ("Log time", "Checklist", "Private attachments"):
+    for hidden in ("Log time", "Checklist", "Private attachments", "Start/resume"):
         assert hidden not in content
 
 
