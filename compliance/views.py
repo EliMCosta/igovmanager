@@ -1085,13 +1085,18 @@ def baseline_detail(
         item.shared_evidence = (
             item.central_result.evidence.filter(shared_with_descendants=True) if item.central_result else []
         )
-    from governance.services.risk_planning import baseline_planning, can_request_coverage, reachable_url
+    from governance.services.risk_planning import (
+        baseline_planning,
+        can_request_coverage,
+        coverage_requests,
+        reachable_url,
+    )
 
     readiness, references, planning_item, paths = baseline_planning(request.user, baseline)
-
+    planning_requests, requested = coverage_requests(request.user, baseline=baseline)
     planning_request_url = (
         reverse("compliance:baseline-planning-request", args=[baseline.pk])
-        if can_request_coverage(request.user, paths, baseline=baseline)
+        if not requested and can_request_coverage(request.user, paths, baseline=baseline)
         else ""
     )
     if planning_item and not planning_item["ready"]:
@@ -1113,6 +1118,7 @@ def baseline_detail(
             "planning_references": references,
             "planning_paths": paths,
             "planning_request_url": planning_request_url,
+            "planning_requests": planning_requests,
             "page": page,
             "downloadable_evidence": downloadable_evidence(
                 request.user, (evidence for item in page.object_list for evidence in item.shared_evidence)

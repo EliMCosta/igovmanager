@@ -87,6 +87,7 @@ from governance.grc_models import (  # noqa: F401
 )
 from governance.pdca_models import (  # noqa: F401
     PlanningAnnex,
+    PlanningCoverageRequest,
     PlanningExecutionAuthorization,
     PlanningImprovement,
     PlanningImprovementProposal,

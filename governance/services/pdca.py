@@ -743,6 +743,10 @@ def decide_authorization(
         "PLANNING_URGENCY_DECISION",
         metadata={"authorization_id": str(item.pk), "decision": item.decision},
     )
+    if approve:
+        from governance.services.risk_planning import settle_coverage_requests
+
+        settle_coverage_requests()
     return item
 
 

@@ -3754,7 +3754,10 @@ def decide_plan_revision(
     expected_state: str | None = None,
 ) -> ICTPlanRevision:
     from governance.services import architecture
+    from work.project_services import lock_graph
 
+    # An approval settles coverage requests (rows and audit), so the graph lock comes first.
+    lock_graph()
     architecture.lock()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
@@ -3883,6 +3886,9 @@ def decide_plan_revision(
         create_monitoring_periods(revision)
         mark_plan_demands(revision)
         _retarget_dependent_tactical(revision, actor)
+        from governance.services.risk_planning import settle_coverage_requests
+
+        settle_coverage_requests()
     notify(
         revision.submitted_by,
         key=f"planning-plan-decision:{decision.pk}",

@@ -147,6 +147,7 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
     from governance.services.guiding_documents import revisions_awaiting_review
     from governance.services.institutional_risks import returns_to_record
     from governance.services.pdca import authorizations_to_deliberate
+    from governance.services.risk_planning import coverage_requests_to_answer, subject_link
     from governance.services.risks import acceptances_awaiting_approval, can_manage_risk
 
     entries = []
@@ -187,6 +188,17 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
             "management:guiding-document-list",
             focus="review",
         )
+    if has_action_capability(user, CapabilityCode.PLANNING_MANAGE, "update"):
+        requests = coverage_requests_to_answer(user)
+        if oldest := requests.select_related("risk", "baseline").order_by("created_at").first():
+            entries.append(
+                {
+                    "domain": "planejamento",
+                    "label": gettext_lazy("Coverage requests"),
+                    "count": requests.count(),
+                    "url": subject_link(oldest.risk, oldest.baseline),
+                }
+            )
     if pending := authorizations_to_deliberate(user):
         revisions = {item.action.plan_revision_id for item in pending}
         entries.append(

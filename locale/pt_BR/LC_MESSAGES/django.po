@@ -53542,9 +53542,6 @@ msgstr "Revisão em rascunho descartada. Linhas de base que dependiam dela para 
 msgid "Plan revision %(revision)s opened as a draft."
 msgstr "Revisão %(revision)s do plano aberta como rascunho."
 
-#, python-format
-msgid "Coverage was already requested today from: %(names)s."
-msgstr "A cobertura já foi solicitada hoje a: %(names)s."
 
 msgid "Triage closed by verification"
 msgstr "Triagem encerrada pela verificação"
@@ -53696,3 +53693,31 @@ msgstr "Aceitação aprovada: passe o risco para monitoramento"
 
 msgid "the decision body"
 msgstr "a instância decisória"
+
+#, python-format
+msgid "Coverage requested on %(date)s by %(person)s from %(names)s."
+msgstr "Cobertura solicitada em %(date)s por %(person)s a %(names)s."
+
+#, python-format
+msgid "You already requested coverage on %(date)s from %(names)s."
+msgstr "Você já solicitou cobertura em %(date)s a %(names)s."
+
+msgid "Coverage requests"
+msgstr "Pedidos de cobertura"
+
+#, python-brace-format
+msgid "Planning coverage granted: {value0}"
+msgstr "Cobertura de planejamento concedida: {value0}"
+
+#, python-brace-format
+msgid "The plan now covers {value0}."
+msgstr "O plano agora cobre {value0}."
+
+msgid "Planning coverage request"
+msgstr "Pedido de cobertura de planejamento"
+
+msgid "Planning coverage requests"
+msgstr "Pedidos de cobertura de planejamento"
+
+msgid "Fulfilled at"
+msgstr "Atendido em"

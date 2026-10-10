@@ -647,31 +647,75 @@ def test_risk_next_action_links_the_row_reason(planning_case):
     assert reverse("management:planning-value-detail", args=["solutions", action.solution_id]) in urls
 
 
-def test_risk_owner_asks_each_planning_manager_once_a_day(planning_case, client, user_factory):
+def _requested_from(asker, unit_id):
     from core.forms import person_label
-    from core.models import Notification
 
-    manager, *_, need, _, _ = planning_case
+    names = [person_label(user) for user in planning_managers(asker, unit_id)]
+    return ", ".join(names[:3]) + ("…" if len(names) > 3 else "")
+
+
+def test_risk_coverage_request_is_tracked_until_the_plan_covers_it(planning_case, client, user_factory):
+    from core.forms import person_label
+    from core.localization import localized_date
+    from core.models import Notification
+    from governance.services.grc_work import waiting_decisions
+
+    manager, approver, *_, need, revision, action = planning_case
     reader = risk_only_reader(user_factory, need.unit)
     risk = create_risk(need.unit, reader)
     client.force_login(reader)
-    detail = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    detail = reverse("management:risk-detail", args=[risk.pk])
     url = reverse("management:risk-planning-request", args=[risk.pk])
-    assert detail.context["risk_planning"]["request_url"] == url
-    assert url in detail.content.decode()
+    assert client.get(detail).context["risk_planning"]["request_url"] == url
     response = client.post(url, follow=True)
-    again = client.post(url, follow=True)
-    assert [str(item) for item in again.context["messages"]][-1] == gettext(
-        "Coverage was already requested today from: %(names)s."
-    ) % {"names": ", ".join(person_label(user) for user in planning_managers(reader, need.unit_id))}
-    notice = Notification.objects.get(recipient=manager, dedup_key__startswith="planning-coverage-request:")
-    assert notice.link == reverse("management:risk-detail", args=[risk.pk]) + "#risk-planning"
     assert person_label(manager) in [str(item) for item in response.context["messages"]][-1]
-    # A planner who has a path to follow does not see the button.
+    item = m.PlanningCoverageRequest.objects.get(risk=risk, requested_by=reader, fulfilled_at=None)
+    sent = Notification.objects.filter(dedup_key__startswith="planning-coverage-request:").count()
+    # The request stays on the panel, and the button is gone while it is open.
+    page = client.get(detail)
+    shown = (
+        f"Coverage requested on {localized_date(timezone.localdate())} by {person_label(reader)} "
+        f"from {_requested_from(reader, need.unit_id)}."
+    )
+    assert (
+        page.context["risk_planning"]["requests"] == [shown]
+        and not page.context["risk_planning"]["request_url"]
+    )
+    assert url not in page.text
+    again = client.post(url, follow=True)
+    assert [str(message) for message in again.context["messages"]][-1] == gettext(
+        "You already requested coverage on %(date)s from %(names)s."
+    ) % {"date": localized_date(timezone.localdate()), "names": _requested_from(reader, need.unit_id)}
+    assert Notification.objects.filter(dedup_key__startswith="planning-coverage-request:").count() == sent
+    # Someone else who asks for the same risk has a request of their own.
+    other = user_factory(role=AccessRole.objects.get(code="RISK_ONLY_GUIDANCE"), unit=need.unit)
+    client.force_login(other)
+    client.post(url)
+    assert m.PlanningCoverageRequest.objects.filter(risk=risk, fulfilled_at=None).count() == 2
+
+    # The planning managers find it in their queue, linked to the oldest request's record.
+    def queued(user):
+        return [entry for entry in waiting_decisions(user) if entry["label"] == "Coverage requests"]
+
+    (entry,) = queued(manager)
+    assert (entry["count"], entry["url"]) == (2, detail + "#risk-planning")
+    assert queued(reader) == []
     client.force_login(manager)
-    assert not client.get(reverse("management:risk-detail", args=[risk.pk])).context["risk_planning"][
-        "request_url"
-    ]
+    assert "Coverage requests (2)" in client.get(reverse("management:task-list")).text
+    # An accepted risk is not treated, so it leaves the queue.
+    m.GovernanceRisk.objects.filter(pk=risk.pk).update(response=m.RiskResponse.ACCEPT)
+    assert queued(manager) == []
+    m.GovernanceRisk.objects.filter(pk=risk.pk).update(response=risk.response)
+
+    # Approving the plan that covers it fulfils the request and tells the requester.
+    action.governance_risks.add(risk)
+    approve(revision, manager, approver)
+    assert not m.PlanningCoverageRequest.objects.filter(risk=risk, fulfilled_at=None).exists()
+    item.refresh_from_db()
+    notice = Notification.objects.get(recipient=reader, dedup_key=f"planning-coverage-granted:{item.pk}")
+    assert notice.display_title == f"Planning coverage granted: {risk.code}"
+    assert notice.link == detail + "#risk-planning"
+    assert queued(manager) == []
 
 
 def _request_urgent_start(manager, action):
@@ -804,7 +848,10 @@ def test_coverage_request_is_refused_when_the_record_needs_none(planning_case, c
 
 def test_baseline_manager_asks_planning_for_coverage(planning_case, catalog_factory, client, user_factory):
     from compliance.models import ComplianceProgram
+    from core.forms import person_label
+    from core.localization import localized_date
     from core.models import Notification
+    from governance.services.grc_work import waiting_decisions
     from tests.support.compliance import configured_baseline
 
     manager, *_, need, _, _ = planning_case
@@ -832,6 +879,38 @@ def test_baseline_manager_asks_planning_for_coverage(planning_case, catalog_fact
     # The baseline's name is stored as a recipe, so a reader in another language sees it translated.
     with override("pt-br"):
         assert "revisão" in notice.display_title and "revision" not in notice.display_title
+    item = m.PlanningCoverageRequest.objects.get(baseline=baseline, requested_by=asker, fulfilled_at=None)
+    detail = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+    assert not detail.context["planning_request_url"] and url not in detail.text
+    assert detail.context["planning_requests"] == [
+        f"Coverage requested on {localized_date(timezone.localdate())} by {person_label(asker)} "
+        f"from {_requested_from(asker, need.unit_id)}."
+    ]
+    (entry,) = [e for e in waiting_decisions(manager) if e["label"] == "Coverage requests"]
+    assert entry["url"] == reverse("compliance:baseline-detail", args=[baseline.pk])
+    # An urgent start approved for the commitment that covers it fulfils the request too.
+    action = planning_case[6]
+    m.PlanningManagementCommitment.objects.create(
+        plan_revision=action.plan_revision,
+        action=action,
+        baseline=baseline,
+        scope="IT services",
+        expected_result="Effective controls",
+        verification_method="Quarterly assessments with evidence",
+        resources="Existing team, no additional cost",
+    )
+    pdca.decide_authorization(
+        actor=planning_case[1],
+        authorization=_request_urgent_start(manager, action),
+        approve=True,
+        reference="URG-COVER",
+        evidence_url="https://minutes.example.invalid/urgency-cover",
+    )
+    item.refresh_from_db()
+    assert item.fulfilled_at
+    assert Notification.objects.filter(
+        recipient=asker, dedup_key=f"planning-coverage-granted:{item.pk}"
+    ).exists()
 
 
 def test_baseline_coverage_request_is_refused_when_planning_is_ready(
@@ -981,3 +1060,70 @@ def test_coverage_checklist_keeps_the_authorization_cause_beside_the_fixes(plann
         str(row["reason"]),
     ]
     assert "outside" in row["reason"] and row["pending"][-1].url == row["reason"].url
+
+
+def test_draft_revision_reason_stays_reachable_for_non_planners(
+    planning_case, catalog_factory, client, user_factory
+):
+    from compliance.models import BaselineState
+
+    manager, baseline, revision, action = _commit_baseline(planning_case, catalog_factory, "DRAFTREACH")
+    baseline.program.unit = planning_case[4].unit
+    baseline.program.save(update_fields=["unit"])
+    assert "still a draft" in pdca.authorization_reason(action)
+    baseline.__class__.objects.filter(pk=baseline.pk).update(state=BaselineState.DRAFT)
+    role = AccessRole.objects.create(code="PROGRAM_ONLY_DRAFT", name="Program manager")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.COMPLIANCE_VIEW),
+            ]
+        )
+    )
+    outsider = user_factory(role=role, unit=planning_case[4].unit)
+    for user in (manager, outsider):
+        client.force_login(user)
+        response = client.get(reverse("compliance:baseline-detail", args=[baseline.pk]))
+        (planning,) = [item for item in response.context["readiness"] if item["key"] == "planning"]
+        # The draft's "submit it" link opens the cycle page, readable by whoever reads the commitment.
+        assert "approvals" in planning["url"] and client.get(planning["url"]).status_code == 200
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_settling_coverage_requests_locks_the_task_graph_first(planning_case, user_factory):
+    from governance.services.planning import decide_plan_revision, submit_plan_revision
+    from tests.support.lock_order import GRAPH_LOCK, advisory_lock_before_rows, graph_before_audit
+    from tests.support.planning import _decision
+
+    manager, approver, *_, need, revision, action = planning_case
+    reader = risk_only_reader(user_factory, need.unit)
+    first, second = create_risk(need.unit, reader), create_risk(need.unit, reader)
+    action.governance_risks.add(first)
+    pending = m.PlanningCoverageRequest.objects.create(risk=first, requested_by=reader)
+    # Settling writes request rows and the audit trail inside each approval: graph lock first.
+    with (
+        advisory_lock_before_rows("governance_planningcoveragerequest", GRAPH_LOCK),
+        graph_before_audit(),
+    ):
+        pdca.decide_authorization(
+            actor=approver,
+            authorization=_request_urgent_start(manager, action),
+            approve=True,
+            reference="URG-LOCK",
+            evidence_url="https://minutes.example.invalid/urgency-lock",
+        )
+    action.governance_risks.add(second)
+    later = m.PlanningCoverageRequest.objects.create(risk=second, requested_by=reader)
+    submit_plan_revision(revision, manager, approver)
+    revision.refresh_from_db()
+    decide_plan_revision(revision, approver, **_decision("LOCK-APPRAISAL"))
+    revision.refresh_from_db()
+    with (
+        advisory_lock_before_rows("governance_planningcoveragerequest", GRAPH_LOCK),
+        advisory_lock_before_rows("governance_ictplanrevision", GRAPH_LOCK),
+        graph_before_audit(),
+    ):
+        decide_plan_revision(revision, approver, **_decision("LOCK-FINAL"))
+    assert not m.PlanningCoverageRequest.objects.filter(pk__in=[pending.pk, later.pk], fulfilled_at=None)

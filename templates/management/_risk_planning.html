@@ -16,6 +16,7 @@
     {% for path in risk_planning.paths %}<li>{% if path.url %}{% module_link path.url %}<a href="{% scope_link %}{{ path.url }}{% endscope_link %}">{{ path }}</a>{% endmodule_link %}{% else %}{{ path }}{% endif %}</li>{% endfor %}
   </ul>
   {% endif %}
+  {% for line in risk_planning.requests %}<p class="text-sm">{{ line }}</p>{% endfor %}
   {% if risk_planning.request_url %}<form method="post" action="{{ risk_planning.request_url }}" class="mt-2">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% translate "Request coverage" %}</button></form>{% endif %}
   {% for row in risk_planning.rows %}
   <div class="version-row">

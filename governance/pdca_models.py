@@ -389,3 +389,52 @@ class PlanningImprovementProposal(ICTPlanRevisionContent):
     class Meta:
         verbose_name = gettext_lazy("Planning improvement proposal")
         verbose_name_plural = gettext_lazy("Planning improvement proposals")
+
+
+class PlanningCoverageRequest(TimeStampedUUIDModel):
+    """Someone asked the planning managers to cover a risk or a baseline; open until the plan covers it."""
+
+    risk = models.ForeignKey(
+        "governance.GovernanceRisk",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="planning_coverage_requests",
+        verbose_name=gettext_lazy("Risk"),
+    )
+    baseline = models.ForeignKey(
+        "compliance.BaselineRevision",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="planning_coverage_requests",
+        verbose_name=gettext_lazy("Baseline"),
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="planning_coverage_requests",
+        verbose_name=gettext_lazy("Requested by"),
+    )
+    fulfilled_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Fulfilled at"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Planning coverage request")
+        verbose_name_plural = gettext_lazy("Planning coverage requests")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(risk__isnull=False, baseline__isnull=True)
+                | models.Q(risk__isnull=True, baseline__isnull=False),
+                name="planning_coverage_request_one_subject",
+            ),
+            models.UniqueConstraint(
+                fields=["risk", "requested_by"],
+                condition=models.Q(fulfilled_at__isnull=True, risk__isnull=False),
+                name="uniq_open_risk_coverage_request",
+            ),
+            models.UniqueConstraint(
+                fields=["baseline", "requested_by"],
+                condition=models.Q(fulfilled_at__isnull=True, baseline__isnull=False),
+                name="uniq_open_baseline_coverage_request",
+            ),
+        ]
