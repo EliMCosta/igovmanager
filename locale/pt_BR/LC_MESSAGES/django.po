@@ -1967,9 +1967,6 @@ msgstr "Inclusão direta"
 msgid "Inherited organizational baseline"
 msgstr "Linha de base organizacional herdada"
 
-msgid "2nd row compliance manager"
-msgstr "Gestor de conformidade da 2ª linha"
-
 msgid "Gather documents and prepare the answer"
 msgstr "Reunir documentos e preparar a resposta"
 
@@ -4549,9 +4546,6 @@ msgstr "Gerenciar portfólios de gestão."
 msgid "Create, distribute and reassign tasks and configure task pools."
 msgstr "Criar, distribuir e reatribuir tarefas e configurar filas de tarefas."
 
-msgid "Change us, scopes and relationships."
-msgstr "Alterar nós, escopos e relações."
-
 msgid "Create and change suppliers."
 msgstr "Criar e alterar fornecedores."
 
@@ -6643,9 +6637,6 @@ msgstr "Envie o arquivo PDF."
 
 msgid "Please inform only the official link."
 msgstr "Informe somente o link oficial."
-
-msgid "Invalid font type."
-msgstr "Tipo de fonte inválido."
 
 msgid "Only editable revisions can be deleted."
 msgstr "Somente revisões editáveis podem ser excluídas."
@@ -13109,12 +13100,6 @@ msgstr "Apreciação pelo Comitê"
 
 msgid "Awaiting final approval"
 msgstr "Aguardando aprovação final"
-
-msgid "Elaborated on GovTIC"
-msgstr "Elaborado no GovTIC"
-
-msgid "Imported History"
-msgstr "Histórico importado"
 
 msgid "No additional staff forecast — justification"
 msgstr "Sem previsão adicional de pessoal — justificativa"
@@ -24618,9 +24603,6 @@ msgstr "Cobertura por fonte"
 msgid "View %(value0)s of %(value1)s assessed controls from source %(value2)s"
 msgstr "Ver %(value0)s de %(value1)s controles avaliados da fonte %(value2)s"
 
-msgid "No fonts mapped."
-msgstr "Sem fontes mapeadas."
-
 msgid "My Open Evaluations"
 msgstr "Minhas avaliações abertas"
 
@@ -30474,16 +30456,6 @@ msgstr "Nenhum cargo ou função."
 
 msgid "Select the modules and submenus enabled for all users."
 msgstr "Selecione os módulos e submenus habilitados para todos os usuários."
-
-msgid ""
-"Disable an item hides its menus and blocks its screens, actions and APIs, "
-"including for administrators. Data is preserved. Submenus choices are kept "
-"when the module is rehabilitated."
-msgstr ""
-"Desabilitar um item oculta seus menus e bloqueia suas telas, ações e APIs, "
-"inclusive para administradores.\n"
-"  Os dados são preservados. As escolhas dos submenus são mantidas quando o "
-"módulo é reabilitado."
 
 msgid ""
 "Settings, Overview, Help and Notifications remain available as per access "
@@ -37247,9 +37219,6 @@ msgstr "Informe responsável ou função requerida."
 
 msgid "Fields controlled by origin cannot be changed by PATCH."
 msgstr "Campos controlados pela origem não podem ser alterados por PATCH."
-
-msgid "Use your own attribution and back-to-row actions."
-msgstr "Use as ações próprias de atribuição e devolução à fila."
 
 msgid "Scope and policy requirement are immutable; create another policy."
 msgstr "Escopo e requisito da política são imutáveis; crie outra política."
@@ -53784,3 +53753,18 @@ msgid "job"
 msgid_plural "jobs"
 msgstr[0] "trabalho"
 msgstr[1] "trabalhos"
+
+msgid "Prepared in GovTIC"
+msgstr "Elaborado no GovTIC"
+
+msgid "Imported history"
+msgstr "Histórico importado"
+
+msgid "Disabling an item hides its menus and blocks its screens, actions and APIs, including for administrators. Data is preserved. Submenu choices are kept when the module is re-enabled."
+msgstr "Desabilitar um item oculta seus menus e bloqueia suas telas, ações e APIs, inclusive para administradores. Os dados são preservados. As escolhas dos submenus são mantidas quando o módulo é reabilitado."
+
+msgid "Use the claim, assign and return-to-pool actions."
+msgstr "Use as ações de assumir, atribuir e devolver à fila."
+
+msgid "Change nodes, scopes and relationships."
+msgstr "Alterar nós, escopos e relações."

@@ -783,6 +783,12 @@ BANNED_MSGIDS = {
     "Financial releases",
     "Update Frame",
     "Lock down the execution of this task?",
+    "Elaborated on GovTIC",
+    "Use your own attribution and back-to-row actions.",
+    "Change us, scopes and relationships.",
+    "No fonts mapped.",
+    "Invalid font type.",
+    "2nd row compliance manager",
 }
 # Machine back-translations of Portuguese (achado, vencido, escalada, vínculo, quadro, agrupador...).
 BANNED_PATTERNS = [

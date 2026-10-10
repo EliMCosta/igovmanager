@@ -325,7 +325,7 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.TOPOLOGY_MANAGE: (
         CapabilityCategory.PORTFOLIO,
-        gettext_lazy("Change us, scopes and relationships."),
+        gettext_lazy("Change nodes, scopes and relationships."),
     ),
     CapabilityCode.SUPPLIERS_MANAGE: (
         CapabilityCategory.CONTRACTS,

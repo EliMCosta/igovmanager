@@ -1642,8 +1642,8 @@ class ICTPlanRevisionState(models.TextChoices):
 
 
 class ICTPlanOrigin(models.TextChoices):
-    NATIVE = "NATIVE", gettext_lazy("Elaborated on GovTIC")
-    LEGACY = "LEGACY", gettext_lazy("Imported History")
+    NATIVE = "NATIVE", gettext_lazy("Prepared in GovTIC")
+    LEGACY = "LEGACY", gettext_lazy("Imported history")
 
 
 def _add_months(value: date, months: int) -> date:

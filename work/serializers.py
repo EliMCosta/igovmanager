@@ -586,7 +586,7 @@ class TaskSerializer(serializers.ModelSerializer):
             controlled = {"assignee", "required_role", "required_capability"} & set(attrs)
             if controlled:
                 raise serializers.ValidationError(
-                    gettext("Use your own attribution and back-to-row actions.")
+                    gettext("Use the claim, assign and return-to-pool actions.")
                 )
         return attrs
 
