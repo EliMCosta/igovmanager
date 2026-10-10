@@ -56,6 +56,15 @@ LABELS = {
     "contract": gettext_lazy("Contract"),
     "practice": gettext_lazy("Process practice"),
 }
+# Who can create each destination; their managers hear about pending referrals.
+REFERRAL_CAPABILITIES = {
+    "task": CapabilityCode.TASKS_MANAGE,
+    "project": CapabilityCode.PROJECTS_MANAGE,
+    "program": CapabilityCode.PROGRAMS_MANAGE,
+    "change": CapabilityCode.CHANGES_MANAGE,
+    "improvement": CapabilityCode.GOVERNANCE_MANAGE,
+    "demand": CapabilityCode.PLANNING_MANAGE,
+}
 
 
 def processes(actor, action="read"):
@@ -125,6 +134,16 @@ def _sync_owner_task(cycle):
 
     if cycle.state in TERMINAL:
         finish_task(cycle)
+    elif cycle.state == "MEASURE":
+        # The owner cannot verify effectiveness; the task waits for an independent reviewer.
+        pending_task(
+            cycle,
+            required_capability=action_capability_candidates(CAP, "review")[0],
+            title=format_lazy("{}: {}", gettext_lazy("Review improvement effectiveness"), cycle.title),
+            url=reverse("management:bpm-cycle", args=[cycle.pk]),
+            unit_id=cycle.unit_id,
+            due_date=cycle.due_date,
+        )
     else:
         pending_task(
             cycle,
@@ -136,20 +155,21 @@ def _sync_owner_task(cycle):
         )
 
 
-def _reset_reviews(cycle):
-    """Notify and close the review task of any revision bumped back to DRAFT."""
+def _reset_reviews(cycle, *, notify_authors=True):
+    """Close the review task of any revision bumped back to DRAFT and tell its submitter."""
     from governance.services.grc_work import finish_task
 
     revisions = list(cycle.revisions.filter(state="REVIEW"))
     for revision in revisions:
         finish_task(revision)
-        notify(
-            revision.submitted_by,
-            key=f"bpm-model-reset:{revision.pk}:{revision.version}:{revision.submitted_by_id}",
-            title=gettext_lazy("Process model review reset"),
-            message=gettext_lazy("The cycle changed; resubmit this model for review."),
-            link=reverse("management:bpm-model", args=[revision.pk]),
-        )
+        if notify_authors:
+            notify(
+                revision.submitted_by,
+                key=f"bpm-model-reset:{revision.pk}:{revision.version}:{revision.submitted_by_id}",
+                title=gettext_lazy("Process model review reset"),
+                message=gettext_lazy("The cycle changed; resubmit this model for review."),
+                link=reverse("management:bpm-model", args=[revision.pk]),
+            )
     cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
 
 
@@ -562,13 +582,25 @@ def refer(
     if cycle.state == "DESIGN":
         _reset_reviews(cycle)
     if not target:
+        link = reverse("management:bpm-cycle", args=[cycle.pk])
         notify(
             cycle.owner,
             key=f"bpm-referral:{row.pk}",
             title=gettext_lazy("Process referral awaiting assignment"),
             message=gettext_lazy("Open the process cycle to assign the required delivery work."),
-            link=reverse("management:bpm-cycle", args=[cycle.pk]),
+            link=link,
         )
+        if kind in REFERRAL_CAPABILITIES:
+            for candidate in reviewer_queryset(
+                roles=[REFERRAL_CAPABILITIES[kind]], unit_id=cycle.unit_id, exclude_user_ids={actor.pk}
+            ):
+                notify(
+                    candidate,
+                    key=f"bpm-referral:{row.pk}:{candidate.pk}",
+                    title=gettext_lazy("Process referral awaiting assignment"),
+                    message=gettext_lazy("Open the process cycle to assign the required delivery work."),
+                    link=link,
+                )
     if kind in {"program", "project"}:
         from work.ppm_services import associate
 
@@ -863,6 +895,8 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         else:
             cycle.selected, cycle.state = revision, "IMPLEMENT"
             cycle.approval_snapshot = design_snapshot(cycle)
+        # Sibling models still under review lost their decision; close their tasks.
+        _reset_reviews(cycle, notify_authors=False)
     changed(cycle, actor, "BPM_MODEL_" + operation.upper(), revision=str(revision.pk), evidence=evidence)
     if operation == "approve" and revision.purpose == "AS_IS":
         # The model author gets a ready-to-edit copy without repeating metadata.
@@ -933,6 +967,16 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
             delivery_snapshot=cycle.approval_snapshot["deliveries"],
         )
         cycle.state = "MEASURE"
+        for candidate in reviewer_queryset(
+            roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
+        ):
+            notify(
+                candidate,
+                key=f"bpm-verify:{cycle.pk}:{candidate.pk}",
+                title=gettext_lazy("Process improvement awaiting effectiveness review"),
+                message=cycle.title,
+                link=reverse("management:bpm-cycle", args=[cycle.pk]),
+            )
     elif operation == "verify" and cycle.state == "MEASURE":
         if actor.pk in {cycle.owner_id, cycle.created_by_id}:
             raise ValidationError(_("Effectiveness requires an independent reviewer."))
@@ -970,10 +1014,12 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
         cycle.state, cycle.selected, cycle.approval_snapshot = "DESIGN", None, {}
     elif operation == "defer" and cycle.state in {"ANALYZE", "DESIGN", "IMPLEMENT"}:
         cycle.resume_state, cycle.state = cycle.state, "DEFERRED"
+        _reset_reviews(cycle)
     elif operation == "resume" and cycle.state == "DEFERRED":
         cycle.state, cycle.resume_state = cycle.resume_state, ""
     elif operation == "cancel" and cycle.state not in TERMINAL:
         cycle.state = "CANCELLED"
+        _reset_reviews(cycle, notify_authors=False)
     else:
         raise ValidationError(_("This cycle is not awaiting that action."))
     changed(cycle, actor, "BPM_" + operation.upper(), evidence=evidence)

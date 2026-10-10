@@ -22267,7 +22267,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "A reviewer different from both the cycle owner and creator records EFFECTIVE, PARTIAL or INEFFECTIVE. Use an approved measurement covering adoption when an indicator is agreed; otherwise use qualitative evidence.",
+      "description": "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.",
       "purpose": "Verify effectiveness",
       "inputs": "Adoption and approved measurement or qualitative evidence",
       "outputs": "Independent effectiveness decision",
@@ -22316,7 +22316,7 @@
       "level_label": "Task",
       "parent": "process-improvement-measure",
       "operational_category": "MANAGEMENT",
-      "description": "A reviewer different from both the cycle owner and creator records EFFECTIVE, PARTIAL or INEFFECTIVE. Use an approved measurement covering adoption when an indicator is agreed; otherwise use qualitative evidence.",
+      "description": "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.",
       "purpose": "Verify effectiveness",
       "inputs": "Adoption and approved measurement or qualitative evidence",
       "outputs": "Independent effectiveness decision",
@@ -22325,7 +22325,7 @@
       "sources": [
         "governance/services/bpm.py#transition"
       ],
-      "instructions": "A reviewer different from both the cycle owner and creator records EFFECTIVE, PARTIAL or INEFFECTIVE. Use an approved measurement covering adoption when an indicator is agreed; otherwise use qualitative evidence.",
+      "instructions": "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to verify effectiveness: Adoption and approved measurement or qualitative evidence.",

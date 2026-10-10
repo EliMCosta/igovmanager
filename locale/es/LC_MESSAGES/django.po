@@ -45901,8 +45901,8 @@ msgid "Adopted baseline and measurement phase. Verify the resulting source recor
 msgstr "Línea base adoptada y fase de medición. Verifique el registro de origen resultante y su evidencia registrada."
 
 msgctxt "process reference"
-msgid "A reviewer different from both the cycle owner and creator records EFFECTIVE, PARTIAL or INEFFECTIVE. Use an approved measurement covering adoption when an indicator is agreed; otherwise use qualitative evidence."
-msgstr "Un revisor distinto del responsable del ciclo y de quien lo creó registra EFFECTIVE, PARTIAL o INEFFECTIVE. Use una medición aprobada que cubra la adopción cuando se haya acordado un indicador; de lo contrario, use evidencia cualitativa."
+msgid "Independent reviewers are notified and receive the review task. One, not the owner or creator, records EFFECTIVE, PARTIAL or INEFFECTIVE from an approved measurement or evidence."
+msgstr "Los revisores independientes reciben una notificación y la tarea de revisión. Uno de ellos, que no sea el responsable ni quien creó el ciclo, registra EFFECTIVE, PARTIAL o INEFFECTIVE a partir de una medición aprobada o de evidencias."
 
 msgctxt "process reference"
 msgid "Adoption and approved measurement or qualitative evidence"
@@ -54613,4 +54613,10 @@ msgstr "Este proceso ya tiene un ciclo de mejora abierto."
 
 msgid "This process already has an open improvement cycle. Continue it, or cancel it before starting another."
 msgstr "Este proceso ya tiene un ciclo de mejora abierto. Continúelo o cancélelo antes de iniciar otro."
+
+msgid "Review improvement effectiveness"
+msgstr "Revisar la eficacia de la mejora"
+
+msgid "Process improvement awaiting effectiveness review"
+msgstr "Mejora de proceso pendiente de revisión de eficacia"
 

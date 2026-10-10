@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
-from core.models import AuditEvent, CapabilityCode
+from core.models import AuditEvent
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
@@ -539,16 +539,8 @@ def referral(request, pk, kind):
         fields["title"] = forms.CharField(
             label=_("Initiative name"), initial=cycle.title, max_length=220, required=False
         )
-    create_capabilities = {
-        "task": CapabilityCode.TASKS_MANAGE,
-        "project": CapabilityCode.PROJECTS_MANAGE,
-        "program": CapabilityCode.PROGRAMS_MANAGE,
-        "change": CapabilityCode.CHANGES_MANAGE,
-        "improvement": CapabilityCode.GOVERNANCE_MANAGE,
-        "demand": CapabilityCode.PLANNING_MANAGE,
-    }
-    can_create = kind in create_capabilities and has_action_capability(
-        request.user, create_capabilities[kind], "create", unit_id=str(cycle.unit_id)
+    can_create = kind in bpm.REFERRAL_CAPABILITIES and has_action_capability(
+        request.user, bpm.REFERRAL_CAPABILITIES[kind], "create", unit_id=str(cycle.unit_id)
     )
     if not can_create:
         fields["mode"].choices = [

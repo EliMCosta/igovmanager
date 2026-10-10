@@ -744,3 +744,68 @@ def test_deferred_cycle_is_open_and_not_overdue(actors, process):
     assert not cycle.is_overdue
     with pytest.raises(ValidationError):
         start(author, process)
+
+
+def _open_task(instance):
+    from work.models import Task
+
+    return (
+        Task.objects.filter(source_type=instance._meta.label_lower, source_object_id=str(instance.pk))
+        .exclude(status__in=["DONE", "CANCELLED"])
+        .first()
+    )
+
+
+def test_measure_stage_asks_independent_reviewers(actors, process):
+    from tests.support.planning_helpers import plan_execution
+
+    author, reviewer = actors
+    cycle, delivery = designed(actors, process)
+    plan_execution(task=delivery.task)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "adopt", evidence="Procedure and training accepted", version=cycle.version)
+    cycle.refresh_from_db()
+    assert cycle.state == "MEASURE"
+    task = _open_task(cycle)
+    assert task.assignee_id is None
+    assert task.required_capability_id == "portfolio.processes.review"
+    assert reviewer.notifications.filter(dedup_key=f"bpm-verify:{cycle.pk}:{reviewer.pk}").exists()
+    assert not author.notifications.filter(dedup_key__startswith="bpm-verify:").exists()
+
+
+def test_cancelling_a_cycle_closes_pending_model_reviews(actors, process):
+    author, _ = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get(purpose="AS_IS")
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    assert _open_task(revision)
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "cancel", evidence="Out of scope", version=cycle.version)
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT" and _open_task(revision) is None
+
+
+def test_approving_a_model_closes_sibling_reviews(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    chosen = cycle.revisions.get(purpose="TO_BE")
+    sibling = bpm.create_revision(author, cycle, "TO_BE")
+    sibling = bpm.model_decision(author, sibling, "submit", "", sibling.version)
+    approve(author, reviewer, chosen)
+    sibling.refresh_from_db()
+    assert sibling.state == "DRAFT" and _open_task(sibling) is None
+
+
+def test_pending_referral_notifies_the_destination_managers(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    row = bpm.refer(author, cycle, kind="change", reason="Needs a change window", create=False)
+    assert reviewer.notifications.filter(dedup_key=f"bpm-referral:{row.pk}:{reviewer.pk}").exists()
+    assert author.notifications.filter(dedup_key=f"bpm-referral:{row.pk}").exists()
