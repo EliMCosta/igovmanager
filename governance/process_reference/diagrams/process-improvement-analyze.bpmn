@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Analyze current process" processRef="Process_process-improvement-analyze" />
   </bpmn:collaboration>
   <bpmn:process id="Process_process-improvement-analyze" isExecutable="false">
-    <bpmn:documentation>Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists.</bpmn:documentation>
+    <bpmn:documentation>Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Process owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_process_improvement_analyze_1" name="Analyze current process">
-      <bpmn:documentation>Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists.</bpmn:documentation>
+      <bpmn:documentation>Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

@@ -120,7 +120,7 @@
 <section id="improvement" class="panel mb-4">
   <div class="panel-heading">
     <h2>{% translate "Improvement" %}</h2>
-    {% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_create %}{% module_link "management:bpm-start" hide %}{% if open_cycle %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-cycle' open_cycle.pk %}{% endscope_link %}">{% translate "Continue current improvement" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:bpm-start' process.pk %}{% endscope_link %}">{% translate "Start improvement" %}</a>{% endif %}{% endmodule_link %}{% endif %}
   </div>
   {% include "management/_process_improvement_summary.html" %}
 </section>

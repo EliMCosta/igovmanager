@@ -95,12 +95,17 @@ def workspace(request, pk):
         {
             "process": process,
             "cycles": bpm.visible(request.user).filter(process=process),
+            "open_cycle": open_cycle(request.user, process),
             "baseline": baseline,
             "can_create": has_action_capability(
                 request.user, bpm.CAP, "create", unit_id=str(process.unit_id)
             ),
         },
     )
+
+
+def open_cycle(user, process):
+    return bpm.visible(user).filter(process=process).exclude(state__in=bpm.TERMINAL).first()
 
 
 def cycle_form(actor, *args, create=False, **kwargs):
@@ -219,6 +224,9 @@ def start(request, pk):
             },
             baseline_evidence=origin.notes,
         )
+    if not previous and (current := open_cycle(request.user, process)):
+        messages.info(request, _("This process already has an open improvement cycle."))
+        return redirect(cycle_url(current))
     form = cycle_form(request.user, request.POST or None, instance=instance, initial=initial, create=True)
     if origin:
         form.fields["indicator"].disabled = True

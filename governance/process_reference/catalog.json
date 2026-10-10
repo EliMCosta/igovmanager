@@ -21769,7 +21769,7 @@
       "level_label": "Activity",
       "parent": "process-improvement",
       "operational_category": "MANAGEMENT",
-      "description": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists.",
+      "description": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
@@ -21818,7 +21818,7 @@
       "level_label": "Task",
       "parent": "process-improvement-analyze",
       "operational_category": "MANAGEMENT",
-      "description": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists.",
+      "description": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.",
       "purpose": "Analyze current process",
       "inputs": "Problem and baseline evidence",
       "outputs": "Process analysis and AS IS draft",
@@ -21827,7 +21827,7 @@
       "sources": [
         "governance/services/bpm.py#start"
       ],
-      "instructions": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists.",
+      "instructions": "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to analyze current process: Problem and baseline evidence.",

@@ -161,6 +161,7 @@ def test_readiness_work_blocks_adoption_and_preserves_approved_scope(context):
 def test_priority_and_value_stream_validate_and_order(context):
     author, _, process, _ = context
     normal = start(author, process)
+    normal = bpm.transition(author, normal, "cancel", evidence="Superseded", version=normal.version)
     with pytest.raises(ValidationError):
         bpm.start(
             author,
@@ -201,7 +202,7 @@ def test_priority_and_value_stream_validate_and_order(context):
         priority="CRITICAL",
         priority_reason="Critical public service impact",
     )
-    assert process_monitoring.workspace(author, process)["priorities"] == [critical, normal]
+    assert critical.priority == "CRITICAL" and critical.state not in bpm.TERMINAL
     assert "alignment" not in bpm.design_snapshot(normal)
     assert "operational_readiness" not in bpm.design_snapshot(normal)
     stream.processes.remove(process)

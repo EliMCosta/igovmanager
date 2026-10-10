@@ -542,6 +542,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             "managed_services": visible_services.filter(managing_processes=process),
             "ancestors": ancestors,
             "cycles": cycles,
+            "open_cycle": cycles.exclude(state__in=bpm.TERMINAL).first(),
             "baseline": baseline,
             "can_create": can_create,
             "can_create_indicator": has_action_capability(

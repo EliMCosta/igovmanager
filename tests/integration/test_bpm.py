@@ -309,7 +309,6 @@ def test_workspace_forms_and_editor_json(actors, process, client):
     client.force_login(author)
     for route, args in (
         ("bpm-workspace", [process.pk]),
-        ("bpm-start", [process.pk]),
         ("bpm-cycle", [cycle.pk]),
         ("bpm-edit", [cycle.pk]),
         ("bpm-model", [revision.pk]),
@@ -718,3 +717,30 @@ def test_followup_button_points_to_the_existing_followup(actors, process, client
         .split("?")[0]
         .endswith(reverse("management:bpm-cycle", args=[followup.pk]))
     )
+
+
+def test_one_open_improvement_cycle_per_process(actors, process, client):
+    author, _ = actors
+    cycle = start(author, process)
+    with pytest.raises(ValidationError):
+        start(author, process)
+    client.force_login(author)
+    response = client.get(reverse("management:bpm-start", args=[process.pk]))
+    assert response.status_code == 302 and str(cycle.pk) in response["Location"]
+    detail = client.get(reverse("management:process-detail", args=[process.pk]))
+    assert detail.context["open_cycle"] == cycle
+    cycle.refresh_from_db()
+    bpm.transition(author, cycle, "cancel", evidence="Superseded by a new analysis", version=cycle.version)
+    assert start(author, process).pk != cycle.pk
+
+
+def test_deferred_cycle_is_open_and_not_overdue(actors, process):
+    author, _ = actors
+    cycle = start(author, process)
+    cycle.refresh_from_db()
+    cycle = bpm.transition(author, cycle, "defer", evidence="Budget freeze", version=cycle.version)
+    m.ProcessCycle.objects.filter(pk=cycle.pk).update(due_date=timezone.localdate() - timedelta(days=1))
+    cycle.refresh_from_db()
+    assert not cycle.is_overdue
+    with pytest.raises(ValidationError):
+        start(author, process)

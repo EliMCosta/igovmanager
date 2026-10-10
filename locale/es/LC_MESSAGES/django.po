@@ -45737,8 +45737,8 @@ msgid "Start linked follow-up"
 msgstr "Iniciar el seguimiento vinculado"
 
 msgctxt "process reference"
-msgid "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists."
-msgstr "Registrar el problema, el análisis y la evidencia de la línea base; preparar el modelo AS IS si no existe una línea base."
+msgid "Record the problem, analysis and baseline evidence; prepare the AS IS model if no baseline exists. One improvement cycle per process is open at a time."
+msgstr "Registrar el problema, el análisis y la evidencia de la línea base; preparar el modelo AS IS si no existe una línea base. Solo un ciclo de mejora por proceso permanece abierto a la vez."
 
 msgctxt "process reference"
 msgid "Problem and baseline evidence"
@@ -54604,3 +54604,13 @@ msgstr "Abrir ciclo de seguimiento"
 
 msgid "This cycle already has a follow-up."
 msgstr "Este ciclo ya tiene un seguimiento."
+
+msgid "Continue current improvement"
+msgstr "Continuar la mejora actual"
+
+msgid "This process already has an open improvement cycle."
+msgstr "Este proceso ya tiene un ciclo de mejora abierto."
+
+msgid "This process already has an open improvement cycle. Continue it, or cancel it before starting another."
+msgstr "Este proceso ya tiene un ciclo de mejora abierto. Continúelo o cancélelo antes de iniciar otro."
+

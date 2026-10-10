@@ -62,19 +62,10 @@ def workspace(actor, process):
                 ),
             }
         )
-    priorities = sorted(
-        [cycle for cycle in cycles if cycle.state not in bpm.TERMINAL],
-        key=lambda cycle: (
-            {"CRITICAL": 0, "HIGH": 1, "NORMAL": 2}[cycle.priority],
-            cycle.due_date,
-            str(cycle.pk),
-        ),
-    )
     return {
         "monitoring_rows": rows,
         "deviation_count": sum(row["deviation"] for row in rows),
         "measurement_gap_count": sum(row["stale"] or row["latest"] is None for row in rows),
-        "priorities": priorities,
         "monitoring_today": today,
         "value_streams": planning_value.visible(actor, m.ValueStream).filter(processes=process),
         "can_create_stream": has_action_capability(

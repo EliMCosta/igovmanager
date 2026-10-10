@@ -300,6 +300,15 @@ def start(
         if existing:
             require(actor, existing, "read")
             return existing
+    open_cycles = ProcessCycle.objects.filter(process=process).exclude(state__in=TERMINAL)
+    if previous:
+        open_cycles = open_cycles.exclude(pk=previous.pk)  # a follow-up replaces a stale cycle
+    if open_cycles.exists():
+        raise ValidationError(
+            _(
+                "This process already has an open improvement cycle. Continue it, or cancel it before starting another."
+            )
+        )
     for participant in participants:
         if not processes(actor).filter(pk=participant.pk).exists() or not has_action_capability(
             actor, CAP, "create", unit_id=str(participant.unit_id)

@@ -24,18 +24,4 @@
   {% empty %}
   <p>{% translate "No linked value streams available. Connect the process to its beneficiaries and expected value." %}</p>
   {% endfor %}
-  <h3 class="mt-4">{% translate "Prioritized improvements" %}</h3>
-  <p>{% translate "Ordered by declared priority and target date. Priority does not bypass approval or delivery requirements." %}</p>
-  {% for cycle in priorities %}
-  <div class="person-row">
-    <div>
-      <a href="{% scope_link %}{% url 'management:bpm-cycle' cycle.pk %}{% endscope_link %}">{{ cycle.title }}</a>
-      <p>{{ cycle.priority_reason|default:cycle.expected_outcome }}</p>
-    </div>
-    <div>{{ cycle.get_priority_display }} · {{ cycle.get_state_display }}<br>{{ cycle.due_date|date:"SHORT_DATE_FORMAT" }}{% if cycle.due_date < monitoring_today %} · <strong class="text-danger">{% translate "Overdue" %}</strong>{% endif %}
-    </div>
-  </div>
-  {% empty %}
-  <p>{% translate "No open improvement cycles." %}</p>
-  {% endfor %}
 </section>
