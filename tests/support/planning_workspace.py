@@ -29,8 +29,12 @@ def _grant_work_management(user) -> None:
 
 
 def _build_planning_case(unit, make_superuser):
+    from core.models import GovernanceSettings
     from governance.models import PlanningTemplate, RiskPolicy
 
+    # Plans compare estimates in the organization currency, which a new installation leaves unset.
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(currency="BRL")
     PlanningTemplate.objects.get_or_create(
         code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
     )

@@ -2020,7 +2020,8 @@ class GovernanceProfileForm(StyledModelForm):
         locale = (get_language() or "en").replace("-", "_")
         self.fields["currency"] = forms.ChoiceField(
             label=gettext("Currency"),
-            choices=[
+            choices=[("", gettext("Select…"))]
+            + [
                 (code, f"{code} — {get_currency_name(code, locale=locale)}")
                 for code in sorted(get_global("all_currencies"))
             ],

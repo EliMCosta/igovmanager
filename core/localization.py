@@ -75,7 +75,8 @@ def validate_organization_settings(profile):
         ZoneInfo(profile.time_zone)
     except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
         raise ValidationError({"time_zone": _("Select a valid time zone.")}) from exc
-    if profile.currency not in get_global("all_currencies"):
+    # Unset until the admin picks one; amounts then show as plain numbers rather than in a guessed currency.
+    if profile.currency and profile.currency not in get_global("all_currencies"):
         raise ValidationError({"currency": _("Select a valid currency code.")})
     if not profile._state.adding:
         previous = type(profile).objects.filter(pk=profile.pk).values_list("currency", flat=True).first()
@@ -311,8 +312,10 @@ def reference_label(reference, *, translatable=False):
     definition = BUILTIN_REFERENCE_LABELS.get((reference.kind, reference.code))
     if definition is None or reference.label != definition[0]:
         return reference.label
-    if (reference.kind, reference.code) == ("INDICATOR_UNIT", "CURRENCY"):
-        return organization_settings().currency
+    if (reference.kind, reference.code) == ("INDICATOR_UNIT", "CURRENCY") and (
+        currency := organization_settings().currency
+    ):
+        return currency
     return definition[1] if translatable else str(definition[1])
 
 

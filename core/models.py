@@ -1704,7 +1704,7 @@ class GovernanceSettings(ImmutableIdentityModel):
     time_zone = models.CharField(
         max_length=64, default=default_time_zone, verbose_name=gettext_lazy("Time zone")
     )
-    currency = models.CharField(max_length=3, default="BRL", verbose_name=gettext_lazy("Currency"))
+    currency = models.CharField(max_length=3, blank=True, verbose_name=gettext_lazy("Currency"))
     payment_term_days = models.PositiveSmallIntegerField(
         default=30, verbose_name=gettext_lazy("Payment term (days)")
     )

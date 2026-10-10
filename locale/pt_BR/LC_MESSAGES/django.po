@@ -53768,3 +53768,6 @@ msgstr "Use as ações de assumir, atribuir e devolver à fila."
 
 msgid "Change nodes, scopes and relationships."
 msgstr "Alterar nós, escopos e relações."
+
+msgid "Select…"
+msgstr "Selecione…"

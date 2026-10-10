@@ -20,7 +20,7 @@ from compliance.models import (
     FindingAction,
     FindingSeverity,
 )
-from core.models import Role, RoleAssignment
+from core.models import GovernanceSettings, Role, RoleAssignment
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -406,9 +406,11 @@ def test_dashboard_uses_local_date_for_change_priorities(client, unit, user_fact
             status=status,
         )
     client.force_login(owner)
+    # The organization's time zone decides the local day: there the change starts late on 21 August.
+    GovernanceSettings.load()
+    GovernanceSettings.objects.update(time_zone="America/Sao_Paulo")
 
-    with timezone.override("America/Sao_Paulo"):
-        response = client.get(reverse("management:management-overview"))
+    response = client.get(reverse("management:management-overview"))
 
     assert next(item for item in response.context["priorities"] if item["title"].startswith("ASSESSED"))[
         "due_date"

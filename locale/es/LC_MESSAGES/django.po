@@ -54177,3 +54177,6 @@ msgstr "Use las acciones de asumir, asignar y devolver a la bolsa."
 
 msgid "Change nodes, scopes and relationships."
 msgstr "Cambiar nodos, alcances y relaciones."
+
+msgid "Select…"
+msgstr "Seleccione…"

@@ -16,6 +16,8 @@ Upgrade validates the candidate, captures a local rollback set under `BACKUP_DIR
 
 Releases from 2026-09-24 ship a consolidated migration history. A database migrated with an earlier release cannot be upgraded in place: `upgrade` stops before any backup or migration with "Fresh install required". Install on an empty database with `deploy/bootstrap.sh` and recreate the data; the earlier releases held only synthetic data.
 
+Regional defaults are neutral: `TZ` defaults to `UTC` (it was `America/Sao_Paulo`), and a new installation leaves the organization currency unset until an administrator picks it in the organization profile; amounts show as plain numbers meanwhile. Set `TZ` in the environment file if a deployment relied on the old default. Existing organization settings keep their currency.
+
 For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
 

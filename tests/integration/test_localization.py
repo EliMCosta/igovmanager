@@ -50,11 +50,11 @@ def test_public_language_form_is_cacheable_and_fetches_private_csrf_tokens():
 def test_institutional_defaults_and_currency_independence():
     profile = GovernanceSettings.load()
     assert profile.default_language == "en"
-    assert profile.currency == "BRL"
+    assert profile.currency == ""
     assert not profile.require_tax_id
     profile.default_language = "es"
     profile.save()
-    assert profile.currency == "BRL"
+    assert profile.currency == ""
 
 
 def test_foreign_tax_identifiers_and_country_uniqueness():
@@ -109,6 +109,9 @@ def test_currency_cannot_relabel_existing_values():
         contract=contract, instrument_type="ORIGINAL", sequence=0, value=Decimal("123.45")
     )
     profile = GovernanceSettings.load()
+    # The first choice is free even with recorded values; only a later change would relabel them.
+    profile.currency = "BRL"
+    profile.save()
     profile.currency = "USD"
     with pytest.raises(ValidationError, match="Currency cannot change"):
         profile.save()
@@ -358,6 +361,7 @@ def test_installed_catalogs_have_complete_translations():
 
 
 def test_snapshot_labels_and_custom_reference_values_are_preserved():
+    from core.models import GovernanceSettings
     from governance.models import ReferenceValue
     from governance.snapshot_choices import snapshot_choice_label
 
@@ -367,7 +371,9 @@ def test_snapshot_labels_and_custom_reference_values_are_preserved():
             assert snapshot_choice_label(original["status"], "ContractStatus")
     assert original == {"status": "Andamento normal"}
     field = ReferenceValue(kind="INDICATOR_UNIT", code="CURRENCY", label="R$")
-    assert field.display_label == "BRL"
+    assert field.display_label == "Currency"
+    GovernanceSettings.objects.update(currency="EUR")
+    assert field.display_label == "EUR"
     field.label = "My custom unit"
     assert field.display_label == "My custom unit"
 
