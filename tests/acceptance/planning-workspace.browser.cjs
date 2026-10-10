@@ -112,19 +112,22 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await area('Needs'); await link('Create Campaign');
       await save({title:'Participatory collection',instructions:'Describe the expected benefit',starts_on:data.today,ends_on:data.collectionEnd});
       await page.getByRole('button',{name:'Open Collection',exact:true}).click();
+      // Redirects back to #need-<pk> already open that need (app.js revealDisclosure), so only open it when closed.
+      const need = page.locator('details[id^="need-"]').filter({has:page.locator('summary',{hasText:'NEC-BROWSER'})});
+      const openNeed = async () => { if (!await need.evaluate(el => el.open)) await need.locator('summary').first().click(); };
       await link('New Need');
       await save({code:'NEC-BROWSER',unit:data.unit,category:'SERVICE',title:'Service availability',description:'Reduce outages',justification:'Services essential to the public',expected_outcome:'Higher availability',visibility:'PUBLIC'});
       // A need is linked to an organizational objective before it is sent.
-      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await openNeed();
       await link('Link organizational goal');
       await save({institutional_objective_version:data.oei,rationale:'Contribute to institutional continuity',visibility:'PUBLIC'});
-      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await openNeed();
       await page.getByRole('button',{name:'Send Need',exact:true}).click();
-      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await openNeed();
       await page.getByRole('button',{name:'Accept in Inventory',exact:true}).click();
       await link('Add criterion');await save({code:'VALOR',name:'Public value',description:'Institutional benefit',weight:'100',visibility:'PUBLIC'});
       await page.getByRole('button',{name:'Close Collection',exact:true}).click();
-      await page.locator('summary').filter({hasText:'NEC-BROWSER'}).click();
+      await openNeed();
       await page.locator('[name="score_VALOR"]').fill('5');
       await page.getByRole('button',{name:'Save Score',exact:true}).click();
       await page.getByRole('button',{name:'Consolidate inventory and classification',exact:true}).click();
