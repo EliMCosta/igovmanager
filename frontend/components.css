@@ -1,14 +1,16 @@
 @layer base {
-  body { margin: 0; font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; color: var(--gov-ink); background: var(--gov-bg); }
+  body { margin: 0; font-family: var(--font-sans); font-size: var(--gov-text-md); line-height: var(--gov-leading-normal); color: var(--gov-ink); background: var(--gov-bg); }
   h1 { font-size: var(--gov-text-3xl); line-height: var(--gov-leading-tight); }
   h2 { font-size: var(--gov-text-xl); line-height: var(--gov-leading-snug); }
-  h3 { font-size: var(--gov-text-lg); line-height: 1.4; }
-  h4, h5, h6 { font-size: 1rem; }
-  h1, h2, h3, h4, h5, h6 { font-weight: 600; }
+  h3 { font-size: var(--gov-text-lg); line-height: var(--gov-leading-snug); }
+  h4, h5, h6 { font-size: var(--gov-text-md); }
+  h1, h2, h3, h4, h5, h6 { font-weight: var(--gov-font-semibold); }
   p { margin-bottom: 1rem; }
   a { color: var(--gov-primary); }
   a:hover { text-decoration: underline; }
-  small { font-size: .875rem; }
+  small { font-size: var(--gov-text-sm); }
+  /* Preflight's "bolder" turns strong text inside semibold labels into 900; one bold weight is enough. */
+  b, strong { font-weight: var(--gov-font-bold); }
   hr { margin-block: 1rem; border-color: var(--gov-border); }
   :where(button, summary, select, [role=button]):not(:disabled) { cursor: pointer; }
   :where(input, select, textarea) { min-width: 0; }
@@ -27,7 +29,7 @@
     @apply inline-flex items-center justify-center gap-2 px-3 py-2 text-sm font-semibold;
     border-radius: var(--gov-radius); min-height: var(--gov-control-height); border: 1px solid var(--gov-border); color: var(--gov-ink); background: var(--gov-surface);
     box-shadow: var(--gov-shadow-sm);
-    text-decoration: none; line-height: 1.4;
+    text-decoration: none; line-height: var(--gov-leading-snug);
     transition: background-color var(--gov-dur-fast) var(--gov-ease), border-color var(--gov-dur-fast) var(--gov-ease), box-shadow var(--gov-dur-fast) var(--gov-ease), transform var(--gov-dur-fast) var(--gov-ease);
   }
   .ui-button:hover { background: var(--gov-bg-strong); text-decoration: none; }
@@ -42,7 +44,7 @@
   .ui-button-quiet:hover { background: var(--gov-primary-soft); }
   .ui-button:disabled, .ui-button[aria-disabled=true] { opacity: .6; pointer-events: none; }
   .ui-button-small { padding: .375rem .625rem; }
-  .ui-button-large { padding: .75rem 1.25rem; font-size: 1rem; }
+  .ui-button-large { padding: .75rem 1.25rem; font-size: var(--gov-text-md); }
   .ui-button-icon { width: 2.5rem; min-width: 2.5rem; padding: .5rem; }
   .ui-button-group { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
   .ui-input, .ui-select {
@@ -74,8 +76,8 @@
   .ui-hint { font-size: var(--gov-text-sm); color: var(--gov-muted); margin-top: var(--gov-space-2); overflow-wrap: anywhere; }
   .ui-error { color: var(--gov-danger); font-size: var(--gov-text-sm); font-weight: var(--gov-font-medium); margin-top: var(--gov-space-2); }
   [aria-invalid=true], .is-invalid { border-color: var(--gov-danger); }
-  .ui-table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
-  .ui-table th { text-align: start; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--gov-muted); background: var(--gov-bg); }
+  .ui-table { width: 100%; border-collapse: collapse; font-size: var(--gov-text-sm); font-variant-numeric: tabular-nums; }
+  .ui-table th { text-align: start; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); text-transform: uppercase; letter-spacing: var(--gov-tracking-wide); color: var(--gov-muted); background: var(--gov-bg); }
   .ui-table :is(th, td) { padding: var(--gov-table-cell-padding-block) var(--gov-table-cell-padding-inline); border-bottom: 1px solid var(--gov-border); vertical-align: middle; }
   /* A table whose only row is its empty message needs no column headers. */
   .ui-table:has(> tbody > tr:only-child > td[colspan]:only-child) > thead { display: none; }
@@ -83,7 +85,7 @@
   .ui-table-bordered :is(th, td) { border: 1px solid var(--gov-border); }
   .ui-table-compact :is(th, td) { padding: .5rem .625rem; }
   .ui-table-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; }
-  .ui-badge { display: inline-flex; align-items: center; padding: .125rem .5rem; border-radius: .375rem; font-size: .75rem; font-weight: 600; letter-spacing: .01em; line-height: 1.5; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
+  .ui-badge { display: inline-flex; align-items: center; padding: .125rem .5rem; border-radius: .375rem; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); letter-spacing: normal; line-height: var(--gov-leading-normal); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
   .ui-tone-primary { color: var(--gov-primary); background: var(--gov-primary-soft); }
   .ui-tone-info, .ui-alert-info { color: var(--gov-info); background: var(--gov-info-soft); }
   .ui-tone-success, .ui-alert-success { color: var(--gov-success); background: var(--gov-success-soft); }
@@ -95,7 +97,7 @@
   .ui-dismiss { position: absolute; inset-block-start: .5rem; inset-inline-end: .5rem; }
   .ui-tabs { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border-bottom: 1px solid var(--gov-border); list-style: none; padding: 0; }
   .ui-tab { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .25rem; color: var(--gov-muted); border-bottom: 2px solid transparent; }
-  .ui-tab.active, .ui-tab[aria-current] { color: var(--gov-primary); font-weight: 600; border-bottom-color: var(--gov-primary); }
+  .ui-tab.active, .ui-tab[aria-current] { color: var(--gov-primary); font-weight: var(--gov-font-semibold); border-bottom-color: var(--gov-primary); }
   .ui-list { list-style: none; padding: 0; }
   .ui-list-item { display: block; padding: .75rem 0; border-bottom: 1px solid var(--gov-border); }
 
@@ -107,7 +109,7 @@
   .ui-menu-item:hover, .ui-menu-item:focus-visible { background: var(--gov-bg-strong); text-decoration: none; }
   .ui-menu-item .ui-button { width: 100%; }
   .ui-menu-divider { margin: .375rem 0; }
-  .ui-tooltip { position: fixed; inset: auto; margin: 0; max-width: min(22rem, calc(100vw - 1rem)); padding: .5rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); color: var(--gov-ink); background: var(--gov-surface-raised); box-shadow: var(--gov-shadow); font-size: .875rem; }
+  .ui-tooltip { position: fixed; inset: auto; margin: 0; max-width: min(22rem, calc(100vw - 1rem)); padding: .5rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); color: var(--gov-ink); background: var(--gov-surface-raised); box-shadow: var(--gov-shadow); font-size: var(--gov-text-sm); }
   .ui-progress { height: .5rem; overflow: hidden; border-radius: 999px; background: var(--gov-bg-strong); }
   .ui-progress-bar { height: 100%; border-radius: inherit; background: var(--gov-primary-solid); transition: width var(--gov-dur) var(--gov-ease); }
   @media (max-width: 1023.98px), (pointer: coarse) {
@@ -201,7 +203,7 @@
   .ui-chip {
     display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .375rem .25rem .75rem;
     border: 1px solid var(--gov-border); border-radius: 999px; background: var(--gov-surface);
-    font-size: var(--gov-text-sm); color: var(--gov-ink-soft); line-height: 1.4;
+    font-size: var(--gov-text-sm); color: var(--gov-ink-soft); line-height: var(--gov-leading-snug);
   }
   .ui-chip strong { font-weight: var(--gov-font-semibold); color: var(--gov-ink); }
   .ui-chip button, .ui-chip .ui-chip-remove { display: inline-flex; align-items: center; justify-content: center; width: 1.375rem; height: 1.375rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--gov-muted); cursor: pointer; }
@@ -217,8 +219,8 @@
   /* Page header */
   .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1.5rem; margin-bottom: 1.5rem; }
   .page-header-main { flex: 1 1 22rem; min-width: 0; }
-  .page-header-eyebrow { display: block; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); text-transform: uppercase; letter-spacing: .06em; color: var(--gov-muted); margin-bottom: .25rem; }
-  .page-header h1 { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.25; letter-spacing: -.025em; color: var(--gov-ink); }
+  .page-header-eyebrow { display: block; font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); text-transform: uppercase; letter-spacing: var(--gov-tracking-wide); color: var(--gov-muted); margin-bottom: .25rem; }
+  .page-header h1 { margin: 0; font-size: var(--gov-text-title); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-snug); letter-spacing: var(--gov-tracking-tight); color: var(--gov-ink); }
   .page-header-description { margin: .375rem 0 0; color: var(--gov-muted); max-width: 60rem; }
   .page-header-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-inline-start: auto; }
 

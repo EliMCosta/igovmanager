@@ -120,13 +120,20 @@
   --gov-text-lg: 1.125rem;
   --gov-text-xl: 1.375rem;
   --gov-text-2xl: 1.625rem;
+  --gov-text-title: 1.75rem;
   --gov-text-3xl: 1.875rem;
+  --gov-text-display: 3.25rem;
+  --gov-leading-none: 1;
   --gov-leading-tight: 1.2;
   --gov-leading-snug: 1.3;
   --gov-leading-normal: 1.5;
+  --gov-leading-relaxed: 1.65;
   --gov-font-regular: 400;
   --gov-font-medium: 500;
   --gov-font-semibold: 600;
+  --gov-font-bold: 700;
+  --gov-tracking-tight: -.025em;
+  --gov-tracking-wide: .06em;
 
   /* Radii */
   --gov-radius-sm: .375rem;
@@ -213,10 +220,10 @@
   --gov-violet-solid: var(--gov-violet-500);
   --gov-focus-ring: 0 0 0 3px color-mix(in srgb, var(--gov-primary-solid) 18%, transparent);
   --dashboard-success: var(--gov-success-solid);
-  --dashboard-warning: #d69722;
+  --dashboard-warning: var(--gov-warning-400);
   --dashboard-danger: var(--gov-danger-solid);
-  --dashboard-info: #3685d4;
-  --dashboard-neutral: #7e8da6;
+  --dashboard-info: var(--gov-primary-500);
+  --dashboard-neutral: var(--gov-neutral-400);
 }
 
 /* Compact density: tighter controls and rows */
