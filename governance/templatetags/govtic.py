@@ -45,10 +45,12 @@ def feature_workflows(context):
             for destination in row.get("destinations", [])
         )
     ]
-    if workflows and current_availability().route_enabled("management:process-monitoring-detail"):
-        readable = readable_processes(request.user)
-        for workflow in workflows:
-            workflow["monitor"] = workflow["key"] in readable
+    if workflows and request.user.is_authenticated:
+        availability = getattr(request, "module_availability", None) or current_availability()
+        if availability.route_enabled("management:process-monitoring-detail"):
+            readable = readable_processes(request.user)
+            for workflow in workflows:
+                workflow["monitor"] = workflow["key"] in readable
     return {"feature_workflows": workflows, "request": request}
 
 
