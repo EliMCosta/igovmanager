@@ -725,6 +725,19 @@ FIELD_DESCRIPTIONS = {
 }
 
 
+def _limit_people(form, capability, **actions):
+    """Offer only people who can act on the record (not readers or auditors), plus its current ones.
+
+    ponytail: any unit, since the unit is picked in the same form; the services still check the unit.
+    """
+    from work.permissions import eligible_users
+
+    for name, action in actions.items():
+        form.fields[name].queryset = eligible_users(
+            None, capability=capability, action=action, include=[getattr(form.instance, f"{name}_id", None)]
+        )
+
+
 class StyledModelForm(forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
@@ -2827,6 +2840,10 @@ class PerformanceIndicatorForm(StyledModelForm):
     )
     field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _limit_people(self, CapabilityCode.INDICATORS_MANAGE, owner="update")
+
     class Meta:
         model = PerformanceIndicator
         fields = [
@@ -2991,6 +3008,7 @@ class ChangeAssessmentForm(StyledModelForm):
         self.fields["change_type"].required = False
         self.fields["planned_start"].input_formats = ["%Y-%m-%dT%H:%M"]
         self.fields["planned_end"].input_formats = ["%Y-%m-%dT%H:%M"]
+        _limit_people(self, CapabilityCode.CHANGES_MANAGE, owner="update", requester="create")
 
 
 class ContinuityPlanForm(StyledModelForm):
@@ -3060,8 +3078,16 @@ class ContinuityPlanForm(StyledModelForm):
             "next_review": forms.DateInput(attrs={"type": "date"}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _limit_people(self, CapabilityCode.CONTINUITY_MANAGE, owner="update")
+
 
 class ContinuityExerciseForm(StyledModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _limit_people(self, CapabilityCode.CONTINUITY_MANAGE, led_by="update")
+
     class Meta:
         model = ContinuityExercise
         fields = ["exercise_type", "scheduled_for", "led_by"]

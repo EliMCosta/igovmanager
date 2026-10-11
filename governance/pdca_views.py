@@ -127,6 +127,18 @@ class ImprovementForm(StyledModelForm):
         model = m.PlanningImprovement
         fields = ["description", "owner", "due_date", "task"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from work.permissions import eligible_users
+
+        # The owner works the improvement's task in the action's unit.
+        self.fields["owner"].queryset = eligible_users(
+            {self.instance.review.action.execution_unit_id} - {None},
+            capability=CapabilityCode.TASKS_MANAGE,
+            action="execute",
+            include=[self.instance.owner_id],
+        )
+
 
 class VerificationForm(forms.Form):
     verification = forms.CharField(label=gettext_lazy("Checking the result"), widget=forms.Textarea)

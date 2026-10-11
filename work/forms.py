@@ -229,6 +229,7 @@ class ProjectForm(StyledModelForm):
         self.fields["manager"].queryset = eligible_users(
             {self.instance.unit_id} if editing else self.fields["unit"].queryset.values("pk"),
             capability=CapabilityCode.PROJECTS_MANAGE,
+            action="update",
             include=[self.instance.manager_id],
         )
         self.fields["manager"].label_from_instance = picker_label
