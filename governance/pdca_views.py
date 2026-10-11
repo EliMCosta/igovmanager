@@ -245,13 +245,13 @@ def _labelled_evidence(evidence):
             "assessments": [
                 {
                     **item,
-                    "state_label": states.get(item["state"], item["state"]),
-                    "result_label": results.get(item["result"], item["result"]),
+                    "state_label": states.get(item.get("state"), item.get("state")),
+                    "result_label": results.get(item.get("result"), item.get("result")),
                 }
                 for item in row.get("assessments", [])
             ],
             "exercises": [
-                {**item, "outcome_label": outcomes.get(item["outcome"], item["outcome"])}
+                {**item, "outcome_label": outcomes.get(item.get("outcome"), item.get("outcome"))}
                 for item in row.get("exercises", [])
             ],
         }

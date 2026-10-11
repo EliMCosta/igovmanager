@@ -4,8 +4,9 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Budget and finance" %}</span>
     <h1 id="finance-projection-heading">
-      {% if basis == 'cash' %}{% translate "Projected cash flow" %}{% else %}{% translate "Projected accrual budget" %}{% endif %}
+      {% if basis == 'cash' %}{% translate "Cash flow" %}{% else %}{% translate "Accrual projection" %}{% endif %}
     </h1>
     <p class="page-header-description">
       {% if basis == 'cash' %}{% blocktranslate with days=payment_term %}Expenses in the month the payment leaves: actual payments in past months; recognized obligations awaiting payment and forecast accruals {{ days }} days after recognition in the coming months.{% endblocktranslate %}{% else %}{% translate "Expenses in the month the service or goods are delivered: recognized obligations by accrual month, otherwise the contract's monthly rate or its adjusted month, and procurements in progress from their expected start." %}{% endif %}

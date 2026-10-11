@@ -55789,3 +55789,7 @@ msgid ""
 msgstr ""
 "Un lanzamiento agrupa versiones aprobadas y planifica su despliegue por "
 "entorno y público. Cree uno con Nuevo lanzamiento."
+
+msgctxt "release record"
+msgid "Release notes"
+msgstr "Notas del lanzamiento"

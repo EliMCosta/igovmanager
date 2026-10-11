@@ -1847,6 +1847,9 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
     ):
         if isinstance(node := freeze_text(value), dict):
             snapshot[f"{key}_i18n"] = node
+        else:
+            # A plain value replaces the recipe the previous sync may have left in the snapshot.
+            snapshot.pop(f"{key}_i18n", None)
     defaults = {
         "title": title,
         "description": description,

@@ -396,7 +396,7 @@ class Release(ValidatedRecord):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Owner")
     )
     justification = models.TextField(gettext_lazy("Reason"))
-    notes = models.TextField(gettext_lazy("Release notes"), blank=True)
+    notes = models.TextField(pgettext_lazy("release record", "Release notes"), blank=True)
     acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"))
     communication = models.TextField(gettext_lazy("Communication plan"))
     deployment_plan = models.TextField(gettext_lazy("Implementation plan"))

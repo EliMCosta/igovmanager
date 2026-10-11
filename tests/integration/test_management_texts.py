@@ -30,14 +30,27 @@ def test_releases_read_as_versions_and_deployments_once_in_portuguese(client, un
     assert "Orçamento e finanças" in html
 
 
-@pytest.mark.parametrize(
-    "route",
-    ["finance", "change-list", "continuity-list", "supplier-evaluation-list", "topology"],
-)
+@pytest.mark.parametrize("route", ["change-list", "continuity-list", "supplier-evaluation-list", "topology"])
 def test_management_pages_name_their_menu_in_the_eyebrow(client, unit, user_factory, route):
     client.force_login(_manager(user_factory, unit))
     html = client.get(reverse(f"management:{route}")).content.decode()
     assert '<span class="page-header-eyebrow">Management</span>' in html
+
+
+def test_finance_tabs_name_the_menu_in_the_eyebrow_and_the_tab_in_the_heading(client, unit, user_factory):
+    client.force_login(_manager(user_factory, unit))
+    for route, heading in (
+        ("finance", "Overview"),
+        ("finance-appropriation-list", "Appropriations"),
+        ("finance-entry-list", "Financial entries"),
+        ("finance-accrual", "Accrual projection"),
+        ("finance-cash", "Cash flow"),
+        ("finance-carryover", "Carried-over commitments"),
+    ):
+        html = client.get(reverse(f"management:{route}")).content.decode()
+        header = html[html.index('class="page-header-main"') :].split("</h1>")[0]
+        assert '<span class="page-header-eyebrow">Budget and finance</span>' in header, route
+        assert header.rstrip().endswith(heading), route
 
 
 def test_feature_workflows_follow_the_page_header(client, unit, user_factory):
@@ -92,3 +105,55 @@ def test_source_task_description_and_status_render_per_reader(unit, user_factory
         assert upsert_source_task(spec)[1] == "unchanged"
         assert task.display_description == "Registrar deliberação"
         assert task.source_state == "Aguardando Ana"
+
+
+def test_a_plain_source_status_replaces_the_previous_recipe(unit, user_factory):
+    from work.adapters import SourceTaskSpec
+    from work.services import upsert_source_task
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+
+    def spec(state):
+        return SourceTaskSpec(
+            source_type="governance",
+            source_object_id="texts-state",
+            responsibility_key="review",
+            title="PLAN-02 · Plan",
+            description=gettext_lazy("Register deliberation"),
+            unit_id=str(unit.pk),
+            assignee_id=user.pk,
+            domain="planejamento",
+            snapshot={"domain_key": "planejamento", "state": state},
+        )
+
+    task, _ = upsert_source_task(spec(format_lazy(gettext_lazy("Waiting for {value0}"), value0="Ana")))
+    task, outcome = upsert_source_task(spec("Returned"))
+    assert outcome == "updated" and "state_i18n" not in task.source_snapshot
+    with translation.override("pt-br"):
+        assert task.source_state == "Devolvida"
+
+
+def test_pdca_evidence_labels_and_single_month_periods():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from governance.management_views.planning import _period_label
+    from governance.pdca_views import _labelled_evidence
+
+    rows = _labelled_evidence(
+        [
+            {
+                "assessments": [{"state": "APROVADA", "result": "NAO_CONFORME"}, {}],
+                "exercises": [{"outcome": "PLANNED"}],
+            }
+        ]
+    )
+    assert [str(rows[0]["assessments"][0][key]) for key in ("state_label", "result_label")] == [
+        "Approved",
+        "Not conforming",
+    ]
+    assert rows[0]["assessments"][1]["state_label"] is None
+    assert str(rows[0]["exercises"][0]["outcome_label"]) == "Planned"
+    month = SimpleNamespace(period_start=date(2026, 9, 1), period_end=date(2026, 9, 30))
+    quarter = SimpleNamespace(period_start=date(2026, 7, 1), period_end=date(2026, 9, 30))
+    assert (_period_label(month), _period_label(quarter)) == ("09/2026", "07/2026–09/2026")

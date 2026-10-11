@@ -2524,11 +2524,11 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                     "%(value)s%%. Confirm or explain the difference."
                 ) % {"value": computed}
             if evidence:
-                # A hint, not a prefill: a stored report would keep the drafter's language.
-                form.fields["narrative"].help_text = (
+                # The drafter's own editable text, so it is written in their language.
+                form.initial["narrative"] = (
                     gettext("Delivery evidence for review:")
-                    + " "
-                    + "; ".join(
+                    + "\n"
+                    + "\n".join(
                         f"{row['project'].code}: {row['project'].get_status_display()} · {row['progress']}%"
                         for row in evidence
                     )
