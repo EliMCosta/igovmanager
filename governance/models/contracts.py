@@ -1307,7 +1307,11 @@ class FinancialEntry(TimeStampedUUIDModel):
                         else gettext("The payment exceeds what this expense has recognized.")
                     )
                     + " "
-                    + gettext("Available: {value0}.").format(value0=format_money(max(balance, Decimal("0"))))
+                    + (
+                        gettext("Recognized and not yet paid: {value0}.")
+                        if preceding == FinancialEntryType.SETTLEMENT
+                        else gettext("Available: {value0}.")
+                    ).format(value0=format_money(max(balance, Decimal("0"))))
                 }
             )
 

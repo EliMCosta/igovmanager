@@ -983,5 +983,5 @@ def test_payment_above_recognized_states_the_available_balance(unit):
     contract = _contract(unit, number="FIN-PAY")
     financial_entry(contract, "COMMITMENT", "100", "NE-1")
     financial_entry(contract, "SETTLEMENT", "60", "NL-1", accrual_period=TODAY.replace(day=1))
-    with pytest.raises(ValidationError, match="Available"):
+    with pytest.raises(ValidationError, match="Recognized and not yet paid"):
         financial_entry(contract, "PAYMENT", "80", "OB-1")

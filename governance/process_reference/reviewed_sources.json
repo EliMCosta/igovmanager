@@ -153,7 +153,7 @@
     "governance/services/process_execution.py#recover": "c73461be0e20a9ba806bd5643afab42612613e26b638aa7bf7dbd7df9f961dcc"
   },
   "financial-ledger": {
-    "governance/models/contracts.py#FinancialEntry": "e213ea5f3904c29360900944ab39376ef309d0ecb5d36b538d47f74bac6efcd1",
+    "governance/models/contracts.py#FinancialEntry": "a51eb807dafab5b17192a05d734c93f1b07d6fb41bd834bff1f90d1a756805a1",
     "governance/services/finance_imports.py#import_entries": "aa9fbd4e96469cc6b6b174d3ff6f42b89e404b390293180214ddffedb62be233"
   },
   "financial-reporting": {

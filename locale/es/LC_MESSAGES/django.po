@@ -55840,3 +55840,7 @@ msgstr "Aceptación funcional"
 
 msgid "Required for automatic delivery. Without an endpoint, check “Manual execution”: people deploy outside the system and confirm the result here."
 msgstr "Obligatorio para la entrega automática. Sin endpoint, marque “Ejecución manual”: las personas implantan fuera del sistema y confirman el resultado aquí."
+
+#, python-brace-format
+msgid "Recognized and not yet paid: {value0}."
+msgstr "Saldo liquidado aún no pagado: {value0}."
