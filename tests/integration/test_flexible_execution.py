@@ -198,6 +198,9 @@ def test_relinking_a_drifted_task_refreshes_its_scope(linked_task, client):
     assert link.scope_snapshot["title"] == "Standalone, renamed"
     assert "Confirm link" not in client.get(url).content.decode()
     assert transition_task(actor=actor, task=task, action="start").planning_started_at
+    # A closed task's drifted link cannot be confirmed again: it keeps only "Unlink".
+    Task.objects.filter(pk=task.pk).update(title="Renamed again", status="DONE")
+    assert "Confirm link" not in client.get(url).content.decode()
 
 
 def test_link_does_not_grant_access_or_allow_project_conversion(

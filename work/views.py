@@ -1780,7 +1780,12 @@ def planning_action_projects(request, pk):
         "create",
     )
     execution = execution_summary(request.user, action)
-    drifted = drifted_task_ids(action, [item["id"] for item in execution["tasks"]]) if editable else set()
+    # Only rows the link would accept (open, in scope) can be re-confirmed; the rest keep "Unlink".
+    drifted = (
+        drifted_task_ids(action, eligible_targets(request.user, action, "tasks").values("pk"))
+        if editable
+        else set()
+    )
     for item in execution["tasks"]:
         item["status_label"] = TaskStatus(item["status"]).label
         item["drifted"] = item["id"] in drifted

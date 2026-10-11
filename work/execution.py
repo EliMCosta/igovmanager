@@ -315,11 +315,11 @@ def mark_awaiting_project(tasks):
     """Set ``awaiting_project`` on open tasks of projects not started yet (or active but whose plan
     action window has not opened), so lists show why they wait.
 
-    ``from`` is the latest planned start of the project and its plan actions while it is still
-    ahead; until the project is activated its tasks cannot start anyway.
+    For a planned project ``from`` is the latest planned start of the project and its plan actions
+    while it is still ahead; until the project is activated its tasks cannot start anyway. An active
+    project waits only while none of its actions' windows is open (one open window lets the start
+    gate pass), until the earliest one ahead.
     """
-    from django.db.models import Max
-
     from .models import PlanningActionProjectLink, ProjectStatus
 
     waiting = [
@@ -329,21 +329,20 @@ def mark_awaiting_project(tasks):
         and not task.is_terminal
         and task.project.status in {ProjectStatus.PLANNED, ProjectStatus.ACTIVE}
     ]
-    starts = dict(
-        PlanningActionProjectLink.objects.filter(project_id__in={task.project_id for task in waiting})
-        .values("project_id")
-        .annotate(start=Max("action__planned_start"))
-        .values_list("project_id", "start")
-    )
+    windows = {}
+    for project_id, start, end in PlanningActionProjectLink.objects.filter(
+        project_id__in={task.project_id for task in waiting}
+    ).values_list("project_id", "action__planned_start", "action__planned_end"):
+        windows.setdefault(project_id, []).append((start, end))
     today = timezone.localdate()
     for task in waiting:
+        spans = windows.get(task.project_id, [])
         if task.project.status == ProjectStatus.ACTIVE:
-            # An active project still waits while its plan action's window has not opened.
-            start = starts.get(task.project_id)
-            if start and start > today:
-                task.awaiting_project = {"from": start}
+            ahead = [start for start, _end in spans if start and start > today]
+            if ahead and not any(start and end and start <= today <= end for start, end in spans):
+                task.awaiting_project = {"from": min(ahead)}
             continue
-        start = max(filter(None, [task.project.planned_start, starts.get(task.project_id)]))
+        start = max(filter(None, [task.project.planned_start, *(start for start, _end in spans)]))
         task.awaiting_project = {"from": start if start > today else None}
 
 

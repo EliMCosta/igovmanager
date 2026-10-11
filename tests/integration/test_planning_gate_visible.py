@@ -189,3 +189,16 @@ def test_project_task_waiting_for_its_action_window_says_when_and_who(client, us
     # Active, but the plan action's window has not opened yet: the tasks still wait.
     project.__class__.objects.filter(pk=project.pk).update(status="ACTIVE")
     assert badge in client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+
+    # Another linked action whose window is open lets the start gate pass: no badge.
+    from work.models import PlanningActionProjectLink
+
+    seed = create_task(actor=manager, title="Seed", assignee=manager, unit=project.unit)
+    plan_execution(task=seed)
+    PlanningActionProjectLink.objects.create(
+        action=seed.planning_action_links.get().action, project=project, created_by=manager
+    )
+    assert (
+        "Waiting for the project"
+        not in client.get(reverse("management:task-detail", args=[task.pk])).content.decode()
+    )
