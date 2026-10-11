@@ -2886,12 +2886,14 @@ class IndicatorMeasurementForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        try:
-            validate_measurement_period(
-                self.indicator, cleaned.get("period_start"), cleaned.get("period_end")
-            )
-        except forms.ValidationError as exc:
-            self.add_error(None, exc)
+        # Only a typed period is checked: prepared, observation-backed and older drafts keep theirs on edit.
+        if self.instance._state.adding or {"period_start", "period_end"} & set(self.changed_data):
+            try:
+                validate_measurement_period(
+                    self.indicator, cleaned.get("period_start"), cleaned.get("period_end")
+                )
+            except forms.ValidationError as exc:
+                self.add_error(None, exc)
         return cleaned
 
     class Meta:

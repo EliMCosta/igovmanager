@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Role
+from governance.execution_models import MeasurementComputation
 from governance.models import (
     ContinuityExercise,
     ContinuityPlan,
@@ -35,6 +36,9 @@ from governance.services.oversight import (
 from tests.support.client import refused_post
 from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution
+from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
+
+OPEN = [status for status in TaskStatus.values if status not in TERMINAL_TASK_STATUSES]
 
 pytestmark = pytest.mark.django_db
 
@@ -99,6 +103,15 @@ def test_result_in_attention_asks_for_an_improvement_until_one_is_open(client, u
     # The prefilled form carries the indicator.
     form = client.get(detail.context["improvement_url"]).context["form"]
     assert str(form["indicator"].value()) == str(indicator.pk)
+    data = {name: form[name].value() for name in form.fields if form[name].value() not in (None, "")}
+    data.update(expected_result="Back to target.", due_date=timezone.localdate() + timedelta(days=30))
+    assert (
+        client.post(reverse("management:service-management-create", args=["improvements"]), data).status_code
+        == 302
+    )
+    created = ServiceImprovement.objects.get()
+    assert created.indicator == indicator
+    created.delete()
 
     improvement = ServiceImprovement.objects.create(
         source_key="manual:test",
@@ -114,6 +127,9 @@ def test_result_in_attention_asks_for_an_improvement_until_one_is_open(client, u
     assert detail.context["next_action"]["action"] == "Record the next measurement"
     assert detail.context["next_action"]["pending"] == ["Improvement in progress: Raise availability"]
     assert detail.context["improvements"] == [improvement]
+    ServiceImprovement.objects.filter(pk=improvement.pk).update(effective=True)
+    verified = client.get(reverse("management:indicator-detail", args=[indicator.pk])).context["next_action"]
+    assert (verified["action"], verified["pending"]) == ("Record the next measurement", [])
     html = detail.content.decode()
     assert reverse("management:planning-value-refer", args=["improvement", improvement.pk]) in html
     # Thresholds read as the target does, with the unit.
@@ -191,6 +207,8 @@ def test_author_discards_a_draft_measurement_and_others_cannot(client, unit, use
     )
     url = reverse("management:measurement-delete", args=[draft.pk])
 
+    assert Task.objects.filter(source_object_id=str(draft.pk), assignee=owner, status__in=OPEN).exists()
+
     client.force_login(other)
     assert refused_post(client.post(url))
     client.force_login(owner)
@@ -199,6 +217,75 @@ def test_author_discards_a_draft_measurement_and_others_cannot(client, unit, use
     client.post(url)
 
     assert not IndicatorMeasurement.objects.filter(pk=draft.pk).exists()
+    # The author's "submit the measurement" task closes with it.
+    assert not Task.objects.filter(source_object_id=str(draft.pk), status__in=OPEN).exists()
+
+    # The API deletes through the same rule.
+    api_draft = IndicatorMeasurement.objects.create(
+        indicator=indicator, period_start=start, period_end=end, actual_value=Decimal("90"), measured_by=owner
+    )
+    assert client.delete(f"/api/v1/management/measurements/{api_draft.pk}/").status_code == 204
+    assert not IndicatorMeasurement.objects.filter(pk=api_draft.pk).exists()
+
+    # A draft other records rely on is corrected, not deleted.
+    prepared = _prepared_draft(indicator, owner)
+    response = client.post(reverse("management:measurement-delete", args=[prepared.pk]), follow=True)
+    assert "Other records use this measurement as evidence; correct it instead of deleting it." in [
+        str(message) for message in response.context["messages"]
+    ]
+    assert IndicatorMeasurement.objects.filter(pk=prepared.pk).exists()
+
+
+def _prepared_draft(indicator, owner):
+    """A draft prepared from observed executions over a window that is not a calendar month."""
+    end = timezone.localdate() - timedelta(days=70)
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=end - timedelta(days=9),
+        period_end=end,
+        actual_value=Decimal("1"),
+        measured_by=owner,
+    )
+    MeasurementComputation.objects.create(
+        measurement=measurement,
+        process_key="guiding-documents",
+        measure="COMPLETED",
+        formula="count",
+        value=Decimal("1"),
+        denominator=1,
+        digest="0" * 64,
+    )
+    return measurement
+
+
+def test_editing_a_misaligned_draft_keeps_its_period(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    indicator = _indicator(unit, owner)
+    plan_execution(indicator=indicator)
+    draft = _prepared_draft(indicator, owner)
+    client.force_login(owner)
+    url = reverse("management:measurement-edit", args=[indicator.pk, draft.pk])
+    form = client.get(url).context["form"]
+    data = {name: form[name].value() for name in form.fields if form[name].value() is not None}
+    data["notes"] = "Checked against the execution log."
+
+    assert client.post(url, data).status_code == 302
+    patched = client.patch(
+        f"/api/v1/management/measurements/{draft.pk}/",
+        {"notes": "Checked again."},
+        content_type="application/json",
+    )
+
+    assert patched.status_code == 200, patched.content
+    draft.refresh_from_db()
+    assert (draft.notes, draft.period_end - draft.period_start) == ("Checked again.", timedelta(days=9))
+    # Changing the period is checked as a new one.
+    moved = client.patch(
+        f"/api/v1/management/measurements/{draft.pk}/",
+        {"period_end": (draft.period_end + timedelta(days=1)).isoformat()},
+        content_type="application/json",
+    )
+    assert moved.status_code == 400
 
 
 def test_correction_form_shows_the_return_reason(client, unit, user_factory):

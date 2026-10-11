@@ -930,6 +930,8 @@ def prepare_measurement(indicator, actor, period_start: date, period_end: date) 
         for role in instrumentation.roles
     ):
         raise PermissionDenied(gettext("You cannot read the executions this measurement is based on."))
+    # ponytail: no validate_measurement_period here; the window is whatever executions were observed
+    # in and the computation records it. Align it to the periodicity if prepared windows must match it.
     if period_end < period_start or period_end >= timezone.localdate():
         raise ValidationError(gettext("Choose a closed period that ended before today."))
     if IndicatorMeasurement.objects.filter(

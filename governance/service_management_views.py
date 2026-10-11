@@ -141,7 +141,15 @@ def edit(request, kind, pk=None):
     }
     form_class = forms.modelform_factory(model, form=StyledModelForm, fields=field_names, widgets=widgets)
     # A source record (an indicator in attention...) opens the form prefilled; scoping below still applies.
-    initial = {} if obj else {name: request.GET[name] for name in field_names if name in request.GET}
+    initial = (
+        {}
+        if obj
+        else {
+            f.name: request.GET[f.name]
+            for f in model._meta.fields
+            if f.name in field_names and f.name in request.GET
+        }
+    )
     form = form_class(request.POST or None, instance=obj, initial=initial)
     for field in form.fields.values():
         field.label = _(str(field.label))
@@ -149,6 +157,15 @@ def edit(request, kind, pk=None):
             field.queryset = related_queryset(request.user, field.queryset.model)
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
+    # Prefill only records the user may pick here, or the form would refuse its own defaults.
+    for name, value in initial.items():
+        queryset = getattr(form.fields[name], "queryset", None)
+        try:
+            allowed = queryset is None or queryset.filter(pk=value).exists()
+        except (ValidationError, ValueError):
+            allowed = False
+        if not allowed:
+            form.initial.pop(name)
     if request.method == "POST" and form.is_valid():
         data = {
             name: [str(v.pk) for v in value]

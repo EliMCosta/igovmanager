@@ -2779,14 +2779,18 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(gettext("The indicator is out of its scope."))
         data = serializer.validated_data
         instance = serializer.instance
-        try:
-            validate_measurement_period(
-                indicator,
-                data.get("period_start", getattr(instance, "period_start", None)),
-                data.get("period_end", getattr(instance, "period_end", None)),
-            )
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.message_dict) from exc
+        # Only a new or changed period is checked: a PATCH of the notes keeps a prepared draft's period.
+        if instance is None or any(
+            name in data and data[name] != getattr(instance, name) for name in ("period_start", "period_end")
+        ):
+            try:
+                validate_measurement_period(
+                    indicator,
+                    data.get("period_start", getattr(instance, "period_start", None)),
+                    data.get("period_end", getattr(instance, "period_end", None)),
+                )
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.message_dict) from exc
 
     def perform_create(self, serializer):
         self._check_indicator(serializer)

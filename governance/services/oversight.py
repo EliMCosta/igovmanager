@@ -678,7 +678,8 @@ def indicator_next_action(
                     )
                     issue.linked = True
                     pending.append(issue)
-            if not pending:
+            # Verified effective improvements answered the result: measure again.
+            if not pending and not (improvements and all(item.effective is True for item in improvements)):
                 return {
                     "action": gettext("Last result: %(result)s — open an improvement to address it")
                     % {"result": latest.result_label},
@@ -755,7 +756,7 @@ def continuity_review_reason(plan: ContinuityPlan) -> str:
     if exercise is not None:
         return gettext("The exercise of %(date)s had a %(outcome)s result.") % {
             "date": format_date(exercise.occurred_on),
-            "outcome": exercise.get_outcome_display(),
+            "outcome": localized_choice_label(exercise, "outcome", lower=True),
         }
     fields = [
         str(plan._meta.get_field(name).verbose_name)
