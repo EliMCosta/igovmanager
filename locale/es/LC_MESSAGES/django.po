@@ -55793,3 +55793,38 @@ msgstr ""
 msgctxt "release record"
 msgid "Release notes"
 msgstr "Notas del lanzamiento"
+
+msgid "Automatic delivery requires an uploaded, verified artifact."
+msgstr "La entrega automática requiere un artefacto cargado y verificado."
+
+#, python-format
+msgid "There is operational conflict with another release stage: %(item)s, window %(start)s – %(end)s."
+msgstr "Hay un conflicto operativo con otra etapa de lanzamiento: %(item)s, ventana de %(start)s a %(end)s."
+
+#, python-format
+msgid "There is operational conflict with a change: %(item)s, window %(start)s – %(end)s."
+msgstr "Hay un conflicto operativo con un cambio: %(item)s, ventana de %(start)s a %(end)s."
+
+#, python-brace-format
+msgid "Approve release: {value0}"
+msgstr "Aprobar lanzamiento: {value0}"
+
+#, python-format
+msgid "%(owner)s cannot approve this release: its owner needs permission to approve and run releases in its unit. Edit the release and choose as owner someone who can: %(names)s."
+msgstr "%(owner)s no puede aprobar este lanzamiento: su responsable necesita permiso para aprobar y ejecutar lanzamientos en la unidad. Edite el lanzamiento y elija como responsable a alguien que pueda: %(names)s."
+
+#, python-format
+msgid "%(owner)s cannot approve this release, and nobody in its unit may approve and run releases: ask the access administrator to grant that permission."
+msgstr "%(owner)s no puede aprobar este lanzamiento y nadie en la unidad puede aprobar y ejecutar lanzamientos: solicite a la administración de accesos que conceda ese permiso."
+
+msgid "Plan items and stages"
+msgstr "Planificar elementos y etapas"
+
+msgid "Run and accept stages"
+msgstr "Ejecutar y aceptar etapas"
+
+msgid "Approve the release"
+msgstr "Aprobar el lanzamiento"
+
+msgid "The owner approves and closes the release: choose someone allowed to approve and run releases in the unit."
+msgstr "El responsable aprueba y cierra el lanzamiento: elija a alguien con permiso para aprobar y ejecutar lanzamientos en la unidad."

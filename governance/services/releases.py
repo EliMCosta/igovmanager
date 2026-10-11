@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.audit import json_value
 from core.issues import Issue
+from core.localization import format_date
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability, scope_queryset
 from core.review import notify, record_transition
@@ -561,7 +562,8 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
 
         for version in versions:
             try:
-                check_artifact(version, actor=actor, automatic=True)
+                # People deploy for a manual executor: a link is enough, as the version approval accepted.
+                check_artifact(version, actor=actor, automatic=not stage.executor.manual)
             except ArtifactIntegrityError:
                 raise
             except ValidationError as exc:
@@ -635,8 +637,14 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
                 url = reverse("management:release-record", args=["stages", other.pk])
             errors.append(
                 Issue(
-                    gettext("There is operational conflict with another release stage: %(item)s.")
-                    % {"item": str(other)},
+                    gettext(
+                        "There is operational conflict with another release stage: %(item)s, window %(start)s – %(end)s."
+                    )
+                    % {
+                        "item": str(other),
+                        "start": format_date(other.planned_start),
+                        "end": format_date(other.planned_end),
+                    },
                     url=url,
                 )
             )
@@ -655,7 +663,14 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
                 url = reverse("management:change-detail", args=[change.pk])
             errors.append(
                 Issue(
-                    gettext("There is operational conflict with a change: %(item)s.") % {"item": str(change)},
+                    gettext(
+                        "There is operational conflict with a change: %(item)s, window %(start)s – %(end)s."
+                    )
+                    % {
+                        "item": str(change),
+                        "start": format_date(change.planned_start),
+                        "end": format_date(change.planned_end),
+                    },
                     url=url,
                 )
             )
@@ -693,6 +708,40 @@ def can_create_change_from_stage(actor, stage):
     )
 
 
+def owner_can_approve(release):
+    """approve_release's rule from the owner's side: they hold release approval and execution in its unit."""
+    owner, unit_id = release.owner, str(release.unit_id or "")
+    return bool(owner and owner.is_active) and all(
+        has_action_capability(owner, capability, action, unit_id=unit_id)
+        for capability, action in ((RELEASE_CAP, "approve"), (EXECUTE_CAP, "execute"))
+    )
+
+
+def awaits_approval(release):
+    return release.state == Release.State.DRAFT and release.stages.filter(required=True).exists()
+
+
+def hand_off_release_approval(release, actor):
+    """A draft release with a mandatory stage waits for its owner: notify them and sync their task."""
+    if not awaits_approval(release) or not owner_can_approve(release):
+        return
+    from django.contrib.auth import get_user_model
+
+    from governance.services.service_management import hand_off
+
+    replans = release.events.filter(action="REPLANNED").count()
+    hand_off(
+        release,
+        get_user_model().objects.filter(pk=release.owner_id),
+        key=f"release-approval:{release.pk}:{replans}",
+        title=format_lazy(gettext_lazy("Approve release: {value0}"), value0=str(release)),
+        message=release.title,
+        link=reverse("management:release-record", args=["releases", release.pk]),
+        actor=actor,
+        also=[actor.pk],
+    )
+
+
 @transaction.atomic
 def approve_release(*, actor, release):
     lock_releases()
@@ -706,7 +755,7 @@ def approve_release(*, actor, release):
     covered = set()
     for stage in release.stages.all():
         if not stage.actual_start:
-            report = readiness(stage, actor=actor)
+            report = readiness(stage, actor=actor, viewer=actor)
             if report["blockers"]:
                 raise ValidationError(report["blockers"])
         covered.update(stage.items.values_list("version_id", flat=True))
@@ -717,6 +766,9 @@ def approve_release(*, actor, release):
     release.state = Release.State.APPROVED
     release.save()
     event(release, actor, "APPROVED")
+    from work.reconciliation import reconcile_after_commit
+
+    reconcile_after_commit({release.owner_id})  # settles the owner's approval task
     return release
 
 

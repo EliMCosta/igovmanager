@@ -16,6 +16,7 @@
 {% include "management/_catalog_version_tabs.html" %}
 
 {% if kind == "documents" %}{% include "management/_catalog_availability.html" %}{% endif %}
+{% if next_action %}{% include "management/_workflow_next_action.html" with steps=next_action.steps %}{% endif %}
 {% if manual_execution %}<p class="panel mb-4">{% translate "Manual execution: deploy outside the system and confirm the result with evidence." %}</p>{% endif %}
 {% if readiness %}
 <section class="panel mb-4">

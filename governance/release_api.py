@@ -488,6 +488,10 @@ class ReleaseResourceViewSet(
         for key, rows in relations.items():
             getattr(instance, key).set(rows)
         serializer.instance = instance
+        if model in {Release, ReleaseStage}:
+            services.hand_off_release_approval(
+                instance if model is Release else instance.release, self.request.user
+            )
 
     def perform_create(self, serializer):
         run(self.save_record, serializer=serializer, creating=True)

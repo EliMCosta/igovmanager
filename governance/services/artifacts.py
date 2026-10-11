@@ -5,6 +5,7 @@ import tempfile
 from functools import wraps
 
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 
 from core.security_events import security_event
 
@@ -13,7 +14,7 @@ def verified_artifact(version, *, actor=None, request=None, automatic=False):
     artifact = version.guiding_revision if version.guiding_revision_id else version
     if not artifact.file:
         if automatic and artifact.url:
-            raise ValidationError("Automatic delivery requires an uploaded, verified artifact.")
+            raise ValidationError(gettext("Automatic delivery requires an uploaded, verified artifact."))
         return None
     expected = artifact.source_sha256 if version.guiding_revision_id else artifact.sha256
     return verified_file(artifact, expected=expected, actor=actor, request=request)

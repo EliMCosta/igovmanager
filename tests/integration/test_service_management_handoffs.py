@@ -303,3 +303,29 @@ def test_an_earlier_submitter_stays_barred_after_someone_else_resubmits(
     client.force_login(s["reviewer"])
     detail = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
     assert "approve" not in dict(detail.context["actions"])
+
+
+def test_planned_release_reaches_its_owner_for_approval(
+    client, release_setup, django_capture_on_commit_callbacks
+):
+    s = release_setup
+    release = s["release"]
+    data = {
+        name: getattr(release, name)
+        for name in ("code", "justification", "acceptance_criteria", "communication", "deployment_plan")
+    }
+    data.update(
+        rollback_plan=release.rollback_plan, unit=str(release.unit_id), owner=s["actor"].pk, title="Edited"
+    )
+    client.force_login(s["reviewer"])
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(reverse("management:release-edit", args=["releases", release.pk]), data)
+    assert Notification.objects.filter(
+        recipient=s["actor"], dedup_key__startswith="release-approval:"
+    ).exists()
+    assert synced(release).get().assignee_id == s["actor"].pk
+    from governance.services.releases import approve_release
+
+    with django_capture_on_commit_callbacks(execute=True):
+        approve_release(actor=s["actor"], release=release)
+    assert synced(release).get().status in TERMINAL_TASK_STATUSES

@@ -1325,6 +1325,33 @@ def _workflow_task_candidates(
                 urgency=1,
             )
 
+    # A planned release waits for its owner's approval (approve_release: owner with approval and execution).
+    from governance.release_models import Release
+    from governance.services.releases import EXECUTE_CAP, RELEASE_CAP
+
+    releases = _scoped(
+        Release.objects.filter(owner=user, state=Release.State.DRAFT, stages__required=True)
+        .distinct()
+        .select_related("unit"),
+        selected_unit,
+        unit_ids,
+    )
+    for item in releases:
+        if not (can(RELEASE_CAP, "approve", item.unit_id) and can(EXECUTE_CAP, "execute", item.unit_id)):
+            continue
+        append(
+            source=item,
+            assignment_field="owner",
+            identity=f"release-approval:{item.pk}",
+            domain="releases",
+            title=format_lazy(gettext_lazy("Approve release: {value0}"), value0=str(item)),
+            unit=item.unit,
+            state=gettext_lazy("Awaiting approval"),
+            url=reverse("management:release-record", args=["releases", item.pk]),
+            group="review",
+            urgency=1,
+        )
+
     improvements = _scoped(
         ServiceImprovement.objects.exclude(effective=True).select_related("unit"), selected_unit, unit_ids
     )

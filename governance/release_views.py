@@ -13,11 +13,13 @@ from django.forms import modelform_factory
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext, pgettext_lazy
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
+from core.issues import Issue
 from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import display_value
 from core.navigation import navigation_read_required
@@ -241,6 +243,11 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
                 _limit_form_units(form, actor, capability, action=action)
         if isinstance(field, forms.DateTimeField):
             field.widget = forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
+        if model is Release and name == "owner":
+            field.help_text = gettext(
+                "The owner approves and closes the release: choose someone allowed to approve and run "
+                "releases in the unit."
+            )
         if name == "secret":
             field.widget = forms.PasswordInput(render_value=False)
             if instance:
@@ -543,6 +550,53 @@ def version_edit(request, pk=None):
     )
 
 
+def release_next_action(user, release):
+    """Who approves the draft release: its owner, holding approval and execution (approve_release)."""
+    from core.forms import person_label
+    from work.permissions import eligible_users
+
+    owner, able = release.owner, services.owner_can_approve(release)
+    pending = []
+    if not able:
+        units = {release.unit_id} if release.unit_id else set()
+        approvers = eligible_users(units, capability=services.RELEASE_CAP, action="approve").filter(
+            pk__in=eligible_users(units, capability=services.EXECUTE_CAP, action="execute").values("pk")
+        )
+        values = {"owner": person_label(owner), "names": ", ".join(person_label(p) for p in approvers)}
+        issue = Issue(
+            gettext(
+                "%(owner)s cannot approve this release: its owner needs permission to approve and run "
+                "releases in its unit. Edit the release and choose as owner someone who can: %(names)s."
+            )
+            % values
+            if values["names"]
+            else gettext(
+                "%(owner)s cannot approve this release, and nobody in its unit may approve and run "
+                "releases: ask the access administrator to grant that permission."
+            )
+            % values,
+            url=reverse("management:release-edit", args=["releases", release.pk])
+            if _can_write(user, Release, "update", str(release.unit_id or ""))
+            else None,
+        )
+        issue.linked = True
+        pending.append(issue)
+    return {
+        "step": 2 if services.awaits_approval(release) else 1,
+        "steps": [
+            gettext("Plan items and stages"),
+            gettext("Approve"),
+            gettext("Run and accept stages"),
+            pgettext("workflow stage", "Close"),
+        ],
+        "action": gettext("Approve the release"),
+        "responsible": person_label(owner),
+        # The owner who cannot approve reads what to fix, not that the work waits for them.
+        "can_act": None if owner.pk == user.pk and not able else able and owner.pk == user.pk,
+        "pending": pending,
+    }
+
+
 @login_required
 def record_detail(request, kind="releases", pk=None):
     if kind not in RESOURCES:
@@ -622,7 +676,10 @@ def record_detail(request, kind="releases", pk=None):
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
             actions.append(("cancel", gettext("Cancel release"), True))
         if obj.state == "DRAFT":
-            actions.append(("approve-release", gettext("Approve release"), False))
+            context["next_action"] = release_next_action(request.user, obj)
+            # The button follows approve_release: only the owner, holding approval and execution.
+            if context["next_action"]["can_act"]:
+                actions.append(("approve-release", gettext("Approve release"), False))
         elif obj.state in {"APPROVED", "RUNNING"}:
             actions.append(("replan", gettext("Replan"), True))
         if (
@@ -905,8 +962,27 @@ def record_action(request, kind, pk, operation):
             fn(**kwargs)
         messages.success(request, gettext("Operation registered."))
     except ValidationError as exc:
-        messages.error(request, " ".join(exc.messages))
+        messages.error(request, _linked_errors(exc))
     return redirect(detail_url(kind, obj))
+
+
+def _linked_errors(exc):
+    """The refusal, linking each blocker that names its record (a conflicting change or stage)."""
+    if not hasattr(exc, "error_list"):
+        return " ".join(exc.messages)
+    return format_html_join(
+        " ",
+        "{}{}",
+        (
+            (
+                error.message % error.params if error.params else error.message,
+                format_html(' <a href="{}">{}</a>', error.message.url, gettext("Open record"))
+                if getattr(error.message, "url", None)
+                else "",
+            )
+            for error in exc.error_list
+        ),
+    )
 
 
 @login_required

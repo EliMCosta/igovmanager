@@ -7,8 +7,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.utils import timezone
 
+from core.localization import format_date
 from core.models import Capability, Notification, RoleAssignment
-from governance.models import Product, Service
+from governance.models import ChangeAssessment, Product, Service
 from governance.release_models import (
     DeploymentState,
     DeploymentTarget,
@@ -27,6 +28,7 @@ from governance.services.releases import (
     confirm_baseline,
     create_version,
     event,
+    readiness,
     reassign_release_owner,
     replan_release,
     start_execution,
@@ -866,3 +868,108 @@ def test_manual_stage_confirmation_form_records_the_performer(release_setup, cli
     s["stage"].refresh_from_db()
     assert (s["stage"].state, s["stage"].actual_end) == ("DEPLOYED", performed_at)
     assert s["stage"].executions.get().result["performed"]["by"] == "Ops team"
+
+
+def test_only_the_owner_who_may_approve_sees_approve_and_others_read_who(release_setup, user_factory, client):
+    from django.urls import reverse
+
+    from core.forms import person_label
+    from core.models import AccessRole
+
+    s = release_setup
+    url = reverse("management:release-record", args=["releases", s["release"].pk])
+    client.force_login(s["reviewer"])  # may approve releases, but is not the owner
+    response = client.get(url)
+    assert "approve-release" not in dict((a[0], a[1]) for a in response.context["actions"])
+    assert response.context["next_action"]["responsible"] == person_label(s["actor"])
+    assert response.context["next_action"]["can_act"] is False
+    client.force_login(s["actor"])
+    assert "approve-release" in [a[0] for a in client.get(url).context["actions"]]
+
+    planner = user_factory(role=None)
+    planner.first_name, planner.last_name = "Pat", "Planner"
+    planner.save()
+    role = AccessRole.objects.create(code="RELEASE_PLANNER", name="Release planner")
+    role.capabilities.add(*Capability.objects.exclude(code__startswith="governance.release"))
+    role.capabilities.add(*Capability.objects.filter(code__in=["governance.releases.read"]))
+    RoleAssignment.objects.create(user=planner, role=role, unit=s["release"].unit)
+    Release.objects.filter(pk=s["release"].pk).update(owner=planner)
+    client.force_login(s["reviewer"])
+    [issue] = client.get(url).context["next_action"]["pending"]
+    assert issue.startswith("Pat Planner") and person_label(s["reviewer"]) in issue and issue.url
+    client.force_login(planner)
+    response = client.get(url)
+    assert response.context["next_action"]["can_act"] is None
+    assert "approve-release" not in [a[0] for a in response.context["actions"]]
+
+
+@pytest.mark.locale("en")
+def test_manual_executor_runs_a_link_only_version(release_actor, release_reviewer, unit, settings):
+    settings.RELEASE_ALLOWED_ORIGINS = {"https://executor.example"}
+    settings.RELEASE_ALLOWED_PRIVATE_ORIGINS = set()
+    product = Product.objects.create(
+        name="Linked",
+        description="Product",
+        purpose="Serve",
+        unit=unit,
+        owner=release_actor,
+        expected_results="X",
+    )
+    version = create_version(actor=release_actor, target=product, label="1.0.0")
+    version.url = "https://example.org/build.zip"
+    version.save()
+    approve_version(actor=release_reviewer, version=version)
+    target = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="Linked")
+    executor = ReleaseExecutor.objects.create(unit=unit, name="By hand", manual=True)
+    release = Release.objects.create(
+        code="RL",
+        title="Linked",
+        unit=unit,
+        owner=release_actor,
+        justification="J",
+        acceptance_criteria="A",
+        communication="C",
+        deployment_plan="D",
+        rollback_plan="R",
+    )
+    stage = ReleaseStage.objects.create(
+        release=release,
+        position=1,
+        title="Manual",
+        target=target,
+        executor=executor,
+        planned_start=timezone.now() - timedelta(minutes=1),
+        planned_end=timezone.now() + timedelta(hours=1),
+    )
+    StageItem.objects.create(stage=stage, item=ReleaseItem.objects.create(release=release, version=version))
+    approve_release(actor=release_actor, release=release)
+    assert start_execution(actor=release_actor, stage=stage).state == "VERIFYING"
+    # An automatic executor still needs the uploaded, verified bytes.
+    ReleaseStage.objects.filter(pk=stage.pk).update(
+        executor=ReleaseExecutor.objects.create(
+            unit=unit, name="CI", endpoint="https://executor.example/deploy", secret="x" * 40
+        )
+    )
+    stage.refresh_from_db()
+    assert (
+        "Automatic delivery requires an uploaded, verified artifact."
+        in readiness(stage, execution=True)["blockers"]
+    )
+
+
+def test_window_conflict_refusal_links_the_change_and_states_its_window(release_setup, unit, client):
+    from django.urls import reverse
+
+    from tests.support.releases import make_change
+
+    s = release_setup
+    change = make_change(s, unit)
+    ChangeAssessment.objects.filter(pk=change.pk).update(status="APPROVED")
+    client.force_login(s["actor"])
+    response = client.post(
+        reverse("management:release-action", args=["releases", s["release"].pk, "approve-release"]),
+        follow=True,
+    )
+    [message] = [str(m) for m in response.context["messages"]]
+    assert reverse("management:change-detail", args=[change.pk]) in message
+    assert format_date(change.planned_start) in message

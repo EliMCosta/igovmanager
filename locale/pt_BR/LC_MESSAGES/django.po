@@ -55487,3 +55487,38 @@ msgstr ""
 msgctxt "release record"
 msgid "Release notes"
 msgstr "Notas da implantação"
+
+msgid "Automatic delivery requires an uploaded, verified artifact."
+msgstr "A entrega automática exige um artefato enviado e verificado."
+
+#, python-format
+msgid "There is operational conflict with another release stage: %(item)s, window %(start)s – %(end)s."
+msgstr "Existe conflito operacional com outra etapa de implantação: %(item)s, janela de %(start)s a %(end)s."
+
+#, python-format
+msgid "There is operational conflict with a change: %(item)s, window %(start)s – %(end)s."
+msgstr "Existe conflito operacional com uma mudança: %(item)s, janela de %(start)s a %(end)s."
+
+#, python-brace-format
+msgid "Approve release: {value0}"
+msgstr "Aprovar implantação: {value0}"
+
+#, python-format
+msgid "%(owner)s cannot approve this release: its owner needs permission to approve and run releases in its unit. Edit the release and choose as owner someone who can: %(names)s."
+msgstr "%(owner)s não pode aprovar esta implantação: o responsável precisa de permissão para aprovar e executar implantações na unidade. Edite a implantação e escolha como responsável alguém que possa: %(names)s."
+
+#, python-format
+msgid "%(owner)s cannot approve this release, and nobody in its unit may approve and run releases: ask the access administrator to grant that permission."
+msgstr "%(owner)s não pode aprovar esta implantação, e ninguém na unidade pode aprovar e executar implantações: peça à administração de acessos que conceda essa permissão."
+
+msgid "Plan items and stages"
+msgstr "Planejar itens e etapas"
+
+msgid "Run and accept stages"
+msgstr "Executar e aceitar etapas"
+
+msgid "Approve the release"
+msgstr "Aprovar a implantação"
+
+msgid "The owner approves and closes the release: choose someone allowed to approve and run releases in the unit."
+msgstr "O responsável aprova e encerra a implantação: escolha alguém com permissão para aprovar e executar implantações na unidade."
