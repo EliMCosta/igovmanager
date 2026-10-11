@@ -1039,7 +1039,7 @@ class ITProcessForm(StyledModelForm):
         self.fields["services"].queryset = self._editable_services.order_by("name")
         self.fields["managed_services"].queryset = self._editable_services.order_by("name")
         parent_queryset = processes_queryset if processes_queryset is not None else ITProcess.objects.all()
-        if self.instance and self.instance.pk:
+        if not self.instance._state.adding:
             descendants, frontier = set(), {self.instance.pk}
             while frontier:
                 frontier = (
@@ -2883,9 +2883,11 @@ class PerformanceIndicatorForm(StyledModelForm):
 
 
 class IndicatorMeasurementForm(StyledModelForm):
-    def __init__(self, *args, indicator, **kwargs):
+    def __init__(self, *args, indicator=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.indicator = indicator
+        if indicator is None:
+            return  # Unbound to an indicator: no deduction pruning, prefill or period check.
         # Deductions apply to contract indicators only.
         if not indicator.contract_id:
             del self.fields["deduction_amount"]
@@ -2906,7 +2908,9 @@ class IndicatorMeasurementForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         # Only a typed period is checked: prepared, observation-backed and older drafts keep theirs on edit.
-        if self.instance._state.adding or {"period_start", "period_end"} & set(self.changed_data):
+        if self.indicator and (
+            self.instance._state.adding or {"period_start", "period_end"} & set(self.changed_data)
+        ):
             try:
                 validate_measurement_period(
                     self.indicator, cleaned.get("period_start"), cleaned.get("period_end")

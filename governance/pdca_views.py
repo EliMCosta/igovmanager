@@ -131,6 +131,8 @@ class ImprovementForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         from work.permissions import eligible_users
 
+        if not self.instance.review_id:
+            return
         # The owner works the improvement's task in the action's unit.
         self.fields["owner"].queryset = eligible_users(
             {self.instance.review.action.execution_unit_id} - {None},
