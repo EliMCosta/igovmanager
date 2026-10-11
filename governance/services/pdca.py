@@ -328,8 +328,8 @@ def authorization_reason(action, on_date=None) -> Issue | None:
     if action_authorized(action, on_date=on_date):
         return None
     revision = action.plan_revision
-    if on_date < action.planned_start:
-        # Not yet open: waiting is enough, so say when instead of calling it a planning fault.
+    if on_date < action.planned_start and action_authorized(action, on_date=action.planned_start):
+        # Waiting is the only blocker: say when instead of calling it a planning fault.
         return Issue(
             gettext(
                 "Action %(code)s starts on %(start)s: wait until then, or have its planned start brought forward."
