@@ -15,8 +15,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   };
   const control = async name => {
     const input = page.locator(`[name=${name}]`);
-    const section = input.locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " form-section ")][1]');
-    if (!(await input.isVisible()) && await section.count()) {
+    const section = input.first().locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " form-section ")][1]');
+    if (!(await input.first().isVisible()) && await section.count()) {
       const target = await section.locator('h2[id], summary[id]').first().getAttribute('id');
       const link = page.locator(`[data-form-sections-nav] a[href="#${target}"]`);
       if (await link.count()) await link.click();
@@ -67,8 +67,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
       await go(data.reference);
       await check('catalog-desktop');
-      await page.getByLabel('Search workflows', { exact: true }).fill('indicator measurements');
-      await page.getByLabel('Search workflows', { exact: true }).press('Enter');
+      await expect(page).toHaveURL(/origin=platform/);
+      await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible();
+      await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('indicator measurements');
+      await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
       await page.getByRole('link', { name: /Record and approve indicator measurements/ }).click();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       for (const width of [1440, 768, 390]) {
@@ -155,7 +157,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await (await control('category')).selectOption({ index: 1 });
       await (await control('unit')).selectOption(data.unit);
       await (await control('owner')).selectOption(data.owner);
-      await (await control('workflow_keys')).selectOption('measurement-approval');
+      await (await control('workflow_keys')).and(page.locator('[value="measurement-approval"]')).check();
       for (const width of [1440, 768, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         await check(`process-form-${width}`);
