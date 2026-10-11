@@ -329,3 +329,31 @@ def test_planned_release_reaches_its_owner_for_approval(
     with django_capture_on_commit_callbacks(execute=True):
         approve_release(actor=s["actor"], release=release)
     assert synced(release).get().status in TERMINAL_TASK_STATUSES
+
+
+def test_release_approval_task_follows_the_owner_and_closes_on_cancel(
+    release_setup, user_factory, django_capture_on_commit_callbacks
+):
+    from core.models import AccessRole
+    from governance.services.releases import cancel_release, hand_off_release_approval
+    from work.source_adapters import ResponsibilitySourceAdapter
+
+    s = release_setup
+    release = s["release"]
+    with django_capture_on_commit_callbacks(execute=True):
+        hand_off_release_approval(release, s["reviewer"])
+    task = synced(release).get()
+    assert task.assignee_id == s["actor"].pk
+    successor = user_factory(role=None)
+    RoleAssignment.objects.create(
+        user=successor, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=release.unit
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        # Reassigning the task from Tasks reassigns the release owner.
+        ResponsibilitySourceAdapter("governance").apply_assignment(
+            task=task, assignee=successor, actor=s["reviewer"], reason="Vacation"
+        )
+    assert synced(release).exclude(status__in=TERMINAL_TASK_STATUSES).get().assignee_id == successor.pk
+    with django_capture_on_commit_callbacks(execute=True):
+        cancel_release(actor=s["reviewer"], release=release, notes="Dropped")
+    assert not synced(release).exclude(status__in=TERMINAL_TASK_STATUSES).exists()

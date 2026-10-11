@@ -554,6 +554,17 @@ def version_readiness(versions, *, on_date, actor=None):
     return errors
 
 
+def window(start, end):
+    """A window's ends for a message: date and time, the end's time alone when it ends the same day."""
+    from django.utils.formats import date_format
+
+    same_day = timezone.localdate(start) == timezone.localdate(end)
+    return {
+        "start": format_date(start),
+        "end": date_format(timezone.localtime(end), "TIME_FORMAT") if same_day else format_date(end),
+    }
+
+
 def readiness(stage, *, execution=False, actor=None, viewer=None):
     versions = stage_versions(stage)
     errors = version_readiness(versions, on_date=timezone.localdate(stage.planned_start), actor=actor)
@@ -640,11 +651,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
                     gettext(
                         "There is operational conflict with another release stage: %(item)s, window %(start)s – %(end)s."
                     )
-                    % {
-                        "item": str(other),
-                        "start": format_date(other.planned_start),
-                        "end": format_date(other.planned_end),
-                    },
+                    % {"item": str(other), **window(other.planned_start, other.planned_end)},
                     url=url,
                 )
             )
@@ -666,11 +673,7 @@ def readiness(stage, *, execution=False, actor=None, viewer=None):
                     gettext(
                         "There is operational conflict with a change: %(item)s, window %(start)s – %(end)s."
                     )
-                    % {
-                        "item": str(change),
-                        "start": format_date(change.planned_start),
-                        "end": format_date(change.planned_end),
-                    },
+                    % {"item": str(change), **window(change.planned_start, change.planned_end)},
                     url=url,
                 )
             )
@@ -792,6 +795,7 @@ def replan_release(*, actor, release, notes):
     release.save()
     release.stages.filter(actual_start__isnull=True).update(state="PLANNED", blocker="")
     event(release, actor, "REPLANNED", notes)
+    hand_off_release_approval(release, actor)
     return release
 
 
@@ -823,6 +827,10 @@ def reassign_release_owner(release, actor, assignee, *, reason):
     record_transition(
         release, actor, "REASSIGN", metadata={"from": previous_id, "to": assignee.pk, "reason": reason}
     )
+    from work.reconciliation import reconcile_after_commit
+
+    # .update() skips the save signals that move the owner's tasks.
+    reconcile_after_commit({previous_id, assignee.pk})
     return release
 
 

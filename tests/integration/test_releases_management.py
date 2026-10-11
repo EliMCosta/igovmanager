@@ -32,6 +32,7 @@ from governance.services.releases import (
     reassign_release_owner,
     replan_release,
     start_execution,
+    window,
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from tests.support.client import without_analysis_html
@@ -977,6 +978,7 @@ def test_window_conflict_refusal_links_the_change_and_states_its_window(release_
     [message] = [str(m) for m in response.context["messages"]]
     assert reverse("management:change-detail", args=[change.pk]) in message
     assert format_date(change.planned_start) in message
+    assert window(change.planned_start, change.planned_end)["end"] in message
 
 
 def test_stage_readiness_shows_the_planning_gate_execution_will_run(release_setup, client):
@@ -1016,6 +1018,7 @@ def test_change_gate_asks_to_link_before_completing(release_setup, unit):
     )
 
 
+@pytest.mark.locale("pt-br")
 def test_release_pages_show_stored_texts_and_values_for_people(release_setup, user_factory, unit, client):
     from django.urls import reverse
     from django.utils.translation import gettext
@@ -1027,7 +1030,7 @@ def test_release_pages_show_stored_texts_and_values_for_people(release_setup, us
     event(s["release"], None, "BLOCKED", "Window expired; replan the step.", s["stage"])
     client.force_login(s["actor"])
     response = client.get(reverse("management:release-record", args=["releases", s["release"].pk]))
-    assert response.context["events"][0].notes == gettext("Window expired; replan the step.")
+    assert response.context["events"][0].notes == "Janela vencida; replaneje a etapa."
     change = make_change(s, unit)
     ChangeAssessment.objects.filter(pk=change.pk).update(
         impact_snapshot={

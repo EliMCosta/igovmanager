@@ -55595,3 +55595,6 @@ msgstr "Necessidades rejeitadas"
 
 msgid "Task status updated, with warnings:"
 msgstr "Situação da tarefa atualizada, com avisos:"
+
+msgid "This task follows the contract's designated people: change the contract's manager or reviewers to reassign it."
+msgstr "Esta tarefa segue as pessoas designadas no contrato: altere o gestor ou os fiscais do contrato para reatribuí-la."

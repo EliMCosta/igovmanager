@@ -977,6 +977,12 @@ def test_commitment_task_goes_to_one_designated_person_who_can_record_it(unit, u
     reconcile_responsibilities({viewer.pk, inspector.pk, substitute.pk})
     [task] = Task.objects.filter(source_object_id=str(contract.pk), source_key__contains="commitment")
     assert task.assignee_id == inspector.pk and not task.required_capability_id
+    from work.source_adapters import ResponsibilitySourceAdapter
+
+    with pytest.raises(ValidationError, match="designated people"):
+        ResponsibilitySourceAdapter("governance").apply_assignment(
+            task=task, assignee=substitute, actor=inspector, reason="Away"
+        )
 
 
 def test_payment_above_recognized_states_the_available_balance(unit):

@@ -171,20 +171,21 @@ COMMITMENT_ROLE_ORDER = [
 
 
 def commitment_owner_id(contract, today):
-    """The designated person who reinforces the contract's commitment: its manager first, then a reviewer."""
+    """The designated person who reinforces the contract's commitment: its manager first, then a reviewer,
+    among those who record inspection (a commitment record) in the contract's unit."""
     designated = sorted(
         ContractAssignment.objects.current(today)
         .filter(contract=contract, user__is_active=True)
         .select_related("user"),
         key=lambda row: (COMMITMENT_ROLE_ORDER.index(row.role), row.name, row.pk),
     )
+    # Inspection, not budget alone: the task lives in the contracts domain, which inspection reads.
     return next(
         (
             row.user_id
             for row in designated
-            if any(
-                has_action_capability(row.user, role, "create", unit_id=str(contract.unit_id))
-                for role in (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+            if has_action_capability(
+                row.user, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=str(contract.unit_id)
             )
         ),
         None,

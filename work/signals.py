@@ -52,6 +52,7 @@ RESPONSIBILITY_SOURCE_MODELS = {
     "governance.planningdemand",
     "governance.planningimprovement",
     "governance.publication",
+    "governance.release",
     "compliance.controlassessment",
     "compliance.compliancefinding",
     "compliance.findingaction",

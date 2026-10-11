@@ -72,6 +72,7 @@ REASSIGNMENT_SERVICES = {
     ("governance.planningmonitoringperiod", "decision_recorder"): (
         "governance.services.planning.reassign_decision_recorder"
     ),
+    ("governance.release", "owner"): "governance.services.releases.reassign_release_owner",
     ("compliance.externalauditdiligence", "owner"): "compliance.services.diligences.reassign_diligence",
     ("compliance.compliancefinding", "owner"): "compliance.services.findings.reassign_finding",
     ("compliance.findingaction", "owner"): "compliance.services.findings.reassign_finding_action",
@@ -147,6 +148,13 @@ class ResponsibilitySourceAdapter:
             return
         model_label = task.source_snapshot.get("model_label", "").casefold()
         field = task.source_snapshot.get("assignment_field", "")
+        if (model_label, field) == ("governance.contract", "assignments"):
+            raise ValidationError(
+                gettext(
+                    "This task follows the contract's designated people: change the contract's manager or "
+                    "reviewers to reassign it."
+                )
+            )
         if (model_label, field) not in REASSIGNMENT_SERVICES:
             raise ValidationError(
                 gettext("This responsibility has no executor field or reassignable reviewer.")

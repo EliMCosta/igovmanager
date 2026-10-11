@@ -560,7 +560,13 @@ def version_edit(request, pk=None):
 def _stored_text(text):
     """Blockers the worker stored in the source language, shown in the reader's (msgids are English)."""
     # ponytail: translates whole stored messages only; an interpolated one stays as stored.
-    return "; ".join(gettext(part) if part.strip() else part for part in (text or "").split("; "))
+    if not (text or "").strip():
+        return text or ""
+    # A message may itself contain "; " (Window expired; replan the step.): try it whole before joined ones.
+    whole = gettext(text)
+    if whole != text:
+        return whole
+    return "; ".join(gettext(part) if part.strip() else part for part in text.split("; "))
 
 
 def release_next_action(user, release):
