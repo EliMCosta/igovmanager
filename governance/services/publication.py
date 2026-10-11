@@ -208,7 +208,7 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
         authorized = _publications_for_units(user, unit_ids, None)
         parts = {
             content: _publications_for_units(user, unit_ids, replace(scope, content=content)).values("pk")
-            for content in ("local", "institutional")
+            for content in ("all", "local", "institutional")
         }
         remember_collection(authorized, parts, "publication")
     return _publications_for_units(user, unit_ids, scope, planning_cycles=planning_cycles)

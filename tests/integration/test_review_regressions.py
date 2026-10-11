@@ -331,7 +331,7 @@ def test_all_release_workspace_tabs_respect_scope(client, actor, unit, other_uni
     assert {item.pk for item in response.context["page"]} == {local.pk}
 
 
-def test_release_versions_keep_institutional_context_reachable(client, actor, unit):
+def test_release_versions_list_organizational_versions_with_the_units(client, actor, unit):
     from governance.models import GuidingDocument
     from tests.support.grc_governance import _catalog, _draft_revision
 
@@ -344,10 +344,12 @@ def test_release_versions_keep_institutional_context_reachable(client, actor, un
     url = reverse("management:release-workspace", args=["versions"])
     response = client.get(url, {"scope_unit": str(unit.pk), "scope_mode": "own"})
     assert response.status_code == 200
-    assert {item.pk for item in response.context["page"]} == {local.pk}
-    tabs = response.context["analysis"]["tabs"]
-    assert [tab["count"] for tab in tabs] == [1, 1]
-    institutional = client.get(tabs[1]["url"])
+    assert {item.pk for item in response.context["page"]} == {local.pk, shared.pk}
+    coverage = response.context["analysis"]["coverage"]
+    assert [option["count"] for option in coverage] == [2, 1, 1]
+    institutional = client.get(
+        url, {"scope_unit": str(unit.pk), "scope_mode": "own", "scope_content": "institutional"}
+    )
     assert institutional.status_code == 200
     assert {item.pk for item in institutional.context["page"]} == {shared.pk}
 

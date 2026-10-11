@@ -55118,3 +55118,15 @@ msgstr "No hay excepciones del calendario registradas."
 
 msgid "The default working week applies: Monday to Friday. Add an exception only when a date follows a different rule."
 msgstr "Se aplica la semana laboral predeterminada: de lunes a viernes. Añada una excepción solo cuando una fecha siga una regla diferente."
+
+msgid "Units and organizational"
+msgstr "Unidades y organización"
+
+msgid "Units only"
+msgstr "Solo unidades"
+
+msgid "Organizational only"
+msgstr "Solo organización"
+
+msgid "With contracts in the scope"
+msgstr "Con contratos en el alcance"

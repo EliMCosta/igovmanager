@@ -219,13 +219,14 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert _select_unit(client, None).status_code == 302
     consolidated = client.get(reverse("management:grc-overview"))
     compliance = client.get(compliance_url)
-    assert compliance.context["compliance_dashboard"]["control_count"] == 2
+    # The whole scope counts the organizational control with the units' ones.
+    assert compliance.context["compliance_dashboard"]["control_count"] == 3
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
     assert (
         compliance.context["compliance_dashboard"]["coverage"]
         == _kpi(consolidated, "Compliance coverage")["value"]
     )
-    assert compliance.context["compliance_dashboard"]["coverage"] == 50
+    assert compliance.context["compliance_dashboard"]["coverage"] == 33
 
 
 @pytest.mark.django_db
@@ -259,18 +260,21 @@ def test_overview_and_compliance_dashboard_report_the_same_posture(client, unit,
     overview = client.get(reverse("management:grc-overview")).context
     dashboard = client.get(reverse("compliance:dashboard")).context
 
-    assert [overview["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
-    assert [dashboard["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
-    # Both count the institutional program apart: the overview in its panel, the dashboard on a tab.
-    assert [row["count"] for row in overview["institutional_context"]] == [1]
-    tabs = dashboard["analysis"]["tabs"]
-    assert [(tab["count"], tab["active"]) for tab in tabs] == [(1, True), (1, False)]
-    institutional = client.get(tabs[1]["url"])
+    # Both count the organizational program with the unit's, so they always agree.
+    assert [overview["compliance_dashboard"][key] for key in keys] == [2, 2, 0, 0]
+    assert [dashboard["compliance_dashboard"][key] for key in keys] == [2, 2, 0, 0]
+    coverage = dashboard["analysis"]["coverage"]
+    assert [(option["value"], option["count"]) for option in coverage] == [
+        ("all", 2),
+        ("local", 1),
+        ("institutional", 1),
+    ]
+    institutional = client.get(reverse("compliance:dashboard"), {"scope_content": "institutional"})
     assert [institutional.context["compliance_dashboard"][key] for key in keys] == [1, 1, 0, 0]
-    # The tabs sit under the heading and the local navigation, as on the other partitioned pages.
+    # A narrowed coverage says so under the heading, with the way back to everything.
     html = institutional.content.decode()
-    assert html.index("<h1>") < html.index('aria-label="Information coverage"')
-    assert html.count('aria-label="Information coverage"') == 1
+    assert html.index("<h1>") < html.index("Coverage: <strong>Organizational only</strong>")
+    assert html.count("Coverage: <strong>") == 1
 
 
 @pytest.mark.django_db

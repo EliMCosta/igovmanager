@@ -1,0 +1,8 @@
+{% load i18n %}{% if analysis.coverage %}
+<div class="filter-field">
+  <label class="ui-label" for="list-filter-scope-content">{% translate "Coverage" %}</label>
+  <select class="ui-select" id="list-filter-scope-content" name="scope_content">
+  {% for option in analysis.coverage %}<option value="{{ option.value }}"{% if option.value == analysis.scope.content %} selected{% endif %}>{{ option.label }}{% if option.count != None %} ({{ option.count }}){% endif %}</option>{% endfor %}
+  </select>
+</div>
+{% endif %}

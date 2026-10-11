@@ -54736,3 +54736,15 @@ msgstr "Sim; as duas decisões coincidem"
 
 msgid "Participating processes"
 msgstr "Processos participantes"
+
+msgid "Units and organizational"
+msgstr "Unidades e institucional"
+
+msgid "Units only"
+msgstr "Somente unidades"
+
+msgid "Organizational only"
+msgstr "Somente institucional"
+
+msgid "With contracts in the scope"
+msgstr "Com contratos no escopo"

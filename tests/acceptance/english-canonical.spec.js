@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { endsWith, expectPage, hrefTo, login, PASSWORD } = require("./helpers");
+const { endsWith, expectPage, hrefTo, login, PARTITIONED_SCOPE, PASSWORD } = require("./helpers");
 
 test("API discovery and resources use the same groups as the pages", async ({ page }) => {
   await login(page, "operator.local");
@@ -53,7 +53,8 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
       await group.locator("summary").click();
     }
     await link.click();
-    await expectPage(page, path);
+    const partitioned = /guiding-documents|compliance\/programs|publications/.test(path);
+    await expectPage(page, path, ...(partitioned ? [PARTITIONED_SCOPE] : []));
     await expect(link).toHaveAttribute("aria-current", "page");
     if (path !== "/manage/governance/overview/") {
       await expect(page.locator(".management-breadcrumbs")).toBeVisible();

@@ -175,7 +175,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     request.analysis_extra_counts = {"institutional": int(scf_catalog_is_eligible)}
     show_scf_catalog = (
         scf_catalog_is_eligible
-        and request.analysis_scope.content == "institutional"
+        and request.analysis_scope.content != "local"
         and (not query or query.casefold() in catalog_search_text.casefold())
     )
     queryset = apply_sort(queryset, request, GUIDING_DOCUMENT_SORT_FIELDS)

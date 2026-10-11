@@ -6,7 +6,7 @@ The **Analysis scope** selector narrows queries without granting or removing per
 
 - Select a unit, choose **Unit and subordinate units** or **This unit only** and press **Apply**. The root can also be selected. Search accepts code and name; **Include inactive units** allows historical queries.
 - Copy the URL to reproduce a query. Each tab keeps its own scope. Opening a link does not change the preference used to start new queries.
-- **In this scope** gathers local results. **Institutional context** gathers authorized institutional content, with its own count. Suppliers offer separate access to the shared catalog. Percentages are still computed by the domain, without adding percentages across units.
+- Lists that hold organizational records (compliance, guiding documents, indicators, governance bodies, publications, versions) show them in the same list as the units' records, marked **Organizational**. The **Coverage** filter narrows to **Units only** or **Organizational only**, with counts; a narrowed coverage is noted under the heading with **Show all**, and links to other pages start again from everything. Suppliers list the shared catalog, or only those with contracts in the scope. Percentages are still computed by the domain, without adding percentages across units.
 - **Clear filters** keeps the scope. Changing the scope resets pagination and removes incompatible unit, project, contract, program and portfolio selections; search and ordering remain.
 - Lists show 30 rows per page, with links to the first and last page. In the main lists, clicking a column header sorts (and reverses) the list; ordering follows the filters and resets pagination.
 - Process improvement (BPM), PDCA, planning assurance, service management and architecture import forms use the same field layout as the other screens and confirm each save with a message; dates and times appear in the language's short format.
@@ -16,13 +16,13 @@ The **Analysis scope** selector narrows queries without granting or removing per
 
 ## Development contract
 
-`core/unit_scope.py` holds the immutable `UnitScope` context, the page classification and the partitioning policies. The order is **authorize → apply analysis to the collection → present local/institutional**. Use `authorized_queryset` for references, forms and authorization services; `scope_queryset` adds the analysis only where the request policy enables it.
+`core/unit_scope.py` holds the immutable `UnitScope` context, the page classification and the partitioning policies. The order is **authorize → apply analysis to the collection → apply the coverage filter**. Use `authorized_queryset` for references, forms and authorization services; `scope_queryset` adds the analysis only where the request policy enables it.
 
 | Parameter | Values and meaning |
 | --- | --- |
 | `scope_unit` | `all` or the UUID of a unit available to the user |
 | `scope_mode` | `subtree` (default) or `own` |
-| `scope_content` | `local` (default) or `institutional`, in partitioned collections |
+| `scope_content` | `all` (default in partitioned collections), `local` (units only; default elsewhere) or `institutional` (organizational only) |
 | `personal_unit`, `personal_mode` | Independent filter in the personal tabs |
 
 Web collections without parameters redirect to an explicit URL, using the valid preference or `all`. Only the POST to the selection endpoint updates that preference. The API accepts the optional filter on collections; without parameters it keeps the previous authorized query and does not use the session to choose the scope. Details and operations receive no analytical restrictions.

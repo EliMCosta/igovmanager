@@ -66,9 +66,10 @@ const reports = [];
       await expect(editedName).toHaveValue('Unsaved service name');
       expect(new URL(page.url()).pathname).toBe(data.edit);
       await visit(data.indicators+'?scope_unit='+data.units.tic);
-      const tabs = page.locator('nav[aria-label="Information coverage"]');
-      await expect(tabs.getByRole('link',{name:'In this scope 1',exact:true})).toBeVisible();
-      await tabs.getByRole('link',{name:'Institutional context 1',exact:true}).click();
+      await expect(page.locator('#list-filter-scope-content option:checked')).toHaveText(/^Units and organizational \(\d+\)$/);
+      await page.locator('.filter-options summary').click();
+      await page.locator('#list-filter-scope-content').selectOption('institutional');
+      await page.getByRole('button',{name:'Apply filters'}).click();
       expect(new URL(page.url()).searchParams.get('scope_content')).toBe('institutional');
       await page.screenshot({path:`/screenshots/${name}-${width}-institutional.png`,fullPage:true});
       for (const [language,label] of [['pt-br','Escopo de análise'],['es','Ámbito de análisis'],['en','Analysis scope']]) {

@@ -106,7 +106,7 @@ class AnalysisScopeFilter(BaseFilterBackend):
                 "name": "scope_content",
                 "in": "query",
                 "required": False,
-                "description": "Local results or authorized institutional context for resources that support it.",
-                "schema": {"type": "string", "enum": ["local", "institutional"]},
+                "description": "Coverage for resources that support it: units and organizational records, units only (default) or organizational records only.",
+                "schema": {"type": "string", "enum": ["all", "local", "institutional"]},
             },
         ]

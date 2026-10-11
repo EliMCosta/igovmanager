@@ -12,11 +12,12 @@
   </div>
   {% endif %}
   {% endfor %}
-  {% if filter_controls|length > 1 or filter_controls.0.type != 'search' %}
+  {% if filter_controls|length > 1 or filter_controls.0.type != 'search' or analysis.coverage %}
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
+        {% include "management/_coverage_filter.html" %}
         {% for control in filter_controls %}
         {% if not forloop.first or control.type != 'search' %}
         <div class="filter-field">

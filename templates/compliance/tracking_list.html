@@ -39,6 +39,7 @@
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
+        {% include "management/_coverage_filter.html" %}
         <div class="filter-field">
           <label class="ui-label" for="tracking-focus">{% translate "Focus" %}</label><select class="ui-select" id="tracking-focus" name="focus"><option value="">{% translate "All" %}</option><option value="decision"{% if focus == "decision" %} selected{% endif %}>{% translate "Awaiting my decision" %}</option></select>
         </div>

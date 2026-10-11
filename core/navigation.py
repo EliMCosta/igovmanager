@@ -1042,9 +1042,15 @@ def _remember_list_query(request, url_name: str) -> None:
         return
     params = request.GET.copy()
     # The analysis scope travels separately (scope_link adds it to every link); the page number
-    # and the search text are not worth restoring once records change.
+    # and the search text are not worth restoring once records change. A narrowed coverage is a
+    # filter of the list, kept like the others.
+    from core.unit_scope import coverage_filter_shown
+
+    coverage = params.get("scope_content", "all") if coverage_filter_shown(request) else "all"
     for key in [key for key in params if key.startswith("scope_") or key in ("page", "q")]:
         params.pop(key)
+    if coverage != "all":
+        params["scope_content"] = coverage
     query = params.urlencode()
     entry = {"query": query, "scope": _scope_signature(request)}
     stored = session.get(LIST_QUERY_SESSION_KEY, {})
@@ -1069,7 +1075,7 @@ def _scope_signature(request) -> str:
         return ""
     unit_ids = getattr(scope, "unit_ids", None)
     units = "all" if unit_ids is None else ",".join(sorted(str(unit_id) for unit_id in unit_ids))
-    return f"{units}|{getattr(scope, 'content', '')}"
+    return units
 
 
 def list_url(request, url_name: str) -> str:

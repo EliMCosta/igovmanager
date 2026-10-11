@@ -111,24 +111,16 @@ def close_stale() -> int:
 def decision_count(sources, route, **params) -> tuple[int, str]:
     """Items waiting in ``sources`` ((queryset, unit field) pairs) and the list showing all of them.
 
-    Every unit, as counted, whatever unit the session narrows to; on the tab that shows them.
+    Every unit, as counted, whatever unit the session narrows to.
     """
     from urllib.parse import urlencode
 
-    from django.db.models import Count, Q
     from django.urls import reverse
 
-    local = institutional = 0
-    for queryset, field in sources:
-        counts = queryset.aggregate(
-            local=Count("pk", filter=Q(**{f"{field}__isnull": False})),
-            institutional=Count("pk", filter=Q(**{f"{field}__isnull": True})),
-        )
-        local, institutional = local + counts["local"], institutional + counts["institutional"]
-    # Explicit content too, so the link never inherits the other tab from the page it is on.
+    # Explicit content too, so the link never inherits a coverage filter from the page it is on.
     params["scope_unit"] = "all"
-    params["scope_content"] = "institutional" if institutional and not local else "local"
-    return local + institutional, f"{reverse(route)}?{urlencode(params)}"
+    params["scope_content"] = "all"
+    return sum(queryset.count() for queryset, _field in sources), f"{reverse(route)}?{urlencode(params)}"
 
 
 def waiting_decisions(user, *, risk_policy=None) -> list[dict]:

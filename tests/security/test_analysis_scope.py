@@ -87,18 +87,24 @@ def test_api_scope_is_optional_and_does_not_filter_detail(client, user_factory, 
     assert response.status_code == 200
 
 
-def test_institutional_indicators_are_separate_and_authorized(client, user_factory, scope_tree):
+def test_institutional_indicators_join_the_list_and_stay_authorized(client, user_factory, scope_tree):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     local = indicator_at(scope_tree["tic"], owner)
     shared = indicator_at(None, owner)
     reader = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
     client.force_login(reader)
     response = collection(client, "management:indicator-list", scope_tree["tic"])
-    assert service_ids(response) == {local.pk}
-    assert [tab["count"] for tab in response.context["analysis"]["tabs"]] == [1, 1]
-    for tab in response.context["analysis"]["tabs"]:
-        params = parse_qs(urlsplit(tab["url"]).query)
-        assert len(params["scope_unit"]) == len(params["scope_content"]) == 1
+    assert service_ids(response) == {local.pk, shared.pk}
+    coverage = response.context["analysis"]["coverage"]
+    assert [(option["value"], option["count"]) for option in coverage] == [
+        ("all", 2),
+        ("local", 1),
+        ("institutional", 1),
+    ]
+    assert 'name="scope_content"' in response.content.decode()
+    assert service_ids(
+        collection(client, "management:indicator-list", scope_tree["tic"], scope_content="local")
+    ) == {local.pk}
     response = collection(
         client, "management:indicator-list", scope_tree["tic"], scope_content="institutional"
     )
@@ -254,6 +260,8 @@ def test_institutional_programs_keep_their_original_authorization(client, user_f
     assert client.get(reverse("compliance:program-detail", args=[shared.pk])).status_code == 403
     RoleAssignment.objects.create(user=actor, role=Role.COMPLIANCE_MANAGER)
     response = collection(client, "compliance:program-list", scope_tree["tic"])
+    assert service_ids(response) == {local.pk, shared.pk}
+    response = collection(client, "compliance:program-list", scope_tree["tic"], scope_content="local")
     assert service_ids(response) == {local.pk}
     response = collection(client, "compliance:program-list", scope_tree["tic"], scope_content="institutional")
     assert service_ids(response) == {shared.pk}

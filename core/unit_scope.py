@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 from django.core.exceptions import FieldDoesNotExist, ValidationError
@@ -43,6 +43,8 @@ INSTITUTIONAL_MODELS = DIRECTION_MODELS | {"compliance.complianceprogram"}
 PARTITION_ROUTES = {
     # The compliance dashboard: its posture splits like the programs it counts.
     "dashboard": "compliance.complianceprogram",
+    # The GRC overview embeds that dashboard and must count the same programs.
+    "grc-overview": "compliance.complianceprogram",
     "program-list": "compliance.complianceprogram",
     "assessment-list": "compliance.controlassessment",
     "finding-list": "compliance.compliancefinding",
@@ -76,12 +78,10 @@ class UnitScope:
         if self.content == "institutional":
             return Q(**{f"{field}__isnull": True}) if institutional else Q(pk__in=[])
         query = Q() if self.unit_ids is None else Q(**{f"{field}__in": self.unit_ids})
-        if self.includes_institutional and self.unit_ids is None:
+        if self.includes_institutional or (institutional and self.content == "all"):
             # Q() | Q(...) collapses to the right-hand side, so unrestricted must stay Q().
-            return query
-        if self.includes_institutional:
-            query |= Q(**{f"{field}__isnull": True})
-        elif institutional:
+            return query if self.unit_ids is None else query | Q(**{f"{field}__isnull": True})
+        if institutional:
             query &= Q(**{f"{field}__isnull": False})
         return query
 
@@ -281,11 +281,11 @@ def page_policy(request, match) -> str:
     return "object"
 
 
-def parse_scope(user, parameters) -> tuple[UnitScope, OrganizationUnit | None]:
+def parse_scope(user, parameters, default_content="local") -> tuple[UnitScope, OrganizationUnit | None]:
     raw = parameters.get("scope_unit", "all") or "all"
     mode = parameters.get("scope_mode", "subtree")
-    content = parameters.get("scope_content", "local")
-    if mode not in {"own", "subtree"} or content not in {"local", "institutional"}:
+    content = parameters.get("scope_content", default_content)
+    if mode not in {"own", "subtree"} or content not in {"all", "local", "institutional"}:
         raise ValidationError(gettext("Invalid analysis scope."))
     if raw == "all":
         return UnitScope(None, mode="subtree", content=content), None
@@ -332,8 +332,10 @@ def bind_management_unit_scope(request) -> None:
             "scope_unit": request.session.get(MANAGEMENT_UNIT_SCOPE_SESSION_KEY) or "all",
             "scope_mode": request.session.get(SCOPE_MODE_SESSION_KEY, "subtree"),
         }
+    # Partitioned collections show units and organizational records together unless filtered.
+    default_content = "all" if partition_key(match) in PARTITION_ROUTES else "local"
     try:
-        scope, unit = parse_scope(request.user, parameters)
+        scope, unit = parse_scope(request.user, parameters, default_content)
     except ValidationError:
         if explicit:
             request.analysis_error = True
@@ -341,7 +343,7 @@ def bind_management_unit_scope(request) -> None:
         request.session.pop(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, None)
         request.session.pop(SCOPE_MODE_SESSION_KEY, None)
         request.analysis_preference_reset = True
-        scope, unit = UnitScope(None), None
+        scope, unit = UnitScope(None, content=default_content), None
     request.analysis_scope = scope
     request.management_unit_scope = unit
     request.user._management_unit_scope = unit
@@ -382,12 +384,12 @@ def scope_url(request, url, *, scope=None, reset=False):
                 query.pop(key)
     for key, value in scope.parameters().items():
         if key == "scope_content" and parts.path and parts.path != request.path:
+            # The coverage filter belongs to the list it was chosen on.
             try:
                 target_name = partition_key(resolve(parts.path))
             except Resolver404:
                 target_name = ""
-            if target_name not in PARTITION_ROUTES:
-                value = "local"
+            value = "all" if target_name in PARTITION_ROUTES else "local"
         if reset or key not in query:
             query[key] = value
     return urlunsplit(("", "", parts.path, query.urlencode(), parts.fragment))
@@ -438,13 +440,19 @@ def partition_query(scope, field, kind, content):
     narrowed = replace(scope, content=content)
     if kind == "supplier":
         return (
-            Q()
-            if content == "institutional" or scope.unit_ids is None
-            else Q(contracts__unit_id__in=scope.unit_ids)
+            Q() if content != "local" or scope.unit_ids is None else Q(contracts__unit_id__in=scope.unit_ids)
         )
     if kind == "publication":
         return Q(pk__in=field[content])
     return narrowed.query(field, institutional=True)
+
+
+def coverage_filter_shown(request) -> bool:
+    """Partitioned collections offer the coverage filter (all, units or organizational) in their filters."""
+    match = getattr(request, "resolver_match", None)
+    return (
+        partition_key(match) in PARTITION_ROUTES and getattr(request, "analysis_policy", "") == "collection"
+    )
 
 
 def analysis_context(request, assignment_rows=None):
@@ -455,27 +463,25 @@ def analysis_context(request, assignment_rows=None):
     key = partition_key(match)
     label = PARTITION_ROUTES.get(key)
     collection = getattr(request, "analysis_collections", {}).get(label)
-    tabs = []
-    if key in PARTITION_ROUTES and request.analysis_policy == "collection":
+    coverage, coverage_all_url = [], ""
+    if coverage_filter_shown(request):
         queryset, field, kind = collection if collection else (None, None, "unit")
-        for content, title in (
-            ("local", gettext("In this scope")),
-            (
-                "institutional",
-                gettext("Shared catalog") if kind == "supplier" else gettext("Institutional context"),
-            ),
-        ):
-            params = request.GET.copy()
-            for key in list(params):
-                if key.startswith("page"):
-                    params.pop(key)
-            for key, value in replace(scope, content=content).parameters().items():
-                params[key] = value
+        options = (
+            (("all", gettext("Shared catalog")), ("local", gettext("With contracts in the scope")))
+            if kind == "supplier"
+            else (
+                ("all", gettext("Units and organizational")),
+                ("local", gettext("Units only")),
+                ("institutional", gettext("Organizational only")),
+            )
+        )
+        extra = getattr(request, "analysis_extra_counts", {})
+        sources = getattr(request, "analysis_count_sources", None)
+        for content, title in options:
             count = None
             if queryset is not None:
                 count = queryset.filter(partition_query(scope, field, kind, content)).distinct().count()
-                count += getattr(request, "analysis_extra_counts", {}).get(content, 0)
-            sources = getattr(request, "analysis_count_sources", None)
+                count += sum(extra.values()) if content == "all" else extra.get(content, 0)
             if sources:
                 count = sum(
                     query.filter(replace(scope, content=content).query(unit_field, institutional=True))
@@ -483,14 +489,12 @@ def analysis_context(request, assignment_rows=None):
                     .count()
                     for query, unit_field in sources
                 )
-            tabs.append(
-                {
-                    "label": title,
-                    "count": count,
-                    "active": scope.content == content,
-                    "url": request.path + "?" + params.urlencode(),
-                }
-            )
+            coverage.append({"value": content, "label": title, "count": count})
+        params = request.GET.copy()
+        for key in [key for key in params if key.startswith("page")]:
+            params.pop(key)
+        params["scope_content"] = "all"
+        coverage_all_url = request.path + "?" + params.urlencode()
     no_access = False
     if scope.unit_ids is not None and request.analysis_policy == "collection" and match:
         from core.navigation import READ_RULES, ROUTES
@@ -519,7 +523,9 @@ def analysis_context(request, assignment_rows=None):
         "label": scope_label(request),
         "widen_url": widen_url,
         "policy": request.analysis_policy,
-        "tabs": tabs,
+        "coverage": coverage,
+        "coverage_all_url": coverage_all_url,
+        "coverage_label": next((o["label"] for o in coverage if o["value"] == scope.content), ""),
         "no_access": no_access,
         "inactive": request.GET.get("scope_inactive") == "1",
     }
@@ -530,34 +536,6 @@ def collection_scope(selected_unit=None):
     if request is not None:
         return active_unit_scope(request.user)
     return resolve_unit_scope(selected_unit) if selected_unit is not None else None
-
-
-def institutional_summary(request):
-    """Compact companion counts, using only queries already authorized by the dashboard."""
-    scope = getattr(request, "analysis_scope", None)
-    if scope is None:
-        return []
-    destinations = {
-        "compliance.complianceprogram": ("compliance:program-list", gettext("Programs")),
-        "governance.guidingdocument": ("guiding-document-list", gettext("Guiding documents")),
-        "governance.performanceindicator": ("indicator-list", gettext("Indicators")),
-        "governance.supplier": ("supplier-list", gettext("Shared catalog")),
-        "governance.publication": ("publication-list", gettext("Publications")),
-    }
-    rows = []
-    for label, (queryset, field, kind) in request.analysis_collections.items():
-        if label not in destinations:
-            continue
-        count = queryset.filter(partition_query(scope, field, kind, "institutional")).distinct().count()
-        if count:
-            route, title = destinations[label]
-            url = (
-                reverse(route if ":" in route else "management:" + route)
-                + "?"
-                + urlencode(replace(scope, content="institutional").parameters())
-            )
-            rows.append({"label": title, "count": count, "url": url})
-    return rows
 
 
 def suggest_analysis_unit(form, user):

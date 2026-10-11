@@ -6,7 +6,7 @@ from django import template
 from django.utils.html import conditional_escape, format_html_join
 from django.utils.translation import gettext
 
-from core.unit_scope import INSTITUTIONAL_MODELS, scope_label, scope_url
+from core.unit_scope import INSTITUTIONAL_MODELS, coverage_filter_shown, scope_label, scope_url
 
 register = template.Library()
 
@@ -37,6 +37,9 @@ def scope_fields(context):
     request = context.get("request")
     scope = getattr(request, "analysis_scope", None)
     parameters = scope.parameters() if scope else {}
+    if coverage_filter_shown(request):
+        # The form's own coverage select (management/_coverage_filter.html) carries it.
+        parameters.pop("scope_content", None)
     if journey := getattr(request, "grc_journey", None):
         parameters[PARAMETER] = journey["pk"]
     return format_html_join("", '<input type="hidden" name="{}" value="{}">', parameters.items())

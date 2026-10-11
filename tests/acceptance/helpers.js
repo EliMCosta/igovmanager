@@ -39,7 +39,9 @@ async function login(page, username, { totp = "" } = {}) {
 }
 
 // Scoped pages carry the analysis context in the querystring (core/unit_scope.py).
+// Partitioned lists (PARTITION_ROUTES) list units and organizational records together: scope_content "all".
 const DEFAULT_SCOPE = { scope_unit: "all", scope_mode: "subtree", scope_content: "local" };
+const PARTITIONED_SCOPE = { ...DEFAULT_SCOPE, scope_content: "all" };
 
 // Compare the path (string or RegExp) and the complete set of query parameters, in any order.
 async function expectPage(page, pathname, params = DEFAULT_SCOPE) {
@@ -54,13 +56,6 @@ async function expectPage(page, pathname, params = DEFAULT_SCOPE) {
 // Attribute selectors for scope links, which may append the analysis context querystring.
 const hrefTo = path => `:is([href="${path}"], [href^="${path}?"])`;
 const endsWith = (attribute, suffix) => `:is([${attribute}$="${suffix}"], [${attribute}*="${suffix}?"])`;
-
-// Unit-less (institutional) records are listed under the "Institutional context" tab of collection pages.
-async function showInstitutionalContext(page) {
-  await page.getByRole("navigation", { name: "Information coverage" })
-    .getByRole("link", { name: /^Institutional context/ }).click();
-  await expect(page).toHaveURL(url => url.searchParams.get("scope_content") === "institutional");
-}
 
 // Administrators start at Settings, people who work tasks at Tasks, and readers at the
 // first group overview they can read (governance/management_views/overview.py:index).
@@ -139,11 +134,11 @@ module.exports = {
   endsWith,
   expectManagementHome,
   expectPage,
+  PARTITIONED_SCOPE,
   hrefTo,
   login,
   paginatedResults,
   resetSession,
   reveal,
   setLanguage,
-  showInstitutionalContext,
 };

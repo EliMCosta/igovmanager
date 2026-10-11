@@ -35,7 +35,6 @@ from core.permissions import has_action_capability
 from core.unit_scope import (
     MANAGEMENT_UNIT_SCOPE_SESSION_KEY,
     SCOPE_MODE_SESSION_KEY,
-    institutional_summary,
     parse_scope,
     scope_label,
     scope_url,
@@ -126,7 +125,6 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     context = build_management_dashboard(request.user, str(selected.pk) if selected else "", section=section)
 
     context["filters"]["scope_label"] = scope_label(request)
-    context["institutional_context"] = institutional_summary(request)
     context["overview_section"] = section
     context["overview_label"] = SECTIONS[section]
     context["overview_description"] = {

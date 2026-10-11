@@ -421,8 +421,8 @@ def test_task_page_points_to_the_decisions_waiting_in_closed_pools(client, audit
     client.force_login(audit["second_line"])
 
     mine = client.get(reverse("management:task-list")).text
-    # The audit program is institutional: the link opens the tab that shows the decision.
-    assert f'href="{queue}?scope_unit=all&amp;scope_content=institutional' in mine
+    # The audit program is organizational: the link opens the whole list, which shows the decision.
+    assert f'href="{queue}?scope_unit=all&amp;scope_content=all' in mine
     assert "Decisions waiting for you" in mine
     pools = client.get(reverse("management:task-list"), {"tab": "pools"})
     assert pools.context["closed_pool_count"] == 0
