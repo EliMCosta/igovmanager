@@ -372,13 +372,23 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
     return change
 
 
+def own_withdrawal(change, actor, outcome) -> bool:
+    """The owner or requester withdraws their unsubmitted change with the update permission they edit it with."""
+    return (
+        outcome == ChangeStatus.CANCELLED
+        and change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
+        and actor.pk in {change.owner_id, change.requester_id}
+    )
+
+
 @transaction.atomic
 def close_change(change, actor, *, outcome, notes):
     from governance.services.releases import lock_releases
 
     lock_releases()
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
-    if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
+    action = "update" if own_withdrawal(change, actor, outcome) else "execute"
+    if not _can_action(actor, CHANGE_WRITE_ROLES, action, change.unit_id):
         raise ValidationError(gettext("The user cannot close changes in this scope."))
     if outcome == ChangeStatus.CANCELLED:
         if change.status not in {

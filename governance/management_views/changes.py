@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -45,6 +47,7 @@ from governance.services.oversight import (
     assess_change,
     close_change,
     decide_change,
+    own_withdrawal,
     reassign_change,
     return_change,
 )
@@ -57,6 +60,13 @@ CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 
 
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
+
+
+def _query_uuid(request: HttpRequest, name: str) -> UUID:
+    try:
+        return UUID(request.GET[name])
+    except ValueError as exc:
+        raise Http404 from exc
 
 
 CHANGE_SORT_FIELDS = {"reference": "external_reference", "window": "planned_start", "status": "status"}
@@ -158,7 +168,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         from governance.release_models import ReleaseStage
         from governance.services.releases import can_create_change_from_stage, impacted_nodes, stage_versions
 
-        stage = get_object_or_404(ReleaseStage, pk=request.GET["stage"])
+        stage = get_object_or_404(ReleaseStage, pk=_query_uuid(request, "stage"))
         if not can_create_change_from_stage(request.user, stage):
             raise PermissionDenied
         if stage.change_id:
@@ -178,7 +188,7 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
         source = get_object_or_404(
             visible(request.user, OperationalRecord),
-            pk=request.GET["source"],
+            pk=_query_uuid(request, "source"),
             kind__in=["PROBLEM", "REQUEST"],
         )
         if not has_action_capability(
@@ -206,13 +216,15 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     elif not change and request.GET.get("copy"):
         rejected = get_object_or_404(
             _scoped(ChangeAssessment.objects.all(), request),
-            pk=request.GET["copy"],
+            pk=_query_uuid(request, "copy"),
             status=ChangeStatus.REJECTED,
         )
         initial = model_to_dict(
             rejected,
             fields=[name for name in ChangeAssessmentForm.base_fields if name != "external_reference"],
         )
+        # Whoever duplicates owns and requests the copy, so they cannot decide it either.
+        initial |= {"owner": request.user.pk, "requester": request.user.pk}
     form = ChangeAssessmentForm(request.POST or None, instance=change, initial=initial)
     _limit_form_units(
         form,
@@ -340,7 +352,11 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
             "change": change,
             "workflow": workflow,
             "can_execute": can_execute,
-            "can_withdraw": may_execute and change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED},
+            "can_withdraw": change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
+            and (
+                may_execute
+                or (request.user.pk in {change.owner_id, change.requester_id} and workflow["can_edit"])
+            ),
             "can_duplicate": change.status == ChangeStatus.REJECTED
             and has_action_capability(request.user, CapabilityCode.CHANGES_MANAGE, "create"),
             "window_pending": timezone.now() < change.planned_start,
@@ -447,7 +463,7 @@ def change_reassign(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:change-detail", pk=pk)
 
 
-@capabilities_required(*CHANGE_WRITE_ROLES, action="execute")
+@capabilities_required(*CHANGE_WRITE_ROLES, action="update")
 @require_POST
 def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     states = {
@@ -463,7 +479,7 @@ def change_close(request: HttpRequest, pk, outcome: str) -> HttpResponse:
     _check_action_unit(
         request.user,
         change.unit_id,
-        "execute",
+        "update" if own_withdrawal(change, request.user, states[outcome]) else "execute",
         *CHANGE_WRITE_ROLES,
     )
     try:

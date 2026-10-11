@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -664,7 +665,15 @@ class ChangeAssessment(TimeStampedUUIDModel):
             raise ValidationError({"planned_end": gettext("The planned end must be after the beginning.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        self.external_reference = self.external_reference.strip().upper() or f"MUD-{str(self.pk)[:8].upper()}"
+        self.external_reference = self.external_reference.strip().upper()
+        # A short reference; retry the rare collision inside the unit instead of failing on the constraint.
+        for _attempt in range(10):
+            if self.external_reference:
+                break
+            candidate = f"MUD-{secrets.token_hex(4).upper()}"
+            if not type(self).objects.filter(unit_id=self.unit_id, external_reference=candidate).exists():
+                self.external_reference = candidate
+        self.external_reference = self.external_reference or f"MUD-{str(self.pk).upper()}"
         super().save(*args, **kwargs)
 
     @property

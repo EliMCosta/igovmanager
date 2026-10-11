@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone, translation
 
-from core.models import Role
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.models import Application, ChangeAssessment, ChangeStatus, ReferenceValueKind
 from governance.models.common import GuidingDocumentKind
 from governance.services.oversight import assess_change, close_change, decide_change, return_change
@@ -146,6 +146,100 @@ def test_draft_can_be_withdrawn_and_rejected_change_duplicated(client, unit, use
     decide_change(rejected, decider, approve=False, notes="Window clashes with payroll.")
     copy_url = f"{reverse('management:change-create')}?copy={rejected.pk}"
     assert copy_url in client.get(reverse("management:change-detail", args=[rejected.pk])).content.decode()
-    form = client.get(copy_url).context["form"]
-    assert form.initial["title"] == "Rejected rotation"
+    assert client.get(f"{reverse('management:change-create')}?copy=not-a-uuid").status_code == 404
+
+
+@pytest.mark.django_db
+def test_duplicate_belongs_to_whoever_copies_so_the_original_decider_cannot_decide_it(
+    client, unit, user_factory
+):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    decider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    rejected = _change(unit, owner, title="Rejected rotation")
+    assess_change(rejected, owner, decider)
+    decide_change(rejected, decider, approve=False, notes="Window clashes with payroll.")
+    # Choosing affected items needs the topology permission real change requesters hold.
+    RoleAssignment.objects.create(user=decider, role=Role.SERVICE_ARCHITECT, unit=unit)
+    client.force_login(decider)
+
+    url = f"{reverse('management:change-create')}?copy={rejected.pk}"
+    form = client.get(url).context["form"]
+    assert form.initial["owner"] == form.initial["requester"] == decider.pk
     assert "external_reference" not in form.initial
+    data = {}
+    for name in form.fields:
+        value = form[name].value()
+        if hasattr(value, "strftime"):
+            value = value.strftime("%Y-%m-%dT%H:%M")
+        data[name] = "" if value is None else value
+    response = client.post(url, data)
+    assert response.status_code == 302, response.context["form"].errors
+
+    copy = ChangeAssessment.objects.exclude(pk=rejected.pk).get(title="Rejected rotation")
+    assert copy.status == ChangeStatus.DRAFT
+    assert copy.owner == copy.requester == decider
+    with pytest.raises(ValidationError):
+        assess_change(copy, owner, decider)
+
+
+@pytest.mark.django_db
+def test_requester_withdraws_own_draft_with_update_permission(client, unit, user_factory):
+    editor = AccessRole.objects.create(code="TEST_CHANGE_EDITOR", name="Change editor")
+    editor.capabilities.add(
+        *Capability.objects.filter(code__in=["governance.changes.read", "governance.changes.update"])
+    )
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    requester = user_factory(role=None)
+    RoleAssignment.objects.create(user=requester, role=editor, unit=unit)
+    draft = _change(unit, owner, requester=requester)
+    close_url = reverse("management:change-close", args=[draft.pk, "cancelled"])
+    client.force_login(requester)
+
+    assert close_url in client.get(reverse("management:change-detail", args=[draft.pk])).content.decode()
+    client.post(close_url, {"notes": "No longer needed."})
+    draft.refresh_from_db()
+    assert draft.status == ChangeStatus.CANCELLED
+
+
+@pytest.mark.django_db
+def test_change_form_derives_a_blank_type_from_the_operational_class(client, unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    target = Application.objects.create(name="Message bus", description="Bus", unit=unit)
+    start = timezone.localtime() + timedelta(days=1)
+    client.force_login(owner)
+
+    response = client.post(
+        reverse("management:change-create"),
+        {
+            "title": "Patch the bus",
+            "description": "Security patch.",
+            "operational_class": "EMERGENCY",
+            "emergency_reason": "Exploited vulnerability.",
+            "review_due": (start + timedelta(days=3)).date().isoformat(),
+            "unit": unit.pk,
+            "owner": owner.pk,
+            "change_type": "",
+            "target_nodes": [target.topology_node.pk],
+            "planned_start": start.strftime("%Y-%m-%dT%H:%M"),
+            "planned_end": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+            "likelihood": 2,
+        },
+    )
+
+    assert response.status_code == 302, response.context["form"].errors
+    assert ChangeAssessment.objects.get(title="Patch the bus").change_type.code == "EMERGENCY"
+
+
+@pytest.mark.django_db
+def test_completion_and_failure_are_disabled_before_the_window(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    change = _change(unit, owner, status=ChangeStatus.APPROVED)
+    client.force_login(owner)
+
+    html = client.get(reverse("management:change-detail", args=[change.pk])).content.decode()
+
+    assert 'id="change-window-pending"' in html
+    failed = reverse("management:change-close", args=[change.pk, "failed"])
+    assert f'formaction="{failed}" disabled aria-describedby="change-window-pending"' in html
+    implemented = reverse("management:change-close", args=[change.pk, "implemented"])
+    assert f'formaction="{implemented}" disabled' in html
