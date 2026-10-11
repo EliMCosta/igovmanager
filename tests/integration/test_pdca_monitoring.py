@@ -305,6 +305,45 @@ def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, 
     assert improvement.completed_at
 
 
+@pytest.mark.postgres
+@pytest.mark.parametrize("with_task", [True, False])
+def test_verify_improvement_locks_only_the_improvement_row(planning_case, catalog_factory, with_task):
+    """FOR UPDATE must not reach the nullable task join (PostgreSQL NotSupportedError)."""
+    from work.models import Task, TaskStatus
+
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    planning_cases.add_team_member(revision.plan.cycle, approver)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Insufficient effectiveness",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix configuration",
+        updated_by=manager,
+    )
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Fix configuration and test",
+        owner=manager,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    if with_task:
+        Task.objects.filter(pk=improvement.task_id).update(status=TaskStatus.DONE)
+    else:
+        m.PlanningImprovement.objects.filter(pk=improvement.pk).update(task=None)
+    improvement.refresh_from_db()
+
+    pdca.verify_improvement(actor=approver, improvement=improvement, verification="Re-execution proved it")
+
+    improvement.refresh_from_db()
+    assert improvement.completed_at and improvement.verified_by == approver
+
+
 def test_planning_pdca_web_and_api(planning_case, catalog_factory, client):
     manager, _, revision, _, baseline, item, commitment = commitment_case(planning_case, catalog_factory)
     client.force_login(manager)

@@ -928,7 +928,7 @@ def verify_improvement(*, actor, improvement, verification):
     from governance.services.planning import ensure_cycle_monitor
 
     item = (
-        m.PlanningImprovement.objects.select_for_update()
+        m.PlanningImprovement.objects.select_for_update(of=("self",))
         .select_related("review__period__plan_revision__plan__cycle", "task")
         .get(pk=improvement.pk)
     )

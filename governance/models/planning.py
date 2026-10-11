@@ -3234,6 +3234,9 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
         verbose_name=gettext_lazy("Needs met"),
     )
 
+    def __str__(self) -> str:
+        return f"{self.code} — {self.title}"
+
     class Meta(ICTPlanRevisionContent.Meta):
         verbose_name = gettext_lazy("Planning personnel action")
         verbose_name_plural = gettext_lazy("Planning personnel actions")

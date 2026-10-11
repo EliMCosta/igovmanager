@@ -32,7 +32,7 @@ from governance.catalog_versions import (
     version_context,
 )
 from governance.forms import FIELD_LABELS
-from governance.management_views.common import _limit_form_units
+from governance.management_views.common import _api_error_message, _limit_form_units
 from governance.release_models import (
     TARGET_FIELDS,
     DeploymentTarget,
@@ -302,9 +302,9 @@ def edit_record(request, kind, pk=None):
                 messages.success(request, gettext("Record saved."))
                 return redirect(detail_url(kind, serializer.instance))
             except (ValidationError, APIValidationError) as exc:
-                form.add_error(None, str(exc))
+                form.add_error(None, _api_error_message(exc))
         else:
-            form.add_error(None, str(serializer.errors))
+            form.add_error(None, _api_error_message(APIValidationError(serializer.errors)))
     return render(
         request,
         "management/form.html",

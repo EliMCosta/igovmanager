@@ -2970,6 +2970,12 @@ class ContinuityPlanForm(StyledModelForm):
         ]
         if len(targets) == 1:
             self.instance.unit = targets[0].unit
+        else:
+            # An error on the field keeps full_clean from reaching the raw "continuity_exactly_one_target" constraint.
+            self.add_error(
+                "service",
+                gettext("Link the plan to exactly one service, product, application, CI or process."),
+            )
         return cleaned
 
     class Meta:

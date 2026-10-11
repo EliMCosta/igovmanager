@@ -15,12 +15,13 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
+from core.localization import display_value, format_date
 from core.models import AuditEvent, CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from core.review import record_transition
 from governance.forms import StyledModelForm
-from governance.management_views.common import _limit_form_units
+from governance.management_views.common import _api_error_message, _limit_form_units
 from governance.service_management_api import RESOURCES, related_queryset, serializer_for
 from governance.services import service_management as services
 
@@ -163,7 +164,7 @@ def edit(request, kind, pk=None):
             messages.success(request, _("Record saved."))
             return redirect("management:service-management-detail", kind=kind, pk=record.pk)
         except (ValidationError, APIValidationError) as exc:
-            form.add_error(None, str(getattr(exc, "detail", exc)))
+            form.add_error(None, _api_error_message(exc))
     return render(
         request,
         "management/form.html",
@@ -321,7 +322,7 @@ def detail(request, kind, pk):
         fields.append(
             (
                 _(str(field.verbose_name).capitalize()),
-                getattr(obj, f"get_{field.name}_display", lambda v=value: v)(),
+                display_value(field, value),
                 url,
             )
         )
@@ -332,11 +333,11 @@ def detail(request, kind, pk):
         latest = obj.observations.order_by("-measured_at").first()
         if latest:
             fields.append(
-                (_("Latest utilization (%)"), f"{latest.utilization} ({latest.measured_at:%Y-%m-%d})", "")
+                (_("Latest utilization (%)"), f"{latest.utilization} ({format_date(latest.measured_at)})", "")
             )
         reached = services.forecast_capacity(obj)
         fields.append(
-            (_("Warning threshold forecast"), f"{reached:%Y-%m-%d}" if reached else _("No rising trend"), "")
+            (_("Warning threshold forecast"), format_date(reached) if reached else _("No rising trend"), "")
         )
     operational_context = None
     if kind == "operations":

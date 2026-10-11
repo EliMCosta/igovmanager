@@ -242,6 +242,18 @@ def test_incomplete_measurement_opens_one_improvement_without_fake_availability(
     assert outcomes(s["actor"])["agreement_compliance_percent"] is None
 
 
+@pytest.mark.locale("en")
+def test_service_management_detail_shows_readable_values(client, release_setup, unit):
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    client.force_login(s["actor"])
+    page = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
+    html = page.content.decode()
+    assert page.status_code == 200
+    assert agreement.valid_until.isoformat() not in html
+    assert "+00:00" not in html
+
+
 def test_observation_http_replay_is_idempotent(client, release_setup, unit):
     s = release_setup
     agreement = make_agreement(s, unit)

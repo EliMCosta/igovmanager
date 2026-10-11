@@ -49,6 +49,21 @@ def _error_message(exc: ValidationError) -> str:
     return "; ".join(exc.messages)
 
 
+def _flatten_detail(detail) -> list[str]:
+    if isinstance(detail, dict):
+        return [text for value in detail.values() for text in _flatten_detail(value)]
+    if isinstance(detail, (list, tuple)):
+        return [text for value in detail for text in _flatten_detail(value)]
+    return [str(detail)]
+
+
+def _api_error_message(exc) -> str:
+    """Readable text for a DRF or Django ValidationError, never its repr."""
+    if hasattr(exc, "detail"):
+        return "; ".join(_flatten_detail(exc.detail))
+    return _error_message(exc)
+
+
 def _form_error_message(form) -> str:
     return "; ".join(str(message) for messages_list in form.errors.values() for message in messages_list)
 
