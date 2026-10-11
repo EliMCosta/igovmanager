@@ -344,8 +344,11 @@ def apply_callback(*, execution_id, data, digest, actor=None):
 
 
 @transaction.atomic
-def resolve_execution(*, actor, stage, status, notes):
-    """An operator confirms a VERIFYING execution when the executor's callback was lost."""
+def resolve_execution(*, actor, stage, status, notes, performed_by="", performed_at=None):
+    """An operator confirms a VERIFYING execution: a lost executor callback or a manual deployment.
+
+    ``performed_by``/``performed_at`` record who deployed outside the system and when.
+    """
     lock_releases()
     if status not in {"SUCCEEDED", "FAILED"} or not notes.strip():
         raise ValidationError(gettext("Enter the confirmed result and its evidence."))
@@ -378,8 +381,28 @@ def resolve_execution(*, actor, stage, status, notes):
             for item in operation.payload.get("items", [])
         ],
     }
+    if performed_at:
+        # A rollback may run after the window; a deployment must happen inside it.
+        latest = timezone.now() if operation.action == "ROLLBACK" else min(timezone.now(), stage.planned_end)
+        if not stage.planned_start <= performed_at <= latest:
+            raise ValidationError(
+                gettext(
+                    "The execution date must fall within the authorized window and cannot be in the future."
+                )
+            )
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return apply_callback(execution_id=operation.pk, data=data, digest=digest, actor=actor)
+    result = apply_callback(execution_id=operation.pk, data=data, digest=digest, actor=actor)
+    if performed_by.strip() or performed_at:
+        operation.refresh_from_db()
+        operation.result["performed"] = {
+            "by": performed_by.strip(),
+            "at": performed_at.isoformat() if performed_at else "",
+        }
+        operation.save()
+        if performed_at:
+            operation.stage.actual_end = performed_at
+            operation.stage.save()
+    return result
 
 
 @extend_schema(

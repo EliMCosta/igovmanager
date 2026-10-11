@@ -61,11 +61,27 @@ def authorized(actor, model):
 
 
 def scoped(actor, model):
-    from core.permissions import authorized_queryset, has_action_capability
+    from core.permissions import (
+        CapabilityGrants,
+        apply_active_unit_scope,
+        authorized_queryset,
+        has_action_capability,
+    )
     from governance.models import GuidingDocument, GuidingDocumentRevision, InstitutionalObjective
     from work.models import Project, Task
     from work.permissions import project_queryset_for_user, task_queryset_for_user
 
+    if model is ReleaseExecutor:
+        # Pickers follow the read grant; integration administrators also list what they configure.
+        readable = (
+            services.visible(actor, model, services.EXECUTOR_CAP)
+            if has_action_capability(actor, services.EXECUTOR_CAP, "read")
+            else model.objects.none()
+        )
+        configurable = CapabilityGrants(actor).scope_q(services.INTEGRATIONS_CAP, "update")
+        return apply_active_unit_scope(
+            model.objects.filter(Q(pk__in=readable.values("pk")) | configurable), actor
+        )
     if model in MODEL_CAPABILITIES and not has_action_capability(actor, MODEL_CAPABILITIES[model], "read"):
         return model.objects.none()
     if model is get_user_model():
@@ -78,7 +94,7 @@ def scoped(actor, model):
             model.objects.all()
             if globally_scoped(actor, caps)
             else model.objects.filter(pk__in=permitted_unit_ids(actor, caps))
-        )
+        ) | model.objects.filter(CapabilityGrants(actor).scope_q(services.INTEGRATIONS_CAP, "update", "pk"))
     if model is ItemVersion:
         return services.visible_versions(actor)
     if model is Release:
@@ -331,6 +347,7 @@ ExecutorSerializer = model_serializer(
         "id",
         "name",
         "unit",
+        "manual",
         "endpoint",
         "secret",
         "enabled",

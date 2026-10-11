@@ -50,11 +50,17 @@ def test_workspace_rules_match_their_tabs():
     from governance.service_management_api import RESOURCES as SERVICE_RESOURCES
     from governance.services.service_management import _readers
 
-    def capabilities(key):
-        assert all(action == "read" and not global_only for _, action, global_only in READ_RULES[key])
-        return {capability for capability, _, _ in READ_RULES[key]}
+    def capabilities(key, extra=()):
+        rules = [rule for rule in READ_RULES[key] if rule not in extra]
+        assert all(action == "read" and not global_only for _, action, global_only in rules)
+        return {capability for capability, _, _ in rules}
 
     assert capabilities("service-management") == {
         str(capability) for model, _ in SERVICE_RESOURCES.values() for capability in _readers(model)
     }
-    assert capabilities("releases") == {str(MODEL_CAPABILITIES[RESOURCES[tab][0]]) for tab in TABS}
+    # Integration administrators open the executors tab to configure executors.
+    configure = ("settings.integrations.manage", "update", False)
+    assert configure in READ_RULES["releases"]
+    assert capabilities("releases", [configure]) == {
+        str(MODEL_CAPABILITIES[RESOURCES[tab][0]]) for tab in TABS
+    }

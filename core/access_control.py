@@ -243,6 +243,8 @@ PROTECTED_ROLE_DEFINITIONS = {
             "governance.release_execution.review",
             "governance.release_reversals.manage",
             "governance.release_reversals.review",
+            # Stages pick an executor; configuring it stays with integration administration.
+            "operation.release_executors.read",
         },
     ),
     Role.COMPLIANCE_MANAGER: (
@@ -272,6 +274,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             "portfolio.technical_documents.manage",
             "governance.releases.manage",
             "governance.release_execution.manage",
+            "operation.release_executors.read",
             CapabilityCode.TOPOLOGY_MANAGE,
             CapabilityCode.INDICATORS_MANAGE,
             CapabilityCode.INDICATORS_REVIEW,

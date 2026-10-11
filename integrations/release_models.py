@@ -21,8 +21,15 @@ class ReleaseExecutor(ValidatedRecord):
     unit = models.ForeignKey(
         "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
     )
-    endpoint = models.URLField(gettext_lazy("Endpoint HTTPS"))
-    secret = EncryptedTextField(max_length=255, verbose_name=gettext_lazy("Secret"))
+    manual = models.BooleanField(
+        gettext_lazy("Manual execution"),
+        default=False,
+        help_text=gettext_lazy(
+            "People deploy outside the system and confirm the result; no endpoint is called."
+        ),
+    )
+    endpoint = models.URLField(gettext_lazy("Endpoint HTTPS"), blank=True)
+    secret = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("Secret"))
     enabled = models.BooleanField(gettext_lazy("Active"), default=True)
     timeout_minutes = models.PositiveIntegerField(gettext_lazy("Confirmation deadline (minutes)"), default=60)
 
@@ -38,17 +45,32 @@ class ReleaseExecutor(ValidatedRecord):
     def clean(self):
         from integrations.release_transport import validate_endpoint
 
-        validate_endpoint(self.endpoint, resolve=False)
+        if self.manual:
+            if self.supports_activation:
+                raise ValidationError(gettext("A manual executor does not support activation."))
+        else:
+            if not self.endpoint:
+                raise ValidationError(
+                    {"endpoint": gettext("Enter the HTTPS endpoint or mark the execution as manual.")}
+                )
+            validate_endpoint(self.endpoint, resolve=False)
+            if len(self.secret) < 32:
+                raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
         if self.supports_activation and self.protocol_version != 2:
             raise ValidationError(gettext("Activation requires executor protocol version 2."))
-        if len(self.secret) < 32:
-            raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
         old = type(self).objects.filter(pk=self.pk).first()
         if (
             old
             and any(
                 getattr(old, f) != getattr(self, f)
-                for f in ("endpoint", "secret", "unit_id", "protocol_version", "supports_activation")
+                for f in (
+                    "manual",
+                    "endpoint",
+                    "secret",
+                    "unit_id",
+                    "protocol_version",
+                    "supports_activation",
+                )
             )
             and self.executions.filter(state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists()
         ):

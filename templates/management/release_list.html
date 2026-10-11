@@ -10,7 +10,7 @@
     <p class="page-header-description">{% translate "Versions, deliveries and availability by environment and public." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if can_create %}{% if kind == 'versions' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:release-version-create' %}{% endscope_link %}">{% translate "New version" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:release-create' kind %}{% endscope_link %}">{% translate "New record" %}</a>{% endif %}{% endif %}
+    {% if can_create %}{% if kind == 'versions' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:release-version-create' %}{% endscope_link %}">{% translate "New version" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:release-create' kind %}{% endscope_link %}">{% if kind == 'releases' %}{% translate "New release" %}{% else %}{% translate "New record" %}{% endif %}</a>{% endif %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -16,6 +16,7 @@
 {% include "management/_catalog_version_tabs.html" %}
 
 {% if kind == "documents" %}{% include "management/_catalog_availability.html" %}{% endif %}
+{% if manual_execution %}<p class="panel mb-4">{% translate "Manual execution: deploy outside the system and confirm the result with evidence." %}</p>{% endif %}
 {% if readiness %}
 <section class="panel mb-4">
   <h2>{% translate "Readiness" %}</h2>
@@ -47,7 +48,7 @@
 <section class="panel mt-4">
   <div class="panel-heading">
     <h2>{{ group.title }}</h2>
-    {% if group.create %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ group.create }}{% endscope_link %}">{% translate "Add" %}</a>{% endif %}
+    {% if group.create or group.new_version %}<div class="flex gap-2">{% if group.new_version %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ group.new_version }}{% endscope_link %}">{% translate "New version" %}</a>{% endif %}{% if group.create %}<a class="ui-button {% if group.next_step %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ group.create }}{% endscope_link %}">{% translate "Add" %}</a>{% endif %}</div>{% endif %}
   </div>
   {% for row in group.rows %}
   <p>
@@ -128,6 +129,7 @@
   <article class="mb-4">
     <strong>{{ execution.get_action_display }} · {{ execution.get_state_display }}</strong>
     <p>{{ execution.dispatched_at|date:"SHORT_DATETIME_FORMAT" }} · {{ execution.error }}</p>
+    {% if execution.result.performed.by %}<p>{% translate "Performed by" %}: {{ execution.result.performed.by }}</p>{% endif %}
     {% for item in execution.result.items %}
     <p>{{ item.item_key }}: {{ item.status }} — {{ item.evidence }}</p>
     {% endfor %}
@@ -139,7 +141,7 @@
 <section class="panel mt-4">
   <h2>{% translate "Decisions and implementation" %}</h2>
   <div class="grid grid-cols-12 gap-4">
-    {% for operation,label,notes in actions %}<form class="col-span-12 md:col-span-6" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">{% csrf_token %}{% if notes %}<label class="ui-label" for="notes-{{ operation }}">{{ label }} {% translate "· justification/evidence" %}</label><textarea id="notes-{{ operation }}" class="ui-input mb-2" name="notes" required rows="2"></textarea>{% endif %}<button class="ui-button ui-button-secondary">{{ label }}</button></form>{% endfor %}
+    {% for operation,label,notes in actions %}{% if operation == "cancel" %}<details class="col-span-12 md:col-span-6"><summary>{{ label }}</summary>{% endif %}<form class="{% if operation != 'cancel' %}col-span-12 md:col-span-6{% else %}mt-2{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">{% csrf_token %}{% if notes %}<label class="ui-label" for="notes-{{ operation }}">{{ label }} {% translate "· justification/evidence" %}</label><textarea id="notes-{{ operation }}" class="ui-input mb-2" name="notes" required rows="2"></textarea>{% endif %}{% if operation in manual_confirmations %}<label class="ui-label" for="performed-by-{{ operation }}">{% translate "Performed by" %}</label><input id="performed-by-{{ operation }}" class="ui-input mb-2" name="performed_by" maxlength="200" required><label class="ui-label" for="performed-at-{{ operation }}">{% translate "Performed at" %}</label><input id="performed-at-{{ operation }}" class="ui-input mb-2" type="datetime-local" name="performed_at" required>{% endif %}<button class="ui-button ui-button-secondary">{{ label }}</button></form>{% if operation == "cancel" %}</details>{% endif %}{% endfor %}
   </div>
 </section>
 {% endif %}

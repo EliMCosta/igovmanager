@@ -286,6 +286,12 @@ flowchart TB
   GwRes -->|"Failed"| EndFail
 ```
 
+### Release stage executors
+
+A stage runs through its executor. An automated executor is an HTTPS endpoint with a shared secret: GovTIC queues the dispatch and applies the signed callback. A manual executor has no endpoint. Starting its stage records the operation as awaiting confirmation, and people deploy outside the system. An operator with the execution permission then confirms success or failure with evidence, who performed it and when. A deployment date must fall within the authorized window. The scheduler never starts manual stages. Rollback follows the same path, and a failed manual deployment under a change policy with `automatic_rollback` creates a manual rollback that also awaits confirmation.
+
+Executors are configured by holders of `operation.release_executors.manage` or of the integration configuration permission `settings.integrations.manage`, which the Administrator holds. Governance managers and service architects read executors to pick one for a stage.
+
 
 ## 6. Continuity and supplier assessments
 

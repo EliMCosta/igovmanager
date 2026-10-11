@@ -452,7 +452,9 @@ READ_RULES = {
         "portfolio.versions.manage",
         "portfolio.technical_documents.manage",
         "operation.release_executors.manage",
-    ),
+    )
+    # Integration administrators configure executors (governance.services.releases.can_configure_executors).
+    + _read(_CODE.SETTINGS_INTEGRATIONS_MANAGE, action="update"),
     "guiding_documents": _GOVERNANCE_READ,
     "architecture": _read(_CODE.ARCHITECTURE_MANAGE, _CODE.ARCHITECTURE_REVIEW),
     "decisions": _read(_CODE.GOVERNANCE_MANAGE),

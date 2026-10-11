@@ -47,6 +47,7 @@ RELEASE_CAP = "governance.releases.manage"
 EXECUTE_CAP = "governance.release_execution.manage"
 ROLLBACK_CAP = "governance.release_reversals.manage"
 EXECUTOR_CAP = "operation.release_executors.manage"
+INTEGRATIONS_CAP = "settings.integrations.manage"
 DOCUMENT_CAP = "portfolio.technical_documents.manage"
 
 CATALOG_FIELDS = {
@@ -79,11 +80,27 @@ CATALOG_MODELS = {
 projection_write = ContextVar("release_projection_write", default=False)
 
 
+def can_configure_executors(actor, unit_id=None, action="update"):
+    """An executor is an endpoint plus a secret, so the integration configuration permission maintains it too.
+
+    ``unit_id=None`` asks for any unit, ``""`` for a global grant.
+    """
+    return bool(actor and actor.is_active) and any(
+        has_action_capability(actor, capability, action, unit_id=unit_id)
+        for capability in (EXECUTOR_CAP, INTEGRATIONS_CAP)
+    )
+
+
 def require(actor, capability, action, unit_id):
+    unit_id = str(unit_id or "")
     if (
         not actor
         or not actor.is_active
-        or not has_action_capability(actor, capability, action, unit_id=str(unit_id or ""))
+        or not (
+            can_configure_executors(actor, unit_id, action)
+            if capability == EXECUTOR_CAP
+            else has_action_capability(actor, capability, action, unit_id=unit_id)
+        )
     ):
         raise PermissionDenied(gettext("You do not have this permission in the scope of the registration."))
 
@@ -443,6 +460,7 @@ def stage_snapshot(stage):
         "target": str(stage.target_id),
         "executor": str(stage.executor_id),
         "executor_endpoint": stage.executor.endpoint,
+        **({"executor_manual": True} if stage.executor.manual else {}),
         "change": str(stage.change_id or ""),
         "start": stage.planned_start.isoformat(),
         "end": stage.planned_end.isoformat(),
@@ -972,12 +990,14 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
                 proposed.pop(key, None)
         resolve_dependencies(proposed)
 
-    callback_base = settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+    manual = stage.executor.manual
+    # A manual executor has no callback: people deploy outside and confirm the result here.
+    callback_base = "" if manual else settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
     if callback_base:
         from integrations.security import normalized_origin
 
         normalized_origin(callback_base)
-    if not callback_base:
+    elif not manual:
         raise ValidationError(gettext("Set up the public callback URL for releases."))
     operation.payload = {
         "schema_version": stage.executor.protocol_version,
@@ -996,7 +1016,8 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
                 "version_id": desired[v.target_key] or None,
                 "label": v.label if action == "DEPLOY" else "",
                 "artifact": artifact_reference(
-                    ItemVersion.objects.get(pk=desired[v.target_key]), operation_id=operation.pk
+                    ItemVersion.objects.get(pk=desired[v.target_key]),
+                    operation_id=None if manual else operation.pk,
                 )
                 if desired[v.target_key]
                 else {},
@@ -1004,16 +1025,23 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
             for v in versions
         ],
         "dependencies": bindings,
-        "callback_url": callback_base + reverse("release-callback", args=[operation.pk]),
+        "callback_url": callback_base + reverse("release-callback", args=[operation.pk])
+        if callback_base
+        else "",
     }
+    if manual:
+        now = timezone.now()
+        operation.state, operation.dispatched_at = ReleaseExecution.State.VERIFYING, now
+        stage.state, stage.actual_start = ReleaseStage.State.VERIFYING, stage.actual_start or now
     operation.save()
-    BackgroundJob.enqueue(
-        "release.dispatch",
-        {"execution_id": str(operation.pk)},
-        unique_key=f"release-dispatch:{operation.pk}",
-        priority=15,
-    )
-    stage.state = ReleaseStage.State.RUNNING
+    if not manual:
+        BackgroundJob.enqueue(
+            "release.dispatch",
+            {"execution_id": str(operation.pk)},
+            unique_key=f"release-dispatch:{operation.pk}",
+            priority=15,
+        )
+        stage.state = ReleaseStage.State.RUNNING
     stage.blocker = ""
     stage.save()
     reopen_release(stage.release)
@@ -1089,9 +1117,15 @@ def schedule_releases():
     from integrations.release_models import ReleaseExecution
 
     now = timezone.now()
-    for stage in ReleaseStage.objects.filter(
-        release__state__in=["APPROVED", "RUNNING"], state__in=["PLANNED", "BLOCKED"], planned_start__lte=now
-    ).select_related("release__approved_by"):
+    for stage in (
+        ReleaseStage.objects.filter(
+            release__state__in=["APPROVED", "RUNNING"],
+            state__in=["PLANNED", "BLOCKED"],
+            planned_start__lte=now,
+        )
+        .exclude(executor__manual=True)
+        .select_related("release__approved_by")
+    ):
         if stage.planned_end <= now:
             stage.state, stage.blocker = "BLOCKED", gettext("Window expired; replan the step.")
             stage.save()

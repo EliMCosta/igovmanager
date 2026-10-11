@@ -744,3 +744,106 @@ def test_late_executor_callback_rejected_after_operator_resolution(release_setup
     # ...but one with a higher sequence hits "operation does not accept new results" (409 at the view).
     with pytest.raises(ValidationError, match="new results"):
         callback(op, sequence=op.last_sequence + 1)
+
+
+def make_manual(s):
+    s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
+    s["executor"].save()
+
+
+def test_manual_deploy_awaits_confirmation_without_callback_url_or_job(release_setup, settings):
+    from core.models import BackgroundJob
+
+    s = release_setup
+    settings.RELEASE_CALLBACK_BASE_URL = ""
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+
+    s["stage"].refresh_from_db()
+    assert (op.state, s["stage"].state) == ("VERIFYING", "VERIFYING")
+    assert op.dispatched_at and s["stage"].actual_start
+    assert op.payload["callback_url"] == ""
+    assert not BackgroundJob.objects.filter(job_type="release.dispatch").exists()
+
+
+def test_manual_confirmation_records_who_when_and_the_deployment(release_setup):
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+    with pytest.raises(ValidationError):
+        resolve_execution(
+            actor=s["actor"],
+            stage=s["stage"],
+            status="SUCCEEDED",
+            notes="Deployed",
+            performed_by="Night shift",
+            performed_at=timezone.now() + timedelta(minutes=5),
+        )
+    performed_at = timezone.now() - timedelta(seconds=30)
+
+    resolve_execution(
+        actor=s["actor"],
+        stage=s["stage"],
+        status="SUCCEEDED",
+        notes="Deployed by the night shift",
+        performed_by="Night shift",
+        performed_at=performed_at,
+    )
+
+    op.refresh_from_db()
+    s["stage"].refresh_from_db()
+    assert (op.state, s["stage"].state) == ("SUCCEEDED", "DEPLOYED")
+    assert s["stage"].actual_end == performed_at
+    assert op.result["performed"] == {"by": "Night shift", "at": performed_at.isoformat()}
+    deployment = DeploymentState.objects.get(target_environment=s["target"], **s["new"].target_values())
+    assert deployment.installed_id == s["new"].pk
+
+
+def test_manual_rollback_restores_the_previous_availability(release_setup):
+    s = release_setup
+    make_manual(s)
+    confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
+    approve_release(actor=s["actor"], release=s["release"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Deployed")
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Accepted")
+
+    rollback = start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
+    assert rollback.state == "VERIFYING"
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Restored by hand")
+
+    s["stage"].refresh_from_db()
+    assert s["stage"].state == "ROLLED_BACK"
+    state = DeploymentState.objects.get(target_environment=s["target"], product=s["new"].product)
+    assert state.installed_id == state.available_id == s["old"].pk
+
+
+def test_manual_execution_keeps_the_execution_permission(release_setup, user_factory):
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    outsider = user_factory()
+    with pytest.raises(PermissionDenied):
+        start_execution(actor=outsider, stage=s["stage"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    with pytest.raises(PermissionDenied):
+        resolve_execution(actor=outsider, stage=s["stage"], status="SUCCEEDED", notes="Deployed")
+
+
+def test_scheduler_leaves_manual_stages_to_people(release_setup):
+    from governance.services.releases import schedule_releases
+    from tests.support.planning_helpers import plan_source_execution
+
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    plan_source_execution(s["release"])
+
+    schedule_releases()
+
+    s["stage"].refresh_from_db()
+    assert s["stage"].state == "PLANNED"
+    assert not s["stage"].executions.exists()

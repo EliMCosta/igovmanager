@@ -88,6 +88,8 @@ def test_release_read_permission_does_not_expose_executor_or_results(release_set
     s = release_setup
     role = s["actor"].role_assignments.get().role
     role.capabilities.remove(*Capability.objects.filter(code__startswith="operation.release_executors."))
+    # Integration administration also configures executors.
+    role.capabilities.remove(*Capability.objects.filter(code__startswith="settings.integrations."))
     role.capabilities.remove(*Capability.objects.filter(code__startswith="governance.release_execution."))
     # Permissions are evaluated from a fresh user, as on an HTTP request.
     actor = type(s["actor"]).objects.get(pk=s["actor"].pk)
@@ -718,3 +720,148 @@ def test_reassign_release_owner_rejects_ineligible_assignee(release_setup, other
         reassign_release_owner(s["release"], s["actor"], outsider, reason="Out-of-scope attempt")
     s["release"].refresh_from_db()
     assert s["release"].owner_id == s["actor"].pk
+
+
+def test_administrator_configures_a_manual_executor(release_setup, user_factory, client):
+    from django.urls import reverse
+
+    admin = user_factory(role="ADMIN")
+    client.force_login(admin)
+    response = client.get(reverse("management:release-list"), follow=True)
+    assert response.status_code == 200
+    assert [key for key, _ in response.context["tabs"]] == ["executors"]
+    assert response.context["can_create"]
+    response = client.post(
+        reverse("management:release-create", args=["executors"]),
+        {
+            "name": "Manual deploy",
+            "unit": str(release_setup["target"].unit_id),
+            "manual": "on",
+            "enabled": "on",
+            "timeout_minutes": 60,
+            "protocol_version": 1,
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    executor = ReleaseExecutor.objects.get(name="Manual deploy")
+    assert executor.manual and not executor.endpoint
+
+
+def test_governance_manager_picks_executors_but_cannot_configure_them(release_setup, user_factory, client):
+    from django.urls import reverse
+
+    s = release_setup
+    manager = user_factory(role="GOVERNANCE_MANAGER", unit=s["target"].unit)
+    client.force_login(manager)
+    response = client.get(
+        reverse("management:release-create", args=["stages"]) + f"?release={s['release'].pk}"
+    )
+    assert response.status_code == 200
+    assert s["executor"] in response.context["form"].fields["executor"].queryset
+    assert (
+        client.get(reverse("management:release-edit", args=["executors", s["executor"].pk])).status_code
+        == 403
+    )
+    assert client.get(reverse("management:release-create", args=["executors"])).status_code == 403
+
+
+def test_executor_requires_an_endpoint_unless_manual(release_setup):
+    unit = release_setup["target"].unit
+    with pytest.raises(ValidationError) as error:
+        ReleaseExecutor.objects.create(unit=unit, name="No endpoint", secret="x" * 40)
+    assert "endpoint" in error.value.message_dict
+    with pytest.raises(ValidationError):
+        ReleaseExecutor.objects.create(
+            unit=unit, name="Manual activation", manual=True, protocol_version=2, supports_activation=True
+        )
+    assert ReleaseExecutor.objects.create(unit=unit, name="By hand", manual=True).secret == ""
+
+
+def test_reader_does_not_see_add_on_release_pages(release_setup, user_factory, client):
+    from django.urls import reverse
+
+    s = release_setup
+    client.force_login(user_factory(role="VIEWER", unit=s["target"].unit))
+    for kind, pk in (("releases", s["release"].pk), ("stages", s["stage"].pk), ("versions", s["new"].pk)):
+        response = client.get(reverse("management:release-record", args=[kind, pk]))
+        assert response.status_code == 200
+        assert not any(group["create"] for group in response.context["groups"]), kind
+
+
+def test_new_release_leads_to_items_and_versions_inside_releases(release_setup, client):
+    from django.urls import reverse
+
+    s = release_setup
+    release = Release.objects.create(
+        code="R2",
+        title="Empty release",
+        unit=s["release"].unit,
+        owner=s["actor"],
+        justification="Improvement",
+        acceptance_criteria="Test approved",
+        communication="Notify users",
+        deployment_plan="Deploy",
+        rollback_plan="Restore previous version",
+    )
+    client.force_login(s["actor"])
+    response = client.get(reverse("management:release-record", args=["releases", release.pk]))
+    items, stages = response.context["groups"][:2]
+    assert items["next_step"] and not stages["next_step"]
+    version_url = reverse("management:release-version-create") + f"?release={release.pk}"
+    assert items["new_version"] == version_url
+    html = response.content.decode()
+    assert f'class="ui-button ui-button-primary" href="{items["create"]}' in html.replace("&amp;", "&")
+    assert "<summary>Cancel release</summary>" in html  # tucked away, not the only prominent action
+
+    response = client.get(version_url + f"&target={s['new'].target_key}")
+    assert response.status_code == 200
+    assert response.context["cancel_url"] == reverse(
+        "management:release-record", args=["releases", release.pk]
+    )
+    assert not getattr(response.wsgi_request, "catalog_navigation_match", None)
+    content = {f"content_{key}": value for key, value in s["new"].content.items()}
+    response = client.post(
+        version_url + f"&target={s['new'].target_key}",
+        {"target": s["new"].target_key, "label": "3.0.0", **content},
+    )
+    version = ItemVersion.objects.get(label="3.0.0")
+    assert response.status_code == 302
+    assert response.url.startswith(
+        reverse("management:release-create", args=["items"]) + f"?release={release.pk}&version={version.pk}"
+    )
+
+
+def test_release_list_offers_a_new_release(release_setup, client):
+    from django.urls import reverse
+
+    client.force_login(release_setup["actor"])
+    response = client.get(reverse("management:release-workspace", args=["releases"]))
+    assert "New release" in response.content.decode()
+
+
+def test_manual_stage_confirmation_form_records_the_performer(release_setup, client):
+    from django.urls import reverse
+
+    s = release_setup
+    s["executor"].manual, s["executor"].endpoint, s["executor"].secret = True, "", ""
+    s["executor"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    start_execution(actor=s["actor"], stage=s["stage"])
+    client.force_login(s["actor"])
+    response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
+    assert response.context["manual_execution"]
+    assert response.context["manual_confirmations"] == {"confirm-succeeded", "confirm-failed"}
+    performed_at = timezone.localtime(timezone.now() - timedelta(seconds=5)).replace(microsecond=0)
+
+    client.post(
+        reverse("management:release-action", args=["stages", s["stage"].pk, "confirm-succeeded"]),
+        {
+            "notes": "Deployed by hand",
+            "performed_by": "Ops team",
+            "performed_at": performed_at.isoformat()[:19],
+        },
+    )
+
+    s["stage"].refresh_from_db()
+    assert (s["stage"].state, s["stage"].actual_end) == ("DEPLOYED", performed_at)
+    assert s["stage"].executions.get().result["performed"]["by"] == "Ops team"

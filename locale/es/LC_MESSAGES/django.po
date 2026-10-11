@@ -55130,3 +55130,33 @@ msgstr "Solo organización"
 
 msgid "With contracts in the scope"
 msgstr "Con contratos en el alcance"
+
+msgid "Manual execution"
+msgstr "Ejecución manual"
+
+msgid "People deploy outside the system and confirm the result; no endpoint is called."
+msgstr "Las personas implantan fuera del sistema y confirman el resultado; no se llama a ningún endpoint."
+
+msgid "A manual executor does not support activation."
+msgstr "Un ejecutor manual no admite activación."
+
+msgid "Enter the HTTPS endpoint or mark the execution as manual."
+msgstr "Indique el endpoint HTTPS o marque la ejecución como manual."
+
+msgid "The execution date must fall within the authorized window and cannot be in the future."
+msgstr "La fecha de ejecución debe estar dentro de la ventana autorizada y no puede ser futura."
+
+msgid "Manual execution: deploy outside the system and confirm the result with evidence."
+msgstr "Ejecución manual: implante fuera del sistema y confirme el resultado con evidencia."
+
+msgid "Performed by"
+msgstr "Realizado por"
+
+msgid "Performed at"
+msgstr "Realizado el"
+
+msgid "New release"
+msgstr "Nuevo lanzamiento"
+
+msgid "Version saved. Add it to the release."
+msgstr "Versión guardada. Añádala al lanzamiento."

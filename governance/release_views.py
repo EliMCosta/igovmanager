@@ -69,7 +69,19 @@ RELEASE_SORT_FIELDS = {"code": "code", "status": "state"}
 def _readable(user, kind):
     from core.permissions import has_action_capability
 
-    return has_action_capability(user, api.MODEL_CAPABILITIES[RESOURCES[kind][0]], "read")
+    model = RESOURCES[kind][0]
+    return has_action_capability(user, api.MODEL_CAPABILITIES[model], "read") or (
+        model is ReleaseExecutor and services.can_configure_executors(user)
+    )
+
+
+def _can_write(user, model, action, unit_id=None):
+    """``has_action_capability`` for a release record; executors also accept integration configuration."""
+    from core.permissions import has_action_capability
+
+    if model is ReleaseExecutor:
+        return services.can_configure_executors(user, unit_id, action)
+    return has_action_capability(user, api.MODEL_CAPABILITIES[model], action, unit_id=unit_id)
 
 
 def detail_url(kind, obj):
@@ -112,8 +124,6 @@ def workspace(request, kind="releases"):
             raise PermissionDenied
         return redirect("management:release-workspace", first)
     model, _, title = RESOURCES[kind]
-    from core.permissions import has_action_capability
-
     queryset = api.scoped(request.user, model)
     query = request.GET.get("q", "").strip()
     if request.GET.get("project") and kind in {"releases", "versions"}:
@@ -191,8 +201,7 @@ def workspace(request, kind="releases"):
                 if kind == "releases"
                 else {}
             ),
-            "can_create": kind != "versions"
-            and has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "create"),
+            "can_create": kind != "versions" and _can_write(request.user, model, "create"),
         },
     )
 
@@ -220,7 +229,21 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         if name == "unit":
             # The unit owns the record, so offer only units where the action is allowed.
             capability = api.MODEL_CAPABILITIES[model]
-            _limit_form_units(form, actor, capability, action="update" if instance else "create")
+            action = "update" if instance else "create"
+            if model is ReleaseExecutor:
+                from core.permissions import CapabilityGrants
+                from core.unit_scope import suggest_analysis_unit
+
+                # Either grant configures executors; each is scoped on its own because
+                # the Administrator's configuration grants never combine with operation ones.
+                grants = CapabilityGrants(actor)
+                field.queryset = field.queryset.model.objects.filter(
+                    grants.scope_q(capability, action, "pk")
+                    | grants.scope_q(services.INTEGRATIONS_CAP, action, "pk")
+                )
+                suggest_analysis_unit(form, actor)
+            else:
+                _limit_form_units(form, actor, capability, action=action)
         if isinstance(field, forms.DateTimeField):
             field.widget = forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
         if name == "secret":
@@ -245,10 +268,8 @@ def edit_record(request, kind, pk=None):
     if kind not in RESOURCES or kind == "versions":
         raise Http404
     model, serializer_class, title = RESOURCES[kind]
-    from core.permissions import has_action_capability
-
     # save_record checks the exact units; this keeps the form (and its user lists) closed.
-    if not has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "update" if pk else "create"):
+    if not _can_write(request.user, model, "update" if pk else "create"):
         raise PermissionDenied
     instance = get_object_or_404(api.scoped(request.user, model), pk=pk) if pk else None
     initial = {name: request.GET[name] for name in serializer_class.Meta.fields if name in request.GET}
@@ -328,11 +349,18 @@ def version_edit(request, pk=None):
     if not has_action_capability(request.user, services.VERSION_CAP, "update" if pk else "create"):
         raise PermissionDenied
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk) if pk else None
-    if request.GET.get("origin"):
-        try:
-            UUID(request.GET["origin"])
-        except ValueError as exc:
-            raise Http404 from exc
+    for parameter in ("origin", "release"):
+        if request.GET.get(parameter):
+            try:
+                UUID(request.GET[parameter])
+            except ValueError as exc:
+                raise Http404 from exc
+    # Started from a release: stay in release management and return there with the new version.
+    release = (
+        get_object_or_404(api.scoped(request.user, Release), pk=request.GET["release"])
+        if request.GET.get("release")
+        else None
+    )
     origin = (
         get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.GET["origin"])
         if request.GET.get("origin")
@@ -352,6 +380,8 @@ def version_edit(request, pk=None):
     if selection:
         field_name, target = resolve_target(request, selection)
         catalog_context = item_context(request, field_name, target, version_screen=True)
+        if release:
+            request.catalog_navigation_match = request.catalog_breadcrumbs = None
         from core.permissions import has_action_capability
 
         if not has_action_capability(
@@ -486,6 +516,12 @@ def version_edit(request, pk=None):
                     version.save()
                 if values.get("file"):
                     api.upload_artifact(actor=request.user, version=version, upload=values["file"])
+            if release:
+                messages.success(request, gettext("Version saved. Add it to the release."))
+                return redirect(
+                    reverse("management:release-create", args=["items"])
+                    + f"?release={release.pk}&version={version.pk}"
+                )
             return redirect(detail_url("versions", version))
         except ValidationError as exc:
             if hasattr(exc, "message_dict"):
@@ -494,15 +530,20 @@ def version_edit(request, pk=None):
             else:
                 form.add_error(None, exc)
     if not target:
-        return render(request, "management/release_select_target.html", {"choices": choices})
+        return render(
+            request, "management/release_select_target.html", {"choices": choices, "release": release}
+        )
     return render(
         request,
         "management/form.html",
         {
             "title": gettext("Edit version") if pk else gettext("New version"),
             "form": form,
-            "cancel_url": catalog_context["catalog_versions_url"],
-            **catalog_context,
+            **(
+                {"cancel_url": detail_url("releases", release)}
+                if release
+                else {"cancel_url": catalog_context["catalog_versions_url"], **catalog_context}
+            ),
         },
     )
 
@@ -522,6 +563,15 @@ def record_detail(request, kind="releases", pk=None):
         "groups": groups,
         "actions": actions,
     }
+
+    def create_url(child_kind, parameter, allowed=True):
+        """The child's create link when its state allows it and the user may create it here."""
+        if not allowed or not _can_write(
+            request.user, RESOURCES[child_kind][0], "create", str(api.unit_of(obj) or "")
+        ):
+            return ""
+        return reverse("management:release-create", args=[child_kind]) + f"?{parameter}={obj.pk}"
+
     if kind == "documents":
         context.update(item_context(request, "technical_document", obj))
         if context["catalog_tab"] == "versions":
@@ -545,12 +595,15 @@ def record_detail(request, kind="releases", pk=None):
                 {
                     "title": RESOURCES[child_kind][2],
                     "rows": rows,
-                    "create": reverse("management:release-create", args=[child_kind])
-                    + f"?{parameter}={obj.pk}"
-                    if obj.state == "DRAFT"
-                    else "",
+                    "create": create_url(child_kind, parameter, obj.state == "DRAFT"),
                 }
             )
+        # A new release continues with its first missing part, not with cancellation.
+        missing = next((group for group in groups if group["create"] and not group["rows"]), None)
+        for group in groups:
+            group["next_step"] = group is missing
+        if groups[0]["create"] and _can_write(request.user, ItemVersion, "create"):
+            groups[0]["new_version"] = reverse("management:release-version-create") + f"?release={obj.pk}"
         for relation, label, route in (
             ("risks", gettext("Related risks"), "management:risk-detail"),
             ("contracts", gettext("Related contracts"), "management:contract-detail"),
@@ -585,6 +638,7 @@ def record_detail(request, kind="releases", pk=None):
         ):
             actions.append(("close", gettext("Accept results and close"), True))
     elif kind == "stages":
+        context["manual_execution"] = obj.executor.manual
         context["readiness"] = services.readiness(obj, actor=request.user, viewer=request.user)
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
@@ -594,9 +648,7 @@ def record_detail(request, kind="releases", pk=None):
                     row_data("stage-items", row)
                     for row in api.scoped(request.user, StageItem).filter(stage=obj)
                 ],
-                "create": reverse("management:release-create", args=["stage-items"]) + f"?stage={obj.pk}"
-                if obj.release.state == "DRAFT"
-                else "",
+                "create": create_url("stage-items", "stage", obj.release.state == "DRAFT"),
             }
         )
         context["executions"] = api.scoped(request.user, ReleaseExecution).filter(stage=obj)
@@ -628,6 +680,8 @@ def record_detail(request, kind="releases", pk=None):
                 )
                 actions.append(("confirm-succeeded", gettext("Confirm succeeded"), True))
                 actions.append(("confirm-failed", gettext("Confirm failed"), True))
+                if verifying.executor.manual:
+                    context["manual_confirmations"] = {"confirm-succeeded", "confirm-failed"}
     elif kind == "versions":
         context["content"] = [
             (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), value)
@@ -658,10 +712,9 @@ def record_detail(request, kind="releases", pk=None):
                 {
                     "title": RESOURCES[child_kind][2],
                     "rows": [row_data(child_kind, row) for row in queryset],
-                    "create": reverse("management:release-create", args=[child_kind])
-                    + f"?{parameter}={obj.pk}"
-                    if child_kind != "dependencies" or obj.state == "DRAFT"
-                    else "",
+                    "create": create_url(
+                        child_kind, parameter, child_kind != "dependencies" or obj.state == "DRAFT"
+                    ),
                 }
             )
         groups.append(
@@ -700,8 +753,7 @@ def record_detail(request, kind="releases", pk=None):
                     row_data("deliveries", row)
                     for row in api.scoped(request.user, ReleaseDelivery).filter(contribution=obj)
                 ],
-                "create": reverse("management:release-create", args=["deliveries"])
-                + f"?contribution={obj.pk}",
+                "create": create_url("deliveries", "contribution"),
             }
         )
     elif kind == "deliveries" and not obj.accepted_at:
@@ -789,9 +841,7 @@ def record_detail(request, kind="releases", pk=None):
             value = display_value(field, value)
         fields.append((labels.get(field.name, field.verbose_name), value))
     context["fields"] = fields
-    editable = has_action_capability(
-        request.user, api.MODEL_CAPABILITIES[model], "update", unit_id=str(api.unit_of(obj) or "")
-    )
+    editable = _can_write(request.user, model, "update", str(api.unit_of(obj) or ""))
     if kind in {"releases", "versions"}:
         editable = editable and obj.state == "DRAFT"
     elif kind == "stages":
@@ -852,6 +902,9 @@ def record_action(request, kind, pk, operation):
                 kwargs["action"] = operation.upper()
             elif operation in {"confirm-succeeded", "confirm-failed"}:
                 kwargs["status"] = "SUCCEEDED" if operation == "confirm-succeeded" else "FAILED"
+                kwargs["performed_by"] = request.POST.get("performed_by", "")
+                if request.POST.get("performed_at"):
+                    kwargs["performed_at"] = forms.DateTimeField().clean(request.POST["performed_at"])
             fn(**kwargs)
         messages.success(request, gettext("Operation registered."))
     except ValidationError as exc:
