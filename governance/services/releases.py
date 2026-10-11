@@ -232,13 +232,9 @@ def create_version(*, actor, target, label, content=None, origin=None, notes="",
             )
     from governance.services.service_management import hand_off
 
-    approvers = version_approvers(candidate)
-    # ponytail: one visibility check per approver; precompute visible targets if approver lists grow large.
     hand_off(
         candidate,
-        approvers.filter(
-            pk__in=[user.pk for user in approvers if visible_versions(user).filter(pk=candidate.pk).exists()]
-        ),
+        notified_approvers(candidate),
         key=f"version-approval:{candidate.pk}",
         title=format_lazy(gettext_lazy("Approve version: {value0}"), value0=str(candidate)),
         message=candidate.notes or str(candidate),
@@ -254,6 +250,15 @@ def version_approvers(version):
     from governance.services.service_management import next_actors
 
     return next_actors(version, VERSION_CAP, "approve", version.owner_id, version.created_by_id)
+
+
+def notified_approvers(version):
+    """The approvers who can read the version: those handed the approval task and named in the blocker."""
+    approvers = version_approvers(version)
+    # ponytail: one visibility check per approver; precompute visible targets if approver lists grow large.
+    return approvers.filter(
+        pk__in=[user.pk for user in approvers if visible_versions(user).filter(pk=version.pk).exists()]
+    )
 
 
 def validate_dependency(dep):
@@ -543,7 +548,7 @@ def _unapproved_version_issue(version, viewer):
     from core.forms import person_label
     from core.people import people
 
-    names = [person_label(user) for user in people(version_approvers(version))]
+    names = [person_label(user) for user in people(notified_approvers(version))]
     ask = gettext("Ask: %(names)s.") % {"names": ", ".join(names)} if names else ""
     url = None
     if viewer and visible_versions(viewer).filter(pk=version.pk).exists():

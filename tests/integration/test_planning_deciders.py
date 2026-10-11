@@ -355,6 +355,33 @@ def test_a_revised_action_and_its_predecessor_explain_the_gate_once(planning_cas
     assert len(approved) == 1 and "starts on" in approved[0]
 
 
+def test_activity_start_names_the_window_once_when_linked_to_an_action_and_its_draft_copy(
+    planning_case, unit
+):
+    from datetime import timedelta
+
+    from django.core.exceptions import ValidationError
+    from django.utils import timezone
+
+    from work.execution import require_task_start
+    from work.models import PlanningActionTaskLink
+    from work.services import create_task
+
+    manager, approver, *_ = planning_case
+    _, _, _, _, action, successor = _revised(planning_case)
+    clone = m.PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
+    ahead = timezone.localdate() + timedelta(days=30)
+    both = m.PlanningAction.objects.filter(pk__in=[action.pk, clone.pk])
+    both.update(planned_start=ahead, planned_end=ahead + timedelta(days=30))
+    task = create_task(actor=manager, title="Ahead", assignee=manager, unit=unit)
+    for linked in (action, clone):
+        PlanningActionTaskLink.objects.create(action=linked, task=task, kind="EXECUTION", created_by=manager)
+    with pytest.raises(ValidationError) as refused:
+        require_task_start(task)
+    assert len(refused.value.messages) == 1
+    assert "starts on" in refused.value.messages[0] or "outside its planned" in refused.value.messages[0]
+
+
 @pytest.mark.parametrize("changed", [False, True])
 def test_revision_inherits_a_solution_choice_only_while_its_content_is_unchanged(planning_case, changed):
     from core.models import AuditEvent

@@ -317,6 +317,12 @@ def test_unapproved_version_blocker_links_it_and_names_who_approves(release_setu
     issue = next(msg for msg in report["blockers"] if "awaiting approval" in msg)
     assert str(version) in issue and ("Ask:" in issue or "No one can approve" in issue)
     assert issue.url == reverse("management:release-record", args=["versions", version.pk])
+    from governance.services.releases import notified_approvers, version_approvers, visible_versions
+
+    # The names are exactly those handed the approval task: approvers who can read the version.
+    named = {u.pk for u in notified_approvers(version)}
+    assert named <= {u.pk for u in version_approvers(version)}
+    assert all(visible_versions(u).filter(pk=version.pk).exists() for u in notified_approvers(version))
 
 
 def _conflicting_stage(s, code="R2", title="Conflicting stage"):

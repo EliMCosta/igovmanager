@@ -1778,6 +1778,8 @@ def planning_action_projects(request, pk):
             form.add_error(None, _validation_text(exc))
         else:
             messages.success(request, gettext("Execution links updated."))
+            if request.POST.get("operation") != "remove" and (reason := window_reason(action)):
+                messages.warning(request, reason)
             return redirect("management:planning-action-projects", pk=action.pk)
     # "Reuse link" offers only what this action does not execute yet.
     predecessors = (

@@ -235,12 +235,10 @@ def require_task_start(task):
         try:
             require_actions(actions)
         except ValidationError as exc:
-            # Every linked action outside its window: say when it starts, not that there is no plan.
-            reasons = [window_reason(action) for action in actions]
-            if all(reasons):
-                raise ValidationError(
-                    [ValidationError(r, code="planning_coverage") for r in dict.fromkeys(reasons)]
-                ) from exc
+            # Only window causes (after require_actions hides revised copies): say when it starts.
+            windows = {window_reason(action) for action in actions} - {None}
+            if windows and all(error.message in windows for error in exc.error_list):
+                raise
             raise ValidationError(
                 _("Execution requires a current plan or urgent authorization. Contact the planning manager.")
             ) from exc
