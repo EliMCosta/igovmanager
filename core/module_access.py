@@ -119,7 +119,9 @@ def html_requirements(namespace, name):
     # Workflow documentation is also available from its operational module.
     # The view checks the owning feature's read permission and availability.
     if namespace == "management" and name in {
-        "process-reference-list", "process-reference-detail", "process-reference-diagram",
+        "process-reference-list",
+        "process-reference-detail",
+        "process-reference-diagram",
         "process-reference-adopt",
     }:
         return ()

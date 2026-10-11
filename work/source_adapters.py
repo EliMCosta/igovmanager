@@ -91,7 +91,8 @@ class ResponsibilitySourceAdapter:
     # The owner of a service improvement treats it without reading service management (an exercise
     # lead, a configuration recorder): the task assigned to them for it stays theirs to see.
     OWNER_TREATED = Q(
-        source_snapshot__model_label="governance.serviceimprovement", source_snapshot__assignment_field="owner"
+        source_snapshot__model_label="governance.serviceimprovement",
+        source_snapshot__assignment_field="owner",
     )
 
     def can_view(self, *, user, task) -> bool:
