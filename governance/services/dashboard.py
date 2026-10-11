@@ -1870,6 +1870,11 @@ def _overview_extra_kpis(
             )
             # Even when it opens a contract (Portfolio), a finance alert is Budget and finance work.
             priorities[-1]["_section"] = ITEMS["finance"].section
+            if alert["kind"] != "appropriation" and target is not None:
+                # Who cannot read the contract opens its ledger entries instead.
+                priorities[-1]["_fallback_url"] = _filtered_url(
+                    "management:finance-entry-list", q=target.number, year=today.year
+                )
         kpis.append(
             {
                 "label": gettext("Budget and finance alerts"),
@@ -2104,6 +2109,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         return item.get("state") != "restricted" and item_section == section and readable(item["url"])
 
     kpis = [item for item in kpis if belongs(item)]
+    for item in priorities:
+        if item.get("_fallback_url") and not readable(item["url"]):
+            item["url"] = item["_fallback_url"]
     priorities = [item for item in priorities if belongs(item)]
     unit_breakdown = _unit_breakdown(
         kpis, _breakdown_rows(unit_rows, str(selected_unit.pk) if selected_unit else "")

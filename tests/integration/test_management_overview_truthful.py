@@ -268,6 +268,33 @@ def test_finance_alerts_join_the_management_priorities(client, unit, user_factor
     assert not [item for item in portfolio.context["priorities"] if item["domain_key"] == "finance"]
 
 
+def test_finance_priority_opens_the_ledger_for_who_cannot_read_the_contract(client, unit, user_factory):
+    year = timezone.localdate().year
+    supplier = m.Supplier.objects.create(legal_name="Supplier FIN")
+    contract = m.Contract.objects.create(
+        number="FIN-2", year=year, object="Service", supplier=supplier, unit=unit
+    )
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=date(year, 1, 1),
+        end_date=date(year, 12, 31),
+        value=Decimal("1200"),
+    )
+    from core.models import AccessRole, Capability
+
+    budget = user_factory(role=None)  # budget only: no contract reading
+    role = AccessRole.objects.create(code="BUDGET_ONLY", name="Budget only")
+    role.capabilities.add(*Capability.objects.filter(code__startswith="governance.budget."))
+    RoleAssignment.objects.create(user=budget, role=role, unit=unit)
+    client.force_login(budget)
+    response = client.get(reverse(OVERVIEW))
+    [alert] = [item for item in response.context["priorities"] if item["domain_key"] == "finance"]
+    assert alert["url"] == reverse("management:finance-entry-list") + f"?q=FIN-2&year={year}"
+    assert client.get(alert["url"]).status_code == 200
+
+
 def test_execution_panel_shows_the_ledger_commitments_of_finance(planning_case, client, unit):
     manager, cycle, revision = _approved(planning_case)
     period = create_monitoring_periods(revision)[0]
