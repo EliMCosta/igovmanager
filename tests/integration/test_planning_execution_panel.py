@@ -63,10 +63,10 @@ def test_execution_panel_counts_budget_once_per_cycle(planning_case):
 
 def _revise(revision, manager):
     """A new approved revision of the plan, as approval leaves it: the old one superseded."""
-    from governance.services.planning import create_plan_revision
+    from governance.services.planning import _supersede_approved_plan_revisions, create_plan_revision
 
     successor = create_plan_revision(revision.plan, manager)
-    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    _supersede_approved_plan_revisions(revision.plan)
     ICTPlanRevision.objects.filter(pk=successor.pk).update(state="APPROVED")
     ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=successor)
     successor.refresh_from_db()

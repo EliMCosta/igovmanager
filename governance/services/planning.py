@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, Subquery
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -4141,8 +4141,7 @@ def cadence_months(cadence: str) -> int:
     }[cadence]
 
 
-@transaction.atomic
-def _revision_chain(revision) -> list:
+def revision_chain(revision) -> list:
     """Ids of the revision and of the revisions it revises, newest first."""
     chain, cursor = [revision.pk], revision.predecessor_id
     while cursor and cursor not in chain:
@@ -4151,9 +4150,9 @@ def _revision_chain(revision) -> list:
     return chain
 
 
-def _chain_action_map(revision, chain=None) -> dict:
+def chain_action_map(revision, chain=None) -> dict:
     """Every action id along the revision chain mapped to the revision's own action it became."""
-    rows = PlanningAction.objects.filter(plan_revision_id__in=chain or _revision_chain(revision))
+    rows = PlanningAction.objects.filter(plan_revision_id__in=chain or revision_chain(revision))
     predecessor = {}
     current = []
     for pk, previous, revision_id in rows.values_list("pk", "predecessor_action_id", "plan_revision_id"):
@@ -4169,38 +4168,43 @@ def _chain_action_map(revision, chain=None) -> dict:
     return mapping
 
 
-def approved_action_updates(revision, **period_filters) -> dict:
+def approved_action_updates(revision, *, chain=None, actions=None, **period_filters) -> dict:
     """Each action's latest update in the approved periods of the revision chain, by the revision's action."""
-    chain = _revision_chain(revision)
-    actions = _chain_action_map(revision, chain)
-    latest = {}
-    for update in PlanningActionUpdate.objects.filter(
+    chain = chain or revision_chain(revision)
+    actions = chain_action_map(revision, chain) if actions is None else actions
+    approved = PlanningActionUpdate.objects.filter(
+        action_id__in=list(actions),
         period__plan_revision_id__in=chain,
         period__state=PlanningMonitoringState.APPROVED,
         **{f"period__{key}": value for key, value in period_filters.items()},
+    )
+    # One row per historical action (its latest); the lineage's newest wins below.
+    newest = approved.filter(action_id=OuterRef("action_id")).order_by("-period__period_end")
+    latest = {}
+    for update in approved.filter(
+        period__period_end=Subquery(newest.values("period__period_end")[:1])
     ).order_by("period__period_end"):
-        if update.action_id in actions:
-            latest[actions[update.action_id]] = update
+        latest[actions[update.action_id]] = update
     return latest
 
 
+@transaction.atomic
 def create_monitoring_periods(revision: ICTPlanRevision) -> list[PlanningMonitoringPeriod]:
     if revision.state != ICTPlanRevisionState.APPROVED or revision.origin == ICTPlanOrigin.LEGACY:
         return []
-    # Periods the revised plan already approved stay with it; monitoring resumes after them.
-    # ponytail: matched by dates, so a changed start date yields new boundaries and no inheritance.
-    inherited = set(
-        PlanningMonitoringPeriod.objects.filter(
-            plan_revision_id__in=_revision_chain(revision)[1:], state=PlanningMonitoringState.APPROVED
-        ).values_list("period_start", "period_end")
-    )
+    # Monitoring resumes after the last period the revised plans approved; earlier months, approved
+    # or not, stay with the revisions that monitored them and are no longer due.
+    # ponytail: a period straddling that date is still created whole; split it if plans change cadence.
+    last = PlanningMonitoringPeriod.objects.filter(
+        plan_revision_id__in=revision_chain(revision)[1:], state=PlanningMonitoringState.APPROVED
+    ).aggregate(last=Max("period_end"))["last"]
     months = cadence_months(revision.plan.cycle.monitoring_cadence)
     cursor = revision.start_date
     periods = []
     while cursor <= revision.end_date:
         next_start = _add_months(cursor, months)
         period_end = min(next_start - timedelta(days=1), revision.end_date)
-        if (cursor, period_end) not in inherited:
+        if last is None or period_end > last:
             period, _ = PlanningMonitoringPeriod.objects.get_or_create(
                 plan_revision=revision,
                 period_start=cursor,
@@ -5421,9 +5425,18 @@ def _carry_execution_links(revision, actor):
         PlanningActionTaskLink,
     )
 
+    # Skipped: closed work, and task links a standalone activity no longer satisfies (eligible_targets).
     kinds = (
         (PlanningActionProjectLink, "project", Q(project__status__in=TERMINAL_PROJECT_STATUSES), ()),
-        (PlanningActionTaskLink, "task", Q(task__status__in=TERMINAL_TASK_STATUSES), ("kind",)),
+        (
+            PlanningActionTaskLink,
+            "task",
+            Q(task__status__in=TERMINAL_TASK_STATUSES)
+            | Q(task__project__isnull=False)
+            | ~Q(task__structure_type="ACTIVITY")
+            | Q(task__routine_occurrence__isnull=False),
+            ("kind",),
+        ),
         (PlanningActionRoutineLink, "routine", Q(routine__state="CLOSED"), ()),
     )
     actions = PlanningAction.objects.filter(plan_revision=revision, predecessor_action__isnull=False)

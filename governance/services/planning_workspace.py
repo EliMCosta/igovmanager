@@ -1415,7 +1415,7 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
     ):
         revision, cycle = plan.current_revision, plan.cycle
         # A revision keeps the history its predecessors approved until it approves its own periods.
-        chain = domain._revision_chain(revision)
+        chain = domain.revision_chain(revision)
         period = (
             m.PlanningMonitoringPeriod.objects.filter(plan_revision_id__in=chain, state="APPROVED")
             .order_by("-period_end")
@@ -1424,11 +1424,12 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
         if period is None:
             continue
         plans += 1
+        action_map = domain.chain_action_map(revision, chain)
         actions = list(seen(m.PlanningAction.objects.filter(plan_revision=revision), cycle))
         latest = {
             action_id: update.status
             for action_id, update in domain.approved_action_updates(
-                revision, period_end__lte=period.period_end
+                revision, chain=chain, actions=action_map, period_end__lte=period.period_end
             ).items()
         }
         for action in actions:
@@ -1450,12 +1451,14 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
             )
             planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
             # Each item with its earlier revisions: same action history, fiscal year and category.
-            action_map = domain._chain_action_map(revision, chain)
             keys = set(items.values_list("action_id", "category"))
             lineage = [pk for pk, *_key in items.values_list("pk", "action_id", "category")] + [
                 pk
-                for pk, action_id, category in m.PlanningBudgetItem.objects.filter(
-                    plan_revision_id__in=chain[1:], fiscal_year=today.year, action__isnull=False
+                for pk, action_id, category in seen(
+                    m.PlanningBudgetItem.objects.filter(
+                        plan_revision_id__in=chain[1:], fiscal_year=today.year, action__isnull=False
+                    ),
+                    cycle,
                 ).values_list("pk", "action_id", "category")
                 if action_id in action_map and (action_map[action_id], category) in keys
             ]

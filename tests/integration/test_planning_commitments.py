@@ -558,9 +558,13 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert forbidden_edit.status_code == 403
     commitment.indicator.owner = outsider
     commitment.indicator.save(update_fields=["owner"])
-    matching_period = second_revision.monitoring_periods.get(
+    # The second revision resumes monitoring after the approved period; the reuse guards below
+    # still apply to any period of it covering the measurement's dates.
+    second_revision.refresh_from_db()
+    matching_period, _created = second_revision.monitoring_periods.get_or_create(
         period_start=period.period_start,
         period_end=period.period_end,
+        defaults={"due_date": period.due_date},
     )
     with pytest.raises(ValidationError, match="increase the visibility"):
         set_planning_indicator_measurement(

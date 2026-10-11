@@ -563,6 +563,8 @@ def require_continuity(plan, *, on_date=None):
 
 def continuity_changed(plan):
     """Whether the plan changed since an approved IT plan covering it froze its text."""
+    if not planning_enforced():
+        return False
     current = continuity_definition(plan)
     for commitment in plan.planning_commitments.filter(plan_revision__state="APPROVED").select_related(
         "action__plan_revision__plan"

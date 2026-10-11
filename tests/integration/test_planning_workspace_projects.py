@@ -84,6 +84,9 @@ def _task_and_routine(manager, action, unit):
 def test_in_cycle_plan_revision_carries_project_links(client, planning_case, unit):
     from governance.models import PlanningAction
     from governance.services.planning import create_plan_revision
+    from work.execution import link_execution
+    from work.models import Task
+    from work.services import create_task
 
     manager, approver, _, _, _, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
@@ -113,11 +116,16 @@ def test_in_cycle_plan_revision_carries_project_links(client, planning_case, uni
     Project.objects.filter(pk=finished.pk).update(status="COMPLETED")
     task, routine = _task_and_routine(manager, action, unit)
     PlanningActionTaskLink.objects.filter(action=action, task=task).update(kind="CONTEXT")
+    # A linked activity later moved into a project no longer fits a task link: skipped, not fatal.
+    moved = create_task(actor=manager, title="Moved into a project", assignee=manager, unit=unit)
+    link_execution(actor=manager, action=action, target=moved, kind="tasks")
+    Task.objects.filter(pk=moved.pk).update(project=project)
     next_revision = create_plan_revision(revision.plan, manager)
     next_action = PlanningAction.objects.get(plan_revision=next_revision, predecessor_action=action)
     assert PlanningActionProjectLink.objects.filter(action=next_action, project=project).exists()
     assert not PlanningActionProjectLink.objects.filter(action=next_action, project=finished).exists()
     assert PlanningActionTaskLink.objects.get(action=next_action, task=task).kind == "CONTEXT"
+    assert not PlanningActionTaskLink.objects.filter(action=next_action, task=moved).exists()
     assert PlanningActionRoutineLink.objects.filter(action=next_action, routine=routine).exists()
     # "Reuse link" offers only what the next action does not execute yet.
     client.force_login(manager)

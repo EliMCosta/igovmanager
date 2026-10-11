@@ -168,36 +168,40 @@ def test_quarterly_commitments_are_due_in_every_quarterly_period(planning_case):
     assert {c.pk for c in same_cadence} <= {c.pk for c in due_indicator_commitments(period)}
 
 
-def test_a_plan_revision_inherits_approved_periods_and_their_updates(planning_case):
-    from governance.services.planning import create_plan_revision, submit_plan_revision
+def test_a_plan_revision_resumes_monitoring_after_the_last_approved_period(planning_case):
+    from governance.services.planning import (
+        _supersede_approved_plan_revisions,
+        create_plan_revision,
+        submit_plan_revision,
+    )
     from tests.support.planning import _approve_plan, _decision
 
     manager, approver, *_rest, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
     _approve_plan(revision, approver, **_decision("ATA-V1"))
-    approved, current, *_ = revision.monitoring_periods.order_by("period_start")
+    # The first month was never approved; the second was.
+    skipped, approved, current, *_ = revision.monitoring_periods.order_by("period_start")
     reported = _update(approved, action, manager, PlanningActionStatus.AT_RISK, 40)
     _close(approved)
 
     successor = create_plan_revision(revision.plan, manager)
-    # Approval supersedes the previous revision, then creates the new one's periods.
-    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    _supersede_approved_plan_revisions(revision.plan)
     ICTPlanRevision.objects.filter(pk=successor.pk).update(state="APPROVED")
     successor.refresh_from_db()
     create_monitoring_periods(successor)
-    # The approved month is not reopened; monitoring resumes with the next one.
-    dates = set(successor.monitoring_periods.values_list("period_start", "period_end"))
-    assert (approved.period_start, approved.period_end) not in dates
-    assert (current.period_start, current.period_end) in dates
-    following = successor.monitoring_periods.get(period_start=current.period_start)
+    # Neither the approved month nor the older open one comes back; monitoring resumes after them.
+    skipped.refresh_from_db()
+    assert skipped.state == "CANCELLED"
+    first = successor.monitoring_periods.order_by("period_start").first()
+    assert (first.period_start, first.period_end) == (current.period_start, current.period_end)
     next_action = PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
-    assert list(missing_monitoring_actions(following)) == [next_action]
-    outcome = carry_over_action_updates(following, manager)
+    assert list(missing_monitoring_actions(first)) == [next_action]
+    outcome = carry_over_action_updates(first, manager)
     assert [item.pk for item in outcome.succeeded] == [next_action.pk]
-    carried = following.action_updates.get(action=next_action)
+    carried = first.action_updates.get(action=next_action)
     assert (carried.status, carried.progress_percent) == (PlanningActionStatus.AT_RISK, 40)
 
     carried.delete()
     PlanningActionUpdate.objects.filter(pk=reported.pk).update(status=PlanningActionStatus.COMPLETED)
-    assert next_action.pk in exempt_monitoring_actions(following)
-    assert not missing_monitoring_actions(following).exists()
+    assert next_action.pk in exempt_monitoring_actions(first)
+    assert not missing_monitoring_actions(first).exists()
