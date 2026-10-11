@@ -68,6 +68,22 @@ def offered_rows(rows, targets):
     return [row for row in rows if row["id"] in ids]
 
 
+def drifted_task_ids(action, task_ids):
+    """Linked tasks whose scope changed since the link was confirmed (the start gate refuses them)."""
+    from governance.services.planning_solutions import execution_scope_snapshot
+
+    drifted = set()
+    for link in PlanningActionTaskLink.objects.filter(action=action, task_id__in=task_ids).select_related(
+        "task"
+    ):
+        try:
+            if link.scope_snapshot != execution_scope_snapshot(action, link.task):
+                drifted.add(str(link.task_id))
+        except ValidationError:
+            continue  # the action cannot take execution: re-confirming would fail anyway
+    return drifted
+
+
 def task_link_kind(task):
     if task.kind not in {TaskKind.EXECUTE, TaskKind.ALERT}:
         return "CONTEXT"

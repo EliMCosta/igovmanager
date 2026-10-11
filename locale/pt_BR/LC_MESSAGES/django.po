@@ -54828,3 +54828,6 @@ msgstr "Aguardando início do projeto"
 
 msgid "No IT planning manager covers this unit; ask an administrator."
 msgstr "Nenhum gestor de planejamento de TI atende esta unidade; peça a um administrador."
+
+msgid "Confirm link"
+msgstr "Reconfirmar vínculo"

@@ -7,6 +7,7 @@
     <div class="version-row">
       {% module_link 'management:task-detail' %}<a href="{% url 'management:task-detail' item.id %}">{{ item.title }}</a>{% endmodule_link %}
       <span>{{ item.status_label }} · {{ item.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</span>
+      {% if editable and item.drifted %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><button class="ui-button ui-button-small ui-button-primary">{% translate "Confirm link" %}</button></form>{% endif %}
       {% if editable %}<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="tasks"><input type="hidden" name="target" value="{{ item.id }}"><input type="hidden" name="operation" value="remove"><button class="ui-button ui-button-small ui-button-secondary">{% translate "Unlink" %}</button></form>{% endif %}
     </div>
   {% empty %}<p>{% translate "No linked activity visible." %}</p>{% endfor %}

@@ -1715,6 +1715,7 @@ def planning_action_projects(request, pk):
 
     from core.module_access import current_availability
     from work.execution import (
+        drifted_task_ids,
         eligible_targets,
         execution_summary,
         link_execution,
@@ -1779,8 +1780,10 @@ def planning_action_projects(request, pk):
         "create",
     )
     execution = execution_summary(request.user, action)
+    drifted = drifted_task_ids(action, [item["id"] for item in execution["tasks"]]) if editable else set()
     for item in execution["tasks"]:
         item["status_label"] = TaskStatus(item["status"]).label
+        item["drifted"] = item["id"] in drifted
     predecessor_execution = None
     if action.predecessor_action_id:
         try:

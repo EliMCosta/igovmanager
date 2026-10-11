@@ -192,9 +192,11 @@ def test_relinking_a_drifted_task_refreshes_its_scope(linked_task, client):
         transition_task(actor=actor, task=task, action="start")
     client.force_login(planner)
     url = reverse("management:planning-action-projects", args=[action.pk])
+    assert "Confirm link" in client.get(url).content.decode()
     assert client.post(url, {"kind": "tasks", "target": task.pk}).status_code == 302
     link = PlanningActionTaskLink.objects.get(action=action, task=task)
     assert link.scope_snapshot["title"] == "Standalone, renamed"
+    assert "Confirm link" not in client.get(url).content.decode()
     assert transition_task(actor=actor, task=task, action="start").planning_started_at
 
 
