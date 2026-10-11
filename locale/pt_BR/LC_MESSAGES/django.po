@@ -55561,3 +55561,15 @@ msgstr "Medição salva e reenviada a %(reviewer)s."
 #, python-format
 msgid "Save and resubmit to %(reviewer)s"
 msgstr "Salvar e reenviar a %(reviewer)s"
+
+msgid "Changes since the last approval"
+msgstr "Alterações desde a última aprovação"
+
+msgid "The approved version is not recorded here; compare it in the history."
+msgstr "A versão aprovada não está registrada aqui; compare-a no histórico."
+
+msgid "No field changed; only the review state did."
+msgstr "Nenhum campo mudou; só a situação da revisão."
+
+msgid "Last approval"
+msgstr "Última aprovação"

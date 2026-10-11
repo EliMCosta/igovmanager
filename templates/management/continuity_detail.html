@@ -37,6 +37,12 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_planning_gate.html" %}
 {% if planning_notice %}<p class="ui-alert ui-alert-info" role="status">{{ planning_notice }}</p>{% endif %}
+{% if approval_changes %}<section class="ui-alert ui-alert-info" id="approval-changes" aria-labelledby="approval-changes-title">
+  <strong id="approval-changes-title">{% translate "Changes since the last approval" %}</strong>
+  {% if approval_changes.fields %}<ul class="mb-0">{% for label in approval_changes.fields %}<li>{{ label }}</li>{% endfor %}</ul>
+  {% elif approval_changes.fields is None %}<p class="mb-0">{% translate "The approved version is not recorded here; compare it in the history." %} {% audit_history_link plan %}</p>
+  {% else %}<p class="mb-0">{% translate "No field changed; only the review state did." %}</p>{% endif %}
+</section>{% endif %}
 {% if next_action %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
 
 
@@ -79,7 +85,7 @@
       </dd>
     </div>
     <div>
-      <dt>{% translate "Approver" %}</dt>
+      <dt>{% if plan.status == "APPROVED" %}{% translate "Approver" %}{% else %}{% translate "Last approval" %}{% endif %}</dt>
       <dd>
         {% if plan.approved_by %}{{ plan.approved_by.get_full_name|default:plan.approved_by.username }}{% if plan.approved_at %} · {{ plan.approved_at|date:"SHORT_DATE_FORMAT" }}{% endif %}{% else %}—{% endif %}
       </dd>

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
 from core.models import Role
 from governance.models import (
+    ContinuityPlan,
+    ContinuityPlanStatus,
     IndicatorDirection,
     IndicatorPeriodicity,
     PerformanceIndicator,
@@ -15,6 +18,7 @@ from governance.models import (
     Service,
     ServiceType,
 )
+from governance.services.oversight import approve_continuity_plan, submit_continuity_plan
 from tests.support.governance_oversight import reference
 from work.execution import planning_link_required
 from work.models import Task, TaskActivity
@@ -83,3 +87,39 @@ def test_indicator_form_shows_coverage_and_measurement_form_states_the_period_ru
     help_text = form.fields["period_end"].help_text
     assert "cannot end after today" in help_text and "one monthly period" in help_text
     assert help_text in measure.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_continuity_plan_in_review_lists_changes_since_its_last_approval(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Recovery service", service_type=ServiceType.TECHNICAL, description="Service", unit=unit
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-R2",
+        title="Portal recovery",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Unavailability.",
+        recovery_procedure="Restore.",
+        communication_plan="Notify.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, approver)
+    approve_continuity_plan(plan, approver)
+    plan.refresh_from_db()
+    plan.recovery_procedure = "Restore and validate the integrations."
+    plan.status = ContinuityPlanStatus.REVIEW_REQUIRED
+    plan.save()
+    submit_continuity_plan(plan, owner, approver)
+    client.force_login(approver)
+
+    response = client.get(reverse("management:continuity-detail", args=[plan.pk]))
+
+    assert response.context["approval_changes"] == {"fields": ["Recovery procedure"]}
+    html = response.content.decode()
+    assert "Changes since the last approval" in html and "Last approval" in html

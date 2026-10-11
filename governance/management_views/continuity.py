@@ -299,12 +299,47 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
             "next_action": continuity_next_action(plan, workflow, can_operate=can_operate, gate=gate),
             "workflow_steps": REVIEW_STEPS,
             "planning_gate": gate,
+            "approval_changes": _changes_since_approval(plan),
             "planning_notice": pdca.CONTINUITY_CHANGED
             if plan.status != ContinuityPlanStatus.RETIRED and pdca.continuity_changed(plan)
             else "",
             "can_operate": can_operate,
         },
     )
+
+
+def _changes_since_approval(plan):
+    """Form fields that differ from the plan's last approved state, read from the audit trail.
+
+    None while the plan is approved or was never approved; ``{"fields": None}`` when the trail
+    holds no approved state to compare with (the page then points to the history).
+    """
+    if plan.status == ContinuityPlanStatus.APPROVED or not plan.approved_at:
+        return None
+    from core.audit import serialize_instance
+    from core.models import AuditEvent
+
+    approved = (
+        AuditEvent.objects.filter(
+            object_type=plan._meta.label_lower,
+            object_id=str(plan.pk),
+            action="UPDATE",
+            after__status=ContinuityPlanStatus.APPROVED,
+        )
+        .order_by("-id")
+        .values_list("after", flat=True)
+        .first()
+    )
+    if approved is None:
+        return {"fields": None}
+    current = serialize_instance(plan)
+    return {
+        "fields": [
+            field.label
+            for name, field in ContinuityPlanForm.base_fields.items()
+            if name in current and current[name] != approved.get(name)
+        ]
+    }
 
 
 @capabilities_required(*CONTINUITY_WRITE_ROLES)
