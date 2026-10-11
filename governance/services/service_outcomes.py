@@ -65,13 +65,17 @@ def outcomes(actor):
     }
 
 
-def improvement_queue(actor):
+def improvement_queue(actor, service=None):
+    """Pending improvements of every source; with a service, only that service's improvements."""
     from compliance.permissions import scoped_findings
     from governance.grc_models import RiskTreatmentAction
     from governance.services.planning_access import scoped_planning_cycles
 
     rows = []
-    for item in visible(actor, ServiceImprovement).exclude(effective=True).select_related("owner")[:100]:
+    improvements = visible(actor, ServiceImprovement).exclude(effective=True)
+    if service:
+        improvements = improvements.filter(service_id=service)
+    for item in improvements.select_related("owner")[:100]:
         rows.append(
             {
                 "title": item.title,
@@ -83,6 +87,8 @@ def improvement_queue(actor):
                 ),
             }
         )
+    if service:
+        return rows
     from governance.service_management_api import related_queryset
 
     cycles = scoped_planning_cycles(actor)

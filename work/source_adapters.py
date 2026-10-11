@@ -88,9 +88,21 @@ class ResponsibilitySourceAdapter:
     def __init__(self, source_type: str):
         self.source_type = source_type
 
+    # The owner of a service improvement treats it without reading service management (an exercise
+    # lead, a configuration recorder): the task assigned to them for it stays theirs to see.
+    OWNER_TREATED = Q(
+        source_snapshot__model_label="governance.serviceimprovement", source_snapshot__assignment_field="owner"
+    )
+
     def can_view(self, *, user, task) -> bool:
         unit_scope = str(task.unit_id) if task.unit_id else ""
         domain = task.source_snapshot.get("domain_key", "")
+        if (
+            task.assignee_id == user.pk
+            and task.source_snapshot.get("model_label") == "governance.serviceimprovement"
+            and task.source_snapshot.get("assignment_field") == "owner"
+        ):
+            return True
         if not any(
             has_action_capability(user, capability, "read", unit_id=unit_scope)
             for capability in DOMAIN_CAPABILITIES.get(domain, ())
@@ -117,7 +129,7 @@ class ResponsibilitySourceAdapter:
         return True
 
     def visibility_q(self, *, user, grants):
-        visible = Q(pk__in=[])
+        visible = self.OWNER_TREATED & Q(assignee_id=user.pk)
         for domain, capabilities in DOMAIN_CAPABILITIES.items():
             for capability in capabilities:
                 visible |= Q(source_snapshot__domain_key=domain) & grants.scope_q(capability, "read")

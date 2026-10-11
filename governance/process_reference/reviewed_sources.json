@@ -335,15 +335,15 @@
     "governance/services/planning_assurance.py#save_handover": "0ef4649412a1ed9e2c970c2b272b489615c2653965017ffde129c99abf8d36a7"
   },
   "service-improvement": {
-    "governance/services/service_management.py": "298c78ecffb077bec05705352412369cef85500a3cd4eadd8b465a987cbfa0f1",
+    "governance/services/service_management.py": "87983167d44f9c1e2cb02d2f405056f2c4337a04392acc33bec4c63fa2e03f48",
     "governance/services/service_management.py#create_improvement_task": "ecb8dcb3d01249332f4dd9bdeb77849ff4a45219d0e43231a7c10a98dd9601e7",
     "governance/services/service_management.py#verify_record": "fb2d8634a8ee37f185ec63e65350991677b7a06dbf42c02caa1fd6d74246fc8a",
-    "governance/services/service_outcomes.py#improvement_queue": "33b1907b154c8160cdaa6552035924bc96efa8774740557d805bed2456854751"
+    "governance/services/service_outcomes.py#improvement_queue": "b1836bf7ae5a6e7dd404130aa5eb1de782f2ac899947490653e736ed826d294a"
   },
   "service-levels": {
     "governance/jobs.py#service_management_collect_evidence": "e08ff17a3c847dac973c224448e7d455c0d535f187d3ed675e81c96ac2d3f73a",
     "governance/services/oversight.py#approve_measurement": "f78158c7c639762b75ebc84ebda6a6c17de0a5f181095083625764fd0934c30d",
-    "governance/services/service_management.py": "298c78ecffb077bec05705352412369cef85500a3cd4eadd8b465a987cbfa0f1",
+    "governance/services/service_management.py": "87983167d44f9c1e2cb02d2f405056f2c4337a04392acc33bec4c63fa2e03f48",
     "governance/services/service_management.py#_observation_measurement_values": "116906c114d7ba638fd5a6dee48fa73b4a29f3543d3aa7ac8e02523aa1e774b9",
     "governance/services/service_management.py#_project_observation": "621b36ba349abfd19399c4b238ce72a228ed112bd9cecdc7a28b2322cb539105",
     "governance/services/service_management.py#approve_record": "502f86fb26fc08fea680124b46db16fdb28946c8d30cd8de30fa6c09917032f6",
@@ -356,7 +356,7 @@
   },
   "service-practices": {
     "governance/jobs.py#service_management_reviews": "24e8c8914fca8d58c42fa0112e22d80b9aa1c2a0e5952134f8cca54443eea465",
-    "governance/services/service_management.py": "298c78ecffb077bec05705352412369cef85500a3cd4eadd8b465a987cbfa0f1",
+    "governance/services/service_management.py": "87983167d44f9c1e2cb02d2f405056f2c4337a04392acc33bec4c63fa2e03f48",
     "governance/services/service_management.py#approve_record": "502f86fb26fc08fea680124b46db16fdb28946c8d30cd8de30fa6c09917032f6",
     "governance/services/service_management.py#revoke_policy": "d4b208bd0f9ca999f1976399bf1a7bfbe62a7f34f2c76089b1e7024ff076dae0",
     "governance/services/service_management.py#schedule_reviews": "0331805f149fdfb0d4af35bc9b860897753d8db22cbb5bed731ed6682f5ef600"

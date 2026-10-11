@@ -92,9 +92,21 @@ def visible(actor, model):
     return scope_queryset(model.objects.all(), actor, roles=_readers(model))
 
 
+def visible_or_owned(actor, model):
+    """Readable records, plus the improvements the actor owns (an exercise lead or recorder may own one)."""
+    rows = visible(actor, model)
+    if model is ServiceImprovement and actor and actor.is_authenticated:
+        rows = model.objects.filter(Q(pk__in=rows.values("pk")) | Q(owner=actor))
+    return rows
+
+
 def next_actors(record, capability, action, *exclude_ids):
     """Who may take the next step on the record in its unit (technical accounts included, for tasks)."""
     from work.permissions import eligible_users
+
+    # ponytail: mirrors the task candidates' has_action_capability check (grant at the unit or global;
+    # unit-less records need a global grant) except that eligible_users never counts the
+    # configuration-only Administrator role, which holds no approve/review capability anyway.
 
     units = {record.unit_id} if record.unit_id else set()
     return eligible_users(units, capability=capability, action=action, people_only=False).exclude(
@@ -118,9 +130,12 @@ def hand_off(record, actors, *, key, title, message, link, actor=None, also=()):
 
 def request_agreement_approval(*, actor, record):
     """A new agreement revision reaches the independent approvers of its unit."""
+    # The task candidates read who submitted the revision from this event.
+    record_transition(record, actor, "REQUEST_APPROVAL")
     hand_off(
         record,
-        next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id),
+        # Neither the owner nor whoever submitted the revision approves it.
+        next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id, actor.pk),
         key=f"service-agreement-approval:{record.pk}",
         title=format_lazy(gettext_lazy("Approve service agreement: {value0}"), value0=record.title),
         message=record.service.name,
@@ -155,11 +170,7 @@ def announce_improvement(item, *, actor=None):
 
 
 def _require_owner(actor, record):
-    if (
-        not actor
-        or actor.pk != record.owner_id
-        or not visible(actor, ServiceImprovement).filter(pk=record.pk).exists()
-    ):
+    if not actor or not actor.is_active or actor.pk != record.owner_id:
         raise PermissionDenied(_("Only the improvement owner records its treatment."))
     if record.effective is True:
         raise ValidationError(_("This improvement is already verified."))
@@ -174,6 +185,9 @@ def start_treatment(*, actor, record):
     record.started_at = timezone.now()
     record.save()
     record_transition(record, actor, "START_TREATMENT")
+    from work.reconciliation import reconcile_after_commit
+
+    reconcile_after_commit({record.owner_id})
     return record
 
 

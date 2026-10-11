@@ -101,9 +101,15 @@ def reconcile_after_commit(user_ids) -> None:
         return
 
     def run():
-        if reconcile_responsibilities(ids)["failures"]:
-            from .signals import _retry_reconciliation
+        from .signals import _retry_reconciliation
 
+        try:
+            failed = reconcile_responsibilities(ids)["failures"]
+        except Exception:
+            # The source change is committed; a later run retries the tasks.
+            logger.exception("Task synchronization after commit failed for users %s.", sorted(ids))
+            failed = True
+        if failed:
             _retry_reconciliation("after-commit")
 
     transaction.on_commit(run)

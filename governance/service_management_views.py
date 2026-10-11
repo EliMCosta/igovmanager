@@ -58,7 +58,8 @@ def navigation(actor, service="", *, current_kind=None):
 @navigation_read_required("service-management")
 def overview(request):
     """Landing: results, breached service levels and the improvement queue, then every resource."""
-    tabs = navigation(request.user, request.GET.get("service", ""))
+    service = request.GET.get("service", "")
+    tabs = navigation(request.user, service)
     if len(tabs) == 1:
         raise PermissionDenied
     from governance.models import Service
@@ -66,24 +67,30 @@ def overview(request):
     from governance.services.service_outcomes import improvement_queue, outcomes
 
     metrics = outcomes(request.user)
-    readable_services = set(related_queryset(request.user, Service).values_list("pk", flat=True))
+    observations = services.visible(request.user, ServiceObservation).filter(
+        models.Q(availability__lt=models.F("agreement__availability_target"))
+        | models.Q(response_minutes__gt=models.F("agreement__response_minutes"))
+        | models.Q(resolution_minutes__gt=models.F("agreement__resolution_minutes"))
+    )
+    try:
+        if service:
+            observations = observations.filter(agreement__service_id=service)
+        observations = list(observations.select_related("agreement__service").order_by("-period_end")[:10])
+    except ValidationError:
+        raise Http404 from None
+    readable_services = set(
+        related_queryset(request.user, Service)
+        .filter(pk__in={item.agreement.service_id for item in observations})
+        .values_list("pk", flat=True)
+    )
     breaches = []
-    for observation in (
-        services.visible(request.user, ServiceObservation)
-        .filter(
-            models.Q(availability__lt=models.F("agreement__availability_target"))
-            | models.Q(response_minutes__gt=models.F("agreement__response_minutes"))
-            | models.Q(resolution_minutes__gt=models.F("agreement__resolution_minutes"))
-        )
-        .select_related("agreement__service")
-        .order_by("-period_end")[:10]
-    ):
-        service = observation.agreement.service
+    for observation in observations:
+        breached = observation.agreement.service
         breaches.append(
             {
-                "service": service,
-                "service_url": reverse("management:service-detail", args=[service.pk])
-                if service.pk in readable_services
+                "service": breached,
+                "service_url": reverse("management:service-detail", args=[breached.pk])
+                if breached.pk in readable_services
                 else "",
                 "observation": observation,
                 "url": reverse("management:service-management-detail", args=["observations", observation.pk]),
@@ -97,7 +104,7 @@ def overview(request):
             "metrics": [(label, metrics[key]) for key, label in METRIC_LABELS.items()],
             "latest_measurement": metrics.get("latest_measurement"),
             "breaches": breaches,
-            "improvement_queue": improvement_queue(request.user),
+            "improvement_queue": improvement_queue(request.user, service=service or None),
         },
     )
 
@@ -117,7 +124,11 @@ METRIC_LABELS = {
 def workspace(request, kind):
     model, title = definition(kind)
     if not services.can_read(request.user, model):
-        return redirect("management:service-management")
+        service = request.GET.get("service", "")
+        return redirect(
+            reverse("management:service-management")
+            + (f"?{urlencode({'service': service})}" if service else "")
+        )
     rows = services.visible(request.user, model)
     query = request.GET.get("q", "").strip()
     if query:
@@ -249,7 +260,7 @@ def edit(request, kind, pk=None):
 @login_required
 def detail(request, kind, pk):
     model, title = definition(kind)
-    obj = get_object_or_404(services.visible(request.user, model), pk=pk)
+    obj = get_object_or_404(services.visible_or_owned(request.user, model), pk=pk)
     actions = []
     if kind in {"policies", "agreements"}:
         actions = (
@@ -496,7 +507,18 @@ def _next_action(user, kind, record):
     from core.people import people
 
     if kind == "agreements" and not record.approved_at:
-        deciders = services.next_actors(record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id)
+        submitter = (
+            AuditEvent.objects.filter(
+                object_type=record._meta.label_lower,
+                object_id=str(record.pk),
+                action="WORKFLOW_REQUEST_APPROVAL",
+            )
+            .values_list("actor_id", flat=True)
+            .first()
+        )
+        deciders = services.next_actors(
+            record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id, submitter
+        )
         step, action, responsible = 2, _("Approve the agreement revision"), deciders
         steps = [_("Draft"), _("Awaiting approval"), _("Approved")]
     elif kind == "improvements" and record.effective is not True:

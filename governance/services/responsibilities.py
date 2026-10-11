@@ -1263,8 +1263,16 @@ def _workflow_task_candidates(
     def can(capability, action, unit_id):
         return has_action_capability(user, capability, action, unit_id=str(unit_id or ""))
 
+    from core.models import AuditEvent
+
+    submitted = AuditEvent.objects.filter(
+        object_type="governance.serviceagreement", action="WORKFLOW_REQUEST_APPROVAL", actor=user
+    ).values_list("object_id", flat=True)
     agreements = _scoped(
-        ServiceAgreement.objects.filter(approved_at__isnull=True).exclude(owner=user).select_related("unit"),
+        ServiceAgreement.objects.filter(approved_at__isnull=True)
+        .exclude(owner=user)
+        .exclude(pk__in=list(submitted))
+        .select_related("unit"),
         selected_unit,
         unit_ids,
     )
@@ -1329,6 +1337,8 @@ def _workflow_task_candidates(
             urgency=0 if item.due_date < timezone.localdate() else 2,
             due_date=item.due_date,
         )
+        # The owner treats their improvement even without reading service management.
+        candidates[-1]["_owner_access"] = True
     awaiting = improvements.exclude(owner=user).filter(
         Q(verified_at__isnull=True) | Q(verified_at__lt=F("action_recorded_at")),
         action_recorded_at__isnull=False,
@@ -1747,7 +1757,11 @@ def collect_open_responsibilities(
             for capability in DOMAIN_CAPABILITIES.get(domain_key, ())
         )
 
-    candidates = [item for item in candidates if readable(item["domain_key"], item["_unit_id"] or "")]
+    candidates = [
+        item
+        for item in candidates
+        if item.get("_owner_access") or readable(item["domain_key"], item["_unit_id"] or "")
+    ]
     all_tasks = _deduplicated_priorities(candidates, limit=None)
     domain_counts = Counter(item["domain_key"] for item in all_tasks)
     domain_tasks = (

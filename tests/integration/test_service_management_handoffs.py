@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -48,6 +49,11 @@ def test_landing_overviews_breaches_and_queue_with_every_resource_visible(client
     assert reverse("management:service-detail", args=[agreement.service_id]) in html
     improvement = ServiceImprovement.objects.get(observation=observation)
     assert reverse("management:service-management-detail", args=["improvements", improvement.pk]) in html
+    # A service filter narrows the breaches and the queue, and the tabs keep it.
+    other = str(uuid.uuid4())
+    filtered = client.get(reverse("management:service-management"), {"service": other}).content.decode()
+    assert str(observation.pk) not in filtered and str(improvement.pk) not in filtered
+    assert f"rules/?service={other}" in filtered
     # The improvements tab keeps its own name and lists records once, without the overview.
     tab = client.get(reverse("management:service-management-list", args=["improvements"])).content.decode()
     assert "<h1>Continual improvement</h1>" in tab and "Integrated improvement queue" not in tab
@@ -55,11 +61,14 @@ def test_landing_overviews_breaches_and_queue_with_every_resource_visible(client
 
 @pytest.mark.locale("en")
 def test_new_agreement_revision_reaches_the_independent_approver(
-    client, release_setup, unit, django_capture_on_commit_callbacks
+    client, release_setup, unit, user_factory, django_capture_on_commit_callbacks
 ):
     s = release_setup
     current = make_agreement(s, unit)
-    client.force_login(s["actor"])
+    # A colleague submits the owner's revision: neither of them approves it.
+    clerk = user_factory(role=None)
+    RoleAssignment.objects.create(user=clerk, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=unit)
+    client.force_login(clerk)
     data = {
         "title": "Citizen service v2",
         "unit": str(unit.pk),
@@ -82,7 +91,9 @@ def test_new_agreement_revision_reaches_the_independent_approver(
     assert response.status_code == 201, response.content
     agreement = ServiceAgreement.objects.get(revision=2)
     assert Notification.objects.filter(recipient=s["reviewer"], link__contains=str(agreement.pk)).exists()
-    assert not Notification.objects.filter(recipient=s["actor"], link__contains=str(agreement.pk)).exists()
+    for other in (s["actor"], clerk):
+        assert not Notification.objects.filter(recipient=other, link__contains=str(agreement.pk)).exists()
+        assert f"servicos:workflow:service-agreement:{agreement.pk}" not in keys(other, "servicos")
     assert f"servicos:workflow:service-agreement:{agreement.pk}" in keys(s["reviewer"], "servicos")
     assert synced(agreement).get().assignee_id == s["reviewer"].pk
     detail = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
@@ -190,3 +201,68 @@ def test_demand_referral_shows_only_to_who_can_refer_and_then_links_the_demand(
     client.post(refer)
     html = client.get(url).content.decode()
     assert refer not in html and "View demand" in html
+
+
+@pytest.mark.locale("en")
+def test_exercise_lead_without_service_access_treats_the_continuity_improvement(
+    client, release_setup, unit, user_factory, django_capture_on_commit_callbacks
+):
+    from governance.models import ContinuityExercise, ContinuityPlan, ReferenceValueKind
+    from tests.support.governance_oversight import reference
+    from tests.support.planning_helpers import plan_execution
+
+    s = release_setup
+    role = AccessRole.objects.create(code="CONTINUITY_ONLY", name="Continuity only")
+    # Continuity and the task inbox, but no service-management or governance read.
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                *granular_codes_for_capability(CapabilityCode.CONTINUITY_MANAGE),
+                *granular_codes_for_capability(CapabilityCode.TASKS_MANAGE),
+            ]
+        )
+    )
+    lead = user_factory(role=None)
+    RoleAssignment.objects.create(user=lead, role=role, unit=unit)
+    plan = ContinuityPlan.objects.create(
+        code="PC-SM",
+        title="Portal continuity",
+        service=s["service"].service,
+        unit=unit,
+        owner=lead,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Critical interruption.",
+        recovery_procedure="Restore and validate.",
+        communication_plan="Notify managers.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    plan_execution(continuity=plan)
+    exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate(),
+        led_by=lead,
+        outcome="FAILED",
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        improvement = services.continuity_improvement(exercise, s["actor"])
+    url = reverse("management:service-management-detail", args=["improvements", improvement.pk])
+    assert Notification.objects.filter(recipient=lead, link=url).exists()
+    task = synced(improvement).get()
+    assert task.assignee_id == lead.pk
+    client.force_login(lead)
+    assert client.get(reverse("management:task-detail", args=[task.pk])).status_code == 200
+    assert client.get(url).status_code == 200
+    # The lead sees only their own improvement, not the service-management lists.
+    assert client.get(reverse("management:service-management-list", args=["improvements"])).status_code in {
+        302,
+        403,
+    }
+    with django_capture_on_commit_callbacks(execute=True):
+        assert (
+            client.post(url, {"operation": "record-action", "notes": "Rewrote the failover"}).status_code
+            == 302
+        )
+    services.verify_record(actor=s["reviewer"], record=improvement, notes="Exercise passed", effective=True)
+    improvement.refresh_from_db()
+    assert improvement.effective is True
