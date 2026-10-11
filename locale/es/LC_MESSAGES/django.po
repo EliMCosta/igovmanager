@@ -55301,3 +55301,7 @@ msgstr "Verificar la mejora: {value0}"
 #, python-format
 msgid "The collection is planned to run until %(end)s. Close it now? The contributors will be notified; triage continues and unsent drafts stay outside the inventory."
 msgstr "La recolección está prevista hasta %(end)s. ¿Cerrarla ahora? Se avisará a los colaboradores; la clasificación continúa y los borradores no enviados quedan fuera del inventario."
+
+#, python-format
+msgid "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
+msgstr "Solo la coordinación del ciclo puede proponer la demanda a la recolección abierta. Solicite a: %(names)s."

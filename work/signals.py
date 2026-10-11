@@ -173,6 +173,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
         elif label == "governance.planningmonitoringperiod" and instance.state == "APPROVED":
             cycle = instance.plan_revision.plan.cycle
         if cycle is not None:
+            # ponytail: reconciles the whole cycle team on each improvement or approved-period save;
+            # narrow it to the cycle's monitors if teams or these saves grow.
             user_ids.add(cycle.owner_id)
             user_ids.update(cycle.team_memberships.filter(active=True).values_list("user_id", flat=True))
         if user_ids:

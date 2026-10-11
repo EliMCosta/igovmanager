@@ -582,10 +582,16 @@ def command(request, pk, operation):
     elif operation == "adopt":
         cycles = services.adoption_cycles(request.user, demand)
         campaigns = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=cycles, state="OPEN")
-        if not campaigns:
-            covering = cycles or list(covering_cycles({demand.unit_id}))
+        covering = covering_cycles({demand.unit_id})
+        open_elsewhere = m.PlanningNeedCampaign.objects.filter(foundation__cycle__in=covering, state="OPEN")
+        if not campaigns and open_elsewhere.exists():
+            # Open, but in cycles the user does not manage: name who does.
+            description = _(
+                "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
+            ) % {"names": services.demand_coordination(demand)}
+        elif not campaigns:
             description = _("No needs collection is open. Ask the coordination of cycle %(cycle)s.") % {
-                "cycle": ", ".join(cycle.code for cycle in covering) or "—"
+                "cycle": ", ".join(cycle.code for cycle in cycles or covering) or "—"
             }
         # Suggest the unit's next free code; codes are unique per campaign and unit.
         taken = set(

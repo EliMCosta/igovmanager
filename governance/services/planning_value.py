@@ -261,13 +261,28 @@ def save_record(actor, instance, values):
     return instance
 
 
+def demand_handlers(demand, action="update"):
+    """Who acts on the demand next: the managers of the active cycles covering its unit, or with no
+    such cycle the unit's planning managers (as ``planning_contacts``). Returns ``(cycles, users)``."""
+    from work.permissions import eligible_users
+
+    cycles = list(planning_access.covering_cycles({demand.unit_id}))
+    if cycles:
+        return cycles, planning_access.cycle_managers(cycles, action=action)
+    return [], list(
+        eligible_users({demand.unit_id}, capability=CapabilityCode.PLANNING_MANAGE, action=action)
+    )
+
+
 def notify_triage(demand, actor):
-    """Tell the managers of the cycles covering the demand's unit that it awaits their triage."""
+    """Tell who triages the demand (``demand_handlers``) that it awaits them."""
     from core.forms import person_label
 
-    cycles = planning_access.covering_cycles({demand.unit_id})
-    for user in planning_access.cycle_managers(cycles):
-        # A restricted demand stays with its owner and requester.
+    for user in demand_handlers(demand)[1]:
+        # A restricted demand stays with its owner and requester (superusers see it, but are not told).
+        private = demand.visibility == PlanningVisibility.RESTRICTED
+        if private and user.pk not in {demand.owner_id, demand.requester_id}:
+            continue
         if not visible_demands(user).filter(pk=demand.pk).exists():
             continue
         notify(
@@ -454,30 +469,32 @@ def demand_next_action(demand, plan_entries) -> dict:
 
         return {
             "action": _("Triage the demand"),
-            "responsible": managers,
+            # The people notify_triage told.
+            "responsible": demand_coordination(demand, "update"),
             "step": 1,
             "pending": [_("Awaiting triage since %(date)s") % {"date": format_date(demand.created_at)}],
         }
     if demand.triage == "PLANNING":
         return {
             "action": _("Propose the demand to a needs collection"),
-            "responsible": demand_coordination(demand) or managers,
+            "responsible": demand_coordination(demand),
             "step": 2,
         }
     return {"action": _("Handle the demand as decided in the triage"), "responsible": managers, "step": 2}
 
 
-def demand_coordination(demand):
-    """Who proposes the demand to a needs collection: the coordination of the cycles covering its unit."""
+def demand_coordination(demand, action="create"):
+    """Name ``demand_handlers``: the coordination of the covering cycles, else the unit's planning managers."""
     from core.forms import person_label
 
-    cycles = list(planning_access.covering_cycles({demand.unit_id}))
-    if not cycles:
-        return ""
-    coordination = _("Coordination of cycle %(cycle)s") % {"cycle": ", ".join(cycle.code for cycle in cycles)}
+    cycles, users = demand_handlers(demand, action)
+    if cycles:
+        group = _("Coordination of cycle %(cycle)s") % {"cycle": ", ".join(cycle.code for cycle in cycles)}
+    else:
+        group = _("Planning managers of %(unit)s") % {"unit": demand.unit}
     # ponytail: the first five names, as planning_contacts.
-    names = [person_label(user) for user in planning_access.cycle_managers(cycles, action="create")[:5]]
-    return f"{coordination}: {', '.join(names)}" if names else coordination
+    names = [person_label(user) for user in users[:5]]
+    return f"{group}: {', '.join(names)}" if names else group
 
 
 def adoption_cycles(actor, demand) -> list:

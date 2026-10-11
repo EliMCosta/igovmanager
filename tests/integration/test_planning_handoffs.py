@@ -6,6 +6,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from core.forms import person_label
 from core.models import Notification, Role
 from governance import models as m
 from governance.services import pdca
@@ -69,6 +70,84 @@ def test_registered_demand_says_since_when_it_awaits_triage(planning_case, clien
     assert f"Awaiting triage since {timezone.localtime(item.created_at):%m/%d/%Y}" in html
 
 
+def test_without_a_covering_cycle_the_unit_planning_managers_triage(planning_case, client, user_factory):
+    _, _, cycle, _, need, _, _ = planning_case
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(active=False)
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=need.unit)
+    unit_manager.first_name, unit_manager.last_name = "Ursula", "Unit"
+    unit_manager.save()
+    requester = user_factory(role=Role.GOVERNANCE_MANAGER, unit=need.unit)
+
+    item = demand(requester, need.unit, owner=requester)
+
+    # Told and named alike: the unit's planning managers stand in for the missing cycle coordination.
+    assert Notification.objects.filter(
+        recipient=unit_manager, dedup_key__startswith=f"planning-demand-registered:{item.pk}:"
+    ).exists()
+    client.force_login(requester)
+    html = client.get(reverse("management:planning-value-detail", args=["needs", item.pk])).content.decode()
+    assert f"Planning managers of {need.unit}:" in html and "Ursula Unit" in html
+
+
+def test_result_referral_of_a_restricted_demand_stays_restricted_and_untold(planning_case, user_factory):
+    from decimal import Decimal
+
+    from governance.models import (
+        IndicatorDirection,
+        IndicatorMeasurement,
+        IndicatorPeriodicity,
+        PerformanceIndicator,
+        ReferenceValueKind,
+        Service,
+        ServiceType,
+    )
+    from tests.support.governance_oversight import reference
+
+    _, _, cycle, _, need, _, _ = planning_case
+    team, _ = _planners(cycle, user_factory)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=need.unit)
+    private = demand(owner, need.unit, owner=owner, visibility="RESTRICTED", title="Private demand")
+    indicator = PerformanceIndicator.objects.create(
+        code="PRIV",
+        name="Private outcome",
+        description="Outcome.",
+        unit=need.unit,
+        owner=owner,
+        service=Service.objects.create(
+            name="Portal", service_type=ServiceType.BUSINESS, description="Service", unit=need.unit
+        ),
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("90"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Done over planned.",
+    )
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("50"),
+        measured_by=owner,
+    )
+    IndicatorMeasurement.objects.filter(pk=measurement.pk).update(
+        state="APPROVED"
+    )  # Seed: review is not under test.
+    review = m.PlanningResultReview.objects.create(
+        demand=private, measurement=measurement, outcome="MISSED", analysis="Not adopted", reviewed_by=owner
+    )
+
+    item = value.refer_source(owner, "result", review.pk)
+
+    assert item.visibility == "RESTRICTED"
+    told = Notification.objects.filter(dedup_key__startswith="planning-demand-registered:").filter(
+        dedup_key__regex=f"^planning-demand-registered:({private.pk}|{item.pk}):"
+    )
+    assert set(told.values_list("recipient", flat=True)) <= {item.owner_id, item.requester_id}
+    assert not told.filter(recipient=team).exists()
+
+
 def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, client, user_factory):
     manager, _, cycle, _, need, _, _ = planning_case
     team, off_team = _planners(cycle, user_factory)
@@ -88,6 +167,13 @@ def test_only_cycle_managers_are_offered_to_propose_a_demand(planning_case, clie
     # No collection open in the managed cycle: the form says so instead of an empty picker.
     html = client.get(adopt).content.decode()
     assert f"No needs collection is open. Ask the coordination of cycle {cycle.code}." in html
+
+    # Open in a cycle the off-team planner does not manage: the form names who does.
+    m.PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="OPEN")
+    client.force_login(off_team)
+    html = client.get(adopt).content.decode()
+    assert "Only the cycle coordination can propose the demand to the open collection." in html
+    assert person_label(team) in html
 
 
 def test_close_collection_early_confirms_the_date_and_tells_contributors(client, unit, user_factory):
@@ -201,7 +287,6 @@ def test_done_improvement_awaits_a_monitor_review_task_settled_on_verification(
 def test_project_link_contacts_are_cycle_managers_and_the_project_manager_is_told(
     planning_case, user_factory
 ):
-    from core.forms import person_label
     from work.planning import link_project
     from work.project_configuration import planning_contacts
     from work.services import create_project
