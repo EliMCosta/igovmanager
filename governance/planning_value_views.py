@@ -26,6 +26,7 @@ from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
 from governance.services import planning_value as services
 from governance.services.planning_access import awaiting_triage, covering_cycles, scoped_planning_cycles
+from governance.services.planning_solutions import COMPLETE_ANALYSIS_APPROACHES
 
 FIELD_LABELS = {
     "unit": gettext_lazy("Unit"),
@@ -334,6 +335,18 @@ def edit(request, kind, pk=None):
         )
     if kind == "options" and instance.solution_id:
         form.fields["solution"].disabled = True
+    if kind == "options":
+        form.fields["approach"].help_text = _(
+            "Building, procuring or partnering requires a complete analysis of the solution."
+        )
+    if kind == "solutions":
+        form.fields["reconciliation"].help_text = _(
+            "Required to submit the plan when the chosen alternative's estimate differs from its actions' budgets."
+        )
+        form.fields["analysis_level"].help_text = _(
+            "Complete analysis is required when an alternative builds, procures or partners, and for "
+            "significant architecture changes or high risk."
+        )
     if request.method == "POST" and form.is_valid():
         was_selected = kind == "solutions" and instance.state == "SELECTED"
         try:
@@ -347,6 +360,18 @@ def edit(request, kind, pk=None):
                 if kind == "needs"
                 else _("Record saved."),
             )
+            if (
+                kind == "options"
+                and record.approach in COMPLETE_ANALYSIS_APPROACHES
+                and record.solution.analysis_level != "COMPLETE"
+            ):
+                messages.warning(
+                    request,
+                    _(
+                        "This approach requires a complete analysis: set the solution's analysis depth to "
+                        "Complete before assessing it."
+                    ),
+                )
             if was_selected and record.state != "SELECTED":
                 messages.warning(
                     request,

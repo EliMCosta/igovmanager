@@ -55261,3 +55261,24 @@ msgstr "Análise de origem"
 
 msgid "Plan action that addresses the improvement"
 msgstr "Ação do plano que atende à melhoria"
+
+msgid "Submit the work plan and have it approved before opening the collection."
+msgstr "Submeta o plano de trabalho e obtenha a aprovação dele antes de abrir a coleta."
+
+msgid "Building, procuring or partnering requires a complete analysis of the solution."
+msgstr "Construir, contratar ou firmar parceria exige análise completa da solução."
+
+msgid "Complete analysis is required when an alternative builds, procures or partners, and for significant architecture changes or high risk."
+msgstr "A análise completa é obrigatória quando uma alternativa constrói, contrata ou firma parceria, e para mudanças significativas de arquitetura ou risco alto."
+
+msgid "This approach requires a complete analysis: set the solution's analysis depth to Complete before assessing it."
+msgstr "Esta abordagem exige análise completa: altere a profundidade da análise da solução para Completa antes de avaliá-la."
+
+msgid "Required to submit the plan when the chosen alternative's estimate differs from its actions' budgets."
+msgstr "Obrigatório para submeter o plano quando a estimativa da alternativa escolhida difere dos orçamentos das ações."
+
+msgid "Required to submit the plan."
+msgstr "Obrigatório para submeter o plano."
+
+msgid "PDCA analyses still missing to close the period:"
+msgstr "Análises PDCA ainda pendentes para fechar o período:"

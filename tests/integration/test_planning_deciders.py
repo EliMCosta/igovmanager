@@ -8,10 +8,12 @@ from django.utils import timezone
 
 from governance import models as m
 from governance.services.planning import create_plan_revision
+from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
 from tests.support.pdca import approve
 
 planning_case = planning_cases.planning_case
+catalog_factory = compliance_cases.catalog_factory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.locale("en")]
 
@@ -83,3 +85,91 @@ def test_improvement_proposal_decision_shows_the_proposal(planning_case, client)
     assert "What you are deciding" in html
     assert "Automate the intake triage" in html and "Backlog grows every month" in html
     assert response.context["form"].fields["action"].label == "Plan action that addresses the improvement"
+
+
+def test_open_collection_is_disabled_with_its_reason_before_the_work_plan_is_approved(planning_case, client):
+    from governance.services.planning_workspace import cycle_url
+
+    manager, _, cycle, foundation, _, _, _ = planning_case
+    m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="PREPARATION_DRAFT")
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="DRAFT")
+
+    client.force_login(manager)
+    html = client.get(cycle_url(cycle, "needs", foundation=foundation)).content.decode()
+
+    assert 'disabled aria-describedby="campaign-open-issue">Open collection' in html
+    assert "Submit the work plan and have it approved before opening the collection." in html
+
+
+def test_procured_alternative_warns_that_the_solution_needs_complete_analysis(planning_case, client):
+    manager, *_, action = planning_case
+    create = reverse("management:planning-value-create", args=["options"]) + f"?solution={action.solution_id}"
+
+    client.force_login(manager)
+    form = client.get(create).context["form"]
+    response = client.post(
+        create,
+        {
+            **{name: form[name].value() or "" for name in form.fields},
+            "title": "Buy a platform",
+            "approach": "BUY",
+            "description": "Market product",
+            "expected_benefit": "Faster delivery",
+            "risks": "Vendor lock-in",
+            "initial_cost": "10",
+            "annual_running_cost": "1",
+            "migration_cost": "0",
+            "retirement_cost": "0",
+            "person_days": "5",
+            "assumptions": "Quotes",
+        },
+        follow=True,
+    )
+
+    assert "Building, procuring or partnering requires a complete analysis" in str(form["approach"].help_text)
+    assert "This approach requires a complete analysis" in response.content.decode()
+
+
+def test_action_form_says_which_fields_the_submission_requires(planning_case, client):
+    manager, *_, revision, action = planning_case
+
+    client.force_login(manager)
+    form = client.get(
+        reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
+    ).context["form"]
+
+    for name in ("execution_scope", "monitoring_method", "handover_requirements"):
+        assert "Required to submit the plan." in str(form.fields[name].help_text)
+
+
+def test_capacity_overcommitment_links_to_the_resource_table(planning_case, client):
+    from governance.services.planning_workspace import cycle_url
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).update(available_budget=0)
+
+    client.force_login(manager)
+    html = client.get(cycle_url(cycle, "plan", revision=revision, section="approvals")).content.decode()
+
+    assert '#resource-position">Resolve budget or capacity overcommitments' in html
+    assert (
+        'id="resource-position"'
+        in client.get(cycle_url(cycle, "plan", revision=revision, section="resources")).content.decode()
+    )
+
+
+def test_closing_the_period_lists_the_missing_pdca_analyses(planning_case, catalog_factory, client):
+    from tests.support.pdca import commitment_case
+
+    manager, approver, revision, action, *_ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+
+    client.force_login(manager)
+    html = client.get(reverse("management:planning-monitoring-detail", args=[period.pk])).content.decode()
+    link = (
+        reverse("management:planning-review-create", args=[revision.pk, period.pk]) + f"?action={action.pk}"
+    )
+
+    assert "PDCA analyses still missing to close the period:" in html and link in html
+    assert client.get(link).context["form"]["action"].value() == str(action.pk)

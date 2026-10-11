@@ -971,6 +971,8 @@ def workspace(request, cycle):
         destination = getattr(message, "url", None) or (
             url(target) if target in {"preparation", "needs"} else url("plan", target)
         )
+        if getattr(message, "anchor", None):
+            destination += f"#{message.anchor}"
         issue_links.append((message, destination))
     overview_pending = [
         {"message": message, "owner": cycle.owner, "url": destination} for message, destination in issue_links
@@ -1183,6 +1185,9 @@ def workspace(request, cycle):
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,
+        "campaign_open_issue": domain.campaign_open_issue(campaign)
+        if can_manage and campaign and (campaign.state == "DRAFT" or can_reopen_campaign)
+        else "",
         "can_score_needs": bool(
             campaign
             and campaign.state in {"CLOSED", "CONSOLIDATED"}
@@ -1279,7 +1284,7 @@ def monitoring_context(period, *, mine=False):
 
 
 def monitoring_workspace(period, user, *, mine=False):
-    from governance.services import planning_tactical
+    from governance.services import pdca, planning_tactical
     from governance.services.contracts import item_totals
     from governance.services.planning_value import execution_evidence, logged_effort
     from work.planning import project_references
@@ -1442,6 +1447,16 @@ def monitoring_workspace(period, user, *, mine=False):
         "monitoring_context": context,
         "monitoring_query": urlencode(context),
         "monitoring_pending": pending,
+        "missing_analyses": [
+            (
+                action,
+                reverse("management:planning-review-create", args=[revision.pk, period.pk])
+                + f"?action={action.pk}",
+            )
+            for action in visible(pdca.missing_analyses(period), user, cycle)
+        ]
+        if period.state in {"OPEN", "RETURNED"}
+        else [],
     }
 
 

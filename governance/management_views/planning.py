@@ -1004,6 +1004,15 @@ def _cover_risk(form, request, revision, item) -> str:
     ) % {"code": code, "n": revision.revision}
 
 
+def _mark_submission_fields(form, names) -> None:
+    """Say up front which fields a draft may leave blank but the plan submission requires."""
+    required = gettext_lazy("Required to submit the plan.")
+    for name in names:
+        if name in form.fields:
+            field = form.fields[name]
+            field.help_text = format_lazy("{} {}", field.help_text, required) if field.help_text else required
+
+
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -> HttpResponse:
     from governance.services.planning_workspace import planning_form_sections, suggest_content_defaults
@@ -1124,6 +1133,19 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                     execution_unit=solution.unit_id,
                 )
     suggest_content_defaults(form, parent, request.user)
+    if model is PlanningAction:
+        _mark_submission_fields(
+            form,
+            [
+                "execution_scope",
+                "monitoring_method",
+                "preliminary_analysis"
+                if parent.plan.kind == ICTPlanKind.STRATEGIC
+                else "handover_requirements",
+            ],
+        )
+    elif model is PlanningGoal:
+        _mark_submission_fields(form, ["indicator_commitments"])
     note = _cover_risk(form, request, parent, item) if model is PlanningAction else ""
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)

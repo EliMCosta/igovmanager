@@ -165,6 +165,10 @@ def save_option(actor, instance, values):
     return instance
 
 
+# Approaches that make a complete analysis mandatory, like a significant change or a high risk.
+COMPLETE_ANALYSIS_APPROACHES = {"BUILD", "BUY", "PARTNER"}
+
+
 def choice_issues(solution, option):
     issues = []
     if not solution.needs.exists():
@@ -172,7 +176,7 @@ def choice_issues(solution, option):
     if not solution.analysis_reason.strip():
         issues.append(_("Explain the analysis depth."))
     complete = (
-        solution.high_risk or solution.significant_change or option.approach in {"BUILD", "BUY", "PARTNER"}
+        solution.high_risk or solution.significant_change or option.approach in COMPLETE_ANALYSIS_APPROACHES
     )
     if complete and solution.analysis_level != "COMPLETE":
         issues.append(

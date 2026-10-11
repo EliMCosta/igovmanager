@@ -402,7 +402,12 @@ def review_edit(request, pk, period_pk, review_pk=None):
         if review_pk
         else m.PlanningManagementReview(period=period, updated_by=request.user)
     )
-    form = ReviewForm(request.POST or None, instance=instance)
+    # The monitoring page links each missing analysis with its action preselected.
+    form = ReviewForm(
+        request.POST or None,
+        instance=instance,
+        initial={"action": request.GET.get("action")} if not review_pk else None,
+    )
     form.fields["action"].queryset = visible_actions(revision, request.user)
     if request.method == "POST" and form.is_valid():
         try:

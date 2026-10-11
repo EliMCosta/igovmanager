@@ -2161,6 +2161,35 @@ def decide_work_plan(
     return foundation
 
 
+def campaign_open_issue(campaign: PlanningNeedCampaign) -> str:
+    """Why the collection cannot open now, or "" when it can."""
+    foundation = campaign.foundation
+    allowed_campaign_states = {PlanningNeedCampaignState.DRAFT}
+    if foundation.state == PlanningFoundationState.INVENTORY_RETURNED:
+        # Rework after a return: let the manager reopen collection from a closed or
+        # already-consolidated campaign, not just a fresh draft.
+        allowed_campaign_states |= {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
+    if foundation.state in {
+        PlanningFoundationState.PREPARATION_DRAFT,
+        PlanningFoundationState.PREPARATION_RETURNED,
+        PlanningFoundationState.PREPARATION_REVIEW,
+    }:
+        return gettext("Submit the work plan and have it approved before opening the collection.")
+    if (
+        foundation.state
+        not in {
+            PlanningFoundationState.DIAGNOSIS_DRAFT,
+            PlanningFoundationState.INVENTORY_RETURNED,
+        }
+        or campaign.state not in allowed_campaign_states
+    ):
+        return gettext("The campaign cannot be opened in this state.")
+    today = timezone.localdate()
+    if today < campaign.starts_on or today > campaign.ends_on:
+        return gettext("The campaign can only be opened within the collection period.")
+    return ""
+
+
 @transaction.atomic
 def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCampaign:
     campaign = (
@@ -2169,23 +2198,8 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
         .get(pk=campaign.pk)
     )
     ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
-    allowed_campaign_states = {PlanningNeedCampaignState.DRAFT}
-    if campaign.foundation.state == PlanningFoundationState.INVENTORY_RETURNED:
-        # Rework after a return: let the manager reopen collection from a closed or
-        # already-consolidated campaign, not just a fresh draft.
-        allowed_campaign_states |= {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
-    if (
-        campaign.foundation.state
-        not in {
-            PlanningFoundationState.DIAGNOSIS_DRAFT,
-            PlanningFoundationState.INVENTORY_RETURNED,
-        }
-        or campaign.state not in allowed_campaign_states
-    ):
-        raise ValidationError(gettext("The campaign cannot be opened in this state."))
-    today = timezone.localdate()
-    if today < campaign.starts_on or today > campaign.ends_on:
-        raise ValidationError(gettext("The campaign can only be opened within the collection period."))
+    if issue := campaign_open_issue(campaign):
+        raise ValidationError(issue)
     campaign.state = PlanningNeedCampaignState.OPEN
     campaign.opened_at = timezone.now()
     campaign.save(update_fields=["state", "opened_at", "updated_at"])
@@ -2917,6 +2931,7 @@ def _resource_limit_issues(revision):
                 Issue(
                     gettext("Resolve budget or capacity overcommitments before approval."),
                     section="resources",
+                    anchor="resource-position",
                 )
             )
     return errors

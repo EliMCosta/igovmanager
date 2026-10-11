@@ -869,16 +869,24 @@ def monitoring_evidence(period, *, restricted=True):
     return json_ready(rows)
 
 
+def missing_analyses(period):
+    """Actions with control or continuity commitments whose PDCA analysis the period still lacks."""
+    return (
+        m.PlanningAction.objects.filter(
+            plan_revision=period.plan_revision, management_commitments__isnull=False
+        )
+        .exclude(pk__in=period.management_reviews.values("action_id"))
+        .distinct()
+    )
+
+
 def validate_monitoring(period):
     from compliance.models import AssessmentState, ConformityResult
 
     for update in period.risk_updates.select_related("risk", "linked_risk"):
         update.validate_risk_register()
 
-    required = m.PlanningAction.objects.filter(
-        plan_revision=period.plan_revision, management_commitments__isnull=False
-    ).distinct()
-    if required.exclude(pk__in=period.management_reviews.values("action_id")).exists():
+    if missing_analyses(period).exists():
         raise ValidationError(gettext("Register PDCA analysis of all control commitments and continuity."))
     for review in period.management_reviews.all():
         if not review.disposition or not review.rationale.strip():
