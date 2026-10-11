@@ -4142,22 +4142,72 @@ def cadence_months(cadence: str) -> int:
 
 
 @transaction.atomic
+def _revision_chain(revision) -> list:
+    """Ids of the revision and of the revisions it revises, newest first."""
+    chain, cursor = [revision.pk], revision.predecessor_id
+    while cursor and cursor not in chain:
+        chain.append(cursor)
+        cursor = ICTPlanRevision.objects.filter(pk=cursor).values_list("predecessor_id", flat=True).first()
+    return chain
+
+
+def _chain_action_map(revision, chain=None) -> dict:
+    """Every action id along the revision chain mapped to the revision's own action it became."""
+    rows = PlanningAction.objects.filter(plan_revision_id__in=chain or _revision_chain(revision))
+    predecessor = {}
+    current = []
+    for pk, previous, revision_id in rows.values_list("pk", "predecessor_action_id", "plan_revision_id"):
+        predecessor[pk] = previous
+        if revision_id == revision.pk:
+            current.append(pk)
+    mapping = {}
+    for pk in current:
+        cursor = pk
+        while cursor and cursor not in mapping:
+            mapping[cursor] = pk
+            cursor = predecessor.get(cursor)
+    return mapping
+
+
+def approved_action_updates(revision, **period_filters) -> dict:
+    """Each action's latest update in the approved periods of the revision chain, by the revision's action."""
+    chain = _revision_chain(revision)
+    actions = _chain_action_map(revision, chain)
+    latest = {}
+    for update in PlanningActionUpdate.objects.filter(
+        period__plan_revision_id__in=chain,
+        period__state=PlanningMonitoringState.APPROVED,
+        **{f"period__{key}": value for key, value in period_filters.items()},
+    ).order_by("period__period_end"):
+        if update.action_id in actions:
+            latest[actions[update.action_id]] = update
+    return latest
+
+
 def create_monitoring_periods(revision: ICTPlanRevision) -> list[PlanningMonitoringPeriod]:
     if revision.state != ICTPlanRevisionState.APPROVED or revision.origin == ICTPlanOrigin.LEGACY:
         return []
+    # Periods the revised plan already approved stay with it; monitoring resumes after them.
+    # ponytail: matched by dates, so a changed start date yields new boundaries and no inheritance.
+    inherited = set(
+        PlanningMonitoringPeriod.objects.filter(
+            plan_revision_id__in=_revision_chain(revision)[1:], state=PlanningMonitoringState.APPROVED
+        ).values_list("period_start", "period_end")
+    )
     months = cadence_months(revision.plan.cycle.monitoring_cadence)
     cursor = revision.start_date
     periods = []
     while cursor <= revision.end_date:
         next_start = _add_months(cursor, months)
         period_end = min(next_start - timedelta(days=1), revision.end_date)
-        period, _ = PlanningMonitoringPeriod.objects.get_or_create(
-            plan_revision=revision,
-            period_start=cursor,
-            period_end=period_end,
-            defaults={"due_date": period_end + timedelta(days=revision.plan.cycle.monitoring_due_days)},
-        )
-        periods.append(period)
+        if (cursor, period_end) not in inherited:
+            period, _ = PlanningMonitoringPeriod.objects.get_or_create(
+                plan_revision=revision,
+                period_start=cursor,
+                period_end=period_end,
+                defaults={"due_date": period_end + timedelta(days=revision.plan.cycle.monitoring_due_days)},
+            )
+            periods.append(period)
         cursor = next_start
     return periods
 
@@ -4406,15 +4456,11 @@ def _visible_codes(period, actor, kind, missing, code_field) -> str:
 
 
 def latest_approved_action_updates(period: PlanningMonitoringPeriod) -> dict:
-    """Each action's most recent update in an approved period that ended before this one."""
-    latest = {}
-    for update in PlanningActionUpdate.objects.filter(
-        period__plan_revision=period.plan_revision,
-        period__state=PlanningMonitoringState.APPROVED,
-        period__period_end__lt=period.period_end,
-    ).order_by("period__period_end"):
-        latest[update.action_id] = update
-    return latest
+    """Each action's most recent update in an approved period that ended before this one.
+
+    Periods approved under the revisions this one revises count, keyed by this revision's actions.
+    """
+    return approved_action_updates(period.plan_revision, period_end__lt=period.period_end)
 
 
 def exempt_monitoring_actions(period: PlanningMonitoringPeriod, latest=None) -> dict:

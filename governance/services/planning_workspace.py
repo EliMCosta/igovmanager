@@ -1414,18 +1414,22 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
         "cycle", "current_revision"
     ):
         revision, cycle = plan.current_revision, plan.cycle
-        period = revision.monitoring_periods.filter(state="APPROVED").order_by("-period_end").first()
+        # A revision keeps the history its predecessors approved until it approves its own periods.
+        chain = domain._revision_chain(revision)
+        period = (
+            m.PlanningMonitoringPeriod.objects.filter(plan_revision_id__in=chain, state="APPROVED")
+            .order_by("-period_end")
+            .first()
+        )
         if period is None:
             continue
         plans += 1
         actions = list(seen(m.PlanningAction.objects.filter(plan_revision=revision), cycle))
         latest = {
-            update.action_id: update.status
-            for update in m.PlanningActionUpdate.objects.filter(
-                period__plan_revision=revision,
-                period__state="APPROVED",
-                period__period_end__lte=period.period_end,
-            ).order_by("period__period_end")
+            action_id: update.status
+            for action_id, update in domain.approved_action_updates(
+                revision, period_end__lte=period.period_end
+            ).items()
         }
         for action in actions:
             status = latest.get(action.pk, m.PlanningActionStatus.PLANNED)
@@ -1434,9 +1438,9 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
                 overdue += 1
         progress += list(
             period.objective_updates.filter(
-                objective_version__in=seen(
+                objective_version__objective__in=seen(
                     m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision), cycle
-                )
+                ).values("objective")
             ).values_list("progress_percent", flat=True)
         )
         # Tactical plans detail the strategy's budget envelopes; count each amount once, as finance does.
@@ -1445,12 +1449,22 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
                 m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), cycle
             )
             planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
+            # Each item with its earlier revisions: same action history, fiscal year and category.
+            action_map = domain._chain_action_map(revision, chain)
+            keys = set(items.values_list("action_id", "category"))
+            lineage = [pk for pk, *_key in items.values_list("pk", "action_id", "category")] + [
+                pk
+                for pk, action_id, category in m.PlanningBudgetItem.objects.filter(
+                    plan_revision_id__in=chain[1:], fiscal_year=today.year, action__isnull=False
+                ).values_list("pk", "action_id", "category")
+                if action_id in action_map and (action_map[action_id], category) in keys
+            ]
             executed += m.PlanningBudgetExecution.objects.filter(
-                budget_item__in=items, period__state="APPROVED"
+                budget_item__in=lineage, period__state="APPROVED"
             ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
             contracted = planning_tactical.contract_reported([period])
             executed += sum(
-                (contracted.get(str(pk), (0, Decimal("0")))[1] for pk in items.values_list("pk", flat=True)),
+                (contracted.get(str(pk), (0, Decimal("0")))[1] for pk in lineage),
                 Decimal("0"),
             )
     if not plans:

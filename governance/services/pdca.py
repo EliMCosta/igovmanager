@@ -1080,10 +1080,12 @@ def governance_attention(user, *, cycles, today=None):
         return []
     cycle_ids = [cycle.pk for cycle in cycles]
     restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
-    revisions = m.ICTPlanRevision.objects.filter(
-        plan__cycle_id__in=cycle_ids, state__in=["DRAFT", "APPRAISAL", "REVIEW", "RETURNED", "APPROVED"]
+    states = ["DRAFT", "APPRAISAL", "REVIEW", "RETURNED", "APPROVED"]
+    revisions = m.ICTPlanRevision.objects.filter(plan__cycle_id__in=cycle_ids, state__in=states)
+    # Superseded revisions still own open improvements: they count on the plan's current revision.
+    actions = m.PlanningAction.objects.filter(
+        plan_revision__plan__cycle_id__in=cycle_ids, plan_revision__state__in=[*states, "SUPERSEDED"]
     )
-    actions = m.PlanningAction.objects.filter(plan_revision__in=revisions)
     internal_actions = (
         actions.exclude(visibility="RESTRICTED")
         .exclude(annex__visibility="RESTRICTED")
@@ -1096,7 +1098,9 @@ def governance_attention(user, *, cycles, today=None):
     )
     authorizations = {
         row["action__plan_revision_id"]: row
-        for row in m.PlanningExecutionAuthorization.objects.filter(action__in=actions)
+        for row in m.PlanningExecutionAuthorization.objects.filter(
+            action__in=actions.filter(plan_revision__in=revisions)
+        )
         .filter(pending_filter | expired_filter)
         .order_by()
         .values("action__plan_revision_id")
@@ -1106,13 +1110,27 @@ def governance_attention(user, *, cycles, today=None):
             due_date=Min("regularize_by"),
         )
     }
-    improvements = {
-        row["review__action__plan_revision_id"]: row
-        for row in m.PlanningImprovement.objects.filter(review__action__in=actions, completed_at__isnull=True)
+    improvements = {}
+    for row in (
+        m.PlanningImprovement.objects.filter(review__action__in=actions, completed_at__isnull=True)
         .order_by()
-        .values("review__action__plan_revision_id")
+        .values(
+            "review__action__plan_revision_id",
+            "review__action__plan_revision__state",
+            "review__action__plan_revision__plan__current_revision_id",
+        )
         .annotate(improvements=Count("pk"), due_date=Min("due_date"))
-    }
+    ):
+        key = (
+            row["review__action__plan_revision__plan__current_revision_id"]
+            if row["review__action__plan_revision__state"] == "SUPERSEDED"
+            else row["review__action__plan_revision_id"]
+        )
+        if key is None:
+            continue
+        entry = improvements.setdefault(key, {"improvements": 0, "due_date": None})
+        entry["improvements"] += row["improvements"]
+        entry["due_date"] = min(filter(None, (entry["due_date"], row["due_date"])), default=None)
     cycle_by_id = {cycle.pk: cycle for cycle in cycles}
     rows = []
     for revision in revisions.filter(pk__in=authorizations.keys() | improvements.keys()).select_related(
