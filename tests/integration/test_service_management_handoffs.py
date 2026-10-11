@@ -42,7 +42,8 @@ def test_landing_overviews_breaches_and_queue_with_every_resource_visible(client
     observation = services.ingest_observation(actor=s["actor"], values=observation_values(s, unit, agreement))
     client.force_login(s["actor"])
     html = client.get(reverse("management:service-management")).content.decode()
-    assert "<h1>Service management</h1>" in html
+    # Eyebrow names the clicked menu item, the heading the active tab.
+    assert '<span class="page-header-eyebrow">Service management</span>\n    <h1>Overview</h1>' in html
     assert '<nav class="ui-tabs mb-4" aria-label="Service management">' in html
     assert reverse("management:service-management-list", args=["rules"]) in html
     assert reverse("management:service-management-detail", args=["observations", observation.pk]) in html

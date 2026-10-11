@@ -4,11 +4,12 @@
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Management" %}</span>
-    <h1>{% translate "Service management" %}</h1>
+    <span class="page-header-eyebrow">{% translate "Service management" %}</span>
+    <h1>{% translate "Overview" %}</h1>
     <p class="page-header-description">{% translate "Responsibilities, evidence and results across the service lifecycle." %}</p>
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_service_management_tabs.html" %}
 <section class="panel mb-4" aria-labelledby="breaches-title">
   <h2 id="breaches-title">{% translate "Service level breaches" %}</h2>
@@ -45,3 +46,4 @@
   <p class="mb-0">{% translate "Latest measurement" %}: {% if latest_measurement %}{{ latest_measurement|localized_date }}{% else %}{% translate "No data" %}{% endif %}</p>
 </section>
 {% endblock %}
+{% block local_navigation %}{% endblock %}

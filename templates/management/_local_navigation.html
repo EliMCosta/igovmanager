@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n govtic %}
 {% if navigation.primary %}
   <div class="module-navigation">
     <div class="module-navigation-desktop">
@@ -33,3 +33,5 @@
     </details>
   </div>
 {% endif %}
+{# Below the page header, which every page renders just before its local navigation. #}
+{% feature_workflows %}

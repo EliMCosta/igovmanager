@@ -12,6 +12,7 @@
     {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:architecture-create' kind %}{% endscope_link %}">{% translate "New record" %}</a>{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
 <div class="panel ui-table-scroll" tabindex="0" data-scroll-region role="region" aria-label="{{ title }}">
@@ -49,3 +50,4 @@
   {% module_link "management:topology" hide %}<a href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}">{% translate "Topology and impact" %}</a>{% endmodule_link %}{% if can_capture %}<a href="{% scope_link %}{% url 'management:architecture-capture' %}{% endscope_link %}">{% translate "Capture verified baseline" %}</a>{% endif %}{% if can_import %}<a href="{% scope_link %}{% url 'management:architecture-import' %}{% endscope_link %}">{% translate "Preview CSV import" %}</a>{% endif %}{% if can_export %}<a href="{% scope_link %}{% url 'management:architecture-export' %}?format=csv{% endscope_link %}">{% translate "Export CSV" %}</a>{% endif %}{% if can_export %}<a href="{% scope_link %}{% url 'management:architecture-export' %}{% endscope_link %}">{% translate "Export JSON" %}</a>{% endif %}
 </div>
 {% endblock %}
+{% block local_navigation %}{% endblock %}

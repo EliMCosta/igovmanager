@@ -10,6 +10,7 @@
     {% if can_manage %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:flow-calendar' %}{% endscope_link %}">{% translate "Institutional calendar" %} ({{ holidays }})</a>{% if has_types %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:flow-template-create' %}{% endscope_link %}">{% translate "New template" %}</a>{% endif %}{% endif %}
   </div>
 </header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_list_filters.html" %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll">
@@ -45,3 +46,4 @@
 {% endfor %}
 </tbody></table></div></section>
 {% endblock %}
+{% block local_navigation %}{% endblock %}

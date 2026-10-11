@@ -42,7 +42,7 @@ def feature_workflows(context):
         if any(
             destination["route"] == route
             and tuple(str(value) for value in destination.get("args", []))
-            == tuple(str(value) for value in match.kwargs.values())
+            == tuple(str(value) for value in match.captured_kwargs.values())
             for destination in row.get("destinations", [])
         )
     ]
