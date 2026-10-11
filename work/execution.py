@@ -192,6 +192,16 @@ def _lacks_plan_action(task, actions):
     )
 
 
+def window_reason(action):
+    """The window wording of ``authorization_reason`` when today is outside the action's window, else None."""
+    from governance.services.pdca import authorization_reason
+
+    today = timezone.localdate()
+    if not action.planned_start <= today <= action.planned_end:
+        return authorization_reason(action)
+    return None
+
+
 def require_task_start(task):
     """Mark the first authorized start; source callbacks call this before their mutation."""
     if not _start_gated(task):
@@ -225,6 +235,12 @@ def require_task_start(task):
         try:
             require_actions(actions)
         except ValidationError as exc:
+            # Every linked action outside its window: say when it starts, not that there is no plan.
+            reasons = [window_reason(action) for action in actions]
+            if all(reasons):
+                raise ValidationError(
+                    [ValidationError(r, code="planning_coverage") for r in dict.fromkeys(reasons)]
+                ) from exc
             raise ValidationError(
                 _("Execution requires a current plan or urgent authorization. Contact the planning manager.")
             ) from exc

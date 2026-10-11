@@ -1724,6 +1724,7 @@ def planning_action_projects(request, pk):
         link_execution,
         linked_targets,
         offered_rows,
+        window_reason,
     )
 
     class ExecutionForm(forms.Form):
@@ -1755,6 +1756,9 @@ def planning_action_projects(request, pk):
             execution_forms[kind].add_error(None, _validation_text(exc))
         else:
             messages.success(request, gettext("Execution links updated."))
+            if request.POST.get("operation") != "remove" and (reason := window_reason(action)):
+                # Linking ahead of time is legitimate: warn that starting must wait, do not block.
+                messages.warning(request, reason)
             return redirect("management:planning-action-projects", pk=action.pk)
     # The pickers (and reuse buttons) offer only what a link would add; posting also accepts tasks
     # already linked, so picking one again re-confirms its scope.

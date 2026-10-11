@@ -184,6 +184,29 @@ def test_reuse_links_offer_only_tasks_the_picker_accepts(linked_task, unit, clie
     assert not any(f'value="{item.pk}"' in reuse for item in (task, done, mirror))
 
 
+def test_linking_to_an_action_outside_its_window_warns_and_the_gate_names_the_window(
+    linked_task, unit, client
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    actor, planner, action, _task, _project = linked_task
+    ahead = timezone.localdate() + timedelta(days=30)
+    m.PlanningAction.objects.filter(pk=action.pk).update(
+        planned_start=ahead, planned_end=ahead + timedelta(days=30)
+    )
+    standalone = create_task(actor=actor, title="Ahead of time", assignee=actor, unit=unit)
+    client.force_login(planner)
+    url = reverse("management:planning-action-projects", args=[action.pk])
+    response = client.post(url, {"kind": "tasks", "target": standalone.pk}, follow=True)
+    texts = [str(message) for message in response.context["messages"]]
+    assert PlanningActionTaskLink.objects.filter(action=action, task=standalone).exists()
+    assert any("starts on" in text or "outside its planned" in text for text in texts), texts
+    with pytest.raises(ValidationError, match="starts on|outside its planned"):
+        transition_task(actor=actor, task=standalone, action="start")
+
+
 def test_relinking_a_drifted_task_refreshes_its_scope(linked_task, client):
     actor, planner, action, task, _project = linked_task
     Task.objects.filter(pk=task.pk).update(title="Standalone, renamed")
