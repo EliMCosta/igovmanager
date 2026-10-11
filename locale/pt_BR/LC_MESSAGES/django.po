@@ -55549,3 +55549,15 @@ msgstr "Meça apenas períodos encerrados: o período não pode terminar depois 
 #, python-format
 msgid "It covers one %(periodicity)s period from its start date."
 msgstr "Ele cobre um período %(periodicity)s a partir da data de início."
+
+#, python-format
+msgid "Measurement saved as editable draft, but not resubmitted: %(reason)s"
+msgstr "Medição salva como rascunho editável, mas não reenviada: %(reason)s"
+
+#, python-format
+msgid "Measurement saved and resubmitted to %(reviewer)s."
+msgstr "Medição salva e reenviada a %(reviewer)s."
+
+#, python-format
+msgid "Save and resubmit to %(reviewer)s"
+msgstr "Salvar e reenviar a %(reviewer)s"

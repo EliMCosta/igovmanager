@@ -306,6 +306,18 @@ def test_correction_form_shows_the_return_reason(client, unit, user_factory):
     assert response.context["return_notice"]["reason"] == "Attach the maintenance windows."
     assert "Attach the maintenance windows." in response.content.decode()
     assert "Target: 99.9 % (The bigger, the better)" in response.context["description"]
+    assert response.context["extra_submit"]["name"] == "resubmit"
+
+    corrected = client.post(
+        reverse("management:measurement-edit", args=[indicator.pk, measurement.pk]),
+        {"period_start": start, "period_end": end, "actual_value": "99.8", "resubmit": "1"},
+        follow=True,
+    )
+
+    measurement.refresh_from_db()
+    assert measurement.state == MeasurementState.REVIEW and measurement.reviewer == approver
+    assert measurement.actual_value == Decimal("99.8")
+    assert [message.level_tag for message in corrected.context["messages"]] == ["success"]
 
 
 def _plan(unit, owner):

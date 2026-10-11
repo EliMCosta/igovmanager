@@ -53701,7 +53701,7 @@ msgid "2nd line compliance review"
 msgstr "Revisión de cumplimiento de segunda línea"
 
 msgid "Save draft"
-msgstr "Guardar el proyecto"
+msgstr "Guardar borrador"
 
 msgid "Add control"
 msgstr "Agregar control"
@@ -55855,3 +55855,15 @@ msgstr "Mida solo periodos cerrados: el periodo no puede terminar después de ho
 #, python-format
 msgid "It covers one %(periodicity)s period from its start date."
 msgstr "Cubre un periodo %(periodicity)s a partir de su fecha de inicio."
+
+#, python-format
+msgid "Measurement saved as editable draft, but not resubmitted: %(reason)s"
+msgstr "Medición guardada como borrador editable, pero no reenviada: %(reason)s"
+
+#, python-format
+msgid "Measurement saved and resubmitted to %(reviewer)s."
+msgstr "Medición guardada y reenviada a %(reviewer)s."
+
+#, python-format
+msgid "Save and resubmit to %(reviewer)s"
+msgstr "Guardar y reenviar a %(reviewer)s"

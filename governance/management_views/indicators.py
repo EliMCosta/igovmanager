@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_POST
 
+from core.forms import person_label
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import format_number, localized_date
 from core.models import CapabilityCode
@@ -518,6 +519,10 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         if measurement.measured_by_id != request.user.pk:
             raise PermissionDenied(gettext("Only those who recorded the measurement can change it."))
     form = IndicatorMeasurementForm(request.POST or None, instance=measurement, indicator=indicator)
+    # A returned measurement goes back to its reviewer in one step once corrected (IND2-04).
+    resubmit = bool(
+        measurement and measurement.state == MeasurementState.RETURNED and measurement.reviewer_id
+    )
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         saved.indicator = indicator
@@ -531,14 +536,40 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(request, gettext("Measurement saved as editable draft."))
+            if resubmit and request.POST.get("resubmit"):
+                # The same submission the detail row runs, to the reviewer who returned it.
+                try:
+                    submit_measurement(saved, request.user, saved.reviewer)
+                except ValidationError as exc:
+                    messages.warning(
+                        request,
+                        gettext("Measurement saved as editable draft, but not resubmitted: %(reason)s")
+                        % {"reason": _error_message(exc)},
+                    )
+                else:
+                    messages.success(
+                        request,
+                        gettext("Measurement saved and resubmitted to %(reviewer)s.")
+                        % {"reviewer": person_label(saved.reviewer)},
+                    )
+            else:
+                messages.success(request, gettext("Measurement saved as editable draft."))
             return redirect("management:indicator-detail", pk=indicator.pk)
+    gate = planning_gate(indicator, request.user)
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "planning_gate": planning_gate(indicator, request.user),
+            "planning_gate": gate,
+            "extra_submit": resubmit
+            and not gate
+            and {
+                "name": "resubmit",
+                "label": gettext("Save and resubmit to %(reviewer)s")
+                % {"reviewer": person_label(measurement.reviewer)},
+            },
+            "submit_label": gettext("Save draft") if resubmit else None,
             "return_notice": measurement
             and measurement.state == MeasurementState.RETURNED
             and {

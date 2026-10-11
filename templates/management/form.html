@@ -60,7 +60,8 @@
       <div class="form-sections-layout-main">{% include "management/_form_sections.html" with layout=layout %}</div>
     </div>
     <div class="form-actions-sticky">
-      <button class="ui-button ui-button-primary" type="submit"{% if submit_blocked %} disabled aria-describedby="planning-gate"{% endif %}{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% if form.schedule_preview %}{% translate "Apply reviewed changes" %}{% else %}{{ submit_label|default:_("Save") }}{% endif %}</button>
+      {% if extra_submit %}<button class="ui-button ui-button-primary" type="submit" name="{{ extra_submit.name }}" value="1"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ extra_submit.label }}</button>{% endif %}
+      <button class="ui-button {% if extra_submit %}ui-button-secondary{% else %}ui-button-primary{% endif %}" type="submit"{% if submit_blocked %} disabled aria-describedby="planning-gate"{% endif %}{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% if form.schedule_preview %}{% translate "Apply reviewed changes" %}{% else %}{{ submit_label|default:_("Save") }}{% endif %}</button>
       {% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>
