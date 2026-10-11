@@ -231,15 +231,10 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             capability = api.MODEL_CAPABILITIES[model]
             action = "update" if instance else "create"
             if model is ReleaseExecutor:
-                from core.permissions import CapabilityGrants
                 from core.unit_scope import suggest_analysis_unit
 
-                # Either grant configures executors; each is scoped on its own because
-                # the Administrator's configuration grants never combine with operation ones.
-                grants = CapabilityGrants(actor)
                 field.queryset = field.queryset.model.objects.filter(
-                    grants.scope_q(capability, action, "pk")
-                    | grants.scope_q(services.INTEGRATIONS_CAP, action, "pk")
+                    services.configurable_executor_units_q(actor, action)
                 )
                 suggest_analysis_unit(form, actor)
             else:

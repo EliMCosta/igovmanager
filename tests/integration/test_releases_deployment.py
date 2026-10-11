@@ -782,7 +782,7 @@ def test_manual_confirmation_records_who_when_and_the_deployment(release_setup):
             performed_by="Night shift",
             performed_at=timezone.now() + timedelta(minutes=5),
         )
-    performed_at = timezone.now() - timedelta(seconds=30)
+    performed_at = timezone.now()
 
     resolve_execution(
         actor=s["actor"],
@@ -802,18 +802,51 @@ def test_manual_confirmation_records_who_when_and_the_deployment(release_setup):
     assert deployment.installed_id == s["new"].pk
 
 
+def test_manual_confirmation_requires_performer_and_date_after_dispatch(release_setup):
+    s = release_setup
+    make_manual(s)
+    approve_release(actor=s["actor"], release=s["release"])
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+    base = {"actor": s["actor"], "stage": s["stage"], "status": "SUCCEEDED", "notes": "Deployed"}
+    with pytest.raises(ValidationError):
+        resolve_execution(**base)
+    with pytest.raises(ValidationError):
+        resolve_execution(
+            **base, performed_by="Night shift", performed_at=op.dispatched_at - timedelta(minutes=1)
+        )
+    resolve_execution(
+        **base, performed_by="Night shift", performed_at=timezone.localtime().replace(tzinfo=None)
+    )
+    op.refresh_from_db()
+    assert op.state == "SUCCEEDED"
+
+
 def test_manual_rollback_restores_the_previous_availability(release_setup):
     s = release_setup
     make_manual(s)
     confirm_baseline(actor=s["actor"], target=s["target"], version=s["old"], notes="Inventory")
     approve_release(actor=s["actor"], release=s["release"])
     start_execution(actor=s["actor"], stage=s["stage"])
-    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Deployed")
+    resolve_execution(
+        actor=s["actor"],
+        stage=s["stage"],
+        status="SUCCEEDED",
+        notes="Deployed",
+        performed_by="Ops",
+        performed_at=timezone.now(),
+    )
     accept_stage(actor=s["actor"], stage=s["stage"], notes="Accepted")
 
     rollback = start_execution(actor=s["actor"], stage=s["stage"], action="ROLLBACK", notes="Roll back")
     assert rollback.state == "VERIFYING"
-    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Restored by hand")
+    resolve_execution(
+        actor=s["actor"],
+        stage=s["stage"],
+        status="SUCCEEDED",
+        notes="Restored by hand",
+        performed_by="Ops",
+        performed_at=timezone.now(),
+    )
 
     s["stage"].refresh_from_db()
     assert s["stage"].state == "ROLLED_BACK"

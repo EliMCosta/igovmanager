@@ -353,7 +353,7 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
     if status not in {"SUCCEEDED", "FAILED"} or not notes.strip():
         raise ValidationError(gettext("Enter the confirmed result and its evidence."))
     operation = (
-        ReleaseExecution.objects.select_related("stage__release", "stage__target")
+        ReleaseExecution.objects.select_related("stage__release", "stage__target", "executor")
         .filter(stage=stage, state="VERIFYING")
         .first()
     )
@@ -365,6 +365,11 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
         "execute",
         stage.unit_id,
     )
+    performed_by = performed_by.strip()
+    if operation.executor.manual and (not performed_by or not performed_at):
+        raise ValidationError(gettext("Enter who performed the deployment and when."))
+    if len(performed_by) > 200:
+        raise ValidationError(gettext("The performer's name is too long."))
     data = {
         "schema_version": operation.payload.get("schema_version", 1),
         "operation_id": str(operation.pk),
@@ -382,6 +387,10 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
         ],
     }
     if performed_at:
+        if timezone.is_naive(performed_at):
+            performed_at = timezone.make_aware(performed_at)
+        if operation.dispatched_at and performed_at < operation.dispatched_at:
+            raise ValidationError(gettext("The execution date cannot be earlier than the dispatch."))
         # A rollback may run after the window; a deployment must happen inside it.
         latest = timezone.now() if operation.action == "ROLLBACK" else min(timezone.now(), stage.planned_end)
         if not stage.planned_start <= performed_at <= latest:
@@ -392,10 +401,10 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
             )
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     result = apply_callback(execution_id=operation.pk, data=data, digest=digest, actor=actor)
-    if performed_by.strip() or performed_at:
+    if performed_by or performed_at:
         operation.refresh_from_db()
         operation.result["performed"] = {
-            "by": performed_by.strip(),
+            "by": performed_by,
             "at": performed_at.isoformat() if performed_at else "",
         }
         operation.save()

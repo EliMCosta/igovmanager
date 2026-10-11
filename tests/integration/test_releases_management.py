@@ -847,6 +847,7 @@ def test_manual_stage_confirmation_form_records_the_performer(release_setup, cli
     s["executor"].save()
     approve_release(actor=s["actor"], release=s["release"])
     start_execution(actor=s["actor"], stage=s["stage"])
+    s["stage"].executions.update(dispatched_at=timezone.now() - timedelta(minutes=1))
     client.force_login(s["actor"])
     response = client.get(reverse("management:release-record", args=["stages", s["stage"].pk]))
     assert response.context["manual_execution"]

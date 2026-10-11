@@ -54778,3 +54778,12 @@ msgstr "Nova release"
 
 msgid "Version saved. Add it to the release."
 msgstr "Versão salva. Adicione-a à release."
+
+msgid "Enter who performed the deployment and when."
+msgstr "Informe quem realizou a implantação e quando."
+
+msgid "The performer's name is too long."
+msgstr "O nome do executor é longo demais."
+
+msgid "The execution date cannot be earlier than the dispatch."
+msgstr "A data de execução não pode ser anterior ao disparo."

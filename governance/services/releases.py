@@ -91,6 +91,14 @@ def can_configure_executors(actor, unit_id=None, action="update"):
     )
 
 
+def configurable_executor_units_q(actor, action, field="pk"):
+    """Units where the actor configures executors: each grant is scoped on its own, never combined."""
+    from core.permissions import CapabilityGrants
+
+    grants = CapabilityGrants(actor)
+    return grants.scope_q(EXECUTOR_CAP, action, field) | grants.scope_q(INTEGRATIONS_CAP, action, field)
+
+
 def require(actor, capability, action, unit_id):
     unit_id = str(unit_id or "")
     if (

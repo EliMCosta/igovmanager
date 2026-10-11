@@ -62,7 +62,6 @@ def authorized(actor, model):
 
 def scoped(actor, model):
     from core.permissions import (
-        CapabilityGrants,
         apply_active_unit_scope,
         authorized_queryset,
         has_action_capability,
@@ -78,7 +77,7 @@ def scoped(actor, model):
             if has_action_capability(actor, services.EXECUTOR_CAP, "read")
             else model.objects.none()
         )
-        configurable = CapabilityGrants(actor).scope_q(services.INTEGRATIONS_CAP, "update")
+        configurable = services.configurable_executor_units_q(actor, "update", "unit_id")
         return apply_active_unit_scope(
             model.objects.filter(Q(pk__in=readable.values("pk")) | configurable), actor
         )
@@ -94,7 +93,7 @@ def scoped(actor, model):
             model.objects.all()
             if globally_scoped(actor, caps)
             else model.objects.filter(pk__in=permitted_unit_ids(actor, caps))
-        ) | model.objects.filter(CapabilityGrants(actor).scope_q(services.INTEGRATIONS_CAP, "update", "pk"))
+        )
     if model is ItemVersion:
         return services.visible_versions(actor)
     if model is Release:
@@ -160,7 +159,7 @@ class ScopedSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get("request")
-        for field in fields.values():
+        for name, field in fields.items():
             relation = getattr(field, "child_relation", field)
             if getattr(relation, "queryset", None) is not None:
                 relation.queryset = (
@@ -168,6 +167,16 @@ class ScopedSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
                     if request and request.user.is_authenticated
                     else relation.queryset.none()
                 )
+                if (
+                    name == "unit"
+                    and self.Meta.model is ReleaseExecutor
+                    and request
+                    and request.user.is_authenticated
+                ):
+                    # Integration administrators also place executors in the units they configure.
+                    relation.queryset |= relation.queryset.model.objects.filter(
+                        services.configurable_executor_units_q(request.user, "update", "pk")
+                    )
         return fields
 
     def to_representation(self, instance):
