@@ -641,3 +641,22 @@ def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(cl
         ).status_code
         == 403
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_reader_of_action_execution_is_told_who_links_and_how_to_ask(client, planning_case):
+    from core.forms import person_label
+
+    manager, approver, _, _, _, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-ASK"))
+    url = reverse("management:planning-action-projects", args=[action.pk])
+
+    client.force_login(manager)
+    assert client.get(url).context["link_contacts"] is None
+    client.force_login(approver)
+    response = client.get(url)
+
+    assert person_label(manager) in response.context["link_contacts"]
+    assert "The cycle coordination links projects" in response.content.decode()

@@ -1697,6 +1697,7 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
 def planning_action_projects(request, pk):
     from governance.services.planning_workspace import cycle_url, managers
     from work.planning import action_for_user, eligible_projects, link_project, project_references
+    from work.project_configuration import planning_contacts
 
     action = action_for_user(request.user, pk)
     cycle = action.plan_revision.plan.cycle
@@ -1823,6 +1824,10 @@ def planning_action_projects(request, pk):
             "predecessor_execution": predecessor_execution,
             "form": form,
             "editable": editable,
+            # Who links instead, for a reader of a linkable revision (the action owner among them).
+            "link_contacts": None
+            if editable or action.plan_revision.state not in {"DRAFT", "RETURNED", "APPROVED"}
+            else planning_contacts(request.user, set(), [cycle]),
             "can_create": editable
             and (
                 globally_scoped(request.user, project_create_capabilities)

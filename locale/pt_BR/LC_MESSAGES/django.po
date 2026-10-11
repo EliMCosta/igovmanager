@@ -55573,3 +55573,7 @@ msgstr "Nenhum campo mudou; só a situação da revisão."
 
 msgid "Last approval"
 msgstr "Última aprovação"
+
+#, python-format
+msgid "The cycle coordination links projects, activities and routines to this action. Ask: %(names)s."
+msgstr "A coordenação do ciclo vincula projetos, atividades e rotinas a esta ação. Peça a: %(names)s."
