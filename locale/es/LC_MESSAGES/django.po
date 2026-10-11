@@ -55574,8 +55574,14 @@ msgstr "Ninguna medición por debajo del nivel de servicio acordado."
 msgid "No pending improvement."
 msgstr "Ninguna mejora pendiente."
 
+msgctxt "process reference"
 msgid "The improvement owner starts the treatment and records the action taken, which hands the improvement to independent verification."
 msgstr "El responsable de la mejora inicia el tratamiento y registra la acción realizada, lo que envía la mejora a verificación independiente."
 
+msgctxt "process reference"
 msgid "Once the owner records the action taken, an independent reviewer records evidence and whether it is effective; an ineffective result returns it to the owner."
 msgstr "Una vez que el responsable registra la acción realizada, un revisor independiente registra la evidencia y si fue efectiva; un resultado no efectivo la devuelve al responsable."
+
+msgctxt "process reference"
+msgid "Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations."
+msgstr "Use un acuerdo aprobado vigente u obtenga la aprobación de un actor autorizado distinto de su responsable y de quien lo presentó antes de registrar mediciones."

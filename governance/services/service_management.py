@@ -128,6 +128,19 @@ def hand_off(record, actors, *, key, title, message, link, actor=None, also=()):
     reconcile_after_commit({*actors.values_list("pk", flat=True), *also})
 
 
+def agreement_submitter_id(record):
+    """Who asked to approve the agreement revision (request_agreement_approval records it)."""
+    from core.models import AuditEvent
+
+    return (
+        AuditEvent.objects.filter(
+            object_type=record._meta.label_lower, object_id=str(record.pk), action="WORKFLOW_REQUEST_APPROVAL"
+        )
+        .values_list("actor_id", flat=True)
+        .first()
+    )
+
+
 def request_agreement_approval(*, actor, record):
     """A new agreement revision reaches the independent approvers of its unit."""
     # The task candidates read who submitted the revision from this event.
@@ -326,7 +339,9 @@ def policy_blockers(change, *, authorization=False):
 def approve_record(*, actor, record):
     record = type(record).objects.select_for_update().get(pk=record.pk)
     require(actor, record, "approve")
-    if record.owner_id == actor.pk:
+    if record.owner_id == actor.pk or (
+        isinstance(record, ServiceAgreement) and agreement_submitter_id(record) == actor.pk
+    ):
         raise ValidationError(_("Approval requires an independent authority."))
     if record.approved_at:
         raise ValidationError(_("This revision is already approved."))

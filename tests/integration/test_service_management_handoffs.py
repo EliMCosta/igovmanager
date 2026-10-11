@@ -96,7 +96,10 @@ def test_new_agreement_revision_reaches_the_independent_approver(
         assert f"servicos:workflow:service-agreement:{agreement.pk}" not in keys(other, "servicos")
     assert f"servicos:workflow:service-agreement:{agreement.pk}" in keys(s["reviewer"], "servicos")
     assert synced(agreement).get().assignee_id == s["reviewer"].pk
+    with pytest.raises(ValidationError):  # Whoever asked for the approval does not approve it.
+        services.approve_record(actor=clerk, record=agreement)
     detail = client.get(reverse("management:service-management-detail", args=["agreements", agreement.pk]))
+    assert "approve" not in dict(detail.context["actions"])
     assert detail.context["next_action"]["responsible"] == person_label(s["reviewer"])
     with django_capture_on_commit_callbacks(execute=True):
         services.approve_record(actor=s["reviewer"], record=agreement)
@@ -252,7 +255,8 @@ def test_exercise_lead_without_service_access_treats_the_continuity_improvement(
     assert task.assignee_id == lead.pk
     client.force_login(lead)
     assert client.get(reverse("management:task-detail", args=[task.pk])).status_code == 200
-    assert client.get(url).status_code == 200
+    page = client.get(url)
+    assert page.status_code == 200 and not page.context["can_list"]
     # The lead sees only their own improvement, not the service-management lists.
     assert client.get(reverse("management:service-management-list", args=["improvements"])).status_code in {
         302,

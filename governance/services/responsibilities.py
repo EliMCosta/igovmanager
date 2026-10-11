@@ -1271,6 +1271,8 @@ def _workflow_task_candidates(
     agreements = _scoped(
         ServiceAgreement.objects.filter(approved_at__isnull=True)
         .exclude(owner=user)
+        # ponytail: a list, not a subquery: object_id is text and SQLite stores UUID pks without
+        # hyphens, so no portable SQL join; it holds only this user's own submissions.
         .exclude(pk__in=list(submitted))
         .select_related("unit"),
         selected_unit,

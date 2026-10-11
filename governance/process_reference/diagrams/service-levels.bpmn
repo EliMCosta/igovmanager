@@ -46,7 +46,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_approve" name="Confirm approved agreement" calledElement="Process_service-levels-approve">
-      <bpmn:documentation>Use a current approved agreement, or obtain approval from an authorized actor different from its owner before ingesting observations.</bpmn:documentation>
+      <bpmn:documentation>Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:callActivity>

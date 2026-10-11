@@ -263,8 +263,13 @@ def detail(request, kind, pk):
     obj = get_object_or_404(services.visible_or_owned(request.user, model), pk=pk)
     actions = []
     if kind in {"policies", "agreements"}:
+        # Neither the owner nor whoever asked for the approval approves an agreement revision.
+        independent = kind == "policies" or request.user.pk not in {
+            obj.owner_id,
+            services.agreement_submitter_id(obj),
+        }
         actions = (
-            [("approve", _("Approve revision"))]
+            ([("approve", _("Approve revision"))] if independent else [])
             if not obj.approved_at
             else [("revoke", _("Revoke policy"))]
             if kind == "policies" and not obj.revoked_at
@@ -496,6 +501,8 @@ def detail(request, kind, pk):
             "actions": allowed,
             "form": action_form,
             "can_edit": can_edit,
+            # An owner may reach their own improvement without reading the list.
+            "can_list": services.can_read(request.user, model),
             "resource_navigation": navigation(request.user, current_kind=kind),
         },
     )
@@ -507,17 +514,12 @@ def _next_action(user, kind, record):
     from core.people import people
 
     if kind == "agreements" and not record.approved_at:
-        submitter = (
-            AuditEvent.objects.filter(
-                object_type=record._meta.label_lower,
-                object_id=str(record.pk),
-                action="WORKFLOW_REQUEST_APPROVAL",
-            )
-            .values_list("actor_id", flat=True)
-            .first()
-        )
         deciders = services.next_actors(
-            record, CapabilityCode.GOVERNANCE_MANAGE, "approve", record.owner_id, submitter
+            record,
+            CapabilityCode.GOVERNANCE_MANAGE,
+            "approve",
+            record.owner_id,
+            services.agreement_submitter_id(record),
         )
         step, action, responsible = 2, _("Approve the agreement revision"), deciders
         steps = [_("Draft"), _("Awaiting approval"), _("Approved")]

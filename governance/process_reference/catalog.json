@@ -25265,7 +25265,7 @@
       ],
       "name": "Confirm approved agreement",
       "purpose": "Confirm approved agreement",
-      "description": "Use a current approved agreement, or obtain approval from an authorized actor different from its owner before ingesting observations.",
+      "description": "Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations.",
       "trigger": "Ready to confirm approved agreement: Agreement and independent authority.",
       "nodes": [
         {
@@ -25313,9 +25313,9 @@
         "governance/services/service_management.py#approve_record"
       ],
       "name": "Confirm approved agreement",
-      "description": "Use a current approved agreement, or obtain approval from an authorized actor different from its owner before ingesting observations.",
+      "description": "Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations.",
       "purpose": "Confirm approved agreement",
-      "instructions": "Use a current approved agreement, or obtain approval from an authorized actor different from its owner before ingesting observations.",
+      "instructions": "Use a current approved agreement, or obtain approval from an authorized actor other than its owner and its submitter before ingesting observations.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to confirm approved agreement: Agreement and independent authority.",
