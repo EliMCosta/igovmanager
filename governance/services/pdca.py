@@ -521,8 +521,10 @@ def require_project(project):
     if planning_enforced():
         from governance.services.planning_solutions import check_execution_scope
 
+        # A draft's scope (or a superseded one) gates nothing until it is authorized.
         for link in links.select_related("action__plan_revision__plan"):
-            check_execution_scope(link, project)
+            if action_authorized(link.action):
+                check_execution_scope(link, project)
     return require_actions(m.PlanningAction.objects.filter(project_links__in=links))
 
 

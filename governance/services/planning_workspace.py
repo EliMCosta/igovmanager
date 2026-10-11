@@ -7,7 +7,7 @@ from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -247,6 +247,42 @@ def visible(queryset, user, cycle):
     return planning_access._visible(
         queryset, public=False, restricted=planning_access.can_view_cycle(user, cycle, restricted=True)
     )
+
+
+def inherited_links(revision, user):
+    """Running work the revision's actions inherited from the previous revision, listed at submission.
+
+    Information, not a pending item: the links keep the work running; each action's execution page
+    confirms or removes them.
+    """
+    from work.models import PlanningActionProjectLink, PlanningActionRoutineLink, PlanningActionTaskLink
+    from work.permissions import project_queryset_for_user, task_queryset_for_user
+    from work.routines import visible_routines
+
+    actions = visible(m.PlanningAction.objects.filter(plan_revision=revision), user, revision.plan.cycle)
+    rows = []
+    for model, field, targets in (
+        (PlanningActionProjectLink, "project", project_queryset_for_user(user)),
+        (PlanningActionTaskLink, "task", task_queryset_for_user(user)),
+        (PlanningActionRoutineLink, "routine", visible_routines(user)),
+    ):
+        links = model.objects.filter(
+            action__in=actions,
+            **{
+                f"{field}__in": targets,
+                # Inherited: the same work also executes the action this one revises.
+                f"{field}__planning_action_links__action": F("action__predecessor_action"),
+            },
+        )
+        rows += [
+            {
+                "action": link.action.code,
+                "label": str(getattr(link, field)),
+                "url": reverse("management:planning-action-projects", args=[link.action_id]),
+            }
+            for link in links.select_related("action", field)
+        ]
+    return sorted(rows, key=lambda row: (row["action"], row["label"]))
 
 
 def managers(user, cycle, action="update"):
@@ -972,6 +1008,9 @@ def workspace(request, cycle):
         "pending_periods": pending_periods,
         "publications": publications,
         "issue_links": issue_links,
+        "inherited_links": inherited_links(revision, user)
+        if can_manage and revision and revision.state in {"DRAFT", "RETURNED"}
+        else [],
         "cycle": cycle,
         "foundation": foundation,
         "foundations": foundations,

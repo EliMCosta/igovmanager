@@ -205,6 +205,26 @@ def test_action_coverage_reports_the_specific_reason(planning_case):
     assert revision.plan.code in coverage["reason"]
 
 
+def test_a_scope_edited_in_the_next_draft_does_not_block_work_on_the_approved_action(planning_case, unit):
+    from governance.services.planning import create_plan_revision, submit_plan_revision
+    from tests.support.planning import _approve_plan, _decision
+    from work.execution import link_execution, require_task_start
+    from work.services import create_task
+
+    manager, approver, _, _, _, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-SCOPE"))
+    task = create_task(actor=manager, title="Running activity", assignee=manager, unit=unit)
+    link_execution(actor=manager, action=action, target=task, kind="tasks")
+    draft = create_plan_revision(revision.plan, manager)
+    draft_action = m.PlanningAction.objects.get(plan_revision=draft, predecessor_action=action)
+    assert draft_action.task_links.filter(task=task).exists()
+    draft_action.execution_scope = "A scope still under discussion"
+    draft_action.save()
+    require_task_start(task)
+    assert task.planning_started_at
+
+
 def test_urgent_authorization_is_segregated_bounded_and_definition_specific(planning_case, catalog_factory):
     manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
     auth = pdca.request_authorization(

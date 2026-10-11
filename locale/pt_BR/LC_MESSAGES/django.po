@@ -54831,3 +54831,13 @@ msgstr "Nenhum gestor de planejamento de TI atende esta unidade; peça a um admi
 
 msgid "Confirm link"
 msgstr "Reconfirmar vínculo"
+
+msgid "Work inherited from the previous revision"
+msgstr "Trabalho herdado da revisão anterior"
+
+msgid ""
+"These projects, activities and routines keep executing the revised actions. "
+"Confirm or unlink them on each action's execution page."
+msgstr ""
+"Estes projetos, atividades e rotinas continuam executando as ações revisadas. "
+"Confirme ou desvincule-os na página de execução de cada ação."

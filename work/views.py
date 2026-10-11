@@ -1772,8 +1772,13 @@ def planning_action_projects(request, pk):
         else:
             messages.success(request, gettext("Execution links updated."))
             return redirect("management:planning-action-projects", pk=action.pk)
+    # "Reuse link" offers only what this action does not execute yet.
     predecessors = (
-        project_references(action.predecessor_action, request.user) if action.predecessor_action_id else []
+        project_references(action.predecessor_action, request.user).exclude(
+            planning_action_links__action=action
+        )
+        if action.predecessor_action_id
+        else []
     )
     project_create_capabilities = action_capability_candidates(
         CapabilityCode.PROJECTS_MANAGE,
@@ -1796,9 +1801,11 @@ def planning_action_projects(request, pk):
         except (PermissionDenied, Http404):
             pass
     if predecessor_execution:
-        predecessor_execution["tasks"] = offered_rows(
-            predecessor_execution["tasks"], execution_forms["tasks"].fields["target"].queryset
-        )
+        for execution_kind in ("tasks", "routines"):
+            predecessor_execution[execution_kind] = offered_rows(
+                predecessor_execution[execution_kind],
+                execution_forms[execution_kind].fields["target"].queryset,
+            )
     return render(
         request,
         "management/planning_action_projects.html",

@@ -55213,3 +55213,13 @@ msgstr "Ningún responsable de planificación de TI cubre esta unidad; pida ayud
 
 msgid "Confirm link"
 msgstr "Reconfirmar vínculo"
+
+msgid "Work inherited from the previous revision"
+msgstr "Trabajo heredado de la revisión anterior"
+
+msgid ""
+"These projects, activities and routines keep executing the revised actions. "
+"Confirm or unlink them on each action's execution page."
+msgstr ""
+"Estos proyectos, actividades y rutinas siguen ejecutando las acciones revisadas. "
+"Confírmelos o desvincúlelos en la página de ejecución de cada acción."

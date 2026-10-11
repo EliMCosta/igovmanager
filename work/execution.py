@@ -19,7 +19,7 @@ from .routines import occurrence_summary, visible_routines
 
 
 def eligible_targets(actor, action, kind, *, unlinked=False):
-    """Work the action may take as execution; ``unlinked`` (the picker) also drops tasks it already has.
+    """Work the action may take as execution; ``unlinked`` (the picker) also drops items it already has.
 
     Linking accepts tasks already linked, so re-confirming one refreshes its scope snapshot.
     """
@@ -37,8 +37,6 @@ def eligible_targets(actor, action, kind, *, unlinked=False):
             .filter(project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True)
             .exclude(status__in=TERMINAL_TASK_STATUSES)
         )
-        if unlinked:
-            rows = rows.exclude(planning_action_links__action=action)
         # ponytail: the policy reads each source task's snapshot in Python; fine for open tasks.
         context = [
             task.pk
@@ -50,6 +48,8 @@ def eligible_targets(actor, action, kind, *, unlinked=False):
         rows = rows.exclude(pk__in=context)
     else:
         rows = visible_routines(actor)
+    if unlinked:
+        rows = rows.exclude(planning_action_links__action=action)
     cycle = action.plan_revision.plan.cycle
     if cycle.scope != PlanningScope.INSTITUTIONAL:
         rows = rows.filter(unit__in=cycle.covered_units.all())
@@ -69,7 +69,7 @@ def offered_rows(rows, targets):
 
 
 def drifted_task_ids(action, task_ids):
-    """Linked tasks whose scope changed since the link was confirmed (the start gate refuses them)."""
+    """Linked tasks whose scope changed since the link was confirmed (refused at start once authorized)."""
     from governance.services.planning_solutions import execution_scope_snapshot
 
     drifted = set()
@@ -197,14 +197,18 @@ def require_task_start(task):
     if not _start_gated(task):
         return
     actions = task_actions(task)
+    from governance.services.pdca import action_authorized
     from governance.services.planning_solutions import check_execution_scope
 
-    for link in task.planning_action_links.filter(kind="EXECUTION").select_related("action"):
-        check_execution_scope(link, task)
+    # Only an authorized action's scope gates: a draft revision's copy may still change it.
+    for link in task.planning_action_links.filter(kind="EXECUTION").select_related("action__plan_revision"):
+        if action_authorized(link.action):
+            check_execution_scope(link, task)
     if getattr(task, "routine_occurrence", None):
         routine = task.routine_occurrence.routine
-        for link in routine.planning_action_links.select_related("action"):
-            check_execution_scope(link, routine)
+        for link in routine.planning_action_links.select_related("action__plan_revision"):
+            if action_authorized(link.action):
+                check_execution_scope(link, routine)
     if task.project_id:
         from governance.services.pdca import require_project
 

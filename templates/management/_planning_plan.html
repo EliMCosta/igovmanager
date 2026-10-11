@@ -230,6 +230,15 @@
 {% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Review and submit" %}</h2>
+  {% if inherited_links %}
+  <div class="ui-alert ui-alert-info">
+    <strong>{% translate "Work inherited from the previous revision" %}</strong>
+    <p>{% translate "These projects, activities and routines keep executing the revised actions. Confirm or unlink them on each action's execution page." %}</p>
+    <ul>
+      {% for row in inherited_links %}<li>{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.action }} · {{ row.label }}</a>{% endmodule_link %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
   {% if issues %}
   <div class="ui-alert ui-alert-warning">
     <strong>{% translate "Pending items for submission" %}</strong>

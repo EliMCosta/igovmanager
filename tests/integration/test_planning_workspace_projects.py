@@ -18,7 +18,7 @@ from tests.support.planning import _tactical_plan as _tactical_plan
 from tests.support.planning_workspace import _grant_planning_portfolio as _grant_planning_portfolio
 from tests.support.planning_workspace import _grant_work_management as _grant_work_management
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
-from work.models import PlanningActionProjectLink
+from work.models import PlanningActionProjectLink, PlanningActionRoutineLink, PlanningActionTaskLink, Project
 from work.planning import create_linked_project, link_project
 
 planning_case = _fixture_planning_case
@@ -61,8 +61,27 @@ def test_linked_projects_are_operational_idempotent_and_scope_checked(client, pl
     assert not PlanningActionProjectLink.objects.filter(action=action).exists()
 
 
+def _task_and_routine(manager, action, unit):
+    from django.utils import timezone
+
+    from work import routines
+    from work.execution import link_execution
+    from work.services import create_task
+
+    task = create_task(actor=manager, title="Standalone", assignee=manager, unit=unit)
+    link_execution(actor=manager, action=action, target=task, kind="tasks")
+    today = timezone.localdate()
+    routine = routines.save_routine(
+        manager,
+        {"title": "Inherited routine", "unit": unit, "owner": manager, "assignee": manager},
+        schedule_values={"start_date": today, "effective_from": today, "frequency": "DAILY"},
+    )
+    link_execution(actor=manager, action=action, target=routine, kind="routines")
+    return task, routine
+
+
 @pytest.mark.django_db
-def test_in_cycle_plan_revision_carries_project_links(planning_case):
+def test_in_cycle_plan_revision_carries_project_links(client, planning_case, unit):
     from governance.models import PlanningAction
     from governance.services.planning import create_plan_revision
 
@@ -81,9 +100,31 @@ def test_in_cycle_plan_revision_carries_project_links(planning_case):
         planned_end=action.planned_end,
     )
     link_project(actor=manager, action=action, project=project)
+    finished = create_linked_project(
+        actor=manager,
+        action=action,
+        code="INCYCLE-DONE",
+        title="Finished project",
+        description=action.description,
+        manager=manager,
+        planned_start=action.planned_start,
+        planned_end=action.planned_end,
+    )
+    Project.objects.filter(pk=finished.pk).update(status="COMPLETED")
+    task, routine = _task_and_routine(manager, action, unit)
+    PlanningActionTaskLink.objects.filter(action=action, task=task).update(kind="CONTEXT")
     next_revision = create_plan_revision(revision.plan, manager)
     next_action = PlanningAction.objects.get(plan_revision=next_revision, predecessor_action=action)
     assert PlanningActionProjectLink.objects.filter(action=next_action, project=project).exists()
+    assert not PlanningActionProjectLink.objects.filter(action=next_action, project=finished).exists()
+    assert PlanningActionTaskLink.objects.get(action=next_action, task=task).kind == "CONTEXT"
+    assert PlanningActionRoutineLink.objects.filter(action=next_action, routine=routine).exists()
+    # "Reuse link" offers only what the next action does not execute yet.
+    client.force_login(manager)
+    page = client.get(reverse("management:planning-action-projects", args=[next_action.pk]))
+    assert [str(item) for item in page.context["predecessor_projects"]] == [str(finished)]
+    assert not page.context["predecessor_execution"]["tasks"]
+    assert not page.context["predecessor_execution"]["routines"]
 
 
 @pytest.mark.django_db
@@ -197,9 +238,10 @@ def test_api_disposition_validation_and_project_links(planning_case):
 
 
 @pytest.mark.django_db
-def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(planning_case):
+def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(client, planning_case):
     from governance.models import PlanningAction, PlanningNeedDisposition
     from governance.services.planning import clone_annual_cycle
+    from governance.services.planning_workspace import cycle_url
 
     manager, approver, cycle, foundation, need, revision, action = planning_case
     # A second accepted need can stay in the portfolio without becoming an execution commitment.
@@ -252,7 +294,14 @@ def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(plann
     assert decision.reason == "Reassess in the next fiscal year"
     assert successor.no_personnel_reason == "Current team is sufficient"
     next_action = PlanningAction.objects.get(plan_revision=successor, predecessor_action=action)
-    assert not PlanningActionProjectLink.objects.filter(action=next_action).exists()
+    # Running work keeps executing the action's next revision; submission lists it as information.
+    assert PlanningActionProjectLink.objects.filter(action=next_action, project=project).exists()
+    client.force_login(manager)
+    page = client.get(cycle_url(cycle, "plan", revision=successor, section="approvals"))
+    assert [row["label"] for row in page.context["inherited_links"]] == [str(project)]
+    assert reverse("management:planning-action-projects", args=[next_action.pk]) in page.content.decode()
+    execution = client.get(reverse("management:planning-action-projects", args=[next_action.pk]))
+    assert not execution.context["predecessor_projects"]
     link_project(actor=manager, action=next_action, project=project)
     assert PlanningActionProjectLink.objects.filter(project=project).count() == 2
     action.title = "Change with a stale object"

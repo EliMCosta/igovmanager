@@ -5356,23 +5356,46 @@ def create_plan_revision(plan, actor, **values):
     if source and source.origin == ICTPlanOrigin.NATIVE:
         needs = PlanningNeed.objects.filter(campaign__foundation=revision.foundation)
         _clone_plan_contents(source, revision, need_by_key={(str(n.unit_id), n.code): n for n in needs})
-        # In-cycle revisions keep operational project links; annual clones (a new
-        # foundation/cycle year) intentionally start unlinked, so this stays out of
-        # _clone_plan_contents and only runs here.
-        from work.models import PlanningActionProjectLink
+        _carry_execution_links(revision, actor)
+    record_transition(revision, actor, "PLANNING_PLAN_REVISE")
+    return revision
 
-        for action in PlanningAction.objects.filter(plan_revision=revision):
-            for link in PlanningActionProjectLink.objects.filter(action_id=action.predecessor_action_id):
+
+def _carry_execution_links(revision, actor):
+    """Running projects, tasks and routines keep executing the cloned actions (in-cycle or annual).
+
+    The submission lists the inherited links as information; a draft's links only gate starts
+    once the revision is authorized.
+    """
+    from work.models import (
+        TERMINAL_PROJECT_STATUSES,
+        TERMINAL_TASK_STATUSES,
+        PlanningActionProjectLink,
+        PlanningActionRoutineLink,
+        PlanningActionTaskLink,
+    )
+
+    kinds = (
+        (PlanningActionProjectLink, "project", Q(project__status__in=TERMINAL_PROJECT_STATUSES), ()),
+        (PlanningActionTaskLink, "task", Q(task__status__in=TERMINAL_TASK_STATUSES), ("kind",)),
+        (PlanningActionRoutineLink, "routine", Q(routine__state="CLOSED"), ()),
+    )
+    actions = PlanningAction.objects.filter(plan_revision=revision, predecessor_action__isnull=False)
+    for action in actions:
+        for model, field, closed, kept in kinds:
+            for link in model.objects.filter(action_id=action.predecessor_action_id).exclude(closed):
                 # The confirmed scope carries over; only the solution is this revision's copy.
                 snapshot = link.scope_snapshot and {
                     **link.scope_snapshot,
                     "solution": str(action.solution_id),
                 }
-                PlanningActionProjectLink.objects.create(
-                    action=action, project_id=link.project_id, created_by=actor, scope_snapshot=snapshot
+                model.objects.create(
+                    action=action,
+                    created_by=actor,
+                    scope_snapshot=snapshot,
+                    **{f"{field}_id": getattr(link, f"{field}_id")},
+                    **{name: getattr(link, name) for name in kept},
                 )
-    record_transition(revision, actor, "PLANNING_PLAN_REVISE")
-    return revision
 
 
 def next_tactical_defaults(plan):
@@ -5524,6 +5547,7 @@ def clone_annual_cycle(
             created_by=actor,
         )
         _clone_plan_contents(predecessor, revision, need_by_key=need_by_key)
+        _carry_execution_links(revision, actor)
         revisions.append(revision)
     record_transition(
         foundation,

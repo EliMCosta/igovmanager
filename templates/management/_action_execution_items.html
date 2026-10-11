@@ -57,7 +57,7 @@
   <p>{% translate "No context references visible." %}</p>
   {% endfor %}
 </section>
-{% if editable and predecessor_execution %}
+{% if editable and predecessor_execution.tasks or editable and predecessor_execution.routines %}
 <section class="panel">
   <h2>{% translate "Execution from the previous action" %}</h2>
   <p>{% translate "Confirm each link to reuse. Reusing a routine preserves its calendar." %}</p>
