@@ -1712,8 +1712,10 @@ def _dashboard_kpis(
             "icon": "processes",
             "tone": "attention" if process_counts["overdue"] else "default",
             "url": reverse("management:process-list"),
-            "value_url": _filtered_url("management:process-list", focus="overdue", lifecycle=""),
-            "detail_url": _filtered_url("management:process-list", focus="active"),
+            "value_url": _filtered_url(
+                "management:process-list", focus="overdue", lifecycle="", origin="organization"
+            ),
+            "detail_url": _filtered_url("management:process-list", focus="active", origin="organization"),
             "format": "number",
             "by_unit": processes_by_unit["overdue"],
         },
