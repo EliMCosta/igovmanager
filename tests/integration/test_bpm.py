@@ -986,3 +986,14 @@ def test_followup_prefills_problem_when_previous_has_no_verification(actors, pro
     client.force_login(author)
     response = client.get(reverse("management:bpm-start", args=[process.pk]) + f"?previous={cycle.pk}")
     assert response.context["form"].initial["problem"] == cycle.problem
+
+
+def test_followup_is_not_offered_while_another_cycle_is_open(actors, process, client):
+    author, _ = actors
+    first = start(author, process)
+    bpm.transition(author, first, "cancel", evidence="Superseded by a new analysis", version=first.version)
+    second = start(author, process)
+    client.force_login(author)
+    assert not client.get(reverse("management:bpm-cycle", args=[first.pk])).context["can_followup"]
+    response = client.get(reverse("management:bpm-start", args=[process.pk]) + f"?previous={first.pk}")
+    assert response.status_code == 302 and str(second.pk) in response["Location"]

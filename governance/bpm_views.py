@@ -230,7 +230,8 @@ def start(request, pk):
             },
             baseline_evidence=origin.notes,
         )
-    if not previous and (current := open_cycle(request.user, process)):
+    current = open_cycle(request.user, process)
+    if current and current != previous:
         messages.info(request, _("This process already has an open improvement cycle."))
         return redirect(cycle_url(current))
     form = cycle_form(request.user, request.POST or None, instance=instance, initial=initial, create=True)
@@ -472,6 +473,11 @@ def detail(request, pk):
             "can_edit": can_cycle_action(request.user, cycle, "update"),
             "followup": followup,
             "can_followup": followup is None
+            and not bpm.visible(request.user)
+            .filter(process=cycle.process)
+            .exclude(state__in=bpm.TERMINAL)
+            .exclude(pk=cycle.pk)
+            .exists()
             and (
                 cycle.state in {"CLOSED", "CANCELLED"}
                 or (cycle.state == "IMPLEMENT" and bpm.latest_baseline(cycle.process).pk != cycle.baseline_id)
