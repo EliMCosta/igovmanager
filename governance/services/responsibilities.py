@@ -162,6 +162,35 @@ def _responsibility_item(*, source, assignment_field: str, next_step: str = "", 
     }
 
 
+COMMITMENT_ROLE_ORDER = [
+    ContractAssignmentRole.MANAGER,
+    ContractAssignmentRole.INSPECTOR,
+    ContractAssignmentRole.ADMINISTRATIVE_INSPECTOR,
+    ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
+]
+
+
+def commitment_owner_id(contract, today):
+    """The designated person who reinforces the contract's commitment: its manager first, then a reviewer."""
+    designated = sorted(
+        ContractAssignment.objects.current(today)
+        .filter(contract=contract, user__is_active=True)
+        .select_related("user"),
+        key=lambda row: (COMMITMENT_ROLE_ORDER.index(row.role), row.name, row.pk),
+    )
+    return next(
+        (
+            row.user_id
+            for row in designated
+            if any(
+                has_action_capability(row.user, role, "create", unit_id=str(contract.unit_id))
+                for role in (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
+            )
+        ),
+        None,
+    )
+
+
 def _personal_task_candidates(
     user,
     *,
@@ -313,7 +342,8 @@ def _personal_task_candidates(
         candidates.append(
             _responsibility_item(
                 source=item,
-                assignment_field="",
+                # Assigned to commitment_owner_id: an empty field would make it a closed contract pool task.
+                assignment_field="assignments",
                 next_step=gettext_lazy("Reinforce the commitment"),
                 identity=f"{item.pk}:commitment",
                 domain="contratos",
@@ -1632,7 +1662,8 @@ def collect_open_responsibilities(
         if due < today:
             contract._monitoring_due = due
             records["monitoring_due"].append(contract)
-    # A contract manager or reviewer must reinforce a commitment that falls short of the year's projection.
+    # One person per contract reinforces a commitment short of the year's projection: its manager, else a
+    # reviewer, among those designated who can record a commitment (a module pool would stay closed).
     from governance.services import finance
 
     records["commitment_gaps"] = []
@@ -1645,15 +1676,14 @@ def collect_open_responsibilities(
         .prefetch_related("instruments")
         .distinct()
     ):
+        if commitment_owner_id(contract, today) != user.pk:
+            continue
         cells = finance.contract_schedule(contract, today.year)
         expected = sum((cell["value"] for cell in cells), Decimal(0))
         committed = finance.net_by(
             contract.financial_entries.filter(fiscal_year=today.year), finance.T.COMMITMENT, "contract_id"
         ).get(contract.pk, Decimal(0))
-        if expected > committed and any(
-            has_action_capability(user, role, "create", unit_id=str(contract.unit_id))
-            for role in (CapabilityCode.CONTRACTS_INSPECT, CapabilityCode.BUDGET_MANAGE)
-        ):
+        if expected > committed:
             # Due in the first month the commitment no longer covers the projection (cumulatively).
             running = Decimal(0)
             for cell in cells:

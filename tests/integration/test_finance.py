@@ -964,6 +964,21 @@ def test_commitment_shortfall_becomes_a_task_for_the_contract_manager_and_clears
     assert not any("below the" in state for state in titles(manager))
 
 
+def test_commitment_task_goes_to_one_designated_person_who_can_record_it(unit, user_factory):
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    contract = _contract(unit, number="FIN-ONE")
+    viewer = user_factory(role=Role.VIEWER, unit=unit)  # the manager, who cannot record a commitment
+    inspector = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    substitute = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    for role, user in (("MANAGER", viewer), ("INSPECTOR", inspector), ("SUBSTITUTE_INSPECTOR", substitute)):
+        m.ContractAssignment.objects.create(contract=contract, role=role, user=user, name=role)
+    reconcile_responsibilities({viewer.pk, inspector.pk, substitute.pk})
+    [task] = Task.objects.filter(source_object_id=str(contract.pk), source_key__contains="commitment")
+    assert task.assignee_id == inspector.pk and not task.required_capability_id
+
+
 def test_payment_above_recognized_states_the_available_balance(unit):
     contract = _contract(unit, number="FIN-PAY")
     financial_entry(contract, "COMMITMENT", "100", "NE-1")
