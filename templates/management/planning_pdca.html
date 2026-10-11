@@ -97,7 +97,7 @@
 {% for improvement in review.improvements.all %}
 <div class="mt-4">
   <strong>{{ improvement.description }}</strong>
-  <p>{{ improvement.owner }} {% translate "· deadline" %} {{ improvement.due_date|date:"SHORT_DATE_FORMAT" }}</p>
+  <p>{{ improvement.owner }}{% if improvement.due_date %} {% translate "· deadline" %} {{ improvement.due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
   {% if improvement.completed_at %}
   <p>{% translate "Check result:" %} {{ improvement.verification }}</p>
   {% elif improvement.task and improvement.task.status != 'DONE' %}
@@ -114,7 +114,7 @@
 {% if previous_improvements %}
 <h3 class="text-base mt-4">{% translate "Pending of the previous review to re-evaluate" %}</h3>
 {% for item in previous_improvements %}
-<p>{{ item.description }} {% translate "· deadline" %} {{ item.improvement__due_date|date:"SHORT_DATE_FORMAT" }}{% if editable %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'improvement-proposal' revision.pk item.id %}{% endscope_link %}">{% translate "Re-evaluate proposal" %}</a>{% endmodule_link %}{% endif %}
+<p>{{ item.description }}{% if item.improvement__due_date %} {% translate "· deadline" %} {{ item.improvement__due_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if editable %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'improvement-proposal' revision.pk item.id %}{% endscope_link %}">{% translate "Re-evaluate proposal" %}</a>{% endmodule_link %}{% endif %}
 </p>
 {% endfor %}{% endif %}
 </section>

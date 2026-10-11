@@ -132,14 +132,15 @@ class VerificationForm(forms.Form):
     verification = forms.CharField(label=gettext_lazy("Checking the result"), widget=forms.Textarea)
 
 
-def form_response(request, form, title, revision):
+def form_response(request, form, title, revision, period_id=None):
+    cancel_url = reverse("management:planning-pdca", args=[revision.pk])
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": title,
-            "cancel_url": reverse("management:planning-pdca", args=[revision.pk]),
+            "cancel_url": f"{cancel_url}?period={period_id}" if period_id else cancel_url,
             "navigation_cycle": revision.plan.cycle,
         },
     )
@@ -413,7 +414,7 @@ def review_edit(request, pk, period_pk, review_pk=None):
         else:
             messages.success(request, gettext("Review saved."))
             return redirect(reverse("management:planning-pdca", args=[pk]) + f"?period={period.pk}")
-    return form_response(request, form, gettext("Verify results and record decision"), revision)
+    return form_response(request, form, gettext("Verify results and record decision"), revision, period.pk)
 
 
 @login_required
@@ -441,8 +442,8 @@ def improvement_create(request, pk, review_pk):
             form.add_error(None, exc)
         else:
             messages.success(request, gettext("Improvement created."))
-            return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, gettext("For correction or improvement"), revision)
+            return redirect(reverse("management:planning-pdca", args=[pk]) + f"?period={review.period_id}")
+    return form_response(request, form, gettext("For correction or improvement"), revision, review.period_id)
 
 
 @login_required
@@ -459,5 +460,9 @@ def improvement_verify(request, pk, improvement_pk):
             form.add_error(None, exc)
         else:
             messages.success(request, gettext("Improvement verification recorded."))
-            return redirect("management:planning-pdca", pk=pk)
-    return form_response(request, form, gettext("Check result of improvement"), revision)
+            return redirect(
+                reverse("management:planning-pdca", args=[pk]) + f"?period={item.review.period_id}"
+            )
+    return form_response(
+        request, form, gettext("Check result of improvement"), revision, item.review.period_id
+    )

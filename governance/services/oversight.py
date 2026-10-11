@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -54,6 +54,21 @@ CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
 DECISION_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
 DECISION_OPEN_STATUSES = {DecisionStatus.OPEN, DecisionStatus.IN_PROGRESS}
+
+
+def continuity_attention(today):
+    """Continuity plans needing attention, as the overview counts them and its link lists them:
+    returned, flagged for review, past their review date, or whose exercise fell short (partial or
+    failed) with no successful exercise since."""
+    later_success = ContinuityExercise.objects.filter(
+        plan_id=OuterRef("plan_id"), outcome=ExerciseOutcome.SUCCESS, occurred_on__gt=OuterRef("occurred_on")
+    )
+    short = ContinuityExercise.objects.filter(
+        plan_id=OuterRef("pk"), outcome__in=[ExerciseOutcome.PARTIAL, ExerciseOutcome.FAILED]
+    ).exclude(Exists(later_success))
+    return Q(status__in=[ContinuityPlanStatus.RETURNED, ContinuityPlanStatus.REVIEW_REQUIRED]) | (
+        Q(status=ContinuityPlanStatus.APPROVED) & (Q(next_review__lt=today) | Exists(short))
+    )
 
 
 def _can_action(user, roles, action: str, unit_id=None) -> bool:

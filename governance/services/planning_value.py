@@ -417,6 +417,10 @@ def adopt_demand(actor, demand, campaign, code):
                 rationale=demand.justification,
                 visibility=demand.visibility,
             )
+    if demand.triage == "PENDING":
+        # Proposing it to planning is the triage decision: it no longer awaits triage.
+        demand.triage = "PLANNING"
+        demand.save()
     record_transition(
         demand, actor, "PROPOSED_TO_PLAN", metadata={"need": str(need.pk), "campaign": str(campaign.pk)}
     )

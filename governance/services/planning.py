@@ -311,6 +311,15 @@ def _plan_content_hash(revision: ICTPlanRevision) -> str:
     return _hash(payload)
 
 
+def overdue_monitoring_periods(today=None):
+    """Follow-up reports of the plans in force still open or returned after their deadline."""
+    return PlanningMonitoringPeriod.objects.filter(
+        plan_revision__state=ICTPlanRevisionState.APPROVED,
+        state__in=[PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED],
+        due_date__lt=today or timezone.localdate(),
+    )
+
+
 def planning_cycles_in_attention(queryset, *, today=None):
     """Use the same review criteria in the cycle list and executive dashboard."""
     horizon = (today or timezone.localdate()) + timedelta(days=30)
@@ -331,6 +340,7 @@ def planning_cycles_in_attention(queryset, *, today=None):
             ]
         )
         | Q(plans__current_revision__next_review__lte=horizon)
+        | Q(pk__in=overdue_monitoring_periods(today).values("plan_revision__plan__cycle_id"))
     ).distinct()
 
 
@@ -5740,6 +5750,19 @@ def schedule_planning_alerts() -> dict[str, int]:
             key=f"planning-period-due:{period.pk}:{period.due_date}",
             title=format_lazy(
                 gettext_lazy("Follow-up to close: {value0}"), value0=f"{period.plan_revision.plan.code}"
+            ),
+            message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(period.due_date)),
+            link=reverse("management:planning-monitoring-detail", args=[period.pk]),
+            severity=NotificationSeverity.WARNING,
+        )
+        counts["periods"] += 1
+    for period in overdue_monitoring_periods(today).select_related("plan_revision__plan__cycle__owner"):
+        # Once per deadline: a returned report given a new deadline is announced again.
+        notify(
+            period.plan_revision.plan.cycle.owner,
+            key=f"planning-period-overdue:{period.pk}:{period.due_date}",
+            title=format_lazy(
+                gettext_lazy("Follow-up report overdue: {value0}"), value0=f"{period.plan_revision.plan.code}"
             ),
             message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(period.due_date)),
             link=reverse("management:planning-monitoring-detail", args=[period.pk]),

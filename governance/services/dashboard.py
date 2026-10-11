@@ -9,6 +9,7 @@ from urllib.parse import urlencode, urlsplit
 
 from django.db.models import (
     Avg,
+    BooleanField,
     Case,
     Count,
     DateField,
@@ -60,6 +61,7 @@ from core.permissions import (
     has_action_capability,
 )
 from core.unit_scope import (
+    analysis_content,
     apply_analysis_scope,
     available_management_units,
     collection_scope,
@@ -122,8 +124,9 @@ from governance.services.attention import (
 )
 from governance.services.contracts import suppliers_for_units
 from governance.services.objectives import objective_dashboard_summary
+from governance.services.oversight import continuity_attention
 from governance.services.pdca import governance_attention
-from governance.services.planning import planning_cycles_in_attention
+from governance.services.planning import overdue_monitoring_periods, planning_cycles_in_attention
 from governance.services.planning_access import planning_cycles_for_units
 from governance.services.planning_workspace import execution_panel as planning_execution_panel
 
@@ -417,14 +420,15 @@ def _risk_overview(*, high_threshold, resource_unit_ids, selected_unit, today):
 
 def _indicator_overview(*, access, resource_unit_ids, selected_unit, user):
     """Indicator results, by unit, and the indicators needing attention."""
-    indicator_queryset = _with_indicator_result(
-        _scoped(
+    # The indicator list shows organizational indicators with the units' ones: count them too.
+    with analysis_content("all"):
+        scoped = _scoped(
             PerformanceIndicator.objects.filter(active=True),
             selected_unit,
             resource_unit_ids(CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW),
-        ),
-        user,
-        access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES),
+        )
+    indicator_queryset = _with_indicator_result(
+        scoped, user, access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES)
     )
     indicator_counts = Counter()
     indicators_attention_by_unit = Counter()
@@ -502,39 +506,40 @@ def _change_overview(*, resource_unit_ids, selected_unit):
 
 def _continuity_overview(*, horizon, resource_unit_ids, selected_unit, today):
     """Continuity plans in force and the ones due for review."""
+    active = Q(status__in=[ContinuityPlanStatus.APPROVED, ContinuityPlanStatus.REVIEW_REQUIRED])
     plan_queryset = _scoped(
-        ContinuityPlan.objects.filter(
-            status__in=[
-                ContinuityPlanStatus.APPROVED,
-                ContinuityPlanStatus.REVIEW_REQUIRED,
-            ]
-        ),
+        ContinuityPlan.objects.filter(active | Q(status=ContinuityPlanStatus.RETURNED)),
         selected_unit,
         resource_unit_ids(CapabilityCode.CONTINUITY_MANAGE, CapabilityCode.CONTINUITY_REVIEW),
     ).annotate(
+        _dashboard_attention=Case(
+            When(continuity_attention(today), then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        ),
         _dashboard_urgency=Case(
             When(next_review__lt=today, then=Value(0)),
-            When(status=ContinuityPlanStatus.REVIEW_REQUIRED, then=Value(1)),
+            When(_dashboard_attention=True, then=Value(1)),
             default=Value(2),
             output_field=IntegerField(),
-        )
+        ),
     )
-    plan_attention_filter = Q(next_review__lt=today) | Q(status=ContinuityPlanStatus.REVIEW_REQUIRED)
+    plan_attention_filter = Q(_dashboard_attention=True)
     plan_metrics, plans_by_unit = _unit_totals(
         plan_queryset,
-        active=Count("pk"),
+        active=Count("pk", filter=active),
         attention=Count("pk", filter=plan_attention_filter),
     )
     active_plan_count = plan_metrics["active"]
     attention_plan_count = plan_metrics["attention"]
-    plan_candidates = plan_attention_filter | Q(next_review__lte=horizon)
+    plan_candidates = plan_attention_filter | (active & Q(next_review__lte=horizon))
     plans = (
         _bounded_records(
             plan_queryset.select_related("unit", "owner", "service", "process", "strategy"),
             plan_candidates,
             ordering=("_dashboard_urgency", "next_review", "code", "title"),
         )
-        if active_plan_count
+        if active_plan_count or attention_plan_count
         else []
     )
     return active_plan_count, attention_plan_count, plans, plans_by_unit
@@ -1010,7 +1015,12 @@ def _renewal_chart(*, active_contract_queryset, renewal_counts, today):
     return renewal_segments
 
 
-def _planning_overview(*, access, section, selected_scope, today, user):
+def _pdca_url(row, *, period=True) -> str:
+    url = reverse("management:planning-pdca", args=[row["revision"].pk])
+    return f"{url}?period={row['period']}" if period and row.get("period") else url
+
+
+def _planning_overview(*, access, selected_scope, today, user):
     """Planning cycles in scope and their PDCA attention."""
     planning_cycles = planning_cycles_for_units(
         user, access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES), selected_scope
@@ -1041,7 +1051,16 @@ def _planning_overview(*, access, section, selected_scope, today, user):
             {
                 "label": label,
                 "value": sum(row[key] for row in pdca_attention),
-                "url": reverse(f"management:{section}-overview") + "#scope-priorities-title",
+                # The PDCA of the revision holding the oldest item lists it.
+                "url": _pdca_url(
+                    min(
+                        (row for row in pdca_attention if row[key]),
+                        key=lambda row: (row["due_date"] is None, row["due_date"] or today),
+                    ),
+                    period=key == "improvements",
+                )
+                if any(row[key] for row in pdca_attention)
+                else None,
             }
             for key, label in [
                 ("pending", gettext("Pending authorizations")),
@@ -1056,16 +1075,63 @@ def _planning_overview(*, access, section, selected_scope, today, user):
         planning_overview.append(
             {
                 "label": gettext("Demands awaiting triage"),
-                "value": visible_demands(user)
-                .filter(triage="PENDING")
-                .exclude(state__in=["SATISFIED", "WITHDRAWN"])
-                .count(),
+                # Planned or closed demands await no triage; the list filters the same way.
+                "value": visible_demands(user).filter(triage="PENDING", state="OPEN").count(),
                 "url": reverse("management:planning-value-list", args=["needs"]) + "?triage=PENDING",
             }
         )
     for metric in planning_overview[2:]:
         metric["attention"] = bool(metric["value"])
     return pdca_attention, planning_overview, visible_cycles
+
+
+def _planning_execution(user, cycles, *, today, readable) -> dict | None:
+    """The plan execution panel; with finance on, the year's ledger commitments beside the reported figure."""
+    panel = planning_execution_panel(user, cycles, today=today)
+    finance_url = reverse("management:finance")
+    if panel and readable(finance_url):
+        from governance.services import finance
+
+        rows = finance.appropriation_rows(finance.appropriations_for(user).filter(fiscal_year=today.year))
+        panel["ledger_committed"] = finance.position_totals(rows)["committed"]
+        panel["finance_url"] = finance_url
+    return panel
+
+
+def _overdue_period_priorities(cycles, *, today) -> list[dict]:
+    """One row per plan with follow-up reports past their deadline, opening the oldest."""
+    by_revision = defaultdict(list)
+    for period in (
+        overdue_monitoring_periods(today)
+        .filter(plan_revision__plan__cycle_id__in=[cycle.pk for cycle in cycles])
+        .select_related("plan_revision__plan__cycle")
+        .order_by("due_date")
+    ):
+        by_revision[period.plan_revision].append(period)
+    priorities = []
+    for revision, periods in by_revision.items():
+        cycle = revision.plan.cycle
+        priorities.append(
+            _priority_item(
+                identity=f"periods:{revision.pk}",
+                domain="pdca",
+                title=format_lazy(
+                    gettext_lazy("{value0} · revision {value1}"),
+                    value0=f"{revision.plan.code}",
+                    value1=f"{revision.revision}",
+                ),
+                unit=None,
+                state=ngettext(
+                    "{value0} overdue follow-up report", "{value0} overdue follow-up reports", len(periods)
+                ).format(value0=len(periods)),
+                url=reverse("management:planning-monitoring-detail", args=[periods[0].pk]),
+                urgency=0,
+                due_date=periods[0].due_date,
+            )
+        )
+        if cycle.scope != PlanningScope.INSTITUTIONAL:
+            priorities[-1]["unit"] = ", ".join(unit.code for unit in cycle.covered_units.all())
+    return priorities
 
 
 def _attention_priorities(
@@ -1117,7 +1183,7 @@ def _attention_priorities(
                     ).format(value0=row["improvements"]),
                 )
             ),
-            url=reverse("management:planning-pdca", args=[revision.pk]),
+            url=_pdca_url(row),
             urgency=0 if due_date and due_date < today else 1,
             due_date=due_date,
         )
@@ -1261,11 +1327,7 @@ def _attention_priorities(
             )
         )
     for item in plans:
-        if (
-            not item.review_overdue
-            and item.status != ContinuityPlanStatus.REVIEW_REQUIRED
-            and item.next_review > horizon
-        ):
+        if not item._dashboard_attention and item.next_review > horizon:
             continue
         priorities.append(
             _priority_item(
@@ -1273,13 +1335,13 @@ def _attention_priorities(
                 domain="continuidade",
                 title=f"{item.code} · {item.title}",
                 unit=item.unit,
-                state=gettext("Review overdue") if item.review_overdue else item.get_status_display(),
-                url=reverse("management:continuity-detail", args=[item.pk]),
-                urgency=0
+                state=gettext("Review overdue")
                 if item.review_overdue
-                else 1
-                if item.status == ContinuityPlanStatus.REVIEW_REQUIRED
-                else 2,
+                else gettext("Last exercise partial or failed")
+                if item._dashboard_attention and item.status == ContinuityPlanStatus.APPROVED
+                else item.get_status_display(),
+                url=reverse("management:continuity-detail", args=[item.pk]),
+                urgency=item._dashboard_urgency,
                 due_date=item.next_review,
                 assignees=[item.owner_id],
             )
@@ -1944,7 +2006,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
 
     pdca_attention, planning_overview, visible_cycles = _planning_overview(
-        access=access, section=section, selected_scope=selected_scope, today=today, user=user
+        access=access, selected_scope=selected_scope, today=today, user=user
     )
 
     priorities = _attention_priorities(
@@ -1968,6 +2030,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         risks=risks,
         today=today,
     )
+    if section == "management":
+        priorities += _overdue_period_priorities(visible_cycles, today=today)
     priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy)
 
     kpis = _dashboard_kpis(
@@ -2030,12 +2094,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     def belongs(item):
         # A restricted card names a domain the user cannot read, which the menu hides too. The
-        # user's own decisions show in the overview of the section their list belongs to.
-        return (
-            item.get("state") != "restricted"
-            and ITEMS[ROUTES[route(item["url"])].item].section == section
-            and readable(item["url"])
-        )
+        # user's own decisions show in the overview of the section their list belongs to; a
+        # priority whose domain is a menu item (finance alerts on a contract) shows in that item's.
+        owner = item.get("domain_key")
+        owner = owner if owner in ITEMS else ROUTES[route(item["url"])].item
+        return item.get("state") != "restricted" and ITEMS[owner].section == section and readable(item["url"])
 
     kpis = [item for item in kpis if belongs(item)]
     priorities = [item for item in priorities if belongs(item)]
@@ -2138,7 +2201,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         "planning_overview": planning_overview
         if section == "management" and readable(reverse("management:planning-list"))
         else [],
-        "planning_execution": planning_execution_panel(user, visible_cycles, today=today)
+        "planning_execution": _planning_execution(user, visible_cycles, today=today, readable=readable)
         if section == "management" and readable(reverse("management:planning-list"))
         else None,
         "generated_at": timezone.localtime(),

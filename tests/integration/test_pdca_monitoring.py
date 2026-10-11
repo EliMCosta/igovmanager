@@ -764,12 +764,30 @@ def test_executive_pdca_groups_pending_work_and_earliest_deadline(planning_case,
     metrics = _executive_metrics(response)
     for label in ["Pending authorizations", "Overdue planning regularizations", "Open improvements"]:
         assert metrics[label]["value"] == 1
+    # Each KPI opens the PDCA that lists exactly what it counts; improvements on their period.
+    pdca_page = client.get(institutional_url(metrics["Open improvements"]["url"])).context
+    assert pdca_page["period"] == period
+    open_improvements = [
+        item for review in pdca_page["reviews"] for item in review.improvements.all() if not item.completed_at
+    ]
+    assert len(open_improvements) == metrics["Open improvements"]["value"]
+    authorizations = client.get(institutional_url(metrics["Pending authorizations"]["url"])).context[
+        "authorizations"
+    ]
+    assert authorizations.filter(decision="PENDING").count() == metrics["Pending authorizations"]["value"]
+    assert (
+        authorizations.filter(decision="APPROVED", regularize_by__lt=today).count()
+        == metrics["Overdue planning regularizations"]["value"]
+    )
     priorities = [item for item in response.context["priorities"] if item["domain"] == "PDCA"]
     assert len(priorities) == 1
     assert len(response.context["priorities"]) <= 12
     assert priorities[0]["due_date"] == today - timedelta(days=3)
     assert priorities[0]["urgency"] == 0
-    assert priorities[0]["url"] == reverse("management:planning-pdca", args=[revision.pk])
+    assert (
+        priorities[0]["url"]
+        == reverse("management:planning-pdca", args=[revision.pk]) + f"?period={period.pk}"
+    )
     assert client.get(institutional_url(priorities[0]["url"])).status_code == 200
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     metrics = _executive_metrics(client.get(institutional_url(reverse("management:management-overview"))))

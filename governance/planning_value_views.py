@@ -100,8 +100,8 @@ def workspace(request, kind="needs"):
         triage = request.GET.get("triage", "")
         if triage:
             rows = rows.filter(triage=triage)
-            if triage == "PENDING":  # as counted on the overview: closed demands await nothing
-                rows = rows.exclude(state__in=["SATISFIED", "WITHDRAWN"])
+            if triage == "PENDING":  # as counted on the overview: planned or closed demands await nothing
+                rows = rows.filter(state="OPEN")
         cycle = request.GET.get("cycle")
         if cycle:
             try:

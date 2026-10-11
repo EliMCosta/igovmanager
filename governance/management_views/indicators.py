@@ -151,8 +151,8 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
         )
     elif focus == "measured":
         queryset = queryset.exclude(_dashboard_result="NO_DATA")
-    if result:
-        queryset = queryset.filter(_dashboard_result=result)
+    if result:  # as the overview counts results: active indicators only
+        queryset = queryset.filter(active=True, _dashboard_result=result)
     if level:
         queryset = queryset.filter(management_level=level)
     if nature:

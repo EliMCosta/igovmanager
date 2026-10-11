@@ -54923,3 +54923,27 @@ msgstr "A coleta está prevista até %(end)s. Encerrar agora? Os colaboradores s
 #, python-format
 msgid "Only the cycle coordination can propose the demand to the open collection. Ask: %(names)s."
 msgstr "Só a coordenação do ciclo pode propor a demanda à coleta aberta. Peça a: %(names)s."
+
+#, python-brace-format
+msgid "{value0} overdue follow-up report"
+msgid_plural "{value0} overdue follow-up reports"
+msgstr[0] "{value0} relatório de acompanhamento atrasado"
+msgstr[1] "{value0} relatórios de acompanhamento atrasados"
+
+#, python-brace-format
+msgid "Follow-up report overdue: {value0}"
+msgstr "Relatório de acompanhamento atrasado: {value0}"
+
+msgid "Last exercise partial or failed"
+msgstr "Último exercício parcial ou com falha"
+
+#, python-format
+msgid "Executed as reported in follow-up, %(year)s"
+msgstr "Executado informado no acompanhamento, %(year)s"
+
+#, python-format
+msgid "Committed in the ledger: %(amount)s"
+msgstr "Empenhado no razão: %(amount)s"
+
+msgid "Proposing a demand to a needs collection records its triage as plan investment."
+msgstr "Propor uma demanda a uma coleta de necessidades registra a triagem como planejar investimento."

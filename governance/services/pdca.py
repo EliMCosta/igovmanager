@@ -1157,6 +1157,21 @@ def governance_attention(user, *, cycles, today=None):
         entry = improvements.setdefault(key, {"improvements": 0, "due_date": None})
         entry["improvements"] += row["improvements"]
         entry["due_date"] = min(filter(None, (entry["due_date"], row["due_date"])), default=None)
+    # The PDCA opens on the period of the revision's oldest open improvement (superseded ones are
+    # listed on the current revision whatever the period).
+    periods = (
+        dict(
+            m.PlanningImprovement.objects.filter(
+                review__action__in=actions,
+                review__action__plan_revision__in=revisions,
+                completed_at__isnull=True,
+            )
+            .order_by("-review__period__period_start")
+            .values_list("review__action__plan_revision_id", "review__period_id")
+        )
+        if improvements
+        else {}
+    )
     cycle_by_id = {cycle.pk: cycle for cycle in cycles}
     rows = []
     for revision in revisions.filter(pk__in=authorizations.keys() | improvements.keys()).select_related(
@@ -1174,6 +1189,7 @@ def governance_attention(user, *, cycles, today=None):
                 "expired": authorization.get("expired", 0),
                 "improvements": improvement.get("improvements", 0),
                 "due_date": min(dates) if dates else None,
+                "period": periods.get(revision.pk),
             }
         )
     return rows

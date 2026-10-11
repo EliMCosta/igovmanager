@@ -51,6 +51,7 @@ from governance.services.oversight import (
     approve_continuity_plan,
     cancel_continuity_exercise,
     complete_continuity_exercise,
+    continuity_attention,
     reassign_continuity_plan,
     retire_continuity_plan,
     return_continuity_plan,
@@ -92,14 +93,12 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
         )
     if status:
         queryset = queryset.filter(status=status)
-    if focus in {"active", "attention", "overdue"}:
+    if focus in {"active", "overdue"}:
         queryset = queryset.filter(
             status__in=[ContinuityPlanStatus.APPROVED, ContinuityPlanStatus.REVIEW_REQUIRED]
         )
     if focus == "attention":
-        queryset = queryset.filter(
-            Q(next_review__lt=timezone.localdate()) | Q(status=ContinuityPlanStatus.REVIEW_REQUIRED)
-        )
+        queryset = queryset.filter(continuity_attention(timezone.localdate()))
     elif focus == "overdue":
         queryset = queryset.filter(next_review__lt=timezone.localdate())
     queryset = apply_sort(queryset, request, CONTINUITY_SORT_FIELDS)

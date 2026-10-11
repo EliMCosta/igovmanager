@@ -43,9 +43,10 @@
       <dd>
         <strong>{% if planning_execution.objective_progress is not None %}{{ planning_execution.objective_progress }}%{% else %}—{% endif %}</strong>
       </dd>
-      <dt>{% blocktranslate with year=planning_execution.fiscal_year|unlocalize %}Budget executed in {{ year }}{% endblocktranslate %}</dt>
+      <dt>{% blocktranslate with year=planning_execution.fiscal_year|unlocalize %}Executed as reported in follow-up, {{ year }}{% endblocktranslate %}</dt>
       <dd>
         <strong>{{ planning_execution.budget_executed|money }}</strong> {% translate "of" %} {{ planning_execution.budget_planned|money }}{% if planning_execution.budget_percent is not None %} ({{ planning_execution.budget_percent }}%){% endif %}
+        {% if planning_execution.finance_url %}<br>{% module_link planning_execution.finance_url %}<a href="{% scope_link %}{{ planning_execution.finance_url }}?year={{ planning_execution.fiscal_year|unlocalize }}{% endscope_link %}">{% blocktranslate with amount=planning_execution.ledger_committed|money %}Committed in the ledger: {{ amount }}{% endblocktranslate %}</a>{% endmodule_link %}{% endif %}
       </dd>
     </dl></div>
   </div>
